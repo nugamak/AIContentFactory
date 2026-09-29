@@ -1,0 +1,41 @@
+# Global defaults: the top of the inheritance chain (spec §22).
+# Any account, category, campaign or one-time override can change these.
+# Every key must exist in factory/backend/config/models.py; typos are rejected.
+
+[account]
+language = "en"
+timezone = "Asia/Tashkent"          # AN-6
+daily_target = 3
+approval_mode = "REVIEW"            # spec §132: initial default
+
+[discovery]
+mode = "AUTO_DISCOVERY"             # spec §10: the default, no topic required
+freshness_days = 7
+candidate_limit = 30
+source_types = ["STANDARD_VIDEO", "LONG_FORM_VIDEO", "STREAM_VOD"]
+
+[publishing]
+slots = ["10:00", "15:00", "20:00"]
+catch_up_policy = "QUEUE_ONE"       # spec §96: never publish a backlog at once
+max_catch_up_per_day = 1
+
+[rights]
+# UNKNOWN is intentionally absent and cannot be added (spec §32, AN-5).
+auto_publish_statuses = ["OWN", "LICENSED", "PUBLIC_DOMAIN", "CREATIVE_COMMONS", "PARTNER"]
+allow_download_unknown = true
+
+[ai]
+# "provider:model", or "mock" (no key, no cost). Keys: Gemini, OpenAI (AN-7).
+cheap_filter = "mock"
+analyst = "mock"
+writer = "mock"
+vision = "mock"
+
+[budgets]
+# USD. 0 disables paid calls until you set real limits (AN-7).
+per_job_usd = 0
+daily_usd = 0
+monthly_usd = 0
+
+[experiments]
+enabled = false
