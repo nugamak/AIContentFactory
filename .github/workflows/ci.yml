@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows is the target platform; Linux keeps the code portable for a future VPS.
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python 3.11 and locked dependencies
+        run: uv sync --locked
+      - name: Run tests
+        run: uv run pytest -q
+      - name: Migrate, seed and resolve from scratch
+        run: |
+          uv run factory db upgrade
+          uv run factory db seed
+          uv run factory config show gaming

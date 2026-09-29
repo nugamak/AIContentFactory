@@ -1,0 +1,16 @@
+# Food account (spec §160).
+slug = "food"
+
+[config.account]
+name = "Food"
+broad_niche = "Cooking / Food"
+platforms = ["YOUTUBE", "TIKTOK", "INSTAGRAM"]
+
+[config.discovery]
+mode = "AUTO_DISCOVERY"
+moment_profile = "food_default"
+ranking_profile = "food_default"
+query_intents = ["TREND", "TUTORIAL", "GUIDE", "REVIEW", "DISCOVERY"]
+
+[config.branding]
+enabled = true

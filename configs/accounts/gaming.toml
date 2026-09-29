@@ -1,0 +1,16 @@
+# Gaming account (spec §158). Works without naming any specific game.
+slug = "gaming"
+
+[config.account]
+name = "Gaming"
+broad_niche = "Gaming"
+platforms = ["YOUTUBE", "TIKTOK", "INSTAGRAM"]
+
+[config.discovery]
+mode = "AUTO_DISCOVERY"
+moment_profile = "gaming_default"
+ranking_profile = "gaming_default"
+query_intents = ["TREND", "GAMEPLAY", "REACTION", "FUNNY", "STREAM", "DISCOVERY"]
+
+[config.branding]
+enabled = true
