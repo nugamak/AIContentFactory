@@ -1,0 +1,185 @@
+AI Content Factory - environment audit
+Generated: 2026-09-29 18:37:15 +05:00
+PowerShell: 5.1.26100.9549
+Running as administrator: False
+
+========================================================================
+A-C. Windows / CPU / RAM / power
+========================================================================
+Windows: Майкрософт Windows 11 Домашняя для одного языка | version 10.0.26200 | build 26200 | 64-разрядная
+Windows release: 25H2
+CPU: Intel(R) Core(TM) i7-10870H CPU @ 2.20GHz | 8 cores / 16 threads | max 2208 MHz
+RAM: 31,8 GB total | 18,3 GB free now
+LongPathsEnabled: yes
+Battery: 100% | on AC power: True
+Power plan: GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)
+
+========================================================================
+D-G. GPU / NVIDIA driver / CUDA
+========================================================================
+Adapter: Intel(R) UHD Graphics | driver 27.20.100.8935
+Adapter: NVIDIA GeForce RTX 3060 Laptop GPU | driver 32.0.16.1692
+nvidia-smi:
+  name, driver_version, memory.total [MiB], memory.used [MiB], memory.free [MiB], temperature.gpu, power.limit [W]
+  NVIDIA GeForce RTX 3060 Laptop GPU, 616.92, 6144 MiB, 412 MiB, 5583 MiB, 49, [N/A]
+GPU compute processes right now: 7960, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\CrossDeviceResume.exe, [N/A]
+10996, C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe, [N/A]
+10972, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe, [N/A]
+12540, C:\Program Files (x86)\Microsoft\EdgeWebView\Application\154.0.4258.37\msedgewebview2.exe, [N/A]
+15060, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\TextInputHost.exe, [N/A]
+18236, C:\Program Files\WindowsApps\OpenAI.Codex_26.924.2738.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe, [N/A]
+16096, C:\Users\agai2\AppData\Local\Kingsoft\WPS Office\12.1.0.28485\office6\promecefpluginhost.exe, [N/A]
+11900, C:\Users\agai2\AppData\Local\OpenAI\Codex\runtimes\cua_node\b63ee7ee40c23b77\bin\node_modules\@oai\sky\bin\windows\swift\x64\codex-computer-use-swift.exe, [N/A]
+7048, C:\Program Files\FlyFrogLLC\Happ\Happ.exe, [N/A]
+11388, C:\Program Files\WindowsApps\OpenAI.Codex_26.924.2738.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe, [N/A]
+19852, C:\Program Files\AdsPower Global\AdsPower Global.exe, [N/A]
+7500, C:\Users\agai2\AppData\Roaming\adspower_global\cwd_global\chrome_140\SunBrowser.exe, [N/A]
+11904, C:\Users\agai2\AppData\Roaming\adspower_global\cwd_global\chrome_140\SunBrowser.exe, [N/A]
+22240, C:\Users\agai2\AppData\Roaming\Telegram Desktop\Telegram.exe, [N/A]
+CUDA toolkit (nvcc): not installed (not required for faster-whisper)
+CUDA_PATH: -
+CUDA runtime DLLs on PATH (needed by CTranslate2 / faster-whisper on GPU):
+  cublas64_12.dll: not on PATH
+  cublasLt64_12.dll: not on PATH
+  cudnn64_9.dll: not on PATH
+  cudnn_ops64_9.dll: not on PATH
+  cudnn_cnn64_9.dll: not on PATH
+
+========================================================================
+H-K. FFmpeg / FFprobe / build flags / filters / encoders
+========================================================================
+Configured folder: C:\Users\agai2\Desktop\ffmpeg-9.0.2-essentials_build\ffmpeg-9.0.2-essentials_build\bin
+  exists: True
+ffmpeg found on PATH: no
+Using ffmpeg: C:\Users\agai2\Desktop\ffmpeg-9.0.2-essentials_build\ffmpeg-9.0.2-essentials_build\bin\ffmpeg.exe
+  ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+ffprobe: C:\Users\agai2\Desktop\ffmpeg-9.0.2-essentials_build\ffmpeg-9.0.2-essentials_build\bin\ffprobe.exe
+Build flags:
+  --enable-libass: True
+  --enable-libfreetype: True
+  --enable-libharfbuzz: True
+  --enable-libfribidi: True
+  --enable-fontconfig: True
+  --enable-libfontconfig: False
+  --enable-ffnvcodec: True
+  --enable-nvenc: True
+  --enable-nvdec: True
+  --enable-cuvid: True
+  --enable-cuda-llvm: True
+  --enable-libx264: True
+  --enable-libx265: True
+  --enable-libvpl: True
+  --enable-libzimg: True
+Filters:
+  ass: True
+  subtitles: True
+  loudnorm: True
+  ebur128: True
+  silencedetect: True
+  acrossfade: True
+  afade: True
+  sidechaincompress: True
+  blackdetect: True
+  freezedetect: True
+  scdet: True
+  zscale: True
+  scale_cuda: True
+  hwupload_cuda: True
+Encoders:
+  h264_nvenc: True
+  hevc_nvenc: True
+  av1_nvenc: True
+  libx264: True
+  libx265: True
+  aac: True
+  libopus: True
+  libmp3lame: True
+Functional tests (a listed encoder or filter can still fail at runtime):
+  h264_nvenc encode 1080p: OK
+  libx264 encode 1080p: OK
+  libass subtitle burn-in 1080x1920: OK
+  loudnorm I=-14 TP=-1 LRA=7: OK
+  silencedetect: OK
+  filtergraph from file: -/filter_complex (new syntax): OK
+  filtergraph from file: -filter_complex_script (legacy): FAIL
+          + FullyQualifiedErrorId : NativeCommandError
+       
+      Error splitting the argument list: Option not found
+  mux test.mp4 (libx264 + aac): OK
+  ffprobe JSON: OK | streams 2 | duration 2.000000s
+
+========================================================================
+L-M, Q. Python / environments / packages / SQLite
+========================================================================
+py launcher - installed interpreters:
+  -V:3.14[-64] *   C:\Users\agai2\AppData\Local\Python\pythoncore-3.14-64\python.exe
+   -V:Astral\CPython3.11.14 C:\Users\agai2\AppData\Roaming\uv\python\cpython-3.11.14-windows-x86_64-none\python.exe
+python on PATH: C:\Users\agai2\AppData\Local\Microsoft\WindowsApps\python.exe; C:\Users\agai2\AppData\Local\Python\bin\python.exe
+  note: a Microsoft Store alias (WindowsApps) is on PATH
+conda: not installed
+uv: uv 0.12.17 (635500036 2026-09-18 x86_64-pc-windows-msvc)
+python 3.14.7 | C:\Users\agai2\AppData\Local\Python\pythoncore-3.14-64\python.exe | 64-bit
+in virtualenv: False
+sqlite library: 3.50.4
+  pkg faster-whisper             -
+  pkg ctranslate2                -
+  pkg torch                      -
+  pkg numpy                      -
+  pkg fastapi                    -
+  pkg uvicorn                    -
+  pkg pydantic                   -
+  pkg sqlalchemy                 -
+  pkg alembic                    -
+  pkg psutil                     -
+  pkg pywin32                    -
+  pkg yt-dlp                     -
+  pkg opencv-python              -
+  pkg mediapipe                  -
+  pkg playwright                 -
+  pkg nvidia-cublas-cu12         -
+  pkg nvidia-cudnn-cu12          -
+  pkg google-api-python-client   -
+ctranslate2 check: ModuleNotFoundError No module named 'ctranslate2'
+sqlite3 CLI: not installed (optional)
+
+========================================================================
+N-P. Node / package managers / Git
+========================================================================
+node: v24.14.1
+npm: 11.11.0
+pnpm: not installed
+yarn: not installed
+git: git version 2.54.0.windows.1
+git core.longpaths: not set
+
+========================================================================
+R-T. Disks / project path / write permissions
+========================================================================
+Disk C:    297,6 GB free of    935,3 GB | NTFS
+Project path: C:\AIContentFactory
+  exists: no
+  parent C:\ write: NOT writable (Отказано в доступе по пути "C:\.factory-write-test-da11be86ae75455b814fd95d471d4375".)
+User profile: C:\Users\agai2
+  non-ASCII characters in profile path: False
+TEMP: C:\Users\agai2\AppData\Local\Temp | write: writable
+
+========================================================================
+U. Local ports
+========================================================================
+  port 8000: free
+  port 8001: free
+  port 8080: free
+  port 5173: free
+  port 3000: free
+  port 5432: free
+  port 6379: free
+
+========================================================================
+V. Other relevant tools
+========================================================================
+yt-dlp: not installed
+docker: not installed
+
+========================================================================
+End of report
+========================================================================
