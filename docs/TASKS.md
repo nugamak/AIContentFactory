@@ -20,7 +20,7 @@ Design: report sections C, Q, S, T, U, AI, AJ; spec §49–55, §72, §89–93, 
 - [x] CLI: `factory worker`, `factory supervise`, `factory queue`, `factory kill-switch`, `factory recover`
 - [x] Fault tests: kill a worker mid-job, kill the GPU lock owner, kill the supervisor (Job Object), 4-process lease race, lost-lease fencing, SQLITE_BUSY
 - [x] Doctor: queue and GPU lock checks
-- [ ] CI green on Windows and Linux
+- [x] CI green on Windows and Linux
 - [ ] **Verify on the laptop:** `factory test`, `factory doctor`, `factory supervise` smoke run
 
 ## Not in Phase 3 (by design)
