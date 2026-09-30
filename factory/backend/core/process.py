@@ -48,3 +48,25 @@ def is_alive(pid: int | None, create_time: float | None, *, tolerance_s: float =
     except psutil.AccessDenied:
         # Exists but belongs to another user: it cannot be one of our workers.
         return False
+
+
+def kill_tree(pid: int, create_time: float, *, timeout_s: float = 5.0) -> bool:
+    """Kill a process and all its descendants, if it is still the recorded process.
+
+    Children are collected first, so they cannot be re-parented and lost.
+    Returns False if the process was already gone (or the PID was reused).
+    """
+    if not is_alive(pid, create_time):
+        return False
+    try:
+        root = psutil.Process(pid)
+        procs = [*root.children(recursive=True), root]
+    except psutil.NoSuchProcess:
+        return False
+    for proc in procs:
+        try:
+            proc.kill()
+        except psutil.NoSuchProcess:
+            pass
+    psutil.wait_procs(procs, timeout=timeout_s)
+    return True

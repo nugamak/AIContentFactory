@@ -12,14 +12,15 @@ Design: report sections C, Q, S, T, U, AI, AJ; spec §49–55, §72, §89–93, 
 - [x] Kill switch (spec §148): stored in the DB, checked on every lease
 - [x] Process identity (spec §52): PID + create time, tolerance 1 s
 - [x] Atomic file writes (spec §72): `.tmp` → fsync → validate → sha256 → `os.replace` with retries
-- [ ] Windows Job Object with kill-on-close (spec §55); POSIX fallback for CI
-- [ ] GPU lock (spec §51, report T): Named Mutex `Local\AIContentFactory.GPU0` + DB registry + heartbeat + STALE / RECOVERING
-- [ ] Worker runner: lease → run → heartbeat → result; GPU worker runs one job and exits (spec §49)
-- [ ] Supervisor: spawn workers (BELOW_NORMAL, affinity ≤ 10 cores, `PYTHONUTF8=1`), restart, safe shutdown (spec §149)
-- [ ] Crash recovery at startup (spec §150): leases, workers, GPU locks, `.tmp` files
-- [ ] CLI: `factory worker`, `factory supervise`, `factory queue`, `factory kill-switch`, `factory recover`
-- [ ] Fault tests: kill a worker mid-job, kill the GPU lock owner, kill the supervisor (Job Object), 4-process lease race, lost-lease fencing, SQLITE_BUSY
-- [ ] Doctor: queue and GPU lock checks
+- [x] Windows Job Object with kill-on-close (spec §55), one per worker process so a dead worker's children die too; POSIX fallback for CI
+- [x] GPU lock (spec §51, report T): Named Mutex `Local\AIContentFactory.GPU0` + DB registry + heartbeat + STALE / RECOVERING
+- [x] Worker runner: lease → run → heartbeat → result; GPU worker runs one job and exits (spec §49)
+- [x] Supervisor: spawn workers (BELOW_NORMAL, affinity ≤ 10 cores, `PYTHONUTF8=1`), restart, safe shutdown (spec §149)
+- [x] Crash recovery at startup (spec §150): leases, workers, GPU locks, `.tmp` files
+- [x] CLI: `factory worker`, `factory supervise`, `factory queue`, `factory kill-switch`, `factory recover`
+- [x] Fault tests: kill a worker mid-job, kill the GPU lock owner, kill the supervisor (Job Object), 4-process lease race, lost-lease fencing, SQLITE_BUSY
+- [x] Doctor: queue and GPU lock checks
+- [ ] CI green on Windows and Linux
 - [ ] **Verify on the laptop:** `factory test`, `factory doctor`, `factory supervise` smoke run
 
 ## Not in Phase 3 (by design)

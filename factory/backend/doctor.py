@@ -12,7 +12,6 @@ import platform
 import shutil
 import socket
 import struct
-import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
@@ -21,6 +20,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from factory.backend.core import ffmpeg as ff
+from factory.backend.core import gpu as ff_gpu
 from factory.backend.settings import Settings
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
@@ -181,30 +181,16 @@ class Doctor:
     # -- GPU ------------------------------------------------------------
     def check_gpu(self) -> None:
         g = "gpu"
-        smi = shutil.which("nvidia-smi")
-        if smi is None and sys.platform == "win32":
-            fallback = Path(r"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe")
-            smi = str(fallback) if fallback.is_file() else None
-        if smi is None:
+        if ff_gpu.find_nvidia_smi() is None:
             self.add(g, "nvidia-smi", WARN, "not found — GPU work will use CPU fallbacks")
             return
-        proc = subprocess.run(
-            [smi, "--query-gpu=name,driver_version,memory.total,memory.used,memory.free", "--format=csv,noheader,nounits"],
-            capture_output=True, timeout=20, check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        line = proc.stdout.decode("utf-8", errors="replace").strip().splitlines()
-        if proc.returncode != 0 or not line:
+        info = ff_gpu.query_gpu()
+        if info is None:
             self.add(g, "nvidia-smi", WARN, "query failed")
             return
-        parts = [p.strip() for p in line[0].split(",")]
-        if len(parts) >= 5:
-            name, driver, total, used, free = parts[:5]
-            self.add(g, "gpu", OK, f"{name}, driver {driver}")
-            free_mb = int(float(free))
-            self.add(g, "vram", OK if free_mb >= 4000 else WARN,
-                     f"{free} MiB free of {total} MiB ({used} MiB used by other apps)")
-        else:
-            self.add(g, "gpu", OK, line[0])
+        self.add(g, "gpu", OK, f"{info.name}, driver {info.driver}")
+        self.add(g, "vram", OK if info.free_mb >= 4000 else WARN,
+                 f"{info.free_mb} MiB free of {info.total_mb} MiB ({info.used_mb} MiB used by other apps)")
 
     # -- Database -------------------------------------------------------
     def check_database(self) -> None:
@@ -231,6 +217,56 @@ class Doctor:
         self.add(g, "migrations", OK if current == head else FAIL,
                  f"at {current or 'empty'}, head {head}" + ("" if current == head else " — run `factory db upgrade`"))
 
+    # -- Queue and workers (Phase 3) -------------------------------------
+    def check_queue(self) -> None:
+        g = "queue"
+        from factory.backend.database.base import make_engine
+        from factory.backend.jobs.control import get_kill_switch
+        from factory.backend.jobs.queue import JobQueue
+        from factory.backend.workers.gpu_lock import gpu_lock_status
+        from factory.backend.database.migrate import current_revision, head_revision
+        from factory.backend.workers.registry import live_workers
+
+        url = self.settings.db_url
+        if current_revision(url) != head_revision(url):
+            self.add(g, "queue", WARN, "skipped until the database is at head (`factory db upgrade`)")
+            return
+        engine = make_engine(url)
+        try:
+            switch = get_kill_switch(engine)
+            self.add(g, "kill switch", WARN if switch.get("engaged") else OK,
+                     "ENGAGED — no new jobs start (`factory kill-switch off`)" if switch.get("engaged") else "off")
+            counts = JobQueue(engine).counts()
+            totals: dict[str, int] = {}
+            for states in counts.values():
+                for state, n in states.items():
+                    totals[state] = totals.get(state, 0) + n
+            stuck = totals.get("DEAD_LETTER", 0) + totals.get("FAILED", 0)
+            summary = ", ".join(f"{k}={v}" for k, v in sorted(totals.items())) or "empty"
+            self.add(g, "jobs", WARN if stuck else OK,
+                     summary + (" — see `factory queue status`" if stuck else ""))
+            self.add(g, "workers", OK, f"{len(live_workers(engine))} registered as running")
+            for lock in gpu_lock_status(engine):
+                bad = lock["state"] == "STALE"
+                self.add(g, f"gpu lock {lock['lock_name']}", WARN if bad else OK,
+                         lock["state"] + (" — run `factory recover`" if bad else ""))
+        finally:
+            engine.dispose()
+
+    def check_process_isolation(self) -> None:
+        g = "queue"
+        from factory.backend.workers.jobobject import create_container
+
+        container = create_container(max_cores=self.settings.worker_max_cores)
+        try:
+            if container.kills_on_close:
+                self.add(g, "job object", OK, "Windows Job Object with kill-on-close works")
+            else:
+                self.add(g, "job object", WARN if sys.platform == "win32" else OK,
+                         "POSIX process groups (Job Objects exist only on Windows)")
+        finally:
+            container.close()
+
     # -- Network ports --------------------------------------------------
     def check_ports(self) -> None:
         g = "ports"
@@ -247,6 +283,8 @@ class Doctor:
         self.guard("ffmpeg", "ffmpeg", self.check_ffmpeg)
         self.guard("gpu", "gpu", self.check_gpu)
         self.guard("database", "database", self.check_database)
+        self.guard("queue", "queue", self.check_queue)
+        self.guard("queue", "job object", self.check_process_isolation)
         self.guard("ports", "ports", self.check_ports)
         return self.checks
 

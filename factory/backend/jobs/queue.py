@@ -315,6 +315,14 @@ class JobQueue:
         """Take back every lease of a worker known to be dead, without waiting for expiry."""
         return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow())
 
+    def release_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None) -> list[str]:
+        """Hand back the leases of a worker the factory stopped on purpose (shutdown, kill switch).
+
+        Not the job's fault, so the attempt is given back and it runs again at once.
+        """
+        return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow(),
+                             count_attempt=False)
+
     # -- reads -------------------------------------------------------------
     def get(self, job_id: str) -> dict[str, Any]:
         with self.engine.connect() as conn:
@@ -364,7 +372,7 @@ class JobQueue:
         delay = backoff_delay(attempts, base_s=self.retry_base_s, cap_s=self.retry_cap_s, rng=self.rng)
         return S.RETRY_SCHEDULED, now + delay
 
-    def _reclaim(self, conditions: list[Any], *, reason: str, now: datetime) -> list[str]:
+    def _reclaim(self, conditions: list[Any], *, reason: str, now: datetime, count_attempt: bool = True) -> list[str]:
         reclaimed: list[str] = []
         with write_transaction(self.engine) as conn:
             rows = conn.execute(
@@ -372,13 +380,17 @@ class JobQueue:
                 .where(_jobs.c.state.in_([s.value for s in ACTIVE]), *conditions)
             ).all()
             for row in rows:
-                target, next_at = self._after_failure(ErrorClass.TRANSIENT, row.attempts, row.max_attempts, now)
+                if count_attempt:
+                    target, next_at = self._after_failure(ErrorClass.TRANSIENT, row.attempts, row.max_attempts, now)
+                    attempts = row.attempts
+                else:
+                    target, next_at, attempts = S.RETRY_SCHEDULED, now, max(0, row.attempts - 1)
                 check_transition(row.state, target)
                 conn.execute(
                     update(_jobs).where(_jobs.c.id == row.id)
-                    .values(state=target.value, error_class=ErrorClass.TRANSIENT.value, last_error=reason,
-                            next_attempt_at=next_at, finished_at=None if target is S.RETRY_SCHEDULED else now,
-                            **_cleared_lease(now))
+                    .values(state=target.value, attempts=attempts, error_class=ErrorClass.TRANSIENT.value,
+                            last_error=reason, next_attempt_at=next_at,
+                            finished_at=None if target is S.RETRY_SCHEDULED else now, **_cleared_lease(now))
                 )
                 reclaimed.append(row.id)
         return reclaimed

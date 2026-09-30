@@ -1,0 +1,177 @@
+"""Worker process: lease -> run -> heartbeat -> result (report sections C, Q).
+
+Started by the supervisor as ``python -m factory.backend.workers.runner``.
+With ``--handshake`` it waits for "go" on stdin before doing anything, which
+the supervisor sends only after the process is inside the Job Object, so no
+child (ffmpeg) can be started outside it. If the supervisor dies first, stdin
+closes and the worker exits.
+
+A GPU worker runs exactly one job and exits (spec §49): the OS frees all
+VRAM with the process.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import threading
+import time
+from dataclasses import dataclass, field
+
+from sqlalchemy import Engine
+from sqlalchemy.exc import OperationalError
+
+from factory.backend.core.ids import utcnow
+from factory.backend.core.logging import configure_logging, get_logger
+from factory.backend.core.process import ProcessIdentity, current_identity
+from factory.backend.database.base import make_engine
+from factory.backend.jobs.queue import JobQueue, Lease, LeaseLost
+from factory.backend.jobs.retry import PermanentJobError
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.settings import Settings, get_settings
+from factory.backend.workers import registry
+from factory.backend.workers.context import Handler, JobCancelled, JobContext, ResourceUnavailable
+from factory.backend.workers.handlers import load_handlers
+from factory.backend.workers.jobobject import ensure_in_own_container
+from factory.backend.workers.registry import WorkerState
+
+log = get_logger(__name__)
+
+EXIT_OK = 0
+EXIT_NO_HANDSHAKE = 3
+
+
+@dataclass
+class Worker:
+    settings: Settings
+    engine: Engine
+    kind: ResourceClass
+    max_jobs: int | None = None
+    idle_exit_s: float | None = None
+    handlers: dict[str, Handler] = field(default_factory=load_handlers)
+
+    def __post_init__(self) -> None:
+        self.queue = JobQueue(self.engine, lease_ttl_s=self.settings.lease_ttl_s,
+                              retry_base_s=self.settings.retry_base_s, retry_cap_s=self.settings.retry_cap_s)
+        self.identity: ProcessIdentity = current_identity()
+        self.uuid = registry.register_worker(self.engine, self.kind.value, self.identity)
+        self.stop = threading.Event()
+        self._lease: Lease | None = None
+        self._cancel: threading.Event | None = None
+        self._lock = threading.Lock()
+
+    # -- main loop --------------------------------------------------------
+    def run(self) -> int:
+        log.info("worker.started", worker=self.uuid, kind=self.kind.value, pid=self.identity.pid)
+        beat = threading.Thread(target=self._heartbeat_loop, name="worker-heartbeat", daemon=True)
+        beat.start()
+        done = 0
+        idle_since = time.monotonic()
+        try:
+            while not self.stop.is_set():
+                try:
+                    lease = self.queue.lease(self.uuid, self.kind)
+                except OperationalError as exc:        # SQLITE_BUSY beyond busy_timeout: try again
+                    log.warning("worker.lease_failed", error=str(exc))
+                    lease = None
+                if lease is None:
+                    if self.idle_exit_s is not None and time.monotonic() - idle_since >= self.idle_exit_s:
+                        break
+                    self.stop.wait(self.settings.worker_poll_s)
+                    continue
+                self._run_one(lease)
+                done += 1
+                idle_since = time.monotonic()
+                if self.max_jobs is not None and done >= self.max_jobs:
+                    break
+        finally:
+            self.stop.set()
+            beat.join(timeout=self.settings.heartbeat_s + 5)
+            registry.mark_finished(self.engine, self.uuid, WorkerState.STOPPED, exit_code=EXIT_OK)
+            log.info("worker.stopped", worker=self.uuid, jobs=done)
+        return EXIT_OK
+
+    def _run_one(self, lease: Lease) -> None:
+        bound = log.bind(worker=self.uuid, job=lease.job_id, stage=lease.stage, attempt=lease.attempt)
+        cancel = threading.Event()
+        with self._lock:
+            self._lease, self._cancel = lease, cancel
+        registry.set_state(self.engine, self.uuid, WorkerState.BUSY, job_id=lease.job_id)
+        try:
+            try:
+                self.queue.start(lease)
+            except LeaseLost:
+                bound.warning("job.lease_lost_before_start")
+                return
+            handler = self.handlers.get(lease.stage)
+            ctx = JobContext(lease, self.settings, self.engine, self.uuid, self.identity, cancel)
+            bound.info("job.started")
+            try:
+                if handler is None:
+                    raise PermanentJobError(f"no handler for stage {lease.stage!r}")
+                result = handler(ctx)
+                ctx.check_cancelled()
+                self.queue.complete(lease, result)
+                bound.info("job.completed")
+            except ResourceUnavailable as exc:
+                self.queue.defer(lease, exc.retry_after_s, reason=exc.reason)
+                bound.info("job.deferred", reason=exc.reason)
+            except (JobCancelled, LeaseLost):
+                bound.warning("job.cancelled_or_lease_lost")
+            except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job
+                try:
+                    state = self.queue.fail(lease, exc)
+                    bound.warning("job.failed", error=f"{type(exc).__name__}: {exc}", new_state=state.value)
+                except LeaseLost:
+                    bound.warning("job.failed_after_lease_lost", error=str(exc))
+        finally:
+            with self._lock:
+                self._lease, self._cancel = None, None
+            registry.set_state(self.engine, self.uuid, WorkerState.IDLE)
+
+    # -- heartbeat thread ---------------------------------------------------
+    def _heartbeat_loop(self) -> None:
+        while not self.stop.wait(self.settings.heartbeat_s):
+            try:
+                if registry.beat(self.engine, self.uuid):
+                    log.info("worker.stop_requested", worker=self.uuid)
+                    self.stop.set()                    # finish the current job, lease nothing new
+                with self._lock:
+                    lease, cancel = self._lease, self._cancel
+                if lease is not None and cancel is not None:
+                    try:
+                        self.queue.heartbeat(lease)
+                    except LeaseLost:
+                        log.warning("job.lease_lost", job=lease.job_id)
+                        cancel.set()
+            except Exception as exc:  # noqa: BLE001 - a missed beat is not fatal; the TTL covers several
+                log.warning("worker.heartbeat_failed", error=f"{type(exc).__name__}: {exc}",
+                            at=utcnow().isoformat())
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="factory-worker")
+    parser.add_argument("--kind", required=True, choices=[c.value for c in ResourceClass])
+    parser.add_argument("--slot", type=int, default=0)
+    parser.add_argument("--max-jobs", type=int)
+    parser.add_argument("--idle-exit", type=float, help="exit after this many idle seconds")
+    parser.add_argument("--handshake", action="store_true", help="wait for 'go' on stdin first")
+    args = parser.parse_args(argv)
+
+    if args.handshake and sys.stdin.readline().strip() != "go":
+        return EXIT_NO_HANDSHAKE
+    ensure_in_own_container()
+
+    settings = get_settings()
+    configure_logging(settings.logs_dir, settings.log_level, filename=f"worker-{args.kind.lower()}-{args.slot}.jsonl")
+    kind = ResourceClass(args.kind)
+    max_jobs = 1 if kind is ResourceClass.GPU else args.max_jobs   # spec §49: one job per GPU process
+    engine = make_engine(settings.db_url)
+    try:
+        return Worker(settings, engine, kind, max_jobs=max_jobs, idle_exit_s=args.idle_exit).run()
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

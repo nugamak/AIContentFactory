@@ -6,7 +6,7 @@ from factory.backend.doctor import FAIL, OK, Doctor, render_text
 def test_doctor_runs_every_group_without_crashing(migrated):
     checks = Doctor(migrated, quick=True).run_all()
     groups = {c.group for c in checks}
-    assert {"system", "storage", "ffmpeg", "gpu", "database", "ports"} <= groups
+    assert {"system", "storage", "ffmpeg", "gpu", "database", "queue", "ports"} <= groups
     assert not any("check crashed" in c.detail for c in checks), render_text(checks)
 
 

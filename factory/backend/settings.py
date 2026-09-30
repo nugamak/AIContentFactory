@@ -58,6 +58,29 @@ class Settings(BaseSettings):
 
     log_level: str = Field(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR)$")
 
+    # Queue and workers (report sections C, Q). Seconds unless named otherwise.
+    lease_ttl_s: float = 60.0
+    heartbeat_s: float = 10.0
+    worker_poll_s: float = 2.0
+    supervisor_tick_s: float = 2.0
+    shutdown_grace_s: float = 30.0
+    retry_base_s: float = 5.0
+    retry_cap_s: float = 600.0
+    cpu_workers: int = Field(default=1, ge=0, le=4)
+    net_workers: int = Field(default=1, ge=0, le=2)
+    pub_workers: int = Field(default=1, ge=0, le=1)
+    ai_workers: int = Field(default=1, ge=0, le=2)
+    gpu_enabled: bool = True
+    worker_max_cores: int = 10          # spec §153: leave cores for the desktop
+
+    # GPU lock (report sections S, T).
+    gpu_lock_name: str = Field(default="AIContentFactory.GPU0", pattern=r"^[A-Za-z0-9._-]{1,80}$")
+    gpu_heartbeat_s: float = 5.0
+    gpu_stale_s: float = 30.0
+    gpu_cooldown_s: float = 3.0
+    gpu_vram_margin_mb: int = 512
+    gpu_recovery_timeout_s: float = 60.0
+
     @field_validator("host")
     @classmethod
     def _loopback_only(cls, value: str) -> str:
@@ -103,6 +126,11 @@ class Settings(BaseSettings):
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
 
+    @property
+    def locks_dir(self) -> Path:
+        """Lock files for the POSIX GPU lock fallback (Windows uses a named mutex)."""
+        return self.data_dir / "locks"
+
     def data_dirs(self) -> list[Path]:
         return [
             self.db_path.parent,
@@ -111,6 +139,7 @@ class Settings(BaseSettings):
             self.logs_dir,
             self.telemetry_dir,
             self.backups_dir,
+            self.locks_dir,
         ]
 
     def ensure_dirs(self) -> None:

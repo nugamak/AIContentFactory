@@ -1,0 +1,84 @@
+"""What a job handler gets: its lease, a cancel flag, a temp folder and the GPU."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Engine
+
+from factory.backend.core.process import ProcessIdentity
+from factory.backend.jobs.queue import Lease
+from factory.backend.jobs.retry import JobError
+from factory.backend.jobs.states import ErrorClass
+from factory.backend.settings import Settings
+from factory.backend.workers.gpu_lock import AcquireOutcome, GpuLock, GpuOwner
+
+
+class JobCancelled(JobError):
+    """The lease was lost or the job was cancelled; stop and write nothing."""
+
+    error_class = ErrorClass.TRANSIENT
+
+
+class ResourceUnavailable(Exception):
+    """The job cannot run now (GPU busy, not enough VRAM). It goes to WAITING_RESOURCE."""
+
+    def __init__(self, reason: str, retry_after_s: float = 30.0) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.retry_after_s = retry_after_s
+
+
+Handler = Callable[["JobContext"], "dict[str, Any] | None"]
+
+
+@dataclass
+class JobContext:
+    lease: Lease
+    settings: Settings
+    engine: Engine
+    worker_uuid: str
+    identity: ProcessIdentity
+    cancel: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def payload(self) -> dict[str, Any]:
+        return self.lease.payload
+
+    @property
+    def temp_dir(self) -> Path:
+        """data/temp/<job_id>/ — the only place a job writes intermediate files (report section AA)."""
+        path = self.settings.temp_dir / self.lease.job_id
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def check_cancelled(self) -> None:
+        if self.cancel.is_set():
+            raise JobCancelled(f"job {self.lease.job_id} cancelled")
+
+    def wait(self, seconds: float) -> None:
+        """Sleep that wakes up on cancellation."""
+        if self.cancel.wait(seconds):
+            self.check_cancelled()
+
+    @contextmanager
+    def gpu(self, *, timeout_s: float = 5.0) -> Iterator[AcquireOutcome]:
+        """Hold the GPU for the block, or raise ResourceUnavailable (spec §50)."""
+        lock = GpuLock(self.settings, self.engine)
+        owner = GpuOwner(self.worker_uuid, self.identity.pid, self.identity.create_time, self.lease.job_id,
+                         self.lease.stage, self.lease.est_vram_mb or 0)
+        try:
+            outcome = lock.acquire(owner, timeout_s=timeout_s)
+            if not outcome.acquired:
+                raise ResourceUnavailable(outcome.reason)
+            try:
+                yield outcome
+            finally:
+                lock.release()
+        finally:
+            lock.close()

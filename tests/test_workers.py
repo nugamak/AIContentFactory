@@ -1,0 +1,237 @@
+"""Worker, supervisor and fault-injection tests (report section AK, spec §155).
+
+These start real worker processes. Timings come from the ``fast`` fixture.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import threading
+import time
+from contextlib import contextmanager
+
+import pytest
+from sqlalchemy import text
+
+from factory.backend.core.atomic import tmp_path_for
+from factory.backend.core.ids import new_ulid
+from factory.backend.core.process import is_alive
+from factory.backend.database.base import make_engine, write_transaction
+from factory.backend.jobs.control import set_kill_switch
+from factory.backend.jobs.queue import JobQueue, JobSpec
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.workers.gpu_lock import gpu_lock_status
+from factory.backend.workers.recovery import recover
+from factory.backend.workers.registry import live_workers
+from factory.backend.workers.runner import Worker
+from factory.backend.workers.supervisor import Supervisor, worker_env, worker_python
+from tests.helpers import hard_kill, pid_gone, read_marker, wait_for
+
+CPU, GPU = ResourceClass.CPU, ResourceClass.GPU
+
+
+def enqueue(queue: JobQueue, stage: str, rc: ResourceClass = CPU, **payload) -> str:
+    max_attempts = payload.pop("max_attempts", 3)
+    spec = JobSpec(stage=stage, resource_class=rc, payload=payload, idempotency_key=new_ulid(),
+                   max_attempts=max_attempts)
+    return queue.enqueue(spec).job_id
+
+
+def state(queue: JobQueue, job_id: str) -> str:
+    return queue.get(job_id)["state"]
+
+
+@pytest.fixture
+def queue(fast, fast_engine):
+    return JobQueue(fast_engine, lease_ttl_s=fast.lease_ttl_s, retry_base_s=fast.retry_base_s,
+                    retry_cap_s=fast.retry_cap_s)
+
+
+@contextmanager
+def running_supervisor(settings, engine):
+    sup = Supervisor(settings, engine)
+    stop = threading.Event()
+    thread = threading.Thread(target=sup.run, args=(stop,), daemon=True)
+    thread.start()
+    try:
+        yield sup
+    finally:
+        stop.set()
+        thread.join(timeout=60)
+        assert not thread.is_alive(), "supervisor did not shut down"
+
+
+# -- worker loop, in process ------------------------------------------------------
+
+def test_worker_records_results_and_failures(fast, fast_engine, queue):
+    ok = enqueue(queue, "diag.noop")
+    transient = enqueue(queue, "diag.fail", error_class="TRANSIENT", max_attempts=1)
+    permanent = enqueue(queue, "diag.fail", error_class="PERMANENT")
+    unknown = enqueue(queue, "no.such.stage")
+    Worker(fast, fast_engine, CPU, idle_exit_s=0.5).run()
+    assert queue.get(ok)["result"]["ok"] is True
+    assert state(queue, transient) == "DEAD_LETTER"          # TRANSIENT, attempts exhausted
+    assert state(queue, permanent) == "FAILED"               # PERMANENT: never retried
+    assert state(queue, unknown) == "FAILED"
+    assert "no handler" in queue.get(unknown)["last_error"]
+    assert live_workers(fast_engine) == []                   # the worker de-registered itself
+
+
+def test_lease_waits_for_a_busy_writer_instead_of_failing(fast, fast_engine, queue):
+    """SQLITE_BUSY: BEGIN IMMEDIATE waits on busy_timeout while another writer holds the lock."""
+    job = enqueue(queue, "diag.noop")
+    holding, release = threading.Event(), threading.Event()
+
+    def writer():
+        other = make_engine(fast.db_url)
+        with write_transaction(other) as conn:
+            conn.execute(text("UPDATE jobs SET priority = priority"))
+            holding.set()
+            release.wait(5)
+        other.dispose()
+
+    t = threading.Thread(target=writer)
+    t.start()
+    holding.wait(5)
+    threading.Timer(0.5, release.set).start()
+    started = time.monotonic()
+    lease = queue.lease("w", CPU)
+    assert lease is not None and lease.job_id == job
+    assert time.monotonic() - started >= 0.4
+    t.join()
+
+
+# -- supervisor and fault injection ------------------------------------------------
+
+def test_supervisor_runs_cpu_and_gpu_jobs(fast, fast_engine, queue):
+    cpu_jobs = [enqueue(queue, "diag.noop", n=i) for i in range(3)]
+    gpu_job = enqueue(queue, "diag.gpu_hold", GPU, seconds=0.1)
+    with running_supervisor(fast, fast_engine) as sup:
+        wait_for(lambda: all(state(queue, j) == "COMPLETED" for j in [*cpu_jobs, gpu_job]), what="jobs")
+        # spec §49: the GPU worker exits after its single job.
+        wait_for(lambda: sup.gpu_slot.proc is None, what="GPU worker exit")
+    assert live_workers(fast_engine) == []
+
+
+def test_killed_worker_mid_job_is_retried(fast, fast_engine, queue):
+    job = enqueue(queue, "diag.sleep", seconds=1.0)
+    with running_supervisor(fast, fast_engine):
+        first = wait_for(lambda: read_marker(fast.temp_dir, job), what="job start")
+        hard_kill(first["pid"])
+        wait_for(lambda: state(queue, job) == "COMPLETED", what="retry to complete")
+    row = queue.get(job)
+    assert row["attempts"] == 2 and row["result"]["attempt"] == 2
+    assert row["result"]["pid"] != first["pid"]
+
+
+def test_killed_worker_does_not_leave_its_child_running(fast, fast_engine, queue):
+    """Spec §55: the worker's container is closed, so its ffmpeg stand-in dies too."""
+    job = enqueue(queue, "diag.spawn_child", seconds=600, max_attempts=1)
+    with running_supervisor(fast, fast_engine):
+        marker = wait_for(lambda: read_marker(fast.temp_dir, job), what="child start")
+        assert not pid_gone(marker["child_pid"])
+        hard_kill(marker["pid"])
+        wait_for(lambda: pid_gone(marker["child_pid"]), timeout=15, what="orphan child killed")
+        wait_for(lambda: state(queue, job) == "DEAD_LETTER", what="job reclaimed")
+
+
+def test_killed_gpu_owner_frees_the_gpu_for_the_next_job(fast, fast_engine, queue):
+    stuck = enqueue(queue, "diag.gpu_hold", GPU, seconds=600, max_attempts=1)
+    with running_supervisor(fast, fast_engine):
+        marker = wait_for(lambda: read_marker(fast.temp_dir, stuck), what="GPU job start")
+        lock = next(r for r in gpu_lock_status(fast_engine) if r["lock_name"] == fast.gpu_lock_name)
+        assert lock["state"] == "LOCKED" and lock["pid"] == marker["pid"]
+        hard_kill(marker["pid"])
+        wait_for(lambda: state(queue, stuck) == "DEAD_LETTER", what="stuck job reclaimed")
+        after = enqueue(queue, "diag.gpu_hold", GPU, seconds=0.1)
+        wait_for(lambda: state(queue, after) == "COMPLETED", what="next GPU job")
+
+
+def test_kill_switch_with_cancel_active_preserves_the_job(fast, fast_engine, queue):
+    job = enqueue(queue, "diag.sleep", seconds=600)
+    with running_supervisor(fast, fast_engine) as sup:
+        marker = wait_for(lambda: read_marker(fast.temp_dir, job), what="job start")
+        set_kill_switch(fast_engine, True, actor="test", reason="STOP ALL", cancel_active=True)
+        wait_for(lambda: pid_gone(marker["pid"]), what="worker terminated")
+        wait_for(lambda: state(queue, job) == "RETRY_SCHEDULED", what="job back in the queue")
+        assert queue.get(job)["attempts"] == 0                  # stopped on purpose: attempt given back
+        time.sleep(1.0)
+        assert sup.worker_pids() == {}                       # nothing respawned while engaged
+        assert state(queue, job) == "RETRY_SCHEDULED"
+        queue.cancel(job)
+        set_kill_switch(fast_engine, False, actor="test")
+        wait_for(lambda: sup.worker_pids(), what="workers back after release")
+
+
+def test_safe_shutdown_terminates_workers_and_reclaims_leases(fast, fast_engine, queue):
+    fast.shutdown_grace_s = 0.5
+    job = enqueue(queue, "diag.sleep", seconds=600)
+    with running_supervisor(fast, fast_engine):
+        marker = wait_for(lambda: read_marker(fast.temp_dir, job), what="job start")
+    assert pid_gone(marker["pid"])
+    assert state(queue, job) == "RETRY_SCHEDULED"
+    assert queue.get(job)["attempts"] == 0
+    assert live_workers(fast_engine) == []
+
+
+def test_killing_the_supervisor_kills_workers_and_children(fast, fast_engine, queue):
+    """Windows: kill-on-close Job Objects. POSIX: PR_SET_PDEATHSIG covers the worker only."""
+    job = enqueue(queue, "diag.spawn_child", seconds=600)
+    sup = subprocess.Popen([worker_python(), "-m", "factory.cli", "supervise"], env=worker_env(fast),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    marker = None
+    try:
+        marker = wait_for(lambda: read_marker(fast.temp_dir, job), what="child start")
+        hard_kill(sup.pid)
+        sup.wait()
+        if sys.platform == "win32" or sys.platform.startswith("linux"):
+            wait_for(lambda: pid_gone(marker["pid"]), timeout=15, what="worker killed with the supervisor")
+        if sys.platform == "win32":
+            wait_for(lambda: pid_gone(marker["child_pid"]), timeout=15, what="child killed with the supervisor")
+    finally:
+        sup.kill()
+        if marker:
+            hard_kill(marker["pid"])
+            hard_kill(marker["child_pid"])
+    # The next start recovers the lease of the dead worker.
+    report = recover(fast, fast_engine, remove_tmp=True)
+    assert job in report.reclaimed_jobs
+
+
+def test_startup_recovery_removes_orphan_tmp_files_only(fast, fast_engine, queue):
+    finished = enqueue(queue, "diag.noop")
+    running = enqueue(queue, "diag.noop", n=2)
+    Worker(fast, fast_engine, CPU, max_jobs=1).run()            # completes `finished`
+    lease = queue.lease("w-alive", CPU)
+    assert lease.job_id == running
+    queue.start(lease)
+    orphan = tmp_path_for(fast.temp_dir / finished / "clip.mp4")
+    keep = tmp_path_for(fast.temp_dir / running / "clip.mp4")
+    for path in (orphan, keep):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"half")
+    report = recover(fast, fast_engine, remove_tmp=True)
+    assert report.tmp_files_removed == 1
+    assert not orphan.exists() and keep.exists()
+
+
+def test_recovery_detects_dead_worker_by_pid_and_create_time(fast, fast_engine, queue):
+    job = enqueue(queue, "diag.noop")
+    proc = subprocess.Popen([worker_python(), "-c", "import time; time.sleep(60)"], env=worker_env(fast))
+    try:
+        from factory.backend.core.process import identify
+        from factory.backend.workers.registry import register_worker
+
+        identity = identify(proc.pid)
+        uuid = register_worker(fast_engine, "CPU", identity)
+        lease = queue.lease(uuid, CPU)
+        assert lease.job_id == job
+        assert recover(fast, fast_engine, remove_tmp=False).reclaimed_jobs == []    # alive: kept
+        proc.kill()
+        proc.wait()
+        assert not is_alive(identity.pid, identity.create_time)
+        report = recover(fast, fast_engine, remove_tmp=False)
+        assert report.dead_workers == [uuid] and report.reclaimed_jobs == [job]
+    finally:
+        proc.kill()

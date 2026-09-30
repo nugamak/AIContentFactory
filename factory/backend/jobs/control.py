@@ -37,11 +37,16 @@ def kill_switch_engaged(conn: Connection) -> bool:
     return bool(state and state.get("engaged"))
 
 
-def set_kill_switch(engine: Engine, engaged: bool, *, actor: str, reason: str | None = None) -> None:
+def set_kill_switch(
+    engine: Engine, engaged: bool, *, actor: str, reason: str | None = None, cancel_active: bool = False
+) -> None:
+    """Engage / release STOP ALL. ``cancel_active`` also terminates running workers;
+    their jobs return to the queue with their state preserved."""
+    value = {"engaged": engaged, "reason": reason, "cancel_active": engaged and cancel_active}
     with write_transaction(engine) as conn:
-        write_state(conn, KILL_SWITCH, {"engaged": engaged, "reason": reason}, actor=actor)
+        write_state(conn, KILL_SWITCH, value, actor=actor)
 
 
 def get_kill_switch(engine: Engine) -> dict[str, Any]:
     with engine.connect() as conn:
-        return read_state(conn, KILL_SWITCH) or {"engaged": False, "reason": None}
+        return read_state(conn, KILL_SWITCH) or {"engaged": False, "reason": None, "cancel_active": False}
