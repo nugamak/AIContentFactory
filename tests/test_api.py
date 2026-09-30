@@ -18,7 +18,9 @@ def client(migrated, tmp_path):
     with make_session_factory(engine).begin() as session:
         seed_from_files(session, migrated.configs_dir)
     engine.dispose()
-    with TestClient(create_app(migrated, ui_dir=tmp_path / "no-ui")) as c:
+    # Disk thresholds at 0: the system state must not depend on the test machine's free space.
+    settings = migrated.model_copy(update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
+    with TestClient(create_app(settings, ui_dir=tmp_path / "no-ui")) as c:
         yield c
 
 
