@@ -54,7 +54,10 @@ jobs:
           uv sync --locked
           uv run factory db upgrade
           uv run factory db seed
-          nohup uv run factory serve > "$RUNNER_TEMP/serve.log" 2>&1 &
+          # Run from the venv directly: a background `uv run` would hold the uv
+          # cache lock and block setup-uv's cache pruning at the end of the job.
+          nohup .venv/bin/python -m factory.cli serve > "$RUNNER_TEMP/serve.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/serve.pid"
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health && break; sleep 1; done
       - name: End-to-end tests
         working-directory: frontend
@@ -64,3 +67,6 @@ jobs:
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/serve.log"
+      - name: Stop the Control Center
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/serve.pid")" 2>/dev/null || true
