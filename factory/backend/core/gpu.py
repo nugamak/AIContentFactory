@@ -18,6 +18,7 @@ class GpuInfo:
     total_mb: int
     used_mb: int
     free_mb: int
+    utilization_pct: int | None = None
 
 
 def find_nvidia_smi() -> str | None:
@@ -34,7 +35,7 @@ def query_gpu(index: int = 0, *, timeout_s: float = 20.0) -> GpuInfo | None:
         return None
     try:
         proc = subprocess.run(
-            [smi, f"--id={index}", "--query-gpu=name,driver_version,memory.total,memory.used,memory.free",
+            [smi, f"--id={index}", "--query-gpu=name,driver_version,memory.total,memory.used,memory.free,utilization.gpu",
              "--format=csv,noheader,nounits"],
             capture_output=True, timeout=timeout_s, check=False,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -51,4 +52,10 @@ def query_gpu(index: int = 0, *, timeout_s: float = 20.0) -> GpuInfo | None:
         total, used, free = (int(float(v)) for v in parts[2:5])
     except ValueError:
         return None
-    return GpuInfo(parts[0], parts[1], total, used, free)
+    utilization: int | None = None
+    if len(parts) > 5:
+        try:
+            utilization = int(float(parts[5]))
+        except ValueError:   # "[N/A]" on some laptop GPUs
+            utilization = None
+    return GpuInfo(parts[0], parts[1], total, used, free, utilization)

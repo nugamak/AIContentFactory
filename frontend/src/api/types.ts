@@ -1,0 +1,227 @@
+/** Shapes returned by factory/backend/api/routes/*. Keep in sync with the backend. */
+
+export type DiscoveryMode = "AUTO_DISCOVERY" | "SPECIFIC_TOPIC" | "TREND_WATCH" | "MANUAL_SEARCH";
+export type SourceType =
+  | "STANDARD_VIDEO"
+  | "LONG_FORM_VIDEO"
+  | "STREAM_VOD"
+  | "LIVE_STREAM"
+  | "SHORT"
+  | "PODCAST"
+  | "LOCAL_FILE"
+  | "CLOUD_MEDIA";
+export type OverrideScope = "THIS_RUN_ONLY" | "HOURS_24" | "DAYS_7" | "UNTIL_DISABLED";
+export type Platform = "YOUTUBE" | "TIKTOK" | "INSTAGRAM";
+
+export interface Discovery {
+  mode: DiscoveryMode;
+  base_mode: DiscoveryMode;
+  optional_topic: string | null;
+  keywords: string[];
+  negative_keywords: string[];
+  languages: string[];
+  freshness_days: number;
+  source_types: SourceType[];
+  query_intents: string[];
+  candidate_limit: number;
+  ranking_profile: string;
+  moment_profile: string;
+  schedule: string | null;
+}
+
+export interface Override {
+  id: string;
+  topic: string | null;
+  scope: OverrideScope;
+  mode: DiscoveryMode | null;
+  instruction: string | null;
+  created_at: string;
+  expires_at: string | null;
+}
+
+export interface Account {
+  id: string;
+  slug: string;
+  name: string;
+  status: "ACTIVE" | "PAUSED" | "ARCHIVED";
+  config_version: number;
+  niche: string;
+  language: string;
+  timezone: string;
+  platforms: Platform[];
+  daily_target: number;
+  produced_today: number;
+  approval_mode: "AUTO" | "REVIEW" | "MANUAL";
+  discovery: Discovery;
+  branding: {
+    enabled: boolean;
+    watermark_asset: string | null;
+    watermark_position: string;
+    watermark_opacity: number;
+    font: string;
+    intro_asset: string | null;
+    outro_asset: string | null;
+  };
+  subtitles: { enabled: boolean; style: string; karaoke: boolean; max_words_per_line: number };
+  publishing: { slots: string[]; catch_up_policy: string; max_catch_up_per_day: number };
+  budgets: { per_job_usd: number; daily_usd: number; monthly_usd: number };
+  ai: Record<string, string>;
+  overrides: Override[];
+  config_hash: string;
+  sources: { level: string; entity_id: string; version: number }[];
+}
+
+export interface Telemetry {
+  cpu: { available: boolean; percent: number; cores: number };
+  ram: { available: boolean; used_gb: number; total_gb: number; percent: number };
+  disk: {
+    available: boolean;
+    path: string;
+    free_gb: number;
+    total_gb: number;
+    state: "OK" | "WARNING" | "CRITICAL";
+    warning_gb: number;
+    critical_gb: number;
+  };
+  gpu:
+    | {
+        available: true;
+        name: string;
+        driver: string;
+        total_mb: number;
+        used_mb: number;
+        free_mb: number;
+        utilization_pct: number | null;
+      }
+    | { available: false; reason: string };
+}
+
+export interface Notice {
+  level: "danger" | "warning" | "info";
+  title: string;
+  detail: string;
+}
+
+export interface SystemStatus {
+  version: string;
+  overall: "RUNNING" | "IDLE" | "STOPPED" | "DEGRADED";
+  kill_switch: { engaged: boolean; reason: string | null; cancel_active: boolean };
+  supervisor_running: boolean;
+  workers_live: number;
+  jobs: {
+    active: number;
+    waiting: number;
+    dead_letter: number;
+    failed: number;
+    completed: number;
+    by_state: Record<string, number>;
+  };
+  notices: Notice[];
+  checked_at: string;
+}
+
+export type JobState =
+  | "QUEUED"
+  | "LEASED"
+  | "RUNNING"
+  | "WAITING_RESOURCE"
+  | "WAITING_APPROVAL"
+  | "WAITING_QUOTA"
+  | "PUBLISH_STATUS_UNKNOWN"
+  | "RETRY_SCHEDULED"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED"
+  | "DEAD_LETTER";
+
+export interface Job {
+  id: string;
+  stage: string;
+  pipeline_step: string | null;
+  resource_class: string;
+  state: JobState;
+  priority: number;
+  attempts: number;
+  max_attempts: number;
+  pipeline_id: string | null;
+  account_id: string | null;
+  lease_owner: string | null;
+  error_class: string | null;
+  last_error: string | null;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  next_attempt_at: string;
+  heartbeat_at: string | null;
+}
+
+export interface WorkerRow {
+  worker_uuid: string;
+  kind: string;
+  pid: number;
+  host: string;
+  state: "IDLE" | "BUSY" | "STOPPING" | "STOPPED" | "DEAD" | "OFFLINE";
+  current_job_id: string | null;
+  started_at: string;
+  heartbeat_at: string;
+  heartbeat_age_s: number;
+  runtime_s: number;
+  stopped_at: string | null;
+  exit_code: number | null;
+}
+
+export interface GpuLock {
+  lock_name: string;
+  state: "AVAILABLE" | "LOCKED" | "STALE" | "RECOVERING";
+  pid: number | null;
+  job_id: string | null;
+  stage: string | null;
+  est_vram_mb: number | null;
+  acquired_at: string | null;
+  heartbeat_at: string | null;
+  released_at: string | null;
+}
+
+export interface WorkersResponse {
+  live: WorkerRow[];
+  recent: WorkerRow[];
+  expected_slots: string[];
+  gpu_enabled: boolean;
+  gpu_locks: GpuLock[];
+  gpu_lock_name: string;
+}
+
+export interface Connection {
+  id: string;
+  name: string;
+  kind: "platform" | "ai";
+  phase: number | null;
+  state: "CONNECTED" | "NOT_CONNECTED" | "AUTH_REQUIRED" | "DEGRADED" | "DISABLED";
+  used_by: string[];
+  key_stored: boolean | null;
+  detail: string;
+}
+
+export type RoutingMode = "LOCAL_FIRST" | "CLOUD_FIRST" | "LOCAL_ONLY" | "CLOUD_ONLY" | "HYBRID";
+
+export interface ProvidersResponse {
+  routing: { mode: RoutingMode; is_default: boolean; modes: RoutingMode[] };
+  cloud: { id: string; name: string; phase: number | null; planned: boolean; key_stored: boolean | null; roles: string[] }[];
+  local: { id: string; name: string; detected: boolean | null; models: string[]; roles: string[] }[];
+  mock_roles: string[];
+}
+
+export interface LogRecord {
+  timestamp: string | null;
+  level: string;
+  event: string;
+  source: string;
+  fields: Record<string, unknown>;
+}
+
+export interface DoctorResponse {
+  checks: { group: string; name: string; status: "OK" | "WARN" | "FAIL"; detail: string }[];
+  summary: { OK: number; WARN: number; FAIL: number };
+}

@@ -1,6 +1,6 @@
 [project]
 name = "ai-content-factory"
-version = "0.3.0"
+version = "0.4.0"
 description = "Local-first, Windows-first engine for short-form video: discovery, production, publishing."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"

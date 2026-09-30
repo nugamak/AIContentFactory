@@ -119,6 +119,9 @@ def cmd_serve(_args: argparse.Namespace) -> int:
 
     settings = get_settings()
     configure_logging(settings.logs_dir, settings.log_level)
+    if not (settings.project_root / "frontend" / "dist" / "index.html").is_file():
+        print("The web UI is not built yet: run `factory ui build` once. The API works without it.")
+    print(f"Control Center: http://{settings.host}:{settings.port}  (API docs: /api/docs)", flush=True)
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_config=None)
     return 0
 
@@ -270,6 +273,21 @@ def cmd_recover(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui_build(_args: argparse.Namespace) -> int:
+    """Install the locked frontend packages and build the web UI into frontend/dist."""
+    frontend = get_settings().project_root / "frontend"
+    npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
+    if npm is None:
+        print("npm not found. Install Node.js 20.19+ or 22.12+ (the audit found Node 24 on this laptop).")
+        return 1
+    for step in (["ci"], ["run", "build"]):
+        code = subprocess.call([npm, *step], cwd=frontend)
+        if code:
+            return code
+    print(f"Web UI built into {frontend / 'dist'}. Start it with: factory serve")
+    return 0
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     root = get_settings().project_root
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
@@ -302,7 +320,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--freeze", action="store_true", help="also store it as an immutable snapshot")
     p.set_defaults(func=cmd_config_show)
 
-    sub.add_parser("serve", help="start the API on 127.0.0.1").set_defaults(func=cmd_serve)
+    sub.add_parser("serve", help="start the Control Center (API + web UI) on 127.0.0.1").set_defaults(func=cmd_serve)
+    ui = sub.add_parser("ui", help="web UI commands").add_subparsers(dest="ui_command", required=True)
+    ui.add_parser("build", help="npm ci + build the web UI into frontend/dist").set_defaults(func=cmd_ui_build)
 
     sub.add_parser("supervise", help="start the worker supervisor (Ctrl+C stops it safely)").set_defaults(
         func=cmd_supervise)

@@ -2,7 +2,7 @@
 
 Local-first, Windows-first engine for discovering, producing and publishing short-form video, starting with the Shorts Autopilot module.
 
-Status: Phase 3 (queue, leases, workers, GPU lock) in review. Phase 2 is approved. See [`docs/TASKS.md`](docs/TASKS.md).
+Status: Phase 4 (Web Control Center) in review. Phases 1–3 are approved. See [`docs/TASKS.md`](docs/TASKS.md).
 
 ## First run on the laptop
 
@@ -27,7 +27,8 @@ cd AIContentFactory
 | `factory init [--ffmpeg-from DIR]` | Data folders, FFmpeg copy, migrations, seed |
 | `factory db upgrade` / `status` / `seed` | Migrations (with a backup first) and loading `configs\` |
 | `factory config show gaming [--freeze]` | Effective config for an account; `--freeze` stores an immutable snapshot |
-| `factory serve` | API on `http://127.0.0.1:8000` (docs at `/api/docs`) |
+| `factory serve` | Control Center and API on `http://127.0.0.1:8000` (API docs at `/api/docs`) |
+| `factory ui build` | Install locked npm packages and build the web UI |
 | `factory supervise` | Start the workers; Ctrl+C stops them safely (finish, wait, terminate, reclaim) |
 | `factory queue status` | Jobs by state, running workers, GPU lock, kill switch |
 | `factory queue diag noop\|sleep\|fail\|spawn_child\|gpu_hold` | Queue a diagnostic job (self-test, fault drills) |
@@ -37,6 +38,18 @@ cd AIContentFactory
 | `factory test [pytest args]` | Test suite |
 
 On Windows run them as `.\factory.cmd <command>`.
+
+## Control Center (web UI)
+
+Needs Node.js (the laptop has Node 24). Build the UI once, then start the server:
+
+```powershell
+.\factory.cmd ui build
+.\factory.cmd serve
+```
+
+Open http://127.0.0.1:8000. Start `.\factory.cmd supervise` in a second window so workers run and the dashboard shows
+live work. For UI development: `cd frontend; npm run dev` (http://127.0.0.1:5173, proxies `/api` to the server).
 
 ## Phase 3 check on the laptop
 
@@ -62,6 +75,7 @@ factory/            Python package (spec §157 layout lives inside it)
   backend/          settings, config models + resolver, database, services, API, doctor
     jobs/           job states, retry engine, queue with leases, kill switch
     workers/        worker runner, supervisor, Job Objects, GPU lock, crash recovery
+frontend/           web Control Center: Vite + React + TypeScript (src/styles holds the design tokens)
 configs/            global.toml and accounts/*.toml: the seed and editable defaults
 docs/               specification, Phase 1 report, decisions, tasks, audit
 tests/

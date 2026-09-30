@@ -67,12 +67,26 @@ def add_version(
     note: str | None = None,
     actor: str = "user",
 ) -> ConfigVersion:
-    """Append a new immutable version. Returns the existing latest one if nothing changed."""
+    """Append a new immutable version. Returns the existing latest one if nothing changed.
+
+    Seeding compares against the latest *seed* version only: an unchanged file
+    must never overwrite edits made later in the UI.
+    """
     validate_layer_keys(payload)
     payload_hash = hash_payload(payload)
     latest = latest_version(session, level, entity_id)
     if latest is not None and latest.payload_hash == payload_hash:
         return latest
+    if source == "seed" and latest is not None:
+        last_seed = session.scalars(
+            select(ConfigVersion)
+            .where(ConfigVersion.level == level.value, ConfigVersion.entity_id == entity_id,
+                   ConfigVersion.source == "seed")
+            .order_by(ConfigVersion.version.desc())
+            .limit(1)
+        ).first()
+        if last_seed is not None and last_seed.payload_hash == payload_hash:
+            return latest
     number = 1 if latest is None else latest.version + 1
     row = ConfigVersion(
         level=level.value,

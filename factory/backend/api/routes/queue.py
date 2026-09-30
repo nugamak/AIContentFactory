@@ -1,0 +1,156 @@
+"""Queue and workers: a read view of the Phase 3 tables plus the queue's own actions.
+
+The UI never keeps its own copy of job state; it polls these endpoints and
+every action goes through JobQueue, which enforces the transition table.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Engine, select
+
+from factory.backend.api import deps
+from factory.backend.core.ids import new_ulid, utcnow
+from factory.backend.core.process import is_alive
+from factory.backend.database.models import Job, Worker
+from factory.backend.jobs.queue import JobNotFound, JobQueue, JobSpec
+from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
+from factory.backend.settings import Settings
+from factory.backend.workers.gpu_lock import gpu_lock_status
+from factory.backend.workers.registry import LIVE_STATES
+
+router = APIRouter(prefix="/api", tags=["queue"])
+
+EngineDep = Annotated[Engine, Depends(deps.engine)]
+QueueDep = Annotated[JobQueue, Depends(deps.queue)]
+SettingsDep = Annotated[Settings, Depends(deps.settings)]
+
+# Pipeline order shown by the job stepper (report section B). A job's stage
+# name starts with one of these; later phases register real stages.
+PIPELINE = ["discover", "ingest", "transcribe", "analyze", "render", "publish"]
+
+
+class DiagnosticRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stage: Literal["noop", "sleep", "fail", "gpu_hold"] = "sleep"
+    seconds: float = Field(default=5.0, ge=0, le=600)
+
+
+def job_view(row: Any) -> dict[str, Any]:
+    stage = row["stage"]
+    family = stage.split(".", 1)[0]
+    return {
+        "id": row["id"],
+        "stage": stage,
+        "pipeline_step": family if family in PIPELINE else None,
+        "resource_class": row["resource_class"],
+        "state": row["state"],
+        "priority": row["priority"],
+        "attempts": row["attempts"],
+        "max_attempts": row["max_attempts"],
+        "pipeline_id": row["pipeline_id"],
+        "account_id": row["account_id"],
+        "lease_owner": row["lease_owner"],
+        "error_class": row["error_class"],
+        "last_error": row["last_error"],
+        "result": row["result"],
+        "created_at": row["created_at"].isoformat(),
+        "updated_at": row["updated_at"].isoformat(),
+        "started_at": row["started_at"].isoformat() if row["started_at"] else None,
+        "finished_at": row["finished_at"].isoformat() if row["finished_at"] else None,
+        "next_attempt_at": row["next_attempt_at"].isoformat(),
+        "heartbeat_at": row["heartbeat_at"].isoformat() if row["heartbeat_at"] else None,
+    }
+
+
+@router.get("/queue/jobs")
+def list_jobs(engine: EngineDep, state: Annotated[list[JobState] | None, Query()] = None,
+              limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:
+    stmt = select(Job.__table__).order_by(Job.created_at.desc()).limit(limit)
+    if state:
+        stmt = stmt.where(Job.state.in_([s.value for s in state]))
+    with engine.connect() as conn:
+        rows = conn.execute(stmt).mappings().all()
+    return {"jobs": [job_view(r) for r in rows], "pipeline": PIPELINE}
+
+
+@router.get("/queue/summary")
+def summary(q: QueueDep) -> dict[str, Any]:
+    return {"counts": q.counts()}
+
+
+@router.get("/queue/errors")
+def recent_errors(engine: EngineDep, limit: Annotated[int, Query(ge=1, le=50)] = 10) -> list[dict[str, Any]]:
+    states = [JobState.FAILED.value, JobState.DEAD_LETTER.value, JobState.RETRY_SCHEDULED.value]
+    stmt = (select(Job.__table__).where(Job.state.in_(states), Job.last_error.is_not(None))
+            .order_by(Job.updated_at.desc()).limit(limit))
+    with engine.connect() as conn:
+        return [job_view(r) for r in conn.execute(stmt).mappings().all()]
+
+
+@router.post("/queue/jobs/{job_id}/cancel")
+def cancel(job_id: str, q: QueueDep) -> dict[str, Any]:
+    try:
+        done = q.cancel(job_id, reason="cancelled in the Control Center")
+        return {"cancelled": done, "job": q.get(job_id)["state"]}
+    except JobNotFound as exc:
+        raise HTTPException(status_code=404, detail=f"unknown job {job_id}") from exc
+    except InvalidTransition as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/queue/jobs/{job_id}/retry")
+def retry(job_id: str, q: QueueDep) -> dict[str, Any]:
+    try:
+        q.requeue(job_id)
+        return {"state": q.get(job_id)["state"]}
+    except JobNotFound as exc:
+        raise HTTPException(status_code=404, detail=f"unknown job {job_id}") from exc
+    except InvalidTransition as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/queue/diagnostics")
+def diagnostic(body: DiagnosticRequest, q: QueueDep) -> dict[str, Any]:
+    """Queue a self-test job (the same diag.* stages as `factory queue diag`)."""
+    gpu = body.stage == "gpu_hold"
+    spec = JobSpec(stage=f"diag.{body.stage}", resource_class=ResourceClass.GPU if gpu else ResourceClass.CPU,
+                   payload={"seconds": body.seconds, "error_class": "PERMANENT"}, idempotency_key=new_ulid(),
+                   max_attempts=3)
+    result = q.enqueue(spec)
+    return {"job_id": result.job_id}
+
+
+@router.get("/workers")
+def workers(engine: EngineDep, settings: SettingsDep) -> dict[str, Any]:
+    now = utcnow()
+    with engine.connect() as conn:
+        live = conn.execute(select(Worker.__table__).where(Worker.state.in_(LIVE_STATES))
+                            .order_by(Worker.kind, Worker.started_at)).mappings().all()
+        recent = conn.execute(select(Worker.__table__).where(Worker.state.not_in(LIVE_STATES))
+                              .order_by(Worker.stopped_at.desc()).limit(12)).mappings().all()
+
+    def view(w: Any) -> dict[str, Any]:
+        alive = w["state"] in LIVE_STATES and is_alive(w["pid"], w["process_create_time"])
+        heartbeat_age = (now - w["heartbeat_at"]).total_seconds()
+        return {
+            "worker_uuid": w["worker_uuid"], "kind": w["kind"], "pid": w["pid"], "host": w["host"],
+            "state": w["state"] if (alive or w["state"] not in LIVE_STATES) else "OFFLINE",
+            "current_job_id": w["current_job_id"],
+            "started_at": w["started_at"].isoformat(), "heartbeat_at": w["heartbeat_at"].isoformat(),
+            "heartbeat_age_s": round(heartbeat_age, 1),
+            "runtime_s": round(((w["stopped_at"] or now) - w["started_at"]).total_seconds(), 1),
+            "stopped_at": w["stopped_at"].isoformat() if w["stopped_at"] else None,
+            "exit_code": w["exit_code"],
+        }
+
+    slots = ([f"CPU{i}" for i in range(settings.cpu_workers)] + [f"NET{i}" for i in range(settings.net_workers)]
+             + [f"PUB{i}" for i in range(settings.pub_workers)] + [f"AI{i}" for i in range(settings.ai_workers)])
+    locks = [{**{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in lock.items()}}
+             for lock in gpu_lock_status(engine)]
+    return {"live": [view(w) for w in live], "recent": [view(w) for w in recent], "expected_slots": slots,
+            "gpu_enabled": settings.gpu_enabled, "gpu_locks": locks, "gpu_lock_name": settings.gpu_lock_name}

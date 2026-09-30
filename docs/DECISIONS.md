@@ -22,3 +22,7 @@ Answers to the questions in `docs/PHASE1_REPORT.md` section AN. Newest first wit
 |---|---|---|
 | P2-OK | Phase 2 verification on the laptop | Passed (`factory init`, `factory doctor`, `factory test`). Phase 2 approved |
 | P3-GO | Start Phase 3 | Approved: queue, leases, Job Objects, GPU mutex, crash recovery, fault tests. No new packages: `psutil` and `pywin32` are already approved (section E, step 1) |
+| P3-OK | Phase 3 verification on the laptop | Passed. PR #2 merged on the user's instruction |
+| P4-GO | Start Phase 4 (Web Control Center) | Approved. Spec reference given as `MASTER_SPEC_v4.4.md`, which is not in the repository; Phase 4 follows `docs/MASTER_PROMPT.md` plus the user's Phase 4 brief (reported to the user) |
+| P4-PKG | Frontend packages | Approved: Vite, React, TypeScript, TanStack Query, React Router (section E) plus `lucide-react` (icons), `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono` (fonts served locally, no CDN) and `@playwright/test` (dev only). No UI kit, no Tailwind: own design tokens in CSS |
+| P4-DATA | Demo data in the UI | Allowed only when labelled DEMO, kept in `frontend/src/demo/`, off by default and never mixed with live state. Telemetry is never invented: unavailable values show as unavailable |

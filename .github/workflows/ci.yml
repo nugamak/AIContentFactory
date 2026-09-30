@@ -29,3 +29,38 @@ jobs:
           uv run factory db upgrade
           uv run factory db seed
           uv run factory config show gaming
+
+  web-ui:
+    name: web UI (build + e2e)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and build the UI
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+      - name: Start the Control Center on a fresh database
+        env:
+          FACTORY_DATA_DIR: ${{ runner.temp }}/factory-data
+        run: |
+          uv sync --locked
+          uv run factory db upgrade
+          uv run factory db seed
+          nohup uv run factory serve > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health && break; sleep 1; done
+      - name: End-to-end tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/serve.log"

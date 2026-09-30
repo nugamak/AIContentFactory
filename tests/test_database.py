@@ -108,3 +108,20 @@ def test_naive_datetimes_are_rejected(session_factory):
     with pytest.raises(Exception, match="naive"):
         with session_factory.begin() as session:
             session.add(Account(slug="x", name="X", created_at=datetime(2026, 1, 1), updated_at=datetime(2026, 1, 1)))
+
+
+def test_reseeding_an_unchanged_file_keeps_ui_edits(session_factory, migrated):
+    with session_factory.begin() as session:
+        seed_from_files(session, migrated.configs_dir)
+        account = session.scalar(select(Account).where(Account.slug == "gaming"))
+        latest = session.scalar(
+            select(ConfigVersion).where(ConfigVersion.entity_id == account.id).order_by(ConfigVersion.version.desc())
+        )
+        edited = {**latest.payload, "discovery": {**latest.payload["discovery"], "freshness_days": 3}}
+        add_version(session, ConfigLevel.ACCOUNT, account.id, edited, source="ui")
+    with session_factory.begin() as session:
+        report = seed_from_files(session, migrated.configs_dir)
+        assert report.versions_added == 0
+    with session_factory() as session:
+        _a, resolved = resolve_for_account(session, "gaming")
+    assert resolved.config.discovery.freshness_days == 3
