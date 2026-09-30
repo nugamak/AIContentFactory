@@ -972,7 +972,7 @@ button.card:hover {
   z-index: 60;
   transform: translate(-50%, 4px);
   width: max-content;
-  max-width: 260px;
+  max-width: min(260px, calc(100vw - 24px));
   padding: 6px 9px;
   border-radius: var(--r-sm);
   background: #22242d;
@@ -985,6 +985,9 @@ button.card:hover {
   letter-spacing: 0;
   white-space: normal;
   pointer-events: none;
+  /* Hidden bubbles take no layout space, so one near the screen edge never
+     widens the page on phones. */
+  display: none;
   opacity: 0;
   transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
@@ -1007,8 +1010,16 @@ button.card:hover {
 
 .tip:hover .tip__bubble,
 .tip:focus-within .tip__bubble {
+  display: block;
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+@starting-style {
+  .tip:hover .tip__bubble,
+  .tip:focus-within .tip__bubble {
+    opacity: 0;
+  }
 }
 
 .tip--end:hover .tip__bubble,

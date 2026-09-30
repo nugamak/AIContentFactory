@@ -1574,3 +1574,11 @@
 .sticky-actions > .btn:last-child {
   margin-left: auto;
 }
+
+/* Long credential states ("Хранилище ключей недоступно") wrap on phones. */
+.gateway__cred .badge {
+  max-width: 100%;
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
+}

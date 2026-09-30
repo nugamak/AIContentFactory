@@ -36,7 +36,7 @@ function Gateway({ p }: { p: ProvidersResponse }) {
             <dd className="mono" translate="no">{g.base_url}</dd>
             <dt>{x.credential}</dt>
             <dd>
-              <span className="row wrap">
+              <span className="row wrap gateway__cred">
                 <Badge tone={CREDENTIAL_TONE[g.credential]} title={g.credential}>{t.enums.credential[g.credential]}</Badge>
                 <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.credentialDetail[g.credential]}</span>
               </span>

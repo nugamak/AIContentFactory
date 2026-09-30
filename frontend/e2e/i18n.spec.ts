@@ -82,11 +82,15 @@ test.describe("Russian at phone width", () => {
 
   test("no horizontal overflow on the main sections", async ({ page }) => {
     await useLanguage(page, "ru");
-    for (const path of ["/", "/discovery", "/queue", "/workers", "/branding", "/providers", "/costs", "/logs", "/security", "/settings"]) {
-      await page.goto(path);
-      await expect(page.locator("h1").first()).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, path).toBeLessThanOrEqual(0);
+    // 360 as well as 390: font metrics differ between machines by a few px.
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const path of ["/", "/discovery", "/queue", "/workers", "/branding", "/providers", "/costs", "/logs", "/security", "/settings"]) {
+        await page.goto(path);
+        await expect(page.locator("h1").first()).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+      }
     }
   });
 });
