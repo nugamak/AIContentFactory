@@ -1,42 +1,40 @@
-import { KeyRound, ShieldCheck } from "lucide-react";
+import { ArrowRight, Cpu, ShieldCheck } from "lucide-react";
 import { useConnections } from "../api/hooks";
 import { ConnectionCard } from "../components/ConnectionCard";
 import { PageHeader } from "../components/PageHeader";
-import { Callout, Card, SkeletonRows } from "../components/primitives";
+import { ButtonLink, Callout, Card, SkeletonRows } from "../components/primitives";
 import { QueryView } from "../components/states";
+import { useI18n } from "../i18n";
 
 export function Connections() {
+  const { t } = useI18n();
+  const x = t.connections;
   const connections = useConnections();
   return (
     <>
-      <PageHeader
-        title="Connections"
-        description="Publishing platforms and AI providers. Nothing is connected yet; each integration arrives with its phase."
-      />
+      <PageHeader title={x.title} description={x.description} />
       <QueryView query={connections} loading={<Card><SkeletonRows rows={6} /></Card>}>
         {(items) => (
           <div className="stack-lg">
             <section className="stack">
               <div className="section-title">
-                <h2>Publishing platforms</h2>
+                <h2>{x.platforms}</h2>
               </div>
               <div className="grid grid-auto">
-                {items.filter((c) => c.kind === "platform").map((c) => <ConnectionCard key={c.id} connection={c} />)}
+                {items.map((c) => (
+                  <ConnectionCard key={c.id} connection={c} />
+                ))}
               </div>
             </section>
-            <section className="stack">
-              <div className="section-title">
-                <h2>AI providers</h2>
+            <Callout icon={<Cpu />}>
+              <div className="row-between wrap" style={{ gap: 12 }}>
+                <span>{x.aiLink}</span>
+                <ButtonLink to="/providers" size="sm" icon={<ArrowRight />}>
+                  {x.openProviders}
+                </ButtonLink>
               </div>
-              <div className="grid grid-auto">
-                {items.filter((c) => c.kind === "ai").map((c) => <ConnectionCard key={c.id} connection={c} />)}
-              </div>
-            </section>
-            <Callout icon={<ShieldCheck />}>
-              Tokens and API keys are kept in <strong>Windows Credential Manager</strong>, never in files, logs or this page. This page
-              only shows whether a key exists. <KeyRound size={13} style={{ verticalAlign: "-2px" }} /> Keys are added when each
-              integration is built.
             </Callout>
+            <Callout icon={<ShieldCheck />}>{x.secrets}</Callout>
           </div>
         )}
       </QueryView>

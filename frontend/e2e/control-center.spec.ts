@@ -1,9 +1,12 @@
 import { type Page, expect, test } from "@playwright/test";
+import { useLanguage } from "./lang";
 
 const errors: string[] = [];
 
+// These flows are written against the English UI; i18n.spec.ts covers Russian.
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
+  await useLanguage(page, "en");
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 });

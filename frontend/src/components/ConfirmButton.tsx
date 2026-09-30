@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { Button } from "./primitives";
 
 /**
@@ -7,8 +8,8 @@ import { Button } from "./primitives";
  */
 export function ConfirmButton({
   children,
-  confirmLabel = "Confirm",
-  prompt = "Are you sure?",
+  confirmLabel,
+  prompt,
   onConfirm,
   icon,
   size = "sm",
@@ -17,13 +18,14 @@ export function ConfirmButton({
 }: {
   children: ReactNode;
   confirmLabel?: string;
-  prompt?: string;
+  prompt: string;
   onConfirm: () => void;
   icon?: ReactNode;
   size?: "sm" | "md";
   variant?: "danger" | "default" | "ghost";
   disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [armed, setArmed] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -58,10 +60,10 @@ export function ConfirmButton({
           onConfirm();
         }}
       >
-        {confirmLabel}
+        {confirmLabel ?? t.common.confirm}
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setArmed(false)}>
-        Keep
+        {t.common.keep}
       </Button>
     </span>
   );

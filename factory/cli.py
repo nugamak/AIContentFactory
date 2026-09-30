@@ -288,6 +288,47 @@ def cmd_ui_build(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ai_set_key(_args: argparse.Namespace) -> int:
+    """Store the AnyModel API key in Windows Credential Manager. It is typed, never echoed."""
+    import getpass
+
+    from factory.backend.ai.providers import AnyModelProvider, store_credential
+
+    secret = getpass.getpass("AnyModel API key (input hidden): ").strip()
+    if not secret:
+        print("Nothing stored.")
+        return 1
+    store_credential(AnyModelProvider.id, secret)
+    del secret
+    print("Key stored in Windows Credential Manager. It is never shown again, logged or written to files.")
+    return 0
+
+
+def cmd_ai_clear_key(_args: argparse.Namespace) -> int:
+    from factory.backend.ai.providers import AnyModelProvider, delete_credential
+
+    print("Key removed." if delete_credential(AnyModelProvider.id) else "No key was stored.")
+    return 0
+
+
+def cmd_ai_status(_args: argparse.Namespace) -> int:
+    from factory.backend.ai.providers import AnyModelProvider
+    from factory.backend.ai.roles import routing_view
+    from factory.backend.database.base import make_engine
+
+    settings = get_settings()
+    status = AnyModelProvider(settings.anymodel_base_url).status()
+    print(f"AnyModel  {status.state.value}  {status.base_url}\n  credential: {status.credential.value} — {status.detail}")
+    engine = make_engine(settings.db_url)
+    try:
+        view = routing_view(engine, settings.configs_dir)
+    finally:
+        engine.dispose()
+    for r in view["roles"]:
+        print(f"  {r['role']:<17} {r['model']}{'  (changed)' if r['overridden'] else ''}")
+    return 0
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     root = get_settings().project_root
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
@@ -321,6 +362,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_config_show)
 
     sub.add_parser("serve", help="start the Control Center (API + web UI) on 127.0.0.1").set_defaults(func=cmd_serve)
+    ai = sub.add_parser("ai", help="AI gateway and role routing").add_subparsers(dest="ai_command", required=True)
+    ai.add_parser("set-key", help="store the AnyModel API key in Windows Credential Manager").set_defaults(
+        func=cmd_ai_set_key)
+    ai.add_parser("clear-key", help="remove the stored AnyModel API key").set_defaults(func=cmd_ai_clear_key)
+    ai.add_parser("status", help="gateway credential state and role routing").set_defaults(func=cmd_ai_status)
     ui = sub.add_parser("ui", help="web UI commands").add_subparsers(dest="ui_command", required=True)
     ui.add_parser("build", help="npm ci + build the web UI into frontend/dist").set_defaults(func=cmd_ui_build)
 

@@ -37,3 +37,33 @@ factory is doing, edits discovery, reflects the real queue and workers, and lays
 ## Not in Phase 4 (by design)
 Discovery runs (Search now, Dry run, Start autopilot) are Phase 5; the buttons exist and say so. Content, analytics and
 costs have no data until their phases; nothing is invented to fill them.
+
+# Phase 4.1 — Final polish before merge
+
+## Localization
+- [x] Lightweight typed i18n (`frontend/src/i18n`): `en.ts` defines the shape, `ru.ts` must match it at compile time
+- [x] Russian default, English optional; Settings → Interface → Language, persisted by the backend (`/api/ui/preferences`)
+- [x] All user-facing text translated; technical names (CPU, VRAM, FFmpeg, API, model IDs, …) and logs stay as is
+- [x] Canonical values (modes, job states, stage IDs) mapped for display only; API and database unchanged
+- [x] Discovery: "Язык источников" is the content language, independent of the UI language
+- [x] Backend notices carry a `code` + `params`, translated in the UI
+
+## AI foundation (no AI calls)
+- [x] Generic `AIProvider` + `AnyModelProvider` (base URL from config, key from Credential Manager or env, never exposed)
+- [x] `factory ai set-key | clear-key | status`
+- [x] Role routing from `configs/ai_routing.toml` + UI overrides with capability checks
+- [x] Validated model output schema (`CandidateScore`, `SafetyResult`), consensus funnel plan + tie-breaker rule
+- [x] `ai_calls` table (migration 0003) and cost summary: none / zero / unknown kept apart
+- [x] AI Providers page: AnyModel, routing mode (CLOUD_ONLY), role routing, consensus, direct (future), local AI (later)
+- [x] Connections page: platforms only
+
+## UI fixes
+- [x] Worker role text no longer truncated; Branding preview labelled DEMO; Queue stage labels translated
+- [x] Russian visual QA at 1440 / 1280 / 820 / 390 px plus English toggle, defects fixed
+
+## Verification
+- [x] Python tests (126, Phase 2–3 unchanged)
+- [x] Frontend typecheck + build
+- [x] Playwright e2e: 17 (11 English flows + 6 localization checks)
+- [ ] CI green
+- [ ] **Your review in the browser on the laptop**

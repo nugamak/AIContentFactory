@@ -1,48 +1,67 @@
-import { Stethoscope } from "lucide-react";
+import { Languages, Stethoscope } from "lucide-react";
 import { useState } from "react";
 import { useDoctor, useSettingsView } from "../api/hooks";
 import { PageHeader } from "../components/PageHeader";
-import { Badge, Button, Callout, Card, SkeletonRows } from "../components/primitives";
-import { QueryView } from "../components/states";
+import { Badge, Button, Callout, Card, Field, Segmented, SkeletonRows } from "../components/primitives";
+import { Fill, QueryView } from "../components/states";
+import { useToast } from "../components/Toast";
+import { type Lang, LANGS, useI18n } from "../i18n";
+import { en } from "../i18n/en";
+import { ru } from "../i18n/ru";
 import type { Tone } from "../lib/format";
 
-const TITLES: Record<string, string> = {
-  paths: "Paths",
-  server: "Server",
-  workers: "Workers",
-  queue: "Queue",
-  gpu: "GPU lock",
-  disk: "Disk thresholds",
-};
-
 const DOCTOR_TONE: Record<string, Tone> = { OK: "ok", WARN: "warn", FAIL: "danger" };
+const NATIVE: Record<Lang, string> = { ru: ru.meta.languageName, en: en.meta.languageName };
+
+function Interface() {
+  const { t, lang, setLang } = useI18n();
+  const toast = useToast();
+  return (
+    <Card title={t.settings.interface} icon={<Languages />}>
+      <Field label={t.settings.language} hint={t.settings.languageHint}>
+        <Segmented
+          name="ui-lang"
+          label={t.settings.language}
+          value={lang}
+          options={LANGS.map((l) => ({ value: l, label: <span lang={l}>{NATIVE[l]}</span> }))}
+          onChange={(next) => {
+            setLang(next);
+            toast("ok", (next === "ru" ? ru : en).settings.languageSaved, NATIVE[next]);
+          }}
+        />
+      </Field>
+    </Card>
+  );
+}
 
 function Doctor() {
+  const { t } = useI18n();
+  const x = t.settings;
   const [run, setRun] = useState(false);
   const doctor = useDoctor(run);
   return (
     <Card
-      title="Doctor"
+      title={x.doctor}
       icon={<Stethoscope />}
       actions={
         <Button size="sm" onClick={() => (run ? void doctor.refetch() : setRun(true))} disabled={doctor.isFetching}>
-          {doctor.isFetching ? "Checking…" : run ? "Run again" : "Run checks"}
+          {doctor.isFetching ? x.checking : run ? x.runAgain : x.runChecks}
         </Button>
       }
       flush
     >
       {!run ? (
         <p className="faint" style={{ padding: 16, fontSize: "var(--fs-sm)" }}>
-          The same checks as <code className="code">factory doctor --quick</code>: Python, FFmpeg, GPU, database, queue, ports.
+          <Fill text={x.doctorText} values={{ cmd: <code className="code" translate="no">factory doctor --quick</code> }} />
         </p>
       ) : (
         <QueryView query={doctor} loading={<div style={{ padding: 16 }}><SkeletonRows rows={8} /></div>}>
           {(d) => (
-            <div>
+            <div translate="no">
               <div className="list-row">
                 <Badge tone="ok">{d.summary.OK} OK</Badge>
-                <Badge tone="warn">{d.summary.WARN} warn</Badge>
-                <Badge tone="danger">{d.summary.FAIL} fail</Badge>
+                <Badge tone="warn">{d.summary.WARN} {x.warn}</Badge>
+                <Badge tone="danger">{d.summary.FAIL} {x.fail}</Badge>
               </div>
               {d.checks.map((c) => (
                 <div key={`${c.group}-${c.name}`} className="list-row" style={{ alignItems: "flex-start" }}>
@@ -63,24 +82,30 @@ function Doctor() {
 }
 
 export function SettingsPage() {
+  const { t } = useI18n();
+  const x = t.settings;
   const settings = useSettingsView();
+  const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
     <>
-      <PageHeader title="Settings" description="Machine-level settings of this installation. They are read-only here." />
+      <PageHeader title={x.title} description={x.description} />
       <div className="stack">
+        <Interface />
+        <div className="section-title" style={{ marginTop: "var(--s-2)" }}>
+          <h2>{x.machine}</h2>
+        </div>
         <Callout>
-          Change these in a <code className="code">.env</code> file in the project folder (for example <code className="code">FACTORY_CPU_WORKERS=2</code>)
-          and restart. Account settings are edited on each account's pages.
+          <Fill text={x.machineNote} values={{ env: code(".env"), example: code("FACTORY_CPU_WORKERS=2") }} />
         </Callout>
         <QueryView query={settings} loading={<Card><SkeletonRows rows={8} /></Card>}>
           {(s) => (
             <div className="grid grid-2">
               {Object.entries(s).map(([section, values]) => (
-                <Card key={section} title={TITLES[section] ?? section}>
-                  <dl className="kv">
+                <Card key={section} title={(x.sections as Record<string, string>)[section] ?? section}>
+                  <dl className="kv" translate="no">
                     {Object.entries(values).map(([k, v]) => (
                       <div key={k} style={{ display: "contents" }}>
-                        <dt>{k.replace(/_/g, " ")}</dt>
+                        <dt className="mono" style={{ fontSize: "var(--fs-xs)" }}>{k}</dt>
                         <dd className="mono" style={{ fontSize: "var(--fs-xs)" }}>{v === null ? "—" : String(v)}</dd>
                       </div>
                     ))}

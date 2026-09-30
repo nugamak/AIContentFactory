@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
+  AIRole,
   Account,
+  CostsResponse,
+  RoleRouting,
   Connection,
   DoctorResponse,
   Job,
@@ -62,7 +65,7 @@ export const useConnections = () =>
   useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
 
 export const useProviders = () =>
-  useQuery({ queryKey: ["providers"], queryFn: () => api<ProvidersResponse>("/api/providers"), refetchInterval: 15000 });
+  useQuery({ queryKey: ["providers"], queryFn: () => api<ProvidersResponse>("/api/providers") });
 
 export const useLogs = (level?: string) =>
   useQuery({
@@ -81,22 +84,10 @@ export const useDoctor = (enabled: boolean) =>
   useQuery({ queryKey: ["doctor"], queryFn: () => api<DoctorResponse>("/api/system/doctor"), enabled, staleTime: 60000 });
 
 export const useCosts = () =>
-  useQuery({
-    queryKey: ["costs"],
-    queryFn: () =>
-      api<{
-        tracking_available: boolean;
-        reason: string;
-        spent_today_usd: number | null;
-        accounts: { slug: string; name: string; budgets: Account["budgets"] }[];
-      }>("/api/costs"),
-  });
+  useQuery({ queryKey: ["costs"], queryFn: () => api<CostsResponse>("/api/costs"), refetchInterval: SLOW });
 
 export const useContent = () =>
-  useQuery({
-    queryKey: ["content"],
-    queryFn: () => api<{ items: unknown[]; tracking_available: boolean; reason: string }>("/api/content"),
-  });
+  useQuery({ queryKey: ["content"], queryFn: () => api<{ items: unknown[]; tracking_available: boolean }>("/api/content") });
 
 /* ---------- mutations ---------- */
 
@@ -178,6 +169,15 @@ export function useSetRouting() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (mode: RoutingMode) => api("/api/providers/routing", "PUT", { mode }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["providers"] }),
+  });
+}
+
+export function useSetRoleModel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ role, model }: { role: AIRole; model: string | null }) =>
+      api<RoleRouting>(`/api/providers/roles/${role}`, "PUT", { model }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["providers"] }),
   });
 }

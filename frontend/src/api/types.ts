@@ -97,6 +97,8 @@ export interface Telemetry {
 }
 
 export interface Notice {
+  code: "KILL_SWITCH" | "DISK_WARNING" | "DISK_CRITICAL" | "DEAD_LETTER" | "GPU_STALE" | "SUPERVISOR_OFF";
+  params: Record<string, string | number>;
   level: "danger" | "warning" | "info";
   title: string;
   detail: string;
@@ -193,24 +195,77 @@ export interface WorkersResponse {
   gpu_lock_name: string;
 }
 
+export type ConnState = "CONNECTED" | "NOT_CONNECTED" | "AUTH_REQUIRED" | "DEGRADED" | "DISABLED";
+
 export interface Connection {
-  id: string;
+  id: Platform;
   name: string;
-  kind: "platform" | "ai";
+  kind: "platform";
   phase: number | null;
-  state: "CONNECTED" | "NOT_CONNECTED" | "AUTH_REQUIRED" | "DEGRADED" | "DISABLED";
+  state: ConnState;
   used_by: string[];
-  key_stored: boolean | null;
-  detail: string;
 }
 
-export type RoutingMode = "LOCAL_FIRST" | "CLOUD_FIRST" | "LOCAL_ONLY" | "CLOUD_ONLY" | "HYBRID";
+export type RoutingMode = "CLOUD_ONLY" | "CLOUD_FIRST" | "HYBRID" | "LOCAL_FIRST" | "LOCAL_ONLY";
+export type AIRole =
+  | "BULK_FILTER"
+  | "SECOND_FILTER"
+  | "PRIMARY_ANALYSIS"
+  | "FINAL_REVIEW"
+  | "TIE_BREAKER"
+  | "VISION_ANALYSIS"
+  | "CONTENT_SAFETY";
+export type Capability = "text" | "vision" | "safety";
+export type CredentialSource = "KEYRING" | "ENVIRONMENT" | "NONE" | "UNAVAILABLE";
+
+export interface RoleRouting {
+  gateway: string;
+  roles: {
+    role: AIRole;
+    model: string;
+    label: string | null;
+    default_model: string;
+    overridden: boolean;
+    required_capability: Capability;
+  }[];
+  models: { id: string; label: string; capabilities: Capability[] }[];
+}
 
 export interface ProvidersResponse {
-  routing: { mode: RoutingMode; is_default: boolean; modes: RoutingMode[] };
-  cloud: { id: string; name: string; phase: number | null; planned: boolean; key_stored: boolean | null; roles: string[] }[];
-  local: { id: string; name: string; detected: boolean | null; models: string[]; roles: string[] }[];
-  mock_roles: string[];
+  gateway: {
+    id: string;
+    name: string;
+    kind: string;
+    base_url: string;
+    state: ConnState;
+    credential: CredentialSource;
+    detail: string;
+  };
+  routing_mode: { mode: RoutingMode; is_default: boolean; modes: RoutingMode[]; local_modes: RoutingMode[]; local_configured: boolean };
+  roles: RoleRouting;
+  direct: { id: string; name: string; state: "DISABLED"; optional: boolean }[];
+  local: { id: string; name: string; state: "NOT_CONFIGURED" }[];
+  credential_store: string;
+  paid_calls_enabled: boolean;
+}
+
+export interface CostSummary {
+  calls: number;
+  failed_calls: number;
+  spent_usd: number | null;
+  unknown_cost_calls: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export interface CostsResponse {
+  today: CostSummary & {
+    day_start: string;
+    time_zone: string;
+    by_role: (CostSummary & { role: AIRole; model: string })[];
+  };
+  paid_calls_enabled: boolean;
+  accounts: { slug: string; name: string; budgets: Account["budgets"] }[];
 }
 
 export interface LogRecord {

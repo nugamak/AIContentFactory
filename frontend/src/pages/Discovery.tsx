@@ -9,39 +9,24 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Callout, Card, Field, Segmented, SkeletonRows, Tooltip } from "../components/primitives";
 import { EmptyState } from "../components/states";
 import { useToast } from "../components/Toast";
+import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
-import { LANGUAGE_LABEL, MODE_LABEL, SCOPE_LABEL, SOURCE_LABEL, splitWords, until } from "../lib/format";
+import { CONTENT_LANGUAGE, splitWords, useFmt } from "../lib/format";
 
 const SOURCE_CHOICES: SourceType[] = ["STANDARD_VIDEO", "LONG_FORM_VIDEO", "STREAM_VOD", "LIVE_STREAM", "SHORT"];
-const FRESHNESS = [
-  { value: 1, label: "24 hours" },
-  { value: 3, label: "3 days" },
-  { value: 7, label: "7 days" },
-  { value: 30, label: "30 days" },
-];
+const FRESHNESS = [1, 3, 7, 30] as const;
 const SCOPES: OverrideScope[] = ["THIS_RUN_ONLY", "HOURS_24", "DAYS_7", "UNTIL_DISABLED"];
-
-const MODE_TEXT: Record<DiscoveryMode, string> = {
-  AUTO_DISCOVERY: "Finds the best fresh sources for the niche on its own. No topic needed.",
-  SPECIFIC_TOPIC: "Focus on one game, dish or event for a while, then fall back.",
-  TREND_WATCH: "Follows what is rising right now in the niche.",
-  MANUAL_SEARCH: "Describe in your own words what to find, once.",
-};
-
-const PHASE5 = "The discovery engine arrives in Phase 5. Your settings are saved now and used from the first run.";
-
-/** Which mode the account is effectively in, and which temporary request put it there. */
-function currentMode(account: Account): DiscoveryMode {
-  return account.discovery.mode;
-}
+const MODES: DiscoveryMode[] = ["AUTO_DISCOVERY", "SPECIFIC_TOPIC", "TREND_WATCH", "MANUAL_SEARCH"];
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+/** Phase 5 actions: visible, disabled, and saying why. */
 function DisabledRun({ icon, label }: { icon: ReactNode; label: string }) {
+  const { t } = useI18n();
   return (
-    <Tooltip content={PHASE5}>
+    <Tooltip content={t.discovery.phase5}>
       <Button icon={icon} disabled aria-disabled>
         {label}
       </Button>
@@ -49,9 +34,29 @@ function DisabledRun({ icon, label }: { icon: ReactNode; label: string }) {
   );
 }
 
+function SourceChecks({ value, onChange }: { value: SourceType[]; onChange: (next: SourceType[]) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="check-grid">
+      {SOURCE_CHOICES.map((s) => (
+        <label key={s} className="check">
+          <input
+            type="checkbox"
+            checked={value.includes(s)}
+            onChange={(e) => onChange(e.target.checked ? SOURCE_CHOICES.filter((x) => x === s || value.includes(x)) : value.filter((x) => x !== s))}
+          />
+          {t.enums.source[s]}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /* ---------------- permanent settings: AUTO / TREND ---------------- */
 
 function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_DISCOVERY" | "TREND_WATCH" }) {
+  const { t, f } = useI18n();
+  const x = t.discovery;
   const d = account.discovery;
   const update = useUpdateDiscovery(account.slug);
   const toast = useToast();
@@ -65,9 +70,9 @@ function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_D
 
   const limitNum = Number(limit);
   const targetNum = Number(target);
-  const limitError = !Number.isInteger(limitNum) || limitNum < 1 || limitNum > 500 ? "Between 1 and 500" : null;
-  const targetError = !Number.isInteger(targetNum) || targetNum < 0 || targetNum > 100 ? "Between 0 and 100" : null;
-  const sourcesError = sources.length === 0 ? "Pick at least one source type" : null;
+  const limitError = !Number.isInteger(limitNum) || limitNum < 1 || limitNum > 500 ? f(x.between, { a: 1, b: 500 }) : null;
+  const targetError = !Number.isInteger(targetNum) || targetNum < 0 || targetNum > 100 ? f(x.between, { a: 0, b: 100 }) : null;
+  const sourcesError = sources.length === 0 ? x.pickOne : null;
 
   const changes = useMemo(() => {
     const c: DiscoveryChanges = {};
@@ -85,6 +90,7 @@ function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_D
   }, [mode, sources, freshness, limitNum, limitError, targetNum, targetError, language, keywords, negative, d, account.daily_target]);
 
   const dirty = Object.keys(changes).length > 0;
+  const invalid = Boolean(limitError || targetError || sourcesError);
 
   useEffect(() => {
     if (!dirty) return;
@@ -92,71 +98,57 @@ function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_D
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const invalid = Boolean(limitError || targetError || sourcesError);
-  const freshnessOptions = FRESHNESS.some((f) => f.value === freshness)
-    ? FRESHNESS
-    : [...FRESHNESS, { value: freshness, label: `${freshness} days` }].sort((a, b) => a.value - b.value);
+
+  const label = (days: number) =>
+    days === 1 ? x.freshnessOpt.d1 : days === 3 ? x.freshnessOpt.d3 : days === 7 ? x.freshnessOpt.d7 : days === 30 ? x.freshnessOpt.d30 : f(x.freshnessOpt.dn, { n: days });
+  const values: number[] = FRESHNESS.includes(freshness as (typeof FRESHNESS)[number]) ? [...FRESHNESS] : [...FRESHNESS, freshness].sort((a, b) => a - b);
+  const languages = CONTENT_LANGUAGE[language] ? Object.keys(CONTENT_LANGUAGE) : [...Object.keys(CONTENT_LANGUAGE), language];
 
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!dirty || invalid) return;
     update.mutate(changes, {
-      onSuccess: (a) => toast("ok", "Discovery settings saved", `${a.name} · config v${a.config_version}`),
-      onError: (err) => toast("error", "Settings were not saved", errorMessage(err)),
+      onSuccess: (a) => toast("ok", x.saved, f(x.savedDetail, { name: a.name, v: a.config_version })),
+      onError: (err) => toast("error", x.notSaved, errorMessage(err)),
     });
   };
 
   return (
-    <form onSubmit={save} className="reveal" aria-label="Discovery settings">
+    <form onSubmit={save} className="reveal" aria-label={x.modeTitle}>
       {account.overrides.length > 0 && (
         <div className="form-section" style={{ paddingBottom: 0 }}>
-          <Callout icon={<Info />}>
-            A temporary request is active right now. These are the settings {account.name} returns to when it ends.
-          </Callout>
+          <Callout icon={<Info />}>{f(x.overrideActive, { name: account.name })}</Callout>
         </div>
       )}
       <div className="form-section">
         <div className="form-section__head">
-          <h3 className="form-section__title">Source types</h3>
-          {sourcesError ? <span className="field__error">{sourcesError}</span> : <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{sources.length} selected</span>}
+          <h3 className="form-section__title">{x.sourceTypes}</h3>
+          {sourcesError ? <span className="field__error">{sourcesError}</span> : <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{f(x.selected, { n: sources.length })}</span>}
         </div>
-        <div className="check-grid">
-          {SOURCE_CHOICES.map((s) => (
-            <label key={s} className="check">
-              <input
-                type="checkbox"
-                checked={sources.includes(s)}
-                onChange={(e) =>
-                  setSources((cur) => (e.target.checked ? SOURCE_CHOICES.filter((x) => x === s || cur.includes(x)) : cur.filter((x) => x !== s)))
-                }
-              />
-              {SOURCE_LABEL[s]}
-            </label>
-          ))}
-        </div>
+        <SourceChecks value={sources} onChange={setSources} />
       </div>
 
       <div className="form-section">
         <div className="grid grid-2">
-          <Field label="Freshness" hint="Only sources published within this window">
-            <Segmented name="freshness" label="Freshness" value={freshness} options={freshnessOptions} onChange={setFreshness} />
+          <Field label={x.freshness} hint={x.freshnessHint}>
+            <Segmented name="freshness" label={x.freshness} value={freshness} options={values.map((v) => ({ value: v, label: label(v) }))} onChange={setFreshness} />
           </Field>
-          <Field label="Language" htmlFor="disc-lang">
-            <select id="disc-lang" className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
-              {Object.entries(LANGUAGE_LABEL).map(([code, name]) => (
+          <Field label={x.sourceLanguage} htmlFor="disc-lang" hint={x.sourceLanguageHint}>
+            <select id="disc-lang" name="source_language" className="select" value={language} onChange={(e) => setLanguage(e.target.value)} translate="no">
+              {languages.map((code) => (
                 <option key={code} value={code}>
-                  {name}
+                  {CONTENT_LANGUAGE[code] ?? code}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Candidate limit" htmlFor="disc-limit" error={limitError} hint="Sources to consider per run">
+          <Field label={x.candidateLimit} htmlFor="disc-limit" error={limitError} hint={x.candidateHint}>
             <input id="disc-limit" name="candidate_limit" autoComplete="off" className="input input--mono" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} />
           </Field>
-          <Field label="Create" htmlFor="disc-target" error={targetError} hint="Shorts per day for this account">
+          <Field label={x.create} htmlFor="disc-target" error={targetError} hint={x.createHint}>
             <div className="row">
               <input id="disc-target" name="daily_target" autoComplete="off" className="input input--mono" style={{ width: 90 }} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value)} />
-              <span className="muted">Shorts</span>
+              <span className="muted">{x.shorts}</span>
             </div>
           </Field>
         </div>
@@ -164,28 +156,28 @@ function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_D
 
       <details className="form-section">
         <summary className="form-section__title" style={{ cursor: "pointer" }}>
-          Keywords <span className="faint" style={{ fontWeight: 400 }}>— optional</span>
+          {x.keywords} <span className="faint" style={{ fontWeight: 400 }}>{x.optional}</span>
         </summary>
         <div className="grid grid-2" style={{ marginTop: "var(--s-3)" }}>
-          <Field label="Prefer" htmlFor="disc-kw" hint="Comma-separated. Nudges ranking, never required.">
-            <input id="disc-kw" name="keywords" autoComplete="off" spellCheck={false} className="input" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="speedrun, boss fight…" />
+          <Field label={x.prefer} htmlFor="disc-kw" hint={x.preferHint}>
+            <input id="disc-kw" name="keywords" autoComplete="off" spellCheck={false} className="input" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder={x.preferPlaceholder} />
           </Field>
-          <Field label="Avoid" htmlFor="disc-neg" hint="Comma-separated. Sources matching these are skipped.">
-            <input id="disc-neg" name="negative_keywords" autoComplete="off" spellCheck={false} className="input" value={negative} onChange={(e) => setNegative(e.target.value)} placeholder="reupload, compilation…" />
+          <Field label={x.avoid} htmlFor="disc-neg" hint={x.avoidHint}>
+            <input id="disc-neg" name="negative_keywords" autoComplete="off" spellCheck={false} className="input" value={negative} onChange={(e) => setNegative(e.target.value)} placeholder={x.avoidPlaceholder} />
           </Field>
         </div>
       </details>
 
       <div className="sticky-actions">
         <div className="btn-row">
-          <DisabledRun icon={<Search />} label="Search now" />
-          <DisabledRun icon={<FlaskConical />} label="Dry run" />
-          <DisabledRun icon={<Rocket />} label="Start autopilot" />
+          <DisabledRun icon={<Search />} label={x.searchNow} />
+          <DisabledRun icon={<FlaskConical />} label={x.dryRun} />
+          <DisabledRun icon={<Rocket />} label={x.startAutopilot} />
         </div>
         <div className="btn-row">
-          {dirty && <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>Unsaved changes</span>}
+          {dirty && <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{t.common.unsavedChanges}</span>}
           <Button type="submit" variant="primary" icon={<Save />} disabled={!dirty || invalid || update.isPending}>
-            {update.isPending ? "Saving…" : "Save settings"}
+            {update.isPending ? t.common.saving : x.saveSettings}
           </Button>
         </div>
       </div>
@@ -196,6 +188,8 @@ function PersistentSettings({ account, mode }: { account: Account; mode: "AUTO_D
 /* ---------------- temporary: SPECIFIC TOPIC ---------------- */
 
 function TopicForm({ account }: { account: Account }) {
+  const { t, f } = useI18n();
+  const x = t.discovery;
   const setTopic = useSetTopic(account.slug);
   const toast = useToast();
   const [topic, setTopicText] = useState(account.discovery.optional_topic ?? "");
@@ -203,78 +197,62 @@ function TopicForm({ account }: { account: Account }) {
   const [negative, setNegative] = useState("");
   const [filterSources, setFilterSources] = useState(false);
   const [sources, setSources] = useState<SourceType[]>(account.discovery.source_types);
-  const fallback = MODE_LABEL[account.discovery.base_mode];
+  const fallback = t.enums.mode[account.discovery.base_mode];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!topic.trim()) return;
     setTopic.mutate(
+      { topic: topic.trim(), scope, negative_keywords: splitWords(negative), source_types: filterSources && sources.length ? sources : undefined },
       {
-        topic: topic.trim(),
-        scope,
-        negative_keywords: splitWords(negative),
-        source_types: filterSources && sources.length ? sources : undefined,
-      },
-      {
-        onSuccess: () => toast("ok", `Topic set: ${topic.trim()}`, `${SCOPE_LABEL[scope]}, then back to ${fallback.toLowerCase()}.`),
-        onError: (err) => toast("error", "Topic was not set", errorMessage(err)),
+        onSuccess: () => toast("ok", f(x.topicSet, { topic: topic.trim() }), f(x.topicSetDetail, { scope: t.enums.scope[scope], mode: fallback })),
+        onError: (err) => toast("error", x.topicNotSet, errorMessage(err)),
       },
     );
   };
 
   return (
-    <form onSubmit={submit} className="reveal" aria-label="Specific topic">
+    <form onSubmit={submit} className="reveal" aria-label={t.enums.mode.SPECIFIC_TOPIC}>
       <div className="form-section">
-        <Field label="Topic" htmlFor="topic" hint="A game, dish, creator or event. Nothing permanent is created.">
-          <input id="topic" name="topic" spellCheck={false} className="input" value={topic} onChange={(e) => setTopicText(e.target.value)} placeholder="GTA 6…" maxLength={120} autoComplete="off" />
+        <Field label={x.topic} htmlFor="topic" hint={x.topicHint}>
+          <input id="topic" name="topic" spellCheck={false} className="input" value={topic} onChange={(e) => setTopicText(e.target.value)} placeholder={x.topicPlaceholder} maxLength={120} autoComplete="off" />
         </Field>
-        <Field label="For how long">
-          <Segmented name="scope" label="Duration" value={scope} options={SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s] }))} onChange={setScope} />
+        <Field label={x.howLong}>
+          <Segmented name="scope" label={x.duration} value={scope} options={SCOPES.map((s) => ({ value: s, label: t.enums.scope[s] }))} onChange={setScope} />
         </Field>
-        <Callout icon={<Info />}>
-          When it ends, {account.name} returns to <strong>{fallback}</strong> on its own. No category or campaign is needed.
-        </Callout>
+        <Callout icon={<Info />}>{f(x.fallbackNote, { name: account.name, mode: fallback })}</Callout>
       </div>
 
       <div className="form-section">
-        <h3 className="form-section__title">Optional</h3>
+        <h3 className="form-section__title">{x.optionalTitle}</h3>
         <label className="check">
           <input type="checkbox" className="switch" disabled />
           <span>
-            AI-generated search queries
-            <span className="check__hint" style={{ display: "block" }}>Arrives with the query generator in Phase 5.</span>
+            {x.aiQueries}
+            <span className="check__hint" style={{ display: "block" }}>{x.aiQueriesHint}</span>
           </span>
         </label>
-        <Field label="Negative keywords" htmlFor="topic-neg" hint="Comma-separated, added to the account's own list">
-          <input id="topic-neg" name="topic_negative_keywords" autoComplete="off" spellCheck={false} className="input" value={negative} onChange={(e) => setNegative(e.target.value)} placeholder="trailer reupload, leak…" />
+        <Field label={x.negativeKeywords} htmlFor="topic-neg" hint={x.negativeHint}>
+          <input id="topic-neg" name="topic_negative_keywords" autoComplete="off" spellCheck={false} className="input" value={negative} onChange={(e) => setNegative(e.target.value)} placeholder={x.negativePlaceholder} />
         </Field>
         <label className="check">
           <input type="checkbox" className="switch" checked={filterSources} onChange={(e) => setFilterSources(e.target.checked)} />
-          Limit source types for this topic
+          {x.limitSources}
         </label>
         {filterSources && (
-          <div className="check-grid reveal">
-            {SOURCE_CHOICES.map((s) => (
-              <label key={s} className="check">
-                <input
-                  type="checkbox"
-                  checked={sources.includes(s)}
-                  onChange={(e) => setSources((cur) => (e.target.checked ? [...cur, s] : cur.filter((x) => x !== s)))}
-                />
-                {SOURCE_LABEL[s]}
-              </label>
-            ))}
+          <div className="reveal">
+            <SourceChecks value={sources} onChange={setSources} />
           </div>
         )}
       </div>
 
       <div className="sticky-actions">
         <div className="btn-row">
-          <DisabledRun icon={<Search />} label="Search now" />
-          <DisabledRun icon={<FlaskConical />} label="Dry run" />
+          <DisabledRun icon={<Search />} label={x.searchNow} />
+          <DisabledRun icon={<FlaskConical />} label={x.dryRun} />
         </div>
         <Button type="submit" variant="primary" icon={<Compass />} disabled={!topic.trim() || setTopic.isPending}>
-          {setTopic.isPending ? "Setting…" : "Set topic"}
+          {setTopic.isPending ? x.setting : x.setTopic}
         </Button>
       </div>
     </form>
@@ -284,6 +262,8 @@ function TopicForm({ account }: { account: Account }) {
 /* ---------------- one-time: MANUAL SEARCH ---------------- */
 
 function ManualSearchForm({ account }: { account: Account }) {
+  const { t, f } = useI18n();
+  const x = t.discovery;
   const manual = useManualSearch(account.slug);
   const toast = useToast();
   const [text, setText] = useState("");
@@ -294,37 +274,21 @@ function ManualSearchForm({ account }: { account: Account }) {
     if (!text.trim()) return;
     manual.mutate(text.trim(), {
       onSuccess: () => {
-        toast("ok", "Request saved for the next run", "It runs once, then the account returns to its usual mode.");
+        toast("ok", x.requestSaved, x.requestSavedDetail);
         setText("");
       },
-      onError: (err) => toast("error", "Request was not saved", errorMessage(err)),
+      onError: (err) => toast("error", x.requestNotSaved, errorMessage(err)),
     });
   };
 
   return (
-    <form onSubmit={submit} className="reveal" aria-label="Manual search">
+    <form onSubmit={submit} className="reveal" aria-label={t.enums.mode.MANUAL_SEARCH}>
       <div className="form-section">
-        <Field
-          label="What do you want the factory to find?"
-          htmlFor="manual"
-          hint={remaining < 200 ? `${remaining} characters left` : "Plain language. Stored as text and turned into search queries; never run as a command."}
-        >
-          <textarea
-            id="manual"
-            name="instruction"
-            className="textarea"
-            rows={5}
-            maxLength={1000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Find recent GTA 6 completed streams with funny moments, strong reactions and unusual gameplay."
-          />
+        <Field label={x.manualLabel} htmlFor="manual" hint={remaining < 200 ? f(x.charsLeft, { n: remaining }) : x.manualHint}>
+          <textarea id="manual" name="instruction" className="textarea" rows={5} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder={x.manualPlaceholder} />
         </Field>
         <div className="chip-list">
-          {[
-            "Completed streams from the last 3 days with big reactions",
-            "Cooking fails with a clear payoff",
-          ].map((example) => (
+          {x.examples.map((example) => (
             <button key={example} type="button" className="chip" onClick={() => setText(example)} style={{ cursor: "pointer" }}>
               <Wand2 /> {example}
             </button>
@@ -333,11 +297,11 @@ function ManualSearchForm({ account }: { account: Account }) {
       </div>
       <div className="sticky-actions">
         <div className="btn-row">
-          <DisabledRun icon={<Search />} label="Search" />
-          <DisabledRun icon={<FlaskConical />} label="Dry run" />
+          <DisabledRun icon={<Search />} label={x.search} />
+          <DisabledRun icon={<FlaskConical />} label={x.dryRun} />
         </div>
         <Button type="submit" variant="primary" icon={<Save />} disabled={!text.trim() || manual.isPending}>
-          {manual.isPending ? "Saving…" : "Save for next run"}
+          {manual.isPending ? t.common.saving : x.saveForNextRun}
         </Button>
       </div>
     </form>
@@ -347,81 +311,77 @@ function ManualSearchForm({ account }: { account: Account }) {
 /* ---------------- side panel: what is active ---------------- */
 
 function ActivePanel({ account }: { account: Account }) {
+  const { t, f, lang } = useI18n();
+  const fmt = useFmt();
+  const x = t.discovery;
   const disable = useDisableOverride(account.slug);
   const toast = useToast();
   const d = account.discovery;
-  const override = account.overrides[0];
 
   return (
     <div className="stack">
-      <Card title="Active now" icon={<Sparkles />} meta={`config v${account.config_version}`}>
+      <Card title={x.activeNow} icon={<Sparkles />} meta={f(x.configV, { v: account.config_version })}>
         <div className="stack">
           <div>
-            <span className="eyebrow">Effective mode</span>
-            <div className="row" style={{ marginTop: 4 }}>
-              <span style={{ fontWeight: 600, fontSize: "var(--fs-lg)" }}>{MODE_LABEL[d.mode]}</span>
-              {d.mode === "AUTO_DISCOVERY" && <Badge tone="accent">Default</Badge>}
+            <span className="eyebrow">{x.effectiveMode}</span>
+            <div className="row wrap" style={{ marginTop: 4 }}>
+              <span style={{ fontWeight: 600, fontSize: "var(--fs-lg)" }}>{t.enums.mode[d.mode]}</span>
+              {d.mode === "AUTO_DISCOVERY" && <Badge tone="accent">{t.common.default}</Badge>}
             </div>
           </div>
           {account.overrides.length === 0 ? (
-            <p className="faint" style={{ fontSize: "var(--fs-sm)" }}>
-              No temporary topic or request. {account.name} runs on its own settings.
-            </p>
+            <p className="faint" style={{ fontSize: "var(--fs-sm)" }}>{f(x.noOverride, { name: account.name })}</p>
           ) : (
             account.overrides.map((o) => (
               <div key={o.id} className="callout" style={{ flexDirection: "column", gap: 8 }}>
                 <div className="row-between" style={{ width: "100%" }}>
-                  <span style={{ color: "var(--text)", fontWeight: 600 }} className="truncate">
-                    {o.topic ?? "One-time request"}
+                  <span style={{ color: "var(--text)", fontWeight: 600 }} className="truncate" title={o.topic ?? ""}>
+                    {o.topic ?? x.oneTimeRequest}
                   </span>
-                  <Badge tone="info" dot={false}>
-                    {SCOPE_LABEL[o.scope]}
-                  </Badge>
+                  <Badge tone="info" dot={false}>{t.enums.scope[o.scope]}</Badge>
                 </div>
-                {o.instruction && <p style={{ fontSize: "var(--fs-xs)" }}>“{o.instruction}”</p>}
-                <div className="row-between" style={{ width: "100%" }}>
+                {o.instruction && <p style={{ fontSize: "var(--fs-xs)" }}>{lang === "ru" ? `«${o.instruction}»` : `“${o.instruction}”`}</p>}
+                <div className="row-between wrap" style={{ width: "100%" }}>
                   <span className="faint row" style={{ fontSize: "var(--fs-xs)", gap: 4 }}>
                     <Clock size={12} />
-                    {o.expires_at ? until(o.expires_at) : o.scope === "THIS_RUN_ONLY" ? "Ends after the next run" : "Until you end it"}
+                    {o.expires_at ? fmt.until(o.expires_at) : o.scope === "THIS_RUN_ONLY" ? x.endsAfterRun : x.untilYouEnd}
                   </span>
                   <ConfirmButton
                     icon={<CircleStop />}
-                    prompt="End it now?"
-                    confirmLabel="End"
+                    prompt={x.endPrompt}
+                    confirmLabel={x.end}
                     onConfirm={() =>
                       disable.mutate(o.id, {
-                        onSuccess: (a) => toast("ok", "Temporary topic ended", `Back to ${MODE_LABEL[a.discovery.mode].toLowerCase()}.`),
-                        onError: (err) => toast("error", "Could not end it", errorMessage(err)),
+                        onSuccess: (a) => toast("ok", x.ended, f(x.endedDetail, { mode: t.enums.mode[a.discovery.mode] })),
+                        onError: (err) => toast("error", x.endFailed, errorMessage(err)),
                       })
                     }
                   >
-                    End now
+                    {x.endNow}
                   </ConfirmButton>
                 </div>
               </div>
             ))
           )}
-          {override && (
-            <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>
-              Falls back to <strong style={{ color: "var(--text-2)" }}>{MODE_LABEL[d.base_mode]}</strong> when it ends.
-            </p>
+          {account.overrides.length > 0 && (
+            <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{f(x.fallsBack, { mode: t.enums.mode[d.base_mode] })}</p>
           )}
         </div>
       </Card>
 
-      <Card title="Each run" icon={<Compass />}>
-        <div className="funnel" aria-label="What one discovery run does">
+      <Card title={x.eachRun} icon={<Compass />}>
+        <div className="funnel" aria-label={x.runFunnel}>
           <div className="funnel__stage">
             <div className="funnel__num">{d.candidate_limit}</div>
-            <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>candidates, last {d.freshness_days}d</div>
+            <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>{f(x.candidatesLastDays, { n: d.freshness_days })}</div>
           </div>
           <div className="funnel__stage">
             <div className="funnel__num">{account.daily_target}</div>
-            <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>Shorts per day</div>
+            <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.shortsPerDay}</div>
           </div>
         </div>
         <p className="summary-line" style={{ marginTop: 12 }}>
-          sources <b>{d.source_types.length}</b> · lang <b>{d.languages.join(", ")}</b> · ranking <b>{d.ranking_profile}</b>
+          {f(x.summary, { n: d.source_types.length, lang: d.languages.join(", "), rank: d.ranking_profile })}
         </p>
       </Card>
     </div>
@@ -431,19 +391,20 @@ function ActivePanel({ account }: { account: Account }) {
 /* ---------------- page ---------------- */
 
 export function Discovery() {
+  const { t, f } = useI18n();
+  const x = t.discovery;
   const [params, setParams] = useSearchParams();
-  const { accounts, account: current, setSlug } = useCurrentAccount();
+  const { accounts, account, setSlug } = useCurrentAccount();
   const requested = params.get("account");
 
   useEffect(() => {
     if (requested && accounts.some((a) => a.slug === requested)) setSlug(requested);
   }, [requested, accounts, setSlug]);
 
-  const account = current;
   const [mode, setMode] = useState<DiscoveryMode | null>(null);
 
   useEffect(() => {
-    if (account) setMode(currentMode(account));
+    if (account) setMode(account.discovery.mode);
     // Re-sync only when switching account, not on every refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.slug]);
@@ -451,8 +412,8 @@ export function Discovery() {
   if (!account || !mode) {
     return (
       <>
-        <PageHeader title="Discovery" description="Where the factory looks for source videos." />
-        {accounts.length === 0 ? <Card><SkeletonRows rows={6} /></Card> : <EmptyState title="Pick an account" />}
+        <PageHeader title={x.title} description={x.description} />
+        {accounts.length === 0 ? <Card><SkeletonRows rows={6} /></Card> : <EmptyState title={x.pickAccount} />}
       </>
     );
   }
@@ -462,13 +423,13 @@ export function Discovery() {
   return (
     <>
       <PageHeader
-        eyebrow={`Account · ${account.name}`}
-        title="Discovery"
-        description="Where the factory looks for source videos. Auto discovery works without a topic; a specific topic is always optional."
+        eyebrow={f(x.eyebrow, { name: account.name })}
+        title={x.title}
+        description={x.description}
         actions={
           <Segmented
             name="acct"
-            label="Account"
+            label={x.account}
             value={account.slug}
             options={accounts.map((a) => ({ value: a.slug, label: a.name }))}
             onChange={(slug) => {
@@ -482,24 +443,22 @@ export function Discovery() {
         <Card flush>
           <div className="form-section">
             <div className="form-section__head">
-              <h2 className="form-section__title">Discovery mode</h2>
+              <h2 className="form-section__title">{x.modeTitle}</h2>
             </div>
-            <div className="choice-grid" role="radiogroup" aria-label="Discovery mode">
-              {(["AUTO_DISCOVERY", "SPECIFIC_TOPIC", "TREND_WATCH", "MANUAL_SEARCH"] as DiscoveryMode[]).map((m) => (
+            <div className="choice-grid" role="radiogroup" aria-label={x.modeTitle}>
+              {MODES.map((m) => (
                 <label key={m} className="choice">
                   <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
                   <span className="choice__title">
-                    {MODE_LABEL[m]}
-                    {m === "AUTO_DISCOVERY" && <Badge tone="accent" dot={false}>Default</Badge>}
+                    {t.enums.mode[m]}
+                    {m === "AUTO_DISCOVERY" && <Badge tone="accent" dot={false}>{t.common.default}</Badge>}
                   </span>
-                  <span className="choice__text">{MODE_TEXT[m]}</span>
+                  <span className="choice__text">{t.enums.modeText[m]}</span>
                 </label>
               ))}
             </div>
           </div>
-          {(mode === "AUTO_DISCOVERY" || mode === "TREND_WATCH") && (
-            <PersistentSettings key={`${formKey}-${mode}`} account={account} mode={mode} />
-          )}
+          {(mode === "AUTO_DISCOVERY" || mode === "TREND_WATCH") && <PersistentSettings key={`${formKey}-${mode}`} account={account} mode={mode} />}
           {mode === "SPECIFIC_TOPIC" && <TopicForm key={formKey} account={account} />}
           {mode === "MANUAL_SEARCH" && <ManualSearchForm key={account.slug} account={account} />}
         </Card>

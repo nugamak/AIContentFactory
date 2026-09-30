@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { useI18n } from "../i18n";
 
 export type StepState = "done" | "active" | "waiting" | "failed" | "pending";
 
@@ -9,23 +10,17 @@ export interface Step {
   detail?: string;
 }
 
-const STATE_TEXT: Record<StepState, string> = {
-  done: "done",
-  active: "running",
-  waiting: "waiting",
-  failed: "failed",
-  pending: "not started",
-};
-
 /**
  * The pipeline track: one hairline with a node per stage.
  * `compact` hides the labels (list rows); every node keeps an accessible name.
  */
-export function JobStepper({ steps, compact = false, label = "Pipeline progress" }: {
+export function JobStepper({ steps, compact = false, label }: {
   steps: Step[];
   compact?: boolean;
-  label?: string;
+  label: string;
 }) {
+  const { t } = useI18n();
+  const STATE_TEXT = t.enums.stepState;
   return (
     <ol className={`stepper${compact ? " stepper--compact" : ""}`} aria-label={label}>
       {steps.map((step, i) => {
@@ -51,12 +46,13 @@ export function JobStepper({ steps, compact = false, label = "Pipeline progress"
   );
 }
 
-/** Builds steps for a job at `current` in the canonical pipeline order. */
-export function stepsFor(pipeline: string[], current: string, state: StepState): Step[] {
+/** Builds steps for a job at `current` in the canonical pipeline order.
+ *  `key` stays the canonical stage ID; `label` is only what is shown. */
+export function stepsFor(pipeline: string[], current: string, state: StepState, label: (key: string) => string): Step[] {
   const index = pipeline.indexOf(current);
   return pipeline.map((key, i) => ({
     key,
-    label: key,
+    label: label(key),
     state: i < index ? "done" : i === index ? state : "pending",
   }));
 }

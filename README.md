@@ -29,6 +29,7 @@ cd AIContentFactory
 | `factory config show gaming [--freeze]` | Effective config for an account; `--freeze` stores an immutable snapshot |
 | `factory serve` | Control Center and API on `http://127.0.0.1:8000` (API docs at `/api/docs`) |
 | `factory ui build` | Install locked npm packages and build the web UI |
+| `factory ai set-key` / `clear-key` / `status` | AnyModel API key in Windows Credential Manager (hidden prompt, never shown again); gateway and role routing |
 | `factory supervise` | Start the workers; Ctrl+C stops them safely (finish, wait, terminate, reclaim) |
 | `factory queue status` | Jobs by state, running workers, GPU lock, kill switch |
 | `factory queue diag noop\|sleep\|fail\|spawn_child\|gpu_hold` | Queue a diagnostic job (self-test, fault drills) |
@@ -49,7 +50,8 @@ Needs Node.js (the laptop has Node 24). Build the UI once, then start the server
 ```
 
 Open http://127.0.0.1:8000. Start `.\factory.cmd supervise` in a second window so workers run and the dashboard shows
-live work. For UI development: `cd frontend; npm run dev` (http://127.0.0.1:5173, proxies `/api` to the server).
+live work. The interface is in Russian by default; switch to English under Settings → Interface (this does not
+change any account's content language). For UI development: `cd frontend; npm run dev` (http://127.0.0.1:5173, proxies `/api` to the server).
 
 ## Phase 3 check on the laptop
 

@@ -244,3 +244,32 @@ class SystemState(Base):
     value: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     updated_by: Mapped[str] = mapped_column(String(40), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+# -- Phase 4.1: AI call records (written from Phase 5 on) ----------------------
+
+
+class AICall(Base):
+    """One call to an AI model. The only source for the Costs page.
+
+    Costs are nullable on purpose: NULL means "not known", 0 means "free".
+    No row means no call was made. Nothing is estimated after the fact.
+    """
+
+    __tablename__ = "ai_calls"
+    __table_args__ = (Index("ix_ai_calls_created_at", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(140), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    job_id: Mapped[str | None] = mapped_column(String(26))
+    account_id: Mapped[str | None] = mapped_column(String(26))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    estimated_cost_usd: Mapped[float | None] = mapped_column(Float)
+    actual_cost_usd: Mapped[float | None] = mapped_column(Float)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    error_class: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)

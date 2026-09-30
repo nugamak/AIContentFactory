@@ -3,16 +3,16 @@ import { useAccounts } from "../api/hooks";
 import { AccountCard } from "../components/AccountCard";
 import { PageHeader } from "../components/PageHeader";
 import { Callout, Card, SkeletonRows } from "../components/primitives";
-import { EmptyState, QueryView } from "../components/states";
+import { EmptyState, Fill, QueryView } from "../components/states";
+import { useI18n } from "../i18n";
 
 export function Accounts() {
+  const { t } = useI18n();
   const accounts = useAccounts();
+  const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
     <>
-      <PageHeader
-        title="Accounts"
-        description="Each account is one channel identity with its own niche, discovery, branding and schedule."
-      />
+      <PageHeader title={t.accounts.title} description={t.accounts.description} />
       <QueryView
         query={accounts}
         loading={
@@ -26,8 +26,8 @@ export function Accounts() {
         }
         isEmpty={(list) => list.length === 0}
         empty={
-          <EmptyState icon={<Users />} title="No accounts yet">
-            Run <code className="code">.\factory.cmd db seed</code> to load Gaming and Food from <code className="code">configs\accounts</code>.
+          <EmptyState icon={<Users />} title={t.accounts.none}>
+            <Fill text={t.accounts.noneText} values={{ cmd: code(".\\factory.cmd db seed"), dir: code("configs\\accounts") }} />
           </EmptyState>
         }
       >
@@ -39,8 +39,7 @@ export function Accounts() {
               ))}
             </div>
             <Callout icon={<FileCode2 />}>
-              New accounts are added as files in <code className="code">configs\accounts\</code> and loaded with{" "}
-              <code className="code">factory db seed</code>. Creating accounts from this page comes later.
+              <Fill text={t.accounts.addHint} values={{ dir: code("configs\\accounts\\"), cmd: code("factory db seed") }} />
             </Callout>
           </div>
         )}

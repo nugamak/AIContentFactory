@@ -67,18 +67,21 @@ def status(engine: EngineDep, settings: SettingsDep, t: Annotated[Telemetry, Dep
 
     notices: list[dict[str, str]] = []
     if switch.get("engaged"):
-        notices.append({"level": "danger", "title": "Kill switch engaged",
-                        "detail": switch.get("reason") or "No new jobs start until you release it."})
+        notices.append({"code": "KILL_SWITCH", "level": "danger", "params": {},
+                        "title": "Kill switch engaged", "detail": "No new jobs start until you release it."})
     if disk["state"] != "OK":
-        notices.append({"level": "danger" if disk["state"] == "CRITICAL" else "warning",
+        notices.append({"code": f"DISK_{disk['state']}", "params": {"gb": disk["free_gb"]},
+                        "level": "danger" if disk["state"] == "CRITICAL" else "warning",
                         "title": f"Disk {disk['state'].lower()}", "detail": f"{disk['free_gb']} GB free"})
     if dead:
-        notices.append({"level": "warning", "title": f"{dead} job(s) in dead letter",
+        notices.append({"code": "DEAD_LETTER", "params": {"n": dead}, "level": "warning",
+                        "title": f"{dead} job(s) in dead letter",
                         "detail": "Retries are exhausted. Open the queue to retry or discard."})
     if any(lock["state"] == "STALE" for lock in locks):
-        notices.append({"level": "warning", "title": "GPU lock is stale", "detail": "Run `factory recover`."})
+        notices.append({"code": "GPU_STALE", "params": {}, "level": "warning", "title": "GPU lock is stale",
+                        "detail": "Run `factory recover`."})
     if not beating:
-        notices.append({"level": "info", "title": "Supervisor is not running",
+        notices.append({"code": "SUPERVISOR_OFF", "params": {}, "level": "info", "title": "Supervisor is not running",
                         "detail": "Start it with `factory supervise` to process jobs."})
 
     if switch.get("engaged"):

@@ -1,7 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { AlertCircle, CloudOff, Construction, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError } from "../api/client";
+import { useI18n } from "../i18n";
 import { Button, SkeletonRows } from "./primitives";
 
 export function EmptyState({
@@ -29,25 +30,39 @@ export function EmptyState({
   );
 }
 
+/** Puts a React node where {cmd}-style placeholders appear in a translated sentence. */
+export function Fill({ text, values }: { text: string; values: Record<string, ReactNode> }) {
+  const parts = text.split(/(\{\w+\})/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const m = /^\{(\w+)\}$/.exec(part);
+        return m && m[1] !== undefined && m[1] in values ? <span key={i}>{values[m[1]]}</span> : <span key={i}>{part}</span>;
+      })}
+    </>
+  );
+}
+
 export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  const { t } = useI18n();
   const offline = error instanceof ApiError && error.offline;
   return (
     <div className={`state state--error${compact ? " state--compact" : ""}`} role="alert">
       <div className="state__icon">{offline ? <CloudOff /> : <AlertCircle />}</div>
-      <p className="state__title">{offline ? "Factory API is offline" : "Could not load this"}</p>
+      <p className="state__title">{offline ? t.states.offlineTitle : t.states.errorTitle}</p>
       <div className="state__text">
         {offline ? (
-          <>
-            Start it with <code className="mono">.\factory.cmd serve</code> and this page reconnects on its own.
-          </>
+          <Fill text={t.states.offlineText} values={{ cmd: <code className="mono">.\factory.cmd serve</code> }} />
+        ) : error instanceof Error ? (
+          error.message
         ) : (
-          errorMessage(error)
+          t.states.genericError
         )}
       </div>
       {onRetry && (
         <div className="state__actions">
           <Button size="sm" icon={<RotateCcw />} onClick={onRetry}>
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       )}
@@ -56,21 +71,12 @@ export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetr
 }
 
 /** Placeholder for a section whose engine arrives in a later phase. */
-export function ComingSoon({
-  title,
-  phase,
-  children,
-  compact,
-}: {
-  title: string;
-  phase: string;
-  children?: ReactNode;
-  compact?: boolean;
-}) {
+export function ComingSoon({ title, phase, children, compact }: { title: string; phase: string; children?: ReactNode; compact?: boolean }) {
+  const { t, f } = useI18n();
   return (
     <EmptyState icon={<Construction />} title={title} compact={compact}>
       <span className="eyebrow" style={{ display: "block", marginBottom: 6 }}>
-        Arrives in {phase}
+        {f(t.common.arrivesIn, { phase })}
       </span>
       {children}
     </EmptyState>

@@ -1,6 +1,7 @@
-import { KeyRound, Plug } from "lucide-react";
+import { Plug } from "lucide-react";
 import type { Connection } from "../api/types";
-import { type Tone, stateLabel } from "../lib/format";
+import { useI18n } from "../i18n";
+import type { Tone } from "../lib/format";
 import { Badge, PlatformMark } from "./primitives";
 
 const TONE: Record<Connection["state"], Tone> = {
@@ -11,38 +12,27 @@ const TONE: Record<Connection["state"], Tone> = {
   DISABLED: "neutral",
 };
 
-export function ConnectionCard({ connection }: { connection: Connection }) {
-  const c = connection;
+export function ConnectionCard({ connection: c }: { connection: Connection }) {
+  const { t, f } = useI18n();
   return (
     <article className="conn card" aria-label={c.name}>
       <header className="conn__head">
-        {c.kind === "platform" ? (
-          <PlatformMark platform={c.id as "YOUTUBE"} />
-        ) : (
-          <span className="conn__icon" aria-hidden>
-            <KeyRound />
-          </span>
-        )}
+        <PlatformMark platform={c.id} />
         <div className="grow">
           <div className="conn__name">{c.name}</div>
-          <div className="faint conn__kind">{c.kind === "platform" ? "Publishing platform" : "AI provider"}</div>
+          <div className="faint conn__kind">{t.connections.platform}</div>
         </div>
-        <Badge tone={TONE[c.state]}>{stateLabel(c.state)}</Badge>
+        <Badge tone={TONE[c.state]} title={c.state}>
+          {t.enums.connState[c.state]}
+        </Badge>
       </header>
-      <p className="conn__detail">{c.detail}</p>
       <footer className="conn__foot">
-        {c.kind === "platform" ? (
-          <span className="faint">
-            {c.used_by.length ? `Used by ${c.used_by.join(", ")}` : "Not used by any account"}
-          </span>
-        ) : (
-          <span className="faint">
-            Key: {c.key_stored === null ? "credential store unavailable" : c.key_stored ? "stored" : "not stored"}
+        <span className="faint">{c.used_by.length ? f(t.connections.usedBy, { list: c.used_by.join(", ") }) : t.connections.usedByNone}</span>
+        {c.phase && (
+          <span className="chip">
+            <Plug /> {f(t.connections.phase, { n: c.phase })}
           </span>
         )}
-        <span className="chip">
-          <Plug /> {c.phase ? `Phase ${c.phase}` : "Planned"}
-        </span>
       </footer>
     </article>
   );

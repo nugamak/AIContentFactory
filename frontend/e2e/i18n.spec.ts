@@ -1,0 +1,92 @@
+import { expect, test } from "@playwright/test";
+import { useLanguage } from "./lang";
+
+const errors: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  errors.length = 0;
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+});
+
+test.afterEach(async ({ page }) => {
+  expect(errors, "browser console errors").toEqual([]);
+  await useLanguage(page, "ru"); // leave the installation default behind
+});
+
+test("Russian is the interface language and the page says so", async ({ page }) => {
+  await useLanguage(page, "ru");
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  const nav = page.getByRole("complementary", { name: "Главное меню" });
+  await expect(nav.getByRole("link", { name: "Главная", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Очередь", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Прямо сейчас" })).toBeVisible();
+});
+
+test("a fresh browser follows the backend language, not a stale cache", async ({ page, request }) => {
+  await useLanguage(page, "ru");
+  await page.addInitScript(() => window.localStorage.setItem("aicf.lang", "en"));
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Настройки", level: 1 })).toBeVisible();
+  expect((await (await request.get("/api/ui/preferences")).json()).language).toBe("ru");
+});
+
+test("language switch persists across reloads", async ({ page, request }) => {
+  await useLanguage(page, "ru");
+  await page.goto("/settings");
+  await page.getByRole("radiogroup", { name: "Язык интерфейса" }).getByLabel("English").check();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  expect((await (await request.get("/api/ui/preferences")).json()).language).toBe("en");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.getByRole("radiogroup", { name: "Interface language" }).getByLabel("Русский").check();
+  await expect(page.getByRole("heading", { name: "Настройки", level: 1 })).toBeVisible();
+});
+
+test("source language is content, not interface language", async ({ page, request }) => {
+  await useLanguage(page, "ru");
+  const pick = async () => {
+    const a = await (await request.get("/api/accounts/gaming")).json();
+    return { language: a.language, discovery: a.discovery };
+  };
+  const before = await pick();
+  await page.goto("/discovery?account=gaming");
+  const select = page.getByLabel("Язык источников");
+  await expect(select).toHaveValue("en");
+  await expect(select.locator("option:checked")).toHaveText("English");
+  expect(before.discovery.languages).toEqual(["en"]);
+  expect(await pick()).toEqual(before);
+});
+
+test("canonical values stay canonical while the UI shows Russian labels", async ({ page, request }) => {
+  await useLanguage(page, "ru");
+  await page.goto("/discovery?account=gaming");
+  await expect(page.getByRole("radiogroup", { name: "Режим поиска" }).getByLabel(/Автоматический поиск/)).toBeChecked();
+  const raw = JSON.stringify((await (await request.get("/api/accounts/gaming")).json()).discovery);
+  expect(raw).toContain("AUTO_DISCOVERY");
+  expect(raw).not.toContain("Автоматический");
+});
+
+test("Phase 5 discovery actions are visibly disabled", async ({ page }) => {
+  await useLanguage(page, "ru");
+  await page.goto("/discovery?account=gaming");
+  for (const name of ["Найти сейчас", "Тестовый запуск", "Запустить автопилот"]) {
+    await expect(page.getByRole("button", { name })).toBeDisabled();
+  }
+});
+
+test.describe("Russian at phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("no horizontal overflow on the main sections", async ({ page }) => {
+    await useLanguage(page, "ru");
+    for (const path of ["/", "/discovery", "/queue", "/workers", "/branding", "/providers", "/costs", "/logs", "/security", "/settings"]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+  });
+});

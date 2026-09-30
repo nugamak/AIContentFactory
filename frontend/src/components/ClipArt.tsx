@@ -1,7 +1,7 @@
 /** Abstract placeholder art for demo previews: no real frames, no third-party imagery. */
-export function ClipArt({ hue, label }: { hue: number; label?: string }) {
+export function ClipArt({ hue, label }: { hue: number; label: string }) {
   return (
-    <svg className="clip__art" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" role="img" aria-label={label ?? "Demo preview"}>
+    <svg className="clip__art" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" role="img" aria-label={label}>
       <defs>
         <linearGradient id={`g${hue}`} x1="0" y1="0" x2="0.4" y2="1">
           <stop offset="0" stopColor={`hsl(${hue} 45% 26%)`} />

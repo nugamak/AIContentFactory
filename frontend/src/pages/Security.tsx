@@ -3,31 +3,35 @@ import { useSecurity } from "../api/hooks";
 import { PageHeader } from "../components/PageHeader";
 import { Card, SkeletonRows } from "../components/primitives";
 import { QueryView } from "../components/states";
+import { useI18n } from "../i18n";
 
 export function Security() {
+  const { t, f } = useI18n();
+  const x = t.security;
   const security = useSecurity();
   return (
     <>
-      <PageHeader title="Security" description="How the Control Center protects your machine, keys and channels." />
+      <PageHeader title={x.title} description={x.description} />
       <QueryView query={security} loading={<Card><SkeletonRows rows={6} /></Card>}>
         {(s) => {
+          const r = x.rows;
           const rows: [string, string, string][] = [
-            ["Local only", `Listens on ${String(s.bind_host)}`, "Other devices on the network cannot reach it. Opening it up is blocked until authentication and TLS exist."],
-            ["Request protection", `Header ${String(s.csrf_header)} required`, "Other websites open in your browser cannot change factory state, even on localhost."],
-            ["Keys and tokens", `Stored in ${String(s.credential_store)}`, "Never in files, logs, or this web page."],
-            ["Logs", "Secrets masked", "Values that look like keys, tokens or passwords are replaced before logs are written."],
-            ["Unknown rights", "Never auto-published", "Clips with UNKNOWN rights wait for your approval (AN-5). No setting can change this."],
-            ["External text", "Treated as data", "Titles, comments and AI output are never executed as commands, paths or URLs."],
+            [r.local.title, f(r.local.value, { host: String(s.bind_host) }), r.local.text],
+            [r.csrf.title, f(r.csrf.value, { header: String(s.csrf_header) }), r.csrf.text],
+            [r.keys.title, f(r.keys.value, { store: String(s.credential_store) }), r.keys.text],
+            [r.logs.title, r.logs.value, r.logs.text],
+            [r.rights.title, r.rights.value, r.rights.text],
+            [r.external.title, r.external.value, r.external.text],
           ];
           return (
-            <Card flush title="Protections in place" icon={<ShieldCheck />}>
+            <Card flush title={x.protections} icon={<ShieldCheck />}>
               {rows.map(([title, value, text]) => (
                 <div key={title} className="list-row" style={{ alignItems: "flex-start" }}>
                   <CheckCircle2 size={16} style={{ color: "var(--ok)", marginTop: 2, flex: "none" }} />
                   <div className="grow">
-                    <div className="row-between wrap">
+                    <div className="sec-row__head">
                       <span style={{ fontWeight: 600 }}>{title}</span>
-                      <span className="mono faint" style={{ fontSize: "var(--fs-xs)" }}>{value}</span>
+                      <span className="mono faint sec-row__value">{value}</span>
                     </div>
                     <p className="muted" style={{ fontSize: "var(--fs-sm)", marginTop: 2 }}>{text}</p>
                   </div>

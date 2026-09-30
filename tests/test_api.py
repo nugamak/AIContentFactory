@@ -196,30 +196,75 @@ def test_workers_endpoint_lists_slots_and_gpu(client):
 
 # -- integrations ----------------------------------------------------------------
 
-def test_connections_report_nothing_as_connected(client):
+def test_connections_are_platforms_only(client):
     items = client.get("/api/connections").json()
-    assert {i["id"] for i in items} >= {"YOUTUBE", "TIKTOK", "INSTAGRAM", "gemini", "openai"}
+    assert [i["id"] for i in items] == ["YOUTUBE", "TIKTOK", "INSTAGRAM"]   # AI lives on the providers page
     assert all(i["state"] == "NOT_CONNECTED" for i in items)
-    youtube = next(i for i in items if i["id"] == "YOUTUBE")
-    assert set(youtube["used_by"]) == {"Gaming", "Food"}
+    assert set(items[0]["used_by"]) == {"Gaming", "Food"}
 
 
-def test_provider_routing_is_persisted(client):
+def test_providers_put_anymodel_first_and_cloud_only_by_default(client):
     p = client.get("/api/providers").json()
-    assert p["routing"]["mode"] == "CLOUD_FIRST" and p["routing"]["is_default"] is True
-    assert {c["id"] for c in p["cloud"]} == {"gemini", "openai", "anthropic", "deepseek", "qwen", "kimi"}
-    assert set(p["mock_roles"]) == {"cheap_filter", "analyst", "writer", "vision"}
-    r = client.put("/api/providers/routing", headers=UI, json={"mode": "LOCAL_FIRST"})
-    assert r.json()["mode"] == "LOCAL_FIRST"
-    assert client.get("/api/providers").json()["routing"]["mode"] == "LOCAL_FIRST"
+    assert p["gateway"]["id"] == "anymodel" and p["gateway"]["base_url"] == "https://anymodel.org/v1"
+    assert p["gateway"]["state"] == "NOT_CONNECTED"
+    assert p["routing_mode"]["mode"] == "CLOUD_ONLY" and p["routing_mode"]["is_default"] is True
+    assert {d["id"] for d in p["direct"]} == {"gemini", "openai", "anthropic", "deepseek"}
+    assert all(d["optional"] for d in p["direct"])
+    assert all(l["state"] == "NOT_CONFIGURED" for l in p["local"])
+    assert p["paid_calls_enabled"] is False
+    roles = {r["role"]: r["model"] for r in p["roles"]["roles"]}
+    assert roles["BULK_FILTER"] == "ds/deepseek-v4-flash"
+    assert roles["CONTENT_SAFETY"] == "am/nemotron-3.5-content-safety"
+
+
+def test_routing_mode_and_role_models_are_persisted(client):
+    assert client.put("/api/providers/routing", headers=UI, json={"mode": "HYBRID"}).json()["mode"] == "HYBRID"
+    assert client.get("/api/providers").json()["routing_mode"]["mode"] == "HYBRID"
     assert client.put("/api/providers/routing", headers=UI, json={"mode": "YOLO"}).status_code == 422
 
+    r = client.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": "qwen/qwen3.8-max"})
+    assert r.status_code == 200
+    bulk = next(x for x in r.json()["roles"] if x["role"] == "BULK_FILTER")
+    assert bulk["model"] == "qwen/qwen3.8-max" and bulk["overridden"] is True
+    # A text-only model cannot do vision; a malformed ID is rejected; unknown roles are rejected.
+    assert client.put("/api/providers/roles/VISION_ANALYSIS", headers=UI, json={"model": "ds/deepseek-v4-flash"}).status_code == 422
+    assert client.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": "rm -rf /"}).status_code == 422
+    assert client.put("/api/providers/roles/NOPE", headers=UI, json={"model": "a/b"}).status_code == 422
+    r = client.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": None})
+    bulk = next(x for x in r.json()["roles"] if x["role"] == "BULK_FILTER")
+    assert bulk["model"] == "ds/deepseek-v4-flash" and bulk["overridden"] is False
 
-def test_content_and_costs_say_tracking_is_not_available_yet(client):
-    content = client.get("/api/content").json()
-    assert content["items"] == [] and content["tracking_available"] is False
+
+def test_content_and_costs_report_no_data_as_no_number(client):
+    assert client.get("/api/content").json() == {"items": [], "tracking_available": False}
     costs = client.get("/api/costs").json()
-    assert costs["spent_today_usd"] is None and len(costs["accounts"]) == 2
+    assert costs["today"]["calls"] == 0 and costs["today"]["spent_usd"] is None
+    assert costs["paid_calls_enabled"] is False and len(costs["accounts"]) == 2
+
+
+def test_ui_language_defaults_to_russian_and_persists(client):
+    assert client.get("/api/ui/preferences").json() == {"language": "ru"}
+    assert client.put("/api/ui/preferences", headers=UI, json={"language": "en"}).json() == {"language": "en"}
+    assert client.get("/api/ui/preferences").json() == {"language": "en"}
+    assert client.put("/api/ui/preferences", headers=UI, json={"language": "de"}).status_code == 422
+    assert client.put("/api/ui/preferences", json={"language": "ru"}).status_code == 403
+
+
+def test_ui_language_never_changes_content_language(client):
+    before = account(client)["discovery"]["languages"]
+    client.put("/api/ui/preferences", headers=UI, json={"language": "ru"})
+    assert account(client)["discovery"]["languages"] == before == ["en"]
+    # API values stay canonical whatever the UI language is.
+    assert account(client)["discovery"]["mode"] == "AUTO_DISCOVERY"
+
+
+def test_secret_never_appears_in_responses(client, monkeypatch):
+    secret = "am-test-SECRET-value-1234567890"
+    monkeypatch.setenv("ANYMODEL_API_KEY", secret)
+    p = client.get("/api/providers")
+    assert p.json()["gateway"]["credential"] == "ENVIRONMENT"
+    for path in ("/api/providers", "/api/connections", "/api/system/settings", "/api/system/security", "/api/logs"):
+        assert secret not in client.get(path).text
 
 
 # -- serving the UI --------------------------------------------------------------

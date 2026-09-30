@@ -12,6 +12,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { App } from "./App";
 import { ToastProvider } from "./components/Toast";
+import { I18nProvider } from "./i18n";
 import { AccountProvider } from "./layout/AccountContext";
 
 const queryClient = new QueryClient({
@@ -27,13 +28,15 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ToastProvider>
-          <AccountProvider>
-            <App />
-          </AccountProvider>
-        </ToastProvider>
-      </BrowserRouter>
+      <I18nProvider>
+        <BrowserRouter>
+          <ToastProvider>
+            <AccountProvider>
+              <App />
+            </AccountProvider>
+          </ToastProvider>
+        </BrowserRouter>
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

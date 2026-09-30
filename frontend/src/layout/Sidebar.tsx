@@ -1,12 +1,14 @@
 import { NavLink } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
+import { useI18n } from "../i18n";
 import { NAV } from "./nav";
 
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const status = useSystemStatus();
+  const { t, f } = useI18n();
   const version = status.data?.version;
   return (
-    <aside className={`sidebar${open ? " is-open" : ""}`} aria-label="Main navigation">
+    <aside className={`sidebar${open ? " is-open" : ""}`} aria-label={t.nav.main}>
       <div className="sidebar__brand">
         <span className="brand-mark" aria-hidden>
           <svg viewBox="0 0 32 32" width="22" height="22">
@@ -15,33 +17,37 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
           </svg>
         </span>
         <div className="sidebar__brand-text">
-          <span className="sidebar__product">Content Factory</span>
-          <span className="sidebar__version mono">{version ? `v${version}` : "control center"}</span>
+          <span className="sidebar__product">{t.nav.product}</span>
+          <span className="sidebar__version mono">{version ? `v${version}` : t.nav.controlCenter}</span>
         </div>
       </div>
       <nav className="sidebar__nav">
         {NAV.map((section) => (
           <div className="sidebar__group" key={section.group}>
-            <div className="sidebar__group-label eyebrow">{section.group}</div>
+            <div className="sidebar__group-label eyebrow">{t.nav.groups[section.group]}</div>
             <ul>
-              {section.items.map(({ to, label, icon: Icon, soon }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    end={to === "/"}
-                    className={({ isActive }) => `nav-link${isActive ? " is-active" : ""}${soon ? " is-soon" : ""}`}
-                    onClick={onNavigate}
-                  >
-                    <Icon aria-hidden />
-                    <span className="truncate">{label}</span>
-                    {soon && (
-                      <span className="nav-link__soon mono" title={`Arrives in ${soon}`}>
-                        soon
-                      </span>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
+              {section.items.map(({ to, key, icon: Icon, soon }) => {
+                const phase = soon === undefined ? null : soon === 0 ? t.common.aLaterPhase : f(t.common.phase, { n: soon });
+                return (
+                  <li key={to}>
+                    <NavLink
+                      to={to}
+                      end={to === "/"}
+                      className={({ isActive }) => `nav-link${isActive ? " is-active" : ""}${soon !== undefined ? " is-soon" : ""}`}
+                      onClick={onNavigate}
+                      title={t.nav.items[key]}
+                    >
+                      <Icon aria-hidden />
+                      <span className="truncate">{t.nav.items[key]}</span>
+                      {phase && (
+                        <span className="nav-link__soon mono" title={f(t.nav.soonTip, { phase })}>
+                          {t.nav.soon}
+                        </span>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}

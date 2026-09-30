@@ -1,0 +1,45 @@
+# AI role routing (Phase 4.1). Pipeline code asks for a ROLE, never a model.
+# Change a model here or in the Control Center (AI Providers). Model IDs are
+# the gateway's own IDs; availability and prices can change, so no prices here.
+
+[gateway]
+primary = "anymodel"          # first production cloud gateway (DECISIONS P41-AI)
+
+[roles]
+BULK_FILTER = "ds/deepseek-v4-flash"
+SECOND_FILTER = "qwen/qwen3.8-max"
+PRIMARY_ANALYSIS = "ag/gemini-3.7-flash-high"
+FINAL_REVIEW = "cx/gpt-6-luna"
+TIE_BREAKER = "cc/claude-sonnet-5"
+VISION_ANALYSIS = "glm/glm-4.6v"
+CONTENT_SAFETY = "am/nemotron-3.5-content-safety"
+
+# Known models offered in the role selector. Any valid "vendor/model" ID can
+# still be entered; this list only gives readable names.
+[models."ds/deepseek-v4-flash"]
+label = "DeepSeek V4 Flash"
+capabilities = ["text"]
+
+[models."qwen/qwen3.8-max"]
+label = "Qwen3.8 Max"
+capabilities = ["text"]
+
+[models."ag/gemini-3.7-flash-high"]
+label = "Gemini 3.7 Flash High"
+capabilities = ["text", "vision"]
+
+[models."cx/gpt-6-luna"]
+label = "GPT-6 Luna"
+capabilities = ["text", "vision"]
+
+[models."cc/claude-sonnet-5"]
+label = "Claude Sonnet 5"
+capabilities = ["text", "vision"]
+
+[models."glm/glm-4.6v"]
+label = "GLM 4.6V"
+capabilities = ["text", "vision"]
+
+[models."am/nemotron-3.5-content-safety"]
+label = "Nemotron 3.5 Content Safety"
+capabilities = ["safety"]

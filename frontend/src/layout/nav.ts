@@ -23,59 +23,64 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { Messages } from "../i18n/en";
+
+export type NavKey = keyof Messages["nav"]["items"];
+export type NavGroup = keyof Messages["nav"]["groups"];
+
 export interface NavItem {
   to: string;
-  label: string;
+  key: NavKey;
   icon: LucideIcon;
-  /** Phase in which the section becomes functional; undefined = works now. */
-  soon?: string;
+  /** Phase number in which the section becomes functional; 0 = a later phase; undefined = works now. */
+  soon?: number;
 }
 
-export const NAV: { group: string; items: NavItem[] }[] = [
-  { group: "Overview", items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard }] },
+export const NAV: { group: NavGroup; items: NavItem[] }[] = [
+  { group: "overview", items: [{ to: "/", key: "dashboard", icon: LayoutDashboard }] },
   {
-    group: "Production",
+    group: "production",
     items: [
-      { to: "/accounts", label: "Accounts", icon: Users },
-      { to: "/discovery", label: "Discovery", icon: Compass },
-      { to: "/content", label: "Content Library", icon: Library },
-      { to: "/planner", label: "Content Planner", icon: CalendarDays, soon: "Phase 13" },
-      { to: "/autopilot", label: "Autopilot", icon: Bot, soon: "Phase 5" },
-      { to: "/queue", label: "Queue", icon: ListOrdered },
-      { to: "/generators", label: "Generators", icon: Sparkles, soon: "Phase 16" },
+      { to: "/accounts", key: "accounts", icon: Users },
+      { to: "/discovery", key: "discovery", icon: Compass },
+      { to: "/content", key: "content", icon: Library },
+      { to: "/planner", key: "planner", icon: CalendarDays, soon: 13 },
+      { to: "/autopilot", key: "autopilot", icon: Bot, soon: 5 },
+      { to: "/queue", key: "queue", icon: ListOrdered },
+      { to: "/generators", key: "generators", icon: Sparkles, soon: 16 },
     ],
   },
   {
-    group: "Growth",
+    group: "growth",
     items: [
-      { to: "/analytics", label: "Analytics", icon: ChartColumn, soon: "Phase 13" },
-      { to: "/experiments", label: "Experiments", icon: FlaskConical, soon: "Phase 14" },
-      { to: "/learning", label: "Learning", icon: Brain, soon: "Phase 14" },
+      { to: "/analytics", key: "analytics", icon: ChartColumn, soon: 13 },
+      { to: "/experiments", key: "experiments", icon: FlaskConical, soon: 14 },
+      { to: "/learning", key: "learning", icon: Brain, soon: 14 },
     ],
   },
   {
-    group: "Brand",
+    group: "brand",
     items: [
-      { to: "/branding", label: "Branding", icon: Palette },
-      { to: "/templates", label: "Templates", icon: LayoutTemplate, soon: "Phase 11" },
+      { to: "/branding", key: "branding", icon: Palette },
+      { to: "/templates", key: "templates", icon: LayoutTemplate, soon: 11 },
     ],
   },
   {
-    group: "Engine",
+    group: "engine",
     items: [
-      { to: "/providers", label: "AI Providers", icon: Cpu },
-      { to: "/connections", label: "Connections", icon: Plug },
-      { to: "/workers", label: "Workers", icon: Server },
-      { to: "/costs", label: "Costs", icon: Wallet },
-      { to: "/community", label: "Community", icon: MessagesSquare, soon: "Later" },
+      { to: "/providers", key: "providers", icon: Cpu },
+      { to: "/connections", key: "connections", icon: Plug },
+      { to: "/workers", key: "workers", icon: Server },
+      { to: "/costs", key: "costs", icon: Wallet },
+      { to: "/community", key: "community", icon: MessagesSquare, soon: 0 },
     ],
   },
   {
-    group: "System",
+    group: "system",
     items: [
-      { to: "/logs", label: "Logs", icon: ScrollText },
-      { to: "/security", label: "Security", icon: ShieldCheck },
-      { to: "/settings", label: "Settings", icon: Settings },
+      { to: "/logs", key: "logs", icon: ScrollText },
+      { to: "/security", key: "security", icon: ShieldCheck },
+      { to: "/settings", key: "settings", icon: Settings },
     ],
   },
 ];

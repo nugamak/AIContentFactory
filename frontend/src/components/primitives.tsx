@@ -1,8 +1,8 @@
 import { type ButtonHTMLAttributes, type ReactNode, forwardRef, useId } from "react";
 import { Link } from "react-router-dom";
-import type { Platform } from "../api/types";
-import { JOB_TONE, PLATFORM_LABEL, type Tone, stateLabel } from "../lib/format";
-import type { JobState } from "../api/types";
+import type { JobState, Platform } from "../api/types";
+import { useI18n } from "../i18n";
+import { JOB_TONE, type Tone } from "../lib/format";
 
 /* ---------- Button ---------- */
 
@@ -83,19 +83,22 @@ export function Badge({
   );
 }
 
+/** Canonical state in data; translated label on screen. */
 export function JobStateBadge({ state }: { state: JobState }) {
+  const { t } = useI18n();
   return (
-    <Badge tone={JOB_TONE[state]} pulse={state === "RUNNING"}>
-      {stateLabel(state)}
+    <Badge tone={JOB_TONE[state]} pulse={state === "RUNNING"} title={state}>
+      {t.enums.jobState[state]}
     </Badge>
   );
 }
 
 /** Marks any value that is sample data, never live system state. */
-export function DemoBadge({ label = "Demo data" }: { label?: string }) {
+export function DemoBadge({ short = false }: { short?: boolean }) {
+  const { t } = useI18n();
   return (
-    <Badge tone="demo" title="Sample data for visual development. Not from your factory.">
-      {label}
+    <Badge tone="demo" title={t.common.demoTip}>
+      {short ? t.common.demo : t.common.demoData}
     </Badge>
   );
 }
@@ -110,18 +113,20 @@ export function Chip({ children, icon }: { children: ReactNode; icon?: ReactNode
 }
 
 const PLATFORM_MONO: Record<Platform, string> = { YOUTUBE: "YT", TIKTOK: "TT", INSTAGRAM: "IG" };
+/** Brand names are not translated. */
+export const PLATFORM_NAME: Record<Platform, string> = { YOUTUBE: "YouTube", TIKTOK: "TikTok", INSTAGRAM: "Instagram" };
 
 /** Neutral monogram, deliberately not a brand logo. */
 export function PlatformMark({ platform, withLabel = false }: { platform: Platform; withLabel?: boolean }) {
   return (
-    <span className="platform-mark" title={PLATFORM_LABEL[platform]}>
+    <span className="platform-mark" title={PLATFORM_NAME[platform]}>
       <span className="platform-mark__glyph" aria-hidden>
         {PLATFORM_MONO[platform]}
       </span>
       {withLabel ? (
-        <span>{PLATFORM_LABEL[platform]}</span>
+        <span>{PLATFORM_NAME[platform]}</span>
       ) : (
-        <span className="visually-hidden">{PLATFORM_LABEL[platform]}</span>
+        <span className="visually-hidden">{PLATFORM_NAME[platform]}</span>
       )}
     </span>
   );
@@ -223,8 +228,9 @@ export function Skeleton({ width = "100%", height = 12, radius }: { width?: numb
 }
 
 export function SkeletonRows({ rows = 4, height = 14 }: { rows?: number; height?: number }) {
+  const { t } = useI18n();
   return (
-    <div className="stack-sm" role="status" aria-label="Loading">
+    <div className="stack-sm" role="status" aria-label={t.common.loading}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} height={height} width={`${92 - ((i * 13) % 30)}%`} />
       ))}

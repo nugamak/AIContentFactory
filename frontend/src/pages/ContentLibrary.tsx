@@ -7,16 +7,9 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Callout, Card, DemoBadge, PlatformMark, Segmented } from "../components/primitives";
 import { EmptyState, QueryView } from "../components/states";
 import { DEMO_CLIPS, type DemoClip } from "../demo/content";
-import { MODE_LABEL, ago, type Tone } from "../lib/format";
+import { useI18n } from "../i18n";
+import { type Tone, useFmt } from "../lib/format";
 import { useDemoMode } from "../lib/useDemo";
-
-export const CLIP_LABEL: Record<DemoClip["status"], string> = {
-  DRAFT: "Draft",
-  WAITING_REVIEW: "In review",
-  APPROVED: "Approved",
-  PUBLISHED: "Published",
-  FAILED: "Failed",
-};
 
 export const CLIP_TONE: Record<DemoClip["status"], Tone> = {
   DRAFT: "neutral",
@@ -26,25 +19,38 @@ export const CLIP_TONE: Record<DemoClip["status"], Tone> = {
   FAILED: "danger",
 };
 
-function duration(s: number) {
+function clipLength(s: number) {
   return `0:${String(s).padStart(2, "0")}`;
 }
 
+/** "Completed streams · 3h 12m" in the current language. */
+export function useSourceLabel() {
+  const { t, f } = useI18n();
+  const fmt = useFmt();
+  return (c: DemoClip) => f(t.inspector.sourceLabel, { type: t.enums.source[c.sourceType], duration: fmt.duration(c.sourceDurationS) });
+}
+
 function ClipCard({ clip }: { clip: DemoClip }) {
+  const { t, f } = useI18n();
+  const fmt = useFmt();
   return (
-    <Link to={`/content/${clip.id}`} className="card clip" aria-label={`${clip.title} (demo)`}>
+    <Link to={`/content/${clip.id}`} className="card clip" aria-label={`${clip.title} (${t.common.demo})`}>
       <div className="clip__preview">
-        <ClipArt hue={clip.hue} />
+        <ClipArt hue={clip.hue} label={t.inspector.previewFrame} />
         <div className="clip__badges">
-          <DemoBadge label="Demo" />
-          <Badge tone={CLIP_TONE[clip.status]}>{CLIP_LABEL[clip.status]}</Badge>
+          <DemoBadge short />
+          <Badge tone={CLIP_TONE[clip.status]} title={clip.status}>
+            {t.enums.clipStatus[clip.status]}
+          </Badge>
         </div>
-        <span className="clip__duration mono">{duration(clip.durationS)}</span>
+        <span className="clip__duration mono">{clipLength(clip.durationS)}</span>
       </div>
       <div className="clip__body">
-        <span className="clip__title">{clip.title}</span>
+        <span className="clip__title" lang="en">
+          {clip.title}
+        </span>
         <span className="clip__meta">
-          {clip.account} · {clip.topic ?? MODE_LABEL[clip.mode]}
+          {clip.account} · {clip.topic ?? t.enums.mode[clip.mode]}
         </span>
         <div className="row-between">
           <span className="row" style={{ gap: 4 }}>
@@ -53,7 +59,7 @@ function ClipCard({ clip }: { clip: DemoClip }) {
             ))}
           </span>
           <span className="mono faint" style={{ fontSize: "var(--fs-xs)" }}>
-            {clip.views !== null ? `${clip.views.toLocaleString()} views` : ago(clip.createdAt)}
+            {clip.views !== null ? f(t.content.views, { n: fmt.number(clip.views) }) : fmt.ago(clip.createdAt)}
           </span>
         </div>
       </div>
@@ -62,60 +68,72 @@ function ClipCard({ clip }: { clip: DemoClip }) {
 }
 
 function ClipTable({ clips }: { clips: DemoClip[] }) {
+  const { t, f } = useI18n();
+  const fmt = useFmt();
+  const sourceLabel = useSourceLabel();
+  const c = t.content.cols;
   return (
     <Card flush>
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
-              <th>Preview</th>
-              <th>Title</th>
-              <th>Account</th>
-              <th>Discovery</th>
-              <th>Source</th>
-              <th>Status</th>
-              <th>Platform</th>
-              <th>Branding</th>
-              <th>Created</th>
-              <th>Published</th>
-              <th className="col-num">Views</th>
-              <th>Errors</th>
+              <th>{c.preview}</th>
+              <th>{c.title}</th>
+              <th>{c.account}</th>
+              <th>{c.discovery}</th>
+              <th>{c.source}</th>
+              <th>{c.status}</th>
+              <th>{c.platform}</th>
+              <th>{c.branding}</th>
+              <th>{c.created}</th>
+              <th>{c.published}</th>
+              <th className="col-num">{c.views}</th>
+              <th>{c.errors}</th>
             </tr>
           </thead>
           <tbody>
-            {clips.map((c) => (
-              <tr key={c.id}>
+            {clips.map((clip) => (
+              <tr key={clip.id}>
                 <td>
-                  <Link to={`/content/${c.id}`} aria-label={`Open ${c.title}`} style={{ display: "block", position: "relative", width: 32, height: 56, borderRadius: 4, overflow: "hidden" }}>
-                    <ClipArt hue={c.hue} />
+                  <Link to={`/content/${clip.id}`} aria-label={f(t.content.open, { title: clip.title })} style={{ display: "block", position: "relative", width: 32, height: 56, borderRadius: 4, overflow: "hidden" }}>
+                    <ClipArt hue={clip.hue} label={t.inspector.previewFrame} />
                   </Link>
                 </td>
                 <td style={{ minWidth: 220 }}>
-                  <Link to={`/content/${c.id}`} style={{ fontWeight: 500 }}>
-                    {c.title}
+                  <Link to={`/content/${clip.id}`} style={{ fontWeight: 500 }} lang="en">
+                    {clip.title}
                   </Link>
                   <div style={{ marginTop: 4 }}>
-                    <DemoBadge label="Demo" />
+                    <DemoBadge short />
                   </div>
                 </td>
-                <td>{c.account}</td>
-                <td className="faint">{c.topic ?? MODE_LABEL[c.mode]}</td>
-                <td className="faint" style={{ whiteSpace: "nowrap" }}>{c.source}</td>
+                <td>{clip.account}</td>
+                <td className="faint">{clip.topic ?? t.enums.mode[clip.mode]}</td>
+                <td className="faint" style={{ whiteSpace: "nowrap" }}>{sourceLabel(clip)}</td>
                 <td>
-                  <Badge tone={CLIP_TONE[c.status]}>{CLIP_LABEL[c.status]}</Badge>
+                  <Badge tone={CLIP_TONE[clip.status]}>{t.enums.clipStatus[clip.status]}</Badge>
                 </td>
                 <td>
                   <span className="row" style={{ gap: 4 }}>
-                    {c.platforms.map((p) => (
+                    {clip.platforms.map((p) => (
                       <PlatformMark key={p} platform={p} />
                     ))}
                   </span>
                 </td>
-                <td className="faint" style={{ whiteSpace: "nowrap" }}>{c.branding}</td>
-                <td className="faint" style={{ whiteSpace: "nowrap" }}>{ago(c.createdAt)}</td>
-                <td className="faint" style={{ whiteSpace: "nowrap" }}>{c.publishedAt ? ago(c.publishedAt) : "—"}</td>
-                <td className="col-num">{c.views?.toLocaleString() ?? "—"}</td>
-                <td>{c.errors.length ? <TriangleAlert size={14} style={{ color: "var(--danger)" }} aria-label={c.errors.join("; ")} /> : <span className="faint">—</span>}</td>
+                <td className="faint" style={{ whiteSpace: "nowrap" }}>{f(t.accounts.brandingDefault, { name: clip.account })}</td>
+                <td className="faint" style={{ whiteSpace: "nowrap" }}>{fmt.ago(clip.createdAt)}</td>
+                <td className="faint" style={{ whiteSpace: "nowrap" }}>{clip.publishedAt ? fmt.ago(clip.publishedAt) : "—"}</td>
+                <td className="col-num">{clip.views !== null ? fmt.number(clip.views) : "—"}</td>
+                <td>
+                  {clip.errors.length ? (
+                    <span title={clip.errors.join("; ")}>
+                      <TriangleAlert size={14} style={{ color: "var(--danger)" }} aria-label={clip.errors.join("; ")} />
+                    </span>
+                  ) : (
+                    <span className="faint">—</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -126,6 +144,8 @@ function ClipTable({ clips }: { clips: DemoClip[] }) {
 }
 
 export function ContentLibrary() {
+  const { t } = useI18n();
+  const x = t.content;
   const content = useContent();
   const [demo, setDemo] = useDemoMode();
   const [view, setView] = useState<"grid" | "table">("grid");
@@ -135,20 +155,20 @@ export function ContentLibrary() {
   return (
     <>
       <PageHeader
-        title="Content Library"
-        description="Every clip the factory produces: where it came from, its status on each platform, and how it performs."
+        title={x.title}
+        description={x.description}
         actions={
           demo && (
             <>
-              <Segmented name="acct" label="Account" value={account} onChange={setAccount} options={[{ value: "all", label: "All" }, { value: "gaming", label: "Gaming" }, { value: "food", label: "Food" }]} />
+              <Segmented name="acct" label={t.discovery.account} value={account} onChange={setAccount} options={[{ value: "all", label: x.all }, { value: "gaming", label: "Gaming" }, { value: "food", label: "Food" }]} />
               <Segmented
                 name="view"
-                label="Layout"
+                label={x.layout}
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: "grid", label: <LayoutGrid size={14} aria-label="Grid" /> },
-                  { value: "table", label: <List size={14} aria-label="Table" /> },
+                  { value: "grid", label: <LayoutGrid size={14} aria-label={x.grid} /> },
+                  { value: "table", label: <List size={14} aria-label={x.table} /> },
                 ]}
               />
             </>
@@ -158,16 +178,8 @@ export function ContentLibrary() {
       <QueryView query={content}>
         {(real) =>
           real.items.length === 0 && !demo ? (
-            <EmptyState
-              icon={<Library />}
-              title="No clips yet"
-              action={
-                <Button icon={<Eye />} onClick={() => setDemo(true)}>
-                  Preview the layout with demo clips
-                </Button>
-              }
-            >
-              {real.reason}
+            <EmptyState icon={<Library />} title={x.none} action={<Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
+              {x.noneText}
             </EmptyState>
           ) : (
             <div className="stack">
@@ -175,10 +187,10 @@ export function ContentLibrary() {
                 <Callout tone="demo" icon={<Eye />}>
                   <div className="row-between wrap" style={{ gap: 12 }}>
                     <span>
-                      <strong>Demo data.</strong> These four clips are samples for reviewing the layout. None of them came from your factory.
+                      <strong>{x.demoBanner}</strong> {x.demoBannerText}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => setDemo(false)}>
-                      Hide demo clips
+                      {x.hideDemo}
                     </Button>
                   </div>
                 </Callout>

@@ -12,7 +12,7 @@ import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -72,6 +72,14 @@ class Settings(BaseSettings):
     ai_workers: int = Field(default=1, ge=0, le=2)
     gpu_enabled: bool = True
     worker_max_cores: int = 10          # spec §153: leave cores for the desktop
+
+    # AI gateway (Phase 4.1). The key is never a setting: it lives in Windows
+    # Credential Manager (`factory ai set-key`) or the ANYMODEL_API_KEY variable.
+    anymodel_base_url: str = Field(
+        default="https://anymodel.org/v1",
+        validation_alias=AliasChoices("ANYMODEL_BASE_URL", "FACTORY_ANYMODEL_BASE_URL"),
+        pattern=r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$",
+    )
 
     # GPU lock (report sections S, T).
     gpu_lock_name: str = Field(default="AIContentFactory.GPU0", pattern=r"^[A-Za-z0-9._-]{1,80}$")
