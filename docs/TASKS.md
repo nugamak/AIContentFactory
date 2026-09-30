@@ -31,7 +31,7 @@ factory is doing, edits discovery, reflects the real queue and workers, and lays
 - [x] Frontend typecheck + production build
 - [x] Playwright e2e: 10 flows (dashboard, account switch, discovery modes, save, manual search, queue, STOP, library, all sections, mobile nav)
 - [x] Visual review of rendered pages at 1440 / 1280 / 820 / 390 px, defects fixed
-- [ ] CI green (Windows + Linux tests, web UI build + e2e)
+- [x] CI green (Windows + Linux tests, web UI build + e2e)
 - [ ] **Your review in the browser on the laptop**
 
 ## Not in Phase 4 (by design)
