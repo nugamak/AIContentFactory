@@ -1,0 +1,405 @@
+"""Job queue on SQLite with leases and fencing (spec §89–93, report section Q).
+
+Rules this module enforces:
+
+* Every write is a short BEGIN IMMEDIATE transaction; nothing here runs while
+  slow work is in progress (spec §121). A worker leases, commits, works with
+  no transaction open, then writes the result in a new transaction.
+* Leasing is one atomic UPDATE ... WHERE id = (SELECT ...) RETURNING, so two
+  workers can never lease the same job.
+* Every write by a worker carries its lease token. If the lease was reclaimed
+  or the job was cancelled, the write is rejected with LeaseLost (fencing).
+* Every state change is checked against the transition table in states.py.
+* One lease is one attempt. Deferring for a missing resource gives the
+  attempt back.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Connection, Engine, func, insert, select, update
+
+from factory.backend.core.ids import hash_payload, new_ulid, utcnow
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Job
+from factory.backend.jobs.control import kill_switch_engaged
+from factory.backend.jobs.retry import backoff_delay, classify
+from factory.backend.jobs.states import (
+    ACTIVE,
+    LEASABLE,
+    TERMINAL,
+    ErrorClass,
+    JobState,
+    ResourceClass,
+    check_transition,
+)
+
+S = JobState
+_jobs = Job.__table__
+
+MAX_ERROR_CHARS = 4000
+
+
+class LeaseLost(Exception):
+    """The lease was reclaimed, expired or the job was cancelled. Stop working on it."""
+
+
+class JobNotFound(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class JobSpec:
+    stage: str
+    resource_class: ResourceClass
+    payload: dict[str, Any]
+    priority: int = 0
+    max_attempts: int = 4
+    idempotency_key: str | None = None   # default: sha256(stage + payload)
+    pipeline_id: str | None = None
+    account_id: str | None = None
+    est_vram_mb: int | None = None
+    not_before: datetime | None = None
+
+    def key(self) -> str:
+        """Spec §91: the same stage on the same inputs is the same job."""
+        return self.idempotency_key or hash_payload({"stage": self.stage, "payload": self.payload})
+
+
+@dataclass(frozen=True)
+class Lease:
+    job_id: str
+    token: str
+    worker_uuid: str
+    stage: str
+    resource_class: str
+    payload: dict[str, Any]
+    attempt: int
+    max_attempts: int
+    expires_at: datetime
+    est_vram_mb: int | None
+
+
+@dataclass(frozen=True)
+class EnqueueResult:
+    job_id: str
+    created: bool
+
+
+class JobQueue:
+    """The V1 LocalDbGateway: workers talk to the queue only through this class."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        lease_ttl_s: float = 60.0,
+        retry_base_s: float = 5.0,
+        retry_cap_s: float = 600.0,
+        rng: random.Random | None = None,
+    ) -> None:
+        self.engine = engine
+        self.lease_ttl = timedelta(seconds=lease_ttl_s)
+        self.retry_base_s = retry_base_s
+        self.retry_cap_s = retry_cap_s
+        self.rng = rng or random.Random()
+
+    # -- producer side ---------------------------------------------------
+    def enqueue(self, spec: JobSpec, *, now: datetime | None = None) -> EnqueueResult:
+        now = now or utcnow()
+        key = spec.key()
+        with write_transaction(self.engine) as conn:
+            existing = conn.execute(select(_jobs.c.id).where(_jobs.c.idempotency_key == key)).scalar_one_or_none()
+            if existing is not None:
+                return EnqueueResult(existing, created=False)
+            job_id = new_ulid()
+            conn.execute(
+                insert(_jobs).values(
+                    id=job_id,
+                    pipeline_id=spec.pipeline_id,
+                    account_id=spec.account_id,
+                    stage=spec.stage,
+                    resource_class=ResourceClass(spec.resource_class).value,
+                    state=S.QUEUED.value,
+                    priority=spec.priority,
+                    idempotency_key=key,
+                    payload=spec.payload,
+                    est_vram_mb=spec.est_vram_mb,
+                    attempts=0,
+                    max_attempts=spec.max_attempts,
+                    next_attempt_at=spec.not_before or now,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        return EnqueueResult(job_id, created=True)
+
+    # -- worker side -----------------------------------------------------
+    def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None) -> Lease | None:
+        """Atomically take the best ready job of this class, or None.
+
+        Returns None while the kill switch is engaged.
+        """
+        now = now or utcnow()
+        token = new_ulid()
+        expires = now + self.lease_ttl
+        leasable = [s.value for s in LEASABLE]
+        with write_transaction(self.engine) as conn:
+            if kill_switch_engaged(conn):
+                return None
+            pick = (
+                select(_jobs.c.id)
+                .where(
+                    _jobs.c.resource_class == ResourceClass(resource_class).value,
+                    _jobs.c.state.in_(leasable),
+                    _jobs.c.next_attempt_at <= now,
+                )
+                .order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id)
+                .limit(1)
+                .scalar_subquery()
+            )
+            row = conn.execute(
+                update(_jobs)
+                .where(_jobs.c.id == pick, _jobs.c.state.in_(leasable))
+                .values(
+                    state=S.LEASED.value,
+                    lease_owner=worker_uuid,
+                    lease_token=token,
+                    lease_acquired_at=now,
+                    lease_expires_at=expires,
+                    heartbeat_at=now,
+                    attempts=_jobs.c.attempts + 1,
+                    updated_at=now,
+                )
+                .returning(
+                    _jobs.c.id, _jobs.c.stage, _jobs.c.resource_class, _jobs.c.payload,
+                    _jobs.c.attempts, _jobs.c.max_attempts, _jobs.c.est_vram_mb,
+                )
+            ).first()
+        if row is None:
+            return None
+        return Lease(
+            job_id=row.id, token=token, worker_uuid=worker_uuid, stage=row.stage,
+            resource_class=row.resource_class, payload=row.payload, attempt=row.attempts,
+            max_attempts=row.max_attempts, expires_at=expires, est_vram_mb=row.est_vram_mb,
+        )
+
+    def start(self, lease: Lease, *, now: datetime | None = None) -> None:
+        now = now or utcnow()
+        with write_transaction(self.engine) as conn:
+            self._fenced(conn, lease, S.RUNNING)
+            conn.execute(
+                update(_jobs).where(_jobs.c.id == lease.job_id)
+                .values(state=S.RUNNING.value, started_at=now, updated_at=now)
+            )
+
+    def heartbeat(self, lease: Lease, *, now: datetime | None = None) -> datetime:
+        """Extend the lease. Raises LeaseLost if it is no longer ours."""
+        now = now or utcnow()
+        expires = now + self.lease_ttl
+        with write_transaction(self.engine) as conn:
+            changed = conn.execute(
+                update(_jobs)
+                .where(
+                    _jobs.c.id == lease.job_id,
+                    _jobs.c.lease_token == lease.token,
+                    _jobs.c.state.in_([s.value for s in ACTIVE]),
+                )
+                .values(heartbeat_at=now, lease_expires_at=expires, updated_at=now)
+            ).rowcount
+        if not changed:
+            raise LeaseLost(f"job {lease.job_id}: lease {lease.token} is no longer valid")
+        return expires
+
+    def complete(self, lease: Lease, result: dict[str, Any] | None = None, *, now: datetime | None = None) -> None:
+        now = now or utcnow()
+        with write_transaction(self.engine) as conn:
+            self._fenced(conn, lease, S.COMPLETED)
+            conn.execute(
+                update(_jobs).where(_jobs.c.id == lease.job_id)
+                .values(state=S.COMPLETED.value, result=result, finished_at=now, error_class=None,
+                        last_error=None, **_cleared_lease(now))
+            )
+
+    def fail(
+        self,
+        lease: Lease,
+        error: BaseException | str,
+        *,
+        error_class: ErrorClass | None = None,
+        now: datetime | None = None,
+    ) -> JobState:
+        """Record a failed attempt; returns the new state.
+
+        TRANSIENT with attempts left -> RETRY_SCHEDULED (backoff + jitter);
+        TRANSIENT exhausted -> DEAD_LETTER; PERMANENT -> FAILED (spec §92–93).
+        """
+        now = now or utcnow()
+        if error_class is None:
+            error_class = classify(error) if isinstance(error, BaseException) else ErrorClass.PERMANENT
+        message = _describe(error)
+        with write_transaction(self.engine) as conn:
+            current = self._fenced(conn, lease, None)
+            target, next_at = self._after_failure(error_class, current["attempts"], current["max_attempts"], now)
+            check_transition(current["state"], target)
+            conn.execute(
+                update(_jobs).where(_jobs.c.id == lease.job_id)
+                .values(state=target.value, error_class=error_class.value, last_error=message,
+                        next_attempt_at=next_at, finished_at=None if target is S.RETRY_SCHEDULED else now,
+                        **_cleared_lease(now))
+            )
+        return target
+
+    def defer(
+        self,
+        lease: Lease,
+        delay_s: float,
+        *,
+        reason: str,
+        state: JobState = S.WAITING_RESOURCE,
+        now: datetime | None = None,
+    ) -> None:
+        """Hand the job back without counting an attempt (e.g. GPU busy, not enough VRAM)."""
+        now = now or utcnow()
+        with write_transaction(self.engine) as conn:
+            self._fenced(conn, lease, state)
+            conn.execute(
+                update(_jobs).where(_jobs.c.id == lease.job_id)
+                .values(state=state.value, attempts=_jobs.c.attempts - 1, last_error=reason,
+                        next_attempt_at=now + timedelta(seconds=delay_s), **_cleared_lease(now))
+            )
+
+    # -- control side ----------------------------------------------------
+    def cancel(self, job_id: str, *, reason: str = "cancelled", now: datetime | None = None) -> bool:
+        """Cancel a job. A worker holding its lease sees LeaseLost on its next heartbeat.
+
+        Returns False if the job had already finished.
+        """
+        now = now or utcnow()
+        with write_transaction(self.engine) as conn:
+            state = self._state(conn, job_id)
+            if state in TERMINAL:
+                return False
+            check_transition(state, S.CANCELLED)
+            conn.execute(
+                update(_jobs).where(_jobs.c.id == job_id)
+                .values(state=S.CANCELLED.value, last_error=reason, finished_at=now, **_cleared_lease(now))
+            )
+        return True
+
+    def requeue(self, job_id: str, *, reset_attempts: bool = True, now: datetime | None = None) -> None:
+        """UI action RETRY / RESUME for DEAD_LETTER, FAILED and WAITING_* jobs (spec §93)."""
+        now = now or utcnow()
+        with write_transaction(self.engine) as conn:
+            check_transition(self._state(conn, job_id), S.QUEUED)
+            values: dict[str, Any] = {"state": S.QUEUED.value, "next_attempt_at": now, "finished_at": None,
+                                      "updated_at": now}
+            if reset_attempts:
+                values["attempts"] = 0
+            conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(**values))
+
+    def reclaim_expired(self, *, now: datetime | None = None) -> list[str]:
+        """Take back leases whose heartbeat stopped (worker died or hung)."""
+        now = now or utcnow()
+        return self._reclaim(
+            [_jobs.c.lease_expires_at < now],
+            reason="lease expired: worker stopped sending heartbeats",
+            now=now,
+        )
+
+    def reclaim_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None) -> list[str]:
+        """Take back every lease of a worker known to be dead, without waiting for expiry."""
+        return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow())
+
+    def release_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None) -> list[str]:
+        """Hand back the leases of a worker the factory stopped on purpose (shutdown, kill switch).
+
+        Not the job's fault, so the attempt is given back and it runs again at once.
+        """
+        return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow(),
+                             count_attempt=False)
+
+    # -- reads -------------------------------------------------------------
+    def get(self, job_id: str) -> dict[str, Any]:
+        with self.engine.connect() as conn:
+            row = conn.execute(select(_jobs).where(_jobs.c.id == job_id)).mappings().first()
+        if row is None:
+            raise JobNotFound(job_id)
+        return dict(row)
+
+    def counts(self) -> dict[str, dict[str, int]]:
+        """{resource_class: {state: n}} for dashboards and doctor."""
+        with self.engine.connect() as conn:
+            rows = conn.execute(
+                select(_jobs.c.resource_class, _jobs.c.state, func.count())
+                .group_by(_jobs.c.resource_class, _jobs.c.state)
+            ).all()
+        out: dict[str, dict[str, int]] = {}
+        for resource_class, state, n in rows:
+            out.setdefault(resource_class, {})[state] = n
+        return out
+
+    # -- internals ---------------------------------------------------------
+    def _state(self, conn: Connection, job_id: str) -> JobState:
+        state = conn.execute(select(_jobs.c.state).where(_jobs.c.id == job_id)).scalar_one_or_none()
+        if state is None:
+            raise JobNotFound(job_id)
+        return JobState(state)
+
+    def _fenced(self, conn: Connection, lease: Lease, target: JobState | None) -> dict[str, Any]:
+        """Load the job only if ``lease`` still owns it; check the transition to ``target``."""
+        row = conn.execute(
+            select(_jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts)
+            .where(_jobs.c.id == lease.job_id, _jobs.c.lease_token == lease.token)
+        ).mappings().first()
+        if row is None or JobState(row["state"]) not in ACTIVE:
+            raise LeaseLost(f"job {lease.job_id}: lease {lease.token} is no longer valid")
+        if target is not None:
+            check_transition(row["state"], target)
+        return dict(row)
+
+    def _after_failure(
+        self, error_class: ErrorClass, attempts: int, max_attempts: int, now: datetime
+    ) -> tuple[JobState, datetime]:
+        if error_class is ErrorClass.PERMANENT:
+            return S.FAILED, now
+        if attempts >= max_attempts:
+            return S.DEAD_LETTER, now
+        delay = backoff_delay(attempts, base_s=self.retry_base_s, cap_s=self.retry_cap_s, rng=self.rng)
+        return S.RETRY_SCHEDULED, now + delay
+
+    def _reclaim(self, conditions: list[Any], *, reason: str, now: datetime, count_attempt: bool = True) -> list[str]:
+        reclaimed: list[str] = []
+        with write_transaction(self.engine) as conn:
+            rows = conn.execute(
+                select(_jobs.c.id, _jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts)
+                .where(_jobs.c.state.in_([s.value for s in ACTIVE]), *conditions)
+            ).all()
+            for row in rows:
+                if count_attempt:
+                    target, next_at = self._after_failure(ErrorClass.TRANSIENT, row.attempts, row.max_attempts, now)
+                    attempts = row.attempts
+                else:
+                    target, next_at, attempts = S.RETRY_SCHEDULED, now, max(0, row.attempts - 1)
+                check_transition(row.state, target)
+                conn.execute(
+                    update(_jobs).where(_jobs.c.id == row.id)
+                    .values(state=target.value, attempts=attempts, error_class=ErrorClass.TRANSIENT.value,
+                            last_error=reason, next_attempt_at=next_at,
+                            finished_at=None if target is S.RETRY_SCHEDULED else now, **_cleared_lease(now))
+                )
+                reclaimed.append(row.id)
+        return reclaimed
+
+
+def _cleared_lease(now: datetime) -> dict[str, Any]:
+    return {"lease_owner": None, "lease_token": None, "lease_expires_at": None, "updated_at": now}
+
+
+def _describe(error: BaseException | str) -> str:
+    text = error if isinstance(error, str) else f"{type(error).__name__}: {error}"
+    return text[:MAX_ERROR_CHARS]

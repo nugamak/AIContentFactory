@@ -1,4 +1,4 @@
-"""Database models for Phase 2: configuration, versions, snapshots, flags, audit.
+"""Database models: configuration (Phase 2); queue, workers, GPU lock (Phase 3).
 
 Later phases add their own tables in new migrations (sources, jobs,
 artifacts, publications, ...). IDs are ULID strings; times are UTC.
@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from factory.backend.config.enums import EntityStatus, OverrideScope
@@ -142,3 +142,105 @@ class AuditLog(Base):
     entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
     entity_id: Mapped[str] = mapped_column(String(40), nullable=False)
     detail: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+# -- Phase 3: queue, workers, GPU lock, system state --------------------------
+
+
+class Job(Base):
+    """One unit of work in the queue (spec §89–93, report section Q).
+
+    State changes go through factory.backend.jobs.queue only, which checks the
+    transition table and the lease token (fencing).
+    """
+
+    __tablename__ = "jobs"
+    __table_args__ = (
+        Index("ix_jobs_lease_pick", "resource_class", "state", "next_attempt_at", "priority"),
+        Index("ix_jobs_state_lease_expires", "state", "lease_expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    pipeline_id: Mapped[str | None] = mapped_column(String(26))       # FK once pipelines exist (Phase 5)
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
+    stage: Mapped[str] = mapped_column(String(60), nullable=False)
+    resource_class: Mapped[str] = mapped_column(String(8), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    est_vram_mb: Mapped[int | None] = mapped_column(Integer)
+
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+    lease_owner: Mapped[str | None] = mapped_column(String(26))       # workers.worker_uuid
+    lease_token: Mapped[str | None] = mapped_column(String(26))
+    lease_acquired_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    error_class: Mapped[str | None] = mapped_column(String(16))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Worker(Base):
+    """A worker process as registered by itself (report section U).
+
+    A process is the same process only if both pid and process_create_time match.
+    """
+
+    __tablename__ = "workers"
+
+    worker_uuid: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    pid: Mapped[int] = mapped_column(Integer, nullable=False)
+    process_create_time: Mapped[float] = mapped_column(Float, nullable=False)   # epoch seconds (psutil)
+    host: Mapped[str] = mapped_column(String(80), nullable=False)
+    state: Mapped[str] = mapped_column(String(12), nullable=False)
+    current_job_id: Mapped[str | None] = mapped_column(String(26))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    heartbeat_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    stop_requested_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    stopped_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    exit_code: Mapped[int | None] = mapped_column(Integer)
+
+
+class GpuLockRecord(Base):
+    """Registry of the GPU lock for the dashboard and recovery (report section T).
+
+    The OS mutex is the source of truth; this row only describes its owner.
+    """
+
+    __tablename__ = "gpu_locks"
+
+    lock_name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    state: Mapped[str] = mapped_column(String(12), nullable=False)
+    owner_worker_uuid: Mapped[str | None] = mapped_column(String(26))
+    pid: Mapped[int | None] = mapped_column(Integer)
+    process_create_time: Mapped[float | None] = mapped_column(Float)
+    job_id: Mapped[str | None] = mapped_column(String(26))
+    stage: Mapped[str | None] = mapped_column(String(60))
+    est_vram_mb: Mapped[int | None] = mapped_column(Integer)
+    acquired_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    released_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class SystemState(Base):
+    """Small durable switches, e.g. the kill switch (spec §148)."""
+
+    __tablename__ = "system_state"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)

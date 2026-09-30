@@ -1,0 +1,25 @@
+"""Stage name -> handler function. Later phases register real stages here."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from factory.backend.workers.context import Handler
+
+HANDLERS: dict[str, Handler] = {}
+
+
+def register(stage: str) -> Callable[[Handler], Handler]:
+    def decorator(fn: Handler) -> Handler:
+        if stage in HANDLERS:
+            raise ValueError(f"stage {stage!r} registered twice")
+        HANDLERS[stage] = fn
+        return fn
+
+    return decorator
+
+
+def load_handlers() -> dict[str, Handler]:
+    from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
+
+    return HANDLERS

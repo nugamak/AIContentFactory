@@ -123,6 +123,153 @@ def cmd_serve(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_supervise(_args: argparse.Namespace) -> int:
+    import signal
+    import threading
+
+    from factory.backend.core.logging import configure_logging
+    from factory.backend.database.base import make_engine
+    from factory.backend.workers.supervisor import Supervisor
+
+    settings = get_settings()
+    configure_logging(settings.logs_dir, settings.log_level, filename="supervisor.jsonl")
+    stop = threading.Event()
+
+    def _stop(_signum: int, _frame: object) -> None:
+        stop.set()
+
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _stop)
+    engine = make_engine(settings.db_url)
+    try:
+        print("Supervisor running. Press Ctrl+C to stop safely.", flush=True)
+        Supervisor(settings, engine).run(stop)
+    finally:
+        engine.dispose()
+    return 0
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    from factory.backend.workers.runner import main as worker_main
+
+    argv = ["--kind", args.kind]
+    if args.max_jobs is not None:
+        argv += ["--max-jobs", str(args.max_jobs)]
+    if args.idle_exit is not None:
+        argv += ["--idle-exit", str(args.idle_exit)]
+    return worker_main(argv)
+
+
+def _queue():
+    from factory.backend.database.base import make_engine
+    from factory.backend.jobs.queue import JobQueue
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    return engine, JobQueue(engine, lease_ttl_s=settings.lease_ttl_s)
+
+
+def cmd_queue_status(_args: argparse.Namespace) -> int:
+    from factory.backend.jobs.control import get_kill_switch
+    from factory.backend.workers.gpu_lock import gpu_lock_status
+    from factory.backend.workers.registry import live_workers
+
+    engine, queue = _queue()
+    try:
+        switch = get_kill_switch(engine)
+        print(f"kill switch: {'ENGAGED' if switch.get('engaged') else 'off'}"
+              + (f" ({switch['reason']})" if switch.get("reason") else ""))
+        counts = queue.counts()
+        print("jobs:" if counts else "jobs: none")
+        for resource_class, states in sorted(counts.items()):
+            print(f"  {resource_class:<4} " + ", ".join(f"{k}={v}" for k, v in sorted(states.items())))
+        workers = live_workers(engine)
+        print(f"workers: {len(workers)}")
+        for w in workers:
+            print(f"  {w['kind']:<4} pid={w['pid']} {w['state']} job={w['current_job_id'] or '-'}")
+        for lock in gpu_lock_status(engine):
+            print(f"gpu lock {lock['lock_name']}: {lock['state']}"
+                  + (f" pid={lock['pid']} job={lock['job_id']} stage={lock['stage']}" if lock["state"] == "LOCKED" else ""))
+    finally:
+        engine.dispose()
+    return 0
+
+
+def cmd_queue_diag(args: argparse.Namespace) -> int:
+    from factory.backend.core.ids import new_ulid
+    from factory.backend.jobs.queue import JobSpec
+    from factory.backend.jobs.states import ResourceClass
+
+    gpu = args.stage == "gpu_hold"
+    spec = JobSpec(
+        stage=f"diag.{args.stage}",
+        resource_class=ResourceClass.GPU if gpu else ResourceClass.CPU,
+        payload={"seconds": args.seconds, "error_class": args.error_class},
+        idempotency_key=new_ulid(),            # diagnostics may repeat on purpose
+        est_vram_mb=args.vram_mb if gpu else None,
+        max_attempts=args.max_attempts,
+    )
+    engine, queue = _queue()
+    try:
+        print(f"Queued job {queue.enqueue(spec).job_id} ({spec.stage}, {spec.resource_class.value})")
+    finally:
+        engine.dispose()
+    return 0
+
+
+def cmd_queue_cancel(args: argparse.Namespace) -> int:
+    engine, queue = _queue()
+    try:
+        done = queue.cancel(args.job_id, reason="cancelled from the command line")
+    finally:
+        engine.dispose()
+    print("Cancelled." if done else "Job had already finished.")
+    return 0
+
+
+def cmd_queue_retry(args: argparse.Namespace) -> int:
+    engine, queue = _queue()
+    try:
+        queue.requeue(args.job_id)
+    finally:
+        engine.dispose()
+    print("Queued again.")
+    return 0
+
+
+def cmd_kill_switch(args: argparse.Namespace) -> int:
+    from factory.backend.database.base import make_engine
+    from factory.backend.jobs.control import get_kill_switch, set_kill_switch
+
+    engine = make_engine(get_settings().db_url)
+    try:
+        if args.action != "status":
+            set_kill_switch(engine, args.action == "on", actor="cli", reason=args.reason,
+                            cancel_active=args.cancel_active)
+        state = get_kill_switch(engine)
+    finally:
+        engine.dispose()
+    print(f"kill switch: {'ENGAGED' if state.get('engaged') else 'off'}"
+          + (" (running workers will be terminated)" if state.get("cancel_active") else ""))
+    return 0
+
+
+def cmd_recover(_args: argparse.Namespace) -> int:
+    from factory.backend.database.base import make_engine
+    from factory.backend.workers.recovery import recover
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        report = recover(settings, engine, remove_tmp=True)
+    finally:
+        engine.dispose()
+    print(f"dead workers: {len(report.dead_workers)}, reclaimed jobs: {len(report.reclaimed_jobs)}, "
+          f"hung GPU owners: {len(report.hung_gpu_owners)}, temp files removed: {report.tmp_files_removed}")
+    return 0
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     root = get_settings().project_root
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
@@ -156,6 +303,39 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_config_show)
 
     sub.add_parser("serve", help="start the API on 127.0.0.1").set_defaults(func=cmd_serve)
+
+    sub.add_parser("supervise", help="start the worker supervisor (Ctrl+C stops it safely)").set_defaults(
+        func=cmd_supervise)
+
+    p = sub.add_parser("worker", help="run one worker in this console (debugging)")
+    p.add_argument("--kind", required=True, choices=["CPU", "GPU", "NET", "PUB", "AI"])
+    p.add_argument("--max-jobs", type=int)
+    p.add_argument("--idle-exit", type=float)
+    p.set_defaults(func=cmd_worker)
+
+    q = sub.add_parser("queue", help="job queue commands").add_subparsers(dest="queue_command", required=True)
+    q.add_parser("status", help="jobs by state, workers, GPU lock, kill switch").set_defaults(func=cmd_queue_status)
+    p = q.add_parser("diag", help="queue a diagnostic job")
+    p.add_argument("stage", choices=["noop", "sleep", "fail", "spawn_child", "gpu_hold"])
+    p.add_argument("--seconds", type=float, default=5.0)
+    p.add_argument("--error-class", choices=["TRANSIENT", "PERMANENT"], default="PERMANENT")
+    p.add_argument("--vram-mb", type=int, default=0)
+    p.add_argument("--max-attempts", type=int, default=3)
+    p.set_defaults(func=cmd_queue_diag)
+    p = q.add_parser("cancel", help="cancel a job")
+    p.add_argument("job_id")
+    p.set_defaults(func=cmd_queue_cancel)
+    p = q.add_parser("retry", help="queue a FAILED / DEAD_LETTER job again")
+    p.add_argument("job_id")
+    p.set_defaults(func=cmd_queue_retry)
+
+    p = sub.add_parser("kill-switch", help="STOP ALL: block new leases (spec §148)")
+    p.add_argument("action", choices=["on", "off", "status"])
+    p.add_argument("--reason")
+    p.add_argument("--cancel-active", action="store_true", help="also terminate running workers")
+    p.set_defaults(func=cmd_kill_switch)
+
+    sub.add_parser("recover", help="run crash recovery now").set_defaults(func=cmd_recover)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

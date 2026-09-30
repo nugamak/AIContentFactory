@@ -2,7 +2,7 @@
 
 Local-first, Windows-first engine for discovering, producing and publishing short-form video, starting with the Shorts Autopilot module.
 
-Status: Phase 2 (core backend, config, database) in review. See [`docs/TASKS.md`](docs/TASKS.md).
+Status: Phase 3 (queue, leases, workers, GPU lock) in review. Phase 2 is approved. See [`docs/TASKS.md`](docs/TASKS.md).
 
 ## First run on the laptop
 
@@ -28,15 +28,40 @@ cd AIContentFactory
 | `factory db upgrade` / `status` / `seed` | Migrations (with a backup first) and loading `configs\` |
 | `factory config show gaming [--freeze]` | Effective config for an account; `--freeze` stores an immutable snapshot |
 | `factory serve` | API on `http://127.0.0.1:8000` (docs at `/api/docs`) |
+| `factory supervise` | Start the workers; Ctrl+C stops them safely (finish, wait, terminate, reclaim) |
+| `factory queue status` | Jobs by state, running workers, GPU lock, kill switch |
+| `factory queue diag noop\|sleep\|fail\|spawn_child\|gpu_hold` | Queue a diagnostic job (self-test, fault drills) |
+| `factory queue cancel JOB` / `retry JOB` | Cancel a job / queue a FAILED or DEAD_LETTER job again |
+| `factory kill-switch on\|off\|status [--cancel-active]` | STOP ALL: no new jobs start; `--cancel-active` also stops running ones |
+| `factory recover` | Crash recovery now: dead workers, expired leases, GPU lock, `*.tmp` files |
 | `factory test [pytest args]` | Test suite |
 
 On Windows run them as `.\factory.cmd <command>`.
+
+## Phase 3 check on the laptop
+
+```powershell
+git pull
+.\factory.cmd db upgrade
+.\factory.cmd test
+.\factory.cmd doctor
+.\factory.cmd queue diag sleep --seconds 20
+.\factory.cmd queue diag gpu_hold --seconds 10 --vram-mb 1500
+.\factory.cmd supervise
+```
+
+In a second window: `.\factory.cmd queue status` shows the jobs and the workers with
+their PIDs. End the CPU worker that runs the sleep job in Task Manager (Details tab,
+by PID): the job is retried by a new worker and completes. Then press Ctrl+C in the first window: the supervisor stops and no
+`python.exe` from the factory is left in Task Manager.
 
 ## Layout
 
 ```
 factory/            Python package (spec §157 layout lives inside it)
   backend/          settings, config models + resolver, database, services, API, doctor
+    jobs/           job states, retry engine, queue with leases, kill switch
+    workers/        worker runner, supervisor, Job Objects, GPU lock, crash recovery
 configs/            global.toml and accounts/*.toml: the seed and editable defaults
 docs/               specification, Phase 1 report, decisions, tasks, audit
 tests/

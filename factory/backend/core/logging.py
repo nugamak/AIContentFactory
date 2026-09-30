@@ -51,7 +51,8 @@ def redact_secrets(_logger: Any, _method: str, event_dict: dict[str, Any]) -> di
 _configured = False
 
 
-def configure_logging(logs_dir: Path | None = None, level: str = "INFO") -> None:
+def configure_logging(logs_dir: Path | None = None, level: str = "INFO", *, filename: str = "factory.jsonl") -> None:
+    """Each process writes its own file: rotation cannot rename a file another process holds open."""
     global _configured
     shared = [
         structlog.contextvars.merge_contextvars,
@@ -76,7 +77,7 @@ def configure_logging(logs_dir: Path | None = None, level: str = "INFO") -> None
     if logs_dir is not None:
         logs_dir.mkdir(parents=True, exist_ok=True)
         file_handler = RotatingFileHandler(
-            logs_dir / "factory.jsonl", maxBytes=20 * 1024 * 1024, backupCount=5, encoding="utf-8"
+            logs_dir / filename, maxBytes=20 * 1024 * 1024, backupCount=5, encoding="utf-8"
         )
         file_handler.setFormatter(
             structlog.stdlib.ProcessorFormatter(
@@ -95,7 +96,24 @@ def configure_logging(logs_dir: Path | None = None, level: str = "INFO") -> None
     _configured = True
 
 
-def get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger:
-    if not _configured:
-        configure_logging()
-    return structlog.get_logger(name)
+class _LazyLogger:
+    """Module-level logger that configures logging on first use, not at import.
+
+    Importing a module must not change logging for the process that imports it
+    (e.g. `factory doctor`); a worker configures its own file first.
+    """
+
+    def __init__(self, name: str | None) -> None:
+        self._name = name
+        self._logger: Any = None
+
+    def __getattr__(self, attr: str) -> Any:
+        if self._logger is None:
+            if not _configured:
+                configure_logging()
+            self._logger = structlog.get_logger(self._name)
+        return getattr(self._logger, attr)
+
+
+def get_logger(name: str | None = None) -> Any:
+    return _LazyLogger(name)
