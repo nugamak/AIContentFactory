@@ -96,10 +96,12 @@ class Supervisor:
             self.shutdown()
 
     def tick(self) -> None:
-        report = recover(self.settings, self.engine, remove_tmp=False)
-        self._kill_hung(report)
+        # Reap first: it closes the containers of workers that exited, so their
+        # children die before recovery hands the leases to someone else.
         for slot in self._all_slots():
             self._reap(slot)
+        report = recover(self.settings, self.engine, remove_tmp=False)
+        self._kill_hung(report)
         if self.shutting_down:
             return
         switch = get_kill_switch(self.engine)

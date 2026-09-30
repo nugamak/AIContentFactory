@@ -38,6 +38,11 @@ def is_alive(pid: int | None, create_time: float | None, *, tolerance_s: float =
     """True only if ``pid`` runs and was created at ``create_time`` (± tolerance)."""
     if pid is None or create_time is None:
         return False
+    # On Windows an exited process stays visible (with its create time) while
+    # anyone still holds a handle to it, e.g. the supervisor's Popen object.
+    # pid_exists checks the exit code (STILL_ACTIVE) there, so it catches that.
+    if not psutil.pid_exists(pid):
+        return False
     try:
         proc = psutil.Process(pid)
         if proc.status() == psutil.STATUS_ZOMBIE:

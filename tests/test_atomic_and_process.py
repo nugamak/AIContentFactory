@@ -56,3 +56,14 @@ def test_dead_process_is_not_alive():
     identity = identify(proc.pid)
     proc.wait()
     assert identity is None or not is_alive(identity.pid, identity.create_time)
+
+
+def test_killed_process_is_dead_while_its_handle_is_still_held():
+    """Windows keeps an exited process visible while a handle is open (here: the Popen object)."""
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    identity = identify(proc.pid)
+    assert identity is not None and is_alive(identity.pid, identity.create_time)
+    proc.kill()
+    proc.wait()
+    assert not is_alive(identity.pid, identity.create_time)
+    assert proc.returncode is not None   # the Popen object (and its handle) is still alive here
