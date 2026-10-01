@@ -40,6 +40,17 @@ Build ONE MASTER ENGINE.
 Everything else must be configuration-driven,
 adapter-driven or plugin-driven.
 
+SPEC STATUS
+
+This file is the canonical v4.4 product/architecture spec
+(the "MASTER_SPEC v4.4"). docs/DECISIONS.md records why
+important choices and deviations were made.
+
+The Pre-Phase 5 architecture hardening (2026-10-01,
+DECISIONS PRE5-*) is merged into the sections below.
+Sections with a letter suffix (9A, 45A, ...) were added then;
+existing section numbers are unchanged.
+
 
 # =====================================================================
 # 1. PRODUCT VISION
@@ -180,6 +191,12 @@ EXPERIMENT ENGINE
 +
 
 LEARNING ENGINE
+
+The primary tenant unit is the CONTENT ACCOUNT (§9).
+
+One shared engine serves any number of independent
+Content Accounts. Adding an account is configuration,
+never another codebase, workflow or installation.
 
 
 # =====================================================================
@@ -336,6 +353,30 @@ Main navigation:
 20. Security
 21. Settings
 
+Content Accounts in the UI:
+
+The Accounts page and the global account selector list
+every configured Content Account.
+
+The list is rendered from the backend (config/database).
+Never hardcode account names or the account list in
+frontend source.
+
+Each account exposes sections such as:
+
+Overview
+Discovery
+Platforms
+Branding
+Templates
+Schedule
+Budget
+Content
+Analytics
+Settings
+
+Sections are enabled as the phases that back them land.
+
 
 # =====================================================================
 # 8. DASHBOARD
@@ -368,49 +409,126 @@ EMERGENCY STOP / KILL SWITCH
 # 9. ACCOUNT MODEL
 # =====================================================================
 
-Account represents a destination content brand/channel group.
+A Content Account is the PRIMARY TENANT UNIT.
+
+"Account" in this spec always means Content Account:
+one content brand (niche/profile) with its own identities
+on social platforms.
+
+ONE shared engine serves many independent Content Accounts.
+
+Initial planned Content Accounts:
+
+01 PRODUCTS / ADS
+02 INTERVIEWS / PODCASTS
+03 STREAMS / CREATORS
+04 GAMING
+05 CARS / AUTO
+06 FOOD / LIFESTYLE
+07 AI / TECH / APPS
+08 FACTS / SCIENCE / HISTORY
+09 ENTERTAINMENT / VIRAL
+10 MUSIC / POETRY
+
+These 10 are an initial configuration, NOT a hardcoded maximum.
+More accounts are added later as configuration, without
+another codebase, workflow or installation.
+§158 and §160 describe the first two configured in detail.
+
+Each Content Account owns its own:
+
+- niche/profile configuration
+- discovery configuration
+- content language preferences
+- branding profile
+- templates
+- schedule
+- timezone
+- budget
+- review policy
+- AI-routing overrides where allowed
+- content history
+- analytics
+- experiments
+- platform connections (§98)
+
+Shared globally (never cloned per account):
+
+- queue engine
+- workers
+- scheduler infrastructure
+- FFmpeg
+- Whisper infrastructure
+- AI provider framework
+- AnyModel gateway
+- storage engine
+- analytics engine
+- security system
+- logging
+- database infrastructure
 
 Example:
 
 ACCOUNT:
 Gaming
 
-Platforms:
-- YouTube
-- TikTok
-- Instagram
+PlatformConnections:
+- YouTube → Gaming YouTube identity
+- TikTok → Gaming TikTok identity
+- Instagram → Gaming Instagram identity
 
 
 ACCOUNT:
 Food
 
-Platforms:
-- YouTube
-- TikTok
-- Instagram
+PlatformConnections:
+- separate Food identities on the same platforms
 
 
 Account config may define:
 
 - name
 - broad niche
-- language
-- timezone
-- platforms
+- content language preferences (§130)
+- timezone (§97)
+- target platforms (the identities themselves are
+  PlatformConnections, §98)
 - discovery settings
 - source rules
-- AI providers
+- AI-routing overrides where allowed (§45A)
 - publishing schedule
 - daily target
 - branding
 - banner
 - subtitles
 - templates
-- approval mode
-- budgets
+- approval mode / review policy (§132)
+- budgets (§127)
 - experiment settings
 - blacklists
 - whitelists
+
+
+# =====================================================================
+# 9A. ACCOUNT ISOLATION
+# =====================================================================
+
+Every job that involves content carries Content Account
+identity. Identity propagates through the whole job/pipeline
+context and is part of the immutable job config (§23).
+
+A worker processing Gaming content must never:
+
+- use Food branding
+- use Food schedule
+- use Food credentials
+- publish to Food PlatformConnections
+- charge Food budget
+- write analytics to Food
+
+Only system jobs (diagnostics, maintenance, cleanup) may run
+without an account; they never touch account content,
+credentials, budget or analytics.
 
 
 # =====================================================================
@@ -769,6 +887,7 @@ Running jobs must not change when user edits settings.
 
 Store:
 
+content account ID
 config_version
 account_version
 discovery_profile_version
@@ -776,6 +895,7 @@ template_version
 branding_version
 AI configuration
 platform configuration
+target PlatformConnection ID (publishing jobs, §98)
 
 
 # =====================================================================
@@ -935,6 +1055,13 @@ PARTNER
 UNKNOWN
 
 UNKNOWN blocks AUTO publishing.
+
+UNKNOWN content is published only after manual approval
+in RIGHTS_REVIEW (§132A).
+
+Rights status is NOT content safety (§129).
+A content-safety result of SAFE never overrides UNKNOWN rights.
+Neither Learning nor AI can bypass rights safeguards.
 
 Rights information should include when available:
 
@@ -1195,7 +1322,12 @@ Create:
 
 AIProvider
 
-Adapters may include:
+First production cloud gateway:
+
+AnyModel (OpenAI-compatible), behind the generic
+AIProvider interface (DECISIONS P41-GW).
+
+Future optional adapters may include:
 
 Gemini
 OpenAI
@@ -1203,9 +1335,51 @@ Anthropic
 DeepSeek
 Qwen
 Kimi
+local runtimes
 future providers
 
 No provider should be mandatory unless required.
+
+Pipeline code asks for an AI ROLE, never a model (§45A).
+
+
+# =====================================================================
+# 45A. AI ROLE ROUTING AND BENCHMARK
+# =====================================================================
+
+Roles and initial routing (configs/ai_routing.toml):
+
+BULK_FILTER       → ds/deepseek-v4-flash
+SECOND_FILTER     → qwen/qwen3.8-max
+PRIMARY_ANALYSIS  → ag/gemini-3.7-flash-high
+FINAL_REVIEW      → cx/gpt-6-luna
+TIE_BREAKER       → cc/claude-sonnet-5
+VISION_ANALYSIS   → glm/glm-4.6v
+CONTENT_SAFETY    → am/nemotron-3.5-content-safety
+
+This mapping is a STARTING HYPOTHESIS, not proven truth.
+
+Before relying on it long-term, a later phase builds a
+benchmark that runs every candidate model on the SAME
+evaluation dataset and measures:
+
+- structured JSON success rate
+- schema violations
+- latency
+- failure rate
+- ranking agreement
+- ranking quality
+- cost
+- consistency
+- vision usefulness where relevant
+- correlation with actual published performance
+  once there is enough data
+
+Models must stay replaceable without pipeline rewrites:
+changing a role's model is configuration only.
+
+Accounts may override routing only where the global
+configuration allows it (§9).
 
 
 # =====================================================================
@@ -1227,6 +1401,32 @@ stronger analysis
 transcript/visual analysis
  ↓
 best clips
+
+
+# =====================================================================
+# 46A. CONSENSUS AND DISAGREEMENT
+# =====================================================================
+
+Do NOT simply average all model scores equally.
+
+Consensus supports configurable weights per role/model.
+
+Disagreement detection is configurable. Signals may include:
+
+- difference in Short Potential Score (§14)
+- rank-order disagreement
+- confidence disagreement
+- category-specific disagreement
+
+TIE_BREAKER is used ONLY when configured disagreement
+thresholds are exceeded or confidence is insufficient.
+Never call the expensive adjudicator for every candidate.
+
+Weights and thresholds live in configuration, not code.
+Code may hold defaults; they must stay overridable.
+
+Every escalation (fallback model, TIE_BREAKER) respects
+budget reservation (§126).
 
 
 # =====================================================================
@@ -1922,6 +2122,37 @@ EXACT_DUPLICATE
 NEAR_DUPLICATE
 LEGITIMATE_VARIANT
 
+Detection levels:
+
+1. SOURCE duplicate
+   Same external video/source already ingested (§26).
+
+2. MOMENT duplicate
+   Same or substantially overlapping source time range
+   (§28, SOURCE time domain).
+
+3. OUTPUT duplicate
+   Same rendered artifact / checksum.
+
+4. NEAR-DUPLICATE
+   Slightly altered version of an already produced clip.
+
+5. ACCOUNT/PUBLISH duplicate
+   Same or near-identical content already published to the
+   SAME PlatformConnection.
+
+6. CROSS-PLATFORM intentional reuse
+   The same approved clip published to YouTube, TikTok and
+   Instagram (or to several connections of one account) can
+   be intentional. It is NOT an error.
+
+Policy must distinguish:
+
+same account + same PlatformConnection   → duplicate, block
+same content → another PlatformConnection → allowed reuse
+
+Learning cannot disable duplicate protections (§108).
+
 
 # =====================================================================
 # 89. JOB STATE MACHINE
@@ -1942,6 +2173,8 @@ FAILED
 CANCELLED
 DEAD_LETTER
 
+WAITING_APPROVAL always carries a review reason (§132A).
+
 
 # =====================================================================
 # 90. JOB LEASE
@@ -1958,6 +2191,37 @@ lease_expires_at
 heartbeat_at
 
 Expired stale leases can be recovered.
+
+
+# =====================================================================
+# 90A. WORKER CLASSES AND SCALING
+# =====================================================================
+
+Worker classes:
+
+CPU   media/CPU work
+NET   discovery, downloads, network I/O
+PUB   publishing and reconciliation
+AI    AI provider calls
+
+Initial configuration: one of each (CPU0, NET0, PUB0, AI0).
+
+Do NOT architect around exactly one worker per class.
+Each class scales independently by configuration, e.g.:
+
+CPU: 2
+NET: 4
+PUB: 2
+AI: 3
+
+Workers are shared by all Content Accounts. Never clone the
+application or create one worker set per Content Account.
+Account identity travels with the job (§9A), not the worker.
+
+GPU-heavy work stays governed by the GPU resource manager
+and lock (§50, §51) regardless of worker counts.
+On the current RTX 3060 6 GB: heavy GPU concurrency = 1
+unless measured safe otherwise (§172).
 
 
 # =====================================================================
@@ -2066,16 +2330,99 @@ Do not publish 30 overdue videos immediately by accident.
 # 97. TIMEZONE
 # =====================================================================
 
-Use IANA timezone.
+Timezone belongs to the Content Account / schedule context.
+
+Use IANA timezone identifiers, e.g.:
+
+Asia/Tashkent
+America/New_York
+Europe/Berlin
+Asia/Almaty
 
 Account timezone is user-configurable.
 
 Do not invent timezones.
 
+Do not assume an account uses the computer's local timezone.
+
+Store timestamps canonically in UTC.
+Display and schedule in the Content Account timezone.
+
+Scheduler must stay safe across:
+
+- DST transitions
+- Windows sleep
+- restart
+- missed schedule
+- timezone changes
+
+Catch-up policies stay SKIP / QUEUE_ONE / QUEUE_ALL (§96).
+
 
 # =====================================================================
 # 98. PLATFORM CONNECTION
 # =====================================================================
+
+A PlatformConnection belongs to a Content Account.
+
+Do NOT model:
+
+YouTube   = one global account
+TikTok    = one global account
+Instagram = one global account
+
+Model:
+
+ContentAccount
+    ↓
+PlatformConnection[]
+
+Example:
+
+Gaming
+ ├── YouTube   → Gaming YouTube identity
+ ├── TikTok    → Gaming TikTok identity
+ ├── Instagram → Gaming Instagram identity
+ ├── Threads   → Gaming Threads identity
+ ├── X         → Gaming X identity
+ ├── Facebook  → Gaming Facebook identity
+ └── VK        → Gaming VK identity
+
+Food has its own, separate identities.
+
+One Content Account MAY have more than one connection to the
+same platform:
+
+Gaming
+ ├── YouTube-US
+ └── YouTube-EU
+
+Uniqueness is:
+
+(ContentAccount, Platform, ConnectionIdentity)
+
+never a globally unique Platform, and never "exactly one
+connection per platform per account".
+
+Publishing targets are explicit. A publishing job names a
+specific PlatformConnection, not a platform type:
+
+Bad:     platform = YouTube
+Correct: content_account = Gaming
+         platform_connection = Gaming_YouTube_US
+
+Platform roadmap (per-account connections for at least):
+
+YouTube
+TikTok
+Instagram
+Threads
+X
+Facebook
+VK
+
+This is architecture, not a claim of integration.
+Actual integrations are phase-scoped (§165).
 
 Publisher abstraction:
 
@@ -2099,6 +2446,30 @@ Handle:
 
 Avoid simultaneous refresh by several workers.
 
+Credential ownership:
+
+OAuth tokens and platform credentials belong to ONE
+PlatformConnection. Never attach a publishing token globally
+to a platform type ("YouTube").
+
+Deleting or disabling one Content Account or PlatformConnection
+never removes or invalidates credentials of another connection.
+
+Secrets live only in the secure credential store
+(Windows Credential Manager via keyring).
+
+The database stores only safe references: credential IDs and
+the metadata needed to locate the secret.
+
+Secrets never appear in:
+
+- frontend
+- logs
+- API responses
+- database plaintext
+- exported diagnostics
+- backups (§146)
+
 
 # =====================================================================
 # 100. PLATFORM CAPABILITY REGISTRY
@@ -2114,6 +2485,47 @@ Store capabilities independently per platform:
 - comments
 - webhooks
 - limits
+
+
+# =====================================================================
+# 100A. PLATFORM POLICY LAYER
+# =====================================================================
+
+Keep ONE shared content pipeline.
+Do NOT fork the pipeline per social platform.
+
+Platform differences live in a policy/adapter layer.
+Each platform adapter may define:
+
+- accepted aspect ratios
+- duration limits
+- file limits
+- codecs/containers
+- metadata limits
+- title rules
+- description rules
+- hashtag handling
+- thumbnail capabilities
+- rate limits
+- OAuth scopes
+- upload semantics
+- publication status reconciliation
+- scheduling support
+- analytics availability
+- retry behavior
+
+Publishing flow:
+
+canonical final content
+        ↓
+Platform Policy Validation
+        ↓
+platform-specific package
+        ↓
+Publisher Adapter (§98)
+
+Capabilities (§100), render profiles (§134) and quotas (§101)
+feed this layer.
 
 
 # =====================================================================
@@ -2151,6 +2563,22 @@ Set:
 PUBLISH_STATUS_UNKNOWN
 
 Do NOT immediately upload again.
+Do NOT blindly upload again after a crash or timeout.
+
+Required flow:
+
+upload uncertain
+      ↓
+PUBLISH_STATUS_UNKNOWN
+      ↓
+reconcile with remote platform (§103)
+      ↓
+if found remotely:
+    mark PUBLISHED
+else:
+    safe retry according to the platform policy (§100A)
+
+Duplicate uploads must be prevented.
 
 
 # =====================================================================
@@ -2221,6 +2649,26 @@ DAY_30
 
 Keep raw provider data where appropriate.
 
+Analytics attribution:
+
+Post-publication performance links back to the exact content
+configuration that produced the clip (provenance, §114),
+per Content Account and PlatformConnection.
+
+Questions it must answer, e.g.:
+
+Which hook archetype performed better?
+Which subtitle style?
+Which clip duration?
+Which source type?
+Which AI ranking combination?
+Which crop mode?
+Which branding/template?
+Which publication time?
+
+Later edits never overwrite historical configuration.
+Use immutable / versioned references.
+
 
 # =====================================================================
 # 107. LEARNING ENGINE
@@ -2263,11 +2711,24 @@ minimum sample
 observation period
 confidence threshold
 
+Learning may optimize:
+
+ranking weights
+preferred durations
+hook styles
+source preferences
+template preferences
+publication timing
+AI routing weights where allowed
+
 Learning cannot disable:
 
 rights checks
-quality checks
-budget
+content safety rules
+budget ceilings
+security controls
+Quality Gate minimums
+duplicate protections
 platform safeguards
 
 
@@ -2384,6 +2845,35 @@ Source
 → Publication
 → Analytics
 
+Every produced clip keeps enough provenance for analytics and
+Learning. Where applicable it records:
+
+- Content Account
+- source ID
+- source URL / provider ID
+- source timestamps
+- TimelineMap version
+- discovery config version
+- AI provider
+- AI model IDs
+- prompt / version identifiers
+- model role outputs
+- hook strategy
+- clip-selection version
+- crop/composition strategy
+- subtitle style/version
+- branding profile/version
+- template/version
+- audio processing version
+- render version
+- Quality Gate result
+- rights result
+- publication targets (PlatformConnections)
+- experiment / variant IDs
+
+Without provenance, Learning cannot tell what caused
+performance differences.
+
 
 # =====================================================================
 # 115. STORAGE ABSTRACTION
@@ -2401,6 +2891,58 @@ Future:
 
 S3CompatibleStorage
 RemoteWorkerStorage
+
+
+# =====================================================================
+# 115A. ARTIFACT CLASSES AND LIFECYCLE
+# =====================================================================
+
+Temporary and persistent media get explicit lifecycle policies.
+Do NOT use one cleanup rule for everything.
+
+Artifact classes:
+
+- downloaded source
+- proxy
+- extracted audio
+- Whisper audio
+- keyframes
+- analysis artifacts
+- tracking artifacts
+- subtitle files
+- temporary render
+- final render
+- thumbnail
+- publication assets
+
+Each artifact class has:
+
+- lifecycle state
+- retention policy
+- TTL where appropriate
+- ownership / job reference
+- checksum (§73)
+- provenance (§114)
+- safe deletion rules
+
+Default principle:
+
+Do not delete the original downloaded source immediately
+after render. Keep required artifacts until the publication
+outcome is known.
+
+Flow:
+
+SOURCE
+→ processing
+→ final render
+→ upload attempted
+→ remote publication reconciled
+→ confirmed publication
+→ configurable retention window
+→ cleanup
+
+Retention and TTL are configuration, per artifact class.
 
 
 # =====================================================================
@@ -2455,6 +2997,24 @@ publication IDs
 analytics
 audit data
 
+Cleanup is configuration-driven, observable and safe:
+
+- configurable TTL by artifact class (§115A)
+- disk-pressure cleanup
+- protected artifacts
+- currently referenced artifacts
+- publication / reconciliation state
+- cleanup audit log
+
+Never delete an artifact still needed by:
+
+- an active job
+- a retry
+- reconciliation
+- human review
+- a scheduled publish
+- an analytics / provenance requirement
+
 
 # =====================================================================
 # 119. DISK MONITOR
@@ -2467,6 +3027,9 @@ WARNING
 CRITICAL
 
 Stop large new downloads before disk fills completely.
+
+Under disk pressure, degrade safely (pause intake, clean only
+eligible artifacts per §118). Never delete required data blindly.
 
 
 # =====================================================================
@@ -2552,6 +3115,23 @@ estimated
 reserved
 actual
 
+Every paid AI operation is attributable to:
+
+- Content Account
+- job
+- provider
+- model
+- AI role
+- input usage
+- output usage
+- estimated cost
+- actual cost if available
+- timestamp
+- latency
+- success/failure
+
+Never fabricate unknown provider costs: unknown stays unknown.
+
 
 # =====================================================================
 # 126. BUDGET RESERVATION
@@ -2563,6 +3143,23 @@ atomically reserve budget.
 
 Prevent two workers spending the same remaining budget.
 
+Checking the budget alone is insufficient with parallel workers.
+
+Flow:
+
+check budget
+      ↓
+atomically reserve expected cost
+      ↓
+perform request
+      ↓
+record actual cost
+      ↓
+release / adjust reservation
+
+Fallback escalation to a more expensive model
+(and TIE_BREAKER, §46A) must also reserve budget first.
+
 
 # =====================================================================
 # 127. BUDGET LIMITS
@@ -2570,10 +3167,11 @@ Prevent two workers spending the same remaining budget.
 
 Support:
 
+per AI call where useful
 per job
-per Account
-per day
-per month
+per Content Account per day
+per Content Account per month
+optional global daily / monthly limits
 per provider
 per experiment
 
@@ -2611,6 +3209,16 @@ Support Account-specific rules for:
 - dangerous topics
 - brand suitability
 - prohibited themes
+
+Content Safety result:
+
+SAFE
+REVIEW
+BLOCK
+
+This is NOT rights/licensing (§32). A SAFE result never
+overrides UNKNOWN rights. REVIEW routes to SAFETY_REVIEW
+(§132A).
 
 
 # =====================================================================
@@ -2657,6 +3265,35 @@ MANUAL
 Initial default:
 
 REVIEW
+
+
+# =====================================================================
+# 132A. REVIEW REASONS
+# =====================================================================
+
+The approval MODE (§132) is account policy. An item that
+stops for a human never sits in one generic REVIEW state:
+it carries an explicit reason.
+
+Review outcomes / reasons, e.g.:
+
+AUTO_APPROVED
+NEEDS_REVIEW
+RIGHTS_REVIEW
+QUALITY_REVIEW
+SAFETY_REVIEW
+METADATA_REVIEW
+PUBLISH_REVIEW
+
+An item awaiting review exposes:
+
+- why it stopped
+- which rule caused it
+- what information is needed
+- whether user approval can resolve it
+
+UNKNOWN rights always stop in RIGHTS_REVIEW (§32, AN-5).
+Rights safeguards are not bypassable by Learning or AI.
 
 
 # =====================================================================
@@ -2847,15 +3484,26 @@ rate limiting
 # 146. BACKUP
 # =====================================================================
 
-Backup:
+Back up the Factory as one coherent system:
 
 database
 configs
-metadata
+account definitions
+schedules
+branding metadata
+templates
+content metadata
 rights evidence
+analytics
 experiments
+model / prompt / config versions
 
 Temporary media does not need permanent backup by default.
+
+Secrets in Windows Credential Manager are NOT portable with a
+normal project backup and are never exported into backup
+archives. On a new machine, platform and AI credentials must
+be connected again.
 
 
 # =====================================================================
@@ -3650,6 +4298,9 @@ SERIALIZE HEAVY GPU WORKLOADS.
 
 Only increase GPU concurrency after real hardware testing.
 
+Scaling CPU / NET / PUB / AI workers (§90A) does not change
+heavy GPU concurrency.
+
 
 # =====================================================================
 # 173. PLATFORM / SAFETY RULE
@@ -3678,7 +4329,9 @@ ONE MASTER CONTENT ENGINE
 
 with:
 
-ACCOUNTS
+CONTENT ACCOUNTS (primary tenant unit)
++
+PLATFORM CONNECTIONS per account
 +
 DEFAULT AUTO DISCOVERY
 +
