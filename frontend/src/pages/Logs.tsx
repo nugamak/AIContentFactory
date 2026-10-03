@@ -63,7 +63,7 @@ export function Logs() {
                   </span>
                   {/* Level stays raw: it is part of the record. */}
                   <Badge tone={LEVEL_TONE[r.level] ?? "neutral"}>{r.level}</Badge>
-                  <span style={{ minWidth: 0 }}>
+                  <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <span className="mono">{r.event}</span> <span className="mono log-row__fields">{fields(r.fields)}</span>
                   </span>
                 </div>
