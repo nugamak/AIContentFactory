@@ -230,7 +230,9 @@ def test_recovery_detects_dead_worker_by_pid_and_create_time(fast, fast_engine, 
         assert recover(fast, fast_engine, remove_tmp=False).reclaimed_jobs == []    # alive: kept
         proc.kill()
         proc.wait()
-        assert not is_alive(identity.pid, identity.create_time)
+        # Windows can still list a killed process for a moment after its handle
+        # is signalled, so is_alive() may briefly say True. Wait, but bounded.
+        wait_for(lambda: not is_alive(identity.pid, identity.create_time), timeout=10, what="killed worker seen as dead")
         report = recover(fast, fast_engine, remove_tmp=False)
         assert report.dead_workers == [uuid] and report.reclaimed_jobs == [job]
     finally:
