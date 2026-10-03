@@ -8,6 +8,8 @@ from typing import Any
 
 import psutil
 
+from factory.backend.core.process import is_alive
+
 
 def wait_for(predicate: Callable[[], Any], timeout: float = 30.0, interval: float = 0.05, what: str = "") -> Any:
     deadline = time.monotonic() + timeout
@@ -18,6 +20,16 @@ def wait_for(predicate: Callable[[], Any], timeout: float = 30.0, interval: floa
         if time.monotonic() >= deadline:
             raise AssertionError(f"timed out after {timeout}s waiting for {what or predicate}")
         time.sleep(interval)
+
+
+def wait_until_dead(pid: int, create_time: float, *, timeout: float = 10.0, what: str = "") -> None:
+    """Wait, bounded, until is_alive() reports an exited process as dead.
+
+    Windows may still list a PID for a moment after the process has exited
+    (psutil's own Process.wait() polls for this), so is_alive() right after
+    kill() and wait() can briefly say True.
+    """
+    wait_for(lambda: not is_alive(pid, create_time), timeout=timeout, what=what or f"PID {pid} seen as dead")
 
 
 def read_marker(temp_dir: Path, job_id: str) -> dict[str, Any] | None:
