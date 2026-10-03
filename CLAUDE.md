@@ -9,7 +9,7 @@ If these documents conflict, the spec wins, then the report. Report conflicts to
 ## Current status
 - Phase 1 (audit + architecture) is DONE.
 - The questions in report section AN are answered in `docs/DECISIONS.md`. Record every new decision there (date, question, answer) before acting on it.
-- Phase 2 (core backend + config + DB migrations) is in progress. See `docs/TASKS.md`.
+- The current phase and its checklist are in `docs/TASKS.md`.
 
 ## Working rules
 - Talk to the user in Russian. Code, comments, identifiers, commit messages and docs in English.
