@@ -1,27 +1,69 @@
-# Phase 3 — Queue, leases, workers, GPU lock
+# Phase 4 — Web Control Center
 
-Goal (report section AL): queue + leases + Job Objects + GPU mutex. The "kill the worker" fault tests pass.
-Design: report sections C, Q, S, T, U, AI, AJ; spec §49–55, §72, §89–93, §121, §148–150, §155.
+Goal (report section AL + the user's Phase 4 brief): a polished local Control Center on 127.0.0.1 that shows what the
+factory is doing, edits discovery, reflects the real queue and workers, and lays out every later section.
 
-- [x] Record the Phase 2 approval and the Phase 3 start in `docs/DECISIONS.md`
-- [x] SQLite `BEGIN IMMEDIATE` support in the engine (short write transactions)
-- [x] Job state machine (spec §89): states, allowed-transition table, invalid transition raises
-- [x] Retry engine (spec §92–93): TRANSIENT / PERMANENT, exponential backoff with full jitter, DEAD_LETTER
-- [x] Migration 0002: `jobs`, `workers`, `gpu_locks`, `system_state` (kill switch)
-- [x] Job queue: idempotent enqueue, atomic lease, heartbeat, lease-token fencing, complete / fail / cancel
-- [x] Kill switch (spec §148): stored in the DB, checked on every lease
-- [x] Process identity (spec §52): PID + create time, tolerance 1 s
-- [x] Atomic file writes (spec §72): `.tmp` → fsync → validate → sha256 → `os.replace` with retries
-- [x] Windows Job Object with kill-on-close (spec §55), one per worker process so a dead worker's children die too; POSIX fallback for CI
-- [x] GPU lock (spec §51, report T): Named Mutex `Local\AIContentFactory.GPU0` + DB registry + heartbeat + STALE / RECOVERING
-- [x] Worker runner: lease → run → heartbeat → result; GPU worker runs one job and exits (spec §49)
-- [x] Supervisor: spawn workers (BELOW_NORMAL, affinity ≤ 10 cores, `PYTHONUTF8=1`), restart, safe shutdown (spec §149)
-- [x] Crash recovery at startup (spec §150): leases, workers, GPU locks, `.tmp` files
-- [x] CLI: `factory worker`, `factory supervise`, `factory queue`, `factory kill-switch`, `factory recover`
-- [x] Fault tests: kill a worker mid-job, kill the GPU lock owner, kill the supervisor (Job Object), 4-process lease race, lost-lease fencing, SQLITE_BUSY
-- [x] Doctor: queue and GPU lock checks
-- [x] CI green on Windows and Linux
-- [ ] **Verify on the laptop:** `factory test`, `factory doctor`, `factory supervise` smoke run
+## Backend (no change to the Phase 1–3 architecture)
+- [x] Seeding never overwrites edits made in the UI (seed compares with the last *seed* version)
+- [x] Telemetry service: CPU, RAM, disk, GPU/VRAM via nvidia-smi (cached 2 s); unavailable is reported, never zero
+- [x] API: system status + notices, telemetry, kill switch, doctor, settings, security, logs
+- [x] API: accounts (views, discovery edit as a new config version, temporary topic, manual search, end override, pause/resume)
+- [x] API: queue jobs / summary / errors / cancel / retry / self-test; workers + GPU lock
+- [x] API: connections, AI providers (+ routing mode stored in `system_state`, Ollama probe), costs, content (honest empty)
+- [x] CSRF guard on state-changing requests (`X-Factory-Request` + origin check), security headers, CSP
+- [x] The built UI is served by `factory serve`; `factory ui build` builds it
 
-## Not in Phase 3 (by design)
-Artifacts table and hash validation arrive with ingestion (Phase 6). VRAM calibration is Phase 7. Scheduler and backpressure need pipelines (Phase 5+). Web UI is Phase 4.
+## Frontend
+- [x] Design tokens (color, space, radius, type, elevation, status, motion) and base styles
+- [x] Components: Button, Badge/StatusBadge, Card, MetricCard, ResourceGauge, PageHeader, EmptyState, ErrorState,
+      ComingSoon, Skeleton, Tooltip, Segmented, Field, ConfirmButton, Toast, Popover, JobStepper, WorkerCard,
+      AccountCard, ConnectionCard, PlatformMark, DemoBadge
+- [x] Shell: grouped sidebar (21 sections), top bar (account, status, jobs, CPU/RAM/GPU/VRAM/disk, notifications, STOP)
+- [x] Dashboard, Accounts, Account detail (10 tabs), Discovery (4 modes, progressive disclosure), Queue, Workers
+- [x] Content Library (grid + table, DEMO data), Content Inspector (9:16 player, safe zones, 9 panels)
+- [x] Branding, Connections, AI Providers (cloud + local, routing), Costs, Logs, Security, Settings (+ doctor)
+- [x] Coming-soon pages: Planner, Autopilot, Generators, Analytics, Experiments, Learning, Templates, Community
+- [x] Empty / loading / offline / error / not connected / coming soon states
+- [x] Responsive: desktop, laptop, tablet, mobile (drawer navigation, compact telemetry)
+
+## Verification
+- [x] Python tests (Phase 2–3 unchanged + 28 API tests)
+- [x] Frontend typecheck + production build
+- [x] Playwright e2e: 10 flows (dashboard, account switch, discovery modes, save, manual search, queue, STOP, library, all sections, mobile nav)
+- [x] Visual review of rendered pages at 1440 / 1280 / 820 / 390 px, defects fixed
+- [x] CI green (Windows + Linux tests, web UI build + e2e)
+- [ ] **Your review in the browser on the laptop**
+
+## Not in Phase 4 (by design)
+Discovery runs (Search now, Dry run, Start autopilot) are Phase 5; the buttons exist and say so. Content, analytics and
+costs have no data until their phases; nothing is invented to fill them.
+
+# Phase 4.1 — Final polish before merge
+
+## Localization
+- [x] Lightweight typed i18n (`frontend/src/i18n`): `en.ts` defines the shape, `ru.ts` must match it at compile time
+- [x] Russian default, English optional; Settings → Interface → Language, persisted by the backend (`/api/ui/preferences`)
+- [x] All user-facing text translated; technical names (CPU, VRAM, FFmpeg, API, model IDs, …) and logs stay as is
+- [x] Canonical values (modes, job states, stage IDs) mapped for display only; API and database unchanged
+- [x] Discovery: "Язык источников" is the content language, independent of the UI language
+- [x] Backend notices carry a `code` + `params`, translated in the UI
+
+## AI foundation (no AI calls)
+- [x] Generic `AIProvider` + `AnyModelProvider` (base URL from config, key from Credential Manager or env, never exposed)
+- [x] `factory ai set-key | clear-key | status`
+- [x] Role routing from `configs/ai_routing.toml` + UI overrides with capability checks
+- [x] Validated model output schema (`CandidateScore`, `SafetyResult`), consensus funnel plan + tie-breaker rule
+- [x] `ai_calls` table (migration 0003) and cost summary: none / zero / unknown kept apart
+- [x] AI Providers page: AnyModel, routing mode (CLOUD_ONLY), role routing, consensus, direct (future), local AI (later)
+- [x] Connections page: platforms only
+
+## UI fixes
+- [x] Worker role text no longer truncated; Branding preview labelled DEMO; Queue stage labels translated
+- [x] Russian visual QA at 1440 / 1280 / 820 / 390 px plus English toggle, defects fixed
+
+## Verification
+- [x] Python tests (126, Phase 2–3 unchanged)
+- [x] Frontend typecheck + build
+- [x] Playwright e2e: 17 (11 English flows + 6 localization checks)
+- [ ] CI green
+- [ ] **Your review in the browser on the laptop**

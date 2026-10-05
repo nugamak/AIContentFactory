@@ -1,26 +1,38 @@
-"""FastAPI application (localhost only). Phase 2: health and read-only accounts."""
+"""FastAPI application (localhost only): the Control Center API and, once built, its UI.
+
+Phase 2: health, accounts, effective config. Phase 4: system status and
+telemetry, discovery editing, queue and workers, connections, providers,
+logs, and serving the built web UI from frontend/dist.
+"""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import select, text
-from sqlalchemy.orm import Session, sessionmaker
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
+from factory.backend.api.routes import accounts, integrations, queue, system
+from factory.backend.api.security import require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
-from factory.backend.database.models import Account
-from factory.backend.services.config_service import ConfigServiceError, resolve_for_account
+from factory.backend.services.telemetry import Telemetry
 from factory.backend.settings import Settings, get_settings
 
+# Scripts only from this origin; inline styles are needed by React style props.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; "
+    "base-uri 'none'; form-action 'self'"
+)
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+
+def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.db_url)
-    factory: sessionmaker = make_session_factory(engine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -33,34 +45,46 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
+        dependencies=[Depends(require_ui_request)],
     )
     app.state.settings = settings
     app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
+    app.state.telemetry = Telemetry(settings)
 
-    def get_session() -> Iterator[Session]:
-        with factory() as session:
-            yield session
+    for module in (system, accounts, queue, integrations):
+        app.include_router(module.router)
 
-    @app.get("/api/health")
-    def health(session: Session = Depends(get_session)) -> dict[str, Any]:
-        db_ok = session.execute(text("select 1")).scalar() == 1
-        return {"status": "ok" if db_ok else "degraded", "version": __version__, "database": db_ok}
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+        response: Response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        if not request.url.path.startswith("/api/docs"):
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        return response
 
-    @app.get("/api/accounts")
-    def list_accounts(session: Session = Depends(get_session)) -> list[dict[str, Any]]:
-        rows = session.scalars(select(Account).order_by(Account.slug)).all()
-        return [
-            {"id": a.id, "slug": a.slug, "name": a.name, "status": a.status, "config_version": a.current_version}
-            for a in rows
-        ]
-
-    @app.get("/api/accounts/{slug}/effective-config")
-    def effective_config(slug: str, session: Session = Depends(get_session)) -> dict[str, Any]:
-        """Preview only: nothing is frozen until a job is created."""
-        try:
-            _account, resolved = resolve_for_account(session, slug)
-        except ConfigServiceError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return {"config": resolved.config_json, "config_hash": resolved.config_hash, "sources": resolved.sources}
-
+    _mount_ui(app, ui_dir or settings.project_root / "frontend" / "dist")
     return app
+
+
+def _mount_ui(app: FastAPI, dist: Path) -> None:
+    """Serve the built single-page app; every non-API path returns index.html."""
+    index = dist / "index.html"
+    if (dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> Response:
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(status_code=404, detail="not found")
+        if not index.is_file():
+            return Response(
+                "The web UI is not built yet. Run:  cd frontend  &&  npm ci  &&  npm run build",
+                media_type="text/plain", status_code=503,
+            )
+        candidate = (dist / path).resolve()
+        if path and candidate.is_file() and dist.resolve() in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

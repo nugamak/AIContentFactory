@@ -1,0 +1,328 @@
+import { ChevronDown, ChevronRight, FlaskConical, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { errorMessage } from "../api/client";
+import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
+import type { Job, JobState } from "../api/types";
+import { ConfirmButton } from "../components/ConfirmButton";
+import { JobStepper, type StepState, stepsFor } from "../components/JobStepper";
+import { PageHeader } from "../components/PageHeader";
+import { Popover } from "../components/Popover";
+import { Button, Card, Chip, DemoBadge, Field, JobStateBadge, Segmented, SkeletonRows, Tooltip } from "../components/primitives";
+import { EmptyState, QueryView } from "../components/states";
+import { useToast } from "../components/Toast";
+import { useI18n } from "../i18n";
+import { shortId, useFmt } from "../lib/format";
+
+type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
+const FILTERS: Record<FilterKey, readonly JobState[] | null> = {
+  all: null,
+  active: ["LEASED", "RUNNING"],
+  waiting: ["QUEUED", "RETRY_SCHEDULED", "WAITING_RESOURCE", "WAITING_APPROVAL", "WAITING_QUOTA"],
+  problems: ["FAILED", "DEAD_LETTER", "PUBLISH_STATUS_UNKNOWN"],
+  done: ["COMPLETED", "CANCELLED"],
+};
+const FILTER_KEYS = Object.keys(FILTERS) as FilterKey[];
+const DEFAULT_PIPELINE = ["discover", "ingest", "transcribe", "analyze", "render", "publish"];
+
+const CANCELLABLE: JobState[] = ["QUEUED", "LEASED", "RUNNING", "RETRY_SCHEDULED", "WAITING_RESOURCE", "WAITING_APPROVAL", "WAITING_QUOTA", "DEAD_LETTER"];
+const RETRYABLE: JobState[] = ["FAILED", "DEAD_LETTER"];
+
+function stepStateFor(state: JobState): StepState {
+  if (state === "COMPLETED") return "done";
+  if (state === "FAILED" || state === "DEAD_LETTER") return "failed";
+  if (state === "RUNNING" || state === "LEASED") return "active";
+  return "waiting";
+}
+
+/** Canonical stage IDs stay in data; only the label is translated. */
+function useStageLabel() {
+  const { t } = useI18n();
+  return (key: string) => (t.enums.pipeline as Record<string, string>)[key] ?? key;
+}
+
+function SelfTest() {
+  const { t, f } = useI18n();
+  const x = t.queue;
+  const diag = useDiagnosticJob();
+  const toast = useToast();
+  const [stage, setStage] = useState<"noop" | "sleep" | "fail" | "gpu_hold">("sleep");
+  const [seconds, setSeconds] = useState(10);
+  return (
+    <Popover
+      label={x.selfTestLabel}
+      align="end"
+      triggerClassName="btn"
+      trigger={
+        <>
+          <FlaskConical /> {x.selfTest}
+        </>
+      }
+    >
+      {(close) => (
+        <div className="stop-panel">
+          <div className="stop-panel__title">{x.selfTestTitle}</div>
+          <p className="faint">{x.selfTestText}</p>
+          <Field label={x.kind}>
+            <Segmented
+              name="diag"
+              label={x.kindLabel}
+              value={stage}
+              onChange={setStage}
+              options={(["sleep", "noop", "fail", "gpu_hold"] as const).map((k) => ({ value: k, label: x.kinds[k] }))}
+            />
+          </Field>
+          {(stage === "sleep" || stage === "gpu_hold") && (
+            <Field label={x.seconds}>
+              <Segmented name="secs" label={x.seconds} value={seconds} onChange={setSeconds} options={[5, 10, 30, 60].map((s) => ({ value: s, label: f(t.time.s, { n: s }) }))} />
+            </Field>
+          )}
+          <div className="btn-row" style={{ justifyContent: "flex-end" }}>
+            <Button size="sm" variant="ghost" onClick={close}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={diag.isPending}
+              onClick={() =>
+                diag.mutate(
+                  { stage, seconds },
+                  {
+                    onSuccess: (r) => {
+                      toast("ok", x.queued, f(x.queuedDetail, { id: shortId(r.job_id) }));
+                      close();
+                    },
+                    onError: (e) => toast("error", x.notQueued, errorMessage(e)),
+                  },
+                )
+              }
+            >
+              {x.queueJob}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+function JobDetails({ job }: { job: Job }) {
+  const { t } = useI18n();
+  const fmt = useFmt();
+  const x = t.queue;
+  return (
+    <div className="grid grid-2" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
+      <dl className="kv">
+        <dt>{x.jobId}</dt>
+        <dd className="mono" translate="no">{job.id}</dd>
+        <dt>{x.resource}</dt>
+        <dd className="mono">{job.resource_class}</dd>
+        <dt>{x.created}</dt>
+        <dd>{fmt.dateTime(job.created_at)}</dd>
+        <dt>{x.started}</dt>
+        <dd>{fmt.dateTime(job.started_at)}</dd>
+        <dt>{x.finished}</dt>
+        <dd>{fmt.dateTime(job.finished_at)}</dd>
+        <dt>{x.nextAttempt}</dt>
+        <dd>{job.state === "RETRY_SCHEDULED" || job.state === "WAITING_RESOURCE" ? fmt.dateTime(job.next_attempt_at) : "—"}</dd>
+        <dt>{x.worker}</dt>
+        <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
+      </dl>
+      <div className="stack-sm">
+        {job.last_error && (
+          <div>
+            <span className="eyebrow">
+              {x.lastError} {job.error_class && `· ${job.error_class}`}
+            </span>
+            <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "#ffb4b6" }} translate="no">
+              {job.last_error}
+            </pre>
+          </div>
+        )}
+        {job.result && (
+          <div>
+            <span className="eyebrow">{x.result}</span>
+            <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
+              {JSON.stringify(job.result, null, 2)}
+            </pre>
+          </div>
+        )}
+        {!job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+      </div>
+    </div>
+  );
+}
+
+function JobRow({ job, pipeline, expanded, onToggle }: { job: Job; pipeline: string[]; expanded: boolean; onToggle: () => void }) {
+  const { t, f } = useI18n();
+  const fmt = useFmt();
+  const stageLabel = useStageLabel();
+  const x = t.queue;
+  const action = useJobAction();
+  const toast = useToast();
+  const run = (kind: "cancel" | "retry") =>
+    action.mutate(
+      { id: job.id, action: kind },
+      {
+        onSuccess: () => toast("ok", kind === "cancel" ? x.cancelled : x.requeued, shortId(job.id)),
+        onError: (e) => toast("error", kind === "cancel" ? x.notCancelled : x.notRetried, errorMessage(e)),
+      },
+    );
+  return (
+    <Fragment>
+      <tr>
+        <td style={{ width: 32, paddingRight: 0 }}>
+          <Button size="sm" variant="ghost" iconOnly icon={expanded ? <ChevronDown /> : <ChevronRight />} onClick={onToggle} aria-expanded={expanded}>
+            {f(x.detailsFor, { id: job.id })}
+          </Button>
+        </td>
+        <td>
+          <div className="mono" style={{ fontSize: "var(--fs-sm)" }} translate="no">{job.stage}</div>
+          <div className="faint mono" style={{ fontSize: "var(--fs-2xs)" }} translate="no">
+            {shortId(job.id)} · {job.resource_class}
+          </div>
+        </td>
+        <td>
+          {job.pipeline_step ? (
+            <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
+          ) : (
+            <Chip>{x.diagnostic}</Chip>
+          )}
+        </td>
+        <td>
+          <JobStateBadge state={job.state} />
+        </td>
+        <td className="col-num">
+          {job.attempts}/{job.max_attempts}
+        </td>
+        <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
+        <td>
+          <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+            {RETRYABLE.includes(job.state) && (
+              <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
+                {x.retry}
+              </Button>
+            )}
+            <Tooltip content={x.pauseTip} align="end">
+              <Button size="sm" variant="ghost" iconOnly icon={<Pause />} disabled>
+                {x.pause}
+              </Button>
+            </Tooltip>
+            {CANCELLABLE.includes(job.state) && (
+              <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" onConfirm={() => run("cancel")}>
+                {x.cancel}
+              </ConfirmButton>
+            )}
+          </div>
+        </td>
+      </tr>
+      {expanded && (
+        <tr>
+          <td colSpan={7} style={{ padding: 0 }}>
+            <JobDetails job={job} />
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
+}
+
+export function Queue() {
+  const { t, f } = useI18n();
+  const x = t.queue;
+  const stageLabel = useStageLabel();
+  const jobs = useJobs(200);
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("filter") as FilterKey | null;
+  const filter: FilterKey = requested && requested in FILTERS ? requested : "all";
+  const setFilter = (key: FilterKey) => setParams(key === "all" ? {} : { filter: key }, { replace: true });
+  const [open, setOpen] = useState<string | null>(null);
+  const all = useMemo(() => jobs.data?.jobs ?? [], [jobs.data]);
+  const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
+
+  const matches = (key: FilterKey, j: Job) => FILTERS[key] === null || (FILTERS[key] as readonly string[]).includes(j.state);
+  const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((k) => [k, all.filter((j) => matches(k, j)).length])) as Record<FilterKey, number>, [all]);
+  const visible = all.filter((j) => matches(filter, j));
+  const perStep = pipeline.map((step) => all.filter((j) => j.pipeline_step === step && !["COMPLETED", "CANCELLED"].includes(j.state)).length);
+
+  return (
+    <>
+      <PageHeader title={x.title} description={x.description} actions={<SelfTest />} />
+      <div className="stack">
+        <Card title={x.pipeline} icon={<ListOrdered />} meta={x.openPerStage}>
+          <div className="stack">
+            <JobStepper
+              label={x.openPerStageLabel}
+              steps={pipeline.map((key, i) => ({ key, label: stageLabel(key), state: perStep[i] ? "active" : "pending", detail: f(x.nOpen, { n: perStep[i] ?? 0 }) }))}
+            />
+            {perStep.every((n) => n === 0) && <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.noPipeline}</p>}
+          </div>
+        </Card>
+
+        <Card flush>
+          <div className="tabs" role="tablist" aria-label={x.filterLabel} style={{ margin: 0, padding: "0 var(--s-2)" }}>
+            {FILTER_KEYS.map((key) => (
+              <button key={key} role="tab" className="tab" aria-selected={filter === key} onClick={() => setFilter(key)}>
+                {x.filters[key]}
+                <span className="tab__count">{counts[key] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          <QueryView
+            query={jobs}
+            loading={<div style={{ padding: 16 }}><SkeletonRows rows={6} /></div>}
+            isEmpty={() => visible.length === 0}
+            empty={
+              <div style={{ padding: 16 }}>
+                <EmptyState icon={<ListOrdered />} title={filter === "all" ? x.empty : x.emptyFilter} compact>
+                  {filter === "all" ? x.emptyText : x.emptyFilterText}
+                </EmptyState>
+              </div>
+            }
+          >
+            {() => (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th aria-label={x.expand} />
+                      <th>{x.colJob}</th>
+                      <th>{x.colProgress}</th>
+                      <th>{x.colState}</th>
+                      <th className="col-num">{x.colAttempt}</th>
+                      <th className="col-num">{x.colUpdated}</th>
+                      <th style={{ textAlign: "right" }}>{x.colActions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((job) => (
+                      <JobRow key={job.id} job={job} pipeline={pipeline} expanded={open === job.id} onToggle={() => setOpen(open === job.id ? null : job.id)} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </QueryView>
+        </Card>
+
+        <Card title={x.demoPipeline} actions={<DemoBadge short />}>
+          <div className="stack">
+            <JobStepper
+              label={x.demoPipelineLabel}
+              steps={[
+                { key: "discover", label: stageLabel("discover"), state: "done", detail: x.demoDetails.candidates },
+                { key: "ingest", label: stageLabel("ingest"), state: "done", detail: x.demoDetails.ingest },
+                { key: "transcribe", label: stageLabel("transcribe"), state: "active", detail: x.demoDetails.transcribe },
+                { key: "analyze", label: stageLabel("analyze"), state: "pending" },
+                { key: "render", label: stageLabel("render"), state: "pending" },
+                { key: "publish", label: stageLabel("publish"), state: "pending" },
+              ]}
+            />
+            <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.demoNote}</p>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}

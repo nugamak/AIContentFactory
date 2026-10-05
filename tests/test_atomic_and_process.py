@@ -8,6 +8,7 @@ import pytest
 
 from factory.backend.core.atomic import atomic_writer, finalize_atomic, tmp_path_for, write_atomic
 from factory.backend.core.process import current_identity, identify, is_alive
+from tests.helpers import wait_until_dead
 
 
 def test_write_atomic_returns_sha256_and_leaves_no_tmp(tmp_path):
@@ -55,4 +56,16 @@ def test_dead_process_is_not_alive():
     proc = subprocess.Popen([sys.executable, "-c", "pass"])
     identity = identify(proc.pid)
     proc.wait()
-    assert identity is None or not is_alive(identity.pid, identity.create_time)
+    if identity is not None:
+        wait_until_dead(identity.pid, identity.create_time, what="exited process seen as dead")
+
+
+def test_killed_process_is_dead_while_its_handle_is_still_held():
+    """Windows keeps an exited process visible while a handle is open (here: the Popen object)."""
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    identity = identify(proc.pid)
+    assert identity is not None and is_alive(identity.pid, identity.create_time)
+    proc.kill()
+    proc.wait()
+    wait_until_dead(identity.pid, identity.create_time, what="killed process seen as dead")
+    assert proc.returncode is not None   # the Popen object (and its handle) is still alive here

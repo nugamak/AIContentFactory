@@ -16,7 +16,6 @@ from sqlalchemy import text
 
 from factory.backend.core.atomic import tmp_path_for
 from factory.backend.core.ids import new_ulid
-from factory.backend.core.process import is_alive
 from factory.backend.database.base import make_engine, write_transaction
 from factory.backend.jobs.control import set_kill_switch
 from factory.backend.jobs.queue import JobQueue, JobSpec
@@ -26,7 +25,7 @@ from factory.backend.workers.recovery import recover
 from factory.backend.workers.registry import live_workers
 from factory.backend.workers.runner import Worker
 from factory.backend.workers.supervisor import Supervisor, worker_env, worker_python
-from tests.helpers import hard_kill, pid_gone, read_marker, wait_for
+from tests.helpers import hard_kill, pid_gone, read_marker, wait_for, wait_until_dead
 
 CPU, GPU = ResourceClass.CPU, ResourceClass.GPU
 
@@ -230,7 +229,7 @@ def test_recovery_detects_dead_worker_by_pid_and_create_time(fast, fast_engine, 
         assert recover(fast, fast_engine, remove_tmp=False).reclaimed_jobs == []    # alive: kept
         proc.kill()
         proc.wait()
-        assert not is_alive(identity.pid, identity.create_time)
+        wait_until_dead(identity.pid, identity.create_time, what="killed worker seen as dead")
         report = recover(fast, fast_engine, remove_tmp=False)
         assert report.dead_workers == [uuid] and report.reclaimed_jobs == [job]
     finally:
