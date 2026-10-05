@@ -95,3 +95,11 @@ The user approved the final architecture adjudication of 2026-10-02 (target arch
 | FA-DEFER | What is not built or designed now | Spec §173A lists the rejected items (full NLE, own downloader / scene detector / diarization, node-graph engine, separate Character or Viral Remake backend, WorkflowBackend, ModelRegistry DB, finance ledger, multi-agent framework, autonomous Copilot, MCP production backbone, own MCP bridge SDK, early ComputeProvider, Copilot-only vector DB) and the deferred items with their triggers |
 | FA-SPECFIX | Spec housekeeping | STATUS markers (CURRENT / PLANNED / FUTURE) defined and applied; §88 now cites §38 for the SOURCE time domain (was §28); PRE5-WORKERS wording says one worker per class; PRE5-STOP points at FA-P5SCOPE; §102 duplicate line merged; §9 lists AnyModel as one provider instance, not shared core infrastructure |
 | FA-LATER | Decisions still open (not blocking Phase 5) | Whether the product offers SWAP/REPLACE on third-party Sources at all (before the Viral Remake phase); target audience countries for commercial disclosure, ERID if Russian audiences (before monetization); a Deno/Node runtime for yt-dlp (before Phase 6); Route B for YouTube (any time, via a new entry) |
+
+## 2026-10-05 — Phase 4.2
+
+The user approved closeout Step 3 (PR #3 and PR #4 merged, main `b1d1ba9`) and started Phase 4.2 with exactly four areas: the `terminate_workers` fix, the routing audit command, the `ai_calls` money migration and the FA-NAV UI corrections (FA-P42). Phase 5 is not started.
+
+| # | Question | Decision |
+|---|---|---|
+| P42-STOP | Can a worker the factory stopped on purpose be booked as a crash? | **User decision: fix it in Phase 4.2.** It must never be classified as crashed, lose an attempt or get a crash backoff. `Supervisor.terminate_workers` trusts the exit it observed itself (`Popen.wait()` returned, `returncode` set), matched to the registry row by PID + create time taken before the stop. `is_alive()` stays the fallback for rows it cannot match. Crash recovery and lease expiry are unchanged |

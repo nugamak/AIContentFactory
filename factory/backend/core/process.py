@@ -40,7 +40,10 @@ def is_alive(pid: int | None, create_time: float | None, *, tolerance_s: float =
         return False
     # On Windows an exited process stays visible (with its create time) while
     # anyone still holds a handle to it, e.g. the supervisor's Popen object.
-    # pid_exists checks the exit code (STILL_ACTIVE) there, so it catches that.
+    # pid_exists checks the exit code (STILL_ACTIVE) there, so it catches that,
+    # but only after a short window: right after the exit it can still report
+    # the PID (psutil's own Process.wait() polls for this). A caller that saw
+    # the exit itself (Popen.wait) should trust that instead.
     if not psutil.pid_exists(pid):
         return False
     try:

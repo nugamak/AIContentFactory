@@ -1,3 +1,33 @@
+# Phase 4.2 — Pre-Phase 5 closeout
+
+Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`.
+
+## A. Intentional worker stop (P42-STOP)
+- [x] `terminate_workers` trusts the observed process exit (PID + create time), `is_alive()` only as fallback
+- [x] Regression test: a stopped worker that still looks alive keeps its attempt, no crash backoff
+
+## B. AI routing audit (FA-MUTATION)
+- [ ] Role model changes go through one audited service command with a typed actor
+- [ ] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
+
+## C. Money (FA-MONEY)
+- [ ] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown
+- [ ] Cost summary groups by currency; API returns integers
+- [ ] Migration and money tests
+
+## D. Navigation and account scope (FA-NAV)
+- [ ] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`
+- [ ] One account selector ("All accounts" on whole-factory pages); switching keeps the sub-page
+- [ ] SOON sections hidden by default, one "show upcoming" setting
+- [ ] Sidebar: "This account" and "Whole factory"; neutral provider wording; Queue account chip; Branding account-scoped
+- [ ] e2e updated; no overflow at 1280 / 820 / 390 / 360 px
+
+## Verification
+- [ ] Python tests, migration upgrade + downgrade
+- [ ] Frontend typecheck, build, Playwright e2e
+- [ ] CI green (Windows, Ubuntu, web UI)
+- [ ] **Your review**
+
 # Phase 4 — Web Control Center
 
 Goal (report section AL + the user's Phase 4 brief): a polished local Control Center on 127.0.0.1 that shows what the
