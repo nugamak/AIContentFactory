@@ -29,16 +29,77 @@ test("dashboard shows live state and both accounts", async ({ page }) => {
   await expect(page.getByLabel("Machine telemetry")).toBeVisible();
 });
 
-test("account switching drives the discovery page", async ({ page }) => {
-  await page.goto("/discovery");
-  await pickAccount(page, "Gaming");
+test("the account is in the URL and switching keeps the sub-page", async ({ page }) => {
+  await page.goto("/a/gaming/discovery");
   await expect(page.getByText("Account · Gaming")).toBeVisible();
+  await expect(page.getByLabel("Current account")).toHaveCount(1);          // one selector, nowhere else
   await pickAccount(page, "Food");
+  await expect(page).toHaveURL(/\/a\/food\/discovery$/);
   await expect(page.getByText("Account · Food")).toBeVisible();
 });
 
+test("whole-factory pages show All accounts and account links come back", async ({ page }) => {
+  await page.goto("/queue");
+  const selector = page.getByLabel("Current account");
+  await expect(selector).toHaveValue("");
+  await expect(selector.locator("option:checked")).toHaveText("All accounts");
+  await selector.selectOption({ label: "Gaming" });
+  await expect(page).toHaveURL(/\/a\/gaming\/overview$/);
+  await page.getByLabel("Current account").selectOption("");
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("links from before the account URLs still arrive", async ({ page }) => {
+  for (const [from, to] of [
+    ["/accounts/gaming", /\/a\/gaming\/overview$/],
+    ["/accounts/food/schedule", /\/a\/food\/schedule$/],
+    ["/discovery?account=food", /\/a\/food\/discovery$/],
+    ["/branding?account=gaming", /\/a\/gaming\/branding$/],
+    ["/content", /\/a\/\w+\/content$/],
+  ] as const) {
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+    await expect(page.locator("h1").first()).toBeVisible();
+  }
+});
+
+test("unfinished sections are hidden until the owner asks for them", async ({ page }) => {
+  await page.goto("/a/gaming/overview");
+  const nav = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(nav.getByRole("link", { name: "Content Planner" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Discovery", exact: true })).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByRole("radiogroup", { name: "Upcoming sections" }).getByLabel("On").check();
+  await page.goto("/a/gaming/overview");
+  await nav.getByRole("link", { name: "Content Planner" }).click();
+  await expect(page).toHaveURL(/\/a\/gaming\/planner$/);
+  await expect(page.getByRole("heading", { name: "Content Planner", level: 1 })).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByRole("radiogroup", { name: "Upcoming sections" }).getByLabel("Off").check();
+  await expect(nav.getByRole("link", { name: "Content Planner" })).toHaveCount(0);
+  await page.goto("/a/gaming/planner");                                    // the route is kept either way
+  await expect(page.getByRole("heading", { name: "Content Planner", level: 1 })).toBeVisible();
+});
+
+test("branding shows the account in the URL only", async ({ page }) => {
+  await page.goto("/a/food/branding");
+  await expect(page.getByText("Account · Food")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Food" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gaming" })).toHaveCount(0);
+});
+
+test("the sidebar separates this account from the whole factory", async ({ page }) => {
+  await page.goto("/a/food/overview");
+  const nav = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(nav.getByText("This account")).toBeVisible();
+  await expect(nav.getByText("Food", { exact: true })).toBeVisible();
+  await expect(nav.getByText("Whole factory")).toBeVisible();
+});
+
 test("gaming defaults to auto discovery and a topic is optional and temporary", async ({ page }) => {
-  await page.goto("/discovery?account=gaming");
+  await page.goto("/a/gaming/discovery");
   const modes = page.getByRole("radiogroup", { name: "Discovery mode" });
   await expect(modes.getByLabel(/Auto discovery/)).toBeChecked();
   await expect(page.getByLabel("Topic", { exact: true })).toHaveCount(0);            // no topic field until asked for
@@ -58,7 +119,7 @@ test("gaming defaults to auto discovery and a topic is optional and temporary", 
 });
 
 test("discovery settings are saved as a new config version", async ({ page }) => {
-  await page.goto("/discovery?account=food");
+  await page.goto("/a/food/discovery");
   const version = await page.getByRole("region", { name: "Active now" }).locator(".card__meta").innerText();
   const freshness = page.getByRole("radiogroup", { name: "Freshness" });
   const target = (await freshness.getByLabel("3 days").isChecked()) ? "30 days" : "3 days";
@@ -71,7 +132,7 @@ test("discovery settings are saved as a new config version", async ({ page }) =>
 });
 
 test("manual search is a one-time request", async ({ page }) => {
-  await page.goto("/discovery?account=gaming");
+  await page.goto("/a/gaming/discovery");
   await page.getByRole("radiogroup", { name: "Discovery mode" }).getByLabel(/Manual search/).check();
   await page.getByLabel("What do you want the factory to find?").fill("Find recent completed streams with funny moments.");
   await page.getByRole("button", { name: "Save for next run" }).click();
@@ -90,6 +151,14 @@ test("queue reflects the backend and accepts a self-test", async ({ page }) => {
   await page.getByRole("radiogroup", { name: "Diagnostic kind" }).getByText("No-op").click();
   await page.getByRole("button", { name: "Queue job" }).click();
   await expect(page.getByText("Self-test queued")).toBeVisible();
+  const row = page.locator("tbody tr", { hasText: "diag.noop" }).first();
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Factory")).toBeVisible();                     // a job of no account
+
+  await page.getByLabel("Filter by account").selectOption({ label: "Gaming" });
+  await expect(page).toHaveURL(/account=gaming/);
+  await expect(page.getByText("No jobs here")).toBeVisible();
+  await page.getByLabel("Filter by account").selectOption("");
   await expect(page.locator("tbody").getByText("diag.noop").first()).toBeVisible();
 });
 
@@ -103,20 +172,20 @@ test("emergency stop engages and releases", async ({ page }) => {
 });
 
 test("content library and inspector foundations", async ({ page }) => {
-  await page.goto("/content");
+  await page.goto("/a/gaming/content");
   await page.getByRole("button", { name: /demo clips/ }).click();
   await expect(page.getByText("Demo data.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: /impossible jump/ }).click();
   await expect(page.getByRole("radiogroup", { name: "Safe zone overlay" })).toBeVisible();
   await page.getByRole("tab", { name: "Quality Gate" }).click();
   await expect(page.getByText("Subtitle sync")).toBeVisible();
-  await page.goto("/content");
+  await page.goto("/a/gaming/content");
   await page.getByRole("button", { name: "Hide demo clips" }).click();
   await expect(page.getByText("No clips yet")).toBeVisible();
 });
 
 test("every section opens without errors", async ({ page }) => {
-  for (const path of ["/accounts", "/accounts/gaming/schedule", "/workers", "/branding", "/connections", "/providers", "/costs", "/logs", "/security", "/settings", "/analytics", "/nope"]) {
+  for (const path of ["/accounts", "/a/gaming/overview", "/a/gaming/platforms", "/a/gaming/schedule", "/a/gaming/budget", "/a/gaming/settings", "/a/food/branding", "/queue", "/workers", "/connections", "/providers", "/costs", "/logs", "/security", "/settings", "/a/gaming/analytics", "/nope"]) {
     await page.goto(path);
     await expect(page.locator("h1").first()).toBeVisible();
   }

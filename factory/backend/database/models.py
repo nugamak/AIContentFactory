@@ -22,7 +22,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from factory.backend.config.enums import EntityStatus, OverrideScope
 from factory.backend.core.ids import new_ulid, utcnow
@@ -45,6 +45,13 @@ class Account(TimestampMixin, Base):
 
     categories: Mapped[list[Category]] = relationship(back_populates="account")
     campaigns: Mapped[list[Campaign]] = relationship(back_populates="account")
+
+    @validates("slug")
+    def _slug_is_immutable(self, _key: str, value: str) -> str:
+        """The slug is the account's URL key (spec §7), so it never changes; renaming changes ``name``."""
+        if self.slug is not None and self.slug != value:
+            raise ValueError(f"account slug is immutable: {self.slug!r} cannot become {value!r}; change name instead")
+        return value
 
 
 class Category(TimestampMixin, Base):

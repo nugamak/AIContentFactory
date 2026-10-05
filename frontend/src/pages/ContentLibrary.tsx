@@ -8,6 +8,7 @@ import { Badge, Button, Callout, Card, DemoBadge, PlatformMark, Segmented } from
 import { EmptyState, QueryView } from "../components/states";
 import { DEMO_CLIPS, type DemoClip } from "../demo/content";
 import { useI18n } from "../i18n";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { type Tone, useFmt } from "../lib/format";
 import { useDemoMode } from "../lib/useDemo";
 
@@ -30,11 +31,18 @@ export function useSourceLabel() {
   return (c: DemoClip) => f(t.inspector.sourceLabel, { type: t.enums.source[c.sourceType], duration: fmt.duration(c.sourceDurationS) });
 }
 
+/** A clip lives under the account it belongs to (spec §7). */
+function useClipPath() {
+  const { slug } = useCurrentAccount();
+  return (clip: DemoClip) => `${accountPath(slug ?? clip.accountSlug, "content")}/${clip.id}`;
+}
+
 function ClipCard({ clip }: { clip: DemoClip }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
+  const clipPath = useClipPath();
   return (
-    <Link to={`/content/${clip.id}`} className="card clip" aria-label={`${clip.title} (${t.common.demo})`}>
+    <Link to={clipPath(clip)} className="card clip" aria-label={`${clip.title} (${t.common.demo})`}>
       <div className="clip__preview">
         <ClipArt hue={clip.hue} label={t.inspector.previewFrame} />
         <div className="clip__badges">
@@ -71,6 +79,7 @@ function ClipTable({ clips }: { clips: DemoClip[] }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const sourceLabel = useSourceLabel();
+  const clipPath = useClipPath();
   const c = t.content.cols;
   return (
     <Card flush>
@@ -96,12 +105,12 @@ function ClipTable({ clips }: { clips: DemoClip[] }) {
             {clips.map((clip) => (
               <tr key={clip.id}>
                 <td>
-                  <Link to={`/content/${clip.id}`} aria-label={f(t.content.open, { title: clip.title })} style={{ display: "block", position: "relative", width: 32, height: 56, borderRadius: 4, overflow: "hidden" }}>
+                  <Link to={clipPath(clip)} aria-label={f(t.content.open, { title: clip.title })} style={{ display: "block", position: "relative", width: 32, height: 56, borderRadius: 4, overflow: "hidden" }}>
                     <ClipArt hue={clip.hue} label={t.inspector.previewFrame} />
                   </Link>
                 </td>
                 <td style={{ minWidth: 220 }}>
-                  <Link to={`/content/${clip.id}`} style={{ fontWeight: 500 }} lang="en">
+                  <Link to={clipPath(clip)} style={{ fontWeight: 500 }} lang="en">
                     {clip.title}
                   </Link>
                   <div style={{ marginTop: 4 }}>
@@ -143,24 +152,26 @@ function ClipTable({ clips }: { clips: DemoClip[] }) {
   );
 }
 
+/** The clips of one account: the account comes from the URL (spec §7). */
 export function ContentLibrary() {
-  const { t } = useI18n();
+  const { t, f } = useI18n();
   const x = t.content;
   const content = useContent();
+  const { account } = useCurrentAccount();
   const [demo, setDemo] = useDemoMode();
   const [view, setView] = useState<"grid" | "table">("grid");
-  const [account, setAccount] = useState("all");
-  const clips = useMemo(() => (account === "all" ? DEMO_CLIPS : DEMO_CLIPS.filter((c) => c.accountSlug === account)), [account]);
+  // DEMO clips of this account, and only while the viewer asked for them (DECISIONS P4-DATA).
+  const clips = useMemo(() => (demo ? DEMO_CLIPS.filter((c) => c.accountSlug === account?.slug) : []), [demo, account?.slug]);
 
   return (
     <>
       <PageHeader
+        eyebrow={account ? f(t.discovery.eyebrow, { name: account.name }) : undefined}
         title={x.title}
         description={x.description}
         actions={
           demo && (
             <>
-              <Segmented name="acct" label={t.discovery.account} value={account} onChange={setAccount} options={[{ value: "all", label: x.all }, { value: "gaming", label: "Gaming" }, { value: "food", label: "Food" }]} />
               <Segmented
                 name="view"
                 label={x.layout}
@@ -177,8 +188,8 @@ export function ContentLibrary() {
       />
       <QueryView query={content}>
         {(real) =>
-          real.items.length === 0 && !demo ? (
-            <EmptyState icon={<Library />} title={x.none} action={<Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
+          real.items.length === 0 && clips.length === 0 ? (
+            <EmptyState icon={<Library />} title={x.none} action={demo ? undefined : <Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
               {x.noneText}
             </EmptyState>
           ) : (

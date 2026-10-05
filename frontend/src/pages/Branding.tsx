@@ -1,13 +1,13 @@
 import { Image, Palette, Type } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
 import type { Account } from "../api/types";
 import { useBrandingProfile } from "../components/AccountCard";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, ButtonLink, Card, SkeletonRows } from "../components/primitives";
 import { ComingSoon } from "../components/states";
 import { useI18n } from "../i18n";
-import { useCurrentAccount } from "../layout/AccountContext";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+import { useShowUpcoming } from "../lib/useUpcoming";
 
 const POS: Record<string, CSSProperties> = {
   top_right: { top: "6%", right: "6%" },
@@ -93,18 +93,22 @@ function AccountBranding({ account }: { account: Account }) {
   );
 }
 
+/** One account's branding: the account comes from the URL, never from a page selector (spec §7). */
 export function Branding() {
   const { t, f } = useI18n();
   const x = t.branding;
-  const { accounts } = useCurrentAccount();
-  const [params] = useSearchParams();
-  const focus = params.get("account");
-  const ordered = focus ? [...accounts].sort((a) => (a.slug === focus ? -1 : 1)) : accounts;
+  const { account, slug } = useCurrentAccount();
+  const [upcoming] = useShowUpcoming();
   return (
     <>
-      <PageHeader title={x.title} description={x.description} actions={<ButtonLink to="/templates">{x.templates}</ButtonLink>} />
+      <PageHeader
+        eyebrow={account ? f(t.discovery.eyebrow, { name: account.name }) : undefined}
+        title={x.title}
+        description={x.description}
+        actions={upcoming && slug ? <ButtonLink to={accountPath(slug, "templates")}>{x.templates}</ButtonLink> : undefined}
+      />
       <div className="stack">
-        {accounts.length === 0 ? <Card><SkeletonRows rows={5} /></Card> : ordered.map((a) => <AccountBranding key={a.slug} account={a} />)}
+        {account ? <AccountBranding account={account} /> : <Card><SkeletonRows rows={5} /></Card>}
         <ComingSoon title={x.uploadTitle} phase={f(t.common.phase, { n: 11 })} compact>
           {x.uploadText}
         </ComingSoon>

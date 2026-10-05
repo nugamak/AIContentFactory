@@ -15,16 +15,16 @@ Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. B
 - [x] Cost summary groups by currency; API returns integers
 - [x] Migration and money tests (conversion, NULL vs 0, constraints, downgrade round trip)
 
-## D. Navigation and account scope (FA-NAV)
-- [ ] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`
-- [ ] One account selector ("All accounts" on whole-factory pages); switching keeps the sub-page
-- [ ] SOON sections hidden by default, one "show upcoming" setting
-- [ ] Sidebar: "This account" and "Whole factory"; neutral provider wording; Queue account chip; Branding account-scoped
-- [ ] e2e updated; no overflow at 1280 / 820 / 390 / 360 px
+## D. Navigation and account scope (FA-NAV, P42-NAV)
+- [x] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`; old links redirect
+- [x] One account selector ("All accounts" on whole-factory pages); switching keeps the sub-page
+- [x] SOON sections hidden by default, one "show upcoming" setting in Settings; routes kept
+- [x] Sidebar: "This account" and "Whole factory"; neutral provider wording; Queue account filter and chip; Branding account-scoped
+- [x] e2e updated; no overflow at 1280 / 820 / 390 / 360 px
 
 ## Verification
-- [ ] Python tests, migration upgrade + downgrade
-- [ ] Frontend typecheck, build, Playwright e2e
+- [x] Python tests, migration upgrade + downgrade
+- [x] Frontend typecheck, build, Playwright e2e
 - [ ] CI green (Windows, Ubuntu, web UI)
 - [ ] **Your review**
 

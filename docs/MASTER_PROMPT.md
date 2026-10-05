@@ -638,9 +638,9 @@ every configured Content Account.
 The list is rendered from the backend (config/database).
 Never hardcode account names or the account list in
 frontend source. The only exception is demo data labelled
-DEMO (DECISIONS P4-DATA). Known gap: the DEMO Content
-Library filter hardcodes two account names (DECISIONS
-PRE5-UI).
+DEMO (DECISIONS P4-DATA); since Phase 4.2 the Content
+Library takes its account from the URL, so no page names
+an account (closes the PRE5-UI gap).
 
 Each account exposes sections such as:
 
@@ -660,9 +660,7 @@ the account's URL (below).
 
 SCOPE RULES
 
-STATUS: PLANNED (Phase 4.2). Known gap: today only Discovery
-and Account detail follow the selector, and the selected
-account lives in browser storage, not the URL.
+STATUS: CURRENT (Phase 4.2, DECISIONS P42-NAV).
 
 - Every page has one scope: THIS ACCOUNT or WHOLE FACTORY.
   The sidebar shows the two groups visibly separated
@@ -703,7 +701,7 @@ account lives in browser storage, not the URL.
 
 UNFINISHED SECTIONS
 
-STATUS: PLANNED (Phase 4.2).
+STATUS: CURRENT (Phase 4.2, DECISIONS P42-NAV).
 
 - A section or account tab whose phase has not landed is
   HIDDEN from navigation by default.

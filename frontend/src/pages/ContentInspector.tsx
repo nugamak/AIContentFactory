@@ -7,6 +7,7 @@ import { Badge, Button, ButtonLink, Callout, Card, DemoBadge, PlatformMark, Segm
 import { EmptyState } from "../components/states";
 import { type DemoClip, findDemoClip } from "../demo/content";
 import { useI18n } from "../i18n";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { CLIP_TONE, useSourceLabel } from "./ContentLibrary";
 
 type Zone = "off" | "youtube" | "tiktok" | "instagram";
@@ -178,12 +179,14 @@ export function ContentInspector() {
   const x = t.inspector;
   const { id = "" } = useParams();
   const clip = findDemoClip(id);
+  const { slug, target } = useCurrentAccount();
+  const library = accountPath(slug ?? target ?? clip?.accountSlug ?? "", "content");
   const [zone, setZone] = useState<Zone>("off");
   const [panel, setPanel] = useState<Panel>("clip");
 
   if (!clip) {
     return (
-      <EmptyState title={x.notFound} action={<ButtonLink to="/content" icon={<ArrowLeft />}>{x.backToLibrary}</ButtonLink>}>
+      <EmptyState title={x.notFound} action={<ButtonLink to={library} icon={<ArrowLeft />}>{x.backToLibrary}</ButtonLink>}>
         {x.notFoundText}
       </EmptyState>
     );
@@ -196,7 +199,7 @@ export function ContentInspector() {
       <PageHeader
         eyebrow={
           <span className="row">
-            <ButtonLink to="/content" size="sm" variant="ghost" icon={<ArrowLeft />}>
+            <ButtonLink to={library} size="sm" variant="ghost" icon={<ArrowLeft />}>
               {x.library}
             </ButtonLink>
             <DemoBadge />

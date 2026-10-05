@@ -1,5 +1,6 @@
 import { Activity, Bell, Cpu, Gauge, HardDrive, Menu, MemoryStick, MonitorCog, OctagonX, Play } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useKillSwitch, useSystemStatus, useTelemetry } from "../api/hooks";
 import type { Notice, SystemStatus, Telemetry } from "../api/types";
@@ -9,7 +10,7 @@ import { loadTone } from "../components/ResourceGauge";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { mbToGb, pct, type Tone, useFmt } from "../lib/format";
-import { useCurrentAccount } from "./AccountContext";
+import { accountPath, useCurrentAccount } from "./AccountContext";
 
 const OVERALL_TONE: Record<SystemStatus["overall"], Tone> = { RUNNING: "ok", IDLE: "neutral", STOPPED: "danger", DEGRADED: "warn" };
 
@@ -167,6 +168,39 @@ function StopControl({ status }: { status: SystemStatus | undefined }) {
   );
 }
 
+/**
+ * The only account selector in the application (spec §7). It shows "All
+ * accounts" on a whole-factory page; switching keeps the sub-page you are on.
+ */
+function AccountSelect() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { accounts, slug, section } = useCurrentAccount();
+  const current = accounts.find((a) => a.slug === slug);
+
+  return (
+    <label className="acct-select">
+      <span className="visually-hidden">{t.topbar.currentAccount}</span>
+      <span className="acct-select__avatar" aria-hidden>
+        {current?.name.slice(0, 1) ?? "·"}
+      </span>
+      <select
+        className="acct-select__control"
+        value={slug ?? ""}
+        onChange={(e) => navigate(e.target.value ? accountPath(e.target.value, section) : "/")}
+        disabled={!accounts.length}
+      >
+        {accounts.length ? <option value="">{t.topbar.allAccounts}</option> : <option value="">{t.topbar.noAccounts}</option>}
+        {accounts.map((a) => (
+          <option key={a.slug} value={a.slug}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function useNoticeText() {
   const { t, f } = useI18n();
   return (n: Notice) => {
@@ -181,7 +215,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   const noticeText = useNoticeText();
   const status = useSystemStatus();
   const telemetry = useTelemetry();
-  const { accounts, slug, setSlug } = useCurrentAccount();
   const s = status.data;
   const overall = status.isError
     ? { tone: "danger" as Tone, label: t.enums.overall.OFFLINE }
@@ -196,20 +229,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
         {t.nav.open}
       </Button>
 
-      <label className="acct-select">
-        <span className="visually-hidden">{t.topbar.currentAccount}</span>
-        <span className="acct-select__avatar" aria-hidden>
-          {accounts.find((a) => a.slug === slug)?.name.slice(0, 1) ?? "·"}
-        </span>
-        <select className="acct-select__control" value={slug ?? ""} onChange={(e) => setSlug(e.target.value)} disabled={!accounts.length}>
-          {!accounts.length && <option value="">{t.topbar.noAccounts}</option>}
-          {accounts.map((a) => (
-            <option key={a.slug} value={a.slug}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <AccountSelect />
 
       <div className="topbar__status">
         {overall ? (

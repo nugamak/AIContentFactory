@@ -4,6 +4,7 @@ import { errorMessage } from "../api/client";
 import { useSetAccountStatus } from "../api/hooks";
 import type { Account } from "../api/types";
 import { useI18n } from "../i18n";
+import { accountPath } from "../layout/AccountContext";
 import { Badge, Button, ButtonLink, PlatformMark } from "./primitives";
 import { useToast } from "./Toast";
 
@@ -38,7 +39,7 @@ export function AccountCard({ account }: { account: Account }) {
           {account.name.slice(0, 1)}
         </div>
         <div className="grow">
-          <Link to={`/accounts/${account.slug}`} className="acct__name">
+          <Link to={accountPath(account.slug)} className="acct__name">
             {account.name}
           </Link>
           <div className="faint acct__niche truncate">{account.niche}</div>
@@ -94,13 +95,13 @@ export function AccountCard({ account }: { account: Account }) {
       </dl>
 
       <footer className="acct__actions">
-        <ButtonLink to={`/accounts/${account.slug}`} size="sm">
+        <ButtonLink to={accountPath(account.slug)} size="sm">
           {t.common.open}
         </ButtonLink>
-        <ButtonLink to={`/discovery?account=${account.slug}`} size="sm" icon={<Compass />}>
+        <ButtonLink to={accountPath(account.slug, "discovery")} size="sm" icon={<Compass />}>
           {t.accounts.discovery}
         </ButtonLink>
-        <ButtonLink to={`/branding?account=${account.slug}`} size="sm" variant="ghost" icon={<Palette />}>
+        <ButtonLink to={accountPath(account.slug, "branding")} size="sm" variant="ghost" icon={<Palette />}>
           {t.accounts.branding}
         </ButtonLink>
         <span className="grow" />

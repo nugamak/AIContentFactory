@@ -9,6 +9,7 @@ import { ResourceGauge } from "../components/ResourceGauge";
 import { ComingSoon, EmptyState, ErrorState, QueryView } from "../components/states";
 import { SLOT_TONE, slotState } from "../components/WorkerCard";
 import { useI18n } from "../i18n";
+import { accountPath } from "../layout/AccountContext";
 import { mbToGb, money, pct, shortId, type Tone, useFmt } from "../lib/format";
 
 const SIGNAL: Record<SystemStatus["overall"], string> = {
@@ -225,7 +226,7 @@ function AccountsSummary() {
         {(list) => (
           <div>
             {list.map((a) => (
-              <Link key={a.slug} to={`/accounts/${a.slug}`} className="list-row" style={{ display: "flex" }}>
+              <Link key={a.slug} to={accountPath(a.slug)} className="list-row" style={{ display: "flex" }}>
                 <span className="acct__avatar" style={{ width: 28, height: 28, fontSize: 13 }} aria-hidden>
                   {a.name.slice(0, 1)}
                 </span>

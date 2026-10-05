@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FlaskConical, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
@@ -12,6 +12,7 @@ import { Button, Card, Chip, DemoBadge, Field, JobStateBadge, Segmented, Skeleto
 import { EmptyState, QueryView } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
+import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
@@ -154,7 +155,8 @@ function JobDetails({ job }: { job: Job }) {
   );
 }
 
-function JobRow({ job, pipeline, expanded, onToggle }: { job: Job; pipeline: string[]; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, pipeline, accountName, expanded, onToggle }:
+  { job: Job; pipeline: string[]; accountName: string; expanded: boolean; onToggle: () => void }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
@@ -179,8 +181,11 @@ function JobRow({ job, pipeline, expanded, onToggle }: { job: Job; pipeline: str
         </td>
         <td>
           <div className="mono" style={{ fontSize: "var(--fs-sm)" }} translate="no">{job.stage}</div>
-          <div className="faint mono" style={{ fontSize: "var(--fs-2xs)" }} translate="no">
-            {shortId(job.id)} · {job.resource_class}
+          <div className="row" style={{ gap: 6 }}>
+            <span className="faint mono" style={{ fontSize: "var(--fs-2xs)" }} translate="no">
+              {shortId(job.id)} · {job.resource_class}
+            </span>
+            <Chip>{accountName}</Chip>
           </div>
         </td>
         <td>
@@ -232,11 +237,22 @@ export function Queue() {
   const { t, f } = useI18n();
   const x = t.queue;
   const stageLabel = useStageLabel();
-  const jobs = useJobs(200);
+  const { accounts } = useCurrentAccount();
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter") as FilterKey | null;
   const filter: FilterKey = requested && requested in FILTERS ? requested : "all";
-  const setFilter = (key: FilterKey) => setParams(key === "all" ? {} : { filter: key }, { replace: true });
+  // The Queue covers the whole factory and filters inside the page (spec §7).
+  const wanted = params.get("account");
+  const accountFilter = accounts.some((a) => a.slug === wanted) ? wanted : null;
+  const jobs = useJobs(200, accountFilter);
+  const setParam = (key: "filter" | "account", value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const setFilter = (key: FilterKey) => setParam("filter", key === "all" ? "" : key);
+  const accountName = (job: Job) => accounts.find((a) => a.id === job.account_id)?.name ?? x.factoryJob;
   const [open, setOpen] = useState<string | null>(null);
   const all = useMemo(() => jobs.data?.jobs ?? [], [jobs.data]);
   const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
@@ -248,7 +264,29 @@ export function Queue() {
 
   return (
     <>
-      <PageHeader title={x.title} description={x.description} actions={<SelfTest />} />
+      <PageHeader
+        title={x.title}
+        description={x.description}
+        actions={
+          <>
+            <label className="acct-select">
+              <span className="visually-hidden">{x.accountFilter}</span>
+              <span className="acct-select__avatar" aria-hidden>
+                <ListFilter size={12} />
+              </span>
+              <select className="acct-select__control" value={accountFilter ?? ""} onChange={(e) => setParam("account", e.target.value)}>
+                <option value="">{x.allAccounts}</option>
+                {accounts.map((a) => (
+                  <option key={a.slug} value={a.slug}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <SelfTest />
+          </>
+        }
+      />
       <div className="stack">
         <Card title={x.pipeline} icon={<ListOrdered />} meta={x.openPerStage}>
           <div className="stack">
@@ -275,8 +313,8 @@ export function Queue() {
             isEmpty={() => visible.length === 0}
             empty={
               <div style={{ padding: 16 }}>
-                <EmptyState icon={<ListOrdered />} title={filter === "all" ? x.empty : x.emptyFilter} compact>
-                  {filter === "all" ? x.emptyText : x.emptyFilterText}
+                <EmptyState icon={<ListOrdered />} title={filter === "all" && !accountFilter ? x.empty : x.emptyFilter} compact>
+                  {filter === "all" && !accountFilter ? x.emptyText : x.emptyFilterText}
                 </EmptyState>
               </div>
             }
@@ -297,7 +335,14 @@ export function Queue() {
                   </thead>
                   <tbody>
                     {visible.map((job) => (
-                      <JobRow key={job.id} job={job} pipeline={pipeline} expanded={open === job.id} onToggle={() => setOpen(open === job.id ? null : job.id)} />
+                      <JobRow
+                        key={job.id}
+                        job={job}
+                        pipeline={pipeline}
+                        accountName={accountName(job)}
+                        expanded={open === job.id}
+                        onToggle={() => setOpen(open === job.id ? null : job.id)}
+                      />
                     ))}
                   </tbody>
                 </table>

@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarDays, Compass, Pause, Play, ShieldCheck, Wallet } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useAccount, useConnections, useSetAccountStatus } from "../api/hooks";
@@ -7,14 +7,14 @@ import type { Account } from "../api/types";
 import { useBrandingProfile } from "../components/AccountCard";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, ButtonLink, Callout, Card, PlatformMark, SkeletonRows } from "../components/primitives";
-import { ComingSoon, EmptyState, ErrorState } from "../components/states";
+import { ErrorState } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
-import { useCurrentAccount } from "../layout/AccountContext";
+import { accountPath } from "../layout/AccountContext";
 import { CONTENT_LANGUAGE, usd } from "../lib/format";
-import { BrandPreview } from "./Branding";
 
-const TABS = ["overview", "discovery", "platforms", "branding", "templates", "schedule", "budget", "content", "analytics", "settings"] as const;
+/** The sections this page renders itself; Discovery, Content and Branding are pages of their own. */
+const TABS = ["overview", "platforms", "schedule", "budget", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 function Kv({ rows }: { rows: [string, ReactNode][] }) {
@@ -47,7 +47,7 @@ function Overview({ a }: { a: Account }) {
           ]}
         />
       </Card>
-      <Card title={t.accounts.discovery} actions={<ButtonLink to={`/discovery?account=${a.slug}`} size="sm" variant="ghost" icon={<ArrowRight />}>{x.edit}</ButtonLink>}>
+      <Card title={t.accounts.discovery} actions={<ButtonLink to={accountPath(a.slug, "discovery")} size="sm" variant="ghost" icon={<ArrowRight />}>{x.edit}</ButtonLink>}>
         <Kv
           rows={[
             [x.mode, <span className="row wrap">{t.enums.mode[a.discovery.mode]}{a.discovery.mode === "AUTO_DISCOVERY" && <Badge tone="accent">{t.common.on}</Badge>}</span>],
@@ -66,7 +66,7 @@ function Overview({ a }: { a: Account }) {
           ]}
         />
       </Card>
-      <Card title={t.accounts.branding} actions={<ButtonLink to={`/branding?account=${a.slug}`} size="sm" variant="ghost" icon={<ArrowRight />}>{t.common.open}</ButtonLink>}>
+      <Card title={t.accounts.branding} actions={<ButtonLink to={accountPath(a.slug, "branding")} size="sm" variant="ghost" icon={<ArrowRight />}>{t.common.open}</ButtonLink>}>
         <Kv
           rows={[
             [x.profile, brandingProfile(a)],
@@ -162,17 +162,10 @@ function SettingsTab({ a }: { a: Account }) {
 
 export function AccountDetail() {
   const { t, f } = useI18n();
-  const brandingProfile = useBrandingProfile();
   const { slug = "", tab = "overview" } = useParams();
   const query = useAccount(slug);
   const setStatus = useSetAccountStatus();
   const toast = useToast();
-  const { setSlug } = useCurrentAccount();
-  const found = query.isSuccess;
-
-  useEffect(() => {
-    if (found) setSlug(slug); // the page you are on is the account you work in
-  }, [found, slug, setSlug]);
 
   if (query.isPending) return <Card><SkeletonRows rows={8} /></Card>;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -195,7 +188,7 @@ export function AccountDetail() {
         description={`${a.niche} · ${t.enums.mode[a.discovery.mode]}${override ? ` · ${override.topic ?? t.accounts.oneTimeRequest} (${t.enums.scope[override.scope]})` : ""}`}
         actions={
           <>
-            <ButtonLink to={`/discovery?account=${a.slug}`} icon={<Compass />}>
+            <ButtonLink to={accountPath(a.slug, "discovery")} icon={<Compass />}>
               {t.accounts.discovery}
             </ButtonLink>
             <Button
@@ -213,45 +206,15 @@ export function AccountDetail() {
       />
       <nav className="tabs" aria-label={f(x.sections, { name: a.name })}>
         {TABS.map((key) => (
-          <NavLink key={key} to={`/accounts/${a.slug}/${key}`} className={() => `tab${current === key ? " active" : ""}`} aria-current={current === key ? "page" : undefined}>
+          <NavLink key={key} to={accountPath(a.slug, key)} className={() => `tab${current === key ? " active" : ""}`} aria-current={current === key ? "page" : undefined}>
             {x.tabs[key]}
           </NavLink>
         ))}
       </nav>
       {current === "overview" && <Overview a={a} />}
-      {current === "discovery" && (
-        <Card title={t.accounts.discovery}>
-          <div className="stack">
-            <p className="muted">{f(x.discoveryText, { name: a.name, mode: t.enums.mode[a.discovery.mode] })}</p>
-            <div>
-              <ButtonLink to={`/discovery?account=${a.slug}`} variant="primary" icon={<Compass />}>
-                {x.openDiscovery}
-              </ButtonLink>
-            </div>
-          </div>
-        </Card>
-      )}
       {current === "platforms" && <Platforms a={a} />}
-      {current === "branding" && (
-        <Card title={t.accounts.branding}>
-          <div className="row wrap" style={{ gap: 24, alignItems: "flex-start" }}>
-            <BrandPreview account={a} />
-            <Kv
-              rows={[
-                [x.profile, brandingProfile(a)],
-                [x.watermark, a.branding.watermark_asset ?? x.notUploaded],
-                [x.position, <span className="mono">{a.branding.watermark_position}</span>],
-                [x.font, a.branding.font],
-              ]}
-            />
-          </div>
-        </Card>
-      )}
-      {current === "templates" && <ComingSoon title={x.templatesTitle} phase={f(t.common.phase, { n: 11 })} />}
       {current === "schedule" && <Schedule a={a} />}
       {current === "budget" && <Budget a={a} />}
-      {current === "content" && <EmptyState title={f(x.noContent, { name: a.name })}>{x.noContentText}</EmptyState>}
-      {current === "analytics" && <ComingSoon title={x.analyticsTitle} phase={f(t.common.phase, { n: 13 })} />}
       {current === "settings" && <SettingsTab a={a} />}
     </>
   );

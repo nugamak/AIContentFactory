@@ -1,6 +1,5 @@
 import { CircleStop, Clock, Compass, FlaskConical, Info, Rocket, Save, Search, Sparkles, Wand2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { type DiscoveryChanges, useDisableOverride, useManualSearch, useSetTopic, useUpdateDiscovery } from "../api/hooks";
 import type { Account, DiscoveryMode, OverrideScope, SourceType } from "../api/types";
@@ -393,14 +392,7 @@ function ActivePanel({ account }: { account: Account }) {
 export function Discovery() {
   const { t, f } = useI18n();
   const x = t.discovery;
-  const [params, setParams] = useSearchParams();
-  const { accounts, account, setSlug } = useCurrentAccount();
-  const requested = params.get("account");
-
-  useEffect(() => {
-    if (requested && accounts.some((a) => a.slug === requested)) setSlug(requested);
-  }, [requested, accounts, setSlug]);
-
+  const { accounts, account } = useCurrentAccount();      // the URL names the account (spec §7)
   const [mode, setMode] = useState<DiscoveryMode | null>(null);
 
   useEffect(() => {
@@ -426,18 +418,6 @@ export function Discovery() {
         eyebrow={f(x.eyebrow, { name: account.name })}
         title={x.title}
         description={x.description}
-        actions={
-          <Segmented
-            name="acct"
-            label={x.account}
-            value={account.slug}
-            options={accounts.map((a) => ({ value: a.slug, label: a.name }))}
-            onChange={(slug) => {
-              setSlug(slug);
-              setParams({ account: slug }, { replace: true });
-            }}
-          />
-        }
       />
       <div className="discovery-layout">
         <Card flush>

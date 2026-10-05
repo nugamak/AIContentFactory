@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_engine, make_session_factory
+from factory.backend.jobs.queue import JobQueue, JobSpec
+from factory.backend.jobs.states import ResourceClass
 from factory.backend.services.config_service import seed_from_files
 
 UI = {"X-Factory-Request": "1"}
@@ -186,6 +188,24 @@ def test_queue_reflects_backend_state_and_actions(client):
     assert client.post(f"/api/queue/jobs/{job_id}/retry", headers=UI).status_code == 409   # CANCELLED is final
     assert client.post("/api/queue/jobs/nope/cancel", headers=UI).status_code == 404
     assert client.get("/api/system/status").json()["jobs"]["by_state"] == {"CANCELLED": 1}
+
+
+def test_queue_jobs_are_filtered_by_the_account_the_caller_names(client, migrated):
+    """Spec §7: the Queue has an account filter, and §9A: the account is never implied."""
+    factory_job = client.post("/api/queue/diagnostics", headers=UI, json={"stage": "noop"}).json()["job_id"]
+    engine = make_engine(migrated.db_url)
+    try:
+        queue = JobQueue(engine)
+        gaming = queue.enqueue(JobSpec(stage="diag.noop", resource_class=ResourceClass.CPU,
+                                      payload={}, account_id=account(client)["id"])).job_id
+    finally:
+        engine.dispose()
+
+    ids = lambda params: [j["id"] for j in client.get("/api/queue/jobs", params=params).json()["jobs"]]
+    assert set(ids({})) == {factory_job, gaming}
+    assert ids({"account": "gaming"}) == [gaming]
+    assert ids({"account": "food"}) == []
+    assert client.get("/api/queue/jobs", params={"account": "nope"}).status_code == 404
 
 
 def test_workers_endpoint_lists_slots_and_gpu(client):
