@@ -10,7 +10,7 @@ from factory.backend.core.ids import utcnow
 from factory.backend.core.process import current_identity
 from factory.backend.workers.gpu_lock import GpuLock, GpuOwner, gpu_lock_status, sweep_gpu_locks
 from factory.backend.workers.supervisor import worker_env, worker_python
-from tests.helpers import hard_kill, wait_for
+from tests.helpers import hard_kill, wait_for, wait_until_dead
 
 HOLDER = """
 import sys, time
@@ -97,6 +97,8 @@ def test_sweep_marks_dead_owner_recovering_and_reports_hung_owner(fast, fast_eng
     assert row(fast_engine, fast.gpu_lock_name)["state"] == "STALE"
     hard_kill(holder.pid)
     holder.wait()
+    wait_until_dead(holder.pid, row(fast_engine, fast.gpu_lock_name)["process_create_time"],
+                    what="killed GPU lock owner seen as dead")
     assert sweep_gpu_locks(fast, fast_engine) == []
     assert row(fast_engine, fast.gpu_lock_name)["state"] == "RECOVERING"
     wait_for(lambda: not sweep_gpu_locks(fast, fast_engine) and
