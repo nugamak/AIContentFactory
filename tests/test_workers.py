@@ -24,6 +24,7 @@ from factory.backend.workers.gpu_lock import gpu_lock_status
 from factory.backend.workers.recovery import recover
 from factory.backend.workers.registry import live_workers
 from factory.backend.workers.runner import Worker
+from factory.backend.workers import supervisor as supervisor_module
 from factory.backend.workers.supervisor import Supervisor, worker_env, worker_python
 from tests.helpers import hard_kill, pid_gone, read_marker, wait_for, wait_until_dead
 
@@ -171,8 +172,6 @@ def test_stopped_worker_that_still_looks_alive_keeps_its_attempt(fast, fast_engi
     The supervisor saw the exit itself, so the job must still come back
     without losing an attempt and without a crash backoff.
     """
-    from factory.backend.workers import supervisor as supervisor_module
-
     monkeypatch.setattr(supervisor_module, "is_alive", lambda *args, **kwargs: True)
     fast.shutdown_grace_s = 0.5
     job = enqueue(queue, "diag.sleep", seconds=600)
@@ -187,6 +186,9 @@ def test_stopped_worker_that_still_looks_alive_keeps_its_attempt(fast, fast_engi
     assert row["next_attempt_at"] <= row["updated_at"]               # no crash backoff
     assert "stopped by the factory" in row["last_error"]
     assert live_workers(fast_engine) == []
+    with fast_engine.connect() as conn:
+        worker_state = conn.execute(text("SELECT state FROM workers WHERE pid = :pid"), {"pid": marker["pid"]}).scalar()
+    assert worker_state == "STOPPED"                                # not DEAD: the factory stopped it
 
 
 def test_safe_shutdown_terminates_workers_and_reclaims_leases(fast, fast_engine, queue):

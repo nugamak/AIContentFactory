@@ -138,7 +138,7 @@ class Supervisor:
         ours = registry.live_workers(self.engine)
         # Identify our worker processes while they still run, so that the exits
         # seen below can be matched to their registry rows (PID + create time).
-        started = {(s.kind, s.index): identify(s.proc.pid) for s in self._all_slots() if s.running and s.proc}
+        identities = {(s.kind, s.index): identify(s.proc.pid) for s in self._all_slots() if s.running and s.proc}
         for slot in self._all_slots():
             if slot.container is not None:
                 slot.container.terminate_all()
@@ -149,7 +149,12 @@ class Supervisor:
                     slot.proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     slot.proc.kill()
-                identity = started.get((slot.kind, slot.index))
+                    try:
+                        slot.proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        log.error("supervisor.worker_did_not_exit", kind=slot.kind.value, slot=slot.index,
+                                  pid=slot.proc.pid)
+                identity = identities.get((slot.kind, slot.index))
                 if identity is not None and slot.proc.returncode is not None:
                     exited.append(identity)
                 self._reap(slot)
