@@ -27,6 +27,7 @@ from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.database.models import AICall, AuditLog, SystemState
 from factory.backend.services import audit
 from factory.backend.services.costs_service import costs_today
+from factory.backend.services.integrations_service import get_routing_mode, set_routing_mode
 
 
 @pytest.fixture
@@ -108,12 +109,12 @@ def test_role_model_change_that_changes_nothing_writes_no_audit_row(migrated, en
     ("NOPE", "a/b", "cli", RoutingError),                                 # unknown role
     ("BULK_FILTER", "rm -rf /", "cli", RoutingError),                     # malformed model ID
     ("VISION_ANALYSIS", "ds/deepseek-v4-flash", "cli", RoutingError),     # text-only model for vision
-    ("BULK_FILTER", "qwen/qwen3.8-max", "somebody", ValueError),          # not a typed actor
+    ("BULK_FILTER", "qwen/qwen3.8-max", "somebody", "not a typed actor"),
 ])
 def test_rejected_role_model_change_writes_no_state_and_no_audit_row(migrated, engine, role, model, actor, error):
     set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
     before_rows, before_routing = audit_rows(engine), resolve_routing(engine, migrated.configs_dir)
-    with pytest.raises(error):
+    with pytest.raises(ValueError, match=error) if isinstance(error, str) else pytest.raises(error):
         set_role_model(engine, migrated.configs_dir, role, model, actor=actor)
     assert audit_rows(engine) == before_rows
     assert resolve_routing(engine, migrated.configs_dir) == before_routing
@@ -128,12 +129,29 @@ def test_failed_audit_write_rolls_the_routing_change_back(migrated, engine, monk
         set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
     assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW)[1] == "cx/gpt-6-luna"
     assert saved_routing(engine) is None and audit_rows(engine) == []
+    with pytest.raises(RuntimeError):
+        set_routing_mode(engine, "HYBRID", actor="cli")
+    assert get_routing_mode(engine)["is_default"] is True and audit_rows(engine) == []
+
+
+def test_routing_mode_change_is_audited_and_a_rejected_one_writes_nothing(engine):
+    set_routing_mode(engine, "HYBRID", actor="cli")
+    set_routing_mode(engine, "HYBRID", actor="cli")                     # no change: no row
+    with pytest.raises(ValueError, match="unknown routing mode"):
+        set_routing_mode(engine, "YOLO", actor="cli")
+    with pytest.raises(ValueError, match="not a typed actor"):
+        set_routing_mode(engine, "LOCAL_ONLY", actor="somebody")
+    assert get_routing_mode(engine)["mode"] == "HYBRID"
+    assert [(r["actor"], r["action"], r["entity_id"], r["detail"]) for r in audit_rows(engine)] == [
+        ("cli", "ai.routing_mode.set", "mode", {"from": None, "to": "HYBRID"}),
+    ]
 
 
 @pytest.mark.parametrize("actor, ok", [
     ("ui", True), ("cli", True), ("seed", True), ("user:allayar", True), ("worker:CPU", True),
     ("policy:budget-cap", True), ("copilot:01JABC", True), ("mcp-client:claude-desktop", True),
     ("", False), ("UI", False), ("user:", False), ("someone", False), ("policy: x", False), ("user:" + "x" * 40, False),
+    ("ui\n", False), ("user:bob\n", False),
 ])
 def test_audit_actor_must_be_typed(actor, ok):
     if ok:

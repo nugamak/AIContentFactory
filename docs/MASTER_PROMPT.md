@@ -2007,10 +2007,9 @@ fallbacks.
 Dynamic cheapest/fastest routing waits for benchmark
 evidence (above).
 
-Routing changes are audited mutations (§123A). Known gap:
-AI routing writes system_state with an actor but no audit
-row and no version (factory/backend/ai/roles.py,
-set_role_model); fixed in Phase 4.2.
+Routing changes are audited mutations (§123A), since Phase
+4.2 (DECISIONS P42-AUDIT). Known gap: the routing state has
+no version yet.
 
 
 # =====================================================================

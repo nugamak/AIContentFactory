@@ -25,7 +25,7 @@ MAX_ACTOR_LENGTH = 40
 
 
 def check_actor(actor: str) -> str:
-    if len(actor) > MAX_ACTOR_LENGTH or not ACTOR_RE.match(actor):
+    if len(actor) > MAX_ACTOR_LENGTH or not ACTOR_RE.fullmatch(actor):
         raise ValueError(f"not a typed actor: {actor!r}")
     return actor
 
