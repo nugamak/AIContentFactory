@@ -186,7 +186,7 @@ function AccountSelect() {
       </span>
       <select
         className="acct-select__control"
-        value={slug ?? ""}
+        value={current ? current.slug : ""}
         onChange={(e) => navigate(e.target.value ? accountPath(e.target.value, section) : "/")}
         disabled={!accounts.length}
       >

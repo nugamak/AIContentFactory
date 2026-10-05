@@ -12,6 +12,7 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 import { CONTENT_LANGUAGE, usd } from "../lib/format";
+import { NotFound } from "./NotFound";
 
 /** The sections this page renders itself; Discovery, Content and Branding are pages of their own. */
 const TABS = ["overview", "platforms", "schedule", "budget", "settings"] as const;
@@ -167,12 +168,13 @@ export function AccountDetail() {
   const setStatus = useSetAccountStatus();
   const toast = useToast();
 
+  if (!(TABS as readonly string[]).includes(tab)) return <NotFound />;   // a mistyped section is not the overview
   if (query.isPending) return <Card><SkeletonRows rows={8} /></Card>;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const a = query.data;
   const x = t.account;
   const paused = a.status === "PAUSED";
-  const current: Tab = (TABS as readonly string[]).includes(tab) ? (tab as Tab) : "overview";
+  const current = tab as Tab;
   const override = a.overrides[0];
 
   return (

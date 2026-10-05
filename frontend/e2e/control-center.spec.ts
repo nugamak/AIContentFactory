@@ -83,6 +83,32 @@ test("unfinished sections are hidden until the owner asks for them", async ({ pa
   await expect(page.getByRole("heading", { name: "Content Planner", level: 1 })).toBeVisible();
 });
 
+test("an unknown account or section gets a clear answer, not a guess", async ({ page }) => {
+  await page.goto("/a/gaming/overview");
+  await expect(page.getByLabel("Current account")).toHaveValue("gaming");   // now the remembered account
+  for (const path of ["/a/nope/overview", "/a/nope/branding", "/a/nope/discovery"]) {
+    await page.goto(path);
+    await expect(page.getByText('No account called "nope"')).toBeVisible();
+    await expect(page.getByLabel("Current account")).toHaveValue("");
+  }
+  const nav = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(nav.getByText("Gaming", { exact: true })).toBeVisible();   // a bad link does not replace it
+  await page.goto("/a/gaming/analitycs");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.goto("/a/food/content/demo-1");                                // a Gaming clip under Food
+  await expect(page.getByText("Clip not found")).toBeVisible();
+});
+
+test("a Queue link with an account only ever asks for that account", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/queue/jobs") && asked.push(r.url()));
+  await page.goto("/queue?account=gaming");
+  await expect(page.getByLabel("Filter by account")).toHaveValue("gaming");
+  await expect(page.getByText("No jobs here")).toBeVisible();
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((u) => new URL(u).searchParams.get("account") === "gaming")).toBe(true);
+});
+
 test("branding shows the account in the URL only", async ({ page }) => {
   await page.goto("/a/food/branding");
   await expect(page.getByText("Account · Food")).toBeVisible();

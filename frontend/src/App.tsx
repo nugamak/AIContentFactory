@@ -1,5 +1,10 @@
-import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Users } from "lucide-react";
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
 import { useAccounts } from "./api/hooks";
+import { PageHeader } from "./components/PageHeader";
+import { ButtonLink, Card, SkeletonRows } from "./components/primitives";
+import { EmptyState, ErrorState } from "./components/states";
+import { useI18n } from "./i18n";
 import { AppShell } from "./layout/AppShell";
 import { accountPath, useCurrentAccount } from "./layout/AccountContext";
 import { UPCOMING } from "./layout/nav";
@@ -21,6 +26,29 @@ import { Security } from "./pages/Security";
 import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
 
+/**
+ * Every /a/<slug>/ page: the account must be one the factory lists, so an
+ * unknown slug gets one clear answer instead of each page guessing.
+ */
+function AccountScope() {
+  const { t, f } = useI18n();
+  const { slug, account } = useCurrentAccount();
+  const accounts = useAccounts();
+  if (accounts.isPending) return <Card><SkeletonRows rows={6} /></Card>;
+  if (accounts.isError) return <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />;
+  if (!account) {
+    return (
+      <>
+        <PageHeader title={t.notFound.title} />
+        <EmptyState icon={<Users />} title={f(t.account.unknown, { slug: slug ?? "" })} action={<ButtonLink to="/accounts" icon={<ArrowLeft />}>{t.nav.items.accounts}</ButtonLink>}>
+          {t.account.unknownText}
+        </EmptyState>
+      </>
+    );
+  }
+  return <Outlet />;
+}
+
 /** An old link to an account section: send it to the same section under /a/<slug>/. */
 function OldAccountLink({ section }: { section?: string }) {
   const { slug = "", tab, id } = useParams();
@@ -28,7 +56,7 @@ function OldAccountLink({ section }: { section?: string }) {
   const { target } = useCurrentAccount();
   const accounts = useAccounts();
   const account = slug || params.get("account") || target;
-  if (!account) return accounts.isPending ? null : <Navigate to="/accounts" replace />;
+  if (!account) return accounts.isPending ? <Card><SkeletonRows rows={6} /></Card> : <Navigate to="/accounts" replace />;
   const sub = section ?? tab ?? "overview";
   return <Navigate to={`${accountPath(account, sub)}${id ? `/${id}` : ""}`} replace />;
 }
@@ -50,15 +78,17 @@ export function App() {
         <Route path="settings" element={<SettingsPage />} />
 
         {/* one account */}
-        <Route path="a/:slug" element={<Navigate to="overview" replace />} />
-        <Route path="a/:slug/discovery" element={<Discovery />} />
-        <Route path="a/:slug/content" element={<ContentLibrary />} />
-        <Route path="a/:slug/content/:id" element={<ContentInspector />} />
-        <Route path="a/:slug/branding" element={<Branding />} />
-        {UPCOMING.map(({ to, key }) => (
-          <Route key={to} path={`a/:slug/${to}`} element={<ComingSoonPage section={key} />} />
-        ))}
-        <Route path="a/:slug/:tab" element={<AccountDetail />} />
+        <Route path="a/:slug" element={<AccountScope />}>
+          <Route index element={<Navigate to="overview" replace />} />
+          <Route path="discovery" element={<Discovery />} />
+          <Route path="content" element={<ContentLibrary />} />
+          <Route path="content/:id" element={<ContentInspector />} />
+          <Route path="branding" element={<Branding />} />
+          {UPCOMING.map(({ to, key }) => (
+            <Route key={to} path={to} element={<ComingSoonPage section={key} />} />
+          ))}
+          <Route path=":tab" element={<AccountDetail />} />
+        </Route>
 
         {/* links from before the account URLs (Phase 4.2) */}
         <Route path="accounts/:slug" element={<OldAccountLink />} />

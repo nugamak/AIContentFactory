@@ -47,14 +47,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [remembered, setRemembered] = useState<string | null>(readStored);
 
   useEffect(() => {
-    if (!slug) return;
+    // Remember only an account the factory lists, so a mistyped link cannot replace it.
+    if (!slug || !accounts.some((a) => a.slug === slug)) return;
     setRemembered(slug);
     try {
       window.localStorage.setItem(STORAGE_KEY, slug);
     } catch {
       /* storage blocked: the URL still carries the account */
     }
-  }, [slug]);
+  }, [slug, accounts]);
 
   const value = useMemo(() => {
     const known = (s: string | null) => (s && accounts.some((a) => a.slug === s) ? s : null);

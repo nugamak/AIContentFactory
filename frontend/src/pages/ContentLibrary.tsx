@@ -187,37 +187,36 @@ export function ContentLibrary() {
         }
       />
       <QueryView query={content}>
-        {(real) =>
-          real.items.length === 0 && clips.length === 0 ? (
-            <EmptyState icon={<Library />} title={x.none} action={demo ? undefined : <Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
-              {x.noneText}
-            </EmptyState>
-          ) : (
-            <div className="stack">
-              {demo && (
-                <Callout tone="demo" icon={<Eye />}>
-                  <div className="row-between wrap" style={{ gap: 12 }}>
-                    <span>
-                      <strong>{x.demoBanner}</strong> {x.demoBannerText}
-                    </span>
-                    <Button size="sm" variant="ghost" onClick={() => setDemo(false)}>
-                      {x.hideDemo}
-                    </Button>
-                  </div>
-                </Callout>
-              )}
-              {view === "grid" ? (
-                <div className="content-grid">
-                  {clips.map((c) => (
-                    <ClipCard key={c.id} clip={c} />
-                  ))}
+        {(real) => (
+          <div className="stack">
+            {/* The banner is the way out of demo mode, so it shows whenever demo mode is on. */}
+            {demo && (
+              <Callout tone="demo" icon={<Eye />}>
+                <div className="row-between wrap" style={{ gap: 12 }}>
+                  <span>
+                    <strong>{x.demoBanner}</strong> {x.demoBannerText}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => setDemo(false)}>
+                    {x.hideDemo}
+                  </Button>
                 </div>
-              ) : (
-                <ClipTable clips={clips} />
-              )}
-            </div>
-          )
-        }
+              </Callout>
+            )}
+            {real.items.length === 0 && clips.length === 0 ? (
+              <EmptyState icon={<Library />} title={x.none} action={demo ? undefined : <Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
+                {x.noneText}
+              </EmptyState>
+            ) : view === "grid" ? (
+              <div className="content-grid">
+                {clips.map((c) => (
+                  <ClipCard key={c.id} clip={c} />
+                ))}
+              </div>
+            ) : (
+              <ClipTable clips={clips} />
+            )}
+          </div>
+        )}
       </QueryView>
     </>
   );

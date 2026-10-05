@@ -201,7 +201,9 @@ def test_queue_jobs_are_filtered_by_the_account_the_caller_names(client, migrate
     finally:
         engine.dispose()
 
-    ids = lambda params: [j["id"] for j in client.get("/api/queue/jobs", params=params).json()["jobs"]]
+    def ids(params):
+        return [j["id"] for j in client.get("/api/queue/jobs", params=params).json()["jobs"]]
+
     assert set(ids({})) == {factory_job, gaming}
     assert ids({"account": "gaming"}) == [gaming]
     assert ids({"account": "food"}) == []

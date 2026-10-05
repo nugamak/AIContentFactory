@@ -241,9 +241,9 @@ export function Queue() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter") as FilterKey | null;
   const filter: FilterKey = requested && requested in FILTERS ? requested : "all";
-  // The Queue covers the whole factory and filters inside the page (spec §7).
-  const wanted = params.get("account");
-  const accountFilter = accounts.some((a) => a.slug === wanted) ? wanted : null;
+  // The Queue covers the whole factory and filters inside the page (spec §7). The URL's
+  // account goes to the backend as is, so an unknown one is an error, never "all jobs".
+  const accountFilter = params.get("account") || null;
   const jobs = useJobs(200, accountFilter);
   const setParam = (key: "filter" | "account", value: string) => {
     const next = new URLSearchParams(params);
@@ -252,7 +252,9 @@ export function Queue() {
     setParams(next, { replace: true });
   };
   const setFilter = (key: FilterKey) => setParam("filter", key === "all" ? "" : key);
-  const accountName = (job: Job) => accounts.find((a) => a.id === job.account_id)?.name ?? x.factoryJob;
+  // "Factory" only for a job of no account; an account this page cannot name shows its short ID.
+  const accountName = (job: Job) =>
+    job.account_id === null ? x.factoryJob : (accounts.find((a) => a.id === job.account_id)?.name ?? shortId(job.account_id));
   const [open, setOpen] = useState<string | null>(null);
   const all = useMemo(() => jobs.data?.jobs ?? [], [jobs.data]);
   const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
