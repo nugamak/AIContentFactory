@@ -40,6 +40,44 @@ Build ONE MASTER ENGINE.
 Everything else must be configuration-driven,
 adapter-driven or plugin-driven.
 
+SPEC STATUS
+
+This file is the canonical v4.4 product/architecture spec
+(the "MASTER_SPEC v4.4"; there is no separate
+MASTER_SPEC_v4.4.md file). docs/DECISIONS.md records why
+important choices and deviations were made.
+
+The Pre-Phase 5 architecture hardening (2026-10-01,
+DECISIONS PRE5-*) and the approved final target
+architecture (2026-10-02, DECISIONS FA-*) are merged into
+the sections below. Sections with a letter suffix
+(2A, 9A, 45A, ...) were added then; existing section
+numbers are unchanged.
+
+STATUS MARKERS
+
+Most rules describe the TARGET system. A rule without a
+marker binds all new code, but it does NOT claim that
+today's code already does it.
+
+Where it matters, a section or rule carries one marker:
+
+STATUS: CURRENT
+    Implemented in the repository today.
+
+STATUS: PLANNED (Phase N)
+    Scheduled in §165. Build it in that phase, not earlier.
+
+STATUS: FUTURE
+    Accepted design direction with no phase yet. Do NOT
+    build it until §165 and DECISIONS give it a phase.
+    Provider- and platform-specific details are DESIGN
+    LATER: they are settled when that provider or platform
+    is integrated, without another architecture review.
+
+A section with mixed status marks each part. "Known gap"
+notes say where today's code differs from a rule.
+
 
 # =====================================================================
 # 1. PRODUCT VISION
@@ -50,6 +88,9 @@ Build a Web-based AI Content Factory.
 FIRST PRODUCTION MODULE:
 
 SHORTS AUTOPILOT
+
+(production template LONG_VIDEO_TO_SHORTS of the CLIPPING
+producer family, §2A)
 
 Main objective:
 
@@ -130,6 +171,243 @@ Future generators must plug into the SAME core:
 
 Do NOT fork the main platform for each module.
 
+Each module is a producer or a production template of the
+ONE factory (§2A), never a separate engine or backend.
+
+
+# =====================================================================
+# 2A. PRODUCTION MODEL: ONE FACTORY, TWO PRODUCER FAMILIES
+# =====================================================================
+
+There is ONE AI Content Factory with ONE shared Factory Core.
+
+Do NOT create independent Clipping, Generative, Character or
+Viral Remake factories or backend systems.
+
+Two producer families:
+
+CLIPPING     content made from existing Source media
+             STATUS: PLANNED (Phases 6-12)
+
+GENERATIVE   new media made with generation providers (§84A)
+             STATUS: FUTURE
+
+User-visible production templates may include:
+
+LONG_VIDEO_TO_SHORTS    (CLIPPING; the first module, §1)
+VIRAL_REMAKE            (GENERATIVE, §2B)
+ORIGINAL_GENERATION
+CHARACTER_SERIES        (§2D)
+PRODUCT_UGC
+INFORMATION_NEWS
+
+Templates are product workflows on top of a producer family,
+not separate engines. Only LONG_VIDEO_TO_SHORTS is PLANNED;
+the others are FUTURE.
+
+SHARED TAIL
+
+Every producer uses the same tail; no producer duplicates it:
+
+render
+→ output QA: technical checks + policy axes (§87, §129A)
+→ REVIEW gate: approval mode (§132) + any blocking axis
+  (§132A)
+→ package per platform (§100A)
+→ publish (§98, §102)
+→ analytics (§105, §106)
+→ experiments / learning (§109, §107)
+
+Producer-side checks (for example generation QA, §87A) run
+before render. They never replace the output QA or the
+REVIEW gate. UNKNOWN rights always stop at the REVIEW gate
+(§32, AN-5).
+
+RUNS
+
+DiscoveryRun and PipelineRun stay distinct:
+
+DiscoveryRun   one discovery/search execution (§18A).
+               STATUS: PLANNED (Phase 5)
+
+PipelineRun    one content production execution.
+               STATUS: PLANNED (with the first production
+               phase after Phase 5)
+
+A PipelineRun groups: Content Account, producer family and
+template, Sources, Artifacts, jobs, AI calls, generation
+attempts, reviews, costs and provenance.
+
+Every AI call, budget reservation and cost row is owned by
+exactly ONE run, a DiscoveryRun or a PipelineRun (§125).
+Phase 5 has DiscoveryRuns only and never creates a
+placeholder PipelineRun.
+
+Producer, template, Clipping, Generative and PipelineRun are
+internal words. The UI shows tasks, never architecture names
+(§7).
+
+
+# =====================================================================
+# 2B. VIRAL AI REMAKE
+# =====================================================================
+
+STATUS: FUTURE (all of §2B). Not in Phase 5.
+
+Viral AI Remake is a major user-visible production workflow:
+
+producer = GENERATIVE
+template = VIRAL_REMAKE
+
+It is NOT a separate engine, backend or finance subsystem.
+
+Two INDEPENDENT axes:
+
+CREATIVE MODE: how far the new work moves conceptually from
+the reference (closest first):
+
+SWAP
+REMAKE
+INSPIRED
+
+EXECUTION MODE: how the media is technically produced:
+
+REPLACE        a new subject is inserted into the reference
+               footage; background, camera and timing stay
+ANIMATE        a new subject performs the reference motion in
+               a new scene; reference pixels are not kept
+GENERATE_NEW   new media generated without the reference
+               footage as a media input
+
+Typical mapping, NOT a hard rule:
+
+SWAP     → usually REPLACE
+REMAKE   → ANIMATE or GENERATE_NEW
+INSPIRED → GENERATE_NEW
+
+INSPIRED may analyse a Source or ContentPattern (§2C) without
+sending the original video to the media-generation provider.
+
+RIGHTS INHERITANCE FOR REPLACE
+
+The rights of an execution_mode = REPLACE output are
+inherited from the Source: never better than the Source's
+rights status (§32) and the provider's terms.
+
+A REPLACE run on a Source that is not OWN / LICENSED /
+PARTNER is allowed only when the account setting permits it
+(default OFF), and its output is UNKNOWN, so RIGHTS_REVIEW
+applies (§132A, AN-5).
+
+SWAP of third-party material is never an automatic,
+general-purpose mode. Transformation never makes third-party
+material owned (§33).
+
+REMAKE PLAN
+
+A versioned RemakePlan (production descriptor) lives inside
+the PipelineRun (§2A). It is not a standalone domain
+subsystem. Example contents:
+
+content_pattern_ref
+creative_mode
+execution_mode
+
+preserve:
+  timing
+  camera language
+  pacing
+
+change:
+  character
+  environment
+  props
+  text
+  gag
+  audio
+
+
+# =====================================================================
+# 2C. CONTENT PATTERN
+# =====================================================================
+
+STATUS: FUTURE. Not in Phase 5. Introduced with trend /
+Viral Remake work. The exact schema is DEFERRED.
+
+ContentPattern is a future first-class, VERSIONED concept:
+a reusable content / format mechanism inferred from one or
+more Source records.
+
+Possible descriptive fields:
+
+hook structure
+beat structure
+camera language
+timing / pacing
+payoff / gag structure
+typical duration
+evidence Source references
+first / last observed
+trend state
+
+
+# =====================================================================
+# 2D. CHARACTERS, SERIES AND EPISODES
+# =====================================================================
+
+STATUS: FUTURE (all of §2D). Not in Phase 5.
+
+The character domain is a library inside the one Factory,
+not a Character engine:
+
+Character          a recurring identity
+CharacterVersion   an IMMUTABLE snapshot of a Character
+Series             world, recurring format, cast,
+                   relationships and lore
+ConsentRecord      consent of a real person for their
+                   likeness or voice
+ProviderAssetRef   a provider-side identity or asset
+
+CharacterVersion contains or references:
+
+- CharacterBible (this character's personality, speech,
+  behaviour and identity rules)
+- canonical reference Artifacts (§115A)
+- identity constraints
+- signature features
+- movement style
+- forbidden changes
+- voice / style references
+
+ConsentRecord is separate because consent is revocable and
+expirable, and may be person- or voice-scoped (§129A).
+
+ProviderAssetRef is mutable because provider-side identities
+and assets can expire or change status.
+
+Do NOT create first-class tables yet for: Wardrobe, Prop,
+Location, Relationship, EpisodeFormat, ContinuityReport,
+CharacterExperiment. Use Artifacts, tags, config, general QA
+and Experiments until real usage proves a need.
+
+References:
+
+Do not hardcode an exact number of character reference
+images. Keep a larger canonical reference set. A
+ReferenceSelector chooses the provider/model-compatible
+subset for one generation (§84A, §45C).
+
+Episodes and shots:
+
+An Episode is a GENERATIVE PipelineRun with an episode key.
+A Shot is a stable shot-plan entry inside the run, not a
+separate domain subsystem.
+
+Prefer short controlled generations with shot planning and
+optional storyboard / start frames where the selected
+provider benefits from them. No universal duration is
+hardcoded.
+
 
 # =====================================================================
 # 3. CORE ARCHITECTURAL PRINCIPLE
@@ -180,6 +458,12 @@ EXPERIMENT ENGINE
 +
 
 LEARNING ENGINE
+
+The primary tenant unit is the CONTENT ACCOUNT (§9).
+
+One shared engine serves any number of independent
+Content Accounts. Adding an account is configuration,
+never another codebase, workflow or installation.
 
 
 # =====================================================================
@@ -256,6 +540,10 @@ from:
 
 EXECUTION WORKERS
 
+The local Factory stays the brain/orchestrator. A remote GPU
+is an execution worker, never the main database or
+application (§144).
+
 
 # =====================================================================
 # 6. RECOMMENDED STACK
@@ -312,29 +600,126 @@ Default:
 
 Do not expose publicly by default.
 
-Main navigation:
+Main navigation: the full catalogue of sections and the
+scope of each (amended 2026-10-02, DECISIONS FA-NAV):
 
-1. Dashboard
-2. Accounts
-3. Discovery
-4. Content Library
-5. Content Planner
-6. Autopilot
-7. Queue
-8. Generators
-9. Analytics
-10. Experiments
-11. Learning
-12. Branding
-13. Templates
-14. AI Providers
-15. Connections
-16. Workers
-17. Costs
-18. Community
-19. Logs
-20. Security
-21. Settings
+ 1. Dashboard          whole factory
+ 2. Accounts           whole factory (the account list)
+ 3. Discovery          this account
+ 4. Content Library    this account
+ 5. Content Planner    this account
+ 6. Autopilot          this account
+ 7. Queue              whole factory, with account filter
+ 8. Generators         this account
+ 9. Analytics          this account
+10. Experiments        this account
+11. Learning           this account
+12. Branding           this account
+13. Templates          this account
+14. AI Providers       whole factory
+15. Connections        this account (§98), see note
+16. Workers            whole factory
+17. Costs              whole factory, with account filter
+18. Community          this account
+19. Logs               whole factory
+20. Security           whole factory
+21. Settings           whole factory
+
+Connections note: until PlatformConnections exist (first
+publisher phase, §165) the page shows factory-wide platform
+status and sits with the whole-factory pages. It moves into
+the account when connections become per account (§98).
+
+Content Accounts in the UI:
+
+The Accounts page and the global account selector list
+every configured Content Account.
+
+The list is rendered from the backend (config/database).
+Never hardcode account names or the account list in
+frontend source. The only exception is demo data labelled
+DEMO (DECISIONS P4-DATA). Known gap: the DEMO Content
+Library filter hardcodes two account names (DECISIONS
+PRE5-UI).
+
+Each account exposes sections such as:
+
+Overview
+Discovery
+Platforms
+Branding
+Templates
+Schedule
+Budget
+Content
+Analytics
+Settings
+
+These account sections are account-scoped and live under
+the account's URL (below).
+
+SCOPE RULES
+
+STATUS: PLANNED (Phase 4.2). Known gap: today only Discovery
+and Account detail follow the selector, and the selected
+account lives in browser storage, not the URL.
+
+- Every page has one scope: THIS ACCOUNT or WHOLE FACTORY.
+  The sidebar shows the two groups visibly separated
+  ("this account" / "whole factory").
+
+- Account-scoped pages live under /a/<account key>/...
+  The account key is the account slug, which is IMMUTABLE
+  after creation. Renaming an account changes its display
+  name only, so links and bookmarks stay valid.
+
+- Whole-factory pages live outside /a/. On them the account
+  selector shows "All accounts". Pages with an account
+  filter (Queue, Costs) filter inside the page.
+
+- ONE persistent account selector. No second account
+  selector inside Discovery or any other page.
+
+- Switching account on an account page keeps the same
+  sub-page when the other account has it.
+
+- The browser may remember the last account for the next
+  start. It is never the source of truth: the URL is, and
+  backend services always receive the account explicitly
+  (§9A).
+
+- Queue rows show the account; the Queue has an account
+  filter.
+
+- Branding is clearly account-scoped: it shows and edits
+  the selected account's branding only.
+
+- Provider wording is neutral: AnyModel is shown as one AI
+  provider, never as "the AI system" (§45).
+
+- Users see tasks (Discover, Create, Review, Plan, Publish,
+  Analyse), never internal architecture names (producer,
+  pipeline, gateway, PipelineRun, §2A).
+
+UNFINISHED SECTIONS
+
+STATUS: PLANNED (Phase 4.2).
+
+- A section or account tab whose phase has not landed is
+  HIDDEN from navigation by default.
+- Its route is kept.
+- One owner/development setting, "show upcoming", reveals
+  the hidden sections.
+- Sections become visible as the phases that back them land.
+
+FUTURE UI
+
+STATUS: FUTURE.
+
+- The Generate workspace is catalog-driven (§45C): no
+  separate page per video model.
+- Copilot is a right-side contextual panel, not the
+  application's primary interface (§147A).
 
 
 # =====================================================================
@@ -368,49 +753,139 @@ EMERGENCY STOP / KILL SWITCH
 # 9. ACCOUNT MODEL
 # =====================================================================
 
-Account represents a destination content brand/channel group.
+A Content Account is the PRIMARY TENANT UNIT.
+
+"Account" in this spec always means Content Account:
+one content brand (niche/profile) with its own identities
+on social platforms.
+
+ONE shared engine serves many independent Content Accounts.
+
+Initial planned Content Accounts:
+
+01 PRODUCTS / ADS
+02 INTERVIEWS / PODCASTS
+03 STREAMS / CREATORS
+04 GAMING
+05 CARS / AUTO
+06 FOOD / LIFESTYLE
+07 AI / TECH / APPS
+08 FACTS / SCIENCE / HISTORY
+09 ENTERTAINMENT / VIRAL
+10 MUSIC / POETRY
+
+These 10 are an initial configuration, NOT a hardcoded maximum.
+More accounts are added later as configuration, without
+another codebase, workflow or installation.
+§158 and §160 describe the first two configured in detail.
+
+Each Content Account owns its own:
+
+- niche/profile configuration
+- discovery configuration
+- content language preferences
+- branding profile
+- templates
+- schedule
+- timezone
+- budget
+- review policy
+- AI-routing overrides where allowed
+- content history
+- analytics
+- experiments
+- platform connections (§98)
+
+Shared globally (never cloned per account):
+
+- queue engine
+- workers
+- scheduler infrastructure
+- FFmpeg
+- Whisper infrastructure
+- AI provider framework and its configured provider
+  instances (AnyModel is one, §45)
+- storage engine
+- analytics engine
+- security system
+- logging
+- database infrastructure
 
 Example:
 
 ACCOUNT:
 Gaming
 
-Platforms:
-- YouTube
-- TikTok
-- Instagram
+PlatformConnections:
+- YouTube → Gaming YouTube identity
+- TikTok → Gaming TikTok identity
+- Instagram → Gaming Instagram identity
 
 
 ACCOUNT:
 Food
 
-Platforms:
-- YouTube
-- TikTok
-- Instagram
+PlatformConnections:
+- separate Food identities on the same platforms
 
 
 Account config may define:
 
 - name
 - broad niche
-- language
-- timezone
-- platforms
+- content language preferences (§130)
+- timezone (§97)
+- target platforms (the identities themselves are
+  PlatformConnections, §98)
 - discovery settings
 - source rules
-- AI providers
+- AI-routing overrides where allowed (§45A)
 - publishing schedule
 - daily target
 - branding
 - banner
 - subtitles
 - templates
-- approval mode
-- budgets
+- approval mode / review policy (§132)
+- budgets (§127)
 - experiment settings
 - blacklists
 - whitelists
+
+
+# =====================================================================
+# 9A. ACCOUNT ISOLATION
+# =====================================================================
+
+Every job that involves content carries Content Account
+identity. Identity propagates through the whole job/pipeline
+context and is part of the immutable job config (§23).
+
+A worker processing Gaming content must never:
+
+- use Food branding
+- use Food schedule
+- use Food credentials
+- publish to Food PlatformConnections
+- charge Food budget
+- write analytics to Food
+
+Only system jobs (diagnostics, maintenance, cleanup) may run
+without an account; they never touch account content,
+credentials, budget or analytics.
+
+EXPLICIT ACCOUNT SCOPE (DECISIONS FA-SCOPE)
+
+Account scope is explicit in backend services:
+
+- every service call that reads or changes account data
+  receives the account as an explicit argument;
+- there is NO backend concept of an implicit "current
+  account" (no session-wide or process-wide default);
+- an operation across accounts declares explicit GLOBAL
+  scope.
+
+The UI follows the same rule through the URL (§7).
 
 
 # =====================================================================
@@ -488,6 +963,10 @@ Example:
 
 This does NOT need to permanently modify Account configuration.
 
+Search MODE (above) and DiscoveryIntent (§18A) are
+independent: the mode says HOW we search, the intent says
+WHY. TREND_WATCH (a mode) is not TREND_RESEARCH (an intent).
+
 
 # =====================================================================
 # 12. AUTO DISCOVERY — DEFAULT
@@ -537,6 +1016,8 @@ Popularity is ONLY ONE signal.
 
 Do not simply pick videos with the largest raw view count.
 
+Never show or claim a "virality probability" (§14A).
+
 
 # =====================================================================
 # 14. SHORT-POTENTIAL SCORE
@@ -567,6 +1048,85 @@ The engine should rank:
 not merely:
 
 "most popular source videos."
+
+In the data model this is the SourceScore kind
+SHORT_POTENTIAL (§14A). Phase 5 has no download and no ASR,
+so it judges from metadata only (title, description,
+duration, tags), records inputs_ref = METADATA_ONLY and is
+labelled "from metadata" wherever it is shown. The
+moment-level features above arrive with the media phases.
+
+
+# =====================================================================
+# 14A. SOURCE METRICS AND SCORES
+# =====================================================================
+
+STATUS: PLANNED (Phase 5).
+
+Raw observations and derived judgements are stored apart.
+
+SourceMetricSnapshot: raw observed public metrics over time.
+
+source_id
+provider
+observed_at
+views
+likes
+comments
+shares
+provider metadata
+retain_until
+
+Every metric column is NULLABLE. NULL means "not reported"
+(YouTube returns no shares; like counts can be hidden),
+never 0 (§122A).
+
+retain_until is always set. For YouTube third-party data it
+is observed_at + 30 days (§29A). A scheduled purge deletes
+expired snapshots, and expired provider metadata on Source
+unless it was refreshed.
+
+SourceScore: derived metrics and judgements.
+
+source_id
+content_account_id          optional (account-specific)
+SOURCE-domain time range    optional (§38)
+score_kind
+scorer_version
+value + unit
+structured reasons
+inputs_ref
+computed_at
+expires_at
+
+A score computed from retained provider data expires no
+later than that data (expires_at <= the inputs'
+retain_until) and is purged with it.
+
+Initial score kinds (Phase 5):
+
+CHANNEL_OUTLIER   deterministic, from metrics
+VELOCITY          deterministic, from metrics
+NICHE_RELEVANCE   AI ranking, metadata only
+SHORT_POTENTIAL   AI ranking, metadata only in Phase 5
+                  (inputs_ref = METADATA_ONLY, §14)
+
+RIGHTS_CONFIDENCE is REJECTED. Rights is a status plus
+evidence (§32), never a numeric score.
+
+Never show or claim a "virality probability". The UX
+explains with signals instead:
+
+channel outlier multiple
+views / hour
+age
+niche match
+why found
+rights status
+data provenance
+
+Which of these may be shown for YouTube data, and how,
+follows the approved YouTube policy route (§29A).
 
 
 # =====================================================================
@@ -661,6 +1221,61 @@ Fields may include:
 - ranking_profile
 - moment_profile
 - schedule
+- discovery_intent (§18A; Phase 5 accepts CLIP_SOURCE only)
+- version (§122A)
+
+
+# =====================================================================
+# 18A. DISCOVERY DATA MODEL
+# =====================================================================
+
+STATUS: PLANNED (Phase 5).
+
+Chain:
+
+DiscoveryProfile   what to look for (§18); belongs to one
+                   Content Account
+→ DiscoveryRun     one execution of a profile (run now,
+                   scheduled run or one-time search)
+→ DiscoveryEvent   "this run found this Source"; carries the
+                   account
+→ Source           the canonical, factory-wide record of one
+                   external item
+
+SOURCE IS FACTORY-WIDE (DECISIONS FA-SOURCE)
+
+- Source is unique on (provider, external_id).
+- Source has NO content_account_id.
+- The account link is ONLY through DiscoveryEvent (and later
+  PipelineRun, §2A).
+- Source carries fetched_at and refresh_due_at, so provider
+  retention rules can be enforced (§29A).
+
+Two accounts that find the same video share ONE Source and
+each get their own DiscoveryEvent.
+
+DISCOVERY INTENT
+
+DiscoveryIntent lives on DiscoveryProfile, DiscoveryRun and
+DiscoveryEvent. It is NOT a property of Source.
+
+CLIP_SOURCE         source material to clip
+TREND_RESEARCH      STATUS: FUTURE
+MOTION_REFERENCE    STATUS: FUTURE
+SCENE_REFERENCE     STATUS: FUTURE
+
+Phase 5 accepts CLIP_SOURCE only.
+
+Search mode (§11) and intent are independent.
+
+SOURCE PROVIDER
+
+A SourceProvider handles search and metadata only. Phase 5
+implements one: YouTube (YouTube Data API, §29A).
+MediaDownloader (§30) stays separate and is NOT part of
+Phase 5.
+
+Mutable discovery rows carry `version` (§122A).
 
 
 # =====================================================================
@@ -733,6 +1348,9 @@ They can define:
 - target output
 - MomentProfile
 
+"Campaign" always means this topic campaign (also a config
+level, §22). Commercial deals use "Offer" (§128A).
+
 
 # =====================================================================
 # 22. CONFIG INHERITANCE
@@ -769,6 +1387,7 @@ Running jobs must not change when user edits settings.
 
 Store:
 
+content account ID
 config_version
 account_version
 discovery_profile_version
@@ -776,6 +1395,8 @@ template_version
 branding_version
 AI configuration
 platform configuration
+target PlatformConnection ID (publishing jobs, §98;
+STATUS: PLANNED with the first publisher phase)
 
 
 # =====================================================================
@@ -833,6 +1454,11 @@ Store multiple DiscoveryEvents referencing it.
 
 Never repeatedly process the same source accidentally.
 
+Source is factory-wide (§18A): Source-level dedup uses
+(provider, external_id) plus canonical URL normalisation.
+STATUS: PLANNED (Phase 5). The other five levels of §88
+stay PLANNED for later phases.
+
 
 # =====================================================================
 # 27. SOURCE LIFECYCLE
@@ -847,6 +1473,11 @@ ANALYZED
 CLIPPED
 EXHAUSTED
 BLACKLISTED
+
+Source is factory-wide (§18A) and carries no
+account-specific state. A state that is one account's
+decision is recorded for that account on its DiscoveryEvent
+and, later, its PipelineRun.
 
 
 # =====================================================================
@@ -880,10 +1511,68 @@ metadata and candidate evaluation.
 
 Do NOT treat discovery API as a media downloader.
 
+Search and metadata go through a SourceProvider (§18A);
+media acquisition goes through MediaDownloader (§30).
+
+
+# =====================================================================
+# 29A. YOUTUBE API DATA POLICY (ROUTE A)
+# =====================================================================
+
+STATUS: PLANNED (Phase 5). Approved route: A
+(DECISIONS FA-YOUTUBE, 2026-10-02).
+
+Phase 5 starts on YouTube's default API quota and a
+conservative retention path for third-party data. It does
+NOT wait for a Google quota extension or a derived-metrics
+approval.
+
+QUOTA
+
+- Daily search-call budget; default 100 search calls / day.
+- The daily budget is allocated per DiscoveryProfile.
+- A quota ledger records every call. At the limit,
+  searching stops (hard stop) until the next quota day.
+- Never evade quota (§173).
+
+RETENTION
+
+Third-party data = YouTube API data about content the
+Factory does not own.
+
+- Stored third-party data is refreshed or deleted within
+  30 days: snapshots get retain_until = observed_at +
+  30 days (§14A); Source provider metadata gets
+  refresh_due_at (§18A).
+- A scheduled retention job refreshes or deletes data at
+  retain_until / refresh_due_at.
+- Scores computed from that data expire and are purged with
+  it (§14A).
+
+DERIVED METRICS
+
+- Derived YouTube scores (CHANNEL_OUTLIER, VELOCITY and the
+  AI ranking scores over YouTube data) may be computed and
+  used for INTERNAL ranking where the policy permits.
+- User-visible use follows the approved route. Route A: the
+  UI shows raw public metrics as reported (with provider and
+  observed time) plus the non-numeric "why found", rights
+  status and data provenance. Derived scores are not shown
+  as values; they only order the results.
+
+Changing the route (Route B: apply to Google for a quota
+extension and derived-metrics approval) needs a new
+DECISIONS entry first.
+
+The YouTube API key lives in Windows Credential Manager
+(§99).
+
 
 # =====================================================================
 # 30. MEDIA DOWNLOADER ABSTRACTION
 # =====================================================================
+
+STATUS: PLANNED (Phase 6). Not in Phase 5.
 
 Create:
 
@@ -936,12 +1625,32 @@ UNKNOWN
 
 UNKNOWN blocks AUTO publishing.
 
+UNKNOWN content is published only after manual approval
+in RIGHTS_REVIEW (§132A).
+
+Rights status is NOT content safety (§129).
+A content-safety result of SAFE never overrides UNKNOWN rights.
+Neither Learning nor AI can bypass rights safeguards.
+
+Rights is a status plus evidence, never a numeric score
+(§14A), and one independent policy axis (§129A).
+
+Availability, searchability or transformation never imply
+ownership or commercial reuse rights (§33).
+
 Rights information should include when available:
 
 - source URL
 - license
 - permission evidence
 - attribution requirements
+
+Phase 5 stores the provider-reported licence and provenance
+as evidence only. The default rights status is UNKNOWN;
+nothing in Phase 5 sets OWN or LICENSED (§165).
+
+REPLACE outputs inherit the Source's rights and are never
+better than them (§2B).
 
 
 # =====================================================================
@@ -960,6 +1669,9 @@ pitch shift
 watermark
 
 automatically make reused media original.
+
+The same holds for AI transformation (remake, REPLACE,
+ANIMATE, §2B).
 
 
 # =====================================================================
@@ -1191,21 +1903,192 @@ Do not assume one signal alone means viral potential.
 # 45. AI PROVIDERS
 # =====================================================================
 
-Create:
+STATUS: PLANNED (Phase 5, step 1), except the known gap
+below (CURRENT).
 
-AIProvider
+Chat/LLM calls use ONE provider-neutral path
+(DECISIONS FA-CHAT):
 
-Adapters may include:
+AIRole
+→ Factory RoleRouter
+→ ModelRef(provider_id, model_id)
+→ ProviderRegistry
+→ ChatModelProvider
 
-Gemini
-OpenAI
-Anthropic
-DeepSeek
-Qwen
-Kimi
-future providers
+The Factory owns the logical AIRoles (§45A). Pipeline code
+asks for an AI ROLE, never a model or a provider.
 
-No provider should be mandatory unless required.
+ModelRef is OPAQUE: provider_id names a configured provider
+instance; model_id is that provider's own model ID. Do not
+impose a vendor/model syntax globally.
+
+AnyModel (OpenAI-compatible) is the first production
+provider instance (DECISIONS P41-GW). It is ONE provider
+instance, not the AI subsystem.
+
+Possible ChatModelProvider implementations:
+
+OpenAI-compatible gateway (AnyModel; later others)
+OpenAI direct
+Anthropic native
+Gemini native
+local OpenAI-compatible runtime
+MockAIProvider (§156)
+
+Provider instances are configuration. No provider is
+mandatory unless required.
+
+The request/response contract is §45B; the model catalog is
+§45C.
+
+Known gap (STATUS: CURRENT, Phase 4.1): an AIProvider base
+class with status() only; AnyModelProvider constructed
+directly, with no registry; one global gateway for all
+roles; a model-ID check that requires "vendor/model".
+Phase 5 step 1 replaces this with the path above.
+
+
+# =====================================================================
+# 45A. AI ROLE ROUTING AND BENCHMARK
+# =====================================================================
+
+Roles and initial routing (configs/ai_routing.toml;
+STATUS: CURRENT, Phase 4.1):
+
+BULK_FILTER       → ds/deepseek-v4-flash
+SECOND_FILTER     → qwen/qwen3.8-max
+PRIMARY_ANALYSIS  → ag/gemini-3.7-flash-high
+FINAL_REVIEW      → cx/gpt-6-luna
+TIE_BREAKER       → cc/claude-sonnet-5
+VISION_ANALYSIS   → glm/glm-4.6v
+CONTENT_SAFETY    → am/nemotron-3.5-content-safety
+
+In ModelRef terms (§45) each entry is
+(anymodel, <AnyModel model ID>).
+
+This mapping is a STARTING HYPOTHESIS, not proven truth.
+
+Before relying on it long-term, a later phase builds a
+benchmark that runs every candidate model on the SAME
+evaluation dataset and measures:
+
+- structured JSON success rate
+- schema violations
+- latency
+- failure rate
+- ranking agreement
+- ranking quality
+- cost
+- consistency
+- vision usefulness where relevant
+- correlation with actual published performance
+  once there is enough data
+
+Models must stay replaceable without pipeline rewrites:
+changing a role's model is configuration only.
+
+Accounts may override routing only where the global
+configuration allows it (§9).
+
+ROUTING AND FALLBACK (STATUS: PLANNED, Phase 5)
+
+Routing per role = one primary ModelRef + ordered
+fallbacks.
+
+- Fall back ONLY after a definite failure: rejected
+  request, rate limit, provider unavailable.
+- NEVER fall back after OUTCOME_UNKNOWN (§91A): an
+  ambiguous paid call could be paid twice. Reconcile first.
+- Every fallback ModelRef passes the same capability check
+  as the primary when the route is saved.
+- The served ModelRef is recorded on the call (§140).
+- Every fallback reserves budget first (§126).
+
+Dynamic cheapest/fastest routing waits for benchmark
+evidence (above).
+
+Routing changes are audited mutations (§123A). Known gap:
+AI routing writes system_state with an actor but no audit
+row and no version (factory/backend/ai/roles.py,
+set_role_model); fixed in Phase 4.2.
+
+
+# =====================================================================
+# 45B. CHAT MODEL CONTRACT
+# =====================================================================
+
+STATUS: PLANNED (Phase 5, step 1).
+
+The first real ChatModelProvider request/response design
+reserves tool calling now, although Copilot comes later.
+This avoids building a second provider stack later.
+
+Request may carry:
+
+- messages
+- structured-output requirement (a JSON schema)
+- tools
+
+Response normalizes:
+
+- text
+- structured result
+- tool calls
+- usage
+- provider / model metadata (incl. the served model when
+  reported)
+
+The Factory validates every structured result against the
+requested schema itself (§47). Provider-side strict mode is
+an optimisation only. A schema failure is a normal error
+that the role's retry / fallback policy handles (§45A).
+
+Reserving the tools slot does NOT mean building Copilot in
+Phase 5 (§147A).
+
+SDK automatic retries are OFF for paid calls; the Factory
+owns retries (§91A).
+
+
+# =====================================================================
+# 45C. MODEL CATALOG
+# =====================================================================
+
+STATUS: PLANNED (Phase 5: chat-model entries only).
+Media-model entries: FUTURE (added with the first media
+provider, §84A).
+
+The Model Catalog is a small, VERSIONED CONFIG FILE in the
+repository, extending today's routing/models config
+(configs/ai_routing.toml). It is NOT database tables and NOT
+a ModelRegistry subsystem.
+
+An entry is keyed by ModelRef and may hold:
+
+provider_id
+model_id
+status
+verified_on
+shutdown_date
+task_types
+capabilities
+supported inputs and caps
+mutual exclusions
+durations
+resolutions
+aspect ratios
+audio capabilities
+allowed provider-specific fields
+pricing reference
+rights-profile reference
+
+Do not falsely normalize provider-specific concepts such as
+Pro / Fast / Turbo tiers, safety parameters, pricing units
+or quality tiers. Keep them provider-specific where needed.
+
+The catalog feeds: ModelRef validation, role capability
+checks (§45A), media-input validation (§84A) and the pricing
+reference for budget estimates (§126).
 
 
 # =====================================================================
@@ -1230,6 +2113,36 @@ best clips
 
 
 # =====================================================================
+# 46A. CONSENSUS AND DISAGREEMENT
+# =====================================================================
+
+Do NOT simply average all model scores equally.
+
+Consensus supports configurable weights per role/model.
+
+Disagreement detection is configurable. Signals may include:
+
+- difference in Short Potential Score (§14)
+- rank-order disagreement
+- confidence disagreement
+- category-specific disagreement
+
+TIE_BREAKER is used ONLY when configured disagreement
+thresholds are exceeded or confidence is insufficient.
+Never call the expensive adjudicator for every candidate.
+
+Weights and thresholds live in configuration, not code.
+Code may hold defaults; they must stay overridable.
+
+Every escalation (fallback model, TIE_BREAKER) respects
+budget reservation (§126).
+
+STATUS: PLANNED (Phase 5, AI ranking). Known gap:
+factory/backend/ai/consensus.py holds only a score-gap
+default and fixed funnel sizes (DECISIONS PRE5-CONSENSUS).
+
+
+# =====================================================================
 # 47. AI RESPONSE VALIDATION
 # =====================================================================
 
@@ -1240,6 +2153,10 @@ Use typed schemas.
 Never trust malformed LLM JSON.
 
 Never directly execute shell commands produced by an LLM.
+
+The Factory validates every structured result against the
+requested schema itself, whatever the provider claims to
+enforce (§45B).
 
 
 # =====================================================================
@@ -1262,6 +2179,24 @@ External content may NOT:
 - reveal API keys
 - alter settings
 - delete files
+
+External content is always UNTRUSTED DATA.
+
+Output of a model that consumed untrusted input is ALSO
+untrusted data. It can never directly become:
+
+- a URL to fetch
+- a shell command
+- a file path
+- a tool name
+- a policy decision
+- a rights decision
+
+LLMs never invent or directly output final commercial URLs
+or promo codes (§128A).
+
+The primary defence is capability limitation (what code lets
+model output do), not an injection classifier.
 
 
 # =====================================================================
@@ -1762,6 +2697,26 @@ restrictions
 
 
 # =====================================================================
+# 78A. AUDIO PLAN
+# =====================================================================
+
+STATUS: FUTURE.
+
+A production uses an AudioPlan concept. Possible audio
+sources:
+
+ORIGINAL_REFERENCE
+PLATFORM_AUDIO
+GENERATED_MUSIC
+LICENSED_AUDIO
+CUSTOM_SFX
+
+Platform-specific trending audio may be added in the
+platform package (§100A) rather than baked into the
+canonical master video (§135).
+
+
+# =====================================================================
 # 79. MUSIC DUCKING
 # =====================================================================
 
@@ -1848,6 +2803,102 @@ Support adapters.
 
 Gemini/Nano Banana may be one adapter.
 
+Image generation adapters are MediaGenerationProvider
+implementations (§84A). There is no separate
+ImageGenerationProvider interface.
+
+
+# =====================================================================
+# 84A. MEDIA GENERATION PROVIDER
+# =====================================================================
+
+STATUS: FUTURE. Not in Phase 5.
+
+ONE MediaGenerationProvider abstraction (DECISIONS
+FA-FUTURE).
+
+Do NOT create separate generic interfaces for:
+
+ImageGenerationProvider
+VideoGenerationProvider
+AvatarProvider
+PerformanceTransferProvider
+
+Task types / capabilities may include:
+
+GENERATE
+EDIT
+EXTEND
+PERFORMANCE_TRANSFER
+AVATAR
+LIP_SYNC
+
+A separate SpeechProvider is introduced only if real TTS
+needs (streaming, phoneme timings, realtime synthesis,
+pronunciation control) justify it.
+
+PROVIDER-NEUTRAL MEDIA INPUT
+
+kind   IMAGE | VIDEO | AUDIO
+role   FIRST_FRAME | LAST_FRAME | SOURCE | REFERENCE
+hint   SUBJECT | STYLE | MOTION | CAMERA | VOICE
+
+Each input references exactly ONE of:
+
+artifact_id             a Factory Artifact (§115A)
+provider_asset_ref_id   a ProviderAssetRef (§2D)
+
+The provider adapter validates the (kind, role, hint) set
+against the model's Model Catalog entry (§45C) before
+submission.
+
+Factory-level ArtifactUse (§115A) stays separate from these
+provider-level input roles.
+
+Every paid submission follows the remote side-effect
+pattern (§91A) from the first paid call.
+
+ComfyUI, or a manually provisioned remote GPU worker
+(e.g. ComfyUI/Wan), may later be ONE MediaGenerationProvider
+implementation behind an HTTP/process boundary (§144). A
+WorkflowBackend is NOT a Factory-core abstraction.
+
+
+# =====================================================================
+# 84B. LOCAL MODELS AND WORKFLOW RECIPES
+# =====================================================================
+
+STATUS: FUTURE.
+
+For local / open models keep a manifest entry:
+
+id
+version
+source
+sha256
+size
+VRAM
+quantization
+code licence
+weights licence
+dataset licence where relevant
+commercial-use status
+
+For reproducibility store WorkflowRecipe provenance with
+each generation:
+
+workflow hash
+required models and their hashes
+custom-node versions
+preprocessors
+licence closure
+
+Commercial safety evaluates the FULL WorkflowRecipe
+dependency closure, not only the headline model licence
+(§143).
+
+Do not build a general Workflow Registry subsystem.
+
 
 # =====================================================================
 # 85. METADATA
@@ -1902,6 +2953,48 @@ PLATFORM CONNECTION
 DUPLICATES
 FILE INTEGRITY
 
+This is the output QA of the shared tail (§2A): technical
+checks plus the independent policy axes (§129A). Items that
+fail or need a person stop at the REVIEW gate with an
+explicit reason (§132A).
+
+
+# =====================================================================
+# 87A. GENERATION QA
+# =====================================================================
+
+STATUS: FUTURE.
+
+Producer-side QA for generated media runs before render. It
+never replaces the output QA (§87).
+
+Do not use one averaged magic QA score. Track individual
+findings:
+
+identity
+face
+body
+wardrobe
+hands / anatomy
+motion
+lip sync
+temporal consistency
+unexpected text
+watermarks / logos
+visual artifacts
+
+Outcome:
+
+ACCEPT
+REGENERATE
+HUMAN_REVIEW
+BLOCK
+
+A hard failure cannot be hidden by a high average.
+
+Automatic regeneration is bounded by attempt limit, budget
+(§126) and fixability. No infinite regeneration loop.
+
 
 # =====================================================================
 # 88. DUPLICATE DETECTION
@@ -1921,6 +3014,40 @@ Classify:
 EXACT_DUPLICATE
 NEAR_DUPLICATE
 LEGITIMATE_VARIANT
+
+Detection levels:
+
+1. SOURCE duplicate
+   Same external video/source already ingested (§26).
+
+2. MOMENT duplicate
+   Same or substantially overlapping source time range
+   (SOURCE time domain, §38; used ranges, §28).
+
+3. OUTPUT duplicate
+   Same rendered artifact / checksum.
+
+4. NEAR-DUPLICATE
+   Slightly altered version of an already produced clip.
+
+5. ACCOUNT/PUBLISH duplicate
+   Same or near-identical content already published to the
+   SAME PlatformConnection.
+
+6. CROSS-PLATFORM intentional reuse
+   The same approved clip published to YouTube, TikTok and
+   Instagram (or to several connections of one account) can
+   be intentional. It is NOT an error.
+
+Policy must distinguish:
+
+same account + same PlatformConnection   → duplicate, block
+same content → another PlatformConnection → allowed reuse
+
+Learning cannot disable duplicate protections (§108).
+
+STATUS: level 1 (SOURCE) PLANNED (Phase 5, §26); levels 2-6
+PLANNED for the phases that produce and publish clips.
 
 
 # =====================================================================
@@ -1942,6 +3069,10 @@ FAILED
 CANCELLED
 DEAD_LETTER
 
+WAITING_APPROVAL always carries a review reason (§132A).
+STATUS: PLANNED (with the first REVIEW workflow). Known gap:
+the jobs table has no reason field yet.
+
 
 # =====================================================================
 # 90. JOB LEASE
@@ -1961,6 +3092,42 @@ Expired stale leases can be recovered.
 
 
 # =====================================================================
+# 90A. WORKER CLASSES AND SCALING
+# =====================================================================
+
+Worker classes:
+
+CPU   media/CPU work
+NET   discovery, downloads, network I/O
+PUB   publishing and reconciliation
+AI    AI provider calls
+
+Initial configuration: ONE worker per class. Their slot
+names are CPU0, NET0, PUB0 and AI0 (the first slot of each
+class, numbered from 0). STATUS: CURRENT. Known gap: the
+settings cap the counts at CPU 4, NET 2, PUB 1, AI 2; raise
+the caps in the phase that needs more (DECISIONS
+PRE5-WORKERS).
+
+Do NOT architect around exactly one worker per class.
+Each class scales independently by configuration, e.g.:
+
+CPU: 2
+NET: 4
+PUB: 2
+AI: 3
+
+Workers are shared by all Content Accounts. Never clone the
+application or create one worker set per Content Account.
+Account identity travels with the job (§9A), not the worker.
+
+GPU-heavy work stays governed by the GPU resource manager
+and lock (§50, §51) regardless of worker counts.
+On the current RTX 3060 6 GB: heavy GPU concurrency = 1
+unless measured safe otherwise (§172).
+
+
+# =====================================================================
 # 91. IDEMPOTENCY
 # =====================================================================
 
@@ -1977,6 +3144,38 @@ source + TimelineMap + RenderPlan
 
 publication:
 content version + platform + account
+
+
+# =====================================================================
+# 91A. PAID AND SIDE-EFFECTING REMOTE CALLS
+# =====================================================================
+
+STATUS: PLANNED (Phase 5 for paid AI calls; every later
+paid or side-effecting provider from its first call).
+
+General pattern for any remote call that costs money or
+changes remote state (paid AI, media generation, uploads):
+
+persist intent / budget reservation (§126)
+→ SUBMITTING
+→ ONE controlled network submission
+
+If the outcome is ambiguous (timeout, connection lost after
+sending, crash):
+
+OUTCOME_UNKNOWN
+→ reconcile with the provider
+→ retry only when known safe
+
+Never fall back to another model or provider after
+OUTCOME_UNKNOWN (§45A).
+
+Disable SDK automatic retries for paid mutations where a
+retry could create a duplicate paid job or action. The
+Factory owns retries (§92).
+
+PUBLISH_STATUS_UNKNOWN (§102) is this pattern applied to
+publishing.
 
 
 # =====================================================================
@@ -2066,16 +3265,99 @@ Do not publish 30 overdue videos immediately by accident.
 # 97. TIMEZONE
 # =====================================================================
 
-Use IANA timezone.
+Timezone belongs to the Content Account / schedule context.
+
+Use IANA timezone identifiers, e.g.:
+
+Asia/Tashkent
+America/New_York
+Europe/Berlin
+Asia/Almaty
 
 Account timezone is user-configurable.
 
 Do not invent timezones.
 
+Do not assume an account uses the computer's local timezone.
+
+Store timestamps canonically in UTC.
+Display and schedule in the Content Account timezone.
+
+Scheduler must stay safe across:
+
+- DST transitions
+- Windows sleep
+- restart
+- missed schedule
+- timezone changes
+
+Catch-up policies stay SKIP / QUEUE_ONE / QUEUE_ALL (§96).
+
 
 # =====================================================================
 # 98. PLATFORM CONNECTION
 # =====================================================================
+
+A PlatformConnection belongs to a Content Account.
+
+Do NOT model:
+
+YouTube   = one global account
+TikTok    = one global account
+Instagram = one global account
+
+Model:
+
+ContentAccount
+    ↓
+PlatformConnection[]
+
+Example:
+
+Gaming
+ ├── YouTube   → Gaming YouTube identity
+ ├── TikTok    → Gaming TikTok identity
+ ├── Instagram → Gaming Instagram identity
+ ├── Threads   → Gaming Threads identity
+ ├── X         → Gaming X identity
+ ├── Facebook  → Gaming Facebook identity
+ └── VK        → Gaming VK identity
+
+Food has its own, separate identities.
+
+One Content Account MAY have more than one connection to the
+same platform:
+
+Gaming
+ ├── YouTube-US
+ └── YouTube-EU
+
+Uniqueness is:
+
+(ContentAccount, Platform, ConnectionIdentity)
+
+never a globally unique Platform, and never "exactly one
+connection per platform per account".
+
+Publishing targets are explicit. A publishing job names a
+specific PlatformConnection, not a platform type:
+
+Bad:     platform = YouTube
+Correct: content_account = Gaming
+         platform_connection = Gaming_YouTube_US
+
+Platform roadmap (per-account connections for at least):
+
+YouTube
+TikTok
+Instagram
+Threads
+X
+Facebook
+VK
+
+This is architecture, not a claim of integration.
+Actual integrations are phase-scoped (§165).
 
 Publisher abstraction:
 
@@ -2083,6 +3365,18 @@ YouTubePublisher
 TikTokPublisher
 InstagramPublisher
 FuturePublisher
+
+Publishing always goes through a typed Publisher
+implementation under one specific PlatformConnection.
+The first Publisher is direct, official YouTube publishing.
+An external service such as Postiz may later become an
+optional Publisher backend (deferred, §173A); its MCP is
+never a production publishing path (§147C).
+
+STATUS: PLANNED (first publisher phase, §165). Known gap:
+there is no PlatformConnection table yet; the account
+config key `platforms` is a target-platform preference, and
+the Connections page shows one status per platform.
 
 
 # =====================================================================
@@ -2098,6 +3392,30 @@ Handle:
 - auth failures
 
 Avoid simultaneous refresh by several workers.
+
+Credential ownership:
+
+OAuth tokens and platform credentials belong to ONE
+PlatformConnection. Never attach a publishing token globally
+to a platform type ("YouTube").
+
+Deleting or disabling one Content Account or PlatformConnection
+never removes or invalidates credentials of another connection.
+
+Secrets live only in the secure credential store
+(Windows Credential Manager via keyring).
+
+The database stores only safe references: credential IDs and
+the metadata needed to locate the secret.
+
+Secrets never appear in:
+
+- frontend
+- logs
+- API responses
+- database plaintext
+- exported diagnostics
+- backups (§146)
 
 
 # =====================================================================
@@ -2117,6 +3435,47 @@ Store capabilities independently per platform:
 
 
 # =====================================================================
+# 100A. PLATFORM POLICY LAYER
+# =====================================================================
+
+Keep ONE shared content pipeline.
+Do NOT fork the pipeline per social platform.
+
+Platform differences live in a policy/adapter layer.
+Each platform adapter may define:
+
+- accepted aspect ratios
+- duration limits
+- file limits
+- codecs/containers
+- metadata limits
+- title rules
+- description rules
+- hashtag handling
+- thumbnail capabilities
+- rate limits
+- OAuth scopes
+- upload semantics
+- publication status reconciliation
+- scheduling support
+- analytics availability
+- retry behavior
+
+Publishing flow:
+
+canonical final content
+        ↓
+Platform Policy Validation
+        ↓
+platform-specific package
+        ↓
+Publisher Adapter (§98)
+
+Capabilities (§100), render profiles (§134) and quotas (§101)
+feed this layer.
+
+
+# =====================================================================
 # 101. API QUOTA MANAGER
 # =====================================================================
 
@@ -2130,6 +3489,9 @@ retry timing
 Do not hardcode today's quota values permanently.
 
 Do not bypass platform limits.
+
+The first quota ledger is the YouTube search-call ledger
+(§29A). STATUS: PLANNED (Phase 5).
 
 
 # =====================================================================
@@ -2150,7 +3512,23 @@ Set:
 
 PUBLISH_STATUS_UNKNOWN
 
-Do NOT immediately upload again.
+Do NOT upload again immediately or blindly after a crash or
+timeout.
+
+Required flow:
+
+upload uncertain
+      ↓
+PUBLISH_STATUS_UNKNOWN
+      ↓
+reconcile with remote platform (§103)
+      ↓
+if found remotely:
+    mark PUBLISHED
+else:
+    safe retry according to the platform policy (§100A)
+
+Duplicate uploads must be prevented.
 
 
 # =====================================================================
@@ -2221,6 +3599,31 @@ DAY_30
 
 Keep raw provider data where appropriate.
 
+Raw metric snapshots stay separate from derived analysis.
+Missing values stay UNKNOWN, never silently 0 (§122A).
+Platform revenue estimates are analytics snapshots, not
+money records (§128A).
+
+Analytics attribution:
+
+Post-publication performance links back to the exact content
+configuration that produced the clip (provenance, §114),
+per Content Account and PlatformConnection.
+
+Questions it must answer, e.g.:
+
+Which hook archetype performed better?
+Which subtitle style?
+Which clip duration?
+Which source type?
+Which AI ranking combination?
+Which crop mode?
+Which branding/template?
+Which publication time?
+
+Later edits never overwrite historical configuration.
+Use immutable / versioned references.
+
 
 # =====================================================================
 # 107. LEARNING ENGINE
@@ -2263,12 +3666,30 @@ minimum sample
 observation period
 confidence threshold
 
-Learning cannot disable:
+Learning may optimize:
+
+ranking weights
+preferred durations
+hook styles
+source preferences
+template preferences
+publication timing
+AI routing weights where allowed
+
+Learning cannot disable or bypass:
 
 rights checks
-quality checks
-budget
+content safety rules
+budget ceilings
+security controls
+Quality Gate minimums
+duplicate protections
 platform safeguards
+AI disclosure (§129A)
+commercial disclosure (§129A)
+human review gates (§132A)
+consent / likeness (§129A)
+offer eligibility (§128A)
 
 
 # =====================================================================
@@ -2296,14 +3717,17 @@ Variables:
 # 110. EXPERIMENT VALIDITY
 # =====================================================================
 
-Classify:
+Classify every piece of learning evidence:
 
-NATIVE_AB_TEST
-CONTROLLED_EXPERIMENT
-OBSERVATIONAL_VARIANT_TEST
+OBSERVATIONAL           ordinary published performance
+CONTROLLED_EXPERIMENT   a Factory-run controlled comparison
+NATIVE_AB_TEST          a platform's own A/B test
 
 Do not pretend every two-post comparison is scientifically
-controlled.
+controlled. No causal claims from OBSERVATIONAL evidence.
+
+(OBSERVATIONAL replaces the earlier name
+OBSERVATIONAL_VARIANT_TEST, DECISIONS FA-EVIDENCE.)
 
 
 # =====================================================================
@@ -2384,6 +3808,42 @@ Source
 → Publication
 → Analytics
 
+Every produced clip keeps enough provenance for analytics and
+Learning. Where applicable it records:
+
+- Content Account
+- source ID
+- source URL / provider ID
+- source timestamps
+- TimelineMap version
+- discovery config version
+- AI provider
+- AI model IDs
+- prompt / version identifiers
+- model role outputs
+- hook strategy
+- clip-selection version
+- crop/composition strategy
+- subtitle style/version
+- branding profile/version
+- template/version
+- audio processing version
+- render version
+- Quality Gate result
+- rights result
+- publication targets (PlatformConnections)
+- experiment / variant IDs
+
+Without provenance, Learning cannot tell what caused
+performance differences.
+
+AI call provenance is §140. Generative output also records
+producer / template, CharacterVersion and WorkflowRecipe
+provenance (§2D, §84B; FUTURE). AI disclosure is derived
+from this provenance (§129A).
+
+STATUS: PLANNED (from the first produced clip).
+
 
 # =====================================================================
 # 115. STORAGE ABSTRACTION
@@ -2401,6 +3861,90 @@ Future:
 
 S3CompatibleStorage
 RemoteWorkerStorage
+
+
+# =====================================================================
+# 115A. ARTIFACT CLASSES AND LIFECYCLE
+# =====================================================================
+
+Temporary and persistent media get explicit lifecycle policies.
+Do NOT use one cleanup rule for everything.
+
+Artifact classes:
+
+- downloaded source
+- proxy
+- extracted audio
+- Whisper audio
+- keyframes
+- analysis artifacts
+- tracking artifacts
+- subtitle files
+- temporary render
+- final render
+- thumbnail
+- publication assets
+- generated media (FUTURE, §84A)
+
+Each artifact class has:
+
+- lifecycle state
+- retention policy
+- TTL where appropriate
+- ownership / job reference
+- checksum (§73)
+- provenance (§114)
+- safe deletion rules
+
+Default principle:
+
+Do not delete the original downloaded source immediately
+after render. Keep required artifacts until the publication
+outcome is known.
+
+Flow:
+
+SOURCE
+→ processing
+→ final render
+→ upload attempted
+→ remote publication reconciled
+→ confirmed publication
+→ configurable retention window
+→ cleanup
+
+Retention and TTL are configuration, per artifact class.
+
+STATUS: PLANNED (Phase 6).
+
+MEDIA DATA VOCABULARY (DECISIONS FA-VOCAB)
+
+Use ONLY:
+
+Source        an external item found by discovery (§18A)
+Artifact      a file / media object the Factory holds
+              (the downloaded file of a Source is an
+              Artifact of class "downloaded source")
+ArtifactUse   how one Artifact is used in one run
+
+Do NOT create competing generic synonyms:
+
+Asset
+MediaAsset
+ReferenceAsset
+
+ArtifactUse examples:
+
+CONTENT_SOURCE
+MOTION_REFERENCE
+STYLE_REFERENCE
+CHARACTER_REFERENCE
+SCENE_REFERENCE
+AUDIO_REFERENCE
+
+Proxy, generated and final are Artifact classes / lifecycle
+states, never ArtifactUse values. ArtifactUse is not a
+provider input role (§84A).
 
 
 # =====================================================================
@@ -2455,6 +3999,24 @@ publication IDs
 analytics
 audit data
 
+Cleanup is configuration-driven, observable and safe:
+
+- configurable TTL by artifact class (§115A)
+- disk-pressure cleanup
+- protected artifacts
+- currently referenced artifacts
+- publication / reconciliation state
+- cleanup audit log
+
+Never delete an artifact still needed by:
+
+- an active job
+- a retry
+- reconciliation
+- human review
+- a scheduled publish
+- an analytics / provenance requirement
+
 
 # =====================================================================
 # 119. DISK MONITOR
@@ -2467,6 +4029,9 @@ WARNING
 CRITICAL
 
 Stop large new downloads before disk fills completely.
+
+Under disk pressure, degrade safely (pause intake, clean only
+eligible artifacts per §118). Never delete required data blindly.
 
 
 # =====================================================================
@@ -2509,6 +4074,36 @@ business logic.
 
 
 # =====================================================================
+# 122A. DATA CONVENTIONS
+# =====================================================================
+
+Binding on all new code and schema (DECISIONS FA-MUTATION,
+FA-MONEY).
+
+UNKNOWN IS NOT ZERO
+
+NULL means unknown / not reported. 0 means a known zero.
+Never store, aggregate or display an unknown value as 0:
+metrics, costs, revenue, quotas, budgets. The UI shows an
+unknown value as unknown or "—" (DECISIONS P41-PAID).
+
+VERSIONED MUTABLE OBJECTS
+
+Every NEW mutable domain object has an integer `version`.
+An update states the version it expects; a mismatch fails
+(optimistic concurrency) and never silently overwrites.
+
+PUBLIC READ DTOS
+
+API responses and the UI read typed public DTOs, never
+database rows directly. DTOs never carry secrets (§99).
+
+Also: explicit account scope (§9A), one mutation path
+(§123A), Money (§125A), UTC timestamps (§97), declared time
+domains (§38).
+
+
+# =====================================================================
 # 123. STRUCTURED LOGGING
 # =====================================================================
 
@@ -2521,6 +4116,57 @@ account_id
 worker_id
 
 Never log secrets.
+
+
+# =====================================================================
+# 123A. ONE MUTATION PATH AND AUDIT
+# =====================================================================
+
+Binding on all new code (DECISIONS FA-MUTATION).
+
+Every domain-state mutation goes through a named backend
+service command. The UI and the API never write state
+another way and hold no second business-logic path.
+
+AUDITED COMMANDS
+
+Every mutation caused by:
+
+- a person (UI, CLI)
+- Copilot, through an applied ChangeProposal (§147B)
+- an MCP client, through an applied ChangeProposal (§147C)
+- a policy decision
+
+including configuration, AI routing (§45A), budget and
+settings changes. Each writes an audit_log row (actor,
+action, target, detail) in the same transaction as the
+change.
+
+NOT AUDITED
+
+Mechanical worker transitions (lease, heartbeat, retry,
+progress). They go through the queue's own state functions
+and are recorded with the job (§89, §90), not in the audit
+table.
+
+TYPED ACTOR
+
+Every audited mutation records a typed actor string that
+fits the existing audit_log.actor column:
+
+ui, cli, user:<id>         a person
+scheduler                  the scheduler
+worker:<class>             a worker class
+learning                   the Learning Engine
+policy:<rule>              a policy decision
+seed                       configuration seeding
+copilot:<session id>       Copilot (FUTURE)
+mcp-client:<name>          an MCP client (FUTURE)
+
+Known gap (STATUS: CURRENT): AI routing changes write
+system_state with an actor but no audit row and no version
+(factory/backend/ai/roles.py, set_role_model). Phase 4.2
+moves them behind an audited command.
 
 
 # =====================================================================
@@ -2552,6 +4198,75 @@ estimated
 reserved
 actual
 
+Every paid AI operation is attributable to:
+
+- its owning run (below)
+- Content Account
+- job, where one exists
+- provider
+- model
+- AI role
+- input usage
+- output usage
+- estimated cost
+- actual cost if available
+- timestamp
+- latency
+- success/failure
+
+Never fabricate unknown provider costs: unknown stays unknown.
+
+OWNING RUN (DECISIONS FA-RUNOWNER)
+
+Every AI call, budget reservation and cost row references
+exactly ONE owning run:
+
+discovery_run_id   (Phase 5)
+pipeline_run_id    (later production phases, §2A)
+
+Both columns are nullable and a check constraint requires
+exactly one. The only exception is an explicit GLOBAL /
+system case, allowed for maintenance calls only and always
+carrying a reason. content_account_id is always stored on
+run-owned rows. Phase 5 never invents a placeholder
+PipelineRun.
+
+STATUS: PLANNED (Phase 5).
+
+All amounts use the Money representation (§125A).
+Known gap: ai_calls.estimated_cost_usd and actual_cost_usd
+are float USD columns (migration 0003). Phase 4.2 migrates
+them to Money before Phase 5 writes its first paid cost.
+
+
+# =====================================================================
+# 125A. MONEY
+# =====================================================================
+
+Binding on every new money field (DECISIONS FA-MONEY).
+STATUS: PLANNED (Phase 4.2) for ai_calls.
+
+Canonical money value:
+
+amount_micros   int64 (1 unit of currency = 1,000,000 micros)
+currency        ISO 4217 code (e.g. USD)
+
+for every cost, budget, reservation, estimate and revenue
+amount. Never floats.
+
+NULL = unknown. 0 = known zero (§122A).
+
+Aggregates (totals, budgets, dashboards) GROUP BY currency.
+Never silently sum different currencies. Conversion happens
+only with a stored rate and its rate date.
+
+Native non-money units (TOKENS, CREDITS, XTR, ...) stay in
+native amount / unit fields next to the money value. They
+are not money.
+
+Never label incomplete revenue minus cost as "profit". Use
+"known contribution" with a completeness indicator.
+
 
 # =====================================================================
 # 126. BUDGET RESERVATION
@@ -2563,6 +4278,26 @@ atomically reserve budget.
 
 Prevent two workers spending the same remaining budget.
 
+Checking the budget alone is insufficient with parallel workers.
+
+Flow:
+
+check budget
+      ↓
+atomically reserve expected cost
+      ↓
+perform request
+      ↓
+record actual cost
+      ↓
+release / adjust reservation
+
+Fallback escalation to a more expensive model
+(and TIE_BREAKER, §46A) must also reserve budget first.
+
+A reservation belongs to the same owning run as its call
+(§125). STATUS: PLANNED (Phase 5).
+
 
 # =====================================================================
 # 127. BUDGET LIMITS
@@ -2570,12 +4305,41 @@ Prevent two workers spending the same remaining budget.
 
 Support:
 
+per AI call where useful
 per job
-per Account
-per day
-per month
+per Content Account per day
+per Content Account per month
+optional global daily / monthly limits
 per provider
 per experiment
+
+STATUS: PLANNED (Phase 5). Today budgets are configuration
+only ([budgets] in configs/global.toml, all 0) and no code
+makes a paid call.
+
+PAID AI POLICY (DECISIONS FA-BUDGET, 2026-10-02)
+
+Committed / default configuration:
+
+paid AI calls   DISABLED
+daily cap       0
+monthly cap     0
+
+Tests and CI always use MockAIProvider (§156).
+
+When the user explicitly enables real paid Phase 5 ranking,
+the initial local beta caps are:
+
+USD 2 per day
+USD 20 per month
+
+The caps are configurable. They are NEVER raised silently:
+only a person changes them, through an audited command
+(§123A). Learning, AI, Copilot and code defaults cannot
+raise them (§108).
+
+A paid call needs paid AI enabled AND a successful budget
+reservation (§126) within every applicable cap.
 
 
 # =====================================================================
@@ -2600,6 +4364,72 @@ Do NOT implement:
 
 
 # =====================================================================
+# 128A. MONETIZATION
+# =====================================================================
+
+STATUS: FUTURE. Not in Phase 5.
+
+Revenue categories (a classification, not four subsystems):
+
+PLATFORM_REVENUE
+AFFILIATE
+SPONSORSHIP
+OWN_PRODUCT
+
+Future minimal domain:
+
+Offer
+Placement
+TrackedLink
+MonetizationEvent
+RevenueSource
+
+plus the Money value (§125A) and a CommercialDisclosure
+state (§129A).
+
+Do NOT create now: Advertiser, Partner, AffiliateProgram,
+commercial Campaign, Contract, AdCreative, ConversionEvent,
+FinanceLedger. ("Campaign" stays the topic campaign, §21.)
+
+Platform revenue needs no artificial Offer.
+
+Clicks are analytics, not money records. Platform revenue
+estimates are analytics snapshots (§106). Commercial facts
+(payouts, conversions, commissions, refunds) are
+append-only MonetizationEvent history.
+
+ATTRIBUTION
+
+Publication is the attribution hub. A money record stores
+only the attribution the external source actually reported
+or that was recovered:
+
+account
+PlatformConnection
+publication
+offer
+tracked link / code
+attribution basis
+
+PipelineRun, producer, CharacterVersion, ContentPattern,
+creative mode, provider / model and experiment are
+analytics joins through publication / provenance. Never copy
+them onto every money row.
+
+Viral Remake gets no separate finance subsystem.
+
+COMMERCIAL LINKS
+
+LLMs never invent or directly output final commercial URLs
+or promo codes. They reference trusted IDs / placeholders. A
+deterministic Factory link builder builds the final URLs
+from trusted Offer / TrackedLink records.
+
+Revenue that is not reported stays UNKNOWN, never 0
+(§122A).
+
+
+# =====================================================================
 # 129. CONTENT SAFETY
 # =====================================================================
 
@@ -2611,6 +4441,76 @@ Support Account-specific rules for:
 - dangerous topics
 - brand suitability
 - prohibited themes
+
+Content Safety result:
+
+SAFE
+REVIEW
+BLOCK
+
+This is NOT rights/licensing (§32). A SAFE result never
+overrides UNKNOWN rights. REVIEW routes to SAFETY_REVIEW
+(§132A).
+
+
+# =====================================================================
+# 129A. POLICY AXES
+# =====================================================================
+
+Binding principles (DECISIONS FA-POLICY). Each axis is
+enforced from the phase that first needs it: Budget in
+Phase 5; Rights and Content Safety with the first
+publishable content; AI Disclosure, Commercial Disclosure
+and Consent / Likeness with generative and monetization
+work (FUTURE).
+
+ONE Factory-owned policy / checkpoint architecture with
+INDEPENDENT axes:
+
+Rights                  (§32)
+Content Safety          (§129)
+Budget                  (§126, §127)
+Platform Policy         (§100A)
+AI Disclosure
+Commercial Disclosure
+Consent / Likeness
+
+No composite master score. One axis never compensates for
+another. A blocking axis stops the item at the REVIEW gate
+with an explicit reason (§132A); a new axis adds its own
+reason code when it is built.
+
+UNKNOWN rights block automatic publication (§32, AN-5).
+Availability, searchability or transformation never imply
+ownership or commercial reuse rights (§33).
+
+AI DISCLOSURE
+
+Whether published content must be labelled as AI-generated
+or AI-altered is derived deterministically from its
+provenance (§114) and the platform policy. It is never
+chosen by an LLM or by Learning.
+
+COMMERCIAL DISCLOSURE
+
+Whether content must carry a commercial / paid-promotion
+disclosure is derived deterministically from its active
+commercial relationships (Offers, Placements, §128A). It is
+never chosen by an LLM or by Learning, and it cannot be
+bypassed.
+
+CONSENT / LIKENESS
+
+Content that uses the likeness or voice of a real,
+identifiable person needs a valid ConsentRecord (§2D) that
+covers that person and that use. Revoked or expired consent
+blocks new use.
+
+RIGHTS INHERITANCE FOR REPLACE
+
+See §2B: a REPLACE output is never better than its Source's
+rights; on a non-OWN / LICENSED / PARTNER Source it is
+UNKNOWN.
 
 
 # =====================================================================
@@ -2657,6 +4557,35 @@ MANUAL
 Initial default:
 
 REVIEW
+
+
+# =====================================================================
+# 132A. REVIEW REASONS
+# =====================================================================
+
+The approval MODE (§132) is account policy. An item that
+stops for a human never sits in one generic REVIEW state:
+it carries an explicit reason.
+
+Review outcomes / reasons, e.g.:
+
+AUTO_APPROVED
+NEEDS_REVIEW
+RIGHTS_REVIEW
+QUALITY_REVIEW
+SAFETY_REVIEW
+METADATA_REVIEW
+PUBLISH_REVIEW
+
+An item awaiting review exposes:
+
+- why it stopped
+- which rule caused it
+- what information is needed
+- whether user approval can resolve it
+
+UNKNOWN rights always stop in RIGHTS_REVIEW (§32, AN-5).
+Rights safeguards are not bypassable by Learning or AI.
 
 
 # =====================================================================
@@ -2769,6 +4698,24 @@ prompt version
 settings
 timestamp
 
+PROMPTS AND CALL PROVENANCE (DECISIONS FA-PROMPT)
+
+STATUS: PLANNED (Phase 5, before any real AI ranking call).
+
+Prompts are version-controlled files in the repository.
+
+Every AI call records:
+
+- prompt id and hash
+- provider id
+- model id (the requested ModelRef, §45)
+- served model / version when the provider reports it
+- config snapshot reference
+- usage
+- cost (Money, §125A)
+- latency
+- result provenance (owning run, §125; role; outcome)
+
 
 # =====================================================================
 # 141. AI CACHE
@@ -2812,6 +4759,9 @@ templates
 
 Review before commercial deployment.
 
+For local / open models, commercial safety covers the full
+WorkflowRecipe dependency closure (§84B).
+
 
 # =====================================================================
 # 144. REMOTE WORKERS — FUTURE
@@ -2825,6 +4775,33 @@ restricted credentials
 signed jobs
 expiring artifact URLs
 checksums
+
+REMOTE COMPUTE (STATUS: FUTURE)
+
+The local Factory stays the brain / orchestrator. A remote
+GPU is an execution worker, not the main database or
+application.
+
+Execution targets may eventually be:
+
+LOCAL_CPU
+LOCAL_GPU
+HOSTED_API
+REMOTE_GPU
+
+A manually provisioned remote ComfyUI / Wan worker is still
+a MediaGenerationProvider endpoint (§84A). No
+ComputeProvider is needed for it.
+
+A ComputeProvider is introduced ONLY when the Factory itself
+must:
+
+- create / start a GPU machine
+- select hardware
+- attach storage
+- manage its lifetime
+- auto-stop it
+- attribute compute-session costs
 
 
 # =====================================================================
@@ -2847,15 +4824,26 @@ rate limiting
 # 146. BACKUP
 # =====================================================================
 
-Backup:
+Back up the Factory as one coherent system:
 
 database
 configs
-metadata
+account definitions
+schedules
+branding metadata
+templates
+content metadata
 rights evidence
+analytics
 experiments
+model / prompt / config versions
 
 Temporary media does not need permanent backup by default.
+
+Secrets in Windows Credential Manager are NOT portable with a
+normal project backup and are never exported into backup
+archives. On a new machine, platform and AI credentials must
+be connected again.
 
 
 # =====================================================================
@@ -2877,6 +4865,150 @@ Events:
 - OAuth expired
 - disk critical
 - GPU worker crash
+
+
+# =====================================================================
+# 147A. AI COPILOT
+# =====================================================================
+
+STATUS: FUTURE. Not in Phase 5.
+
+Copilot is an interactive, THIN consumer of Factory
+services. It is NOT:
+
+- a production engine
+- an administrator
+- a scheduler
+- a background autonomous agent
+- a second policy engine
+- a second database path
+
+Capabilities: READ and PROPOSE only.
+
+No direct publish, spend, delete, credential, rights,
+safety, disclosure or budget mutation. Every change goes
+through a ChangeProposal (§147B).
+
+Future minimum runtime: CopilotSession, CopilotLoop and the
+ToolGateway (§147C). COPILOT is simply an AIRole for model
+selection (§45A).
+
+Rejected for now: LangGraph, CrewAI, AutoGen, multi-agent
+hierarchies, A2A, background Copilot, reflection / planner
+agent frameworks.
+
+UI: a right-side contextual panel, not the primary
+interface (§7).
+
+
+# =====================================================================
+# 147B. CHANGE PROPOSAL
+# =====================================================================
+
+STATUS: FUTURE.
+
+ChangeProposal is the single path by which Copilot or an MCP
+client can change anything. It is a first-class, generic
+entity. Minimum shape:
+
+scope (ACCOUNT / GLOBAL)
+content_account_id
+command
+target type / id
+payload
+base_version
+summary / rationale
+evidence refs
+proposed_by (typed actor, §123A)
+status (e.g. PENDING, APPLIED, REJECTED, STALE, FAILED,
+        EXPIRED)
+decision fields
+applied ref
+failure reason
+expires_at
+
+No stored risk / permission fields: risk and required
+confirmations come from the Factory command registry.
+
+Optimistic concurrency is mandatory: base_version,
+conditional update, STALE on mismatch, no automatic rebase.
+
+Application path:
+
+ChangeProposal
+→ the user presses Apply
+→ the SAME service command the normal UI uses (§123A)
+→ all normal policy gates (§129A)
+
+
+# =====================================================================
+# 147C. TOOL GATEWAY AND MCP
+# =====================================================================
+
+STATUS: FUTURE. Not in Phase 5.
+
+TOOL GATEWAY
+
+One typed ToolGateway is reused by the in-process Copilot
+and by the Factory-as-MCP-server. Internal tool kinds: READ
+and PROPOSE. The only domain-write tool is
+create_change_proposal. No direct tools such as
+request_generation, request_publish or request_compute.
+
+MCP BOUNDARY
+
+MCP is interactive / research / extensibility
+infrastructure. It is NEVER the unattended production path.
+
+A typed adapter is mandatory when an integration:
+
+- runs unattended
+- changes public state
+- spends money or quota
+- creates authoritative production records
+- acts through a PlatformConnection
+- needs idempotency / reconciliation
+- has legal or policy weight
+
+MCP fits when a human is actively in the loop, the result
+is research / reference material, failure is harmless and
+no production reconciliation is needed.
+
+MCP CLIENT
+
+The Factory itself runs the MCP client. Never rely on
+vendor-hosted MCP execution by a model provider for Factory
+orchestration. The Factory discovers external tools and
+exposes approved ones to the model through the normal
+ChatModelProvider tool-calling contract (§45B).
+
+Initial MCP use is Tools only. No MCP prompts, sampling,
+roots, apps or tasks without a real need.
+
+External tool permissions, per tool: OFF / ASK / AUTO
+(default OFF). Once a Copilot session has loaded
+Factory-private data, every external MCP call becomes ASK
+and shows the complete outgoing arguments. Side-effecting
+external tools are never AUTO.
+
+MCP ON WINDOWS
+
+A Windows Job Object is not a security sandbox. A stdio MCP
+server is trusted, installed software. Local stdio servers
+are added / configured only through the CLI, with the exact
+executable and arguments shown and pinned. The web UI may
+enable or disable a known server but never offers a "launch
+arbitrary command" path.
+
+FACTORY AS MCP SERVER
+
+Local stdio first. Remote HTTP only after a real, secure
+server deployment exists (§145). It reuses the same
+ToolGateway and exposes READ tools and
+create_change_proposal only: never direct publish, spend,
+delete or security-policy changes. Even localhost MCP
+clients get their own scoped client tokens; a CSRF header is
+not local-process authentication.
 
 
 # =====================================================================
@@ -3027,6 +5159,16 @@ MockPublisher
 MockDownloader
 
 Allow testing without spending money or posting real content.
+
+MockAIProvider is REQUIRED (DECISIONS AN-7, FA-PROMPT):
+
+- it exists before any paid AI call is possible;
+- it is the default provider in tests and CI;
+- it is built in Phase 5, step 1 (STATUS: PLANNED).
+
+Known gap: no MockAIProvider exists yet. The Phase 2 [ai]
+"mock" keys in configs/global.toml predate the role router
+and are not used by it.
 
 
 # =====================================================================
@@ -3281,6 +5423,21 @@ SEARCH NOW
 DRY RUN
 START AUTOPILOT
 
+Phase 5 Discovery UI (STATUS: PLANNED, Phase 5): account-
+scoped (/a/<account key>/..., §7). It builds on the Phase 4
+Discovery page (discovery settings, topic overrides,
+manual-search requests) and adds:
+
+- DiscoveryProfiles: create, edit, delete
+- run now / scheduled run
+- results list with signals, why found, rights status and
+  data provenance
+- no virality probability (§14A)
+- YouTube data shown per the approved route (§29A)
+
+Autopilot, Dry Run and Shorts creation arrive with the
+phases that back them (§165).
+
 
 # =====================================================================
 # 162. SPECIFIC TOPIC UI
@@ -3381,6 +5538,8 @@ QUALITY GATE
         ↓
 USER APPROVAL IF REQUIRED
         ↓
+PLATFORM PACKAGE (§100A)
+        ↓
 BUDGET / QUOTA CHECK
         ↓
 PUBLISH
@@ -3463,9 +5622,60 @@ Queue + leases + scheduler + workers.
 
 PHASE 4
 Web Control Center + Accounts + Discovery UI.
+4.1: RU/EN localization, AI gateway and role-routing
+foundation (DECISIONS P41-*).
+
+PHASE 4.2
+Pre-Phase 5 closeout (DECISIONS FA-P42). Only:
+- AI routing changes through an audited command (§123A)
+- ai_calls cost columns → Money (§125A), existing data kept
+- UX scope corrections (§7)
+Phase 5 starts only after Phase 4.2 is reviewed and merged.
 
 PHASE 5
-Auto Discovery + Search Profiles + Source database.
+Discovery Foundation: YouTube only, intent CLIP_SOURCE only
+(DECISIONS FA-P5SCOPE). In this order:
+
+1. AI foundation: ChatModelProvider contract (§45B),
+   ProviderRegistry, RoleRouter, opaque ModelRef (§45),
+   MockAIProvider (default in tests and CI, §156), AnyModel
+   as one provider instance, prompt versioning and call
+   provenance (§140), budget reservation for paid calls
+   (§126), SDK retries off for paid calls (§91A).
+2. Discovery data: DiscoveryProfile, DiscoveryRun,
+   DiscoveryEvent, Source (factory-wide), SourceMetricSnapshot,
+   SourceScore (§18A, §14A); migrations with `version` on
+   mutable rows (§122A).
+3. SourceProvider interface + YouTube Data API
+   implementation (search + metadata only; API key in
+   Windows Credential Manager).
+4. YouTube quota ledger: daily search-call budget (default
+   100 search calls), per-profile allocation, hard stop at
+   the limit (§29A).
+5. Retention job: refresh or delete third-party YouTube data
+   and snapshots at retain_until (§29A).
+6. Source-level dedup only: (provider, external_id) plus
+   canonical URL normalisation (§26). The other five §88
+   levels stay PLANNED.
+7. Rights metadata: the provider-reported licence and
+   provenance stored as evidence; default rights status
+   UNKNOWN; nothing in Phase 5 sets OWN / LICENSED (§32).
+8. Scores: CHANNEL_OUTLIER and VELOCITY (deterministic),
+   NICHE_RELEVANCE and SHORT_POTENTIAL (AI ranking, metadata
+   only), with reasons and provenance (§14A).
+9. Discovery UI (account-scoped): profiles CRUD, run now /
+   scheduled run, results list with signals, why found,
+   rights status, data provenance; no virality probability
+   (§161).
+10. Verification run + short report, then STOP.
+
+NOT in Phase 5: media download, ASR, clipping / render,
+publishing, trend providers, ContentPattern, Viral Remake,
+Characters, MediaGenerationProvider production integration,
+ComfyUI, remote GPU, ComputeProvider, MCP, Copilot,
+ChangeProposal, monetization, any second Source provider.
+
+Paid AI stays disabled by default (§127).
 
 PHASE 6
 Media ingestion + FFprobe + Proxy + Storage.
@@ -3650,6 +5860,9 @@ SERIALIZE HEAVY GPU WORKLOADS.
 
 Only increase GPU concurrency after real hardware testing.
 
+Scaling CPU / NET / PUB / AI workers (§90A) does not change
+heavy GPU concurrency.
+
 
 # =====================================================================
 # 173. PLATFORM / SAFETY RULE
@@ -3669,6 +5882,56 @@ Never implement features whose purpose is:
 
 
 # =====================================================================
+# 173A. WHAT NOT TO BUILD
+# =====================================================================
+
+Rejected for now (DECISIONS FA-DEFER). Revisit only when a
+real, demonstrated need appears, and record the change in
+DECISIONS first.
+
+- full NLE / video editor
+- own downloader
+- own scene detector
+- own diarization engine
+- general node-graph engine
+- separate Character engine
+- separate Viral Remake backend
+- WorkflowBackend core abstraction
+- large ModelRegistry database
+- separate finance ledger / accounting
+- multi-agent framework
+- autonomous Copilot
+- MCP production backbone
+- Factory-owned MCP bridge SDK
+- ComputeProvider before lifecycle management is actually
+  needed (§144)
+- vector DB merely for Copilot
+- any large registry / subsystem without a demonstrated
+  consumer
+
+Deferred entirely: not designed now. The trigger that
+reopens each is in brackets.
+
+- ComputeProvider [the Factory must start / stop billable
+  machines, §144]
+- separate SpeechProvider [streaming, phoneme, realtime TTS
+  needs, §84A]
+- dynamic cheapest / fastest routing [benchmark evidence,
+  §45A]
+- Postiz or another external Publisher backend
+- remote HTTP MCP server [a secure server deployment exists,
+  §147C]
+- MCP prompts, sampling, roots, apps, tasks
+- Wardrobe, Prop, Location, Relationship, EpisodeFormat,
+  ContinuityReport, CharacterExperiment tables (§2D)
+- Advertiser, Partner, AffiliateProgram, commercial
+  Campaign, Contract, AdCreative, ConversionEvent,
+  FinanceLedger (§128A)
+- trend providers; intents TREND_RESEARCH /
+  MOTION_REFERENCE / SCENE_REFERENCE in code (§18A)
+
+
+# =====================================================================
 # 174. FINAL ARCHITECTURAL RULE
 # =====================================================================
 
@@ -3678,7 +5941,11 @@ ONE MASTER CONTENT ENGINE
 
 with:
 
-ACCOUNTS
+TWO PRODUCER FAMILIES over ONE shared tail (§2A)
++
+CONTENT ACCOUNTS (primary tenant unit)
++
+PLATFORM CONNECTIONS per account
 +
 DEFAULT AUTO DISCOVERY
 +
