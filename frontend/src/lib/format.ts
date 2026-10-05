@@ -51,8 +51,8 @@ function moneyText({ amount_micros, currency }: Money): string {
   const abs = Math.abs(amount_micros);
   const units = Math.floor(abs / 1_000_000);
   const frac = String(abs % 1_000_000).padStart(6, "0").replace(/0{1,4}$/, "");
-  const number = `${amount_micros < 0 ? "-" : ""}${units}.${frac}`;
-  return currency === "USD" ? `$${number}` : `${number} ${currency}`;
+  const sign = amount_micros < 0 ? "-" : "";
+  return currency === "USD" ? `${sign}$${units}.${frac}` : `${sign}${units}.${frac} ${currency}`;
 }
 
 /** Per-currency totals, never added together; null (unknown) shows as "—". */

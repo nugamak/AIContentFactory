@@ -43,10 +43,10 @@ def usd_to_micros(value: float | None) -> int | None:
     amount = Decimal(repr(float(value)))
     if not amount.is_finite():
         raise RuntimeError(f"ai_calls holds a cost that is not a number: {value!r}; fix it before upgrading")
-    micros = int((amount * MICROS_PER_UNIT).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    if not INT64_MIN <= micros <= INT64_MAX:
+    scaled = amount * MICROS_PER_UNIT
+    if not INT64_MIN <= scaled <= INT64_MAX:
         raise RuntimeError(f"ai_calls holds a cost too large for int64 micros: {value!r}")
-    return micros
+    return int(scaled.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def upgrade() -> None:

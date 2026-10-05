@@ -75,6 +75,8 @@ CASES = [
     (0.0000005, (1, "USD")),                 # half a micro: ties away from zero
     (0.0000004, (0, "USD")),                 # below half a micro: rounds to a known 0 (the only loss)
     (1.0000015, (1_000_002, "USD")),
+    (-0.0000005, (-1, "USD")),               # negative ties also round away from zero
+    (-2.75, (-2_750_000, "USD")),
 ]
 
 
@@ -97,6 +99,10 @@ def test_upgrade_converts_float_usd_to_micros_and_keeps_null_unknown(settings):
         assert "estimated_cost_usd" not in types and "actual_cost_usd" not in types
         assert types["estimated_cost_micros"] == "BIGINT" and types["actual_cost_currency"] == "VARCHAR(3)"
         assert set(stored) == {"integer", "null"}                       # no float left
+        with engine.connect() as conn:
+            indexes = conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ai_calls'"
+                                        " AND sql IS NOT NULL")).scalars().all()
+        assert indexes == ["ix_ai_calls_created_at"]                    # kept through the table rebuild
     finally:
         engine.dispose()
 
@@ -116,13 +122,14 @@ def test_mixed_rows_convert_each_cost_on_its_own(settings):
         engine.dispose()
 
 
-def test_a_cost_that_is_not_a_number_stops_the_upgrade(settings):
+@pytest.mark.parametrize("usd, message", [(float("inf"), "not a number"), (1e300, "too large"), (-1e14, "too large")])
+def test_a_cost_that_cannot_be_converted_stops_the_upgrade(settings, usd, message):
     at_revision(settings, "0003")
     engine = make_engine(settings.db_url)
     try:
         with engine.begin() as conn:
-            insert_call(conn, estimated_cost_usd=float("inf"), actual_cost_usd=None)
-        with pytest.raises(RuntimeError, match="not a number"):
+            insert_call(conn, estimated_cost_usd=usd, actual_cost_usd=None)
+        with pytest.raises(RuntimeError, match=message):
             upgrade(settings.db_url)
         assert current_revision(settings.db_url) == "0003"             # nothing half-applied
         with engine.connect() as conn:
