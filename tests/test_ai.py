@@ -238,17 +238,50 @@ def test_costs_distinguish_no_calls_real_zero_and_unknown(migrated, engine):
     factory = make_session_factory(engine)
     now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
     with factory() as s:
-        assert costs_today(s, "Asia/Tashkent", now=now)["spent_usd"] is None          # no call -> no number
+        assert costs_today(s, "Asia/Tashkent", now=now)["spent"] is None              # no call -> no number
     with factory.begin() as s:
         s.add(AICall(provider="anymodel", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=True,
-                     input_tokens=100, output_tokens=10, actual_cost_usd=0.0, created_at=now))
+                     input_tokens=100, output_tokens=10, actual_cost_micros=0, actual_cost_currency="USD",
+                     created_at=now))
     with factory() as s:
         today = costs_today(s, "Asia/Tashkent", now=now)
-    assert today["spent_usd"] == 0.0 and today["calls"] == 1                          # real zero
+    assert today["spent"] == [{"amount_micros": 0, "currency": "USD"}] and today["calls"] == 1   # real zero
     with factory.begin() as s:
         s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True, created_at=now))
         s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
-                     estimated_cost_usd=0.002, created_at=now - timedelta(days=2)))    # yesterday: not counted
+                     estimated_cost_micros=2_000, estimated_cost_currency="USD",
+                     created_at=now - timedelta(days=2)))                              # yesterday: not counted
     with factory() as s:
         today = costs_today(s, "Asia/Tashkent", now=now)
-    assert today["calls"] == 2 and today["unknown_cost_calls"] == 1 and today["spent_usd"] == 0.0
+    assert today["calls"] == 2 and today["unknown_cost_calls"] == 1
+    assert today["spent"] == [{"amount_micros": 0, "currency": "USD"}]
+
+
+def test_costs_are_integer_micros_per_currency_never_summed_across(migrated, engine):
+    factory = make_session_factory(engine)
+    now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
+    with factory.begin() as s:
+        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
+                     estimated_cost_micros=9_000, estimated_cost_currency="USD",
+                     actual_cost_micros=1_250, actual_cost_currency="USD", created_at=now))   # actual wins
+        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
+                     estimated_cost_micros=500, estimated_cost_currency="USD", created_at=now))
+        s.add(AICall(provider="other", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=False,
+                     actual_cost_micros=700_000, actual_cost_currency="EUR", created_at=now))
+    with factory() as s:
+        today = costs_today(s, "Asia/Tashkent", now=now)
+    assert today["spent"] == [{"amount_micros": 700_000, "currency": "EUR"},
+                              {"amount_micros": 1_750, "currency": "USD"}]
+    review = next(r for r in today["by_role"] if r["role"] == "FINAL_REVIEW")
+    assert review["spent"] == [{"amount_micros": 1_750, "currency": "USD"}]
+    first = next(r for r in today["recent"] if r["actual_cost"] == {"amount_micros": 1_250, "currency": "USD"})
+    assert first["estimated_cost"] == {"amount_micros": 9_000, "currency": "USD"}
+
+    def no_floats(value):
+        if isinstance(value, dict):
+            return all(no_floats(v) for v in value.values())
+        if isinstance(value, list):
+            return all(no_floats(v) for v in value)
+        return not isinstance(value, float)
+
+    assert no_floats(today)

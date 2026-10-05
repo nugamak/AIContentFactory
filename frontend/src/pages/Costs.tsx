@@ -5,7 +5,7 @@ import { PageHeader } from "../components/PageHeader";
 import { Callout, Card, SkeletonRows } from "../components/primitives";
 import { QueryView } from "../components/states";
 import { useI18n } from "../i18n";
-import { useFmt, usd } from "../lib/format";
+import { money, useFmt, usd } from "../lib/format";
 
 export function Costs() {
   const { t, f } = useI18n();
@@ -24,7 +24,7 @@ export function Costs() {
             <div className="stack">
               <Card title={x.today} icon={<Wallet />} meta={f(x.tz, { tz: d.time_zone })} flush>
                 <div className="metric-strip">
-                  <MetricCard label={x.spent} value={d.spent_usd === null ? null : usd(d.spent_usd)} hint={d.calls === 0 ? x.noCalls : d.unknown_cost_calls ? f(x.partial, { n: d.unknown_cost_calls }) : undefined} />
+                  <MetricCard label={x.spent} value={d.spent === null ? null : money(d.spent)} hint={d.calls === 0 ? x.noCalls : d.unknown_cost_calls ? f(x.partial, { n: d.unknown_cost_calls }) : undefined} />
                   <MetricCard label={x.calls} value={d.calls} />
                   <MetricCard label={x.failedCalls} value={d.calls ? d.failed_calls : null} />
                   <MetricCard label={x.unknownCost} value={d.calls ? d.unknown_cost_calls : null} />
@@ -52,7 +52,7 @@ export function Costs() {
                             <td className="col-num">{r.calls}</td>
                             <td className="col-num">{n(r.input_tokens) ?? "—"}</td>
                             <td className="col-num">{n(r.output_tokens) ?? "—"}</td>
-                            <td className="col-num">{usd(r.spent_usd)}</td>
+                            <td className="col-num">{money(r.spent)}</td>
                           </tr>
                         ))}
                       </tbody>

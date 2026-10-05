@@ -4234,9 +4234,8 @@ PipelineRun.
 STATUS: PLANNED (Phase 5).
 
 All amounts use the Money representation (§125A).
-Known gap: ai_calls.estimated_cost_usd and actual_cost_usd
-are float USD columns (migration 0003). Phase 4.2 migrates
-them to Money before Phase 5 writes its first paid cost.
+ai_calls stores its costs as Money since Phase 4.2
+(migration 0004, DECISIONS P42-MONEY).
 
 
 # =====================================================================
@@ -4244,7 +4243,10 @@ them to Money before Phase 5 writes its first paid cost.
 # =====================================================================
 
 Binding on every new money field (DECISIONS FA-MONEY).
-STATUS: PLANNED (Phase 4.2) for ai_calls.
+STATUS: CURRENT for ai_calls (Phase 4.2, migration 0004).
+Known gap: account budget fields are still float USD in
+config; Phase 5 budget reservation (§126) moves them to
+Money.
 
 Canonical money value:
 

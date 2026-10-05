@@ -9,7 +9,7 @@ import { ResourceGauge } from "../components/ResourceGauge";
 import { ComingSoon, EmptyState, ErrorState, QueryView } from "../components/states";
 import { SLOT_TONE, slotState } from "../components/WorkerCard";
 import { useI18n } from "../i18n";
-import { mbToGb, pct, shortId, type Tone, useFmt, usd } from "../lib/format";
+import { mbToGb, money, pct, shortId, type Tone, useFmt } from "../lib/format";
 
 const SIGNAL: Record<SystemStatus["overall"], string> = {
   RUNNING: "var(--ok)",
@@ -323,8 +323,8 @@ function CostsSummary() {
         {(c) => (
           <div className="stack-sm">
             <div className="row-between">
-              <span className={`metric__value${c.today.spent_usd === null ? " metric__value--muted" : ""}`} style={{ fontSize: 22 }}>
-                {usd(c.today.spent_usd)}
+              <span className={`metric__value${c.today.spent === null ? " metric__value--muted" : ""}`} style={{ fontSize: 22 }}>
+                {money(c.today.spent)}
               </span>
               {c.today.calls === 0 && <Badge tone="neutral">{t.dashboard.noPaidCalls}</Badge>}
             </div>

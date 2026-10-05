@@ -260,7 +260,7 @@ def test_routing_changes_from_the_ui_are_audited(client, migrated):
 def test_content_and_costs_report_no_data_as_no_number(client):
     assert client.get("/api/content").json() == {"items": [], "tracking_available": False}
     costs = client.get("/api/costs").json()
-    assert costs["today"]["calls"] == 0 and costs["today"]["spent_usd"] is None
+    assert costs["today"]["calls"] == 0 and costs["today"]["spent"] is None
     assert costs["paid_calls_enabled"] is False and len(costs["accounts"]) == 2
 
 

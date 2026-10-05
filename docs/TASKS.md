@@ -11,9 +11,9 @@ Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. B
 - [x] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
 
 ## C. Money (FA-MONEY)
-- [ ] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown
-- [ ] Cost summary groups by currency; API returns integers
-- [ ] Migration and money tests
+- [x] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown (migration 0004)
+- [x] Cost summary groups by currency; API returns integers
+- [x] Migration and money tests (conversion, NULL vs 0, constraints, downgrade round trip)
 
 ## D. Navigation and account scope (FA-NAV)
 - [ ] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`

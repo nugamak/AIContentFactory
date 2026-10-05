@@ -9,7 +9,19 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from factory.backend.config.enums import EntityStatus, OverrideScope
@@ -252,12 +264,19 @@ class SystemState(Base):
 class AICall(Base):
     """One call to an AI model. The only source for the Costs page.
 
-    Costs are nullable on purpose: NULL means "not known", 0 means "free".
-    No row means no call was made. Nothing is estimated after the fact.
+    Costs are Money (spec §125A): int64 micros plus an ISO 4217 currency, set
+    or NULL together. NULL means "not known", 0 means "free". No row means no
+    call was made. Nothing is estimated after the fact.
     """
 
     __tablename__ = "ai_calls"
-    __table_args__ = (Index("ix_ai_calls_created_at", "created_at"),)
+    __table_args__ = (
+        Index("ix_ai_calls_created_at", "created_at"),
+        CheckConstraint("(estimated_cost_micros IS NULL) = (estimated_cost_currency IS NULL)",
+                        name="estimated_cost_has_currency"),
+        CheckConstraint("(actual_cost_micros IS NULL) = (actual_cost_currency IS NULL)",
+                        name="actual_cost_has_currency"),
+    )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
     provider: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -267,8 +286,10 @@ class AICall(Base):
     account_id: Mapped[str | None] = mapped_column(String(26))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
-    estimated_cost_usd: Mapped[float | None] = mapped_column(Float)
-    actual_cost_usd: Mapped[float | None] = mapped_column(Float)
+    estimated_cost_micros: Mapped[int | None] = mapped_column(BigInteger)
+    estimated_cost_currency: Mapped[str | None] = mapped_column(String(3))
+    actual_cost_micros: Mapped[int | None] = mapped_column(BigInteger)
+    actual_cost_currency: Mapped[str | None] = mapped_column(String(3))
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     success: Mapped[bool] = mapped_column(Boolean, nullable=False)
     error_class: Mapped[str | None] = mapped_column(String(16))
