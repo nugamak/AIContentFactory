@@ -235,6 +235,28 @@ def test_routing_mode_and_role_models_are_persisted(client):
     assert bulk["model"] == "ds/deepseek-v4-flash" and bulk["overridden"] is False
 
 
+def test_routing_changes_from_the_ui_are_audited(client, migrated):
+    from sqlalchemy import select
+
+    from factory.backend.database.models import AuditLog
+
+    client.put("/api/providers/routing", headers=UI, json={"mode": "HYBRID"})
+    client.put("/api/providers/routing", headers=UI, json={"mode": "HYBRID"})          # no change: no row
+    client.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": "qwen/qwen3.8-max"})
+    client.put("/api/providers/roles/VISION_ANALYSIS", headers=UI, json={"model": "ds/deepseek-v4-flash"})  # 422
+    engine = make_engine(migrated.db_url)
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(select(AuditLog.actor, AuditLog.action, AuditLog.entity_id, AuditLog.detail)
+                                .where(AuditLog.action.like("ai.%")).order_by(AuditLog.at, AuditLog.id)).all()
+    finally:
+        engine.dispose()
+    assert [tuple(r[:3]) for r in rows] == [("ui", "ai.routing_mode.set", "mode"),
+                                            ("ui", "ai.role_model.set", "BULK_FILTER")]
+    assert rows[0].detail == {"from": None, "to": "HYBRID"}
+    assert rows[1].detail["to"] == "qwen/qwen3.8-max"
+
+
 def test_content_and_costs_report_no_data_as_no_number(client):
     assert client.get("/api/content").json() == {"items": [], "tracking_available": False}
     costs = client.get("/api/costs").json()

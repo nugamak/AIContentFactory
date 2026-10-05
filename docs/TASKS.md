@@ -7,8 +7,8 @@ Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. B
 - [x] Regression test: a stopped worker that still looks alive keeps its attempt, no crash backoff
 
 ## B. AI routing audit (FA-MUTATION)
-- [ ] Role model changes go through one audited service command with a typed actor
-- [ ] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
+- [x] Role model and routing mode changes go through audited service commands with a typed actor
+- [x] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
 
 ## C. Money (FA-MONEY)
 - [ ] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown

@@ -4163,10 +4163,11 @@ seed                       configuration seeding
 copilot:<session id>       Copilot (FUTURE)
 mcp-client:<name>          an MCP client (FUTURE)
 
-Known gap (STATUS: CURRENT): AI routing changes write
-system_state with an actor but no audit row and no version
-(factory/backend/ai/roles.py, set_role_model). Phase 4.2
-moves them behind an audited command.
+AI routing changes are audited commands since Phase 4.2
+(STATUS: CURRENT): set_role_model (factory/backend/ai/roles.py)
+and set_routing_mode write the change and its audit_log row
+in one transaction (DECISIONS P42-AUDIT). Known gap: the
+routing state has no version yet.
 
 
 # =====================================================================

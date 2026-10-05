@@ -7,14 +7,25 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
 from factory.backend.ai.consensus import ConsensusPolicy
 from factory.backend.ai.providers import AnyModelProvider, CredentialSource
-from factory.backend.ai.roles import AIRole, RoutingError, load_routing_file, model_for, set_role_model
+from factory.backend.ai.roles import (
+    STATE_KEY,
+    AIRole,
+    RoutingError,
+    load_routing_file,
+    model_for,
+    resolve_routing,
+    routing_view,
+    set_role_model,
+)
 from factory.backend.ai.schemas import ModelOutputError, SafetyVerdict, parse_candidate_score, parse_safety_result
 from factory.backend.core.logging import configure_logging, get_logger
 from factory.backend.database.base import make_engine, make_session_factory
-from factory.backend.database.models import AICall
+from factory.backend.database.models import AICall, AuditLog, SystemState
+from factory.backend.services import audit
 from factory.backend.services.costs_service import costs_today
 
 
@@ -43,17 +54,93 @@ def test_every_role_has_a_default_model_in_the_file(migrated):
 
 def test_pipeline_asks_for_a_role_and_edits_win_over_the_file(migrated, engine):
     assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ("anymodel", "cx/gpt-6-luna")
-    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5")
+    view = set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
     assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ("anymodel", "cc/claude-sonnet-5")
-    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", None)
+    assert view == routing_view(engine, migrated.configs_dir)          # the command returns the normal read
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", None, actor="cli")
     assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW)[1] == "cx/gpt-6-luna"
 
 
 def test_uncatalogued_model_ids_are_allowed_if_well_formed(migrated, engine):
-    view = set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "newvendor/tiny-2")
+    view = set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "newvendor/tiny-2", actor="cli")
     assert next(r for r in view["roles"] if r["role"] == "BULK_FILTER")["label"] is None
     with pytest.raises(RoutingError):
-        set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "no-slash")
+        set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "no-slash", actor="cli")
+
+
+# -- routing audit (spec §123A) ------------------------------------------------------
+
+def audit_rows(engine):
+    with engine.connect() as conn:
+        return [dict(r) for r in conn.execute(select(AuditLog.__table__).order_by(AuditLog.at, AuditLog.id)).mappings()]
+
+
+def saved_routing(engine):
+    with engine.connect() as conn:
+        return conn.execute(select(SystemState.__table__).where(SystemState.key == STATE_KEY)).mappings().first()
+
+
+def test_role_model_change_writes_an_audit_row_with_its_actor(migrated, engine):
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", None, actor="user:allayar")
+    rows = audit_rows(engine)
+    assert [(r["actor"], r["action"], r["entity_type"], r["entity_id"]) for r in rows] == [
+        ("cli", "ai.role_model.set", "AI_ROLE", "FINAL_REVIEW"),
+        ("user:allayar", "ai.role_model.set", "AI_ROLE", "FINAL_REVIEW"),
+    ]
+    assert rows[0]["detail"] == {"from": "cx/gpt-6-luna", "to": "cc/claude-sonnet-5", "default": "cx/gpt-6-luna",
+                                 "overridden": True}
+    assert rows[1]["detail"] == {"from": "cc/claude-sonnet-5", "to": "cx/gpt-6-luna", "default": "cx/gpt-6-luna",
+                                 "overridden": False}
+    assert saved_routing(engine)["updated_by"] == "user:allayar"
+
+
+def test_role_model_change_that_changes_nothing_writes_no_audit_row(migrated, engine):
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cx/gpt-6-luna", actor="cli")   # already the default
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", None, actor="cli")
+    assert audit_rows(engine) == [] and saved_routing(engine) is None
+    set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "qwen/qwen3.8-max", actor="cli")
+    set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "qwen/qwen3.8-max", actor="cli")
+    assert len(audit_rows(engine)) == 1
+
+
+@pytest.mark.parametrize("role, model, actor, error", [
+    ("NOPE", "a/b", "cli", RoutingError),                                 # unknown role
+    ("BULK_FILTER", "rm -rf /", "cli", RoutingError),                     # malformed model ID
+    ("VISION_ANALYSIS", "ds/deepseek-v4-flash", "cli", RoutingError),     # text-only model for vision
+    ("BULK_FILTER", "qwen/qwen3.8-max", "somebody", ValueError),          # not a typed actor
+])
+def test_rejected_role_model_change_writes_no_state_and_no_audit_row(migrated, engine, role, model, actor, error):
+    set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
+    before_rows, before_routing = audit_rows(engine), resolve_routing(engine, migrated.configs_dir)
+    with pytest.raises(error):
+        set_role_model(engine, migrated.configs_dir, role, model, actor=actor)
+    assert audit_rows(engine) == before_rows
+    assert resolve_routing(engine, migrated.configs_dir) == before_routing
+
+
+def test_failed_audit_write_rolls_the_routing_change_back(migrated, engine, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("audit table unavailable")
+
+    monkeypatch.setattr(audit, "record", broken)
+    with pytest.raises(RuntimeError):
+        set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
+    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW)[1] == "cx/gpt-6-luna"
+    assert saved_routing(engine) is None and audit_rows(engine) == []
+
+
+@pytest.mark.parametrize("actor, ok", [
+    ("ui", True), ("cli", True), ("seed", True), ("user:allayar", True), ("worker:CPU", True),
+    ("policy:budget-cap", True), ("copilot:01JABC", True), ("mcp-client:claude-desktop", True),
+    ("", False), ("UI", False), ("user:", False), ("someone", False), ("policy: x", False), ("user:" + "x" * 40, False),
+])
+def test_audit_actor_must_be_typed(actor, ok):
+    if ok:
+        assert audit.check_actor(actor) == actor
+    else:
+        with pytest.raises(ValueError):
+            audit.check_actor(actor)
 
 
 # -- output validation -----------------------------------------------------------
