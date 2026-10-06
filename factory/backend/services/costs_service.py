@@ -4,6 +4,10 @@
 * calls with known cost 0  -> spent is [0 in that currency] (a real zero)
 * calls with unknown cost  -> counted in unknown_cost_calls; the known part is
   shown and marked partial, never filled in with a guess
+* a call still holding its reservation (reserved, submitting, outcome
+  unknown) counts with its reserved maximum until its actual cost is known;
+  a definite failure that never got an answer released its reservation and
+  counts as released_calls, not as spending (same rule as ai/budget.py)
 
 Amounts are Money (spec §125A): integer micros + currency, one total per
 currency, never added across currencies.
@@ -18,6 +22,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from factory.backend.ai.budget import ANSWERED_FAILURES
 from factory.backend.core.ids import utcnow
 from factory.backend.core.money import Money, stored_money, totals_by_currency
 from factory.backend.database.models import AICall
@@ -47,13 +52,21 @@ def day_start_utc(tz_name: str, now: datetime | None = None) -> datetime:
     return local_midnight.astimezone(ZoneInfo("UTC"))
 
 
+def _released(call: AICall) -> bool:
+    return (call.state == "DEFINITE_FAILURE" and _actual(call) is None
+            and call.error_class not in ANSWERED_FAILURES)
+
+
 def summarize_calls(calls: list[AICall]) -> dict[str, Any]:
-    known = [cost for c in calls if (cost := _call_cost(c)) is not None]
+    released = [c for c in calls if _released(c)]
+    counted = [c for c in calls if not _released(c)]
+    known = [cost for c in counted if (cost := _call_cost(c)) is not None]
     return {
         "calls": len(calls),
         "failed_calls": sum(1 for c in calls if not c.success),
         "spent": [m.public() for m in totals_by_currency(known)] if known else None,
-        "unknown_cost_calls": len(calls) - len(known),
+        "unknown_cost_calls": len(counted) - len(known),
+        "released_calls": len(released),
         "input_tokens": sum(c.input_tokens or 0 for c in calls) if calls else None,
         "output_tokens": sum(c.output_tokens or 0 for c in calls) if calls else None,
     }
@@ -72,7 +85,8 @@ def costs_today(session: Session, tz_name: str, *, now: datetime | None = None) 
         "by_role": [{"role": role, "model": group[0].model, **summarize_calls(group)} for role, group in sorted(by_role.items())],
         "recent": [
             {
-                "provider": c.provider, "model": c.model, "role": c.role, "success": c.success,
+                "provider": c.provider, "model": c.model, "role": c.role, "success": c.success, "state": c.state,
+                "owner": c.owner_scope, "discovery_run_id": c.discovery_run_id, "account_id": c.account_id,
                 "input_tokens": c.input_tokens, "output_tokens": c.output_tokens,
                 "estimated_cost": _public(_estimated(c)), "actual_cost": _public(_actual(c)),
                 "latency_ms": c.latency_ms, "created_at": c.created_at.isoformat(),

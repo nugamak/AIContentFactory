@@ -1,9 +1,29 @@
-# AI role routing (Phase 4.1). Pipeline code asks for a ROLE, never a model.
-# Change a model here or in the Control Center (AI Providers). Model IDs are
-# the gateway's own IDs; availability and prices can change, so no prices here.
+# AI providers, role routing and the chat Model Catalog (spec §45, §45A, §45C).
+# Pipeline code asks for a ROLE, never a model. A role points at a ModelRef:
+# a configured provider INSTANCE plus one of its model IDs. Model IDs are
+# opaque: the factory never reads the provider out of a model ID.
+# Change a role's primary model here or in the Control Center (AI Providers);
+# Control Center edits are audited and win over this file.
 
 [gateway]
-primary = "anymodel"          # first production cloud gateway (DECISIONS P41-AI)
+# Provider instance for role entries that give only a model ID (the Phase 4.1 form).
+primary = "anymodel"          # first production cloud provider (DECISIONS P41-GW, FA-CHAT)
+
+# -- provider instances (ProviderRegistry) ------------------------------------
+
+[providers.anymodel]
+kind = "openai_compatible"    # one adapter: an OpenAI-compatible /chat/completions endpoint
+label = "AnyModel"
+paid = true                   # calls cost money: they need the paid-AI switch and a budget reservation
+base_url_setting = "anymodel_base_url"
+env_var = "ANYMODEL_API_KEY"  # or Windows Credential Manager: `factory ai set-key`
+
+[providers.mock]
+kind = "mock"                 # deterministic, offline, no key, no cost: tests and CI (AN-7, FA-PROMPT)
+label = "Mock (no cost)"
+paid = false
+
+# -- role routing ---------------------------------------------------------------
 
 [roles]
 BULK_FILTER = "ds/deepseek-v4-flash"
@@ -13,33 +33,54 @@ FINAL_REVIEW = "cx/gpt-6-luna"
 TIE_BREAKER = "cc/claude-sonnet-5"
 VISION_ANALYSIS = "glm/glm-4.6v"
 CONTENT_SAFETY = "am/nemotron-3.5-content-safety"
+# A role may also name another provider instance explicitly:
+# BULK_FILTER = { provider = "mock", model = "mock-chat" }
 
-# Known models offered in the role selector. Any valid "vendor/model" ID can
-# still be entered; this list only gives readable names.
-[models."ds/deepseek-v4-flash"]
+# Ordered fallbacks per role, tried only after a DEFINITE failure of the one
+# before, never after an unknown outcome (spec §45A, §91A). None by default.
+[fallbacks]
+# BULK_FILTER = [{ provider = "anymodel", model = "qwen/qwen3.8-max" }]
+
+# -- Model Catalog: chat models only in Phase 5 ---------------------------------
+# Optional per model: structured_output (the provider accepts a JSON schema),
+# context_tokens, max_output_tokens, and a price. A price is
+# input/output micros per million tokens + ISO 4217 currency + where it came
+# from. A paid model without a configured price cannot be called: the budget
+# reservation needs an upper bound (spec §126). Prices are not guessed.
+
+[catalog.anymodel."ds/deepseek-v4-flash"]
 label = "DeepSeek V4 Flash"
 capabilities = ["text"]
 
-[models."qwen/qwen3.8-max"]
+[catalog.anymodel."qwen/qwen3.8-max"]
 label = "Qwen3.8 Max"
 capabilities = ["text"]
 
-[models."ag/gemini-3.7-flash-high"]
+[catalog.anymodel."ag/gemini-3.7-flash-high"]
 label = "Gemini 3.7 Flash High"
 capabilities = ["text", "vision"]
 
-[models."cx/gpt-6-luna"]
+[catalog.anymodel."cx/gpt-6-luna"]
 label = "GPT-6 Luna"
 capabilities = ["text", "vision"]
 
-[models."cc/claude-sonnet-5"]
+[catalog.anymodel."cc/claude-sonnet-5"]
 label = "Claude Sonnet 5"
 capabilities = ["text", "vision"]
 
-[models."glm/glm-4.6v"]
+[catalog.anymodel."glm/glm-4.6v"]
 label = "GLM 4.6V"
 capabilities = ["text", "vision"]
 
-[models."am/nemotron-3.5-content-safety"]
+[catalog.anymodel."am/nemotron-3.5-content-safety"]
 label = "Nemotron 3.5 Content Safety"
 capabilities = ["safety"]
+
+[catalog.mock."mock-chat"]
+label = "Mock chat (deterministic)"
+capabilities = ["text"]
+structured_output = true
+input_price_micros_per_mtok = 0
+output_price_micros_per_mtok = 0
+price_currency = "USD"
+price_source = "mock provider: never billed"

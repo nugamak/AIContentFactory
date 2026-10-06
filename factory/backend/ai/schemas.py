@@ -11,7 +11,7 @@ import json
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from factory.backend.ai.roles import AIRole
 
@@ -95,3 +95,52 @@ def parse_safety_result(raw: str | dict[str, Any], *, provider: str, model: str)
         return SafetyResult.model_validate(data)
     except ValidationError as exc:
         raise ModelOutputError(f"safety output failed validation: {exc.error_count()} problem(s)") from exc
+
+
+# -- Phase 5: Discovery metadata ranking (prompt discovery.rank_metadata v1) ---------
+
+RANK_SCHEMA_ID = "discovery.rank_metadata.v1"
+CandidateRef = Annotated[str, Field(pattern=r"^c[0-9]{1,3}$")]
+ShortReason = Annotated[str, Field(min_length=1, max_length=160)]
+
+
+class RankItem(BaseModel):
+    """One candidate's metadata-only judgement. The ref is the Factory's own opaque label, never an ID."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ref: CandidateRef
+    niche_relevance: Score
+    short_potential: Score
+    reasons: list[ShortReason] = Field(default_factory=list, max_length=3)
+
+    @field_validator("reasons")
+    @classmethod
+    def _plain_text(cls, value: list[str]) -> list[str]:
+        # Model output that read untrusted input is untrusted: no links, no markup (spec §48).
+        for reason in value:
+            lowered = reason.lower()
+            if "://" in lowered or "www." in lowered or "<" in reason or ">" in reason:
+                raise ValueError("reasons must be plain text without links or markup")
+        return value
+
+
+class RankMetadataResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[RankItem] = Field(min_length=1, max_length=50)
+
+
+RANK_METADATA_SCHEMA: dict[str, Any] = RankMetadataResult.model_json_schema()
+
+
+def parse_rank_metadata(raw: str | dict[str, Any], expected_refs: list[str]) -> RankMetadataResult:
+    """Validate against the Factory-owned schema, then require every ref exactly once."""
+    try:
+        result = RankMetadataResult.model_validate(_load(raw))
+    except ValidationError as exc:
+        raise ModelOutputError(f"ranking output failed validation: {exc.error_count()} problem(s)") from exc
+    refs = [item.ref for item in result.items]
+    if len(refs) != len(set(refs)) or set(refs) != set(expected_refs):
+        raise ModelOutputError("ranking output must cover every candidate exactly once")
+    return result
