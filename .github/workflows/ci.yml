@@ -50,6 +50,10 @@ jobs:
       - name: Start the Control Center on a fresh database
         env:
           FACTORY_DATA_DIR: ${{ runner.temp }}/factory-data
+          # Discovery answers from the committed fixture and ranks with the mock
+          # AI provider: no YouTube quota, no money, no secrets (spec §156).
+          FACTORY_YOUTUBE_FIXTURE_FILE: ${{ github.workspace }}/tests/fixtures/youtube_discovery.json
+          FACTORY_AI_MOCK_ENABLED: "true"
         run: |
           uv sync --locked
           uv run factory db upgrade
@@ -58,15 +62,22 @@ jobs:
           # cache lock and block setup-uv's cache pruning at the end of the job.
           nohup .venv/bin/python -m factory.cli serve > "$RUNNER_TEMP/serve.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/serve.pid"
+          # One network worker runs the discovery jobs the e2e tests start.
+          nohup .venv/bin/python -m factory.cli worker --kind NET > "$RUNNER_TEMP/worker.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/worker.pid"
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health && break; sleep 1; done
       - name: End-to-end tests
         working-directory: frontend
         run: |
           npx playwright install --with-deps chromium
           npx playwright test
-      - name: Server log on failure
+      - name: Server and worker logs on failure
         if: failure()
-        run: cat "$RUNNER_TEMP/serve.log"
+        run: |
+          cat "$RUNNER_TEMP/serve.log"
+          cat "$RUNNER_TEMP/worker.log"
       - name: Stop the Control Center
         if: always()
-        run: kill "$(cat "$RUNNER_TEMP/serve.pid")" 2>/dev/null || true
+        run: |
+          kill "$(cat "$RUNNER_TEMP/worker.pid")" 2>/dev/null || true
+          kill "$(cat "$RUNNER_TEMP/serve.pid")" 2>/dev/null || true

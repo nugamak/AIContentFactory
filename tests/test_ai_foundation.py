@@ -512,3 +512,19 @@ def test_budget_windows_use_the_factory_time_zone():
     assert day == datetime(2026, 10, 1, 19, 0, tzinfo=UTC)          # 00:00 on 2 Oct in UTC+5
     assert month == datetime(2026, 9, 30, 19, 0, tzinfo=UTC)
     assert day - month == timedelta(days=1)
+
+
+def test_paid_ai_cli_prints_exact_caps_and_uses_beta_caps_on_first_enable(migrated, engine, monkeypatch, capsys):
+    from factory import cli
+
+    monkeypatch.setattr(cli, "get_settings", lambda: migrated)
+    assert cli.main(["ai", "paid", "status"]) == 0
+    assert "Paid AI: OFF  caps 0 USD/day, 0 USD/month (Asia/Tashkent)" in capsys.readouterr().out
+    assert cli.main(["ai", "paid", "on"]) == 0
+    assert "Paid AI: ON  caps 2 USD/day, 20 USD/month" in capsys.readouterr().out
+    assert cli.main(["ai", "paid", "on", "--daily-usd", "1.5", "--monthly-usd", "10"]) == 0
+    assert "caps 1.5 USD/day, 10 USD/month" in capsys.readouterr().out
+    assert cli.main(["ai", "paid", "off"]) == 0
+    out = capsys.readouterr().out
+    assert "Paid AI: OFF" in out and "Held today: 0 USD" in out
+    assert budget.read_policy(engine, "Asia/Tashkent").enabled is False

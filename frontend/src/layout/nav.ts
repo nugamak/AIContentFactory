@@ -45,7 +45,7 @@ export interface NavItem {
  */
 export const UPCOMING: (NavItem & { key: UpcomingKey; soon: number })[] = [
   { to: "planner", key: "planner", icon: CalendarDays, soon: 13 },
-  { to: "autopilot", key: "autopilot", icon: Bot, soon: 5 },
+  { to: "autopilot", key: "autopilot", icon: Bot, soon: 0 },
   { to: "generators", key: "generators", icon: Sparkles, soon: 16 },
   { to: "templates", key: "templates", icon: LayoutTemplate, soon: 11 },
   { to: "analytics", key: "analytics", icon: ChartColumn, soon: 13 },

@@ -1,5 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { useLanguage } from "./lang";
+import { stubThumbnails } from "./thumbs";
 
 const errors: string[] = [];
 
@@ -7,6 +8,7 @@ const errors: string[] = [];
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
   await useLanguage(page, "en");
+  await stubThumbnails(page);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 });
@@ -102,11 +104,12 @@ test("an unknown account or section gets a clear answer, not a guess", async ({ 
 test("a Queue link with an account only ever asks for that account", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => r.url().includes("/api/queue/jobs") && asked.push(r.url()));
-  await page.goto("/queue?account=gaming");
-  await expect(page.getByLabel("Filter by account")).toHaveValue("gaming");
+  // Food: discovery.spec.ts runs discovery jobs for Gaming only.
+  await page.goto("/queue?account=food");
+  await expect(page.getByLabel("Filter by account")).toHaveValue("food");
   await expect(page.getByText("No jobs here")).toBeVisible();
   expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((u) => new URL(u).searchParams.get("account") === "gaming")).toBe(true);
+  expect(asked.every((u) => new URL(u).searchParams.get("account") === "food")).toBe(true);
 });
 
 test("branding shows the account in the URL only", async ({ page }) => {
@@ -125,7 +128,7 @@ test("the sidebar separates this account from the whole factory", async ({ page 
 });
 
 test("gaming defaults to auto discovery and a topic is optional and temporary", async ({ page }) => {
-  await page.goto("/a/gaming/discovery");
+  await page.goto("/a/gaming/discovery?view=settings");
   const modes = page.getByRole("radiogroup", { name: "Discovery mode" });
   await expect(modes.getByLabel(/Auto discovery/)).toBeChecked();
   await expect(page.getByLabel("Topic", { exact: true })).toHaveCount(0);            // no topic field until asked for
@@ -145,7 +148,7 @@ test("gaming defaults to auto discovery and a topic is optional and temporary", 
 });
 
 test("discovery settings are saved as a new config version", async ({ page }) => {
-  await page.goto("/a/food/discovery");
+  await page.goto("/a/food/discovery?view=settings");
   const version = await page.getByRole("region", { name: "Active now" }).locator(".card__meta").innerText();
   const freshness = page.getByRole("radiogroup", { name: "Freshness" });
   const target = (await freshness.getByLabel("3 days").isChecked()) ? "30 days" : "3 days";
@@ -158,7 +161,7 @@ test("discovery settings are saved as a new config version", async ({ page }) =>
 });
 
 test("manual search is a one-time request", async ({ page }) => {
-  await page.goto("/a/gaming/discovery");
+  await page.goto("/a/gaming/discovery?view=settings");
   await page.getByRole("radiogroup", { name: "Discovery mode" }).getByLabel(/Manual search/).check();
   await page.getByLabel("What do you want the factory to find?").fill("Find recent completed streams with funny moments.");
   await page.getByRole("button", { name: "Save for next run" }).click();
@@ -181,8 +184,8 @@ test("queue reflects the backend and accepts a self-test", async ({ page }) => {
   await expect(row).toBeVisible();
   await expect(row.getByText("Factory")).toBeVisible();                     // a job of no account
 
-  await page.getByLabel("Filter by account").selectOption({ label: "Gaming" });
-  await expect(page).toHaveURL(/account=gaming/);
+  await page.getByLabel("Filter by account").selectOption({ label: "Food" });
+  await expect(page).toHaveURL(/account=food/);
   await expect(page.getByText("No jobs here")).toBeVisible();
   await page.getByLabel("Filter by account").selectOption("");
   await expect(page.locator("tbody").getByText("diag.noop").first()).toBeVisible();

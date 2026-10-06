@@ -218,17 +218,31 @@ export type AIRole =
 export type Capability = "text" | "vision" | "safety";
 export type CredentialSource = "KEYRING" | "ENVIRONMENT" | "NONE" | "UNAVAILABLE";
 
+/** A provider instance from configs/ai_routing.toml; ``available`` = usable in this installation. */
+export interface AIProviderInstance {
+  id: string;
+  label: string;
+  kind: string;
+  paid: boolean;
+  available: boolean;
+}
+
 export interface RoleRouting {
   gateway: string;
+  providers: AIProviderInstance[];
   roles: {
     role: AIRole;
+    /** A model is addressed by (provider instance, opaque model ID), never by the ID alone. */
+    provider: string;
     model: string;
     label: string | null;
+    default_provider: string;
     default_model: string;
     overridden: boolean;
     required_capability: Capability;
+    fallbacks: { provider: string; model: string }[];
   }[];
-  models: { id: string; label: string; capabilities: Capability[] }[];
+  models: { provider: string; id: string; label: string; capabilities: Capability[]; status: string; paid: boolean; priced: boolean }[];
 }
 
 export interface ProvidersResponse {
@@ -247,6 +261,22 @@ export interface ProvidersResponse {
   local: { id: string; name: string; state: "NOT_CONFIGURED" }[];
   credential_store: string;
   paid_calls_enabled: boolean;
+  paid_ai: PaidAI;
+  youtube: YouTubeStatus;
+}
+
+/** FA-BUDGET: paid AI is off with caps 0 until a person switches it on. Windows are days/months in time_zone. */
+export interface PaidAIPolicy {
+  enabled: boolean;
+  daily_cap: Money;
+  monthly_cap: Money;
+  time_zone: string;
+}
+
+export interface PaidAI {
+  policy: PaidAIPolicy;
+  usage: { today: Money; this_month: Money };
+  beta_caps: { daily: Money; monthly: Money };
 }
 
 /** Money (spec §125A): integer micro-units (1 unit = 1,000,000) and an ISO 4217 currency. */
@@ -287,4 +317,179 @@ export interface LogRecord {
 export interface DoctorResponse {
   checks: { group: string; name: string; status: "OK" | "WARN" | "FAIL"; detail: string }[];
   summary: { OK: number; WARN: number; FAIL: number };
+}
+
+/* ---------- Discovery (spec §18A, §14A, §29A) ---------- */
+
+export type YouTubeCredential = "FIXTURE" | "KEYRING" | "ENVIRONMENT" | "NONE" | "UNAVAILABLE";
+
+export interface QuotaBucket {
+  unit: "calls" | "units";
+  factory_allowance: number;
+  google_default: number;
+  used: number;
+  left: number;
+  provider_exhausted: boolean;
+}
+
+export interface YouTubeStatus {
+  credential: YouTubeCredential;
+  ready: boolean;
+  data_origin: "YOUTUBE_API" | "FIXTURE";
+  quota: { quota_day: string; time_zone: string; facts_version: string; buckets: { SEARCH: QuotaBucket; DEFAULT: QuotaBucket } };
+  allocated_active: number;
+  factory_allowance: number;
+  limits: {
+    max_queries: number;
+    max_pages_per_query: number;
+    max_results_per_page: number;
+    max_candidates_per_run: number;
+    max_baseline_channels: number;
+    baseline_uploads: number;
+  };
+  retention_days: number;
+  facts_checked: string;
+}
+
+export type AIRankingState = "READY" | "PAID_AI_DISABLED" | "NO_CREDENTIAL" | "NO_PROVIDER" | "CONFIG_ERROR";
+
+export interface AIRankingStatus {
+  role: AIRole;
+  state: AIRankingState;
+  paid_ai: PaidAIPolicy;
+  provider?: string;
+  model?: string;
+  paid?: boolean;
+}
+
+export interface ProfileParams {
+  queries: string[];
+  language: string | null;
+  region: string | null;
+  freshness_days: number;
+  duration: "any" | "short" | "medium" | "long";
+  order: "relevance" | "date" | "viewCount";
+  results_per_query: number;
+  pages_per_query: number;
+  daily_search_allocation: number;
+  min_views: number;
+  negative_keywords: string[];
+  excluded_channel_ids: string[];
+  schedule: "MANUAL" | "DAILY";
+  schedule_time: string;
+}
+
+export type ProfileStatus = "ACTIVE" | "PAUSED" | "ARCHIVED";
+export type RunState = "QUEUED" | "RUNNING" | "WAITING_RETRY" | "COMPLETED" | "FAILED" | "CANCELLED";
+
+export interface Coded {
+  code: string;
+  params: Record<string, string | number | null>;
+}
+
+export interface DiscoveryRun {
+  id: string;
+  profile_id: string;
+  intent: "CLIP_SOURCE";
+  provider: "YOUTUBE";
+  trigger: "MANUAL" | "SCHEDULED";
+  requested_by: string;
+  profile_version: number;
+  state: RunState;
+  data_origin: "YOUTUBE_API" | "FIXTURE";
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  attempts: number;
+  error: { code: string; message: string } | null;
+  warnings: Coded[];
+  counts: Partial<Record<"search_calls" | "candidates" | "kept" | "filtered_out" | "unavailable" | "new_sources", number>>;
+  ranking: { ai_state: "COMPLETED" | "PARTIAL" | "NOT_RUN" | null; ai_reason: string | null; ai_calls: number | null; version: string | null } | null;
+  quota: { search_calls: number; units: number };
+  queries: string[];
+}
+
+export interface DiscoveryProfile {
+  id: string;
+  account_id: string;
+  name: string;
+  intent: "CLIP_SOURCE";
+  provider: "YOUTUBE";
+  status: ProfileStatus;
+  params: ProfileParams;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  quota_today: { allocation: number; used: number; left: number };
+  last_run: DiscoveryRun | null;
+}
+
+export interface DiscoveryOverview {
+  account: { id: string; slug: string; name: string; niche: string; time_zone: string };
+  youtube: YouTubeStatus;
+  ai: AIRankingStatus;
+  profiles: DiscoveryProfile[];
+  runs: DiscoveryRun[];
+  defaults: ProfileParams;
+}
+
+export type ScoreKind = "CHANNEL_OUTLIER" | "VELOCITY" | "NICHE_RELEVANCE" | "SHORT_POTENTIAL";
+export type Level = "HIGH" | "MEDIUM" | "LOW";
+
+/** FA-YOUTUBE Route A: a level and reasons, never the number behind them. */
+export interface ScoreComponent {
+  kind: ScoreKind;
+  status: "OK" | "INSUFFICIENT_DATA" | "NOT_COMPUTED";
+  level: Level | null;
+  basis: "METRICS" | "METADATA_ONLY";
+  reasons: Coded[];
+  computed_at: string | null;
+  expires_at: string | null;
+  scorer_version: string;
+}
+
+export interface SourceView {
+  id: string;
+  provider: "YOUTUBE";
+  external_id: string;
+  url: string;
+  metadata_state: "AVAILABLE" | "UNAVAILABLE" | "PURGED";
+  title: string | null;
+  channel_title: string | null;
+  channel_id: string | null;
+  published_at: string | null;
+  duration_seconds: number | null;
+  thumbnail_url: string | null;
+  live_broadcast_content: string | null;
+  first_seen_at: string | null;
+  fetched_at: string | null;
+  refresh_due_at: string | null;
+  rights: { status: "UNKNOWN" | "OWN" | "LICENSED" | "PUBLIC_DOMAIN" | "CREATIVE_COMMONS" | "PARTNER"; evidence: { license: string | null; observed_at: string | null; kind: string | null } | null };
+}
+
+export interface ResultItem {
+  event: {
+    status: "KEPT" | "FILTERED_OUT" | "UNAVAILABLE";
+    filter_reason: string | null;
+    matched_queries: string[];
+    first_query_index: number;
+    page: number;
+    position: number;
+  };
+  source: SourceView;
+  metrics: {
+    provider: "YOUTUBE";
+    observed_at: string | null;
+    retain_until: string | null;
+    views: number | null;
+    likes: number | null;
+    comments: number | null;
+    channel_subscribers: number | null;
+  } | null;
+  components: ScoreComponent[];
+}
+
+export interface RunDetail {
+  run: DiscoveryRun;
+  results: { kept: ResultItem[]; filtered: ResultItem[]; unavailable: ResultItem[] };
 }

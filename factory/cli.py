@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from factory import __version__
 from factory.backend.settings import get_settings
@@ -390,10 +391,17 @@ def cmd_ai_paid(args: argparse.Namespace) -> int:
         engine.dispose()
     pol, use = view["policy"], view["usage"]
     print(f"Paid AI: {'ON' if pol['enabled'] else 'OFF'}  "
-          f"caps {pol['daily_cap']['amount']} {pol['daily_cap']['currency']}/day, "
-          f"{pol['monthly_cap']['amount']} {pol['monthly_cap']['currency']}/month ({pol['time_zone']})")
-    print(f"Held today: {use['today']['amount']}  this month: {use['this_month']['amount']} USD")
+          f"caps {_money_text(pol['daily_cap'])}/day, {_money_text(pol['monthly_cap'])}/month ({pol['time_zone']})")
+    print(f"Held today: {_money_text(use['today'])}  this month: {_money_text(use['this_month'])}")
     return 0
+
+
+def _money_text(money: dict[str, Any]) -> str:
+    """Exact decimal text of a public Money dict (int micros, never a float)."""
+    micros = int(money["amount_micros"])
+    sign = "-" if micros < 0 else ""
+    units, frac = divmod(abs(micros), 1_000_000)
+    return f"{sign}{units}.{frac:06d}".rstrip("0").rstrip(".") + f" {money['currency']}"
 
 
 def cmd_youtube_set_key(_args: argparse.Namespace) -> int:
