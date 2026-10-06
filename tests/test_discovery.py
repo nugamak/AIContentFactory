@@ -705,3 +705,51 @@ def test_fixture_dataset_is_fake_and_has_no_secrets():
     text = FIXTURE.read_text(encoding="utf-8")
     assert "AIza" not in text and "Not real videos" in text
     assert isinstance(Path(FIXTURE), Path)
+
+
+# -- migration 0005 ---------------------------------------------------------------------
+
+
+def test_upgrade_from_0004_keeps_ai_calls_as_global_and_downgrade_round_trips(settings):
+    from alembic import command
+    from sqlalchemy import inspect, text
+
+    from factory.backend.database.migrate import alembic_config, current_revision, head_revision, upgrade
+
+    settings.ensure_dirs()
+    cfg = alembic_config(settings.db_url)
+    command.upgrade(cfg, "0004")
+    engine = make_engine(settings.db_url)
+    phase5 = {"discovery_profiles", "discovery_runs", "discovery_events", "sources", "source_metric_snapshots",
+              "source_scores", "quota_ledger"}
+    try:
+        with engine.begin() as conn:
+            for call_id, ok, micros in (("A" * 26, 1, 2_000), ("B" * 26, 0, None)):
+                conn.execute(text(
+                    "INSERT INTO ai_calls (id, provider, model, role, success, created_at, estimated_cost_micros,"
+                    " estimated_cost_currency) VALUES (:id, 'anymodel', 'ds/deepseek-v4-flash', 'BULK_FILTER', :ok,"
+                    " :at, :m, :c)"), {"id": call_id, "ok": ok, "at": NOW.replace(tzinfo=None), "m": micros,
+                                       "c": None if micros is None else "USD"})
+        upgrade(settings.db_url)
+        assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0005"
+        assert phase5 <= set(inspect(engine).get_table_names())
+        with engine.connect() as conn:
+            got = conn.execute(text("SELECT id, owner_scope, global_reason, state, discovery_run_id,"
+                                    " estimated_cost_micros FROM ai_calls ORDER BY id")).all()
+        assert [tuple(r) for r in got] == [
+            ("A" * 26, "GLOBAL", "recorded before Phase 5", "SUCCESS", None, 2_000),
+            ("B" * 26, "GLOBAL", "recorded before Phase 5", "DEFINITE_FAILURE", None, None),
+        ]
+
+        command.downgrade(cfg, "0004")
+        engine.dispose()
+        assert current_revision(settings.db_url) == "0004"
+        assert not phase5 & set(inspect(engine).get_table_names())
+        with engine.connect() as conn:
+            cols = {r.name for r in conn.execute(text("PRAGMA table_info(ai_calls)"))}
+            kept = conn.execute(text("SELECT id, estimated_cost_micros FROM ai_calls ORDER BY id")).all()
+        assert "owner_scope" not in cols and [tuple(r) for r in kept] == [("A" * 26, 2_000), ("B" * 26, None)]
+        upgrade(settings.db_url)
+        assert current_revision(settings.db_url) == "0005"
+    finally:
+        engine.dispose()

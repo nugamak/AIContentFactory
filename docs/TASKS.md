@@ -1,3 +1,67 @@
+# Phase 5 — Discovery Foundation (IN REVIEW)
+
+Scope (DECISIONS FA-P5SCOPE, user brief of 2026-10-06): YouTube only, DiscoveryIntent CLIP_SOURCE only, search and
+metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `2770530`. Implemented and verified on the
+branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not started. Decisions: DECISIONS P5-*.
+
+## 1. AI foundation (spec §45, §45B, §91A, §126, §140, §156)
+- [x] `ChatModelProvider` contract, opaque `ModelRef(provider_id, model_id)`, `ProviderRegistry` from `configs/ai_routing.toml`
+- [x] RoleRouter: role -> primary + ordered fallbacks; overrides `{provider, model}` through the audited P42-AUDIT command
+- [x] AnyModel as one provider instance (httpx retries off); `MockAIProvider` for tests, CI and the e2e run
+- [x] Versioned prompts (`configs/prompts/`), prompt id/version/sha256 and request/output hashes in `ai_calls`
+- [x] Outcomes SUCCESS / DEFINITE_FAILURE / OUTCOME_UNKNOWN; fallback only after a definite failure
+- [x] Paid AI off by default (caps 0); budget reservation before submission; beta caps only on an explicit, audited switch
+- [x] Every `ai_calls` row owned by one DiscoveryRun or GLOBAL with a reason (check constraint)
+
+## 2. Discovery data (spec §18A, §14A, §122A)
+- [x] Migration 0005: discovery_profiles, discovery_runs, discovery_events, sources (factory-wide), source_metric_snapshots,
+      source_scores, quota_ledger; `version` on mutable rows; `ai_calls` run ownership
+- [x] Upgrade from 0004 keeps data (legacy `ai_calls` rows become GLOBAL); downgrade back to 0004
+
+## 3. YouTube SourceProvider (spec §29A)
+- [x] `search.list` + `videos.list` + `channels.list` / `playlistItems.list` (channel baseline) only; no download, no scraping
+- [x] API key in Windows Credential Manager (`factory youtube set-key`) or `YOUTUBE_API_KEY`; never logged or returned
+- [x] Provider errors mapped to Factory codes; provider text never shown; pagination and fan-out bounded by config
+- [x] Fixture mode (`FACTORY_YOUTUBE_FIXTURE_FILE`) for tests, e2e and CI: no network, no quota
+
+## 4. Quota ledger (spec §29A, §101)
+- [x] Ledger row per call, reserved before the call; Google quota day (Pacific) vs the Factory allowance
+- [x] Daily search allowance 100, per-profile allocation (sum over active profiles <= allowance), hard stop
+- [x] Provider quota exhaustion (quotaExceeded) stops the run and blocks that bucket until the quota day ends
+
+## 5. Retention (spec §29A Route A)
+- [x] Snapshots at retain_until (observed_at + 30 days), scores at expires_at, Source metadata and licence evidence at
+      refresh_due_at; runs, events, ledger and `ai_calls` kept; hourly purge job + `factory discovery retention`
+
+## 6. Source-level dedup (spec §26)
+- [x] Unique (provider, external_id), canonical URL; concurrent upsert race test
+
+## 7. Rights metadata (spec §32)
+- [x] Provider licence stored as evidence; rights status UNKNOWN on every Source; nothing sets OWN / LICENSED
+
+## 8. Ranking (spec §14A)
+- [x] CHANNEL_OUTLIER and VELOCITY (deterministic), NICHE_RELEVANCE and SHORT_POTENTIAL (AI, metadata only)
+- [x] Levels + reasons + provenance; insufficient evidence instead of a number; no virality probability
+
+## 9. Discovery UI (spec §161, §7)
+- [x] `/a/<slug>/discovery`: Results, Profiles, Account defaults tabs; no second account selector
+- [x] Profiles: create, edit, pause/resume, delete (archive), Run now; run state while running; results with signals,
+      why found / why ranked, rights UNKNOWN, provenance, freshness, quota impact
+- [x] States: no API key, quota exhausted, API failure, no results, profile not configured, run in progress,
+      source unavailable / deleted; no raw provider text or stack traces
+- [x] Providers page: routing per provider instance, paid AI switch, YouTube key and quota
+- [x] RU / EN; no overflow at 1280 / 820 / 390 / 360 px
+
+## Verification
+- [x] Python tests, migration: single head, fresh upgrade, upgrade from 0004 with data, downgrade
+- [x] Frontend typecheck, build, Playwright e2e (discovery on the fixture + mock provider)
+- [ ] CI green (Windows, Ubuntu, web UI) on the PR
+- [ ] **Your review** of the PR (do not merge before it)
+
+## Not in Phase 5 (by design)
+yt-dlp, media download, Whisper / ASR, clipping, rendering, publishing, Characters, Viral Remake, GenerationRecipe,
+MediaGenerationProvider, ContentPattern, Copilot, MCP, monetization, analytics learning loop, any second Source provider.
+
 # Phase 4.2 — Pre-Phase 5 closeout (CLOSED)
 
 Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`,
