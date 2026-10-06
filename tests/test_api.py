@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_engine, make_session_factory
+from factory.backend.jobs.queue import JobQueue, JobSpec
+from factory.backend.jobs.states import ResourceClass
 from factory.backend.services.config_service import seed_from_files
 
 UI = {"X-Factory-Request": "1"}
@@ -188,6 +190,26 @@ def test_queue_reflects_backend_state_and_actions(client):
     assert client.get("/api/system/status").json()["jobs"]["by_state"] == {"CANCELLED": 1}
 
 
+def test_queue_jobs_are_filtered_by_the_account_the_caller_names(client, migrated):
+    """Spec §7: the Queue has an account filter, and §9A: the account is never implied."""
+    factory_job = client.post("/api/queue/diagnostics", headers=UI, json={"stage": "noop"}).json()["job_id"]
+    engine = make_engine(migrated.db_url)
+    try:
+        queue = JobQueue(engine)
+        gaming = queue.enqueue(JobSpec(stage="diag.noop", resource_class=ResourceClass.CPU,
+                                      payload={}, account_id=account(client)["id"])).job_id
+    finally:
+        engine.dispose()
+
+    def ids(params):
+        return [j["id"] for j in client.get("/api/queue/jobs", params=params).json()["jobs"]]
+
+    assert set(ids({})) == {factory_job, gaming}
+    assert ids({"account": "gaming"}) == [gaming]
+    assert ids({"account": "food"}) == []
+    assert client.get("/api/queue/jobs", params={"account": "nope"}).status_code == 404
+
+
 def test_workers_endpoint_lists_slots_and_gpu(client):
     w = client.get("/api/workers").json()
     assert w["live"] == [] and w["expected_slots"] == ["CPU0", "NET0", "PUB0", "AI0"]
@@ -235,10 +257,32 @@ def test_routing_mode_and_role_models_are_persisted(client):
     assert bulk["model"] == "ds/deepseek-v4-flash" and bulk["overridden"] is False
 
 
+def test_routing_changes_from_the_ui_are_audited(client, migrated):
+    from sqlalchemy import select
+
+    from factory.backend.database.models import AuditLog
+
+    client.put("/api/providers/routing", headers=UI, json={"mode": "HYBRID"})
+    client.put("/api/providers/routing", headers=UI, json={"mode": "HYBRID"})          # no change: no row
+    client.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": "qwen/qwen3.8-max"})
+    client.put("/api/providers/roles/VISION_ANALYSIS", headers=UI, json={"model": "ds/deepseek-v4-flash"})  # 422
+    engine = make_engine(migrated.db_url)
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(select(AuditLog.actor, AuditLog.action, AuditLog.entity_id, AuditLog.detail)
+                                .where(AuditLog.action.like("ai.%")).order_by(AuditLog.at, AuditLog.id)).all()
+    finally:
+        engine.dispose()
+    assert [tuple(r[:3]) for r in rows] == [("ui", "ai.routing_mode.set", "mode"),
+                                            ("ui", "ai.role_model.set", "BULK_FILTER")]
+    assert rows[0].detail == {"from": None, "to": "HYBRID"}
+    assert rows[1].detail["to"] == "qwen/qwen3.8-max"
+
+
 def test_content_and_costs_report_no_data_as_no_number(client):
     assert client.get("/api/content").json() == {"items": [], "tracking_available": False}
     costs = client.get("/api/costs").json()
-    assert costs["today"]["calls"] == 0 and costs["today"]["spent_usd"] is None
+    assert costs["today"]["calls"] == 0 and costs["today"]["spent"] is None
     assert costs["paid_calls_enabled"] is False and len(costs["accounts"]) == 2
 
 

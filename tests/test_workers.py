@@ -24,6 +24,7 @@ from factory.backend.workers.gpu_lock import gpu_lock_status
 from factory.backend.workers.recovery import recover
 from factory.backend.workers.registry import live_workers
 from factory.backend.workers.runner import Worker
+from factory.backend.workers import supervisor as supervisor_module
 from factory.backend.workers.supervisor import Supervisor, worker_env, worker_python
 from tests.helpers import hard_kill, pid_gone, read_marker, wait_for, wait_until_dead
 
@@ -155,12 +156,40 @@ def test_kill_switch_with_cancel_active_preserves_the_job(fast, fast_engine, que
         wait_for(lambda: pid_gone(marker["pid"]), what="worker terminated")
         wait_for(lambda: state(queue, job) == "RETRY_SCHEDULED", what="job back in the queue")
         assert queue.get(job)["attempts"] == 0                  # stopped on purpose: attempt given back
+        assert [slot.failures for slot in sup.slots] == [0] * len(sup.slots)   # not a crash: no restart backoff
         time.sleep(1.0)
         assert sup.worker_pids() == {}                       # nothing respawned while engaged
         assert state(queue, job) == "RETRY_SCHEDULED"
         queue.cancel(job)
         set_kill_switch(fast_engine, False, actor="test")
         wait_for(lambda: sup.worker_pids(), what="workers back after release")
+
+
+@pytest.mark.parametrize("stop", ["kill switch", "shutdown"])
+def test_stopped_worker_that_still_looks_alive_keeps_its_attempt(fast, fast_engine, queue, monkeypatch, stop):
+    """Windows can list a PID for a moment after the process has exited.
+
+    Simulate that window: is_alive() keeps saying True for the stopped worker.
+    The supervisor saw the exit itself, so the job must still come back
+    without losing an attempt and without a crash backoff.
+    """
+    monkeypatch.setattr(supervisor_module, "is_alive", lambda *args, **kwargs: True)
+    fast.shutdown_grace_s = 0.5
+    job = enqueue(queue, "diag.sleep", seconds=600)
+    with running_supervisor(fast, fast_engine):
+        marker = wait_for(lambda: read_marker(fast.temp_dir, job), what="job start")
+        if stop == "kill switch":
+            set_kill_switch(fast_engine, True, actor="test", reason="STOP ALL", cancel_active=True)
+            wait_for(lambda: state(queue, job) == "RETRY_SCHEDULED", what="job back in the queue")
+    assert pid_gone(marker["pid"])
+    row = queue.get(job)
+    assert row["state"] == "RETRY_SCHEDULED" and row["attempts"] == 0
+    assert row["next_attempt_at"] <= row["updated_at"]               # no crash backoff
+    assert "stopped by the factory" in row["last_error"]
+    assert live_workers(fast_engine) == []
+    with fast_engine.connect() as conn:
+        worker_state = conn.execute(text("SELECT state FROM workers WHERE pid = :pid"), {"pid": marker["pid"]}).scalar()
+    assert worker_state == "STOPPED"                                # not DEAD: the factory stopped it
 
 
 def test_safe_shutdown_terminates_workers_and_reclaims_leases(fast, fast_engine, queue):

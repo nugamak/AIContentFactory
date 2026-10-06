@@ -1,13 +1,13 @@
 import { PageHeader } from "../components/PageHeader";
 import { ComingSoon } from "../components/states";
 import { useI18n } from "../i18n";
+import { UPCOMING, type UpcomingKey } from "../layout/nav";
 
-const PHASE = { planner: 13, autopilot: 5, generators: 16, analytics: 13, experiments: 14, learning: 14, templates: 11, community: 0 } as const;
-
-export function ComingSoonPage({ section }: { section: keyof typeof PHASE }) {
+export function ComingSoonPage({ section }: { section: UpcomingKey }) {
   const { t, f } = useI18n();
   const s = t.soon.sections[section];
-  const phase = PHASE[section] === 0 ? t.common.aLaterPhase : f(t.common.phase, { n: PHASE[section] });
+  const n = UPCOMING.find((i) => i.key === section)?.soon ?? 0;
+  const phase = n === 0 ? t.common.aLaterPhase : f(t.common.phase, { n });
   return (
     <>
       <PageHeader title={s.title} description={s.text} />

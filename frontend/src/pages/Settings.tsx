@@ -9,6 +9,7 @@ import { type Lang, LANGS, useI18n } from "../i18n";
 import { en } from "../i18n/en";
 import { ru } from "../i18n/ru";
 import type { Tone } from "../lib/format";
+import { useShowUpcoming } from "../lib/useUpcoming";
 
 const DOCTOR_TONE: Record<string, Tone> = { OK: "ok", WARN: "warn", FAIL: "danger" };
 const NATIVE: Record<Lang, string> = { ru: ru.meta.languageName, en: en.meta.languageName };
@@ -16,6 +17,7 @@ const NATIVE: Record<Lang, string> = { ru: ru.meta.languageName, en: en.meta.lan
 function Interface() {
   const { t, lang, setLang } = useI18n();
   const toast = useToast();
+  const [upcoming, setUpcoming] = useShowUpcoming();
   return (
     <Card title={t.settings.interface} icon={<Languages />}>
       <Field label={t.settings.language} hint={t.settings.languageHint}>
@@ -28,6 +30,18 @@ function Interface() {
             setLang(next);
             toast("ok", (next === "ru" ? ru : en).settings.languageSaved, NATIVE[next]);
           }}
+        />
+      </Field>
+      <Field label={t.settings.upcoming} hint={t.settings.upcomingHint}>
+        <Segmented
+          name="upcoming"
+          label={t.settings.upcoming}
+          value={upcoming ? "on" : "off"}
+          options={[
+            { value: "off", label: t.common.off },
+            { value: "on", label: t.common.on },
+          ]}
+          onChange={(next) => setUpcoming(next === "on")}
         />
       </Field>
     </Card>

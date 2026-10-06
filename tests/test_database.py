@@ -46,6 +46,21 @@ def test_seed_is_idempotent(session_factory, migrated):
         assert session.scalar(select(FeatureFlag).where(FeatureFlag.name == "tracker_v2")).enabled is False
 
 
+def test_an_account_slug_cannot_be_changed(session_factory, migrated):
+    """The slug is the account's URL key (spec §7), so renaming changes the name only."""
+    with session_factory.begin() as session:
+        seed_from_files(session, migrated.configs_dir)
+    with session_factory.begin() as session:
+        account = session.scalars(select(Account).where(Account.slug == "gaming")).one()
+        with pytest.raises(ValueError, match="immutable"):
+            account.slug = "gaming-2"
+        account.name = "Gaming Renamed"                      # the display name is free to change
+        account.slug = "gaming"                              # writing the same slug is not a change
+    with session_factory() as session:
+        renamed = session.scalars(select(Account).where(Account.slug == "gaming")).one()
+        assert renamed.name == "Gaming Renamed"
+
+
 def test_gaming_resolves_to_auto_discovery(session_factory, migrated):
     with session_factory.begin() as session:
         seed_from_files(session, migrated.configs_dir)

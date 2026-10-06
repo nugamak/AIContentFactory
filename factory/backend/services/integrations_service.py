@@ -20,6 +20,7 @@ from factory.backend.ai.providers import FUTURE_DIRECT_PROVIDERS, FUTURE_LOCAL_P
 from factory.backend.ai.roles import routing_view
 from factory.backend.database.base import write_transaction
 from factory.backend.jobs.control import read_state, write_state
+from factory.backend.services import audit
 from factory.backend.settings import Settings
 
 ROUTING_KEY = "ai.routing"
@@ -72,11 +73,17 @@ def get_routing_mode(engine: Engine) -> dict[str, Any]:
             "local_modes": sorted(LOCAL_MODES), "local_configured": False}
 
 
-def set_routing_mode(engine: Engine, mode: str, *, actor: str = "ui") -> dict[str, Any]:
+def set_routing_mode(engine: Engine, mode: str, *, actor: str) -> dict[str, Any]:
+    """Audited command (§123A): the mode and its audit row are written in one transaction."""
+    audit.check_actor(actor)
     if mode not in ROUTING_MODES:
         raise ValueError(f"unknown routing mode {mode!r}")
     with write_transaction(engine) as conn:
-        write_state(conn, ROUTING_KEY, {"mode": mode}, actor=actor)
+        before = (read_state(conn, ROUTING_KEY) or {}).get("mode")     # None = never set, the default applies
+        if before != mode:
+            write_state(conn, ROUTING_KEY, {"mode": mode}, actor=actor)
+            audit.record(conn, actor=actor, action="ai.routing_mode.set", entity_type="AI_ROUTING",
+                         entity_id="mode", detail={"from": before, "to": mode})
     return get_routing_mode(engine)
 
 

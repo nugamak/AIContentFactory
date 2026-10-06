@@ -15,7 +15,7 @@ from sqlalchemy import Engine, select
 from factory.backend.api import deps
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.process import is_alive
-from factory.backend.database.models import Job, Worker
+from factory.backend.database.models import Account, Job, Worker
 from factory.backend.jobs.queue import JobNotFound, JobQueue, JobSpec
 from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
 from factory.backend.settings import Settings
@@ -69,11 +69,18 @@ def job_view(row: Any) -> dict[str, Any]:
 
 @router.get("/queue/jobs")
 def list_jobs(engine: EngineDep, state: Annotated[list[JobState] | None, Query()] = None,
+              account: Annotated[str | None, Query()] = None,
               limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:
+    """Newest jobs first. ``account`` is the account slug and is never implied (spec §9A)."""
     stmt = select(Job.__table__).order_by(Job.created_at.desc()).limit(limit)
     if state:
         stmt = stmt.where(Job.state.in_([s.value for s in state]))
     with engine.connect() as conn:
+        if account is not None:
+            account_id = conn.execute(select(Account.id).where(Account.slug == account)).scalar_one_or_none()
+            if account_id is None:
+                raise HTTPException(status_code=404, detail=f"unknown account: {account}")
+            stmt = stmt.where(Job.account_id == account_id)
         rows = conn.execute(stmt).mappings().all()
     return {"jobs": [job_view(r) for r in rows], "pipeline": PIPELINE}
 

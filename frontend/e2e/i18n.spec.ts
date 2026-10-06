@@ -52,7 +52,7 @@ test("source language is content, not interface language", async ({ page, reques
     return { language: a.language, discovery: a.discovery };
   };
   const before = await pick();
-  await page.goto("/discovery?account=gaming");
+  await page.goto("/a/gaming/discovery");
   const select = page.getByLabel("Язык источников");
   await expect(select).toHaveValue("en");
   await expect(select.locator("option:checked")).toHaveText("English");
@@ -62,7 +62,7 @@ test("source language is content, not interface language", async ({ page, reques
 
 test("canonical values stay canonical while the UI shows Russian labels", async ({ page, request }) => {
   await useLanguage(page, "ru");
-  await page.goto("/discovery?account=gaming");
+  await page.goto("/a/gaming/discovery");
   await expect(page.getByRole("radiogroup", { name: "Режим поиска" }).getByLabel(/Автоматический поиск/)).toBeChecked();
   const raw = JSON.stringify((await (await request.get("/api/accounts/gaming")).json()).discovery);
   expect(raw).toContain("AUTO_DISCOVERY");
@@ -71,7 +71,7 @@ test("canonical values stay canonical while the UI shows Russian labels", async 
 
 test("Phase 5 discovery actions are visibly disabled", async ({ page }) => {
   await useLanguage(page, "ru");
-  await page.goto("/discovery?account=gaming");
+  await page.goto("/a/gaming/discovery");
   for (const name of ["Найти сейчас", "Тестовый запуск", "Запустить автопилот"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
   }
@@ -85,7 +85,7 @@ test.describe("Russian at phone width", () => {
     // 360 as well as 390: font metrics differ between machines by a few px.
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ["/", "/discovery", "/queue", "/workers", "/branding", "/providers", "/costs", "/logs", "/security", "/settings"]) {
+      for (const path of ["/", "/a/gaming/overview", "/a/gaming/discovery", "/a/gaming/content", "/a/gaming/branding", "/queue", "/workers", "/providers", "/costs", "/logs", "/security", "/settings"]) {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

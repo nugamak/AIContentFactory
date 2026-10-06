@@ -2,7 +2,8 @@
 
 Defaults come from configs/ai_routing.toml; edits made in the Control Center
 are stored in the database (system_state "ai.role_routing") and win over the
-file. No model ID and no price is hard-coded in pipeline logic.
+file. No model ID and no price is hard-coded in pipeline logic. Edits go
+through ``set_role_model`` only, which writes an audit row with them (§123A).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from sqlalchemy import Engine
 
 from factory.backend.database.base import write_transaction
 from factory.backend.jobs.control import read_state, write_state
+from factory.backend.services import audit
 
 ROUTING_FILE = "ai_routing.toml"
 STATE_KEY = "ai.role_routing"
@@ -123,24 +125,40 @@ def routing_view(engine: Engine, configs_dir: Path) -> dict[str, Any]:
     }
 
 
-def set_role_model(engine: Engine, configs_dir: Path, role: str, model: str | None, *, actor: str = "ui") -> dict[str, Any]:
-    """Point a role at a model; model=None restores the file default."""
+def set_role_model(engine: Engine, configs_dir: Path, role: str, model: str | None, *, actor: str) -> dict[str, Any]:
+    """Point a role at a model; model=None restores the file default.
+
+    Audited command (§123A): the override and its audit row are written in
+    one transaction, and only when the saved override changes. A rejected
+    request writes nothing.
+    """
+    audit.check_actor(actor)
     try:
         ai_role = AIRole(role)
     except ValueError as exc:
         raise RoutingError(f"unknown AI role {role!r}") from exc
     base = load_routing_file(configs_dir)
-    overrides = _overrides(engine)
-    if model is None or model == base.roles[ai_role]:
-        overrides.pop(ai_role.value, None)
-    else:
+    default = base.roles[ai_role]
+    override: str | None = None              # None = the file default
+    if model is not None and model != default:
         model = model.strip()
         _check_model_id(model, ai_role)
         known = base.models.get(model)
         needed = REQUIRED_CAPABILITY[ai_role]
         if known is not None and needed not in known.get("capabilities", []):
             raise RoutingError(f"{known.get('label', model)} cannot serve {ai_role}: it lacks '{needed}'")
-        overrides[ai_role.value] = model
+        override = model
     with write_transaction(engine) as conn:
-        write_state(conn, STATE_KEY, overrides, actor=actor)
+        overrides = dict(read_state(conn, STATE_KEY) or {})
+        before = overrides.get(ai_role.value)
+        if override != before:
+            if override is None:
+                overrides.pop(ai_role.value)
+            else:
+                overrides[ai_role.value] = override
+            write_state(conn, STATE_KEY, overrides, actor=actor)
+            audit.record(conn, actor=actor, action="ai.role_model.set", entity_type="AI_ROLE",
+                         entity_id=ai_role.value,
+                         detail={"from": before or default, "to": override or default, "default": default,
+                                 "overridden": override is not None})
     return routing_view(engine, configs_dir)

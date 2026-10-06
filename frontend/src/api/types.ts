@@ -249,10 +249,18 @@ export interface ProvidersResponse {
   paid_calls_enabled: boolean;
 }
 
+/** Money (spec §125A): integer micro-units (1 unit = 1,000,000) and an ISO 4217 currency. */
+export interface Money {
+  /** int64 on the server; exact here up to 2^53 micros (about 9 billion units), far above any AI cost. */
+  amount_micros: number;
+  currency: string;
+}
+
 export interface CostSummary {
   calls: number;
   failed_calls: number;
-  spent_usd: number | null;
+  /** One total per currency; null when no call has a known cost. */
+  spent: Money[] | null;
   unknown_cost_calls: number;
   input_tokens: number | null;
   output_tokens: number | null;

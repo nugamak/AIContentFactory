@@ -638,9 +638,9 @@ every configured Content Account.
 The list is rendered from the backend (config/database).
 Never hardcode account names or the account list in
 frontend source. The only exception is demo data labelled
-DEMO (DECISIONS P4-DATA). Known gap: the DEMO Content
-Library filter hardcodes two account names (DECISIONS
-PRE5-UI).
+DEMO (DECISIONS P4-DATA); since Phase 4.2 the Content
+Library takes its account from the URL, so no page names
+an account (closes the PRE5-UI gap).
 
 Each account exposes sections such as:
 
@@ -660,9 +660,7 @@ the account's URL (below).
 
 SCOPE RULES
 
-STATUS: PLANNED (Phase 4.2). Known gap: today only Discovery
-and Account detail follow the selector, and the selected
-account lives in browser storage, not the URL.
+STATUS: CURRENT (Phase 4.2, DECISIONS P42-NAV).
 
 - Every page has one scope: THIS ACCOUNT or WHOLE FACTORY.
   The sidebar shows the two groups visibly separated
@@ -703,7 +701,7 @@ account lives in browser storage, not the URL.
 
 UNFINISHED SECTIONS
 
-STATUS: PLANNED (Phase 4.2).
+STATUS: CURRENT (Phase 4.2, DECISIONS P42-NAV).
 
 - A section or account tab whose phase has not landed is
   HIDDEN from navigation by default.
@@ -2007,10 +2005,9 @@ fallbacks.
 Dynamic cheapest/fastest routing waits for benchmark
 evidence (above).
 
-Routing changes are audited mutations (§123A). Known gap:
-AI routing writes system_state with an actor but no audit
-row and no version (factory/backend/ai/roles.py,
-set_role_model); fixed in Phase 4.2.
+Routing changes are audited mutations (§123A), since Phase
+4.2 (DECISIONS P42-AUDIT). Known gap: the routing state has
+no version yet.
 
 
 # =====================================================================
@@ -4163,10 +4160,11 @@ seed                       configuration seeding
 copilot:<session id>       Copilot (FUTURE)
 mcp-client:<name>          an MCP client (FUTURE)
 
-Known gap (STATUS: CURRENT): AI routing changes write
-system_state with an actor but no audit row and no version
-(factory/backend/ai/roles.py, set_role_model). Phase 4.2
-moves them behind an audited command.
+AI routing changes are audited commands since Phase 4.2
+(STATUS: CURRENT): set_role_model (factory/backend/ai/roles.py)
+and set_routing_mode write the change and its audit_log row
+in one transaction (DECISIONS P42-AUDIT). Known gap: the
+routing state has no version yet.
 
 
 # =====================================================================
@@ -4234,9 +4232,8 @@ PipelineRun.
 STATUS: PLANNED (Phase 5).
 
 All amounts use the Money representation (§125A).
-Known gap: ai_calls.estimated_cost_usd and actual_cost_usd
-are float USD columns (migration 0003). Phase 4.2 migrates
-them to Money before Phase 5 writes its first paid cost.
+ai_calls stores its costs as Money since Phase 4.2
+(migration 0004, DECISIONS P42-MONEY).
 
 
 # =====================================================================
@@ -4244,7 +4241,10 @@ them to Money before Phase 5 writes its first paid cost.
 # =====================================================================
 
 Binding on every new money field (DECISIONS FA-MONEY).
-STATUS: PLANNED (Phase 4.2) for ai_calls.
+STATUS: CURRENT for ai_calls (Phase 4.2, migration 0004).
+Known gap: account budget fields are still float USD in
+config; Phase 5 budget reservation (§126) moves them to
+Money.
 
 Canonical money value:
 

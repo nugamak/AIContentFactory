@@ -1,4 +1,4 @@
-import type { JobState } from "../api/types";
+import type { JobState, Money } from "../api/types";
 import { useI18n } from "../i18n";
 
 export type Tone = "ok" | "warn" | "danger" | "info" | "accent" | "neutral" | "demo";
@@ -44,6 +44,21 @@ export function shortId(id: string): string {
 export function usd(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
   return `$${value.toFixed(2)}`;
+}
+
+/** Exact decimal text of a Money amount (no float rounding): at least 2 and at most 6 decimals. */
+function moneyText({ amount_micros, currency }: Money): string {
+  const abs = Math.abs(amount_micros);
+  const units = Math.floor(abs / 1_000_000);
+  const frac = String(abs % 1_000_000).padStart(6, "0").replace(/0{1,4}$/, "");
+  const sign = amount_micros < 0 ? "-" : "";
+  return currency === "USD" ? `${sign}$${units}.${frac}` : `${sign}${units}.${frac} ${currency}`;
+}
+
+/** Per-currency totals, never added together; null (unknown) shows as "—". */
+export function money(totals: Money[] | null | undefined): string {
+  if (!totals || totals.length === 0) return "—";
+  return totals.map(moneyText).join(" · ");
 }
 
 export function splitWords(text: string): string[] {

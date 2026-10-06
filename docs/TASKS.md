@@ -1,3 +1,33 @@
+# Phase 4.2 — Pre-Phase 5 closeout
+
+Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`.
+
+## A. Intentional worker stop (P42-STOP)
+- [x] `terminate_workers` trusts the observed process exit (PID + create time), `is_alive()` only as fallback
+- [x] Regression test: a stopped worker that still looks alive keeps its attempt, no crash backoff
+
+## B. AI routing audit (FA-MUTATION)
+- [x] Role model and routing mode changes go through audited service commands with a typed actor
+- [x] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
+
+## C. Money (FA-MONEY)
+- [x] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown (migration 0004)
+- [x] Cost summary groups by currency; API returns integers
+- [x] Migration and money tests (conversion, NULL vs 0, constraints, downgrade round trip)
+
+## D. Navigation and account scope (FA-NAV, P42-NAV)
+- [x] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`; old links redirect
+- [x] One account selector ("All accounts" on whole-factory pages); switching keeps the sub-page
+- [x] SOON sections hidden by default, one "show upcoming" setting in Settings; routes kept
+- [x] Sidebar: "This account" and "Whole factory"; neutral provider wording; Queue account filter and chip; Branding account-scoped
+- [x] e2e updated; no overflow at 1280 / 820 / 390 / 360 px
+
+## Verification
+- [x] Python tests, migration upgrade + downgrade
+- [x] Frontend typecheck, build, Playwright e2e
+- [ ] CI green (Windows, Ubuntu, web UI)
+- [ ] **Your review**
+
 # Phase 4 — Web Control Center
 
 Goal (report section AL + the user's Phase 4 brief): a polished local Control Center on 127.0.0.1 that shows what the

@@ -9,7 +9,8 @@ import { ResourceGauge } from "../components/ResourceGauge";
 import { ComingSoon, EmptyState, ErrorState, QueryView } from "../components/states";
 import { SLOT_TONE, slotState } from "../components/WorkerCard";
 import { useI18n } from "../i18n";
-import { mbToGb, pct, shortId, type Tone, useFmt, usd } from "../lib/format";
+import { accountPath } from "../layout/AccountContext";
+import { mbToGb, money, pct, shortId, type Tone, useFmt } from "../lib/format";
 
 const SIGNAL: Record<SystemStatus["overall"], string> = {
   RUNNING: "var(--ok)",
@@ -225,7 +226,7 @@ function AccountsSummary() {
         {(list) => (
           <div>
             {list.map((a) => (
-              <Link key={a.slug} to={`/accounts/${a.slug}`} className="list-row" style={{ display: "flex" }}>
+              <Link key={a.slug} to={accountPath(a.slug)} className="list-row" style={{ display: "flex" }}>
                 <span className="acct__avatar" style={{ width: 28, height: 28, fontSize: 13 }} aria-hidden>
                   {a.name.slice(0, 1)}
                 </span>
@@ -323,8 +324,8 @@ function CostsSummary() {
         {(c) => (
           <div className="stack-sm">
             <div className="row-between">
-              <span className={`metric__value${c.today.spent_usd === null ? " metric__value--muted" : ""}`} style={{ fontSize: 22 }}>
-                {usd(c.today.spent_usd)}
+              <span className={`metric__value${c.today.spent === null ? " metric__value--muted" : ""}`} style={{ fontSize: 22 }}>
+                {money(c.today.spent)}
               </span>
               {c.today.calls === 0 && <Badge tone="neutral">{t.dashboard.noPaidCalls}</Badge>}
             </div>

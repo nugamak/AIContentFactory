@@ -60,13 +60,13 @@ def providers(settings: SettingsDep, engine: EngineDep) -> dict[str, Any]:
 
 @router.put("/providers/routing")
 def set_routing(body: RoutingRequest, engine: EngineDep) -> dict[str, Any]:
-    return integ.set_routing_mode(engine, body.mode)
+    return integ.set_routing_mode(engine, body.mode, actor="ui")
 
 
 @router.put("/providers/roles/{role}")
 def set_role(role: str, body: RoleModelRequest, settings: SettingsDep, engine: EngineDep) -> dict[str, Any]:
     try:
-        return set_role_model(engine, settings.configs_dir, role, body.model)
+        return set_role_model(engine, settings.configs_dir, role, body.model, actor="ui")
     except RoutingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
