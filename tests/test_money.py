@@ -52,6 +52,10 @@ def at_revision(settings, revision):
 
 def insert_call(conn, **costs):
     call_id = new_ulid()
+    columns = {r.name for r in conn.execute(text("PRAGMA table_info(ai_calls)"))}
+    if "owner_scope" in columns:        # from 0005 on, every call has exactly one owner (FA-RUNOWNER)
+        costs = {"owner_scope": "GLOBAL", "global_reason": "test row", "state": "SUCCESS", "route_position": 0,
+                 **costs}
     conn.execute(text(
         "INSERT INTO ai_calls (id, provider, model, role, success, created_at, " + ", ".join(costs) + ")"
         " VALUES (:id, 'anymodel', 'ds/deepseek-v4-flash', 'BULK_FILTER', 1, :created_at"
@@ -86,7 +90,7 @@ def test_upgrade_converts_float_usd_to_micros_and_keeps_null_unknown(settings):
     try:
         with engine.begin() as conn:
             ids = {insert_call(conn, estimated_cost_usd=usd, actual_cost_usd=usd): usd for usd, _ in CASES}
-        upgrade(settings.db_url, settings.db_path, settings.backups_dir)
+        at_revision(settings, "0004")
         assert current_revision(settings.db_url) == "0004"
         got = rows(engine, "estimated_cost_micros, estimated_cost_currency, actual_cost_micros, actual_cost_currency")
         expected = dict(CASES)

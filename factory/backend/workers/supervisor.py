@@ -8,7 +8,9 @@
   started only when a GPU job is ready and exits after one job (spec §49).
 * Each tick runs recovery: dead workers, expired leases, GPU lock sweep. A
   live worker that holds the GPU but stopped its heartbeat is killed.
-* Kill switch (spec §148): no new leases, no new workers; with
+* Each tick (throttled) also runs Discovery housekeeping: stale runs, the
+  retention purge job and scheduled profile runs (discovery/maintenance.py).
+* Kill switch (spec §148): no new leases, no new workers, no housekeeping; with
   ``cancel_active`` the running workers are terminated and their jobs go
   back to the queue with their state preserved.
 * Safe shutdown (spec §149): stop leasing, ask workers to stop, wait the
@@ -76,6 +78,9 @@ class Supervisor:
         self.started = False
         self.shutting_down = False
         self._killed_for_switch = False
+        from factory.backend.discovery.maintenance import Maintenance
+
+        self.maintenance = Maintenance(s, self.engine)
 
     # -- lifecycle ------------------------------------------------------------
     def start(self) -> RecoveryReport:
@@ -116,6 +121,7 @@ class Supervisor:
                 self._spawn(slot)
         if self.gpu_slot is not None and not self.gpu_slot.running and self._gpu_work_ready():
             self._spawn(self.gpu_slot, "--idle-exit", str(GPU_IDLE_EXIT_S))
+        self.maintenance.tick()      # Discovery housekeeping: retention, scheduled runs (throttled)
 
     def shutdown(self, grace_s: float | None = None) -> None:
         grace_s = self.settings.shutdown_grace_s if grace_s is None else grace_s

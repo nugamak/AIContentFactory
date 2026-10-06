@@ -1,0 +1,37 @@
+# Discovery ranking (spec §14, §14A; DECISIONS FA-METRICS, FA-YOUTUBE).
+# Four explainable components, no "virality probability". The ordering score
+# below only sorts results; it is never shown as a number (Route A).
+version = "ranking-v1"
+
+[channel_outlier]
+min_baseline_videos = 5     # fewer other uploads seen: not enough evidence
+baseline_min_age_hours = 48 # very new uploads are not a fair baseline yet
+source_min_age_hours = 24   # a video younger than this is not compared with older uploads
+high = 3.0                  # views at least 3x the channel's median
+medium = 1.5
+
+[velocity]
+min_age_hours = 6           # younger: views per hour is too noisy to mean anything
+min_snapshot_gap_hours = 1  # two observations closer than this are not compared
+high = 3.0                  # compared with the channel's median views per hour
+medium = 1.5
+
+[niche_relevance]
+high = 60
+medium = 30
+
+[short_potential]
+high = 60
+medium = 30
+
+[ai]
+role = "BULK_FILTER"        # the routed role that judges metadata (spec §46 funnel's first stage)
+prompt = "discovery.rank_metadata"
+batch_size = 10
+max_output_tokens = 1500
+
+[weights]
+CHANNEL_OUTLIER = 0.3
+VELOCITY = 0.2
+NICHE_RELEVANCE = 0.3
+SHORT_POTENTIAL = 0.2

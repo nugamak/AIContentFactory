@@ -2,7 +2,8 @@
 
 Phase 2: health, accounts, effective config. Phase 4: system status and
 telemetry, discovery editing, queue and workers, connections, providers,
-logs, and serving the built web UI from frontend/dist.
+logs, and serving the built web UI from frontend/dist. Phase 5: Discovery
+profiles, runs and results.
 """
 
 from __future__ import annotations
@@ -16,15 +17,18 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
-from factory.backend.api.routes import accounts, integrations, queue, system
+from factory.backend.api.routes import accounts, discovery, integrations, queue, system
 from factory.backend.api.security import require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.services.telemetry import Telemetry
 from factory.backend.settings import Settings, get_settings
 
 # Scripts only from this origin; inline styles are needed by React style props.
+# Images may also come from YouTube's thumbnail host: Discovery shows the
+# official thumbnail URL from the API and never copies or caches the image (§29A).
 CONTENT_SECURITY_POLICY = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https://i.ytimg.com; "
     "font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; "
     "base-uri 'none'; form-action 'self'"
 )
@@ -52,7 +56,7 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     app.state.session_factory = make_session_factory(engine)
     app.state.telemetry = Telemetry(settings)
 
-    for module in (system, accounts, queue, integrations):
+    for module in (system, accounts, discovery, queue, integrations):
         app.include_router(module.router)
 
     @app.middleware("http")

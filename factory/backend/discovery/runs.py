@@ -1,0 +1,551 @@
+"""DiscoveryRun: start, execute, cancel (spec §18A, §29A, §91, §121).
+
+start_run
+    One BEGIN IMMEDIATE transaction writes the run, its NET job and the audit
+    row together, after checking the profile, that no run of it is already
+    in flight and that the profile still has search calls today.
+
+execute (the ``discovery.run`` job, NET worker)
+    1. search the profile's queries, page by page, breadth first, inside
+       the profile's remaining search calls (precheck, then trimmed plan);
+    2. videos.list for every candidate, filters, channels.list, the
+       channel baselines (bounded by configs/youtube.toml [limits]);
+    3. ONE write transaction: Sources (dedup), DiscoveryEvents, metric
+       snapshots and the deterministic scores, fenced on the run still
+       being RUNNING (a cancelled run writes nothing);
+    4. AI ranking (no transaction open), then one write transaction with
+       the AI scores and COMPLETED.
+    No transaction is ever open during a network or AI call. If the
+    worker stops after step 3, the next attempt resumes at step 4.
+
+Failures
+    A transient provider error before any search succeeded retries the run
+    through the queue (it books its quota again); after some searches it
+    keeps what it has and records a warning, so quota is not spent twice.
+    Missing key, rejected key, quota stops and bad requests fail the run
+    with a stable code and Factory wording; raw provider text is never
+    stored. Cancel marks the run CANCELLED and cancels its job.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Connection, Engine, exists, insert, select, update
+
+from factory.backend.ai.calls import CallOwner, ChatRunner
+from factory.backend.core.ids import canonical_json, new_ulid, sha256_hex, utcnow
+from factory.backend.core.logging import get_logger
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import DiscoveryEvent, DiscoveryRun, Job, Source, SourceScore
+from factory.backend.discovery import profiles as profile_svc
+from factory.backend.discovery import sources as src
+from factory.backend.discovery.config import RankingConfig, YouTubeConfig, ranking_config, youtube_config
+from factory.backend.discovery.provider import ChannelInfo, ProviderError, SearchQuery, VideoMetadata, VideoStats
+from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, search_calls_left
+from factory.backend.discovery.ranking import AIItem, Component, Previous, ai_components, channel_outlier, velocity
+from factory.backend.discovery.youtube import build_provider, credential_state, has_credential
+from factory.backend.jobs.queue import JobQueue, JobSpec, enqueue_in
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.services import audit
+from factory.backend.settings import Settings
+
+log = get_logger(__name__)
+
+STAGE = "discovery.run"
+MAX_ATTEMPTS = 3
+OPEN_STATES = ("QUEUED", "RUNNING")
+TERMINAL_STATES = ("COMPLETED", "FAILED", "CANCELLED")
+PROVIDER = "YOUTUBE"
+
+_runs = DiscoveryRun.__table__
+_events = DiscoveryEvent.__table__
+_sources = Source.__table__
+_scores = SourceScore.__table__
+_jobs = Job.__table__
+
+# Failures a person must fix; retrying would not help.
+PERMANENT_CODES = frozenset({"NO_CREDENTIAL", "INVALID_CREDENTIAL", "FORBIDDEN", "BAD_REQUEST",
+                             "PROVIDER_QUOTA_EXHAUSTED"})
+
+
+class RunError(Exception):
+    """A run command was refused. ``code`` is stable for the UI; the message is safe to show."""
+
+    def __init__(self, code: str, message: str, status: int = 409) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+
+
+class RunFailed(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class RunRetry(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class RunGone(Exception):
+    """The run is no longer RUNNING (cancelled or finished elsewhere): write nothing more."""
+
+
+def data_origin(settings: Settings) -> str:
+    return "FIXTURE" if settings.youtube_fixture_file is not None else "YOUTUBE_API"
+
+
+# -- start ------------------------------------------------------------------------------------
+
+
+def start_run(engine: Engine, settings: Settings, *, account_id: str, profile_id: str, account_niche: str,
+              account_time_zone: str, trigger: str, actor: str, now: datetime | None = None,
+              scheduled_since: datetime | None = None) -> dict[str, Any] | None:
+    """Create the run and its job atomically. ``scheduled_since``: skip (None) if a scheduled run exists since."""
+    cfg = youtube_config(settings.configs_dir)
+    credential = credential_state(cfg, settings.youtube_fixture_file)
+    if not has_credential(credential):
+        raise RunError("NO_CREDENTIAL", "No YouTube API key is set. Add one with `factory youtube set-key`.")
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        profile = profile_svc.get_profile(conn, account_id, profile_id)
+        if profile.status != "ACTIVE":
+            raise RunError("PROFILE_NOT_ACTIVE", "This profile is paused or archived; resume it to run it.")
+        params = profile_svc.ProfileParams.model_validate(profile.params)
+        if scheduled_since is not None and conn.execute(select(_runs.c.id).where(
+                _runs.c.profile_id == profile_id, _runs.c.trigger == "SCHEDULED",
+                _runs.c.created_at >= scheduled_since).limit(1)).first() is not None:
+            return None
+        reconcile(conn, now)
+        busy = conn.execute(select(_runs.c.id).where(_runs.c.profile_id == profile_id,
+                                                     _runs.c.state.in_(OPEN_STATES)).limit(1)).first()
+        if busy is not None:
+            raise RunError("RUN_IN_PROGRESS", "A run of this profile is already queued or running.")
+        left, reason = search_calls_left(conn, cfg, now, profile_id, params.daily_search_allocation)
+        if left <= 0:
+            raise RunError(reason or "QUOTA", _quota_message(reason))
+        run_id = new_ulid()
+        snapshot = {"profile": profile.params, "account_niche": account_niche, "account_time_zone": account_time_zone}
+        conn.execute(insert(_runs).values(
+            id=run_id, profile_id=profile_id, account_id=account_id, intent=profile.intent, provider=profile.provider,
+            trigger=trigger, requested_by=actor, profile_version=profile.version, params=snapshot,
+            params_sha256=sha256_hex(canonical_json(snapshot)), data_origin=data_origin(settings), state="QUEUED",
+            attempts=0, warnings=[], counts={}, version=1, created_at=now))
+        job = enqueue_in(conn, JobSpec(STAGE, ResourceClass.NET, {"run_id": run_id}, max_attempts=MAX_ATTEMPTS,
+                                       idempotency_key=f"{STAGE}:{run_id}", account_id=account_id), now=now)
+        conn.execute(update(_runs).where(_runs.c.id == run_id).values(job_id=job.job_id))
+        audit.record(conn, actor=actor, action="discovery.run.start", entity_type="DISCOVERY_RUN", entity_id=run_id,
+                     detail={"account_id": account_id, "profile_id": profile_id, "profile_version": profile.version,
+                             "trigger": trigger, "data_origin": data_origin(settings),
+                             "search_calls_left": left})
+        return dict(conn.execute(select(_runs).where(_runs.c.id == run_id)).one()._mapping)
+
+
+def _quota_message(code: str | None) -> str:
+    return {
+        "PROVIDER_QUOTA_EXHAUSTED": "YouTube reported today's quota as used up; searching resumes after midnight "
+                                    "Pacific Time.",
+        "FACTORY_ALLOWANCE_EXHAUSTED": "The Factory's daily YouTube search allowance is used up.",
+        "PROFILE_ALLOCATION_EXHAUSTED": "This profile's daily search calls are used up.",
+    }.get(code or "", "No search calls are left today.")
+
+
+def cancel_run(engine: Engine, queue: JobQueue, *, account_id: str, run_id: str, actor: str,
+               now: datetime | None = None) -> dict[str, Any]:
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        run = get_run(conn, account_id, run_id)
+        if run.state in TERMINAL_STATES:
+            raise RunError("RUN_FINISHED", "This run has already finished.")
+        conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
+            state="CANCELLED", finished_at=now, error_code="CANCELLED", error_message="Cancelled by a person.",
+            version=_runs.c.version + 1))
+        audit.record(conn, actor=actor, action="discovery.run.cancel", entity_type="DISCOVERY_RUN", entity_id=run_id,
+                     detail={"account_id": account_id, "from_state": run.state})
+    if run.job_id:
+        queue.cancel(run.job_id, reason="discovery run cancelled")
+    with engine.connect() as conn:
+        return dict(get_run(conn, account_id, run_id)._mapping)
+
+
+def get_run(conn: Connection, account_id: str, run_id: str) -> Any:
+    row = conn.execute(select(_runs).where(_runs.c.id == run_id, _runs.c.account_id == account_id)).first()
+    if row is None:
+        raise RunError("RUN_NOT_FOUND", "No such discovery run for this account.", status=404)
+    return row
+
+
+def reconcile(conn: Connection, now: datetime) -> int:
+    """Close runs whose job ended without them (worker killed on its last attempt, job discarded)."""
+    rows = conn.execute(select(_runs.c.id, _jobs.c.state).join(_jobs, _jobs.c.id == _runs.c.job_id).where(
+        _runs.c.state.in_(OPEN_STATES), _jobs.c.state.in_(("FAILED", "DEAD_LETTER", "CANCELLED", "COMPLETED")))).all()
+    for run_id, job_state in rows:
+        cancelled = job_state == "CANCELLED"
+        conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
+            state="CANCELLED" if cancelled else "FAILED", finished_at=now,
+            error_code="CANCELLED" if cancelled else "WORKER_STOPPED",
+            error_message="The run's job was cancelled." if cancelled
+            else "The run stopped before it finished (its worker stopped on the last attempt).",
+            version=_runs.c.version + 1))
+    return len(rows)
+
+
+# -- execute ----------------------------------------------------------------------------------
+
+
+@dataclass
+class Candidate:
+    external_id: str
+    first_query_index: int
+    page_index: int
+    position: int
+    matched_queries: list[str] = field(default_factory=list)
+    video: VideoMetadata | None = None
+    status: str = "KEPT"
+    filter_reason: str | None = None
+
+
+@dataclass
+class Fetched:
+    candidates: list[Candidate]
+    channels: dict[str, ChannelInfo]
+    baselines: dict[str, list[VideoStats]]
+    search_calls: int
+    warnings: list[dict[str, Any]]
+
+
+def _warning(code: str, **params: Any) -> dict[str, Any]:
+    return {"code": code, "params": params}
+
+
+@dataclass
+class Executor:
+    engine: Engine
+    settings: Settings
+    job_id: str | None = None
+    attempt: int = 1
+    max_attempts: int = MAX_ATTEMPTS
+    check_cancelled: Callable[[], None] = lambda: None
+    clock: Callable[[], datetime] = utcnow
+    runner: ChatRunner | None = None
+    runner_factory: Callable[[], ChatRunner] | None = None
+
+    def __post_init__(self) -> None:
+        self.cfg: YouTubeConfig = youtube_config(self.settings.configs_dir)
+        self.rank_cfg: RankingConfig = ranking_config(self.settings.configs_dir)
+
+    def execute(self, run_id: str) -> dict[str, Any]:
+        run = self._begin(run_id)
+        if run is None:
+            return {"run_id": run_id, "skipped": True}
+        try:
+            if not self._has_results(run_id):
+                fetched = self._fetch(run)
+                self._write_results(run, fetched)
+            outcome = self._rank(run)
+            self._finish(run_id, outcome)
+            return {"run_id": run_id, "state": "COMPLETED"}
+        except RunGone:
+            return {"run_id": run_id, "skipped": True}
+        except RunRetry as exc:
+            if self.attempt < self.max_attempts:
+                self._update(run_id, state="RUNNING", warning=_warning("RETRYING", attempt=self.attempt,
+                                                                        reason=exc.code))
+                raise
+            self.fail(run_id, exc.code, exc.message)
+            raise RunFailed(exc.code, exc.message) from None
+        except RunFailed as exc:
+            self.fail(run_id, exc.code, exc.message)
+            raise
+
+    # -- run row ----------------------------------------------------------------------------
+
+    def _begin(self, run_id: str) -> Any | None:
+        with write_transaction(self.engine) as conn:
+            run = conn.execute(select(_runs).where(_runs.c.id == run_id)).first()
+            if run is None or run.state in TERMINAL_STATES:
+                return None
+            conn.execute(update(_runs).where(_runs.c.id == run_id).values(
+                state="RUNNING", attempts=self.attempt, started_at=run.started_at or self.clock(),
+                version=_runs.c.version + 1))
+            return conn.execute(select(_runs).where(_runs.c.id == run_id)).one()
+
+    def _update(self, run_id: str, *, state: str, warning: dict[str, Any] | None = None) -> None:
+        with write_transaction(self.engine) as conn:
+            run = conn.execute(select(_runs.c.state, _runs.c.warnings).where(_runs.c.id == run_id)).first()
+            if run is None or run.state != "RUNNING":
+                return
+            values: dict[str, Any] = {"state": state, "version": _runs.c.version + 1}
+            if warning:
+                values["warnings"] = [*run.warnings, warning]
+            conn.execute(update(_runs).where(_runs.c.id == run_id).values(**values))
+
+    def fail(self, run_id: str, code: str, message: str) -> None:
+        with write_transaction(self.engine) as conn:
+            conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
+                state="FAILED", finished_at=self.clock(), error_code=code[:40], error_message=message[:300],
+                version=_runs.c.version + 1))
+        log.info("discovery.run.failed", run=run_id, code=code)
+
+    def _has_results(self, run_id: str) -> bool:
+        with self.engine.connect() as conn:
+            return bool(conn.execute(select(exists().where(_events.c.run_id == run_id))).scalar())
+
+    # -- step 1-2: provider work, no transaction open -----------------------------------------
+
+    def _guard(self, run: Any, params: profile_svc.ProfileParams) -> QuotaGuard:
+        return QuotaGuard(self.engine, self.cfg, credential_state(self.cfg, self.settings.youtube_fixture_file),
+                          run_id=run.id, profile_id=run.profile_id, account_id=run.account_id,
+                          search_allocation=params.daily_search_allocation, clock=self.clock)
+
+    def _fetch(self, run: Any) -> Fetched:
+        params = profile_svc.ProfileParams.model_validate(run.params["profile"])
+        credential = credential_state(self.cfg, self.settings.youtube_fixture_file)
+        if not has_credential(credential):
+            raise RunFailed("NO_CREDENTIAL", "No YouTube API key is set. Add one with `factory youtube set-key`.")
+        provider = build_provider(self.cfg, self.settings.youtube_fixture_file)
+        guard = self._guard(run, params)
+        warnings: list[dict[str, Any]] = []
+        candidates = self._search(provider, guard, run, params, warnings)
+        fetched = Fetched(candidates[0], {}, {}, candidates[1], warnings)
+        if not fetched.candidates:
+            return fetched
+        self.check_cancelled()
+        try:
+            videos = provider.videos([c.external_id for c in fetched.candidates], guard)
+        except QuotaRefused as exc:
+            raise RunFailed(exc.code, str(exc)) from None
+        except ProviderError as exc:
+            raise self._provider_failure(exc, searched=False) from None
+        for c in fetched.candidates:
+            c.video = videos.get(c.external_id)
+            self._filter(c, params)
+        kept = [c for c in fetched.candidates if c.status == "KEPT" and c.video and c.video.channel_id]
+        channel_ids = list(dict.fromkeys(c.video.channel_id for c in kept))   # type: ignore[union-attr]
+        if channel_ids:
+            self.check_cancelled()
+            try:
+                fetched.channels = provider.channels(channel_ids, guard)
+            except (QuotaRefused, ProviderError) as exc:
+                warnings.append(_warning("CHANNELS_UNAVAILABLE", code=getattr(exc, "code", "ERROR")))
+        for channel_id in channel_ids[: self.cfg.limits.max_baseline_channels]:
+            channel = fetched.channels.get(channel_id)
+            if channel is None:
+                continue
+            self.check_cancelled()
+            try:
+                fetched.baselines[channel_id] = provider.recent_uploads(channel, self.cfg.limits.baseline_uploads, guard)
+            except (QuotaRefused, ProviderError) as exc:
+                warnings.append(_warning("BASELINE_UNAVAILABLE", code=getattr(exc, "code", "ERROR")))
+                if isinstance(exc, QuotaRefused):
+                    break
+        if len(channel_ids) > self.cfg.limits.max_baseline_channels:
+            warnings.append(_warning("BASELINE_LIMITED", channels=len(channel_ids),
+                                     limit=self.cfg.limits.max_baseline_channels))
+        return fetched
+
+    def _search(self, provider: Any, guard: QuotaGuard, run: Any, params: profile_svc.ProfileParams,
+                warnings: list[dict[str, Any]]) -> tuple[list[Candidate], int]:
+        with self.engine.connect() as conn:
+            left, reason = search_calls_left(conn, self.cfg, self.clock(), run.profile_id,
+                                             params.daily_search_allocation)
+        if left <= 0:
+            raise RunFailed(reason or "QUOTA", _quota_message(reason))
+        planned = params.search_calls_per_run()
+        if left < planned:
+            warnings.append(_warning("SEARCH_PLAN_TRIMMED", planned=planned, allowed=left, reason=reason))
+        published_after = self.clock() - timedelta(days=params.freshness_days)
+        found: dict[str, Candidate] = {}
+        tokens: dict[int, str | None] = {}
+        done = 0
+        limit = self.cfg.limits.max_candidates_per_run
+        stop = False
+        for page in range(params.pages_per_query):           # breadth first: page 1 of every query first
+            for qi, text in enumerate(params.queries):
+                if stop or done >= left:
+                    break
+                if page > 0 and not tokens.get(qi):
+                    continue
+                self.check_cancelled()
+                query = SearchQuery(text, params.results_per_query, params.order, params.language, params.region,
+                                    published_after, params.duration)
+                try:
+                    result = provider.search(query, tokens.get(qi) if page else None, guard)
+                except QuotaRefused as exc:
+                    if done == 0:
+                        raise RunFailed(exc.code, str(exc)) from None
+                    warnings.append(_warning("QUOTA_STOPPED_EARLY", code=exc.code, search_calls=done))
+                    stop = True
+                    break
+                except ProviderError as exc:
+                    if done == 0 or exc.code in PERMANENT_CODES - {"PROVIDER_QUOTA_EXHAUSTED"}:
+                        raise self._provider_failure(exc, searched=done > 0) from None
+                    warnings.append(_warning("SEARCH_STOPPED_EARLY", code=exc.code, search_calls=done))
+                    stop = True
+                    break
+                done += 1
+                tokens[qi] = result.next_page_token
+                for hit in result.hits:
+                    c = found.get(hit.external_id)
+                    if c is None:
+                        if len(found) >= limit:
+                            if not any(w["code"] == "CANDIDATE_LIMIT" for w in warnings):
+                                warnings.append(_warning("CANDIDATE_LIMIT", limit=limit))
+                            continue
+                        c = found[hit.external_id] = Candidate(hit.external_id, qi, page, hit.position)
+                    if text not in c.matched_queries:
+                        c.matched_queries.append(text)
+        return list(found.values()), done
+
+    def _provider_failure(self, exc: ProviderError, *, searched: bool) -> Exception:
+        if exc.transient and not searched:
+            return RunRetry(exc.code, exc.message)
+        return RunFailed(exc.code, exc.message)
+
+    @staticmethod
+    def _filter(c: Candidate, params: profile_svc.ProfileParams) -> None:
+        v = c.video
+        if v is None:
+            c.status, c.filter_reason = "UNAVAILABLE", "NOT_RETURNED_BY_PROVIDER"
+            return
+        if v.channel_id and v.channel_id in params.excluded_channel_ids:
+            c.status, c.filter_reason = "FILTERED_OUT", "EXCLUDED_CHANNEL"
+        elif v.live_broadcast_content in ("live", "upcoming"):
+            c.status, c.filter_reason = "FILTERED_OUT", "LIVE_OR_UPCOMING"
+        elif params.min_views > 0 and v.views is None:
+            c.status, c.filter_reason = "FILTERED_OUT", "VIEWS_NOT_REPORTED"
+        elif params.min_views > 0 and v.views is not None and v.views < params.min_views:
+            c.status, c.filter_reason = "FILTERED_OUT", "BELOW_MIN_VIEWS"
+        elif params.negative_keywords and _mentions(v, params.negative_keywords):
+            c.status, c.filter_reason = "FILTERED_OUT", "NEGATIVE_KEYWORD"
+
+    # -- step 3: one write transaction ----------------------------------------------------------
+
+    def _write_results(self, run: Any, fetched: Fetched) -> None:
+        self.check_cancelled()
+        now = self.clock()
+        days = self.cfg.retention.days
+        counts = {"search_calls": fetched.search_calls, "candidates": len(fetched.candidates), "kept": 0,
+                  "filtered_out": 0, "unavailable": 0, "new_sources": 0}
+        with write_transaction(self.engine) as conn:
+            state = conn.execute(select(_runs.c.state, _runs.c.warnings).where(_runs.c.id == run.id)).one()
+            if state.state != "RUNNING":
+                raise RunGone()
+            for c in fetched.candidates:
+                url = f"https://www.youtube.com/watch?v={c.external_id}"
+                row = src.ensure_source(conn, provider=PROVIDER, external_id=c.external_id, canonical_url=url, now=now)
+                counts["new_sources"] += int(row.first_seen_at == now)
+                if c.video is None:
+                    src.mark_unavailable(conn, row, now=now)
+                    counts["unavailable"] += 1
+                else:
+                    src.refresh_metadata(conn, row, provider=PROVIDER, video=c.video, url=url, now=now,
+                                         retention_days=days)
+                    channel = fetched.channels.get(c.video.channel_id or "")
+                    prev_row = src.previous_snapshot(
+                        conn, row.id, now - timedelta(hours=self.rank_cfg.velocity.min_snapshot_gap_hours), now)
+                    src.add_snapshot(conn, source_id=row.id, provider=PROVIDER, run_id=run.id, video=c.video,
+                                     channel=channel, now=now, retention_days=days)
+                    if c.status == "KEPT":
+                        baseline = fetched.baselines.get(c.video.channel_id or "")
+                        previous = Previous(prev_row.observed_at, prev_row.views) if prev_row is not None else None
+                        for comp in (channel_outlier(self.rank_cfg, c.video, baseline, now),
+                                     velocity(self.rank_cfg, c.video, baseline, previous, now)):
+                            _insert_score(conn, comp, source_id=row.id, account_id=None, run_id=run.id, now=now,
+                                          expires_at=now + timedelta(days=days), version=self.rank_cfg.version)
+                    counts["kept" if c.status == "KEPT" else "filtered_out"] += 1
+                src.add_event(conn, run_id=run.id, account_id=run.account_id, source_id=row.id, status=c.status,
+                              filter_reason=c.filter_reason, matched_queries=c.matched_queries,
+                              first_query_index=c.first_query_index, page_index=c.page_index, position=c.position,
+                              now=now)
+            conn.execute(update(_runs).where(_runs.c.id == run.id).values(
+                counts=counts, warnings=[*state.warnings, *fetched.warnings], version=_runs.c.version + 1))
+
+    # -- step 4: AI ranking, then the final transaction ----------------------------------------
+
+    def _rank(self, run: Any) -> dict[str, Any]:
+        items = self._ai_items(run)
+        owner = CallOwner(discovery_run_id=run.id, account_id=run.account_id, job_id=self.job_id)
+        params = run.params["profile"]
+        profile = {"niche": run.params.get("account_niche"), "queries": params.get("queries", []),
+                   "language": params.get("language"), "negative_keywords": params.get("negative_keywords", [])}
+        runner = self.runner
+        if runner is None and items:
+            try:
+                runner = (self.runner_factory or (lambda: ChatRunner(self.engine, self.settings)))()
+            except Exception as exc:  # noqa: BLE001 - a broken AI config must not lose the run's results
+                log.warning("discovery.ai_ranking.unavailable", error=type(exc).__name__)
+                runner = None
+        outcome = ai_components(runner, self.rank_cfg, profile, [AIItem(sid, v) for sid, v, _due in items],
+                                owner, check_cancelled=self.check_cancelled)
+        expiry = {sid: due for sid, _v, due in items}
+        return {"components": outcome.components, "expiry": expiry,
+                "summary": {"version": self.rank_cfg.version, "ai_role": self.rank_cfg.ai.role,
+                            "ai_state": outcome.state, "ai_reason": outcome.reason, "ai_calls": outcome.calls}}
+
+    def _ai_items(self, run: Any) -> list[tuple[str, VideoMetadata, datetime]]:
+        with self.engine.connect() as conn:
+            done = {r.source_id for r in conn.execute(select(_scores.c.source_id).where(
+                _scores.c.run_id == run.id, _scores.c.score_kind == "NICHE_RELEVANCE")).all()}
+            rows = conn.execute(select(_sources).join(_events, _events.c.source_id == _sources.c.id).where(
+                _events.c.run_id == run.id, _events.c.status == "KEPT", _sources.c.metadata_state == "AVAILABLE")
+                .order_by(_events.c.first_query_index, _events.c.page_index, _events.c.position)).all()
+        return [(r.id, video_from_source(r), r.refresh_due_at) for r in rows if r.id not in done]
+
+    def _finish(self, run_id: str, outcome: dict[str, Any]) -> None:
+        self.check_cancelled()
+        now = self.clock()
+        with write_transaction(self.engine) as conn:
+            run = conn.execute(select(_runs.c.state, _runs.c.account_id).where(_runs.c.id == run_id)).one()
+            if run.state != "RUNNING":
+                raise RunGone()
+            for source_id, pair in outcome["components"].items():
+                due = outcome["expiry"].get(source_id)
+                if due is None or due <= now:
+                    continue
+                for comp in pair:
+                    _insert_score(conn, comp, source_id=source_id, account_id=run.account_id, run_id=run_id,
+                                  now=now, expires_at=due, version=self.rank_cfg.version)
+            conn.execute(update(_runs).where(_runs.c.id == run_id).values(
+                state="COMPLETED", finished_at=now, ranking=outcome["summary"], error_code=None, error_message=None,
+                version=_runs.c.version + 1))
+        log.info("discovery.run.completed", run=run_id, ai=outcome["summary"]["ai_state"])
+
+
+def _insert_score(conn: Connection, comp: Component, *, source_id: str, account_id: str | None, run_id: str,
+                  now: datetime, expires_at: datetime, version: str) -> None:
+    conn.execute(insert(_scores).values(
+        id=new_ulid(), source_id=source_id, account_id=account_id, run_id=run_id, score_kind=comp.kind,
+        scorer_version=version, status=comp.status, value=comp.value if comp.status == "OK" else None,
+        unit=comp.unit, level=comp.level, reasons=list(comp.reasons), inputs_ref=comp.inputs_ref,
+        inputs=comp.inputs or None, ai_call_id=comp.ai_call_id, computed_at=now, expires_at=expires_at))
+
+
+def _mentions(video: VideoMetadata, words: tuple[str, ...]) -> bool:
+    text = " ".join([video.title or "", " ".join(video.tags), (video.description or "")[:1000]]).lower()
+    padded = f" {' '.join(''.join(ch if ch.isalnum() else ' ' for ch in text).split())} "
+    for word in words:
+        norm = " ".join("".join(ch if ch.isalnum() else " " for ch in word.lower()).split())
+        if norm and f" {norm} " in padded:
+            return True
+    return False
+
+
+def video_from_source(row: Any) -> VideoMetadata:
+    meta = row.provider_metadata or {}
+    return VideoMetadata(
+        external_id=row.external_id, title=row.title, description=meta.get("description"),
+        channel_id=row.channel_id, channel_title=row.channel_title, published_at=row.published_at,
+        duration_us=row.duration_us, views=None, likes=None, comments=None, tags=tuple(meta.get("tags") or ()),
+        category_id=meta.get("category_id"), default_language=meta.get("default_language"),
+        default_audio_language=meta.get("default_audio_language"),
+        live_broadcast_content=meta.get("live_broadcast_content"), thumbnail_url=meta.get("thumbnail_url"))

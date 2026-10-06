@@ -1,0 +1,707 @@
+"""Phase 5 Discovery: YouTube adapter, quota ledger, dedup, rights, ranking, runs, retention, API.
+
+Everything runs against the local fixture dataset (tests/fixtures) or an
+in-memory httpx transport: no YouTube quota and no money is ever spent.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from factory.backend.ai.roles import set_role_model
+from factory.backend.api.app import create_app
+from factory.backend.core.ids import new_ulid
+from factory.backend.database.base import make_engine, make_session_factory, write_transaction
+from factory.backend.database.models import (
+    AICall,
+    AuditLog,
+    DiscoveryEvent,
+    DiscoveryRun,
+    Job,
+    QuotaLedgerEntry,
+    Source,
+    SourceMetricSnapshot,
+    SourceScore,
+)
+from factory.backend.discovery import profiles, retention, runs, sources
+from factory.backend.discovery import service as svc
+from factory.backend.discovery.config import ranking_config, youtube_config
+from factory.backend.discovery.provider import ProviderError, SearchQuery, VideoMetadata, VideoStats
+from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, bucket_status, quota_day, search_calls_left
+from factory.backend.discovery.ranking import Previous, channel_outlier, order_score, velocity
+from factory.backend.discovery.youtube import (
+    FixtureTransport,
+    HttpTransport,
+    YouTubeProvider,
+    classify_error,
+    normalize_youtube_id,
+    parse_channel,
+    parse_count,
+    parse_duration_us,
+    parse_video,
+)
+from factory.backend.services.config_service import seed_from_files
+from factory.backend.settings import PROJECT_ROOT
+
+FIXTURE = PROJECT_ROOT / "tests" / "fixtures" / "youtube_discovery.json"
+NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
+UI = {"X-Factory-Request": "1"}
+
+
+@pytest.fixture
+def disc(migrated):
+    settings = migrated.model_copy(update={"youtube_fixture_file": FIXTURE, "ai_mock_enabled": True})
+    engine = make_engine(settings.db_url)
+    factory = make_session_factory(engine)
+    with factory.begin() as session:
+        seed_from_files(session, settings.configs_dir)
+    with factory() as session:
+        gaming, food = svc.account_context(session, "gaming"), svc.account_context(session, "food")
+    yield settings, engine, gaming, food
+    engine.dispose()
+
+
+def cfg(settings):
+    return youtube_config(settings.configs_dir)
+
+
+def make_profile(settings, engine, ctx, **params):
+    base = {"queries": ["gaming"], "daily_search_allocation": 10}
+    return profiles.create_profile(engine, cfg(settings), account_id=ctx.id, name=params.pop("name", "Main"),
+                                   params={**base, **params}, actor="ui")
+
+
+def run_now(settings, engine, ctx, profile_id, **executor):
+    run = svc.start_run(engine, settings, ctx, profile_id, actor="ui")
+    result = runs.Executor(engine, settings, **executor).execute(run["id"])
+    return run["id"], result
+
+
+def count(engine, table, *where):
+    with engine.connect() as conn:
+        return conn.execute(select(func.count()).select_from(table.__table__).where(*where)).scalar_one()
+
+
+def rows(engine, table, *where):
+    with engine.connect() as conn:
+        return [dict(r) for r in conn.execute(select(table.__table__).where(*where)).mappings()]
+
+
+# -- YouTube adapter: normalisation of untrusted API data ------------------------------------
+
+
+def test_video_ids_are_normalised_from_every_known_url_form():
+    vid = "dQw4w9WgXcQ"
+    for value in (vid, f"https://www.youtube.com/watch?v={vid}&t=10s", f"youtube.com/watch?feature=x&v={vid}",
+                  f"https://youtu.be/{vid}?si=abc", f"https://m.youtube.com/shorts/{vid}",
+                  f"https://www.youtube.com/embed/{vid}", f"https://www.youtube-nocookie.com/embed/{vid}",
+                  f"https://music.youtube.com/watch?v={vid}", f"https://www.youtube.com/live/{vid}"):
+        assert normalize_youtube_id(value) == vid, value
+    for bad in ("", "short", "https://evil.example/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/watch?v=bad",
+                "javascript:alert(1)", f"https://www.youtube.com/channel/{vid}"):
+        assert normalize_youtube_id(bad) is None, bad
+
+
+def test_video_metadata_parsing_keeps_unknown_apart_from_zero():
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    hidden_likes = parse_video(data["videos"]["fxVideo0004"])
+    assert hidden_likes.likes is None and hidden_likes.views == 5200          # hidden = not reported, never 0
+    assert hidden_likes.title.startswith("<img")                              # kept as plain text, rendered as text
+    upcoming = parse_video(data["videos"]["fxVideo0006"])
+    assert upcoming.views == 0 and upcoming.live_broadcast_content == "upcoming"   # a reported 0 stays 0
+    assert parse_count("12") == 12 and parse_count(None) is None and parse_count("-1") is None
+    assert parse_count(True) is None and parse_count("1e9") is None
+    assert parse_duration_us("PT1H2M3S") == 3_723_000_000 and parse_duration_us("P1DT1S") == 86_401_000_000
+    assert parse_duration_us("P0D") == 0 and parse_duration_us("1:00") is None
+    channel = parse_channel(data["channels"]["UCfixtureChannel00000003"])
+    assert channel.subscribers is None and channel.videos == 60               # hidden subscriber count
+    item = dict(data["videos"]["fxVideo0001"])
+    item["snippet"] = {**item["snippet"], "thumbnails": {"medium": {"url": "http://i.ytimg.com/x.jpg"},
+                                                         "high": {"url": "https://evil.example/x.jpg"}},
+                       "title": "a\x00b\u0007c", "channelId": "not-a-channel"}
+    parsed = parse_video(item)
+    assert parsed.thumbnail_url is None and parsed.title == "abc" and parsed.channel_id is None
+    assert parse_video({"id": "../../etc/pwd"}) is None
+
+
+def test_the_api_key_travels_in_a_header_never_in_the_url(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "AIza-DO-NOT-LEAK")
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"items": []})
+
+    transport = HttpTransport("https://www.googleapis.com/youtube/v3", "YOUTUBE_API_KEY",
+                              transport=httpx.MockTransport(handler))
+    transport.get("search", {"q": "x", "part": "id"})
+    assert seen[0].headers["x-goog-api-key"] == "AIza-DO-NOT-LEAK"
+    assert "DO-NOT-LEAK" not in str(seen[0].url) and "key=" not in str(seen[0].url)
+
+
+@pytest.mark.parametrize("status, reason, code, transient", [
+    (403, "quotaExceeded", "PROVIDER_QUOTA_EXHAUSTED", False),
+    (403, "rateLimitExceeded", "RATE_LIMITED", True),
+    (429, None, "RATE_LIMITED", True),
+    (400, "keyInvalid", "INVALID_CREDENTIAL", False),
+    (403, "forbidden", "FORBIDDEN", False),
+    (503, "backendError", "UNAVAILABLE", True),
+    (400, "invalidParameter", "BAD_REQUEST", False),
+])
+def test_provider_errors_become_factory_codes_and_wording(status, reason, code, transient):
+    err = classify_error(status, reason)
+    assert (err.code, err.transient) == (code, transient)
+    assert "googleapis" not in err.message
+
+
+def test_search_pages_are_followed_with_the_provider_token_and_bounded(disc):
+    settings, engine, gaming, _ = disc
+    provider = YouTubeProvider(cfg(settings), FixtureTransport(FIXTURE))
+    guard = QuotaGuard(engine, cfg(settings), "FIXTURE")
+    first = provider.search(SearchQuery("gaming", 3), None, guard)
+    second = provider.search(SearchQuery("gaming", 3), first.next_page_token, guard)
+    assert [h.position for h in first.hits] == [0, 1, 2] and first.next_page_token
+    assert not {h.external_id for h in first.hits} & {h.external_id for h in second.hits}
+    assert len(provider.search(SearchQuery("gaming", 500), None, guard).hits) <= cfg(settings).limits.max_results_per_page
+
+
+# -- quota ledger ------------------------------------------------------------------------------
+
+
+def test_every_request_is_booked_before_it_is_sent_and_settled_after(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    ledger = rows(engine, QuotaLedgerEntry, QuotaLedgerEntry.run_id == run_id)
+    assert {r["outcome"] for r in ledger} == {"OK"} and all(r["settled_at"] for r in ledger)
+    assert {r["operation"] for r in ledger} == {"search.list", "videos.list", "channels.list", "playlistItems.list"}
+    search = [r for r in ledger if r["operation"] == "search.list"]
+    assert len(search) == 1 and search[0]["bucket"] == "SEARCH" and search[0]["units"] == 1
+    assert all(r["credential"] == "FIXTURE" and r["cost_source"] == "youtube-quota-2026-06-01" for r in ledger)
+    assert all(r["account_id"] == gaming.id and r["profile_id"] == profile["id"] for r in ledger)
+
+
+def test_quota_is_not_money_and_a_provider_quota_answer_stops_the_day(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["quota test"])
+    run_id, _ = None, None
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    with pytest.raises(runs.RunFailed) as exc:
+        runs.Executor(engine, settings).execute(run["id"])
+    assert exc.value.code == "PROVIDER_QUOTA_EXHAUSTED"
+    [failed] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert failed["state"] == "FAILED" and failed["error_code"] == "PROVIDER_QUOTA_EXHAUSTED"
+    assert "quotaExceeded" not in (failed["error_message"] or "")            # Factory wording only
+    # Google said stop: the next request is refused before it is sent, for every profile.
+    other = make_profile(settings, engine, gaming, name="Other", queries=["gaming"])
+    with pytest.raises(runs.RunError) as refused:
+        svc.start_run(engine, settings, gaming, other["id"], actor="ui")
+    assert refused.value.code == "PROVIDER_QUOTA_EXHAUSTED"
+    assert count(engine, AICall) == 0
+
+
+def test_factory_allowance_and_profile_allocation_are_hard_stops(disc):
+    settings, engine, gaming, _ = disc
+    c = cfg(settings)
+    guard = QuotaGuard(engine, c, "FIXTURE", profile_id="P" * 26, search_allocation=2)
+    for _ in range(2):
+        with guard.request("search.list") as ticket:
+            ticket.settle("OK", http_status=200)
+    with pytest.raises(QuotaRefused) as exc, guard.request("search.list"):
+        pass
+    assert exc.value.code == "PROFILE_ALLOCATION_EXHAUSTED"
+    with engine.connect() as conn:
+        assert search_calls_left(conn, c, datetime.now(UTC), "P" * 26, 2) == (0, "PROFILE_ALLOCATION_EXHAUSTED")
+        status = bucket_status(conn, c, datetime.now(UTC))
+    assert status["buckets"]["SEARCH"]["used"] == 2 and status["time_zone"] == "America/Los_Angeles"
+    # A request that provably never left the machine costs nothing.
+    with guard.request("videos.list") as ticket:
+        ticket.settle("NOT_SENT")
+    [not_sent] = rows(engine, QuotaLedgerEntry, QuotaLedgerEntry.outcome == "NOT_SENT")
+    assert not_sent["units"] == 0
+
+
+def test_two_runs_can_never_both_spend_the_last_search_call(disc):
+    settings, engine, gaming, _ = disc
+    c = cfg(settings)
+    guard_args = {"profile_id": "Q" * 26, "search_allocation": 1}
+    results: list[str] = []
+    barrier = threading.Barrier(5)
+
+    def take():
+        local = make_engine(settings.db_url)
+        try:
+            barrier.wait()
+            with QuotaGuard(local, c, "FIXTURE", **guard_args).request("search.list") as ticket:
+                ticket.settle("OK")
+            results.append("sent")
+        except QuotaRefused as exc:
+            results.append(exc.code)
+        finally:
+            local.dispose()
+
+    threads = [threading.Thread(target=take) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert sorted(results) == ["PROFILE_ALLOCATION_EXHAUSTED"] * 4 + ["sent"]
+
+
+def test_quota_day_follows_pacific_time(disc):
+    settings, *_ = disc
+    assert quota_day(cfg(settings), datetime(2026, 10, 6, 6, 59, tzinfo=UTC)) == "2026-10-05"   # 23:59 PDT
+    assert quota_day(cfg(settings), datetime(2026, 10, 6, 7, 0, tzinfo=UTC)) == "2026-10-06"
+
+
+def test_start_is_refused_without_a_key_or_quota_and_the_plan_is_trimmed(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun", "retro"],
+                           daily_search_allocation=3)
+    no_fixture = settings.model_copy(update={"youtube_fixture_file": None})
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    monkeypatch.setattr("factory.backend.discovery.youtube.credential_source",
+                        lambda *a: __import__("factory.backend.ai.providers", fromlist=["x"]).CredentialSource.NONE)
+    with pytest.raises(runs.RunError) as exc:
+        svc.start_run(engine, no_fixture, gaming, profile["id"], actor="ui")
+    assert exc.value.code == "NO_CREDENTIAL" and count(engine, DiscoveryRun) == 0
+    guard = QuotaGuard(engine, cfg(settings), "FIXTURE", profile_id=profile["id"], search_allocation=3)
+    with guard.request("search.list") as ticket:                 # one of the three calls already used today
+        ticket.settle("OK")
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    [run] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert run["counts"]["search_calls"] == 2
+    assert {"code": "SEARCH_PLAN_TRIMMED", "params": {"planned": 3, "allowed": 2, "reason": None}} in run["warnings"]
+    with pytest.raises(runs.RunError) as exc:
+        svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    assert exc.value.code == "PROFILE_ALLOCATION_EXHAUSTED"
+
+
+# -- Source-level dedup and rights -------------------------------------------------------------
+
+
+def test_one_source_per_video_with_one_event_per_run_and_account(disc):
+    settings, engine, gaming, food = disc
+    p1 = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
+    run1, _ = run_now(settings, engine, gaming, p1["id"])
+    first_count = count(engine, Source)
+    run2, _ = run_now(settings, engine, gaming, p1["id"])
+    p2 = make_profile(settings, engine, food, queries=["gaming"], daily_search_allocation=5)
+    run3, _ = run_now(settings, engine, food, p2["id"])
+    assert count(engine, Source) == first_count                               # nothing duplicated
+    shared = rows(engine, Source, Source.external_id == "fxVideo0003")[0]
+    events = rows(engine, DiscoveryEvent, DiscoveryEvent.source_id == shared["id"])
+    assert sorted((e["run_id"], e["account_id"]) for e in events) == sorted(
+        [(run1, gaming.id), (run2, gaming.id), (run3, food.id)])
+    found_by_both = [e for e in events if e["run_id"] == run1][0]
+    assert found_by_both["matched_queries"] == ["gaming", "speedrun"]     # one event, both queries
+    assert "content_account_id" not in Source.__table__.c and "account_id" not in Source.__table__.c
+    assert shared["version"] >= 4 and shared["first_seen_at"] <= shared["fetched_at"]
+
+
+def test_concurrent_discovery_of_the_same_video_creates_one_source(disc):
+    settings, engine, *_ = disc
+    ids: list[str] = []
+    barrier = threading.Barrier(4)
+
+    def insert():
+        local = make_engine(settings.db_url)
+        try:
+            barrier.wait()
+            with write_transaction(local) as conn:
+                row = sources.ensure_source(conn, provider="YOUTUBE", external_id="raceRace001",
+                                            canonical_url="https://www.youtube.com/watch?v=raceRace001",
+                                            now=datetime.now(UTC))
+                ids.append(row.id)
+        finally:
+            local.dispose()
+
+    threads = [threading.Thread(target=insert) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert len(set(ids)) == 1 and count(engine, Source, Source.external_id == "raceRace001") == 1
+
+
+def test_rights_stay_unknown_and_the_licence_is_only_evidence(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run_now(settings, engine, gaming, profile["id"])
+    assert {s["rights_status"] for s in rows(engine, Source)} == {"UNKNOWN"}
+    [cc] = rows(engine, Source, Source.external_id == "fxVideo0003")
+    assert cc["rights_evidence"]["license"] == "creativeCommon"
+    assert cc["rights_evidence"]["kind"] == "PROVIDER_REPORTED_LICENCE"
+    [gone] = rows(engine, Source, Source.external_id == "fxGone00001")
+    assert gone["metadata_state"] == "UNAVAILABLE" and gone["title"] is None and gone["rights_status"] == "UNKNOWN"
+
+
+# -- ranking ------------------------------------------------------------------------------------
+
+
+def _video(views, published, vid="aaaaaaaaaaa"):
+    return VideoMetadata(external_id=vid, title="t", description=None, channel_id="UC" + "a" * 22,
+                         channel_title="c", published_at=published, duration_us=None, views=views, likes=None,
+                         comments=None)
+
+
+def _baseline(n, views, age_days=30):
+    return [VideoStats(f"b{i:010d}", NOW - timedelta(days=age_days + i), views) for i in range(n)]
+
+
+def test_channel_outlier_needs_evidence_and_never_divides_by_zero(migrated):
+    rc = ranking_config(migrated.configs_dir)
+    old = NOW - timedelta(days=3)
+    ok = channel_outlier(rc, _video(30_000, old), _baseline(6, 10_000), NOW)
+    assert (ok.status, ok.level, ok.value) == ("OK", "HIGH", 3.0)
+    cases = {
+        "VIEWS_NOT_REPORTED": channel_outlier(rc, _video(None, old), _baseline(6, 10), NOW),
+        "NO_PUBLISH_TIME": channel_outlier(rc, _video(10, None), _baseline(6, 10), NOW),
+        "TOO_NEW": channel_outlier(rc, _video(10**9, NOW - timedelta(hours=2)), _baseline(6, 10), NOW),
+        "NO_CHANNEL_BASELINE": channel_outlier(rc, _video(10, old), None, NOW),
+        "CHANNEL_BASELINE_TOO_SMALL": channel_outlier(rc, _video(10, old), _baseline(4, 10), NOW),
+        "CHANNEL_BASELINE_ZERO": channel_outlier(rc, _video(10, old), _baseline(6, 0), NOW),
+    }
+    for code, comp in cases.items():
+        assert comp.status == "INSUFFICIENT_DATA" and comp.value is None and comp.reasons[0]["code"] == code
+
+
+def test_velocity_is_honest_with_one_observation_and_reports_a_trend_with_two(migrated):
+    rc = ranking_config(migrated.configs_dir)
+    published = NOW - timedelta(hours=48)
+    one = velocity(rc, _video(4800, published), _baseline(6, 7200, age_days=30), None, NOW)
+    assert one.status == "OK" and one.inputs["observations"] == 1
+    assert one.reasons[0]["params"]["method"] == "SINCE_UPLOAD" and len(one.reasons) == 1
+    two = velocity(rc, _video(4800, published), _baseline(6, 7200, age_days=30),
+                   Previous(NOW - timedelta(hours=2), 3000), NOW)
+    assert two.inputs["observations"] == 2 and two.reasons[-1]["code"] == "RISING_SINCE_LAST_SEEN"
+    too_new = velocity(rc, _video(10**9, NOW - timedelta(hours=1)), _baseline(6, 100), None, NOW)
+    assert too_new.status == "INSUFFICIENT_DATA" and too_new.reasons[0]["code"] == "TOO_NEW"
+    dropped = velocity(rc, _video(100, published), _baseline(6, 100), Previous(NOW - timedelta(hours=2), 500), NOW)
+    assert dropped.inputs["observations"] == 1                 # a count that went down is not a trend
+
+
+def test_order_score_is_bounded_and_missing_components_count_as_zero(migrated):
+    rc = ranking_config(migrated.configs_dir)
+    huge = order_score(rc, [("CHANNEL_OUTLIER", "OK", 10**9), ("VELOCITY", "OK", 10**9)])
+    assert huge < rc.weights["CHANNEL_OUTLIER"] + rc.weights["VELOCITY"] <= 1.0
+    full = order_score(rc, [("CHANNEL_OUTLIER", "OK", 3.0), ("VELOCITY", "OK", 3.0),
+                            ("NICHE_RELEVANCE", "OK", 80.0), ("SHORT_POTENTIAL", "OK", 80.0)])
+    thin = order_score(rc, [("CHANNEL_OUTLIER", "OK", 3.0), ("VELOCITY", "INSUFFICIENT_DATA", None)])
+    assert 0 <= thin < full <= 1
+
+
+def test_ai_ranking_is_not_computed_when_paid_ai_is_off(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])      # default route: AnyModel, paid, no key
+    [run] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert run["state"] == "COMPLETED" and run["ranking"]["ai_state"] == "NOT_RUN"
+    ai = rows(engine, SourceScore, SourceScore.run_id == run_id, SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert ai and {s["status"] for s in ai} == {"NOT_COMPUTED"} and {s["value"] for s in ai} == {None}
+    assert count(engine, AICall) == 0
+
+
+def test_ai_ranking_with_the_mock_belongs_to_the_run_and_is_metadata_only(disc):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    [run] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert run["ranking"]["ai_state"] == "COMPLETED" and run["ranking"]["ai_calls"] == 1
+    [call] = rows(engine, AICall)
+    assert (call["owner_scope"], call["discovery_run_id"], call["account_id"]) == ("DISCOVERY_RUN", run_id, gaming.id)
+    ai = rows(engine, SourceScore, SourceScore.run_id == run_id, SourceScore.score_kind.in_(
+        ["NICHE_RELEVANCE", "SHORT_POTENTIAL"]))
+    assert {s["status"] for s in ai} == {"OK"} and {s["inputs_ref"] for s in ai} == {"METADATA_ONLY"}
+    assert {s["account_id"] for s in ai} == {gaming.id} and {s["ai_call_id"] for s in ai} == {call["id"]}
+    metric = rows(engine, SourceScore, SourceScore.run_id == run_id, SourceScore.score_kind == "CHANNEL_OUTLIER")
+    assert {s["account_id"] for s in metric} == {None}                     # account-independent
+    assert all(s["expires_at"] <= s["computed_at"] + timedelta(days=30, minutes=1) for s in ai + metric)
+
+
+# -- runs: failures, retries, cancel ------------------------------------------------------------
+
+
+def test_transient_errors_retry_through_the_queue_then_fail(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["rate test"])
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    with pytest.raises(runs.RunRetry):
+        runs.Executor(engine, settings, attempt=1, max_attempts=2).execute(run["id"])
+    assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "RUNNING"
+    with pytest.raises(runs.RunFailed):
+        runs.Executor(engine, settings, attempt=2, max_attempts=2).execute(run["id"])
+    [failed] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (failed["state"], failed["error_code"], failed["attempts"]) == ("FAILED", "RATE_LIMITED", 2)
+
+
+def test_a_cancelled_run_writes_nothing_more(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    from factory.backend.jobs.queue import JobQueue
+
+    def cancel_during_work():
+        runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=run["id"], actor="ui")
+
+    calls = {"n": 0}
+
+    def check():
+        calls["n"] += 1
+        if calls["n"] == 2:
+            cancel_during_work()
+
+    result = runs.Executor(engine, settings, check_cancelled=check).execute(run["id"])
+    assert result["skipped"] is True
+    [cancelled] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert cancelled["state"] == "CANCELLED" and count(engine, DiscoveryEvent) == 0
+    assert rows(engine, Job, Job.id == cancelled["job_id"])[0]["state"] == "CANCELLED"
+    assert [r["action"] for r in rows(engine, AuditLog) if r["entity_type"] == "DISCOVERY_RUN"] == [
+        "discovery.run.start", "discovery.run.cancel"]
+
+
+def test_run_and_job_are_created_together_and_a_second_start_is_refused(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    [job] = rows(engine, Job)
+    assert (job["stage"], job["resource_class"], job["payload"]) == ("discovery.run", "NET", {"run_id": run["id"]})
+    assert job["account_id"] == gaming.id and run["state"] == "QUEUED"
+    with pytest.raises(runs.RunError) as exc:
+        svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    assert exc.value.code == "RUN_IN_PROGRESS"
+
+
+def test_a_run_whose_job_died_is_closed_by_maintenance(disc):
+    settings, engine, gaming, _ = disc
+    from factory.backend.discovery.maintenance import run_once
+
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    with write_transaction(engine) as conn:
+        conn.execute(Job.__table__.update().values(state="DEAD_LETTER"))
+    assert run_once(settings, engine)["closed_runs"] == 1
+    [closed] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (closed["state"], closed["error_code"]) == ("FAILED", "WORKER_STOPPED")
+
+
+def test_resume_after_a_stop_between_results_and_ranking(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+
+    class Stop(Exception):
+        pass
+
+    def broken_rank(self, row):
+        raise Stop()
+
+    original = runs.Executor._rank
+    runs.Executor._rank = broken_rank
+    try:
+        with pytest.raises(Stop):
+            runs.Executor(engine, settings).execute(run["id"])
+    finally:
+        runs.Executor._rank = original
+    events_before = count(engine, DiscoveryEvent)
+    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+    assert count(engine, DiscoveryEvent) == events_before            # results not fetched or written twice
+    assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "COMPLETED"
+
+
+def test_daily_schedule_starts_one_run_per_local_day(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, schedule="DAILY", schedule_time="09:00")
+    early = datetime(2026, 10, 6, 3, 0, tzinfo=UTC)                  # 08:00 in Tashkent
+    assert svc.due_scheduled_runs(engine, settings, early) == []
+    late = datetime(2026, 10, 6, 5, 0, tzinfo=UTC)                   # 10:00 in Tashkent
+    [run_id] = svc.due_scheduled_runs(engine, settings, late)
+    runs.Executor(engine, settings).execute(run_id)
+    assert svc.due_scheduled_runs(engine, settings, late + timedelta(hours=3)) == []
+    [run] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert (run["trigger"], run["requested_by"], run["profile_id"]) == ("SCHEDULED", "scheduler", profile["id"])
+
+
+# -- profiles ------------------------------------------------------------------------------------
+
+
+def test_profiles_are_validated_versioned_and_audited(disc):
+    settings, engine, gaming, food = disc
+    c = cfg(settings)
+    p = make_profile(settings, engine, gaming)
+    for bad in ({"queries": []}, {"queries": ["x"] * 11}, {"queries": ["a\x00b"]},
+                {"queries": ["x"], "excluded_channel_ids": ["not-a-channel"]},
+                {"queries": ["a", "b", "c"], "pages_per_query": 2, "daily_search_allocation": 5},
+                {"queries": ["x"], "intent": "MOTION_REFERENCE"}, {"queries": ["x"], "pages_per_query": 5}):
+        with pytest.raises(profiles.ProfileError):
+            profiles.create_profile(engine, c, account_id=gaming.id, name="Bad", params=bad, actor="ui")
+    updated = profiles.update_profile(engine, c, account_id=gaming.id, profile_id=p["id"], expected_version=1,
+                                      actor="ui", params={**p["params"], "queries": ["gaming", "esports"]})
+    assert updated["version"] == 2 and updated["params"]["queries"] == ["gaming", "esports"]
+    with pytest.raises(profiles.ProfileError) as stale:
+        profiles.update_profile(engine, c, account_id=gaming.id, profile_id=p["id"], expected_version=1,
+                                actor="ui", name="Old form")
+    assert stale.value.code == "VERSION_CONFLICT"
+    with pytest.raises(profiles.ProfileError) as other:
+        profiles.update_profile(engine, c, account_id=food.id, profile_id=p["id"], expected_version=2,
+                                actor="ui", name="Not yours")
+    assert other.value.status == 404
+    actions = [r["action"] for r in rows(engine, AuditLog) if r["entity_type"] == "DISCOVERY_PROFILE"]
+    assert actions == ["discovery.profile.create", "discovery.profile.update"]
+
+
+def test_active_profiles_cannot_promise_more_search_calls_than_the_factory_has(disc):
+    settings, engine, gaming, food = disc
+    make_profile(settings, engine, gaming, daily_search_allocation=80)
+    with pytest.raises(profiles.ProfileError) as exc:
+        make_profile(settings, engine, food, daily_search_allocation=30)
+    assert exc.value.code == "ALLOCATION_EXCEEDS_ALLOWANCE"
+    make_profile(settings, engine, food, daily_search_allocation=20)
+
+
+# -- retention -----------------------------------------------------------------------------------
+
+
+def test_retention_purges_third_party_data_and_keeps_factory_records(disc):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    c = cfg(settings)
+    before = {t: count(engine, t) for t in (Source, DiscoveryEvent, DiscoveryRun, QuotaLedgerEntry, AICall)}
+    assert retention.purge(engine, c, now=datetime.now(UTC))["snapshots"] == 0     # nothing due yet
+    later = datetime.now(UTC) + timedelta(days=c.retention.days) - timedelta(hours=c.retention.purge_margin_hours)
+    result = retention.purge(engine, c, now=later)
+    assert result["snapshots"] > 0 and result["scores"] > 0 and result["source_metadata"] > 0
+    assert count(engine, SourceMetricSnapshot) == 0 and count(engine, SourceScore) == 0
+    for table, n in before.items():
+        assert count(engine, table) == n, table                     # identity, events, runs, ledger, ai_calls kept
+    for s in rows(engine, Source):
+        assert s["metadata_state"] in ("PURGED", "UNAVAILABLE") and s["title"] is None
+        assert s["provider_metadata"] is None and s["rights_evidence"] is None and s["rights_status"] == "UNKNOWN"
+        assert s["external_id"] and s["canonical_url"].startswith("https://www.youtube.com/watch?v=")
+    [audit_row] = [r for r in rows(engine, AuditLog) if r["action"] == "discovery.retention.purge"]
+    assert audit_row["actor"] == "policy:retention" and audit_row["detail"]["snapshots"] == result["snapshots"]
+    assert retention.purge(engine, c, now=later)["snapshots"] == 0               # idempotent
+
+
+# -- API ------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def client(disc, tmp_path):
+    settings, engine, gaming, food = disc
+    settings = settings.model_copy(update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
+    with TestClient(create_app(settings, ui_dir=tmp_path / "no-ui")) as c:
+        yield c, settings, engine, gaming, food
+
+
+def test_api_happy_path_profile_run_results(client):
+    c, settings, engine, gaming, _ = client
+    ov = c.get("/api/accounts/gaming/discovery").json()
+    assert ov["youtube"]["credential"] == "FIXTURE" and ov["youtube"]["data_origin"] == "FIXTURE"
+    assert ov["profiles"] == [] and ov["defaults"]["queries"] == ["Gaming"]
+    assert ov["ai"]["state"] in ("NO_PROVIDER", "NO_CREDENTIAL", "PAID_AI_DISABLED")
+    r = c.post("/api/accounts/gaming/discovery/profiles", headers=UI, json={"name": "Main", "params": ov["defaults"]})
+    assert r.status_code == 201, r.text
+    profile = r.json()
+    r = c.post(f"/api/accounts/gaming/discovery/profiles/{profile['id']}/runs", headers=UI)
+    assert r.status_code == 201 and r.json()["state"] == "QUEUED"
+    run_id = r.json()["id"]
+    runs.Executor(engine, settings).execute(run_id)
+    detail = c.get(f"/api/accounts/gaming/discovery/runs/{run_id}").json()
+    assert detail["run"]["state"] == "COMPLETED" and detail["run"]["quota"]["search_calls"] == 1
+    kept = detail["results"]["kept"]
+    assert kept and all(i["source"]["rights"]["status"] == "UNKNOWN" for i in kept)
+    for item in kept:
+        for comp in item["components"]:
+            assert "value" not in comp and "inputs" not in comp           # Route A: no derived numbers shown
+    assert detail["results"]["unavailable"][0]["source"]["metadata_state"] == "UNAVAILABLE"
+    assert detail["results"]["filtered"][0]["event"]["filter_reason"] == "LIVE_OR_UPCOMING"
+    first = kept[0]
+    assert first["metrics"]["provider"] == "YOUTUBE" and first["metrics"]["observed_at"]
+    assert first["source"]["thumbnail_url"].startswith("https://i.ytimg.com/")
+    assert "https://i.ytimg.com" in c.get("/api/health").headers["content-security-policy"]
+
+
+def test_api_is_scoped_to_the_account_in_the_url(client):
+    c, settings, engine, gaming, food = client
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    assert c.get(f"/api/accounts/food/discovery/runs/{run_id}").status_code == 404
+    r = c.post(f"/api/accounts/food/discovery/profiles/{profile['id']}/runs", headers=UI)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "PROFILE_NOT_FOUND"
+    assert c.get("/api/accounts/food/discovery").json()["runs"] == []
+    assert c.get("/api/accounts/nope/discovery").status_code == 404
+    assert c.get("/api/accounts/gaming/discovery/runs/not-a-ulid").status_code == 422
+
+
+def test_api_errors_carry_a_code_and_never_provider_text(client, monkeypatch):
+    c, settings, engine, gaming, _ = client
+    profile = make_profile(settings, engine, gaming, queries=["bad key test"])
+    run_id, _ = None, None
+    r = c.post(f"/api/accounts/gaming/discovery/profiles/{profile['id']}/runs", headers=UI)
+    run_id = r.json()["id"]
+    with pytest.raises(runs.RunFailed):
+        runs.Executor(engine, settings).execute(run_id)
+    run = c.get(f"/api/accounts/gaming/discovery/runs/{run_id}").json()["run"]
+    assert run["state"] == "FAILED" and run["error"]["code"] == "INVALID_CREDENTIAL"
+    assert "keyInvalid" not in json.dumps(run)
+    assert c.post(f"/api/accounts/gaming/discovery/profiles/{profile['id']}/runs").status_code == 403   # no CSRF
+    bad = c.post("/api/accounts/gaming/discovery/profiles", headers=UI, json={"name": "x", "params": {}})
+    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "INVALID_PARAMS"
+
+
+def test_providers_report_paid_ai_and_youtube_without_secrets(client, monkeypatch):
+    c, *_ = client
+    monkeypatch.setenv("YOUTUBE_API_KEY", "AIza-DO-NOT-LEAK")
+    monkeypatch.setenv("ANYMODEL_API_KEY", "sk-DO-NOT-LEAK")
+    body = c.get("/api/providers").json()
+    assert body["paid_ai"]["policy"]["enabled"] is False and body["paid_calls_enabled"] is False
+    assert body["youtube"]["credential"] == "FIXTURE"
+    assert "DO-NOT-LEAK" not in json.dumps(body)
+    r = c.put("/api/providers/paid-ai", headers=UI, json={"enabled": True, "daily_cap_micros": 2_000_000,
+                                                           "monthly_cap_micros": 20_000_000})
+    assert r.status_code == 200 and r.json()["policy"]["enabled"] is True
+    bad = c.put("/api/providers/paid-ai", headers=UI, json={"enabled": True, "daily_cap_micros": 5,
+                                                             "monthly_cap_micros": 1})
+    assert bad.status_code == 422
+    r = c.put("/api/providers/roles/BULK_FILTER", headers=UI, json={"model": "mock-chat", "provider": "mock"})
+    role = next(x for x in r.json()["roles"] if x["role"] == "BULK_FILTER")
+    assert (role["provider"], role["model"]) == ("mock", "mock-chat")
+    assert next(p for p in r.json()["providers"] if p["id"] == "mock")["available"] is True
+
+
+def test_the_discovery_worker_runs_a_job_end_to_end(disc):
+    """Through the real queue + handler path (no subprocess): lease, run, complete."""
+    settings, engine, gaming, _ = disc
+    from factory.backend.jobs.queue import JobQueue
+    from factory.backend.workers.context import JobContext
+    from factory.backend.workers.handlers import load_handlers
+
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    queue = JobQueue(engine)
+    lease = queue.lease("W" * 26, "NET")
+    queue.start(lease)
+    ctx = JobContext(lease, settings, engine, "W" * 26, identity=None)          # type: ignore[arg-type]
+    result = load_handlers()["discovery.run"](ctx)
+    queue.complete(lease, result)
+    assert result == {"run_id": run["id"], "state": "COMPLETED"}
+    assert rows(engine, Job)[0]["state"] == "COMPLETED"
+    assert rows(engine, DiscoveryRun)[0]["attempts"] == 1
+
+
+def test_fixture_dataset_is_fake_and_has_no_secrets():
+    text = FIXTURE.read_text(encoding="utf-8")
+    assert "AIza" not in text and "Not real videos" in text
+    assert isinstance(Path(FIXTURE), Path)
