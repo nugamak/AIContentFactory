@@ -5626,11 +5626,24 @@ Web Control Center + Accounts + Discovery UI.
 foundation (DECISIONS P41-*).
 
 PHASE 4.2
-Pre-Phase 5 closeout (DECISIONS FA-P42). Only:
-- AI routing changes through an audited command (§123A)
+Pre-Phase 5 closeout (DECISIONS FA-P42). CLOSED: merged
+with PR #5 on 2026-10-06 (DECISIONS P42-CLOSE). Only these
+four areas:
+- AI routing changes through an audited command (§123A,
+  P42-AUDIT)
 - ai_calls cost columns → Money (§125A), existing data kept
-- UX scope corrections (§7)
-Phase 5 starts only after Phase 4.2 is reviewed and merged.
+  (P42-MONEY)
+- UX scope corrections (§7, P42-NAV)
+- Intentional worker stop (§148, §149, P42-STOP): a worker
+  the factory stops on purpose (STOP ALL that cancels
+  active workers, or safe shutdown) is never classified as
+  crashed, never counts toward its slot's crash/failure
+  count, never loses the current job attempt and never
+  gets a crash restart backoff, including when Windows
+  still reports the PID as alive for a moment after the
+  exit (the is_alive / process-reap race)
+Phase 5 starts only from verified main after the Phase 4.2
+closeout, on the user's go.
 
 PHASE 5
 Discovery Foundation: YouTube only, intent CLIP_SOURCE only

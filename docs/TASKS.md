@@ -1,32 +1,38 @@
-# Phase 4.2 — Pre-Phase 5 closeout
+# Phase 4.2 — Pre-Phase 5 closeout (CLOSED)
 
-Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`.
+Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`,
+merged into main with PR #5 on 2026-10-06. Phase 4.2 is closed (DECISIONS P42-CLOSE).
 
-## A. Intentional worker stop (P42-STOP)
-- [x] `terminate_workers` trusts the observed process exit (PID + create time), `is_alive()` only as fallback
-- [x] Regression test: a stopped worker that still looks alive keeps its attempt, no crash backoff
-
-## B. AI routing audit (FA-MUTATION)
+## A. AI routing audit (FA-MUTATION, P42-AUDIT)
 - [x] Role model and routing mode changes go through audited service commands with a typed actor
 - [x] Tests: update, audit row, actor, unchanged reads, failed update leaves no audit row or state
 
-## C. Money (FA-MONEY)
+## B. Money (FA-MONEY, P42-MONEY)
 - [x] `ai_calls` costs as int64 micros + ISO 4217 currency, existing USD values converted, NULL stays unknown (migration 0004)
 - [x] Cost summary groups by currency; API returns integers
 - [x] Migration and money tests (conversion, NULL vs 0, constraints, downgrade round trip)
 
-## D. Navigation and account scope (FA-NAV, P42-NAV)
+## C. Navigation and account scope (FA-NAV, P42-NAV)
 - [x] Account pages under `/a/<slug>/...`, slug immutable; whole-factory pages outside `/a/`; old links redirect
 - [x] One account selector ("All accounts" on whole-factory pages); switching keeps the sub-page
 - [x] SOON sections hidden by default, one "show upcoming" setting in Settings; routes kept
 - [x] Sidebar: "This account" and "Whole factory"; neutral provider wording; Queue account filter and chip; Branding account-scoped
 - [x] e2e updated; no overflow at 1280 / 820 / 390 / 360 px
 
+## D. Intentional worker stop (P42-STOP)
+- [x] `terminate_workers` trusts the observed process exit (PID + create time), `is_alive()` only as fallback
+- [x] Regression test: a stopped worker that still looks alive keeps its attempt, no crash backoff
+- [x] An intentional stop does not count toward the slot's crash/failure count and gets no restart backoff (final review fix)
+
 ## Verification
 - [x] Python tests, migration upgrade + downgrade
 - [x] Frontend typecheck, build, Playwright e2e
-- [ ] CI green (Windows, Ubuntu, web UI)
-- [ ] **Your review**
+- [x] CI green (Windows, Ubuntu, web UI) on PR #5 and on main after the merge
+- [x] **Your review**: final review done, PR #5 merged on 2026-10-06
+
+## Next
+Phase 5 (DECISIONS FA-P5SCOPE) is not started. It starts only from verified main after this closeout, on your go;
+its checklist goes here then.
 
 # Phase 4 — Web Control Center
 
