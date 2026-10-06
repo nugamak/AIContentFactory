@@ -157,7 +157,7 @@ class Supervisor:
                 identity = identities.get((slot.kind, slot.index))
                 if identity is not None and slot.proc.returncode is not None:
                     exited.append(identity)
-                self._reap(slot)
+                self._reap(slot, stopped_on_purpose=True)
         queue = JobQueue(self.engine, lease_ttl_s=self.settings.lease_ttl_s)
         for worker in ours:
             # A finished wait() is the OS reporting the exit. is_alive() alone is
@@ -219,7 +219,7 @@ class Supervisor:
         slot.proc, slot.container, slot.stderr = proc, container, stderr
         log.info("supervisor.spawned", kind=slot.kind.value, slot=slot.index, pid=proc.pid)
 
-    def _reap(self, slot: Slot) -> None:
+    def _reap(self, slot: Slot, *, stopped_on_purpose: bool = False) -> None:
         if slot.proc is None or slot.proc.poll() is None:
             return
         code = slot.proc.returncode
@@ -232,7 +232,7 @@ class Supervisor:
                 pass
         if slot.stderr is not None:
             slot.stderr.close()
-        if code == 0 or self.shutting_down or self._killed_for_switch:
+        if code == 0 or stopped_on_purpose or self.shutting_down or self._killed_for_switch:
             slot.failures = 0
         else:
             slot.failures += 1

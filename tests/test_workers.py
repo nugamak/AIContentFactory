@@ -156,6 +156,7 @@ def test_kill_switch_with_cancel_active_preserves_the_job(fast, fast_engine, que
         wait_for(lambda: pid_gone(marker["pid"]), what="worker terminated")
         wait_for(lambda: state(queue, job) == "RETRY_SCHEDULED", what="job back in the queue")
         assert queue.get(job)["attempts"] == 0                  # stopped on purpose: attempt given back
+        assert [slot.failures for slot in sup.slots] == [0] * len(sup.slots)   # not a crash: no restart backoff
         time.sleep(1.0)
         assert sup.worker_pids() == {}                       # nothing respawned while engaged
         assert state(queue, job) == "RETRY_SCHEDULED"
