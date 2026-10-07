@@ -12,6 +12,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 - [x] Outcomes SUCCESS / DEFINITE_FAILURE / OUTCOME_UNKNOWN; fallback only after a definite failure
 - [x] Paid AI off by default (caps 0); budget reservation before submission; beta caps only on an explicit, audited switch
 - [x] Every `ai_calls` row owned by one DiscoveryRun or GLOBAL with a reason (check constraint)
+- [x] A stopped worker's calls are settled (unsent -> released, out -> OUTCOME_UNKNOWN); a possibly billed batch is never resent
 
 ## 2. Discovery data (spec §18A, §14A, §122A)
 - [x] Migration 0005: discovery_profiles, discovery_runs, discovery_events, sources (factory-wide), source_metric_snapshots,
@@ -28,6 +29,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 - [x] Ledger row per call, reserved before the call; Google quota day (Pacific) vs the Factory allowance
 - [x] Daily search allowance 100, per-profile allocation (sum over active profiles <= allowance), hard stop
 - [x] Provider quota exhaustion (quotaExceeded) stops the run and blocks that bucket until the quota day ends
+- [x] Search checkpoint: a retry never searches again; no start when the metadata units are used up; a cancelled run books nothing
 
 ## 5. Retention (spec §29A Route A)
 - [x] Snapshots at retain_until (observed_at + 30 days), scores at expires_at, Source metadata and licence evidence at
@@ -41,6 +43,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 
 ## 8. Ranking (spec §14A)
 - [x] CHANNEL_OUTLIER and VELOCITY (deterministic), NICHE_RELEVANCE and SHORT_POTENTIAL (AI, metadata only)
+- [x] `ranking-v2`: VELOCITY compares only uploads of a similar age; AI scores stored per batch
 - [x] Levels + reasons + provenance; insufficient evidence instead of a number; no virality probability
 
 ## 9. Discovery UI (spec §161, §7)

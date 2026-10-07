@@ -228,7 +228,7 @@ RUNS
 DiscoveryRun and PipelineRun stay distinct:
 
 DiscoveryRun   one discovery/search execution (§18A).
-               STATUS: PLANNED (Phase 5)
+               STATUS: CURRENT (Phase 5)
 
 PipelineRun    one content production execution.
                STATUS: PLANNED (with the first production
@@ -241,7 +241,11 @@ attempts, reviews, costs and provenance.
 Every AI call, budget reservation and cost row is owned by
 exactly ONE run, a DiscoveryRun or a PipelineRun (§125).
 Phase 5 has DiscoveryRuns only and never creates a
-placeholder PipelineRun.
+placeholder PipelineRun. STATUS: CURRENT (Phase 5):
+ai_calls.discovery_run_id names the run. Known gap:
+ai_calls rows written before Phase 5 have no run;
+migration 0005 marks them GLOBAL with the reason
+"recorded before Phase 5" (§125, DECISIONS P5-LEGACY).
 
 Producer, template, Clipping, Generative and PipelineRun are
 internal words. The UI shows tasks, never architecture names
@@ -710,6 +714,29 @@ STATUS: CURRENT (Phase 4.2, DECISIONS P42-NAV).
   the hidden sections.
 - Sections become visible as the phases that back them land.
 
+PHASE 5 PAGES
+
+STATUS: CURRENT (Phase 5, DECISIONS P5-UI).
+
+- Discovery (this account) was already visible; Phase 5
+  adds profiles, runs and results to it (§161).
+- AI Providers (whole factory) routes each AI role to a
+  ModelRef: a provider instance plus one of its models
+  (§45, §45A). The model list is grouped by instance and
+  offers only registered instances (the mock instance only
+  when FACTORY_AI_MOCK_ENABLED=true, DECISIONS P5-MOCK).
+  The page also holds the paid AI switch (§127) and the
+  YouTube Data API key and quota card (§29A). "Turn on
+  with beta caps" applies USD 2 a day and USD 20 a month;
+  "Turn off" keeps the saved caps. Both go through the
+  audited command ai.paid.set, which only a person may run
+  (§123A, DECISIONS P5-PAID).
+- Costs (whole factory) and the account page show the
+  per-account budget fields with a note that they are not
+  enforced yet; paid AI follows the factory-wide switch.
+- Autopilot stays hidden as an unfinished section. Its
+  label now says "a later phase", not Phase 5 (§161).
+
 FUTURE UI
 
 STATUS: FUTURE.
@@ -1059,7 +1086,9 @@ moment-level features above arrive with the media phases.
 # 14A. SOURCE METRICS AND SCORES
 # =====================================================================
 
-STATUS: PLANNED (Phase 5).
+STATUS: CURRENT (Phase 5). Tables source_metric_snapshots
+and source_scores (migration 0005); scorers in
+discovery/ranking.py.
 
 Raw observations and derived judgements are stored apart.
 
@@ -1079,10 +1108,28 @@ Every metric column is NULLABLE. NULL means "not reported"
 (YouTube returns no shares; like counts can be hidden),
 never 0 (§122A).
 
+Known gap: source_metric_snapshots has no shares column.
+It also stores the observing run_id and the channel's
+subscriber, view and video counts at observed_at;
+provider_metadata is always NULL in Phase 5
+(discovery/sources.py add_snapshot).
+
 retain_until is always set. For YouTube third-party data it
 is observed_at + 30 days (§29A). A scheduled purge deletes
 expired snapshots, and expired provider metadata on Source
 unless it was refreshed.
+
+Phase 5 (discovery/retention.py, maintenance.py): the
+supervisor's maintenance tick enqueues the
+discovery.retention job at most once an hour when
+something is due; it deletes snapshots and scores and
+clears Source metadata due within 24 hours
+(configs/youtube.toml [retention]). The API never shows
+Source metadata past its refresh_due_at, even before the
+purge runs (discovery/views.py shows it as purged). Known
+gap: nothing is deleted while the supervisor is stopped or
+the kill switch is engaged; the next tick catches up.
+
 
 SourceScore: derived metrics and judgements.
 
@@ -1101,6 +1148,22 @@ A score computed from retained provider data expires no
 later than that data (expires_at <= the inputs'
 retain_until) and is purged with it.
 
+Phase 5: CHANNEL_OUTLIER and VELOCITY expire with the
+snapshot written in the same transaction (observed_at +
+30 days); a VELOCITY trend that used an earlier snapshot
+expires no later than that snapshot. NICHE_RELEVANCE and
+SHORT_POTENTIAL expire at the Source's refresh_due_at and
+are deleted when the purge clears that metadata, or when a
+later run finds the Source UNAVAILABLE. Every row is
+written once with run_id, status (OK / INSUFFICIENT_DATA /
+NOT_COMPUTED), level (HIGH / MEDIUM / LOW), reasons as
+{code, params}, inputs_ref (METRICS / METADATA_ONLY),
+inputs and, for the AI kinds, ai_call_id. The account
+column is account_id: set for the AI kinds, NULL for the
+deterministic ones. Known gap: no SOURCE-domain time range
+column yet.
+
+
 Initial score kinds (Phase 5):
 
 CHANNEL_OUTLIER   deterministic, from metrics
@@ -1108,6 +1171,46 @@ VELOCITY          deterministic, from metrics
 NICHE_RELEVANCE   AI ranking, metadata only
 SHORT_POTENTIAL   AI ranking, metadata only in Phase 5
                   (inputs_ref = METADATA_ONLY, §14)
+
+Phase 5 scorers: discovery/ranking.py, scorer_version
+"ranking-v2"; thresholds and weights are config defaults
+in configs/discovery_ranking.toml.
+
+CHANNEL_OUTLIER   views / median views of the channel's
+                  other recent uploads (up to 20, each at
+                  least 48 h old and reporting views;
+                  baselines for at most 25 channels per
+                  run). Needs the video at least 24 h old
+                  and at least 5 baseline uploads.
+                  HIGH >= 3x, MEDIUM >= 1.5x.
+VELOCITY          views per hour since upload (video at
+                  least 6 h old) / the median of the same
+                  rate over the channel's uploads of a
+                  similar age (age / 1.5 to age x 1.5; at
+                  least 3), since that rate falls as a
+                  video ages. HIGH >= 3x, MEDIUM >= 1.5x.
+                  A retained earlier snapshot at least
+                  1 h old adds a RISING / SLOWING reason
+                  only; one observation never claims a
+                  trend.
+NICHE_RELEVANCE,  0-100 each from one BULK_FILTER call per
+SHORT_POTENTIAL   batch of 10 Sources (prompt
+                  discovery.rank_metadata).
+                  HIGH >= 60, MEDIUM >= 30.
+
+Missing evidence is never guessed. A component is OK
+(value, level, reasons), INSUFFICIENT_DATA (no views or
+publish time, too new, no or too small channel baseline,
+too few uploads of a similar age, baseline median 0) or
+NOT_COMPUTED (an AI kind with no answer, with the reason
+code: PAID_AI_DISABLED or another budget refusal,
+NO_AI_PROVIDER, AI_FAILED, AI_OUTCOME_UNKNOWN or
+AI_NOT_REPEATED). Results are ordered by
+sum(weight x normalised value) over OK components / sum
+of all weights (in the order above 0.3 / 0.2 / 0.3 /
+0.2); a missing component counts as 0; ratios normalise
+as r / (r + HIGH threshold).
+
 
 RIGHTS_CONFIDENCE is REJECTED. Rights is a status plus
 evidence (§32), never a numeric score.
@@ -1125,6 +1228,13 @@ data provenance
 
 Which of these may be shown for YouTube data, and how,
 follows the approved YouTube policy route (§29A).
+
+Phase 5 (Route A): the Results view shows each component
+as its level (HIGH / MEDIUM / LOW) or status with its
+reasons (Factory codes; NICHE_RELEVANCE adds up to 3
+short AI notes, shown as plain text), never the multiple,
+the views per hour or the ordering value
+(discovery/views.py).
 
 
 # =====================================================================
@@ -1227,7 +1337,10 @@ Fields may include:
 # 18A. DISCOVERY DATA MODEL
 # =====================================================================
 
-STATUS: PLANNED (Phase 5).
+STATUS: CURRENT (Phase 5). Migration 0005 adds
+discovery_profiles, discovery_runs, sources,
+discovery_events, source_metric_snapshots, source_scores
+and quota_ledger (factory/backend/database/models.py).
 
 Chain:
 
@@ -1262,7 +1375,9 @@ TREND_RESEARCH      STATUS: FUTURE
 MOTION_REFERENCE    STATUS: FUTURE
 SCENE_REFERENCE     STATUS: FUTURE
 
-Phase 5 accepts CLIP_SOURCE only.
+Phase 5 accepts CLIP_SOURCE only: a CHECK constraint on
+discovery_profiles, discovery_runs and discovery_events
+allows no other value; sources has no intent column.
 
 Search mode (§11) and intent are independent.
 
@@ -1274,6 +1389,37 @@ MediaDownloader (§30) stays separate and is NOT part of
 Phase 5.
 
 Mutable discovery rows carry `version` (§122A).
+
+Phase 5 states (CHECK constraints in models.py):
+
+DiscoveryProfile   ACTIVE / PAUSED / ARCHIVED
+DiscoveryRun       QUEUED / RUNNING / COMPLETED / FAILED /
+                   CANCELLED
+DiscoveryEvent     KEPT / FILTERED_OUT / UNAVAILABLE
+Source             metadata_state AVAILABLE / UNAVAILABLE
+                   / PURGED
+
+The API shows a RUNNING run whose job waits for its next
+attempt as WAITING_RETRY (discovery/views.py); that state
+is not stored. Only an ACTIVE profile runs. ARCHIVED is
+final; "Delete" in the UI archives, so runs and events stay
+readable. A run is MANUAL (run now) or SCHEDULED (DAILY),
+keeps the profile version and params it ran with, and at
+most one run per profile is QUEUED or RUNNING. A
+FILTERED_OUT event carries a Factory filter_reason code.
+Phase 5 sets no rights_status but UNKNOWN (§32).
+
+discovery_profiles, discovery_runs and sources carry
+version; a profile edit with a stale version is refused
+(VERSION_CONFLICT). Events, snapshots and scores are
+written once and never updated. A run keeps a search
+checkpoint (video IDs and positions only, no metadata)
+from its last search call until its results are written,
+so a retried attempt never searches again. Known gap:
+quota_ledger rows are settled once in place (RESERVED ->
+outcome) without a version column. A one-time search (§17)
+does not start a DiscoveryRun in Phase 5.
+
 
 
 # =====================================================================
@@ -1454,8 +1600,23 @@ Never repeatedly process the same source accidentally.
 
 Source is factory-wide (§18A): Source-level dedup uses
 (provider, external_id) plus canonical URL normalisation.
-STATUS: PLANNED (Phase 5). The other five levels of §88
+STATUS: CURRENT (Phase 5). The other five levels of §88
 stay PLANNED for later phases.
+
+Phase 5 (discovery/sources.py): sources is UNIQUE on
+(provider, external_id). The insert is ON CONFLICT DO
+NOTHING followed by a read, so two runs that find the
+same video at the same moment still share one Source and
+each get their own DiscoveryEvent. Inside one run a video
+found by several queries or pages is one DiscoveryEvent
+(UNIQUE (run_id, source_id)) that lists every matching
+query; a resumed run does not write its events twice.
+Known gap: no Phase 5 input takes a URL. external_id is
+the video ID that search.list returns and canonical_url
+is built from it (https://www.youtube.com/watch?v=<id>).
+The URL normaliser (normalize_youtube_id in
+discovery/youtube.py) exists and is tested but no input
+path calls it yet.
 
 
 # =====================================================================
@@ -1517,8 +1678,9 @@ media acquisition goes through MediaDownloader (§30).
 # 29A. YOUTUBE API DATA POLICY (ROUTE A)
 # =====================================================================
 
-STATUS: PLANNED (Phase 5). Approved route: A
-(DECISIONS FA-YOUTUBE, 2026-10-02).
+STATUS: CURRENT (Phase 5). Approved route: A
+(DECISIONS FA-YOUTUBE, 2026-10-02). Phase 5 details:
+DECISIONS P5-QUOTA, P5-FIXTURE, P5-RETAIN, P5-RANK.
 
 Phase 5 starts on YouTube's default API quota and a
 conservative retention path for third-party data. It does
@@ -1532,6 +1694,25 @@ QUOTA
 - A quota ledger records every call. At the limit,
   searching stops (hard stop) until the next quota day.
 - Never evade quota (§173).
+
+Phase 5 (discovery/quota.py, discovery/profiles.py): the
+Factory allowance is 100 search calls per quota day
+(configs/youtube.toml). Each profile has a
+daily_search_allocation (default 20, 1 to 100); the
+allocations of ACTIVE profiles, across all accounts, may
+not add up to more than the allowance. Every request is
+booked before it is sent, in one short write transaction
+that refuses it at the profile's allocation, at the
+allowance, after a provider quota-exceeded answer that
+quota day, or when its run is no longer RUNNING (a
+cancelled run books nothing more). A run does not start
+when any bucket it needs is used up or blocked, so no
+search is spent whose videos could not be read. A run with
+fewer calls left than it plans (queries x pages) trims the
+plan and records a warning; it stops searching once it
+holds the per-run candidate limit. The ledger itself:
+§101.
+
 
 RETENTION
 
@@ -1547,6 +1728,34 @@ Factory does not own.
 - Scores computed from that data expire and are purged with
   it (§14A).
 
+Phase 5 (discovery/retention.py, DECISIONS P5-RETAIN):
+the job deletes and never refreshes, since a refresh
+would spend quota on data nobody asked for; a later run
+that finds the same video refreshes it. The supervisor's
+maintenance tick (every 60 s by default) enqueues the CPU
+job discovery.retention, at most once an hour, when
+anything is due within purge_margin_hours (24), so data
+is deleted up to a day before its 30 days end.
+The CLI "factory discovery retention [--dry-run]" runs
+it by hand.
+Purged: snapshots at retain_until; scores at expires_at
+(an AI score at its Source's refresh_due_at); the Source
+metadata and its licence evidence at refresh_due_at (the
+row stays, marked PURGED). Kept: Source identity
+(provider, video ID, canonical URL, first_seen_at) and
+rights status, runs, events (with the profile's own
+query text), the quota ledger and ai_calls (hashes and
+usage, no prompt or answer text). Each batch that changes
+rows writes its audit row in the same transaction.
+The API shows no Source metadata past refresh_due_at and
+no snapshot or score past its date, even before the purge
+runs (discovery/views.py).
+Known gap: the purge runs only from the supervisor tick,
+so nothing is deleted while "factory supervise" is not
+running or the kill switch is engaged; the 24-hour margin
+covers shorter stops.
+
+
 DERIVED METRICS
 
 - Derived YouTube scores (CHANNEL_OUTLIER, VELOCITY and the
@@ -1558,12 +1767,31 @@ DERIVED METRICS
   status and data provenance. Derived scores are not shown
   as values; they only order the results.
 
+Phase 5 (discovery/views.py, Results tab): counts as
+reported, a hidden count shown as hidden (never 0), with
+"YouTube" and the observed time; why found (matched
+queries, page, position); rights status; a test-fixture
+badge on fixture runs. Component values and inputs never
+reach the API; the weighted ordering value only sorts the
+list (configs/discovery_ranking.toml, ranking-v2).
+Known gap: the Results view also shows each component's
+level (HIGH, MEDIUM, LOW, not enough data or not
+computed) and its reasons, including up to three short AI
+notes for NICHE_RELEVANCE (DECISIONS P5-RANK), so derived
+scores do more than order the results.
+
+
 Changing the route (Route B: apply to Google for a quota
 extension and derived-metrics approval) needs a new
 DECISIONS entry first.
 
 The YouTube API key lives in Windows Credential Manager
-(§99).
+(§99): "factory youtube set-key". It travels only in the
+X-Goog-Api-Key header, never in a URL
+(discovery/youtube.py). Known gap: when the
+YOUTUBE_API_KEY environment variable is set, it is used
+instead of the stored key (ai/providers.py
+read_credential, as for ANYMODEL_API_KEY).
 
 
 # =====================================================================
@@ -1646,6 +1874,16 @@ Rights information should include when available:
 Phase 5 stores the provider-reported licence and provenance
 as evidence only. The default rights status is UNKNOWN;
 nothing in Phase 5 sets OWN or LICENSED (§165).
+STATUS: CURRENT (Phase 5): Source.rights_evidence records
+the reported licence ("youtube" or "creativeCommon"), the
+source URL and the observed time, marked
+PROVIDER_REPORTED_LICENCE (discovery/sources.py). No code
+path sets a status other than UNKNOWN; a creativeCommon
+licence stays UNKNOWN too. Known gap: no attribution
+requirements or permission evidence are recorded, and the
+licence evidence is third-party data, purged with the
+Source metadata at refresh_due_at (§29A); the canonical
+URL and the UNKNOWN status stay.
 
 REPLACE outputs inherit the Source's rights and are never
 better than them (§2B).
@@ -1901,8 +2139,7 @@ Do not assume one signal alone means viral potential.
 # 45. AI PROVIDERS
 # =====================================================================
 
-STATUS: PLANNED (Phase 5, step 1), except the known gap
-below (CURRENT).
+STATUS: CURRENT (Phase 5).
 
 Chat/LLM calls use ONE provider-neutral path
 (DECISIONS FA-CHAT):
@@ -1939,11 +2176,15 @@ mandatory unless required.
 The request/response contract is §45B; the model catalog is
 §45C.
 
-Known gap (STATUS: CURRENT, Phase 4.1): an AIProvider base
-class with status() only; AnyModelProvider constructed
-directly, with no registry; one global gateway for all
-roles; a model-ID check that requires "vendor/model".
-Phase 5 step 1 replaces this with the path above.
+Known gap (ai/providers.py, ai/registry.py): only two
+provider kinds exist: openai_compatible (AnyModelProvider,
+instance "anymodel") and mock (MockAIProvider, registered
+only when the ai_mock_enabled setting is on: off by
+default, on in tests, CI and e2e). AnyModelProvider reads
+its key under the fixed ID "anymodel", not under its
+instance ID. The Providers page and `factory ai status`
+build the AnyModel status from the Phase 4.1 AIProvider
+class directly, not through the registry.
 
 
 # =====================================================================
@@ -1988,7 +2229,7 @@ changing a role's model is configuration only.
 Accounts may override routing only where the global
 configuration allows it (§9).
 
-ROUTING AND FALLBACK (STATUS: PLANNED, Phase 5)
+ROUTING AND FALLBACK (STATUS: CURRENT, Phase 5)
 
 Routing per role = one primary ModelRef + ordered
 fallbacks.
@@ -2009,12 +2250,20 @@ Routing changes are audited mutations (§123A), since Phase
 4.2 (DECISIONS P42-AUDIT). Known gap: the routing state has
 no version yet.
 
+Known gap (Phase 5, ai/roles.py): fallbacks come only from
+[fallbacks] in configs/ai_routing.toml (empty by default);
+the Control Center and `factory ai route` change only a
+role's primary. The capability check runs when the file is
+loaded and when a primary override is saved, and only for
+models in the catalog (§45C): an uncatalogued ModelRef is
+accepted without it.
+
 
 # =====================================================================
 # 45B. CHAT MODEL CONTRACT
 # =====================================================================
 
-STATUS: PLANNED (Phase 5, step 1).
+STATUS: CURRENT (Phase 5).
 
 The first real ChatModelProvider request/response design
 reserves tool calling now, although Copilot comes later.
@@ -2046,12 +2295,26 @@ Phase 5 (§147A).
 SDK automatic retries are OFF for paid calls; the Factory
 owns retries (§91A).
 
+Phase 5 uses no vendor SDK: the AnyModel adapter
+(ai/providers.py) sends one httpx POST per call, with
+transport retries=0 and no redirects. Every Phase 5
+provider refuses a request that carries tools
+(DEFINITE_FAILURE, UNSUPPORTED).
+
+Known gap (ai/contract.py, ai/calls.py): ChatResult has no
+structured-result field; ChatRunner parses the text with
+the Factory's own schema (ai/schemas.py) and returns the
+validated value. There is no retry policy yet: ChatRunner
+tries each ModelRef of the route once, so a schema failure
+goes to the next fallback, or ends the call when the route
+has none (the default).
+
 
 # =====================================================================
 # 45C. MODEL CATALOG
 # =====================================================================
 
-STATUS: PLANNED (Phase 5: chat-model entries only).
+STATUS: CURRENT (Phase 5: chat-model entries only).
 Media-model entries: FUTURE (added with the first media
 provider, §84A).
 
@@ -2086,6 +2349,19 @@ or quality tiers. Keep them provider-specific where needed.
 The catalog feeds: ModelRef validation, role capability
 checks (§45A), media-input validation (§84A) and the pricing
 reference for budget estimates (§126).
+
+Known gap (ai/roles.py): an entry holds label,
+capabilities, structured_output, context_tokens,
+max_output_tokens, status (active | deprecated), options
+and an optional price (integer micros per million input /
+output tokens, ISO 4217 currency, source); other keys are
+rejected. status and the token limits are shown, not
+enforced. A model that is not in the catalog can still be
+routed, without a capability check; on a paid provider it
+cannot be called, since no budget can be reserved without
+a price (PRICE_UNKNOWN). The committed file prices only the
+mock model, so a paid AnyModel call needs a price entry
+first.
 
 
 # =====================================================================
@@ -2134,9 +2410,17 @@ Code may hold defaults; they must stay overridable.
 Every escalation (fallback model, TIE_BREAKER) respects
 budget reservation (§126).
 
-STATUS: PLANNED (Phase 5, AI ranking). Known gap:
-factory/backend/ai/consensus.py holds only a score-gap
-default and fixed funnel sizes (DECISIONS PRE5-CONSENSUS).
+STATUS: PLANNED (a later phase; DECISIONS P5-RANK). Known
+gap: Phase 5
+ranking (discovery/ranking.py) asks one role, BULK_FILTER,
+once per batch of candidates (batch_size in
+configs/discovery_ranking.toml, 10); there is no second
+opinion, no consensus and no TIE_BREAKER call.
+factory/backend/ai/consensus.py is still not run (only
+tests import it) and holds only a score-gap default and
+fixed funnel sizes (DECISIONS PRE5-CONSENSUS). The
+[weights] in configs/discovery_ranking.toml weigh the four
+Discovery score components (§14A), not models.
 
 
 # =====================================================================
@@ -3043,8 +3327,13 @@ same content → another PlatformConnection → allowed reuse
 
 Learning cannot disable duplicate protections (§108).
 
-STATUS: level 1 (SOURCE) PLANNED (Phase 5, §26); levels 2-6
+STATUS: level 1 (SOURCE) CURRENT (Phase 5, §26); levels 2-6
 PLANNED for the phases that produce and publish clips.
+Known gap: level 1 is the Source dedup at discovery time
+(one Source per provider and external ID); no
+EXACT_DUPLICATE / NEAR_DUPLICATE / LEGITIMATE_VARIANT
+class is recorded yet, and content hashes wait for media
+ingestion (§30, Phase 6).
 
 
 # =====================================================================
@@ -3147,8 +3436,9 @@ content version + platform + account
 # 91A. PAID AND SIDE-EFFECTING REMOTE CALLS
 # =====================================================================
 
-STATUS: PLANNED (Phase 5 for paid AI calls; every later
-paid or side-effecting provider from its first call).
+STATUS: CURRENT (Phase 5) for paid AI calls (ai/calls.py).
+PLANNED for every later paid or side-effecting provider,
+from its first call.
 
 General pattern for any remote call that costs money or
 changes remote state (paid AI, media generation, uploads):
@@ -3173,6 +3463,40 @@ Factory owns retries (§92).
 
 PUBLISH_STATUS_UNKNOWN (§102) is this pattern applied to
 publishing.
+
+Phase 5 AI calls (ai/calls.py): the reservation is the
+ai_calls row, inserted as RESERVED in the BEGIN IMMEDIATE
+transaction that checks, for a paid provider, the paid-AI
+switch, the price and the caps; then SUBMITTING; then one
+POST; then SUCCESS, DEFINITE_FAILURE or OUTCOME_UNKNOWN.
+OUTCOME_UNKNOWN = a timeout or broken connection after
+sending, HTTP 5xx other than 503 / 529, or an adapter
+error; a connection never made is a DEFINITE_FAILURE.
+After OUTCOME_UNKNOWN nothing is retried and nothing falls
+back; the Discovery run stops its AI ranking
+(AI_OUTCOME_UNKNOWN) and the row keeps holding its
+reservation.
+
+A worker that stops mid-call leaves its row RESERVED or
+SUBMITTING. The run's next attempt, its failure, its
+cancellation, or the maintenance check that closes runs
+whose job ended settles them (settle_interrupted): RESERVED was never sent and is
+released (DEFINITE_FAILURE, NOT_SENT); SUBMITTING may have
+run and billed, so it becomes OUTCOME_UNKNOWN (INTERRUPTED)
+and keeps holding its estimate. A row settled meanwhile is
+never submitted by its old worker (CallSuperseded). Each
+row carries the subject_key of the batch it judged; a run
+never sends again a batch whose call may have run
+(SUBMITTING, SUCCESS, OUTCOME_UNKNOWN, or an answer that
+failed the schema): those Sources get NOT_COMPUTED
+(AI_NOT_REPEATED). AI scores are stored per batch, as each
+answer passes the schema.
+
+Known gap: there is no reconciliation with the provider
+yet; an OUTCOME_UNKNOWN row stays so. Only calls owned by
+a DiscoveryRun are settled; a GLOBAL call left RESERVED or
+SUBMITTING keeps its hold.
+
 
 
 # =====================================================================
@@ -3488,7 +3812,31 @@ Do not hardcode today's quota values permanently.
 Do not bypass platform limits.
 
 The first quota ledger is the YouTube search-call ledger
-(§29A). STATUS: PLANNED (Phase 5).
+(§29A). STATUS: CURRENT (Phase 5): table quota_ledger
+(discovery/quota.py, migration 0005) books every YouTube
+request (search, videos, channels, playlistItems) before
+it is sent and settles it as OK, ERROR, QUOTA_EXCEEDED or
+NOT_SENT. Every outcome but NOT_SENT counts (a failed
+request may still be charged), and so does a row that a
+crash leaves RESERVED. Buckets, unit costs and Factory
+allowances are versioned config in configs/youtube.toml
+(facts_version youtube-quota-2026-06-01): SEARCH, 100
+calls a day, 1 per search.list; DEFAULT, 10,000 units, 1
+per videos, channels or playlistItems request. A Factory
+allowance can never exceed Google's default. The quota
+day is Google's (America/Los_Angeles), not the account's
+time zone. A provider quota-exceeded answer blocks that
+bucket until the quota day ends. Fixture runs (DECISIONS
+P5-FIXTURE) are booked too, as credential FIXTURE, and
+count against the same allowance and allocations.
+A retried run resumes from its search checkpoint (§18A),
+so a temporary failure after the searches never spends
+search calls twice.
+Known gap: only YouTube has a ledger, and rate limits,
+temporary failures and retry timing are not tracked per
+provider: a 429 or 5xx answer either retries the run
+through the job queue's backoff (3 attempts) or ends its
+search early with a warning; Retry-After is not read.
 
 
 # =====================================================================
@@ -4166,6 +4514,53 @@ and set_routing_mode write the change and its audit_log row
 in one transaction (DECISIONS P42-AUDIT). Known gap: the
 routing state has no version yet.
 
+PHASE 5 AUDITED COMMANDS
+
+STATUS: CURRENT (Phase 5). Each writes its audit_log row in
+the same transaction as the change. Modules are under
+factory/backend/:
+
+discovery.profile.create   discovery/profiles.py
+                           create_profile
+discovery.profile.update   update_profile: name, params,
+                           pause, archive (there is no
+                           delete); checks expected_version
+discovery.run.start        discovery/runs.py start_run, with
+                           its job (actor ui or scheduler)
+discovery.run.cancel       cancel_run
+ai.paid.set                ai/budget.py set_paid_ai: paid AI
+                           switch and caps. Only a person
+                           (ui, cli or user:<name>); any
+                           other actor (scheduler, policy,
+                           Copilot, MCP client) is refused
+ai.role_model.set          ai/roles.py set_role_model, since
+                           Phase 5 with the provider
+                           instance (from_provider /
+                           to_provider in detail; ui, cli)
+discovery.retention.purge  discovery/retention.py purge
+                           (policy:retention, or cli): one
+                           row per batch that changed rows,
+                           in that batch's transaction; the
+                           rows of one purge share a purge_id
+
+Not audited (worker transitions, recorded on the run, its
+job and the quota ledger): a run's state changes, the
+Sources, metric snapshots and scores it writes, quota
+bookings, settling a stopped worker's AI calls, and
+runs.reconcile closing runs whose job ended.
+
+Known gap: the paid AI policy has no version either.
+set_paid_ai and set_role_model take no expected version;
+the last write wins.
+
+Known gap: still not audited: the kill switch
+(jobs/control.py set_kill_switch), UI preferences (written
+by the PUT /api/ui/preferences route itself, not by a
+service command), and API key set / clear (factory ai and
+factory youtube set-key / clear-key, which touch only
+Windows Credential Manager).
+
+
 
 # =====================================================================
 # 124. TELEMETRY
@@ -4214,6 +4609,17 @@ Every paid AI operation is attributable to:
 
 Never fabricate unknown provider costs: unknown stays unknown.
 
+STATUS: CURRENT (Phase 5) for AI calls: each ai_calls row
+stores every item above (the outcome as state, success and
+error_class). The actual cost is the reported token usage
+times the configured catalog price (ai/calls.py
+actual_cost); it stays NULL when either is missing.
+Known gap: only AI usage is tracked. Image generation,
+GPU, CPU, storage, network and other provider costs have
+no cost rows yet. "Reserved" is not a separate stored
+value: a call that still holds its reservation holds its
+estimated cost (§126).
+
 OWNING RUN (DECISIONS FA-RUNOWNER)
 
 Every AI call, budget reservation and cost row references
@@ -4229,7 +4635,18 @@ carrying a reason. content_account_id is always stored on
 run-owned rows. Phase 5 never invents a placeholder
 PipelineRun.
 
-STATUS: PLANNED (Phase 5).
+STATUS: CURRENT (Phase 5, migration 0005) for ai_calls,
+which in Phase 5 is also the budget reservation and the
+cost row (§126). Known gap: there is no pipeline_run_id
+column yet. The check constraint ck_ai_calls_one_owner
+uses owner_scope instead: DISCOVERY_RUN (discovery_run_id
+and account_id set, no reason) or GLOBAL (no run,
+global_reason set). The account is the existing
+account_id column. CallOwner (ai/calls.py) accepts any
+non-blank GLOBAL reason; no Phase 5 code path makes a
+GLOBAL call. Rows written before Phase 5 became GLOBAL
+with the reason "recorded before Phase 5" (DECISIONS
+P5-LEGACY).
 
 All amounts use the Money representation (§125A).
 ai_calls stores its costs as Money since Phase 4.2
@@ -4241,10 +4658,16 @@ ai_calls stores its costs as Money since Phase 4.2
 # =====================================================================
 
 Binding on every new money field (DECISIONS FA-MONEY).
-STATUS: CURRENT for ai_calls (Phase 4.2, migration 0004).
-Known gap: account budget fields are still float USD in
-config; Phase 5 budget reservation (§126) moves them to
-Money.
+STATUS: CURRENT for ai_calls (Phase 4.2, migration 0004)
+and for the paid-AI caps (Phase 5, §127), stored as USD
+micros in system_state "ai.paid" (ai/budget.py).
+Known gap: the account budget fields ([budgets]
+per_job_usd, daily_usd, monthly_usd; BudgetSection in
+factory/backend/config/models.py) are still float USD in
+config. Phase 5 did not move them to Money and no code
+enforces them (DECISIONS P5-PAID); the Costs and account
+pages show them with a note that they are not enforced
+yet.
 
 Canonical money value:
 
@@ -4296,7 +4719,31 @@ Fallback escalation to a more expensive model
 (and TIE_BREAKER, §46A) must also reserve budget first.
 
 A reservation belongs to the same owning run as its call
-(§125). STATUS: PLANNED (Phase 5).
+(§125).
+
+STATUS: CURRENT (Phase 5) for paid AI calls (ai/calls.py,
+ai/budget.py). The reservation is the ai_calls row: one
+BEGIN IMMEDIATE transaction checks the caps (§127) against
+what the day's and the month's calls already hold and
+inserts the row as RESERVED with its estimated maximum
+cost, before anything is sent. The estimate is an upper
+bound from the catalog price: one input token per UTF-8
+byte of the messages, plus a per-message overhead and the
+serialized response schema, plus max_output_tokens. The
+actual cost replaces it once known. A definite failure
+without an answer releases it. A call that is RESERVED,
+SUBMITTING or OUTCOME_UNKNOWN, ended with an unknown actual
+cost, or got an answer that failed (INVALID_OUTPUT,
+BAD_RESPONSE) keeps holding it. Each fallback ModelRef
+reserves again before it is sent; a budget refusal never
+falls back (DECISIONS P5-OUTCOME). A paid model without a
+configured price is refused (PRICE_UNKNOWN) and never
+called. A stopped worker's rows are settled as in §91A: an
+unsent RESERVED row is released, a SUBMITTING row keeps
+holding as OUTCOME_UNKNOWN.
+Known gap: a GLOBAL call (no owning run) left RESERVED or
+SUBMITTING by a crash keeps holding its estimate in its own
+day and month.
 
 
 # =====================================================================
@@ -4313,9 +4760,13 @@ optional global daily / monthly limits
 per provider
 per experiment
 
-STATUS: PLANNED (Phase 5). Today budgets are configuration
-only ([budgets] in configs/global.toml, all 0) and no code
-makes a paid call.
+STATUS: CURRENT (Phase 5) only for the optional global
+daily / monthly limits: one factory-wide pair of USD caps
+(paid AI policy below). Known gap: no per-call, per-job,
+per-Content-Account, per-provider or per-experiment cap is
+enforced. The [budgets] fields in configs/global.toml
+(float USD, all 0) and their account overrides are not
+read by any code (§125A).
 
 PAID AI POLICY (DECISIONS FA-BUDGET, 2026-10-02)
 
@@ -4340,6 +4791,28 @@ raise them (§108).
 
 A paid call needs paid AI enabled AND a successful budget
 reservation (§126) within every applicable cap.
+
+STATUS: CURRENT (Phase 5, DECISIONS P5-PAID). The policy
+is the factory-wide system_state row "ai.paid" (enabled
+flag, daily and monthly caps in USD micros), default off
+with caps 0 (ai/budget.py). The day and month windows are
+fixed to Asia/Tashkent. A cap counts only USD calls; a
+paid model priced in another currency is refused. The
+only writer is the audited command set_paid_ai (audit
+action ai.paid.set with its actor), called by
+"factory ai paid on|off" and by the Providers page
+(PUT /api/providers/paid-ai). It accepts only a person
+(ui, cli or user:<name>), never a scheduler, policy,
+Copilot or MCP client. The beta caps are applied only by a
+person's action: "factory ai paid on" uses them when the
+saved caps are 0 (other caps only with --daily-usd /
+--monthly-usd), and the Providers page button applies
+exactly them after a confirmation. "Off" keeps the caps.
+The daily cap may not exceed the monthly cap. No AnyModel
+catalog entry in configs/ai_routing.toml has a price yet,
+so even with paid AI on every paid call is refused
+(PRICE_UNKNOWN) until a person adds one; Discovery then
+reports the AI ranking state NO_PRICE.
 
 
 # =====================================================================
@@ -4700,7 +5173,7 @@ timestamp
 
 PROMPTS AND CALL PROVENANCE (DECISIONS FA-PROMPT)
 
-STATUS: PLANNED (Phase 5, before any real AI ranking call).
+STATUS: CURRENT (Phase 5).
 
 Prompts are version-controlled files in the repository.
 
@@ -4715,6 +5188,35 @@ Every AI call records:
 - cost (Money, §125A)
 - latency
 - result provenance (owning run, §125; role; outcome)
+
+In Phase 5, prompts are configs/prompts/<id>.toml files with
+an id, an integer version, a schema id and the system and
+user text (factory/backend/ai/prompts.py). Untrusted data
+fills marked slots only as JSON. ChatRunner
+(factory/backend/ai/calls.py) writes one ai_calls row per
+submission, before it is sent: provider and model, role,
+the owning DiscoveryRun and account (or GLOBAL with a
+reason), request_id and route_position (fallbacks share the
+request_id), subject_key (the batch of Sources it judges),
+state, served_model and provider_meta (response id, finish
+reason), prompt_id, prompt_version, prompt_sha256 of the
+exact text sent, schema_id, request_sha256, output_sha256,
+input and output tokens, estimated and actual cost (Money),
+latency_ms, error class and the created / submitted /
+finished times. Prompt and answer text are not stored
+(§29A). A call refused before its reservation (paid AI off,
+no price, a cap would be exceeded) or skipped (no provider
+instance, no key) writes no row.
+
+Known gap: ai_calls has no config snapshot reference and no
+settings columns. Temperature and max output tokens are
+only inside request_sha256. The ranking config version
+(configs/discovery_ranking.toml, "ranking-v2") is kept on
+discovery_runs.ranking and source_scores.scorer_version;
+the routing state has no version (§123A). Nothing checks
+that a prompt's version changes when its text changes;
+prompt_sha256 shows the text that was sent.
+
 
 
 # =====================================================================
@@ -5164,11 +5666,43 @@ MockAIProvider is REQUIRED (DECISIONS AN-7, FA-PROMPT):
 
 - it exists before any paid AI call is possible;
 - it is the default provider in tests and CI;
-- it is built in Phase 5, step 1 (STATUS: PLANNED).
+- it was built in Phase 5, step 1 (STATUS: CURRENT).
 
-Known gap: no MockAIProvider exists yet. The Phase 2 [ai]
-"mock" keys in configs/global.toml predate the role router
-and are not used by it.
+MockAIProvider (factory/backend/ai/mock.py) is
+deterministic and offline, needs no key and costs nothing
+(paid = false, priced at 0 USD in configs/ai_routing.toml).
+It answers the Factory's own schemas through responders
+keyed by schema id (discovery.rank_metadata.v1). For
+failure tests, a script makes its next calls fail on
+purpose (definite, rate limited, unknown outcome, invalid
+JSON, wrong shape).
+
+The ProviderRegistry builds the [providers.mock] instance
+only when the setting ai_mock_enabled is true (environment
+FACTORY_AI_MOCK_ENABLED; default false, because its answers
+are canned, not judgements).
+
+YouTube fixture mode (STATUS: CURRENT (Phase 5)): when the
+setting youtube_fixture_file is set (environment
+FACTORY_YOUTUBE_FIXTURE_FILE), the YouTube provider reads
+that local JSON dataset instead of the API: no key, no
+network. Quota is still booked in the ledger (credential
+FIXTURE) and runs record data_origin FIXTURE. CI runs the
+end-to-end tests with tests/fixtures/youtube_discovery.json
+and the mock switched on.
+
+Known gap: no role routes to the mock by default. Every
+role in configs/ai_routing.toml names anymodel. Tests and CI
+switch the mock on and route BULK_FILTER to mock /
+mock-chat explicitly (set_role_model or
+PUT /api/providers/roles/BULK_FILTER), or build a
+ProviderRegistry from MockAIProvider instances. A role on
+anymodel without a key is skipped before any reservation,
+and paid AI is off by default.
+
+No MockPublisher or MockDownloader exists yet. The Phase 2
+[ai] "mock" keys in configs/global.toml predate the role
+router and are not used by it.
 
 
 # =====================================================================
@@ -5423,9 +5957,9 @@ SEARCH NOW
 DRY RUN
 START AUTOPILOT
 
-Phase 5 Discovery UI (STATUS: PLANNED, Phase 5): account-
-scoped (/a/<account key>/..., §7). It builds on the Phase 4
-Discovery page (discovery settings, topic overrides,
+Phase 5 Discovery UI (STATUS: CURRENT, Phase 5): account-
+scoped (/a/<account key>/discovery, §7). It builds on the
+Phase 4 Discovery page (discovery settings, topic overrides,
 manual-search requests) and adds:
 
 - DiscoveryProfiles: create, edit, delete
@@ -5434,6 +5968,47 @@ manual-search requests) and adds:
   data provenance
 - no virality probability (§14A)
 - YouTube data shown per the approved route (§29A)
+
+As built (DECISIONS P5-UI, P5-PROFILE):
+
+- Tabs Results (default), Profiles and Account defaults.
+  The URL keeps the tab (?view=profiles, ?view=settings)
+  and the run shown (?run=<run id>). The global account
+  selector is the only account control.
+- A status strip shows the YouTube key state, today's
+  searches and units against the Factory allowance, and
+  whether AI ranking can run.
+- States, in Factory wording (never provider text or a
+  stack trace): no API key, quota used up, API failure
+  (run FAILED with a Factory code), no profile yet, no
+  run yet, no results, run in progress (queued, running,
+  waiting to retry, no network worker), source
+  unavailable or purged (§29A retention).
+- Each signal is a level (HIGH / MEDIUM / LOW) or "not
+  enough data" / "not computed", with reasons; never a
+  number. Public counts (views, likes, comments,
+  subscribers) are shown as reported, with the time
+  observed.
+- Thumbnails are the official https://i.ytimg.com URLs
+  from the API, loaded by the browser and never copied or
+  cached by the Factory. The CSP img-src allows that one
+  external host (api/app.py).
+- "Delete" archives the profile, so its runs and events
+  stay readable; a profile can also be paused. A
+  scheduled run is DAILY at a set time in the account's
+  time zone. The supervisor's maintenance tick starts it,
+  so it runs only while the supervisor runs
+  (discovery/maintenance.py).
+
+Known gap: the Phase 4 mode, topic and manual-search forms
+now sit in Account defaults as saved settings. They start
+no run and generate no queries; a run searches with its
+profile's own queries (no SearchQueryGenerator yet). New
+profiles start from the account's niche, keywords,
+language, freshness, negative keywords, minimum views and
+excluded channels; the account's source types, candidate
+limit and daily target are not used by runs
+(discovery/profiles.py).
 
 Autopilot, Dry Run and Shorts creation arrive with the
 phases that back them (§165).
@@ -5647,7 +6222,12 @@ closeout, on the user's go.
 
 PHASE 5
 Discovery Foundation: YouTube only, intent CLIP_SOURCE only
-(DECISIONS FA-P5SCOPE). In this order:
+(DECISIONS FA-P5SCOPE). IN REVIEW, NOT CLOSED: steps 1-9
+are implemented on branch
+claude/phase-5-discovery-foundation-s67ke8 (from main
+2770530, DECISIONS P5-*) and verified (step 10). The work
+is one PR that the user reviews before any merge (P5-GO).
+Phase 6 is not started. In this order:
 
 1. AI foundation: ChatModelProvider contract (§45B),
    ProviderRegistry, RoleRouter, opaque ModelRef (§45),
@@ -5682,13 +6262,39 @@ Discovery Foundation: YouTube only, intent CLIP_SOURCE only
    (§161).
 10. Verification run + short report, then STOP.
 
+Phase 5 as built, where it deviates or chooses (DECISIONS
+P5-*):
+- Step 1: MockAIProvider is registered only when
+  FACTORY_AI_MOCK_ENABLED=true (tests, CI, the e2e run)
+  and is never a committed default route (P5-MOCK).
+- Step 3: the key may also come from the YOUTUBE_API_KEY
+  environment variable. Tests and CI read a committed JSON
+  fixture (FACTORY_YOUTUBE_FIXTURE_FILE, P5-FIXTURE).
+  Metadata reads are videos.list, channels.list and
+  playlistItems.list (channel baseline).
+- Step 4: a run keeps a search checkpoint, so a retry never
+  searches again, and it never resends an AI batch that
+  may have been billed (P5-RUNFAIL).
+- Step 5: delete, never a quota-spending refresh; a later
+  run that finds the video again refreshes it. The hourly
+  purge runs from the supervisor, or by hand with factory
+  discovery retention (P5-RETAIN).
+- Step 8: VELOCITY compares a video only with the
+  channel's uploads of a similar age (ranking-v2, P5-RANK).
+- Step 9: "delete" archives a profile; scheduled runs are
+  DAILY at a set time (P5-PROFILE). The Phase 4 mode,
+  topic and manual-search settings start no runs (§161).
+
 NOT in Phase 5: media download, ASR, clipping / render,
 publishing, trend providers, ContentPattern, Viral Remake,
 Characters, MediaGenerationProvider production integration,
 ComfyUI, remote GPU, ComputeProvider, MCP, Copilot,
 ChangeProposal, monetization, any second Source provider.
 
-Paid AI stays disabled by default (§127).
+Paid AI stays disabled by default (§127). No AnyModel
+model in configs/ai_routing.toml has a price yet, so a
+paid call is refused (PRICE_UNKNOWN, §126) until a person
+adds one; the AI signals then show as not computed.
 
 PHASE 6
 Media ingestion + FFprobe + Proxy + Storage.

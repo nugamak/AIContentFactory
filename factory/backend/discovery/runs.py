@@ -178,6 +178,9 @@ def cancel_run(engine: Engine, queue: JobQueue, *, account_id: str, run_id: str,
         conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
             state="CANCELLED", finished_at=now, error_code="CANCELLED", error_message="Cancelled by a person.",
             search_checkpoint=None, version=_runs.c.version + 1))
+        # An unsent reservation can no longer be sent (the worker's claim fails); a call that is out stays
+        # OUTCOME_UNKNOWN unless its worker still records the real answer.
+        settle_interrupted(conn, discovery_run_id=run_id, now=now)
         audit.record(conn, actor=actor, action="discovery.run.cancel", entity_type="DISCOVERY_RUN", entity_id=run_id,
                      detail={"account_id": account_id, "from_state": run.state})
     if run.job_id:

@@ -696,6 +696,24 @@ def test_a_run_that_is_no_longer_running_books_no_quota(disc):
     assert count(engine, QuotaLedgerEntry) == 0
 
 
+def test_cancelling_a_run_settles_its_open_ai_calls(disc):
+    settings, engine, gaming, _ = disc
+    from factory.backend.jobs.queue import JobQueue
+
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    now = datetime.now(UTC)
+    with write_transaction(engine) as conn:
+        for state in ("RESERVED", "SUBMITTING"):
+            conn.execute(AICall.__table__.insert().values(
+                id=new_ulid(), provider="mock", model="mock-chat", role="BULK_FILTER", owner_scope="DISCOVERY_RUN",
+                discovery_run_id=run["id"], account_id=gaming.id, route_position=0, state=state, success=False,
+                subject_key=state.lower(), created_at=now))
+    runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=run["id"], actor="ui")
+    states = {c["subject_key"]: (c["state"], c["error_class"]) for c in rows(engine, AICall)}
+    assert states == {"reserved": ("DEFINITE_FAILURE", "NOT_SENT"), "submitting": ("OUTCOME_UNKNOWN", "INTERRUPTED")}
+
+
 def test_searching_stops_once_the_candidate_limit_is_reached(disc):
     settings, engine, gaming, _ = disc
     profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
