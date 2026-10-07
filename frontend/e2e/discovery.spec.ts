@@ -79,6 +79,9 @@ test("a profile runs on the fixture and explains every result", async ({ page, r
     // Route A: levels and reasons, never a numeric score or a virality percentage.
     await expect(results.getByText(/\d+\s*\/\s*100\b|\d+(\.\d+)?\s*%/)).toHaveCount(0);
     await expect(results.getByText("Channel outlier: High").first()).toBeVisible();
+    // Velocity compares like-aged uploads only; the fixture has them for two channels, not the third.
+    await expect(results.getByText("Velocity: High").first()).toBeVisible();
+    await expect(results.getByText(/uploads are of a similar age/).first()).toBeAttached();
 
     // A YouTube title is text, never HTML.
     await expect(results.getByRole("link", { name: "<img src=x onerror=alert(1)> funny gaming moments" })).toBeVisible();
