@@ -119,6 +119,9 @@ test("no results and a failed run are shown in plain words", async ({ page }) =>
     await card.getByRole("button", { name: `Run now · ${name}` }).click();
     await expect(page.getByRole("alert").getByText("YouTube rejected the API key.")).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText(/Traceback|Exception|keyInvalid/)).toHaveCount(0);
+    // A failed run did not filter anything out: it is not told as "nothing passed the filters".
+    await expect(page.getByText("No results", { exact: true })).toBeVisible();
+    await expect(page.getByText("Nothing passed the filters")).toHaveCount(0);
   } finally {
     await deleteProfile(page, name);
   }

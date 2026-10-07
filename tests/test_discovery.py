@@ -16,6 +16,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from factory.backend.ai import budget
+from factory.backend.ai.mock import MockAIProvider
 from factory.backend.ai.roles import set_role_model
 from factory.backend.api.app import create_app
 from factory.backend.core.ids import new_ulid
@@ -35,7 +37,14 @@ from factory.backend.discovery import profiles, retention, runs, sources
 from factory.backend.discovery import service as svc
 from factory.backend.discovery.config import ranking_config, youtube_config
 from factory.backend.discovery.provider import ProviderError, SearchQuery, VideoMetadata, VideoStats
-from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, bucket_status, quota_day, search_calls_left
+from factory.backend.discovery.quota import (
+    QuotaGuard,
+    QuotaRefused,
+    RunStopped,
+    bucket_status,
+    quota_day,
+    search_calls_left,
+)
 from factory.backend.discovery.ranking import Previous, channel_outlier, order_score, velocity
 from factory.backend.discovery.youtube import (
     FixtureTransport,
@@ -47,6 +56,7 @@ from factory.backend.discovery.youtube import (
     parse_count,
     parse_duration_us,
     parse_video,
+    thumbnail,
 )
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.settings import PROJECT_ROOT
@@ -108,6 +118,21 @@ def test_video_ids_are_normalised_from_every_known_url_form():
     for bad in ("", "short", "https://evil.example/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/watch?v=bad",
                 "javascript:alert(1)", f"https://www.youtube.com/channel/{vid}"):
         assert normalize_youtube_id(bad) is None, bad
+
+
+@pytest.mark.parametrize("url", [
+    "https://i.ytimg.com\\@evil.example/vi/fxVideo0001/mqdefault.jpg",
+    "https://user@i.ytimg.com/vi/fxVideo0001/mqdefault.jpg",
+    "https://i.ytimg.com.evil.example/vi/fxVideo0001/mqdefault.jpg",
+    "http://i.ytimg.com/vi/fxVideo0001/mqdefault.jpg",
+    "https://i.ytimg.com/vi/fxVideo0002/mqdefault.jpg",              # another video's picture
+    "https://i.ytimg.com/vi/fxVideo0001/mq default.jpg",
+    "javascript:alert(1)",
+])
+def test_only_the_videos_own_official_thumbnail_is_kept(url):
+    assert thumbnail({"thumbnails": {"medium": {"url": url}}}, "fxVideo0001") is None
+    good = "https://i.ytimg.com/vi/fxVideo0001/mqdefault.jpg"
+    assert thumbnail({"thumbnails": {"medium": {"url": url}, "high": {"url": good}}}, "fxVideo0001") == good
 
 
 def test_video_metadata_parsing_keeps_unknown_apart_from_zero():
@@ -468,8 +493,11 @@ def test_a_cancelled_run_writes_nothing_more(disc):
     run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
     from factory.backend.jobs.queue import JobQueue
 
+    booked = {}
+
     def cancel_during_work():
         runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=run["id"], actor="ui")
+        booked["at_cancel"] = count(engine, QuotaLedgerEntry)
 
     calls = {"n": 0}
 
@@ -482,6 +510,7 @@ def test_a_cancelled_run_writes_nothing_more(disc):
     assert result["skipped"] is True
     [cancelled] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert cancelled["state"] == "CANCELLED" and count(engine, DiscoveryEvent) == 0
+    assert count(engine, QuotaLedgerEntry) == booked["at_cancel"]            # no request booked after the cancel
     assert rows(engine, Job, Job.id == cancelled["job_id"])[0]["state"] == "CANCELLED"
     assert [r["action"] for r in rows(engine, AuditLog) if r["entity_type"] == "DISCOVERY_RUN"] == [
         "discovery.run.start", "discovery.run.cancel"]
@@ -534,6 +563,189 @@ def test_resume_after_a_stop_between_results_and_ranking(disc):
     runs.Executor(engine, settings, attempt=2).execute(run["id"])
     assert count(engine, DiscoveryEvent) == events_before            # results not fetched or written twice
     assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "COMPLETED"
+
+
+# -- retries never repeat quota or paid work ------------------------------------------------------
+
+
+def test_a_retry_after_a_metadata_error_does_not_search_again(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    real, failures = runs.build_provider, {"left": 1}
+
+    def flaky_videos_list(c, fixture):
+        provider = real(c, fixture)
+        videos = provider.videos
+
+        def first_call_fails(ids, guard):
+            if failures["left"]:
+                failures["left"] -= 1
+                raise ProviderError("UNAVAILABLE", "backend error", transient=True)
+            return videos(ids, guard)
+
+        provider.videos = first_call_fails
+        return provider
+
+    monkeypatch.setattr(runs, "build_provider", flaky_videos_list)
+    with pytest.raises(runs.RunRetry):
+        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
+    [waiting] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    checkpoint = waiting["search_checkpoint"]
+    assert waiting["state"] == "RUNNING" and checkpoint["search_calls"] == 2
+    assert {k for c in checkpoint["candidates"] for k in c} == {"id", "q", "page", "pos", "matched"}  # IDs only
+    searches = count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH")
+    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == searches == 2
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert done["state"] == "COMPLETED" and done["search_checkpoint"] is None
+    assert done["counts"]["search_calls"] == 2 and done["counts"]["kept"] > 0
+    assert "RETRYING" in [w["code"] for w in done["warnings"]]
+
+
+def test_an_ai_batch_that_may_have_run_is_never_sent_again(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+
+    class WorkerKilled(BaseException):            # nothing in the worker catches it, like a killed process
+        pass
+
+    sent = []
+
+    def killed_while_the_request_is_out(self, model_id, request, *, structured_output=False):
+        sent.append(model_id)
+        raise WorkerKilled()
+
+    monkeypatch.setattr(MockAIProvider, "complete", killed_while_the_request_is_out)
+    with pytest.raises(WorkerKilled):
+        runs.Executor(engine, settings).execute(run["id"])
+    [call] = rows(engine, AICall)
+    assert call["state"] == "SUBMITTING" and call["subject_key"] and len(sent) == 1
+    runs.Executor(engine, settings, attempt=2).execute(run["id"])     # would raise WorkerKilled if it resent
+    assert len(sent) == 1
+    [call] = rows(engine, AICall)
+    assert (call["state"], call["error_class"]) == ("OUTCOME_UNKNOWN", "INTERRUPTED")
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert done["state"] == "COMPLETED"
+    assert (done["ranking"]["ai_state"], done["ranking"]["ai_reason"], done["ranking"]["ai_calls"]) == (
+        "NOT_RUN", "AI_NOT_REPEATED", 1)
+    ai = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert ai and {s["status"] for s in ai} == {"NOT_COMPUTED"}
+    assert {s["reasons"][0]["code"] for s in ai} == {"AI_NOT_REPEATED"}
+
+
+def test_a_stop_after_ai_ranking_keeps_its_scores_and_calls_nothing_again(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+
+    class Stop(Exception):
+        pass
+
+    original = runs.Executor._finish
+
+    def stop(self, run_id, outcome):
+        raise Stop()
+
+    monkeypatch.setattr(runs.Executor, "_finish", stop)
+    with pytest.raises(Stop):
+        runs.Executor(engine, settings).execute(run["id"])
+    judged = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert judged and {s["status"] for s in judged} == {"OK"}           # stored per batch, before the end
+    monkeypatch.setattr(runs.Executor, "_finish", original)
+    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+    assert count(engine, AICall) == 1
+    again = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert {s["id"] for s in again} == {s["id"] for s in judged}
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (done["state"], done["ranking"]["ai_state"], done["ranking"]["ai_calls"]) == ("COMPLETED", "COMPLETED", 1)
+
+
+def test_no_search_is_spent_when_the_metadata_units_are_used_up(disc):
+    settings, engine, gaming, _ = disc
+    c = cfg(settings)
+    profile = make_profile(settings, engine, gaming)
+    now = datetime.now(UTC)
+    with write_transaction(engine) as conn:
+        conn.execute(QuotaLedgerEntry.__table__.insert().values(
+            id=new_ulid(), provider="YOUTUBE", bucket="DEFAULT", operation="videos.list",
+            units=c.buckets["DEFAULT"].factory_allowance_per_day, quota_day=quota_day(c, now), credential="FIXTURE",
+            cost_source=c.api.facts_version, outcome="OK", created_at=now))
+    with engine.connect() as conn:
+        assert search_calls_left(conn, c, now, profile["id"], 10) == (0, "FACTORY_ALLOWANCE_EXHAUSTED")
+    with pytest.raises(runs.RunError) as refused:
+        svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    assert refused.value.code == "FACTORY_ALLOWANCE_EXHAUSTED"
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 0
+
+
+def test_a_run_that_is_no_longer_running_books_no_quota(disc):
+    settings, engine, gaming, _ = disc
+    from factory.backend.jobs.queue import JobQueue
+
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=run["id"], actor="ui")
+    guard = QuotaGuard(engine, cfg(settings), "FIXTURE", run_id=run["id"], profile_id=profile["id"],
+                       account_id=gaming.id, search_allocation=10)
+    with pytest.raises(RunStopped), guard.request("search.list"):
+        pytest.fail("a cancelled run must not send")
+    assert count(engine, QuotaLedgerEntry) == 0
+
+
+def test_searching_stops_once_the_candidate_limit_is_reached(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    executor = runs.Executor(engine, settings)
+    executor.cfg = executor.cfg.model_copy(update={
+        "limits": executor.cfg.limits.model_copy(update={"max_candidates_per_run": 2})})
+    executor.execute(run["id"])
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (done["counts"]["search_calls"], done["counts"]["candidates"]) == (1, 2)
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 1
+    assert "CANDIDATE_LIMIT" in [w["code"] for w in done["warnings"]]
+
+
+def test_a_trend_never_outlives_the_older_snapshot_it_was_computed_from(disc):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    days = cfg(settings).retention.days
+    run_ids = []
+    for at in (NOW - timedelta(days=2), NOW):
+        run = runs.start_run(engine, settings, account_id=gaming.id, profile_id=profile["id"],
+                             account_niche=gaming.niche, account_time_zone=gaming.time_zone, trigger="MANUAL",
+                             actor="ui", now=at)
+        runs.Executor(engine, settings, clock=lambda at=at: at).execute(run["id"])
+        run_ids.append(run["id"])
+    older = {s["source_id"]: s["retain_until"]
+             for s in rows(engine, SourceMetricSnapshot, SourceMetricSnapshot.run_id == run_ids[0])}
+    latest = rows(engine, SourceScore, SourceScore.run_id == run_ids[1], SourceScore.score_kind == "VELOCITY")
+    trends = [s for s in latest if (s["inputs"] or {}).get("observations") == 2]
+    assert trends
+    for s in trends:
+        assert s["expires_at"] == older[s["source_id"]] < s["computed_at"] + timedelta(days=days)
+    for s in rows(engine, SourceScore, SourceScore.run_id == run_ids[1], SourceScore.score_kind == "CHANNEL_OUTLIER"):
+        assert s["expires_at"] == s["computed_at"] + timedelta(days=days)
+
+
+def test_a_source_that_disappears_loses_the_scores_judged_from_its_metadata(disc):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run_now(settings, engine, gaming, profile["id"])
+    [judged, *_] = rows(engine, SourceScore, SourceScore.inputs_ref == "METADATA_ONLY")
+    source_id = judged["source_id"]
+    with write_transaction(engine) as conn:
+        row = conn.execute(select(Source.__table__).where(Source.id == source_id)).one()
+        sources.mark_unavailable(conn, row, now=datetime.now(UTC))
+    left = rows(engine, SourceScore, SourceScore.source_id == source_id)
+    assert left and "METADATA_ONLY" not in {s["inputs_ref"] for s in left}       # metric scores stay
+    [gone] = rows(engine, Source, Source.id == source_id)
+    assert gone["metadata_state"] == "UNAVAILABLE" and gone["title"] is None
 
 
 def test_daily_schedule_starts_one_run_per_local_day(disc):
@@ -700,6 +912,40 @@ def test_providers_report_paid_ai_and_youtube_without_secrets(client, monkeypatc
     role = next(x for x in r.json()["roles"] if x["role"] == "BULK_FILTER")
     assert (role["provider"], role["model"]) == ("mock", "mock-chat")
     assert next(p for p in r.json()["providers"] if p["id"] == "mock")["available"] is True
+
+
+def test_metadata_past_its_refresh_date_is_never_shown(client):
+    c, settings, engine, gaming, _ = client
+    profile = make_profile(settings, engine, gaming)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    with write_transaction(engine) as conn:              # the purge has not run (factory stopped, kill switch)
+        conn.execute(Source.__table__.update().where(Source.metadata_state == "AVAILABLE").values(
+            refresh_due_at=datetime.now(UTC) - timedelta(minutes=1)))
+    kept = c.get(f"/api/accounts/gaming/discovery/runs/{run_id}").json()["results"]["kept"]
+    assert kept and {i["source"]["metadata_state"] for i in kept} == {"PURGED"}
+    for item in kept:
+        assert item["source"]["title"] is None and item["source"]["thumbnail_url"] is None
+        assert item["source"]["rights"]["evidence"] is None
+
+
+def test_profile_defaults_survive_account_settings_a_profile_would_reject(client):
+    c, *_ = client
+    r = c.put("/api/accounts/gaming/discovery", headers=UI,
+              json={"negative_keywords": ["x" * 70, "spoiler"]})     # the account allows 80, a profile 60
+    assert r.status_code == 200, r.text
+    defaults = c.get("/api/accounts/gaming/discovery").json()["defaults"]
+    assert defaults is not None and defaults["negative_keywords"] == ["spoiler"]
+    assert defaults["queries"] == ["Gaming"]
+
+
+def test_a_paid_model_without_a_price_is_reported_as_no_price(disc, monkeypatch):
+    settings, engine, *_ = disc
+    monkeypatch.setenv("ANYMODEL_API_KEY", "sk-test-not-real")
+    assert svc.ai_ranking_status(engine, settings)["state"] == "PAID_AI_DISABLED"
+    budget.set_paid_ai(engine, enabled=True, daily_cap_micros=2_000_000, monthly_cap_micros=20_000_000,
+                       actor="cli", time_zone="Asia/Tashkent")
+    status = svc.ai_ranking_status(engine, settings)
+    assert (status["state"], status["provider"], status["paid"]) == ("NO_PRICE", "anymodel", True)
 
 
 def test_the_discovery_worker_runs_a_job_end_to_end(disc):

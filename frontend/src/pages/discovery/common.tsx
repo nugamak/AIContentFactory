@@ -62,7 +62,10 @@ export function useDiscoveryText() {
     },
     warning(w: Coded): string {
       const text = lookup(x.warning, w.code);
-      return text ? f(text, clean(w.params)) : w.code;
+      if (!text) return w.code;
+      const params = clean(w.params);
+      if (typeof params.reason === "string") params.reason = code(params.reason); // a Factory code, as words
+      return f(text, params);
     },
     filter(value: string | null): string {
       return (value && lookup(x.filterReason, value)) ?? value ?? "";

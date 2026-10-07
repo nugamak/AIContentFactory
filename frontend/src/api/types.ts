@@ -351,7 +351,7 @@ export interface YouTubeStatus {
   facts_checked: string;
 }
 
-export type AIRankingState = "READY" | "PAID_AI_DISABLED" | "NO_CREDENTIAL" | "NO_PROVIDER" | "CONFIG_ERROR";
+export type AIRankingState = "READY" | "PAID_AI_DISABLED" | "NO_PRICE" | "NO_CREDENTIAL" | "NO_PROVIDER" | "CONFIG_ERROR";
 
 export interface AIRankingStatus {
   role: AIRole;
@@ -430,7 +430,8 @@ export interface DiscoveryOverview {
   ai: AIRankingStatus;
   profiles: DiscoveryProfile[];
   runs: DiscoveryRun[];
-  defaults: ProfileParams;
+  /** A starting plan from the account's settings; null when they cannot make a valid profile. */
+  defaults: ProfileParams | null;
 }
 
 export type ScoreKind = "CHANNEL_OUTLIER" | "VELOCITY" | "NICHE_RELEVANCE" | "SHORT_POTENTIAL";

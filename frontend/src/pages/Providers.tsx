@@ -199,7 +199,7 @@ function PaidAI({ p }: { p: ProvidersResponse }) {
       <div className="paid-ai">
         <div className="stack-sm grow">
           <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
-            {policy.enabled ? x.onText : f(x.offText, { zero: money([policy.daily_cap]) })}
+            {policy.enabled ? x.onText : x.offText}
           </p>
           <dl className="kv">
             <dt>{x.caps}</dt>

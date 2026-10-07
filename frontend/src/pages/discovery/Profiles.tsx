@@ -20,12 +20,14 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function useRunBlocker(overview: DiscoveryOverview, profile: DiscoveryProfile): string | null {
   const { t } = useI18n();
   const x = t.discovery;
-  const search = overview.youtube.quota.buckets.SEARCH;
+  const { SEARCH: search, DEFAULT: units } = overview.youtube.quota.buckets;
   if (!overview.youtube.ready) return x.code.NO_CREDENTIAL;
   if (profile.status !== "ACTIVE") return x.code.PROFILE_NOT_ACTIVE;
   if (overview.runs.some((r) => r.profile_id === profile.id && runIsActive(r))) return x.code.RUN_IN_PROGRESS;
-  if (search.provider_exhausted) return x.code.PROVIDER_QUOTA_EXHAUSTED;
+  if (search.provider_exhausted || units.provider_exhausted) return x.code.PROVIDER_QUOTA_EXHAUSTED;
   if (search.left <= 0) return x.code.FACTORY_ALLOWANCE_EXHAUSTED;
+  // Searching without units to read the videos would spend search calls for nothing; the server refuses too.
+  if (units.left <= 0) return x.unitsOutText;
   if (profile.quota_today.left <= 0) return x.code.PROFILE_ALLOCATION_EXHAUSTED;
   return null;
 }
@@ -109,6 +111,26 @@ function toDraft(name: string, p: ProfileParams): Draft {
   };
 }
 
+/** When the account's settings cannot seed a valid plan, start from its niche and the server's defaults. */
+function fallbackParams(overview: DiscoveryOverview): ProfileParams {
+  return {
+    queries: [(overview.account.niche || overview.account.name).slice(0, 100)],
+    language: null,
+    region: null,
+    freshness_days: 7,
+    duration: "any",
+    order: "relevance",
+    results_per_query: Math.min(25, overview.youtube.limits.max_results_per_page),
+    pages_per_query: 1,
+    daily_search_allocation: Math.max(1, Math.min(20, overview.youtube.factory_allowance)),
+    min_views: 0,
+    negative_keywords: [],
+    excluded_channel_ids: [],
+    schedule: "MANUAL",
+    schedule_time: "09:00",
+  };
+}
+
 const int = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : NaN);
 
 function ProfileForm({
@@ -130,7 +152,7 @@ function ProfileForm({
   const update = useUpdateProfile(slug);
   const limits = overview.youtube.limits;
   const allowance = overview.youtube.factory_allowance;
-  const [d, setD] = useState<Draft>(() => (profile ? toDraft(profile.name, profile.params) : toDraft(x.profile.namePlaceholder, overview.defaults)));
+  const [d, setD] = useState<Draft>(() => (profile ? toDraft(profile.name, profile.params) : toDraft(x.profile.namePlaceholder, overview.defaults ?? fallbackParams(overview))));
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }));
 
   const queries = useMemo(() => d.queries.split("\n").map((q) => q.trim()).filter(Boolean), [d.queries]);

@@ -1633,6 +1633,8 @@
   overflow-wrap: anywhere;
 }
 
+.disc-stat__sub--out { color: var(--danger); }
+
 .meter {
   display: block;
   width: 100%;

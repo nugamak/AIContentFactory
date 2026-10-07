@@ -109,7 +109,7 @@ function SourceCard({ item, rank, retentionDays }: { item: ResultItem; rank?: nu
           <dl className="kv">
             <dt>{s.whyFound}</dt>
             <dd>
-              {f(s.foundBy, { queries, page: ev.page + 1, pos: ev.position })}
+              {f(s.foundBy, { queries, page: ev.page + 1, pos: ev.position + 1 })}
               {src.first_seen_at && <span className="faint"> · {f(s.firstSeen, { ago: fmt.ago(src.first_seen_at) })}</span>}
             </dd>
             {item.components.map((c) => (
@@ -156,7 +156,7 @@ function RunSummary({ overview, run, onShowRun }: { overview: DiscoveryOverview;
   const text = useDiscoveryText();
   const toast = useToast();
   const cancel = useCancelRun(overview.account.slug);
-  const workers = useWorkers();
+  const workers = useWorkers(run.state === "QUEUED"); // only a queued run waits for one
   // Discovery runs on a network worker (resource class NET).
   const netWorker = workers.data?.live.some((w) => w.kind === "NET" && w.state !== "STOPPING");
   const profile = overview.profiles.find((p) => p.id === run.profile_id);
@@ -277,9 +277,13 @@ function RunResults({ detail, retentionDays }: { detail: RunDetail; retentionDay
     <>
       <Card title={x.results} icon={<Radio />} meta={f(x.resultsMeta, { n: kept.length })} flush>
         {kept.length === 0 ? (
-          done ? (
+          detail.run.state === "COMPLETED" ? (
             <EmptyState icon={<SearchX />} title={x.nothing} compact>
               {x.nothingText}
+            </EmptyState>
+          ) : done ? (
+            <EmptyState icon={<SearchX />} title={x.noResults} compact>
+              {x.noResultsText}
             </EmptyState>
           ) : (
             <div style={{ padding: "var(--s-4)" }}>

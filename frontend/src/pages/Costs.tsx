@@ -19,7 +19,6 @@ export function Costs() {
       <QueryView query={costs} loading={<Card><SkeletonRows rows={5} /></Card>}>
         {(c) => {
           const d = c.today;
-          const allOff = c.accounts.every((a) => a.budgets.per_job_usd === 0 && a.budgets.daily_usd === 0 && a.budgets.monthly_usd === 0);
           return (
             <div className="stack">
               <Card title={x.today} icon={<Wallet />} meta={f(x.tz, { tz: d.time_zone })} flush>
@@ -83,8 +82,9 @@ export function Costs() {
                     </tbody>
                   </table>
                 </div>
+                <p className="faint" style={{ fontSize: "var(--fs-xs)", padding: "var(--s-3) var(--s-4)" }}>{x.limitsNote}</p>
               </Card>
-              {allOff && <Callout icon={<ShieldCheck />}>{x.budgetOff}</Callout>}
+              <Callout icon={<ShieldCheck />}>{c.paid_calls_enabled ? x.paidOn : x.paidOff}</Callout>
               <Callout icon={<Info />}>{x.rule}</Callout>
             </div>
           );

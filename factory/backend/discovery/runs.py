@@ -162,7 +162,8 @@ def _quota_message(code: str | None) -> str:
     return {
         "PROVIDER_QUOTA_EXHAUSTED": "YouTube reported today's quota as used up; searching resumes after midnight "
                                     "Pacific Time.",
-        "FACTORY_ALLOWANCE_EXHAUSTED": "The Factory's daily YouTube search allowance is used up.",
+        "FACTORY_ALLOWANCE_EXHAUSTED": "The Factory's daily YouTube allowance (search calls or metadata units) is "
+                                       "used up.",
         "PROFILE_ALLOCATION_EXHAUSTED": "This profile's daily search calls are used up.",
     }.get(code or "", "No search calls are left today.")
 

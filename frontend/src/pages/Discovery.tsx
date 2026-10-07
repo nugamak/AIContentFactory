@@ -36,6 +36,7 @@ function StatusStrip({ overview }: { overview: DiscoveryOverview }) {
   const ai = overview.ai;
   const usedPct = Math.min(100, Math.round((search.used / Math.max(1, search.factory_allowance)) * 100));
   const quotaOut = search.provider_exhausted || search.left <= 0;
+  const unitsOut = !quotaOut && (units.provider_exhausted || units.left <= 0); // videos.list and channel reads
   const role = t.enums.role[ai.role];
 
   return (
@@ -65,7 +66,7 @@ function StatusStrip({ overview }: { overview: DiscoveryOverview }) {
           <span className="meter" aria-hidden>
             <span className={`meter__fill${quotaOut ? " tone-danger" : usedPct >= 80 ? " tone-warn" : ""}`} style={{ width: `${usedPct}%` }} />
           </span>
-          <span className="faint disc-stat__sub">{f(st.units, { used: units.used, allowance: units.factory_allowance })}</span>
+          <span className={`disc-stat__sub ${unitsOut ? "disc-stat__sub--out" : "faint"}`}>{f(st.units, { used: units.used, allowance: units.factory_allowance })}</span>
         </div>
         <div className="disc-stat">
           <span className="eyebrow row" style={{ gap: 6 }}>
@@ -87,6 +88,11 @@ function StatusStrip({ overview }: { overview: DiscoveryOverview }) {
       {yt.ready && quotaOut && (
         <Callout tone="warn" icon={<Database />}>
           <strong>{x.quotaOut}.</strong> {search.provider_exhausted ? x.code.PROVIDER_QUOTA_EXHAUSTED : x.quotaOutText}
+        </Callout>
+      )}
+      {yt.ready && unitsOut && (
+        <Callout tone="warn" icon={<Database />}>
+          <strong>{x.unitsOut}.</strong> {units.provider_exhausted ? x.code.PROVIDER_QUOTA_EXHAUSTED : x.unitsOutText}
         </Callout>
       )}
     </>

@@ -69,8 +69,8 @@ export const useJobs = (limit = 100, account?: string | null) =>
 export const useRecentErrors = () =>
   useQuery({ queryKey: keys.errors, queryFn: () => api<Job[]>("/api/queue/errors"), refetchInterval: SLOW });
 
-export const useWorkers = () =>
-  useQuery({ queryKey: keys.workers, queryFn: () => api<WorkersResponse>("/api/workers"), refetchInterval: LIVE });
+export const useWorkers = (enabled = true) =>
+  useQuery({ queryKey: keys.workers, queryFn: () => api<WorkersResponse>("/api/workers"), refetchInterval: LIVE, enabled });
 
 export const useConnections = () =>
   useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
@@ -109,6 +109,7 @@ function useAccountMutation<V>(fn: (vars: V) => Promise<Account>) {
     onSuccess: (account) => {
       qc.setQueryData(keys.account(account.slug), account);
       void qc.invalidateQueries({ queryKey: keys.accounts });
+      void qc.invalidateQueries({ queryKey: keys.discovery(account.slug) }); // new profiles start from these settings
     },
   });
 }
@@ -220,6 +221,7 @@ export const useDiscovery = (slug: string) =>
   useQuery({
     queryKey: keys.discovery(slug),
     queryFn: () => api<DiscoveryOverview>(`/api/accounts/${slug}/discovery`),
+    enabled: Boolean(slug),
     // Poll quickly only while a run is moving.
     refetchInterval: (q) => (q.state.data?.runs.some(runIsActive) ? 2000 : SLOW),
   });
