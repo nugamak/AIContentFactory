@@ -374,19 +374,37 @@ def test_channel_outlier_needs_evidence_and_never_divides_by_zero(migrated):
         assert comp.status == "INSUFFICIENT_DATA" and comp.value is None and comp.reasons[0]["code"] == code
 
 
+def _aged(hours, views):
+    return [VideoStats(f"b{i:010d}", NOW - timedelta(hours=h), views) for i, h in enumerate(hours)]
+
+
 def test_velocity_is_honest_with_one_observation_and_reports_a_trend_with_two(migrated):
     rc = ranking_config(migrated.configs_dir)
     published = NOW - timedelta(hours=48)
-    one = velocity(rc, _video(4800, published), _baseline(6, 7200, age_days=30), None, NOW)
+    similar = _aged([36, 40, 44, 52, 60, 70], 2400)              # ages within 48 / 1.5 .. 48 x 1.5
+    one = velocity(rc, _video(4800, published), similar, None, NOW)
     assert one.status == "OK" and one.inputs["observations"] == 1
-    assert one.reasons[0]["params"]["method"] == "SINCE_UPLOAD" and len(one.reasons) == 1
-    two = velocity(rc, _video(4800, published), _baseline(6, 7200, age_days=30),
-                   Previous(NOW - timedelta(hours=2), 3000), NOW)
+    assert one.reasons[0]["params"]["method"] == "SINCE_UPLOAD_SIMILAR_AGE" and len(one.reasons) == 1
+    two = velocity(rc, _video(4800, published), similar, Previous(NOW - timedelta(hours=2), 3000), NOW)
     assert two.inputs["observations"] == 2 and two.reasons[-1]["code"] == "RISING_SINCE_LAST_SEEN"
     too_new = velocity(rc, _video(10**9, NOW - timedelta(hours=1)), _baseline(6, 100), None, NOW)
     assert too_new.status == "INSUFFICIENT_DATA" and too_new.reasons[0]["code"] == "TOO_NEW"
-    dropped = velocity(rc, _video(100, published), _baseline(6, 100), Previous(NOW - timedelta(hours=2), 500), NOW)
+    dropped = velocity(rc, _video(100, published), similar, Previous(NOW - timedelta(hours=2), 500), NOW)
     assert dropped.inputs["observations"] == 1                 # a count that went down is not a trend
+
+
+def test_velocity_compares_only_uploads_of_a_similar_age(migrated):
+    rc = ranking_config(migrated.configs_dir)
+    # Every upload of this channel gets 10,000 views on its first day and nothing after. A new upload that
+    # does exactly the same is not "fast": month-old uploads must not be its yardstick.
+    every_2_days = _aged([48 * k for k in range(1, 21)], 10_000)
+    day_old = velocity(rc, _video(10_000, NOW - timedelta(hours=24)), every_2_days, None, NOW)
+    assert day_old.status == "INSUFFICIENT_DATA" and day_old.reasons[0]["code"] == "NO_SIMILAR_AGE_BASELINE"
+    twice_a_day = _aged([12 * k for k in range(1, 41)], 10_000)
+    typical = velocity(rc, _video(10_000, NOW - timedelta(hours=72)), twice_a_day, None, NOW)
+    assert typical.status == "OK" and typical.level == "LOW"
+    fast = velocity(rc, _video(50_000, NOW - timedelta(hours=72)), twice_a_day, None, NOW)
+    assert fast.level == "HIGH"
 
 
 def test_order_score_is_bounded_and_missing_components_count_as_zero(migrated):
@@ -589,8 +607,11 @@ def test_retention_purges_third_party_data_and_keeps_factory_records(disc):
         assert s["metadata_state"] in ("PURGED", "UNAVAILABLE") and s["title"] is None
         assert s["provider_metadata"] is None and s["rights_evidence"] is None and s["rights_status"] == "UNKNOWN"
         assert s["external_id"] and s["canonical_url"].startswith("https://www.youtube.com/watch?v=")
-    [audit_row] = [r for r in rows(engine, AuditLog) if r["action"] == "discovery.retention.purge"]
-    assert audit_row["actor"] == "policy:retention" and audit_row["detail"]["snapshots"] == result["snapshots"]
+    audit_rows = [r for r in rows(engine, AuditLog) if r["action"] == "discovery.retention.purge"]
+    assert {r["actor"] for r in audit_rows} == {"policy:retention"} and len({r["detail"]["purge_id"]
+                                                                              for r in audit_rows}) == 1
+    for kind in ("scores", "snapshots", "source_metadata"):     # one row per changing batch, in its transaction
+        assert sum(r["detail"].get(kind, 0) for r in audit_rows) == result[kind]
     assert retention.purge(engine, c, now=later)["snapshots"] == 0               # idempotent
 
 

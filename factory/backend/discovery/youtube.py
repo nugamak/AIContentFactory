@@ -47,6 +47,10 @@ CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{2,64}$")
 PAGE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 THUMBNAIL_HOSTS = frozenset({"i.ytimg.com"})
+# The whole URL, not just its host: a parser trick (backslash, userinfo, port) cannot slip another host past
+# the browser. Path: /vi/<this video's ID>/<file>, optional plain query.
+THUMBNAIL_RE = re.compile(r"^https://i\.ytimg\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/[A-Za-z0-9_.-]{1,64}"
+                          r"(?:\?[A-Za-z0-9_=&%.-]{0,200})?$")
 ISO_DURATION_RE = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
 MAX_TITLE, MAX_DESCRIPTION, MAX_TAGS, MAX_TAG = 300, 5000, 30, 80
 BATCH = 50
@@ -196,14 +200,16 @@ def clean_text(value: Any, limit: int) -> str | None:
     return text[:limit] or None
 
 
-def thumbnail(snippet: dict[str, Any]) -> str | None:
+def thumbnail(snippet: dict[str, Any], video_id: str | None = None) -> str | None:
+    """The official thumbnail URL of this video, or None. Only exact i.ytimg.com shapes pass."""
     thumbs = snippet.get("thumbnails") if isinstance(snippet.get("thumbnails"), dict) else {}
     for size in ("medium", "high", "default"):
         url = (thumbs.get(size) or {}).get("url") if isinstance(thumbs.get(size), dict) else None
-        if isinstance(url, str):
-            parts = urlsplit(url)
-            if parts.scheme == "https" and parts.hostname in THUMBNAIL_HOSTS and len(url) <= 300:
-                return url
+        if not isinstance(url, str) or len(url) > 300:
+            continue
+        match = THUMBNAIL_RE.fullmatch(url)
+        if match and (video_id is None or match.group(1) == video_id) and urlsplit(url).hostname in THUMBNAIL_HOSTS:
+            return url
     return None
 
 
@@ -235,7 +241,7 @@ def parse_video(item: dict[str, Any]) -> VideoMetadata | None:
         likes=parse_count(st.get("likeCount")), comments=parse_count(st.get("commentCount")), tags=tags,
         category_id=clean_text(sn.get("categoryId"), 8), default_language=clean_text(sn.get("defaultLanguage"), 16),
         default_audio_language=clean_text(sn.get("defaultAudioLanguage"), 16), live_broadcast_content=live,
-        thumbnail_url=thumbnail(sn), license=ss.get("license") if ss.get("license") in ("youtube", "creativeCommon") else None,
+        thumbnail_url=thumbnail(sn, vid), license=ss.get("license") if ss.get("license") in ("youtube", "creativeCommon") else None,
         embeddable=_bool(ss.get("embeddable")), made_for_kids=_bool(ss.get("madeForKids")),
         definition=cd.get("definition") if cd.get("definition") in ("hd", "sd") else None,
         caption=_bool(cd.get("caption")),

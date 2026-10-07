@@ -82,7 +82,8 @@ def youtube_status(engine: Engine, settings: Settings, now: datetime | None = No
 
 
 def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
-    """Can the metadata ranking role run? READY, PAID_AI_DISABLED, NO_CREDENTIAL, NO_PROVIDER or CONFIG_ERROR."""
+    """Can the metadata ranking role run? READY, PAID_AI_DISABLED, NO_PRICE, NO_CREDENTIAL, NO_PROVIDER or
+    CONFIG_ERROR."""
     rcfg = ranking_config(settings.configs_dir)
     policy = budget.read_policy(engine, BUDGET_TIME_ZONE)
     out: dict[str, Any] = {"role": rcfg.ai.role, "paid_ai": policy.public()}
@@ -106,6 +107,10 @@ def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
         if provider.paid and not policy.enabled:
             state = "PAID_AI_DISABLED"
             continue
+        entry = routing.entry(ref)
+        if provider.paid and (entry is None or entry.price is None):
+            state = "NO_PRICE"                     # no budget can be reserved for it (spec §126)
+            continue
         state = "READY"
         break
     return {**out, "state": state}
@@ -125,7 +130,8 @@ def overview(engine: Engine, settings: Settings, session: Session, ctx: AccountC
             allocation = int(p["params"].get("daily_search_allocation", 0))
             spent = used(conn, SEARCH_BUCKET, day, profile_id=p["id"])
             p["quota_today"] = {"allocation": allocation, "used": spent, "left": max(0, allocation - spent)}
-            p["last_run"] = next((r for r in runs if r["profile_id"] == p["id"]), None)
+            p["last_run"] = next((r for r in runs if r["profile_id"] == p["id"]), None) or next(
+                iter(views.list_runs(conn, ctx.id, limit=1, profile_id=p["id"])), None)
     try:
         defaults = profile_svc.default_params(session, _account_row(session, ctx.id), cfg).model_dump(mode="json")
     except profile_svc.ProfileError:

@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.exc import OperationalError
 
+from factory.backend.ai.calls import CallSuperseded
 from factory.backend.core.logging import get_logger
 from factory.backend.discovery import retention
 from factory.backend.discovery.config import youtube_config
@@ -31,8 +32,8 @@ def discovery_run(ctx: JobContext) -> dict[str, Any]:
         raise TransientJobError(f"{exc.code}: {exc.message}") from None
     except RunFailed as exc:
         raise PermanentJobError(f"{exc.code}: {exc.message}") from None
-    except (JobCancelled, OperationalError):
-        raise                          # cancelled: write nothing; SQLITE_BUSY: the queue retries it
+    except (JobCancelled, CallSuperseded, OperationalError):
+        raise                          # cancelled or superseded: write nothing; SQLITE_BUSY: the queue retries it
     except Exception as exc:
         log.exception("discovery.run.internal_error", run=run_id, error=type(exc).__name__)
         executor.fail(run_id, "INTERNAL_ERROR", "Discovery stopped on an internal error; see the worker log.")

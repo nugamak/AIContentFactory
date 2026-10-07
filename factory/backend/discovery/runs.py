@@ -8,20 +8,27 @@ start_run
 execute (the ``discovery.run`` job, NET worker)
     1. search the profile's queries, page by page, breadth first, inside
        the profile's remaining search calls (precheck, then trimmed plan);
+       the video IDs found are checkpointed on the run row, so a retry
+       never searches (and spends search calls) again;
     2. videos.list for every candidate, filters, channels.list, the
        channel baselines (bounded by configs/youtube.toml [limits]);
     3. ONE write transaction: Sources (dedup), DiscoveryEvents, metric
        snapshots and the deterministic scores, fenced on the run still
        being RUNNING (a cancelled run writes nothing);
-    4. AI ranking (no transaction open), then one write transaction with
-       the AI scores and COMPLETED.
+    4. AI ranking in fixed batches (no transaction open during a call);
+       each batch's scores are stored as soon as they are known; then
+       COMPLETED.
     No transaction is ever open during a network or AI call. If the
-    worker stops after step 3, the next attempt resumes at step 4.
+    worker stops, the next attempt resumes: after step 1 from the
+    checkpoint, after step 3 at step 4, after a stored batch at the next
+    one. A batch whose call an earlier attempt already submitted is never
+    sent again (it may have run and billed, spec §91A).
 
 Failures
     A transient provider error before any search succeeded retries the run
     through the queue (it books its quota again); after some searches it
     keeps what it has and records a warning, so quota is not spent twice.
+    A transient error after the search step retries from the checkpoint.
     Missing key, rejected key, quota stops and bad requests fail the run
     with a stable code and Factory wording; raw provider text is never
     stored. Cancel marks the run CANCELLED and cancels its job.
@@ -34,18 +41,18 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Connection, Engine, exists, insert, select, update
+from sqlalchemy import Connection, Engine, exists, func, insert, select, update
 
-from factory.backend.ai.calls import CallOwner, ChatRunner
+from factory.backend.ai.calls import CallOwner, ChatRunner, settle_interrupted, subjects_sent
 from factory.backend.core.ids import canonical_json, new_ulid, sha256_hex, utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import DiscoveryEvent, DiscoveryRun, Job, Source, SourceScore
+from factory.backend.database.models import AICall, DiscoveryEvent, DiscoveryRun, Job, Source, SourceScore
 from factory.backend.discovery import profiles as profile_svc
 from factory.backend.discovery import sources as src
 from factory.backend.discovery.config import RankingConfig, YouTubeConfig, ranking_config, youtube_config
 from factory.backend.discovery.provider import ChannelInfo, ProviderError, SearchQuery, VideoMetadata, VideoStats
-from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, search_calls_left
+from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, RunStopped, search_calls_left
 from factory.backend.discovery.ranking import AIItem, Component, Previous, ai_components, channel_outlier, velocity
 from factory.backend.discovery.youtube import build_provider, credential_state, has_credential
 from factory.backend.jobs.queue import JobQueue, JobSpec, enqueue_in
@@ -66,6 +73,7 @@ _events = DiscoveryEvent.__table__
 _sources = Source.__table__
 _scores = SourceScore.__table__
 _jobs = Job.__table__
+_calls = AICall.__table__
 
 # Failures a person must fix; retrying would not help.
 PERMANENT_CODES = frozenset({"NO_CREDENTIAL", "INVALID_CREDENTIAL", "FORBIDDEN", "BAD_REQUEST",
@@ -168,7 +176,7 @@ def cancel_run(engine: Engine, queue: JobQueue, *, account_id: str, run_id: str,
             raise RunError("RUN_FINISHED", "This run has already finished.")
         conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
             state="CANCELLED", finished_at=now, error_code="CANCELLED", error_message="Cancelled by a person.",
-            version=_runs.c.version + 1))
+            search_checkpoint=None, version=_runs.c.version + 1))
         audit.record(conn, actor=actor, action="discovery.run.cancel", entity_type="DISCOVERY_RUN", entity_id=run_id,
                      detail={"account_id": account_id, "from_state": run.state})
     if run.job_id:
@@ -191,11 +199,12 @@ def reconcile(conn: Connection, now: datetime) -> int:
     for run_id, job_state in rows:
         cancelled = job_state == "CANCELLED"
         conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
-            state="CANCELLED" if cancelled else "FAILED", finished_at=now,
+            state="CANCELLED" if cancelled else "FAILED", finished_at=now, search_checkpoint=None,
             error_code="CANCELLED" if cancelled else "WORKER_STOPPED",
             error_message="The run's job was cancelled." if cancelled
             else "The run stopped before it finished (its worker stopped on the last attempt).",
             version=_runs.c.version + 1))
+        settle_interrupted(conn, discovery_run_id=run_id, now=now)
     return len(rows)
 
 
@@ -254,7 +263,7 @@ class Executor:
             outcome = self._rank(run)
             self._finish(run_id, outcome)
             return {"run_id": run_id, "state": "COMPLETED"}
-        except RunGone:
+        except (RunGone, RunStopped):
             return {"run_id": run_id, "skipped": True}
         except RunRetry as exc:
             if self.attempt < self.max_attempts:
@@ -293,7 +302,8 @@ class Executor:
         with write_transaction(self.engine) as conn:
             conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
                 state="FAILED", finished_at=self.clock(), error_code=code[:40], error_message=message[:300],
-                version=_runs.c.version + 1))
+                search_checkpoint=None, version=_runs.c.version + 1))
+            settle_interrupted(conn, discovery_run_id=run_id, now=self.clock())
         log.info("discovery.run.failed", run=run_id, code=code)
 
     def _has_results(self, run_id: str) -> bool:
@@ -314,11 +324,16 @@ class Executor:
             raise RunFailed("NO_CREDENTIAL", "No YouTube API key is set. Add one with `factory youtube set-key`.")
         provider = build_provider(self.cfg, self.settings.youtube_fixture_file)
         guard = self._guard(run, params)
-        warnings: list[dict[str, Any]] = []
-        candidates = self._search(provider, guard, run, params, warnings)
-        fetched = Fetched(candidates[0], {}, {}, candidates[1], warnings)
+        if run.search_checkpoint:
+            fetched = _from_checkpoint(run.search_checkpoint)
+        else:
+            warnings: list[dict[str, Any]] = []
+            candidates = self._search(provider, guard, run, params, warnings)
+            fetched = Fetched(candidates[0], {}, {}, candidates[1], warnings)
+            self._save_checkpoint(run.id, fetched)
         if not fetched.candidates:
             return fetched
+        warnings = fetched.warnings
         self.check_cancelled()
         try:
             videos = provider.videos([c.external_id for c in fetched.candidates], guard)
@@ -352,6 +367,14 @@ class Executor:
             warnings.append(_warning("BASELINE_LIMITED", channels=len(channel_ids),
                                      limit=self.cfg.limits.max_baseline_channels))
         return fetched
+
+    def _save_checkpoint(self, run_id: str, fetched: Fetched) -> None:
+        """Video IDs and positions only (no provider metadata), fenced on the run still RUNNING."""
+        with write_transaction(self.engine) as conn:
+            done = conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state == "RUNNING").values(
+                search_checkpoint=_to_checkpoint(fetched), version=_runs.c.version + 1)).rowcount
+        if not done:
+            raise RunGone()
 
     def _search(self, provider: Any, guard: QuotaGuard, run: Any, params: profile_svc.ProfileParams,
                 warnings: list[dict[str, Any]]) -> tuple[list[Candidate], int]:
@@ -404,6 +427,8 @@ class Executor:
                         c = found[hit.external_id] = Candidate(hit.external_id, qi, page, hit.position)
                     if text not in c.matched_queries:
                         c.matched_queries.append(text)
+                if len(found) >= limit:
+                    stop = True                      # more search calls could not add a candidate
         return list(found.values()), done
 
     def _provider_failure(self, exc: ProviderError, *, searched: bool) -> Exception:
@@ -458,67 +483,111 @@ class Executor:
                     if c.status == "KEPT":
                         baseline = fetched.baselines.get(c.video.channel_id or "")
                         previous = Previous(prev_row.observed_at, prev_row.views) if prev_row is not None else None
-                        for comp in (channel_outlier(self.rank_cfg, c.video, baseline, now),
-                                     velocity(self.rank_cfg, c.video, baseline, previous, now)):
-                            _insert_score(conn, comp, source_id=row.id, account_id=None, run_id=run.id, now=now,
-                                          expires_at=now + timedelta(days=days), version=self.rank_cfg.version)
+                        expires = now + timedelta(days=days)
+                        outlier = channel_outlier(self.rank_cfg, c.video, baseline, now)
+                        speed = velocity(self.rank_cfg, c.video, baseline, previous, now)
+                        _insert_score(conn, outlier, source_id=row.id, account_id=None, run_id=run.id, now=now,
+                                      expires_at=expires, version=self.rank_cfg.version)
+                        if prev_row is not None and speed.inputs.get("observations") == 2:
+                            expires = min(expires, prev_row.retain_until)   # never outlive the older snapshot
+                        _insert_score(conn, speed, source_id=row.id, account_id=None, run_id=run.id, now=now,
+                                      expires_at=expires, version=self.rank_cfg.version)
                     counts["kept" if c.status == "KEPT" else "filtered_out"] += 1
                 src.add_event(conn, run_id=run.id, account_id=run.account_id, source_id=row.id, status=c.status,
                               filter_reason=c.filter_reason, matched_queries=c.matched_queries,
                               first_query_index=c.first_query_index, page_index=c.page_index, position=c.position,
                               now=now)
             conn.execute(update(_runs).where(_runs.c.id == run.id).values(
-                counts=counts, warnings=[*state.warnings, *fetched.warnings], version=_runs.c.version + 1))
+                counts=counts, warnings=[*state.warnings, *fetched.warnings], search_checkpoint=None,
+                version=_runs.c.version + 1))
 
     # -- step 4: AI ranking, then the final transaction ----------------------------------------
 
     def _rank(self, run: Any) -> dict[str, Any]:
-        items = self._ai_items(run)
+        now = self.clock()
+        with write_transaction(self.engine) as conn:
+            settle_interrupted(conn, discovery_run_id=run.id, now=now)   # an earlier attempt's calls
+            sent = subjects_sent(conn, discovery_run_id=run.id)
+        items = self._ai_items(run, now)
         owner = CallOwner(discovery_run_id=run.id, account_id=run.account_id, job_id=self.job_id)
         params = run.params["profile"]
         profile = {"niche": run.params.get("account_niche"), "queries": params.get("queries", []),
                    "language": params.get("language"), "negative_keywords": params.get("negative_keywords", [])}
         runner = self.runner
-        if runner is None and items:
+        if runner is None and any(not it.done and it.video is not None for it in items):
             try:
                 runner = (self.runner_factory or (lambda: ChatRunner(self.engine, self.settings)))()
             except Exception as exc:  # noqa: BLE001 - a broken AI config must not lose the run's results
                 log.warning("discovery.ai_ranking.unavailable", error=type(exc).__name__)
                 runner = None
-        outcome = ai_components(runner, self.rank_cfg, profile, [AIItem(sid, v) for sid, v, _due in items],
-                                owner, check_cancelled=self.check_cancelled)
-        expiry = {sid: due for sid, _v, due in items}
-        return {"components": outcome.components, "expiry": expiry,
-                "summary": {"version": self.rank_cfg.version, "ai_role": self.rank_cfg.ai.role,
-                            "ai_state": outcome.state, "ai_reason": outcome.reason, "ai_calls": outcome.calls}}
+        outcome = ai_components(runner, self.rank_cfg, profile, items, owner, check_cancelled=self.check_cancelled,
+                                sent=sent, on_batch=lambda batch: self._store_ai(run.id, batch))
+        return {"reason": outcome.reason, "total": sum(1 for it in items if it.video is not None)}
 
-    def _ai_items(self, run: Any) -> list[tuple[str, VideoMetadata, datetime]]:
+    def _ai_items(self, run: Any, now: datetime) -> list[AIItem]:
+        """Every kept Source of the run in result order: the same batches on every attempt."""
         with self.engine.connect() as conn:
             done = {r.source_id for r in conn.execute(select(_scores.c.source_id).where(
                 _scores.c.run_id == run.id, _scores.c.score_kind == "NICHE_RELEVANCE")).all()}
             rows = conn.execute(select(_sources).join(_events, _events.c.source_id == _sources.c.id).where(
-                _events.c.run_id == run.id, _events.c.status == "KEPT", _sources.c.metadata_state == "AVAILABLE")
-                .order_by(_events.c.first_query_index, _events.c.page_index, _events.c.position)).all()
-        return [(r.id, video_from_source(r), r.refresh_due_at) for r in rows if r.id not in done]
+                _events.c.run_id == run.id, _events.c.status == "KEPT")
+                .order_by(_events.c.first_query_index, _events.c.page_index, _events.c.position, _sources.c.id)).all()
+        return [AIItem(r.id, video_from_source(r) if _available(r, now) else None, r.id in done) for r in rows]
 
-    def _finish(self, run_id: str, outcome: dict[str, Any]) -> None:
-        self.check_cancelled()
+    def _store_ai(self, run_id: str, batch: dict[str, tuple[Component, Component]]) -> None:
+        """One batch's AI components, as soon as they are known. A Source whose metadata is gone gets none."""
         now = self.clock()
         with write_transaction(self.engine) as conn:
             run = conn.execute(select(_runs.c.state, _runs.c.account_id).where(_runs.c.id == run_id)).one()
             if run.state != "RUNNING":
                 raise RunGone()
-            for source_id, pair in outcome["components"].items():
-                due = outcome["expiry"].get(source_id)
-                if due is None or due <= now:
+            sources = {r.id: r for r in conn.execute(select(_sources).where(_sources.c.id.in_(list(batch)))).all()}
+            for source_id, pair in batch.items():
+                row = sources.get(source_id)
+                if row is None or not _available(row, now):
                     continue
                 for comp in pair:
                     _insert_score(conn, comp, source_id=source_id, account_id=run.account_id, run_id=run_id,
-                                  now=now, expires_at=due, version=self.rank_cfg.version)
+                                  now=now, expires_at=row.refresh_due_at, version=self.rank_cfg.version)
+
+    def _finish(self, run_id: str, outcome: dict[str, Any]) -> None:
+        self.check_cancelled()
+        now = self.clock()
+        with write_transaction(self.engine) as conn:
+            run = conn.execute(select(_runs.c.state).where(_runs.c.id == run_id)).one()
+            if run.state != "RUNNING":
+                raise RunGone()
+            judged = conn.execute(select(_scores.c.status, _scores.c.reasons).where(
+                _scores.c.run_id == run_id, _scores.c.score_kind == "NICHE_RELEVANCE")).all()
+            calls = conn.execute(select(func.count()).select_from(_calls).where(
+                _calls.c.discovery_run_id == run_id, _calls.c.error_class.is_distinct_from("NOT_SENT"))).scalar_one()
+            ok = sum(1 for r in judged if r.status == "OK")
+            total = outcome["total"]
+            reason = outcome["reason"] or next(
+                (r.reasons[0]["code"] for r in judged if r.status == "NOT_COMPUTED" and r.reasons), None)
+            summary = {"version": self.rank_cfg.version, "ai_role": self.rank_cfg.ai.role,
+                       "ai_state": "COMPLETED" if ok >= total else "PARTIAL" if ok else "NOT_RUN",
+                       "ai_reason": None if ok >= total else reason, "ai_calls": int(calls)}
             conn.execute(update(_runs).where(_runs.c.id == run_id).values(
-                state="COMPLETED", finished_at=now, ranking=outcome["summary"], error_code=None, error_message=None,
-                version=_runs.c.version + 1))
-        log.info("discovery.run.completed", run=run_id, ai=outcome["summary"]["ai_state"])
+                state="COMPLETED", finished_at=now, ranking=summary, error_code=None, error_message=None,
+                search_checkpoint=None, version=_runs.c.version + 1))
+        log.info("discovery.run.completed", run=run_id, ai=summary["ai_state"])
+
+
+def _available(row: Any, now: datetime) -> bool:
+    return row.metadata_state == "AVAILABLE" and row.refresh_due_at is not None and row.refresh_due_at > now
+
+
+def _to_checkpoint(fetched: Fetched) -> dict[str, Any]:
+    return {"search_calls": fetched.search_calls, "warnings": fetched.warnings,
+            "candidates": [{"id": c.external_id, "q": c.first_query_index, "page": c.page_index, "pos": c.position,
+                            "matched": c.matched_queries} for c in fetched.candidates]}
+
+
+def _from_checkpoint(data: dict[str, Any]) -> Fetched:
+    candidates = [Candidate(str(c["id"]), int(c["q"]), int(c["page"]), int(c["pos"]), list(c.get("matched") or []))
+                  for c in data.get("candidates", [])]
+    return Fetched(candidates, {}, {}, int(data.get("search_calls", 0)), list(data.get("warnings") or []))
 
 
 def _insert_score(conn: Connection, comp: Component, *, source_id: str, account_id: str | None, run_id: str,

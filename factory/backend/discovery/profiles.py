@@ -118,6 +118,10 @@ class ProfileParams(BaseModel):
         return len(self.queries) * self.pages_per_query
 
 
+def _clean(value: str) -> str:
+    return " ".join("".join(ch for ch in value if ord(ch) >= 32).split())
+
+
 def check_limits(params: ProfileParams, cfg: YouTubeConfig) -> None:
     """The versioned config bounds every run (configs/youtube.toml [limits])."""
     limits = cfg.limits
@@ -146,18 +150,25 @@ def parse_params(raw: Any, cfg: YouTubeConfig) -> ProfileParams:
 
 
 def default_params(session: Session, account: Account, cfg: YouTubeConfig) -> ProfileParams:
-    """A starting plan from the account's own discovery settings (no topic needed, spec §10)."""
+    """A starting plan from the account's own discovery settings (no topic needed, spec §10).
+
+    Lenient: the account settings allow longer texts than a profile does, so a
+    too-long query is shortened and a too-long phrase to avoid is left out,
+    rather than leaving the account with no starting plan at all.
+    """
     from factory.backend.services.config_service import resolve_for_account
 
     _a, resolved = resolve_for_account(session, account.slug, include_active_overrides=False)
     disc = resolved.config.discovery
-    queries = [resolved.config.account.broad_niche, *disc.keywords]
+    queries = [q[:100].strip() for q in (_clean(x) for x in [resolved.config.account.broad_niche, *disc.keywords])
+               if q]
     language = next((lang for lang in disc.languages if re.fullmatch(r"[a-z]{2}", lang)), None)
     allocation = min(20, cfg.buckets[SEARCH_BUCKET].factory_allowance_per_day)
-    queries = queries[: max(1, min(cfg.limits.max_queries, allocation))]
+    queries = queries[: max(1, min(cfg.limits.max_queries, allocation))] or [account.name[:100]]
+    negatives = [k for k in (_clean(x) for x in disc.negative_keywords) if k and len(k) <= 60]
     return parse_params({
         "queries": queries, "language": language, "freshness_days": min(disc.freshness_days, 365),
-        "negative_keywords": list(disc.negative_keywords)[:30], "min_views": disc.min_views,
+        "negative_keywords": negatives[:30], "min_views": disc.min_views,
         "excluded_channel_ids": [c for c in disc.excluded_channels if CHANNEL_ID_RE.fullmatch(c)][:50],
         "results_per_query": min(25, cfg.limits.max_results_per_page), "daily_search_allocation": allocation,
     }, cfg)

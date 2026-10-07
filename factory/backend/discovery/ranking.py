@@ -9,9 +9,12 @@ CHANNEL_OUTLIER (deterministic, from metrics)
 
 VELOCITY (deterministic, from metrics)
     average views per hour since upload, compared with the same channel's
-    uploads measured the same way (like with like). Needs the video to be at
-    least ``min_age_hours`` old (younger is noise) and the same baseline as
-    above. With a second retained observation of the same video (at least
+    uploads OF A SIMILAR AGE measured the same way (like with like: views
+    per hour since upload falls as any video ages, so comparing a day-old
+    video with month-old uploads would call every new video fast). Needs
+    the video to be at least ``min_age_hours`` old (younger is noise) and at
+    least ``min_matched_videos`` other uploads aged between age / f and
+    age x f (f = ``age_match_factor``). With a second retained observation of the same video (at least
     ``min_snapshot_gap_hours`` earlier) the recent rate is recorded too and
     reported as rising or slowing; a single observation never pretends to be
     a trend.
@@ -36,7 +39,7 @@ any r: a brand-new video with a huge ratio cannot explode the order.
 from __future__ import annotations
 
 import statistics
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -46,6 +49,7 @@ from factory.backend.ai.budget import BudgetError
 from factory.backend.ai.prompts import load_prompt
 from factory.backend.ai.roles import AIRole
 from factory.backend.ai.schemas import RANK_METADATA_SCHEMA, parse_rank_metadata
+from factory.backend.core.ids import sha256_hex
 from factory.backend.core.logging import get_logger
 from factory.backend.discovery.config import RankingConfig
 from factory.backend.discovery.provider import VideoMetadata, VideoStats
@@ -156,19 +160,22 @@ def velocity(cfg: RankingConfig, video: VideoMetadata, baseline: Sequence[VideoS
             inputs.update(observations=2, recent_views_per_hour=round(recent, 3), gap_hours=round(gap, 2))
             trend = _reason("RISING_SINCE_LAST_SEEN" if recent > rate else "SLOWING_SINCE_LAST_SEEN",
                             gap_hours=round(gap, 1))
-    others = _baseline(video, baseline, now, cfg.channel_outlier.baseline_min_age_hours)
+    others = _baseline(video, baseline, now, 1.0)
     if others is None:
         return _insufficient(kind, unit, _reason("NO_CHANNEL_BASELINE"), *(t for t in [trend] if t), **inputs)
-    if len(others) < cfg.channel_outlier.min_baseline_videos:
-        return _insufficient(kind, unit, _reason("CHANNEL_BASELINE_TOO_SMALL", have=len(others),
-                                                 need=cfg.channel_outlier.min_baseline_videos),
+    low, high = age / v.age_match_factor, age * v.age_match_factor
+    others = [(views, age_h) for views, age_h in others if low <= age_h <= high]
+    if len(others) < v.min_matched_videos:
+        return _insufficient(kind, unit, _reason("NO_SIMILAR_AGE_BASELINE", have=len(others),
+                                                 need=v.min_matched_videos, from_hours=round(low),
+                                                 to_hours=round(high)),
                              *(t for t in [trend] if t), **inputs)
     median_rate = statistics.median(views / age_h for views, age_h in others)
     if median_rate <= 0:
         return _insufficient(kind, unit, _reason("CHANNEL_BASELINE_ZERO"), **inputs)
     ratio = rate / median_rate
     level = level_for(ratio, v.high, v.medium)
-    reasons = [_reason(f"VELOCITY_{level}", method="SINCE_UPLOAD", baseline_videos=len(others))]
+    reasons = [_reason(f"VELOCITY_{level}", method="SINCE_UPLOAD_SIMILAR_AGE", baseline_videos=len(others))]
     if trend:
         reasons.append(trend)
     inputs.update(baseline_median_views_per_hour=round(median_rate, 3), baseline_videos=len(others))
@@ -182,7 +189,8 @@ def velocity(cfg: RankingConfig, video: VideoMetadata, baseline: Sequence[VideoS
 @dataclass(frozen=True)
 class AIItem:
     key: str                            # the caller's key (source id); never sent to the model
-    video: VideoMetadata
+    video: VideoMetadata | None         # None: no longer available, not sent
+    done: bool = False                  # judged (or settled) by an earlier attempt of the run
 
 
 @dataclass
@@ -215,34 +223,66 @@ def _band(kind: str, value: int, high: int, medium: int, notes: list[str], call_
                      ai_call_id=call_id)
 
 
+Batch = dict[str, tuple[Component, Component]]
+
+
+def batch_subject(prompt_id: str, keys: Sequence[str]) -> str:
+    """Stable key of one ranking batch within a run: the same slot of items gives the same key on a retry."""
+    return sha256_hex(prompt_id + "|" + ",".join(keys))
+
+
 def ai_components(runner: ChatRunner | None, cfg: RankingConfig, profile: dict[str, Any], items: Sequence[AIItem],
-                  owner: CallOwner, *, check_cancelled: Any = None) -> AIRankOutcome:
-    """Judge items in batches through the routed role. Stops at the first refusal or unknown outcome."""
-    out: dict[str, tuple[Component, Component]] = {}
-    if not items:
+                  owner: CallOwner, *, check_cancelled: Callable[[], None] | None = None,
+                  sent: Collection[str] = (), on_batch: Callable[[Batch], None] | None = None) -> AIRankOutcome:
+    """Judge items in batches through the routed role. Stops at the first refusal or unknown outcome.
+
+    Batches are fixed slices of ``items`` (the run's whole kept list, in order),
+    so a retried run rebuilds the same batches. A batch whose subject is in
+    ``sent`` was already submitted by an earlier attempt and may have run and
+    billed: it is never sent again (AI_NOT_REPEATED). Items that are ``done``
+    or no longer available are not sent. ``on_batch`` stores each batch's
+    components as soon as they are known, so a retry resumes after them.
+    """
+    out: Batch = {}
+
+    def emit(batch: Batch) -> None:
+        out.update(batch)
+        if on_batch is not None and batch:
+            on_batch(batch)
+
+    todo = [it for it in items if not it.done and it.video is not None]
+    if not todo:
         return AIRankOutcome(out, "COMPLETED", None)
     if runner is None:
-        for it in items:
-            out[it.key] = _not_computed("NO_AI_PROVIDER")
+        emit({it.key: _not_computed("NO_AI_PROVIDER") for it in todo})
         return AIRankOutcome(out, "NOT_RUN", "NO_AI_PROVIDER")
     template = load_prompt(runner.settings.configs_dir, cfg.ai.prompt)
     role = AIRole(cfg.ai.role)
     stop: str | None = None
+    repeated = False
     calls = 0
     for start in range(0, len(items), cfg.ai.batch_size):
-        batch = items[start:start + cfg.ai.batch_size]
-        if stop is None and check_cancelled is not None:
-            check_cancelled()
+        slot = items[start:start + cfg.ai.batch_size]
+        batch = [it for it in slot if not it.done and it.video is not None]
+        if not batch:
+            continue
         if stop is not None:
-            for it in batch:
-                out[it.key] = _not_computed(stop)
+            emit({it.key: _not_computed(stop) for it in batch})
+            continue
+        if check_cancelled is not None:
+            check_cancelled()
+        subject = batch_subject(cfg.ai.prompt, [it.key for it in slot])
+        if subject in sent:
+            repeated = True
+            emit({it.key: _not_computed("AI_NOT_REPEATED") for it in batch})
             continue
         refs = [f"c{i}" for i in range(len(batch))]
         prompt = template.render({"profile_json": profile,
                                   "candidates_json": [_candidate(r, it.video) for r, it in zip(refs, batch)]})
         try:
             done = runner.run(role, prompt, lambda raw, refs=refs: parse_rank_metadata(raw, refs), owner=owner,
-                              schema=RANK_METADATA_SCHEMA, max_output_tokens=cfg.ai.max_output_tokens)
+                              schema=RANK_METADATA_SCHEMA, max_output_tokens=cfg.ai.max_output_tokens,
+                              subject_key=subject)
         except BudgetError as exc:
             stop = exc.code
         except AIOutcomeUnknown:
@@ -253,24 +293,22 @@ def ai_components(runner: ChatRunner | None, cfg: RankingConfig, profile: dict[s
             calls += len(tried)
             stop = "AI_FAILED" if tried else "NO_AI_PROVIDER"
         if stop is not None:
-            for it in batch:
-                out[it.key] = _not_computed(stop)
+            emit({it.key: _not_computed(stop) for it in batch})
             continue
         calls += len([a for a in done.attempts if a.outcome != "SKIPPED"])
         by_ref = {item.ref: item for item in done.value.items}
-        for ref, it in zip(refs, batch):
-            judged = by_ref[ref]
-            out[it.key] = (
-                _band("NICHE_RELEVANCE", judged.niche_relevance, cfg.niche_relevance.high, cfg.niche_relevance.medium,
-                      judged.reasons, done.call_id),
-                _band("SHORT_POTENTIAL", judged.short_potential, cfg.short_potential.high, cfg.short_potential.medium,
-                      [], done.call_id),
-            )
+        emit({it.key: (
+            _band("NICHE_RELEVANCE", by_ref[ref].niche_relevance, cfg.niche_relevance.high,
+                  cfg.niche_relevance.medium, by_ref[ref].reasons, done.call_id),
+            _band("SHORT_POTENTIAL", by_ref[ref].short_potential, cfg.short_potential.high,
+                  cfg.short_potential.medium, [], done.call_id),
+        ) for ref, it in zip(refs, batch)})
     computed = sum(1 for a, _b in out.values() if a.status == "OK")
-    state = "COMPLETED" if computed == len(items) else "PARTIAL" if computed else "NOT_RUN"
-    if stop:
-        log.info("discovery.ai_ranking.stopped", reason=stop, computed=computed, total=len(items))
-    return AIRankOutcome(out, state, stop, calls)
+    state = "COMPLETED" if computed == len(todo) else "PARTIAL" if computed else "NOT_RUN"
+    reason = stop or ("AI_NOT_REPEATED" if repeated else None)
+    if reason:
+        log.info("discovery.ai_ranking.stopped", reason=reason, computed=computed, total=len(todo))
+    return AIRankOutcome(out, state, reason, calls)
 
 
 # -- ordering ------------------------------------------------------------------------------

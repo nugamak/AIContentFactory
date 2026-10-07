@@ -31,9 +31,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Engine, delete, select, update
+from sqlalchemy import Connection, Engine, delete, select, update
 
-from factory.backend.core.ids import utcnow
+from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Source, SourceMetricSnapshot, SourceScore
@@ -72,16 +72,30 @@ def due_counts(engine: Engine, cfg: YouTubeConfig, now: datetime | None = None) 
 
 
 def purge(engine: Engine, cfg: YouTubeConfig, *, now: datetime | None = None, actor: str = ACTOR) -> dict[str, Any]:
-    """Delete or clear everything due by ``now + margin``. Safe to run any time, any number of times."""
+    """Delete or clear everything due by ``now + margin``. Safe to run any time, any number of times.
+
+    Short batches; every batch that changes something writes its own audit row
+    in the same transaction (§123A: never a change without its row). The rows of
+    one purge share a ``purge_id``.
+    """
     now = now or utcnow()
     limit = cutoff(cfg, now)
+    purge_id = new_ulid()
     totals = {"scores": 0, "snapshots": 0, "source_metadata": 0}
+
+    def audited(conn: Connection, kind: str, n: int) -> None:
+        totals[kind] += n
+        if n:
+            audit.record(conn, actor=actor, action="discovery.retention.purge", entity_type="RETENTION",
+                         entity_id="youtube", detail={kind: n, "purge_id": purge_id, "cutoff": limit.isoformat(),
+                                                      "retention_days": cfg.retention.days})
+
     while True:
         with write_transaction(engine) as conn:
             ids = conn.execute(select(_scores.c.id).where(_scores.c.expires_at <= limit).limit(BATCH)).scalars().all()
             if ids:
                 conn.execute(delete(_scores).where(_scores.c.id.in_(ids)))
-            totals["scores"] += len(ids)
+            audited(conn, "scores", len(ids))
         if len(ids) < BATCH:
             break
     while True:
@@ -90,7 +104,7 @@ def purge(engine: Engine, cfg: YouTubeConfig, *, now: datetime | None = None, ac
                                .limit(BATCH)).scalars().all()
             if ids:
                 conn.execute(delete(_snapshots).where(_snapshots.c.id.in_(ids)))
-            totals["snapshots"] += len(ids)
+            audited(conn, "snapshots", len(ids))
         if len(ids) < BATCH:
             break
     while True:
@@ -105,13 +119,9 @@ def purge(engine: Engine, cfg: YouTubeConfig, *, now: datetime | None = None, ac
                 conn.execute(update(_sources).where(_sources.c.id.in_(ids)).values(
                     metadata_state="PURGED", refresh_due_at=None, **{c: None for c in METADATA_COLUMNS},
                     version=_sources.c.version + 1, updated_at=now))
-            totals["source_metadata"] += len(ids)
+            audited(conn, "source_metadata", len(ids))
         if len(ids) < BATCH:
             break
     if any(totals.values()):
-        with write_transaction(engine) as conn:
-            audit.record(conn, actor=actor, action="discovery.retention.purge", entity_type="RETENTION",
-                         entity_id="youtube", detail={**totals, "cutoff": limit.isoformat(),
-                                                      "retention_days": cfg.retention.days})
         log.info("discovery.retention.purged", **totals)
     return {**totals, "cutoff": limit.isoformat()}

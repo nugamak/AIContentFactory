@@ -19,16 +19,17 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Connection, insert, select, update
+from sqlalchemy import Connection, delete, insert, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 from factory.backend.core.ids import new_ulid
-from factory.backend.database.models import DiscoveryEvent, Source, SourceMetricSnapshot
+from factory.backend.database.models import DiscoveryEvent, Source, SourceMetricSnapshot, SourceScore
 from factory.backend.discovery.provider import ChannelInfo, VideoMetadata
 
 _sources = Source.__table__
 _events = DiscoveryEvent.__table__
 _snapshots = SourceMetricSnapshot.__table__
+_scores = SourceScore.__table__
 
 METADATA_COLUMNS = ("title", "channel_id", "channel_title", "published_at", "duration_us", "provider_metadata",
                     "rights_evidence")
@@ -86,10 +87,14 @@ def refresh_metadata(conn: Connection, row: Any, *, provider: str, video: VideoM
 
 
 def mark_unavailable(conn: Connection, row: Any, *, now: datetime) -> None:
-    """The provider no longer returns it (deleted, private, blocked): drop its third-party metadata."""
+    """The provider no longer returns it (deleted, private, blocked): drop its third-party metadata.
+
+    Scores judged from that metadata (METADATA_ONLY) go with it, as in the retention purge.
+    """
     conn.execute(update(_sources).where(_sources.c.id == row.id).values(
         metadata_state="UNAVAILABLE", fetched_at=now, refresh_due_at=None,
         **{c: None for c in METADATA_COLUMNS}, version=_sources.c.version + 1, updated_at=now))
+    conn.execute(delete(_scores).where(_scores.c.source_id == row.id, _scores.c.inputs_ref == "METADATA_ONLY"))
 
 
 def add_snapshot(conn: Connection, *, source_id: str, provider: str, run_id: str, video: VideoMetadata,

@@ -13,6 +13,7 @@ serves it. The provider instance is named explicitly.
 
 from __future__ import annotations
 
+import json
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -22,6 +23,8 @@ from typing import Any, Literal
 # Safe characters only; no structure (vendor/model or otherwise) is assumed.
 PROVIDER_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
 MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,139}$")
+# Role markers and framing a chat API adds around each message (counted as tokens).
+MESSAGE_OVERHEAD_TOKENS = 16
 
 
 @dataclass(frozen=True, order=True)
@@ -70,6 +73,17 @@ class ChatRequest:
     def input_chars(self) -> int:
         return sum(len(m.content) for m in self.messages)
 
+    def input_bytes_bound(self) -> int:
+        """UTF-8 bytes of everything sent as input, plus a per-message allowance.
+
+        A byte-level tokenizer never needs more than one token per byte, so this
+        bounds the input tokens whatever the script (CJK, emoji) of untrusted text.
+        """
+        size = sum(len(m.content.encode("utf-8")) + MESSAGE_OVERHEAD_TOKENS for m in self.messages)
+        if self.response_schema is not None:
+            size += len(json.dumps(self.response_schema, separators=(",", ":")).encode("utf-8"))
+        return size
+
 
 @dataclass(frozen=True)
 class ChatUsage:
@@ -114,6 +128,8 @@ class FailureKind(StrEnum):
     BAD_RESPONSE = "BAD_RESPONSE"      # an answer arrived but is not a chat completion
     INVALID_OUTPUT = "INVALID_OUTPUT"  # an answer arrived but failed the Factory's schema
     UNSUPPORTED = "UNSUPPORTED"        # e.g. tools requested in Phase 5
+    NOT_SENT = "NOT_SENT"              # reserved, then stopped before submission: provably not sent
+    INTERRUPTED = "INTERRUPTED"        # the worker stopped while the request was out: it may have run
 
 
 class ProviderCallError(Exception):

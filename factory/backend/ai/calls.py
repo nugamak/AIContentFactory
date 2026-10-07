@@ -10,11 +10,16 @@ Rules enforced here:
 * A paid call needs paid AI switched on and a successful budget reservation;
   the reservation is the ai_calls row, written before anything is sent.
 * One submission per row. No transaction is open while the provider works.
+* A row that a stopped worker left behind is settled by ``settle_interrupted``:
+  RESERVED was provably never sent (released), SUBMITTING becomes
+  OUTCOME_UNKNOWN. Callers use ``subject_key`` to see that something was
+  already sent for the same subject and never send it again.
 * Fallback to the next ModelRef only after a DEFINITE failure (including an
   answer that fails the Factory's schema). After OUTCOME_UNKNOWN nothing is
   retried and nothing falls back: the request may have run and billed.
 * The answer is validated against the Factory-owned schema by ``parse``;
   what the provider claims about JSON or schema compliance does not count.
+  Any exception from ``parse`` rejects the answer (INVALID_OUTPUT).
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy import Engine, insert, update
+from sqlalchemy import Connection, Engine, insert, select, update
 
 from factory.backend.ai import budget
 from factory.backend.ai.contract import (
@@ -53,9 +58,9 @@ log = get_logger(__name__)
 T = TypeVar("T")
 _calls = AICall.__table__
 
-# Conservative token bound for the reservation: about 2 characters per token
-# (real text is closer to 4), so the estimate stays an upper bound.
-CHARS_PER_TOKEN_BOUND = 2
+# States of a call that may still be in flight or may have run.
+OPEN_STATES = ("RESERVED", "SUBMITTING")
+MAY_HAVE_RUN = ("SUBMITTING", "SUCCESS", "OUTCOME_UNKNOWN")
 
 
 @dataclass(frozen=True)
@@ -104,6 +109,10 @@ class AIUnavailable(Exception):
         self.attempts = attempts
 
 
+class CallSuperseded(Exception):
+    """This worker's reservation was settled by a newer attempt of the same run: stop, send nothing."""
+
+
 class AIOutcomeUnknown(Exception):
     """A submitted call has no known outcome. It is not retried and does not fall back (spec §91A)."""
 
@@ -114,10 +123,15 @@ class AIOutcomeUnknown(Exception):
 
 
 def estimate_cost(entry: CatalogEntry | None, request: ChatRequest) -> Money | None:
-    """Upper bound for the reservation, from the catalog price only. None = no price configured."""
+    """Upper bound for the reservation, from the catalog price only. None = no price configured.
+
+    Input tokens are bounded by UTF-8 bytes (one token per byte at most) plus
+    per-message framing and the response schema, so untrusted text in any
+    script cannot make a call cost more than it reserved.
+    """
     if entry is None or entry.price is None:
         return None
-    tokens_in = math.ceil(request.input_chars() / CHARS_PER_TOKEN_BOUND)
+    tokens_in = request.input_bytes_bound()
     tokens_out = request.max_output_tokens
     p = entry.price
     micros = math.ceil(tokens_in * p.input_micros_per_mtok / 1_000_000) \
@@ -165,7 +179,7 @@ class ChatRunner:
 
     def run(self, role: AIRole, prompt: RenderedPrompt, parse: Callable[[str], T], *, owner: CallOwner,
             schema: dict[str, Any] | None = None, max_output_tokens: int = 1024,
-            route: Route | None = None) -> ValidatedCall[T]:
+            route: Route | None = None, subject_key: str | None = None) -> ValidatedCall[T]:
         route = route or self.route(role)
         request = ChatRequest(messages=prompt.messages, max_output_tokens=max_output_tokens, response_schema=schema,
                               schema_id=prompt.template.schema)
@@ -181,7 +195,8 @@ class ChatRunner:
                 attempts.append(Attempt(ref, "SKIPPED", FailureKind.NO_CREDENTIAL.value))
                 continue
             entry = self.routing.entry(ref)                     # type: ignore[union-attr]
-            call_id = self._reserve(role, ref, provider, entry, request, prompt, owner, request_id, position)
+            call_id = self._reserve(role, ref, provider, entry, request, prompt, owner, request_id, position,
+                                    subject_key)
             try:
                 result = self._submit(call_id, provider, ref, entry, request)
             except ProviderCallError as exc:
@@ -191,8 +206,9 @@ class ChatRunner:
                 continue                                         # definite: the next ModelRef may try
             try:
                 value = parse(result.text)
-            except ModelOutputError as exc:
-                self._mark_invalid(call_id, str(exc))
+            except Exception as exc:  # noqa: BLE001 - whatever the check raises, the answer is not accepted
+                self._mark_invalid(call_id, str(exc) if isinstance(exc, ModelOutputError)
+                                   else f"output check failed ({type(exc).__name__})")
                 attempts.append(Attempt(ref, CallOutcome.DEFINITE_FAILURE.value, FailureKind.INVALID_OUTPUT.value,
                                         call_id))
                 continue
@@ -204,7 +220,7 @@ class ChatRunner:
 
     def _reserve(self, role: AIRole, ref: ModelRef, provider: ChatModelProvider, entry: CatalogEntry | None,
                  request: ChatRequest, prompt: RenderedPrompt, owner: CallOwner, request_id: str,
-                 position: int) -> str:
+                 position: int, subject_key: str | None) -> str:
         estimate = estimate_cost(entry, request)
         now = self.clock()
         call_id = new_ulid()
@@ -221,7 +237,7 @@ class ChatRunner:
                 id=call_id, provider=ref.provider_id, model=ref.model_id, role=role.value,
                 owner_scope=owner.scope, discovery_run_id=owner.discovery_run_id, account_id=owner.account_id,
                 job_id=owner.job_id, global_reason=owner.global_reason, request_id=request_id,
-                route_position=position, state="RESERVED", success=False,
+                subject_key=subject_key, route_position=position, state="RESERVED", success=False,
                 estimated_cost_micros=None if estimate is None else estimate.amount_micros,
                 estimated_cost_currency=None if estimate is None else estimate.currency,
                 prompt_id=prompt.template.id, prompt_version=prompt.template.version, prompt_sha256=prompt.sha256,
@@ -231,9 +247,15 @@ class ChatRunner:
 
     def _submit(self, call_id: str, provider: ChatModelProvider, ref: ModelRef, entry: CatalogEntry | None,
                 request: ChatRequest) -> ChatResult:
-        with write_transaction(self.engine) as conn:
-            conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED")
-                         .values(state="SUBMITTING", submitted_at=self.clock()))
+        try:
+            with write_transaction(self.engine) as conn:
+                claimed = conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED")
+                                       .values(state="SUBMITTING", submitted_at=self.clock())).rowcount
+        except Exception:
+            self._release_unsent(call_id)          # nothing was sent: give the reservation back
+            raise
+        if not claimed:                            # settled meanwhile (this worker lost its run): never send
+            raise CallSuperseded(call_id)
         started = time.monotonic()
         try:
             result = provider.complete(ref.model_id, request, structured_output=bool(entry and entry.structured_output))
@@ -268,9 +290,49 @@ class ChatRunner:
             conn.execute(update(_calls).where(_calls.c.id == call_id).values(**values))
         log.info("ai.call.finished", call=call_id, state=state, error_class=error_class)
 
+    def _release_unsent(self, call_id: str) -> None:
+        try:
+            with write_transaction(self.engine) as conn:
+                conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED").values(
+                    state=CallOutcome.DEFINITE_FAILURE.value, success=False, error_class=FailureKind.NOT_SENT.value,
+                    error_message="stopped before submission", finished_at=self.clock()))
+        except Exception:  # noqa: BLE001 - best effort; settle_interrupted releases it later
+            log.warning("ai.call.release_failed", call=call_id)
+
     def _mark_invalid(self, call_id: str, message: str) -> None:
         """The provider answered (and may have billed) but the answer failed the Factory's schema."""
         with write_transaction(self.engine) as conn:
             conn.execute(update(_calls).where(_calls.c.id == call_id).values(
                 state=CallOutcome.DEFINITE_FAILURE.value, success=False,
                 error_class=FailureKind.INVALID_OUTPUT.value, error_message=message[:300]))
+
+
+# -- calls a stopped worker left behind (spec §91A) ----------------------------------------------
+
+
+def settle_interrupted(conn: Connection, *, discovery_run_id: str, now: datetime) -> int:
+    """Settle this run's calls that no live attempt owns any more. Call it before the run sends again.
+
+    RESERVED rows were never submitted (SUBMITTING is always written first), so
+    they are released. SUBMITTING rows may have run and billed: they become
+    OUTCOME_UNKNOWN and keep holding their estimate. Nothing is resent.
+    """
+    owned = _calls.c.discovery_run_id == discovery_run_id
+    released = conn.execute(update(_calls).where(owned, _calls.c.state == "RESERVED").values(
+        state=CallOutcome.DEFINITE_FAILURE.value, success=False, error_class=FailureKind.NOT_SENT.value,
+        error_message="stopped before submission", finished_at=now)).rowcount
+    unknown = conn.execute(update(_calls).where(owned, _calls.c.state == "SUBMITTING").values(
+        state=CallOutcome.OUTCOME_UNKNOWN.value, success=False, error_class=FailureKind.INTERRUPTED.value,
+        error_message="the worker stopped while the request was out", finished_at=now)).rowcount
+    if released or unknown:
+        log.info("ai.calls.settled_interrupted", run=discovery_run_id, released=released, unknown=unknown)
+    return int(released) + int(unknown)
+
+
+def subjects_sent(conn: Connection, *, discovery_run_id: str) -> set[str]:
+    """Subjects of this run that were already submitted and may have run (and billed): never send again."""
+    rows = conn.execute(select(_calls.c.subject_key).where(
+        _calls.c.discovery_run_id == discovery_run_id, _calls.c.subject_key.isnot(None),
+        _calls.c.state.in_(MAY_HAVE_RUN) | _calls.c.error_class.in_((FailureKind.INVALID_OUTPUT.value,
+                                                                       FailureKind.BAD_RESPONSE.value)))).all()
+    return {r.subject_key for r in rows}

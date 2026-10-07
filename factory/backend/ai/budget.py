@@ -82,8 +82,12 @@ def read_policy(engine: Engine, time_zone: str) -> PaidAIPolicy:
 
 def set_paid_ai(engine: Engine, *, enabled: bool, daily_cap_micros: int, monthly_cap_micros: int, actor: str,
                 time_zone: str) -> PaidAIPolicy:
-    """Audited command (§123A): switch paid AI and set its caps, in one transaction with the audit row."""
-    audit.check_actor(actor)
+    """Audited command (§123A): switch paid AI and set its caps, in one transaction with the audit row.
+
+    Only a person (UI, CLI, user:<id>) may run it: no scheduler, worker, policy, Learning, Copilot or MCP
+    client ever switches paid AI on or raises a cap (FA-BUDGET, spec §127).
+    """
+    audit.check_person(actor)
     for name, value in (("daily cap", daily_cap_micros), ("monthly cap", monthly_cap_micros)):
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= INT64_MAX:
             raise ValueError(f"{name} must be a whole number of micros >= 0")

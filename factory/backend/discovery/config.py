@@ -82,6 +82,8 @@ class OutlierCfg(Ratio):
 class VelocityCfg(Ratio):
     min_age_hours: float = Field(gt=0)
     min_snapshot_gap_hours: float = Field(gt=0)
+    age_match_factor: float = Field(gt=1, le=4)     # baseline uploads aged age/f .. age*f only
+    min_matched_videos: int = Field(ge=1, le=50)
 
 
 class Band(Strict):

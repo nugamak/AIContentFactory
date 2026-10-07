@@ -105,14 +105,20 @@ def _component(score: Any) -> dict[str, Any]:
             "expires_at": _iso(score.expires_at), "scorer_version": score.scorer_version}
 
 
-def _source(row: Any) -> dict[str, Any]:
-    meta = (row.provider_metadata or {}) if row.metadata_state == "AVAILABLE" else {}
-    evidence = row.rights_evidence or {}
+def _source(row: Any, now: datetime) -> dict[str, Any]:
+    """A Source as the page sees it. Metadata past refresh_due_at is shown as purged even if the purge job has
+    not run yet (factory stopped, kill switch): nothing is displayed beyond its 30 days (spec §29A)."""
+    expired = row.metadata_state == "AVAILABLE" and (row.refresh_due_at is None or row.refresh_due_at <= now)
+    state = "PURGED" if expired else row.metadata_state
+    shown = state == "AVAILABLE"
+    meta = (row.provider_metadata or {}) if shown else {}
+    evidence = (row.rights_evidence or {}) if shown else {}
     return {
         "id": row.id, "provider": row.provider, "external_id": row.external_id, "url": row.canonical_url,
-        "metadata_state": row.metadata_state, "title": row.title, "channel_title": row.channel_title,
-        "channel_id": row.channel_id, "published_at": _iso(row.published_at),
-        "duration_seconds": None if row.duration_us is None else row.duration_us // 1_000_000,
+        "metadata_state": state, "title": row.title if shown else None,
+        "channel_title": row.channel_title if shown else None, "channel_id": row.channel_id if shown else None,
+        "published_at": _iso(row.published_at) if shown else None,
+        "duration_seconds": None if not shown or row.duration_us is None else row.duration_us // 1_000_000,
         "thumbnail_url": meta.get("thumbnail_url"), "live_broadcast_content": meta.get("live_broadcast_content"),
         "first_seen_at": _iso(row.first_seen_at), "fetched_at": _iso(row.fetched_at),
         "refresh_due_at": _iso(row.refresh_due_at),
@@ -151,7 +157,7 @@ def run_results(conn: Connection, account_id: str, run_id: str, cfg: RankingConf
         item = {
             "event": {"status": r.status, "filter_reason": r.filter_reason, "matched_queries": list(r.matched_queries),
                       "first_query_index": r.first_query_index, "page": r.page_index, "position": r.position},
-            "source": _source(sources[r.source_id]),
+            "source": _source(sources[r.source_id], now),
             "metrics": _metrics(snaps.get(r.source_id)),
             "components": [_component(s) for s in sorted(scores.get(r.source_id, []),
                                                          key=lambda s: KINDS.index(s.score_kind))],

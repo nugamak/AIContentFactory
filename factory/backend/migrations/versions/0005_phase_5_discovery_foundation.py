@@ -104,6 +104,7 @@ def upgrade() -> None:
     sa.Column('warnings', sa.JSON(), nullable=False),
     sa.Column('counts', sa.JSON(), nullable=False),
     sa.Column('ranking', sa.JSON(), nullable=True),
+    sa.Column('search_checkpoint', sa.JSON(), nullable=True),
     sa.Column('version', sa.Integer(), nullable=False),
     sa.Column('created_at', factory.backend.database.base.UTCDateTime(), nullable=False),
     sa.Column('started_at', factory.backend.database.base.UTCDateTime(), nullable=True),
@@ -229,6 +230,7 @@ def upgrade() -> None:
         batch_op.add_column(sa.Column('discovery_run_id', sa.String(length=26), nullable=True))
         batch_op.add_column(sa.Column('global_reason', sa.String(length=120), nullable=True))
         batch_op.add_column(sa.Column('request_id', sa.String(length=26), nullable=True))
+        batch_op.add_column(sa.Column('subject_key', sa.String(length=64), nullable=True))
         batch_op.add_column(sa.Column('route_position', sa.Integer(), nullable=True))
         batch_op.add_column(sa.Column('state', sa.String(length=20), nullable=True))
         batch_op.add_column(sa.Column('served_model', sa.String(length=140), nullable=True))
@@ -284,6 +286,7 @@ def downgrade() -> None:
         batch_op.drop_column('served_model')
         batch_op.drop_column('state')
         batch_op.drop_column('route_position')
+        batch_op.drop_column('subject_key')
         batch_op.drop_column('request_id')
         batch_op.drop_column('global_reason')
         batch_op.drop_column('discovery_run_id')

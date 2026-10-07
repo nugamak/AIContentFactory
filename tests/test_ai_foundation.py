@@ -528,3 +528,80 @@ def test_paid_ai_cli_prints_exact_caps_and_uses_beta_caps_on_first_enable(migrat
     out = capsys.readouterr().out
     assert "Paid AI: OFF" in out and "Held today: 0 USD" in out
     assert budget.read_policy(engine, "Asia/Tashkent").enabled is False
+
+
+# -- review regressions -------------------------------------------------------------------------
+
+
+def test_hostile_nested_output_is_rejected_as_invalid_and_the_route_falls_back(migrated, engine, owner):
+    with pytest.raises(ModelOutputError):
+        parse_rank_metadata("[" * 5000 + "]" * 5000, ["c0"])
+    prompt, refs = rank_prompt(migrated)
+    seen = []
+
+    def parse(raw):                                  # any exception from the check rejects the answer
+        seen.append(raw)
+        if len(seen) == 1:
+            raise RecursionError("maximum recursion depth exceeded")
+        return parse_rank_metadata(raw, refs)
+
+    runner, _ = runner_with(engine, migrated, MockAIProvider("mock"), MockAIProvider("mock2"))
+    done = runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner,
+                      route=mock_route(ModelRef("mock", "mock-chat"), ModelRef("mock2", "mock-chat")))
+    first, second = calls(engine)
+    assert (first["state"], first["error_class"]) == ("DEFINITE_FAILURE", "INVALID_OUTPUT")
+    assert first["error_message"] == "output check failed (RecursionError)"
+    assert second["state"] == "SUCCESS" and done.ref.provider_id == "mock2"
+
+
+def test_the_reservation_bounds_tokens_by_utf8_bytes_and_counts_the_schema(paid_routing):
+    entry = paid_routing.entry(ModelRef("paid", "priced"))
+    text = "日本語のタイトル🎮" * 200
+    plain = ChatRequest(messages=(ChatMessage("user", text),), max_output_tokens=0)
+    schema = ChatRequest(messages=(ChatMessage("user", text),), max_output_tokens=0, response_schema={"x": "y" * 500})
+    # 1 USD per million input tokens = 1 micro per token: the estimate is the token bound itself.
+    assert estimate_cost(entry, plain).amount_micros >= len(text.encode("utf-8")) > 2 * len(text)
+    assert estimate_cost(entry, schema).amount_micros > estimate_cost(entry, plain).amount_micros + 500
+
+
+def test_calls_a_stopped_worker_left_behind_are_settled_and_never_resent(engine, owner):
+    from factory.backend.ai.calls import settle_interrupted, subjects_sent
+
+    now = datetime.now(UTC)
+    with write_transaction(engine) as conn:
+        for state, subject in (("RESERVED", "a"), ("SUBMITTING", "b"), ("SUCCESS", "c")):
+            conn.execute(AICall.__table__.insert().values(
+                id=new_ulid(), provider="mock", model="mock-chat", role="BULK_FILTER", owner_scope="DISCOVERY_RUN",
+                discovery_run_id=owner.discovery_run_id, account_id=owner.account_id, route_position=0,
+                state=state, success=state == "SUCCESS", subject_key=subject, estimated_cost_micros=10,
+                estimated_cost_currency="USD", created_at=now))
+        assert settle_interrupted(conn, discovery_run_id=owner.discovery_run_id, now=now) == 2
+        assert subjects_sent(conn, discovery_run_id=owner.discovery_run_id) == {"b", "c"}
+    states = {c["subject_key"]: (c["state"], c["error_class"]) for c in calls(engine)}
+    assert states == {"a": ("DEFINITE_FAILURE", "NOT_SENT"), "b": ("OUTCOME_UNKNOWN", "INTERRUPTED"),
+                      "c": ("SUCCESS", None)}
+    with engine.connect() as conn:                     # the unsent reservation no longer holds budget
+        held = budget.usage(conn, budget.read_policy(engine, "Asia/Tashkent"))["today"]["amount_micros"]
+    assert held == 20
+
+
+def test_only_a_person_switches_paid_ai(engine):
+    for actor in ("scheduler", "learning", "worker:NET0", "policy:x", "copilot:c1", "mcp-client:m1", "seed"):
+        with pytest.raises(ValueError, match="only a person"):
+            budget.set_paid_ai(engine, enabled=True, daily_cap_micros=1, monthly_cap_micros=1, actor=actor,
+                               time_zone="Asia/Tashkent")
+    budget.set_paid_ai(engine, enabled=True, daily_cap_micros=1, monthly_cap_micros=1, actor="user:allayar",
+                       time_zone="Asia/Tashkent")
+    assert budget.read_policy(engine, "Asia/Tashkent").enabled is True
+
+
+def test_cli_route_needs_a_model_or_default_and_amounts_must_be_finite(migrated, monkeypatch, capsys):
+    from factory import cli
+
+    monkeypatch.setattr(cli, "get_settings", lambda: migrated)
+    assert cli.main(["ai", "route", "BULK_FILTER"]) == 2
+    assert cli.main(["ai", "route", "BULK_FILTER", "--provider", "mock"]) == 2
+    assert cli.main(["ai", "route", "BULK_FILTER", "x/y", "--default"]) == 2
+    for bad in ("nan", "inf", "-1", "0.0000001"):
+        with pytest.raises(SystemExit, match="not an amount"):
+            cli.main(["ai", "paid", "on", "--daily-usd", bad])

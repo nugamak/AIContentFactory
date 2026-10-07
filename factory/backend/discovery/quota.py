@@ -9,8 +9,9 @@ transaction that also checks:
 * for search calls, the profile's own daily allocation (per-profile split);
 * whether the provider already answered "quota exceeded" today.
 
-So two runs can never both spend the last call. The ledger is the Factory's
-record; Google's counter stays the authority, which is why a provider's own
+So two runs can never both spend the last call, and a run that was cancelled
+books nothing more (the check reads the run row in the same transaction).
+The ledger is the Factory's record; Google's counter stays the authority, which is why a provider's own
 "quota exceeded" answer stops further requests for that quota day. A request
 that is booked counts even if it fails afterwards (Google charges failed
 requests too); only one that provably never left the machine is NOT_SENT.
@@ -29,12 +30,13 @@ from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import QuotaLedgerEntry
+from factory.backend.database.models import DiscoveryRun, QuotaLedgerEntry
 from factory.backend.discovery.config import YouTubeConfig
 
 PROVIDER = "YOUTUBE"
 SEARCH_BUCKET = "SEARCH"
 _ledger = QuotaLedgerEntry.__table__
+_runs = DiscoveryRun.__table__
 
 
 class QuotaRefused(Exception):
@@ -44,6 +46,10 @@ class QuotaRefused(Exception):
         super().__init__(message)
         self.code = code
         self.bucket = bucket
+
+
+class RunStopped(Exception):
+    """The request was not sent: the run it belongs to is no longer RUNNING (cancelled or closed)."""
 
 
 def quota_day(cfg: YouTubeConfig, now: datetime) -> str:
@@ -87,10 +93,18 @@ def bucket_status(conn: Connection, cfg: YouTubeConfig, now: datetime, *, profil
 
 def search_calls_left(conn: Connection, cfg: YouTubeConfig, now: datetime, profile_id: str,
                       profile_allocation: int) -> tuple[int, str | None]:
-    """How many search calls this profile may still make today, and why not, if none."""
+    """How many search calls this profile may still make today, and why not, if none.
+
+    A run also needs the other buckets (videos.list and the channel reads spend
+    units): when one of them is used up, searching would only burn search calls
+    whose results could never be read, so the answer is 0 as well.
+    """
     day = quota_day(cfg, now)
-    if provider_exhausted(conn, SEARCH_BUCKET, day):
-        return 0, "PROVIDER_QUOTA_EXHAUSTED"
+    for name, bucket in cfg.buckets.items():
+        if provider_exhausted(conn, name, day):
+            return 0, "PROVIDER_QUOTA_EXHAUSTED"
+        if name != SEARCH_BUCKET and used(conn, name, day) >= bucket.factory_allowance_per_day:
+            return 0, "FACTORY_ALLOWANCE_EXHAUSTED"
     factory_left = cfg.buckets[SEARCH_BUCKET].factory_allowance_per_day - used(conn, SEARCH_BUCKET, day)
     profile_left = profile_allocation - used(conn, SEARCH_BUCKET, day, profile_id=profile_id)
     if factory_left <= 0:
@@ -145,6 +159,10 @@ class QuotaGuard:
         day = quota_day(self.cfg, now)
         allowance = self.cfg.buckets[bucket].factory_allowance_per_day
         with write_transaction(self.engine) as conn:
+            if self.run_id is not None:
+                state = conn.execute(select(_runs.c.state).where(_runs.c.id == self.run_id)).scalar()
+                if state != "RUNNING":
+                    raise RunStopped(self.run_id)
             if provider_exhausted(conn, bucket, day):
                 raise QuotaRefused("PROVIDER_QUOTA_EXHAUSTED", bucket,
                                    "YouTube reported the daily quota as used up; requests wait for the next quota day.")

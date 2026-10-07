@@ -310,6 +310,7 @@ class AICall(Base):
     discovery_run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="RESTRICT"))
     global_reason: Mapped[str | None] = mapped_column(String(120))
     request_id: Mapped[str | None] = mapped_column(String(26))               # primary and fallbacks share it
+    subject_key: Mapped[str | None] = mapped_column(String(64))              # what the call judged, within its run
     route_position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     state: Mapped[str] = mapped_column(String(20), nullable=False, default="SUCCESS")
     served_model: Mapped[str | None] = mapped_column(String(140))
@@ -391,6 +392,9 @@ class DiscoveryRun(Base):
     warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     counts: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False, default=dict)
     ranking: Mapped[dict[str, Any] | None] = mapped_column(JSON)            # which scorers ran, AI state
+    # The search step's output (video IDs and positions only) while metadata is fetched, so a retry
+    # never spends search calls twice; cleared when the results are written or the run ends.
+    search_checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

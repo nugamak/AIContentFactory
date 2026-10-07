@@ -1,7 +1,7 @@
 # Discovery ranking (spec §14, §14A; DECISIONS FA-METRICS, FA-YOUTUBE).
 # Four explainable components, no "virality probability". The ordering score
 # below only sorts results; it is never shown as a number (Route A).
-version = "ranking-v1"
+version = "ranking-v2"     # v2: VELOCITY compares like-aged uploads only
 
 [channel_outlier]
 min_baseline_videos = 5     # fewer other uploads seen: not enough evidence
@@ -13,6 +13,10 @@ medium = 1.5
 [velocity]
 min_age_hours = 6           # younger: views per hour is too noisy to mean anything
 min_snapshot_gap_hours = 1  # two observations closer than this are not compared
+age_match_factor = 1.5      # compare only with uploads of a similar age (age / 1.5 .. age x 1.5):
+                            # views per hour since upload falls as a video ages, so older uploads
+                            # would make every new video look fast
+min_matched_videos = 3      # fewer similar-age uploads: not enough evidence
 high = 3.0                  # compared with the channel's median views per hour
 medium = 1.5
 

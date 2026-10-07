@@ -72,7 +72,7 @@ def _load(raw: str | dict[str, Any]) -> dict[str, Any]:
         text = text[4:] if text.lower().startswith("json") else text
     try:
         data = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:      # RecursionError: hostile nesting depth
         raise ModelOutputError("model output is not valid JSON") from exc
     if not isinstance(data, dict):
         raise ModelOutputError("model output must be a JSON object")

@@ -335,6 +335,9 @@ def cmd_ai_route(args: argparse.Namespace) -> int:
     from factory.backend.ai.roles import RoutingError, set_role_model
     from factory.backend.database.base import make_engine
 
+    if args.default == (args.model is not None) or (args.default and args.provider):
+        print("Give a model (optionally with --provider), or --default alone.")
+        return 2
     settings = get_settings()
     engine = make_engine(settings.db_url)
     try:
@@ -355,6 +358,8 @@ def _usd_micros(value: str) -> int:
 
     try:
         amount = Decimal(value) * 1_000_000
+        if not amount.is_finite():
+            raise InvalidOperation
     except InvalidOperation:
         raise SystemExit(f"not an amount in USD: {value!r}") from None
     if amount < 0 or amount != amount.to_integral_value():
