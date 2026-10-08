@@ -1229,12 +1229,13 @@ data provenance
 Which of these may be shown for YouTube data, and how,
 follows the approved YouTube policy route (§29A).
 
-Phase 5 (Route A): the Results view shows each component
+Phase 5 (as built): the Results view shows each component
 as its level (HIGH / MEDIUM / LOW) or status with its
 reasons (Factory codes; NICHE_RELEVANCE adds up to 3
 short AI notes, shown as plain text), never the multiple,
 the views per hour or the ordering value
-(discovery/views.py).
+(discovery/views.py). Whether showing levels fits Route A
+is open for the user: see the known gap in §29A.
 
 
 # =====================================================================
@@ -1413,9 +1414,13 @@ discovery_profiles, discovery_runs and sources carry
 version; a profile edit with a stale version is refused
 (VERSION_CONFLICT). Events, snapshots and scores are
 written once and never updated. A run keeps a search
-checkpoint (video IDs and positions only, no metadata)
-from its last search call until its results are written,
-so a retried attempt never searches again. Known gap:
+checkpoint (video IDs, positions and page tokens only, no
+metadata), saved after every search call until its results
+are written, so a retried attempt continues after the last
+saved call: at most the one call that was out when the
+worker stopped is sent again. A run whose results are
+written (counts set, even for zero hits) never searches
+again. Known gap:
 quota_ledger rows are settled once in place (RESERVED ->
 outcome) without a version column. A one-time search (§17)
 does not start a DiscoveryRun in Phase 5.
@@ -1774,11 +1779,14 @@ queries, page, position); rights status; a test-fixture
 badge on fixture runs. Component values and inputs never
 reach the API; the weighted ordering value only sorts the
 list (configs/discovery_ranking.toml, ranking-v2).
-Known gap: the Results view also shows each component's
-level (HIGH, MEDIUM, LOW, not enough data or not
-computed) and its reasons, including up to three short AI
-notes for NICHE_RELEVANCE (DECISIONS P5-RANK), so derived
-scores do more than order the results.
+Known gap (open for the user): the Results view also
+shows each component's level (HIGH, MEDIUM, LOW, not
+enough data or not computed) and its reasons, including up
+to three short AI notes for NICHE_RELEVANCE (DECISIONS
+P5-RANK), so derived scores do more than order the
+results. Whether a level counts as "shown as a value"
+under FA-YOUTUBE is the user's call; the answer becomes a
+DECISIONS row and the UI follows it.
 
 
 Changing the route (Route B: apply to Google for a quota
@@ -2355,8 +2363,9 @@ capabilities, structured_output, context_tokens,
 max_output_tokens, status (active | deprecated), options
 and an optional price (integer micros per million input /
 output tokens, ISO 4217 currency, source); other keys are
-rejected. status and the token limits are shown, not
-enforced. A model that is not in the catalog can still be
+rejected. status and the token limits are stored but not
+enforced; the API carries status only and neither the UI
+nor the CLI shows status or the token limits. A model that is not in the catalog can still be
 routed, without a capability check; on a paid provider it
 cannot be called, since no budget can be reserved without
 a price (PRICE_UNKNOWN). The committed file prices only the
@@ -3484,7 +3493,11 @@ whose job ended settles them (settle_interrupted): RESERVED was never sent and i
 released (DEFINITE_FAILURE, NOT_SENT); SUBMITTING may have
 run and billed, so it becomes OUTCOME_UNKNOWN (INTERRUPTED)
 and keeps holding its estimate. A row settled meanwhile is
-never submitted by its old worker (CallSuperseded). Each
+never submitted by its old worker (CallSuperseded). A run
+that is no longer RUNNING (cancelled, failed, finished)
+gets no new reservation and no submission: both
+transactions check the run's state, so a cancel also
+stops a fallback (OwnerStopped). Each
 row carries the subject_key of the batch it judged; a run
 never sends again a batch whose call may have run
 (SUBMITTING, SUCCESS, OUTCOME_UNKNOWN, or an answer that
@@ -3829,9 +3842,9 @@ time zone. A provider quota-exceeded answer blocks that
 bucket until the quota day ends. Fixture runs (DECISIONS
 P5-FIXTURE) are booked too, as credential FIXTURE, and
 count against the same allowance and allocations.
-A retried run resumes from its search checkpoint (§18A),
-so a temporary failure after the searches never spends
-search calls twice.
+A retried run resumes from its search checkpoint (§18A):
+a search call that finished is never spent twice; only
+the one call that was out when a worker stopped may be.
 Known gap: only YouTube has a ledger, and rate limits,
 temporary failures and retry timing are not tracked per
 provider: a 429 or 5xx answer either retries the run
@@ -4766,7 +4779,8 @@ daily / monthly limits: one factory-wide pair of USD caps
 per-Content-Account, per-provider or per-experiment cap is
 enforced. The [budgets] fields in configs/global.toml
 (float USD, all 0) and their account overrides are not
-read by any code (§125A).
+enforced by any code; the Costs and account pages only
+display them, marked as not enforced (§125A).
 
 PAID AI POLICY (DECISIONS FA-BUDGET, 2026-10-02)
 
@@ -6272,9 +6286,10 @@ P5-*):
   fixture (FACTORY_YOUTUBE_FIXTURE_FILE, P5-FIXTURE).
   Metadata reads are videos.list, channels.list and
   playlistItems.list (channel baseline).
-- Step 4: a run keeps a search checkpoint, so a retry never
-  searches again, and it never resends an AI batch that
-  may have been billed (P5-RUNFAIL).
+- Step 4: a run checkpoints after every search call, so a
+  retry repeats at most the one call that was out, and it
+  never resends an AI batch that may have been billed
+  (P5-RUNFAIL).
 - Step 5: delete, never a quota-spending refresh; a later
   run that finds the video again refreshes it. The hourly
   purge runs from the supervisor, or by hand with factory

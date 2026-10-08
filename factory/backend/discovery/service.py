@@ -94,6 +94,8 @@ def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
     except (RoutingError, ValueError) as exc:
         log.warning("discovery.ai_status.config_error", error=type(exc).__name__)
         return {**out, "state": "CONFIG_ERROR"}
+    # The same walk as ChatRunner.run: a ModelRef without a provider or a credential is skipped, but a paid
+    # one that cannot reserve a budget stops the whole route there (no fallback after a budget refusal).
     state = "NO_PROVIDER"
     for ref in route.refs():
         try:
@@ -104,14 +106,14 @@ def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
         if not provider.credential_ready():
             state = "NO_CREDENTIAL"
             continue
+        entry = routing.entry(ref)
         if provider.paid and not policy.enabled:
             state = "PAID_AI_DISABLED"
-            continue
-        entry = routing.entry(ref)
-        if provider.paid and (entry is None or entry.price is None):
+        elif provider.paid and (entry is None or entry.price is None
+                                or entry.price.currency != budget.BUDGET_CURRENCY):
             state = "NO_PRICE"                     # no budget can be reserved for it (spec §126)
-            continue
-        state = "READY"
+        else:
+            state = "READY"
         break
     return {**out, "state": state}
 

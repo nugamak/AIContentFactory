@@ -10,6 +10,9 @@ Rules enforced here:
 * A paid call needs paid AI switched on and a successful budget reservation;
   the reservation is the ai_calls row, written before anything is sent.
 * One submission per row. No transaction is open while the provider works.
+* Nothing is reserved or sent for a run that is no longer RUNNING (cancelled,
+  failed or finished): both the reservation and the claim before sending
+  check the owning run's state in the same transaction (OwnerStopped).
 * A row that a stopped worker left behind is settled by ``settle_interrupted``:
   RESERVED was provably never sent (released), SUBMITTING becomes
   OUTCOME_UNKNOWN. Callers use ``subject_key`` to see that something was
@@ -31,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy import Connection, Engine, insert, select, update
+from sqlalchemy import Connection, Engine, exists, insert, select, update
 
 from factory.backend.ai import budget
 from factory.backend.ai.contract import (
@@ -51,12 +54,13 @@ from factory.backend.core.ids import canonical_json, new_ulid, sha256_hex, utcno
 from factory.backend.core.logging import get_logger
 from factory.backend.core.money import Money
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import AICall
+from factory.backend.database.models import AICall, DiscoveryRun
 from factory.backend.settings import Settings
 
 log = get_logger(__name__)
 T = TypeVar("T")
 _calls = AICall.__table__
+_runs = DiscoveryRun.__table__
 
 # States of a call that may still be in flight or may have run.
 OPEN_STATES = ("RESERVED", "SUBMITTING")
@@ -111,6 +115,10 @@ class AIUnavailable(Exception):
 
 class CallSuperseded(Exception):
     """This worker's reservation was settled by a newer attempt of the same run: stop, send nothing."""
+
+
+class OwnerStopped(CallSuperseded):
+    """The owning run is no longer RUNNING (cancelled, failed or finished): nothing more is sent for it."""
 
 
 class AIOutcomeUnknown(Exception):
@@ -225,6 +233,10 @@ class ChatRunner:
         now = self.clock()
         call_id = new_ulid()
         with write_transaction(self.engine) as conn:
+            if owner.discovery_run_id is not None:
+                state = conn.execute(select(_runs.c.state).where(_runs.c.id == owner.discovery_run_id)).scalar()
+                if state != "RUNNING":
+                    raise OwnerStopped(owner.discovery_run_id)
             if provider.paid:
                 policy = budget.get_policy(conn, self.time_zone)
                 if not policy.enabled:
@@ -247,14 +259,18 @@ class ChatRunner:
 
     def _submit(self, call_id: str, provider: ChatModelProvider, ref: ModelRef, entry: CatalogEntry | None,
                 request: ChatRequest) -> ChatResult:
+        owner_running = _calls.c.discovery_run_id.is_(None) | exists().where(
+            _runs.c.id == _calls.c.discovery_run_id, _runs.c.state == "RUNNING")
         try:
             with write_transaction(self.engine) as conn:
-                claimed = conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED")
+                claimed = conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED",
+                                                            owner_running)
                                        .values(state="SUBMITTING", submitted_at=self.clock())).rowcount
         except Exception:
             self._release_unsent(call_id)          # nothing was sent: give the reservation back
             raise
-        if not claimed:                            # settled meanwhile (this worker lost its run): never send
+        if not claimed:                            # settled meanwhile, or the run stopped: never send
+            self._release_unsent(call_id)
             raise CallSuperseded(call_id)
         started = time.monotonic()
         try:

@@ -15,7 +15,15 @@ import pytest
 from sqlalchemy import select
 
 from factory.backend.ai import budget
-from factory.backend.ai.calls import AIOutcomeUnknown, AIUnavailable, CallOwner, ChatRunner, estimate_cost
+from factory.backend.ai.calls import (
+    AIOutcomeUnknown,
+    AIUnavailable,
+    CallOwner,
+    CallSuperseded,
+    ChatRunner,
+    OwnerStopped,
+    estimate_cost,
+)
 from factory.backend.ai.contract import (
     CallOutcome,
     ChatMessage,
@@ -245,6 +253,59 @@ def test_definite_failure_falls_back_and_unknown_outcome_never_does(migrated, en
         runner.run(AIRole.BULK_FILTER, prompt, lambda raw: parse_rank_metadata(raw, refs), owner=owner, route=route)
     assert second.calls == []                                   # no fallback after an ambiguous request
     assert calls(engine)[-1]["state"] == "OUTCOME_UNKNOWN"
+
+
+def set_run_state(engine, run_id: str, state: str) -> None:
+    with write_transaction(engine) as conn:
+        conn.execute(DiscoveryRun.__table__.update().where(DiscoveryRun.__table__.c.id == run_id).values(state=state))
+
+
+def test_nothing_is_reserved_or_sent_for_a_run_that_stopped(migrated, engine, owner):
+    prompt, refs = rank_prompt(migrated)
+    route = mock_route(ModelRef("mock", "mock-chat"), ModelRef("backup", "mock-chat"))
+    set_run_state(engine, owner.discovery_run_id, "CANCELLED")
+    first, second = MockAIProvider("mock"), MockAIProvider("backup")
+    runner, _ = runner_with(engine, migrated, first, second)
+    with pytest.raises(OwnerStopped):
+        runner.run(AIRole.BULK_FILTER, prompt, lambda raw: parse_rank_metadata(raw, refs), owner=owner, route=route)
+    assert first.calls == [] and second.calls == [] and calls(engine) == []
+
+
+def test_a_run_cancelled_during_a_failed_call_never_falls_back(migrated, engine, owner):
+    prompt, refs = rank_prompt(migrated)
+
+    class CancelledWhileOut(MockAIProvider):
+        def complete(self, model_id, request, *, structured_output=False):
+            set_run_state(engine, owner.discovery_run_id, "CANCELLED")      # a person cancels meanwhile
+            return super().complete(model_id, request, structured_output=structured_output)
+
+    first, second = CancelledWhileOut("mock", script=["definite"]), MockAIProvider("backup")
+    runner, _ = runner_with(engine, migrated, first, second)
+    route = mock_route(ModelRef("mock", "mock-chat"), ModelRef("backup", "mock-chat"))
+    with pytest.raises(OwnerStopped):
+        runner.run(AIRole.BULK_FILTER, prompt, lambda raw: parse_rank_metadata(raw, refs), owner=owner, route=route)
+    assert len(first.calls) == 1 and second.calls == []
+    assert [(r["state"], r["error_class"]) for r in calls(engine)] == [("DEFINITE_FAILURE", "UNAVAILABLE")]
+
+
+def test_a_reservation_whose_run_stopped_before_the_claim_is_released_unsent(migrated, engine, owner, monkeypatch):
+    prompt, refs = rank_prompt(migrated)
+    provider = MockAIProvider("mock")
+    runner, _ = runner_with(engine, migrated, provider)
+    reserve = runner._reserve
+
+    def reserve_then_cancel(*args, **kwargs):
+        call_id = reserve(*args, **kwargs)
+        set_run_state(engine, owner.discovery_run_id, "CANCELLED")          # between reservation and claim
+        return call_id
+
+    monkeypatch.setattr(runner, "_reserve", reserve_then_cancel)
+    with pytest.raises(CallSuperseded):
+        runner.run(AIRole.BULK_FILTER, prompt, lambda raw: parse_rank_metadata(raw, refs), owner=owner,
+                   route=mock_route(ModelRef("mock", "mock-chat")))
+    assert provider.calls == []
+    [row] = calls(engine)
+    assert (row["state"], row["error_class"], row["submitted_at"]) == ("DEFINITE_FAILURE", "NOT_SENT", None)
 
 
 def test_invalid_output_is_a_definite_failure_that_may_fall_back(migrated, engine, owner):

@@ -7,6 +7,7 @@ in-memory httpx transport: no YouTube quota and no money is ever spent.
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,6 +16,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from factory.backend.ai import budget
 from factory.backend.ai.mock import MockAIProvider
@@ -603,6 +605,80 @@ def test_a_retry_after_a_metadata_error_does_not_search_again(disc, monkeypatch)
     assert "RETRYING" in [w["code"] for w in done["warnings"]]
 
 
+def test_a_retry_after_an_interrupted_search_continues_where_it_stopped(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    real, searched = runs.build_provider, []
+
+    def busy_on_the_second_search(c, fixture):
+        provider = real(c, fixture)
+        search = provider.search
+
+        def interrupted(query, token, guard):
+            searched.append(query.text)
+            if len(searched) == 2:
+                raise OperationalError("BEGIN IMMEDIATE", {}, Exception("database is locked"))
+            return search(query, token, guard)
+
+        provider.search = interrupted
+        return provider
+
+    monkeypatch.setattr(runs, "build_provider", busy_on_the_second_search)
+    with pytest.raises(OperationalError):
+        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
+    [waiting] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    checkpoint = waiting["search_checkpoint"]
+    assert (checkpoint["complete"], checkpoint["search_calls"], checkpoint["pages_done"]) == (False, 1, [[0, 0]])
+    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+    assert searched == ["gaming", "speedrun", "speedrun"]                 # "gaming" is not searched again
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 2
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (done["state"], done["counts"]["search_calls"]) == ("COMPLETED", 2)
+
+
+def test_a_run_without_hits_is_not_searched_again_on_retry(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["nothing here"])
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    original, failures = runs.Executor._finish, {"left": 1}
+
+    def busy_once(self, run_id, outcome):
+        if failures["left"]:
+            failures["left"] -= 1
+            raise OperationalError("BEGIN IMMEDIATE", {}, Exception("database is locked"))
+        return original(self, run_id, outcome)
+
+    monkeypatch.setattr(runs.Executor, "_finish", busy_once)
+    with pytest.raises(OperationalError):
+        runs.Executor(engine, settings).execute(run["id"])
+    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 1
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (done["state"], done["counts"]["search_calls"], done["counts"]["candidates"]) == ("COMPLETED", 1, 0)
+
+
+def test_a_run_cancelled_after_its_results_sends_no_ai_call(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    from factory.backend.jobs.queue import JobQueue
+
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    profile = make_profile(settings, engine, gaming)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    original = runs.Executor._write_results
+
+    def write_then_cancel(self, row, fetched):
+        original(self, row, fetched)
+        runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=row.id, actor="ui")
+
+    monkeypatch.setattr(runs.Executor, "_write_results", write_then_cancel)
+    sent = []
+    monkeypatch.setattr(MockAIProvider, "complete", lambda self, *a, **k: sent.append(a) or pytest.fail("sent"))
+    assert runs.Executor(engine, settings).execute(run["id"])["skipped"] is True
+    assert sent == [] and count(engine, AICall) == 0
+    assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "CANCELLED"
+
+
 def test_an_ai_batch_that_may_have_run_is_never_sent_again(disc, monkeypatch):
     settings, engine, gaming, _ = disc
     set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
@@ -964,6 +1040,27 @@ def test_a_paid_model_without_a_price_is_reported_as_no_price(disc, monkeypatch)
                        actor="cli", time_zone="Asia/Tashkent")
     status = svc.ai_ranking_status(engine, settings)
     assert (status["state"], status["provider"], status["paid"]) == ("NO_PRICE", "anymodel", True)
+
+
+def test_ai_status_stops_where_the_runner_stops_and_never_reports_a_fallback_it_cannot_reach(disc, monkeypatch,
+                                                                                               tmp_path):
+    settings, engine, *_ = disc
+    configs = tmp_path / "configs"
+    shutil.copytree(settings.configs_dir, configs)
+    routing = configs / "ai_routing.toml"
+    routing.write_text(routing.read_text(encoding="utf-8").replace(
+        "[fallbacks]\n", '[fallbacks]\nBULK_FILTER = [{ provider = "mock", model = "mock-chat" }]\n'),
+        encoding="utf-8")
+    settings = settings.model_copy(update={"configs_dir": configs})
+    monkeypatch.setenv("ANYMODEL_API_KEY", "sk-test-not-real")
+    # The paid primary is refused by the budget, and ChatRunner does not fall back after a budget refusal.
+    assert svc.ai_ranking_status(engine, settings)["state"] == "PAID_AI_DISABLED"
+    budget.set_paid_ai(engine, enabled=True, daily_cap_micros=2_000_000, monthly_cap_micros=20_000_000,
+                       actor="cli", time_zone="Asia/Tashkent")
+    assert svc.ai_ranking_status(engine, settings)["state"] == "NO_PRICE"
+    monkeypatch.delenv("ANYMODEL_API_KEY")
+    status = svc.ai_ranking_status(engine, settings)             # no key: skipped, so the mock fallback runs
+    assert (status["state"], status["provider"]) == ("READY", "mock")
 
 
 def test_the_discovery_worker_runs_a_job_end_to_end(disc):

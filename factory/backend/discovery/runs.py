@@ -8,8 +8,10 @@ start_run
 execute (the ``discovery.run`` job, NET worker)
     1. search the profile's queries, page by page, breadth first, inside
        the profile's remaining search calls (precheck, then trimmed plan);
-       the video IDs found are checkpointed on the run row, so a retry
-       never searches (and spends search calls) again;
+       the video IDs found so far are checkpointed on the run row after
+       every search call, so a retry continues where the last attempt
+       stopped: at most the one call that was out when it stopped is
+       sent (and booked) again;
     2. videos.list for every candidate, filters, channels.list, the
        channel baselines (bounded by configs/youtube.toml [limits]);
     3. ONE write transaction: Sources (dedup), DiscoveryEvents, metric
@@ -19,9 +21,10 @@ execute (the ``discovery.run`` job, NET worker)
        each batch's scores are stored as soon as they are known; then
        COMPLETED.
     No transaction is ever open during a network or AI call. If the
-    worker stops, the next attempt resumes: after step 1 from the
-    checkpoint, after step 3 at step 4, after a stored batch at the next
-    one. A batch whose call an earlier attempt already submitted is never
+    worker stops, the next attempt resumes: in step 1 after the last
+    checkpointed search call, after step 1 from the checkpoint, after
+    step 3 (results written, even zero) at step 4, after a stored batch
+    at the next one. A batch whose call an earlier attempt already submitted is never
     sent again (it may have run and billed, spec §91A).
 
 Failures
@@ -41,9 +44,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Connection, Engine, exists, func, insert, select, update
+from sqlalchemy import Connection, Engine, func, insert, select, update
 
-from factory.backend.ai.calls import CallOwner, ChatRunner, settle_interrupted, subjects_sent
+from factory.backend.ai.calls import CallOwner, CallSuperseded, ChatRunner, settle_interrupted, subjects_sent
 from factory.backend.core.ids import canonical_json, new_ulid, sha256_hex, utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
@@ -236,6 +239,18 @@ class Fetched:
     warnings: list[dict[str, Any]]
 
 
+@dataclass
+class SearchProgress:
+    """Step 1 so far: what the run's search calls found. Checkpointed after every call."""
+
+    found: dict[str, Candidate] = field(default_factory=dict)
+    tokens: dict[int, str | None] = field(default_factory=dict)
+    pages_done: set[tuple[int, int]] = field(default_factory=set)      # (page, query index)
+    search_calls: int = 0
+    warnings: list[dict[str, Any]] = field(default_factory=list)
+    complete: bool = False
+
+
 def _warning(code: str, **params: Any) -> dict[str, Any]:
     return {"code": code, "params": params}
 
@@ -261,13 +276,13 @@ class Executor:
         if run is None:
             return {"run_id": run_id, "skipped": True}
         try:
-            if not self._has_results(run_id):
+            if not run.counts:                   # step 3 not done yet (it writes counts, even for zero hits)
                 fetched = self._fetch(run)
                 self._write_results(run, fetched)
             outcome = self._rank(run)
             self._finish(run_id, outcome)
             return {"run_id": run_id, "state": "COMPLETED"}
-        except (RunGone, RunStopped):
+        except (RunGone, RunStopped, CallSuperseded):   # the run stopped or a newer attempt owns it
             return {"run_id": run_id, "skipped": True}
         except RunRetry as exc:
             if self.attempt < self.max_attempts:
@@ -310,10 +325,6 @@ class Executor:
             settle_interrupted(conn, discovery_run_id=run_id, now=self.clock())
         log.info("discovery.run.failed", run=run_id, code=code)
 
-    def _has_results(self, run_id: str) -> bool:
-        with self.engine.connect() as conn:
-            return bool(conn.execute(select(exists().where(_events.c.run_id == run_id))).scalar())
-
     # -- step 1-2: provider work, no transaction open -----------------------------------------
 
     def _guard(self, run: Any, params: profile_svc.ProfileParams) -> QuotaGuard:
@@ -328,13 +339,10 @@ class Executor:
             raise RunFailed("NO_CREDENTIAL", "No YouTube API key is set. Add one with `factory youtube set-key`.")
         provider = build_provider(self.cfg, self.settings.youtube_fixture_file)
         guard = self._guard(run, params)
-        if run.search_checkpoint:
-            fetched = _from_checkpoint(run.search_checkpoint)
-        else:
-            warnings: list[dict[str, Any]] = []
-            candidates = self._search(provider, guard, run, params, warnings)
-            fetched = Fetched(candidates[0], {}, {}, candidates[1], warnings)
-            self._save_checkpoint(run.id, fetched)
+        progress = _from_checkpoint(run.search_checkpoint) if run.search_checkpoint else SearchProgress()
+        if not progress.complete:
+            self._search(provider, guard, run, params, progress)
+        fetched = Fetched(list(progress.found.values()), {}, {}, progress.search_calls, progress.warnings)
         if not fetched.candidates:
             return fetched
         warnings = fetched.warnings
@@ -372,35 +380,38 @@ class Executor:
                                      limit=self.cfg.limits.max_baseline_channels))
         return fetched
 
-    def _save_checkpoint(self, run_id: str, fetched: Fetched) -> None:
-        """Video IDs and positions only (no provider metadata), fenced on the run still RUNNING."""
+    def _save_checkpoint(self, run_id: str, progress: SearchProgress) -> None:
+        """Video IDs, positions and page tokens only (no provider metadata), fenced on the run still RUNNING."""
         with write_transaction(self.engine) as conn:
             done = conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state == "RUNNING").values(
-                search_checkpoint=_to_checkpoint(fetched), version=_runs.c.version + 1)).rowcount
+                search_checkpoint=_to_checkpoint(progress), version=_runs.c.version + 1)).rowcount
         if not done:
             raise RunGone()
 
     def _search(self, provider: Any, guard: QuotaGuard, run: Any, params: profile_svc.ProfileParams,
-                warnings: list[dict[str, Any]]) -> tuple[list[Candidate], int]:
+                progress: SearchProgress) -> None:
+        """Search calls the earlier attempts did not finish, checkpointing after each one, then mark step 1 done."""
+        warnings = progress.warnings
         with self.engine.connect() as conn:
             left, reason = search_calls_left(conn, self.cfg, self.clock(), run.profile_id,
                                              params.daily_search_allocation)
-        if left <= 0:
+        if left <= 0 and progress.search_calls == 0:
             raise RunFailed(reason or "QUOTA", _quota_message(reason))
-        planned = params.search_calls_per_run()
-        if left < planned:
+        planned = params.search_calls_per_run() - progress.search_calls
+        if left < planned and progress.search_calls == 0:
             warnings.append(_warning("SEARCH_PLAN_TRIMMED", planned=planned, allowed=left, reason=reason))
+        elif left < planned and not any(w["code"] == "SEARCH_PLAN_TRIMMED" for w in warnings):
+            warnings.append(_warning("QUOTA_STOPPED_EARLY", code=reason or "QUOTA", search_calls=progress.search_calls))
         published_after = self.clock() - timedelta(days=params.freshness_days)
-        found: dict[str, Candidate] = {}
-        tokens: dict[int, str | None] = {}
-        done = 0
+        found, tokens = progress.found, progress.tokens
+        sent = 0                                              # this attempt's calls, against what is left today
         limit = self.cfg.limits.max_candidates_per_run
-        stop = False
+        stop = len(found) >= limit
         for page in range(params.pages_per_query):           # breadth first: page 1 of every query first
             for qi, text in enumerate(params.queries):
-                if stop or done >= left:
+                if stop or sent >= left:
                     break
-                if page > 0 and not tokens.get(qi):
+                if (page, qi) in progress.pages_done or (page > 0 and not tokens.get(qi)):
                     continue
                 self.check_cancelled()
                 query = SearchQuery(text, params.results_per_query, params.order, params.language, params.region,
@@ -408,18 +419,23 @@ class Executor:
                 try:
                     result = provider.search(query, tokens.get(qi) if page else None, guard)
                 except QuotaRefused as exc:
-                    if done == 0:
+                    if progress.search_calls == 0:
                         raise RunFailed(exc.code, str(exc)) from None
-                    warnings.append(_warning("QUOTA_STOPPED_EARLY", code=exc.code, search_calls=done))
+                    warnings.append(_warning("QUOTA_STOPPED_EARLY", code=exc.code,
+                                             search_calls=progress.search_calls))
                     stop = True
                     break
                 except ProviderError as exc:
-                    if done == 0 or exc.code in PERMANENT_CODES - {"PROVIDER_QUOTA_EXHAUSTED"}:
-                        raise self._provider_failure(exc, searched=done > 0) from None
-                    warnings.append(_warning("SEARCH_STOPPED_EARLY", code=exc.code, search_calls=done))
+                    searched = progress.search_calls > 0
+                    if not searched or exc.code in PERMANENT_CODES - {"PROVIDER_QUOTA_EXHAUSTED"}:
+                        raise self._provider_failure(exc, searched=searched) from None
+                    warnings.append(_warning("SEARCH_STOPPED_EARLY", code=exc.code,
+                                             search_calls=progress.search_calls))
                     stop = True
                     break
-                done += 1
+                sent += 1
+                progress.search_calls += 1
+                progress.pages_done.add((page, qi))
                 tokens[qi] = result.next_page_token
                 for hit in result.hits:
                     c = found.get(hit.external_id)
@@ -433,7 +449,9 @@ class Executor:
                         c.matched_queries.append(text)
                 if len(found) >= limit:
                     stop = True                      # more search calls could not add a candidate
-        return list(found.values()), done
+                self._save_checkpoint(run.id, progress)
+        progress.complete = True
+        self._save_checkpoint(run.id, progress)
 
     def _provider_failure(self, exc: ProviderError, *, searched: bool) -> Exception:
         if exc.transient and not searched:
@@ -582,16 +600,24 @@ def _available(row: Any, now: datetime) -> bool:
     return row.metadata_state == "AVAILABLE" and row.refresh_due_at is not None and row.refresh_due_at > now
 
 
-def _to_checkpoint(fetched: Fetched) -> dict[str, Any]:
-    return {"search_calls": fetched.search_calls, "warnings": fetched.warnings,
+def _to_checkpoint(progress: SearchProgress) -> dict[str, Any]:
+    return {"search_calls": progress.search_calls, "warnings": progress.warnings, "complete": progress.complete,
+            "tokens": {str(qi): token for qi, token in progress.tokens.items()},
+            "pages_done": sorted([page, qi] for page, qi in progress.pages_done),
             "candidates": [{"id": c.external_id, "q": c.first_query_index, "page": c.page_index, "pos": c.position,
-                            "matched": c.matched_queries} for c in fetched.candidates]}
+                            "matched": c.matched_queries} for c in progress.found.values()]}
 
 
-def _from_checkpoint(data: dict[str, Any]) -> Fetched:
+def _from_checkpoint(data: dict[str, Any]) -> SearchProgress:
+    """A checkpoint written before per-call checkpoints had no ``complete`` flag: it was always complete."""
     candidates = [Candidate(str(c["id"]), int(c["q"]), int(c["page"]), int(c["pos"]), list(c.get("matched") or []))
                   for c in data.get("candidates", [])]
-    return Fetched(candidates, {}, {}, int(data.get("search_calls", 0)), list(data.get("warnings") or []))
+    return SearchProgress(
+        found={c.external_id: c for c in candidates},
+        tokens={int(qi): token for qi, token in (data.get("tokens") or {}).items()},
+        pages_done={(int(page), int(qi)) for page, qi in data.get("pages_done") or []},
+        search_calls=int(data.get("search_calls", 0)), warnings=list(data.get("warnings") or []),
+        complete=bool(data.get("complete", True)))
 
 
 def _insert_score(conn: Connection, comp: Component, *, source_id: str, account_id: str | None, run_id: str,

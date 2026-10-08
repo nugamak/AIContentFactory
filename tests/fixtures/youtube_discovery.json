@@ -134,8 +134,7 @@
   "UUfixtureChannel00000003": [
    "fxVideo0005",
    "fxVideo0300",
-   "fxVideo0301",
-   "fxVideo0302"
+   "fxVideo0301"
   ]
  },
  "videos": {
@@ -1021,44 +1020,6 @@
     "commentCount": "100",
     "likeCount": "1000",
     "viewCount": "2100"
-   },
-   "status": {
-    "embeddable": true,
-    "license": "youtube",
-    "madeForKids": false,
-    "privacyStatus": "public"
-   }
-  },
-  "fxVideo0302": {
-   "contentDetails": {
-    "caption": "false",
-    "definition": "hd",
-    "duration": "PT25M10S"
-   },
-   "id": "fxVideo0302",
-   "kind": "youtube#video",
-   "snippet": {
-    "categoryId": "20",
-    "channelId": "UCfixtureChannel00000003",
-    "channelTitle": "Retro Corner",
-    "defaultAudioLanguage": "en",
-    "description": "",
-    "liveBroadcastContent": "none",
-    "publishedAt": "2026-08-16T12:00:00Z",
-    "tags": [],
-    "thumbnails": {
-     "medium": {
-      "height": 180,
-      "url": "https://i.ytimg.com/vi/fxVideo0302/mqdefault.jpg",
-      "width": 320
-     }
-    },
-    "title": "Retro unboxing 3"
-   },
-   "statistics": {
-    "commentCount": "100",
-    "likeCount": "1000",
-    "viewCount": "2200"
    },
    "status": {
     "embeddable": true,

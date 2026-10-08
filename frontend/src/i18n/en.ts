@@ -304,7 +304,6 @@ export const en = {
     connections: "Platform connections",
     costsToday: "Costs today",
     noPaidCalls: "No paid calls",
-    costsNote: "No AI call has been made. Budgets are $0, so nothing can be spent until you set limits.",
     performance: "Content performance",
     performanceTitle: "Views, retention and revenue per clip",
     performanceText: "Analytics are collected from the platforms after publishing starts. Nothing is estimated here.",

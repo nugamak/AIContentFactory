@@ -330,7 +330,7 @@ function CostsSummary() {
               {c.today.calls === 0 && <Badge tone="neutral">{t.dashboard.noPaidCalls}</Badge>}
             </div>
             <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>
-              {t.dashboard.costsNote}
+              {c.paid_calls_enabled ? t.costs.paidOn : t.costs.paidOff}
             </p>
           </div>
         )}
