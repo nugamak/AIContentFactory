@@ -637,6 +637,75 @@ def test_a_retry_after_an_interrupted_search_continues_where_it_stopped(disc, mo
     assert (done["state"], done["counts"]["search_calls"]) == ("COMPLETED", 2)
 
 
+@pytest.mark.parametrize("failing, code, warning", [
+    ("broken test", "UNAVAILABLE", "SEARCH_STOPPED_EARLY"),
+    ("quota test", "PROVIDER_QUOTA_EXHAUSTED", "QUOTA_STOPPED_EARLY"),
+])
+def test_a_search_that_fails_after_others_keeps_what_was_found(disc, failing, code, warning):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", failing])
+    run_id, result = run_now(settings, engine, gaming, profile["id"])
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert (result["state"], done["state"]) == ("COMPLETED", "COMPLETED")
+    [w] = [w for w in done["warnings"] if w["code"] == warning]
+    assert w["params"] == {"code": code, "search_calls": 1}
+    assert done["counts"]["search_calls"] == 1 and done["counts"]["kept"] > 0
+    assert count(engine, DiscoveryEvent, DiscoveryEvent.run_id == run_id) == done["counts"]["candidates"]
+
+
+def test_channel_details_that_fail_leave_a_warning_not_a_failed_run(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming)
+    real = runs.build_provider
+
+    def no_channels(c, fixture):
+        provider = real(c, fixture)
+
+        def refuse(ids, guard):
+            raise ProviderError("UNAVAILABLE", "backend error", transient=True)
+
+        provider.channels = refuse
+        return provider
+
+    monkeypatch.setattr(runs, "build_provider", no_channels)
+    run_id, _ = run_now(settings, engine, gaming, profile["id"])
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
+    assert done["state"] == "COMPLETED" and done["counts"]["kept"] > 0
+    assert {"code": "CHANNELS_UNAVAILABLE", "params": {"code": "UNAVAILABLE"}} in done["warnings"]
+
+
+def test_a_retry_with_no_search_calls_left_keeps_the_checkpointed_results(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"], daily_search_allocation=2)
+    run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    real, searched = runs.build_provider, []
+
+    def stopped_while_the_second_call_is_out(c, fixture):
+        provider = real(c, fixture)
+        search = provider.search
+
+        def interrupted(query, token, guard):
+            searched.append(query.text)
+            answer = search(query, token, guard)                         # booked and answered ...
+            if len(searched) == 2:
+                raise OperationalError("UPDATE", {}, Exception("database is locked"))   # ... never checkpointed
+            return answer
+
+        provider.search = interrupted
+        return provider
+
+    monkeypatch.setattr(runs, "build_provider", stopped_while_the_second_call_is_out)
+    with pytest.raises(OperationalError):
+        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
+    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+    assert searched == ["gaming", "speedrun"]                            # the allocation is used up: no third call
+    assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 2
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert done["state"] == "COMPLETED" and done["counts"]["search_calls"] == 1 and done["counts"]["kept"] > 0
+    [w] = [w for w in done["warnings"] if w["code"] == "QUOTA_STOPPED_EARLY"]
+    assert w["params"] == {"code": "PROFILE_ALLOCATION_EXHAUSTED", "search_calls": 1}
+
+
 def test_a_run_without_hits_is_not_searched_again_on_retry(disc, monkeypatch):
     settings, engine, gaming, _ = disc
     profile = make_profile(settings, engine, gaming, queries=["nothing here"])
@@ -1061,6 +1130,28 @@ def test_ai_status_stops_where_the_runner_stops_and_never_reports_a_fallback_it_
     monkeypatch.delenv("ANYMODEL_API_KEY")
     status = svc.ai_ranking_status(engine, settings)             # no key: skipped, so the mock fallback runs
     assert (status["state"], status["provider"]) == ("READY", "mock")
+
+
+def test_ai_status_says_when_the_paid_cap_is_used_up(disc, monkeypatch, tmp_path):
+    settings, engine, gaming, _ = disc
+    configs = tmp_path / "configs"
+    shutil.copytree(settings.configs_dir, configs)
+    routing = configs / "ai_routing.toml"
+    routing.write_text(routing.read_text(encoding="utf-8").replace(
+        '[catalog.anymodel."ds/deepseek-v4-flash"]\n',
+        '[catalog.anymodel."ds/deepseek-v4-flash"]\ninput_price_micros_per_mtok = 100000\n'
+        'output_price_micros_per_mtok = 200000\nprice_currency = "USD"\nprice_source = "test"\n'), encoding="utf-8")
+    settings = settings.model_copy(update={"configs_dir": configs})
+    monkeypatch.setenv("ANYMODEL_API_KEY", "sk-test-not-real")
+    budget.set_paid_ai(engine, enabled=True, daily_cap_micros=1000, monthly_cap_micros=1000, actor="cli",
+                       time_zone="Asia/Tashkent")
+    assert svc.ai_ranking_status(engine, settings)["state"] == "READY"
+    with write_transaction(engine) as conn:
+        conn.execute(AICall.__table__.insert().values(
+            id=new_ulid(), provider="anymodel", model="ds/deepseek-v4-flash", role="BULK_FILTER",
+            owner_scope="GLOBAL", global_reason="test", route_position=0, state="OUTCOME_UNKNOWN", success=False,
+            estimated_cost_micros=1000, estimated_cost_currency="USD", created_at=datetime.now(UTC)))
+    assert svc.ai_ranking_status(engine, settings)["state"] == "CAP_REACHED"
 
 
 def test_the_discovery_worker_runs_a_job_end_to_end(disc):

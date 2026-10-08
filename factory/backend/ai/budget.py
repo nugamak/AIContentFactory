@@ -132,6 +132,16 @@ def usage(conn: Connection, policy: PaidAIPolicy, now: datetime | None = None) -
     }
 
 
+def cap_used_up(conn: Connection, policy: PaidAIPolicy, now: datetime | None = None) -> str | None:
+    """DAILY_CAP or MONTHLY_CAP when what is held already reaches that cap, so no paid call can fit; else None."""
+    day, month = window_starts(policy.time_zone, now or utcnow())
+    if _held_since(conn, day, BUDGET_CURRENCY) >= policy.daily_cap.amount_micros:
+        return "DAILY_CAP"
+    if _held_since(conn, month, BUDGET_CURRENCY) >= policy.monthly_cap.amount_micros:
+        return "MONTHLY_CAP"
+    return None
+
+
 def check_reservation(conn: Connection, policy: PaidAIPolicy, estimate: Money, now: datetime) -> None:
     """Raise BudgetError unless ``estimate`` fits every cap. Call inside the reserving write transaction."""
     if not policy.enabled:

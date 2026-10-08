@@ -4826,7 +4826,9 @@ The daily cap may not exceed the monthly cap. No AnyModel
 catalog entry in configs/ai_routing.toml has a price yet,
 so even with paid AI on every paid call is refused
 (PRICE_UNKNOWN) until a person adds one; Discovery then
-reports the AI ranking state NO_PRICE.
+reports the AI ranking state NO_PRICE (also for a price in
+another currency than the USD caps), and CAP_REACHED once
+today's or this month's cap is used up.
 
 
 # =====================================================================

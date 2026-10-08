@@ -351,7 +351,7 @@ export interface YouTubeStatus {
   facts_checked: string;
 }
 
-export type AIRankingState = "READY" | "PAID_AI_DISABLED" | "NO_PRICE" | "NO_CREDENTIAL" | "NO_PROVIDER" | "CONFIG_ERROR";
+export type AIRankingState = "READY" | "PAID_AI_DISABLED" | "NO_PRICE" | "CAP_REACHED" | "NO_CREDENTIAL" | "NO_PROVIDER" | "CONFIG_ERROR";
 
 export interface AIRankingStatus {
   role: AIRole;

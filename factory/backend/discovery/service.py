@@ -82,8 +82,8 @@ def youtube_status(engine: Engine, settings: Settings, now: datetime | None = No
 
 
 def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
-    """Can the metadata ranking role run? READY, PAID_AI_DISABLED, NO_PRICE, NO_CREDENTIAL, NO_PROVIDER or
-    CONFIG_ERROR."""
+    """Can the metadata ranking role run? READY, PAID_AI_DISABLED, NO_PRICE, CAP_REACHED, NO_CREDENTIAL,
+    NO_PROVIDER or CONFIG_ERROR."""
     rcfg = ranking_config(settings.configs_dir)
     policy = budget.read_policy(engine, BUDGET_TIME_ZONE)
     out: dict[str, Any] = {"role": rcfg.ai.role, "paid_ai": policy.public()}
@@ -96,6 +96,7 @@ def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
         return {**out, "state": "CONFIG_ERROR"}
     # The same walk as ChatRunner.run: a ModelRef without a provider or a credential is skipped, but a paid
     # one that cannot reserve a budget stops the whole route there (no fallback after a budget refusal).
+    # A cap that is not used up yet may still refuse one large reservation; the run then says so.
     state = "NO_PROVIDER"
     for ref in route.refs():
         try:
@@ -112,10 +113,17 @@ def ai_ranking_status(engine: Engine, settings: Settings) -> dict[str, Any]:
         elif provider.paid and (entry is None or entry.price is None
                                 or entry.price.currency != budget.BUDGET_CURRENCY):
             state = "NO_PRICE"                     # no budget can be reserved for it (spec §126)
+        elif provider.paid and _cap_used_up(engine, policy):
+            state = "CAP_REACHED"
         else:
             state = "READY"
         break
     return {**out, "state": state}
+
+
+def _cap_used_up(engine: Engine, policy: budget.PaidAIPolicy) -> bool:
+    with engine.connect() as conn:
+        return budget.cap_used_up(conn, policy) is not None
 
 
 # -- account-scoped views ------------------------------------------------------------------------

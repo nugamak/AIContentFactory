@@ -251,7 +251,8 @@ class SearchProgress:
     complete: bool = False
 
 
-def _warning(code: str, **params: Any) -> dict[str, Any]:
+def _warning(code: str, /, **params: Any) -> dict[str, Any]:
+    """``code`` is positional-only, so a warning can carry a ``code=`` param (the provider's or quota's code)."""
     return {"code": code, "params": params}
 
 
@@ -397,11 +398,9 @@ class Executor:
                                              params.daily_search_allocation)
         if left <= 0 and progress.search_calls == 0:
             raise RunFailed(reason or "QUOTA", _quota_message(reason))
-        planned = params.search_calls_per_run() - progress.search_calls
-        if left < planned and progress.search_calls == 0:
+        planned = params.search_calls_per_run()
+        if progress.search_calls == 0 and left < planned:
             warnings.append(_warning("SEARCH_PLAN_TRIMMED", planned=planned, allowed=left, reason=reason))
-        elif left < planned and not any(w["code"] == "SEARCH_PLAN_TRIMMED" for w in warnings):
-            warnings.append(_warning("QUOTA_STOPPED_EARLY", code=reason or "QUOTA", search_calls=progress.search_calls))
         published_after = self.clock() - timedelta(days=params.freshness_days)
         found, tokens = progress.found, progress.tokens
         sent = 0                                              # this attempt's calls, against what is left today
@@ -429,8 +428,8 @@ class Executor:
                     searched = progress.search_calls > 0
                     if not searched or exc.code in PERMANENT_CODES - {"PROVIDER_QUOTA_EXHAUSTED"}:
                         raise self._provider_failure(exc, searched=searched) from None
-                    warnings.append(_warning("SEARCH_STOPPED_EARLY", code=exc.code,
-                                             search_calls=progress.search_calls))
+                    kind = "QUOTA_STOPPED_EARLY" if exc.code == "PROVIDER_QUOTA_EXHAUSTED" else "SEARCH_STOPPED_EARLY"
+                    warnings.append(_warning(kind, code=exc.code, search_calls=progress.search_calls))
                     stop = True
                     break
                 sent += 1
@@ -450,8 +449,20 @@ class Executor:
                 if len(found) >= limit:
                     stop = True                      # more search calls could not add a candidate
                 self._save_checkpoint(run.id, progress)
+        if not stop and sent >= left and self._pages_left(params, progress) \
+                and not any(w["code"] in ("SEARCH_PLAN_TRIMMED", "QUOTA_STOPPED_EARLY") for w in warnings):
+            # A resumed attempt found fewer calls left today than the pages still to fetch.
+            warnings.append(_warning("QUOTA_STOPPED_EARLY", code=reason or "QUOTA",
+                                     search_calls=progress.search_calls))
         progress.complete = True
         self._save_checkpoint(run.id, progress)
+
+    @staticmethod
+    def _pages_left(params: profile_svc.ProfileParams, progress: SearchProgress) -> bool:
+        """Is there a page not fetched yet that could be fetched (page 1, or the next page of a fetched one)?"""
+        return any((page, qi) not in progress.pages_done
+                   and (page == 0 or ((page - 1, qi) in progress.pages_done and progress.tokens.get(qi)))
+                   for page in range(params.pages_per_query) for qi in range(len(params.queries)))
 
     def _provider_failure(self, exc: ProviderError, *, searched: bool) -> Exception:
         if exc.transient and not searched:

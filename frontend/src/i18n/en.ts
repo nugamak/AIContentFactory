@@ -474,11 +474,12 @@ export const en = {
       units: "other units: {used} of {allowance}",
       allocated: "Active profiles reserve {n} of {allowance} a day",
       ai: "AI ranking",
-      aiState: { READY: "Ready", PAID_AI_DISABLED: "Paid AI is off", NO_PRICE: "No model price", NO_CREDENTIAL: "No AI key", NO_PROVIDER: "No provider", CONFIG_ERROR: "Routing error" },
+      aiState: { READY: "Ready", PAID_AI_DISABLED: "Paid AI is off", NO_PRICE: "No model price", CAP_REACHED: "AI cap reached", NO_CREDENTIAL: "No AI key", NO_PROVIDER: "No provider", CONFIG_ERROR: "Routing error" },
       aiText: {
         READY: "{role}: {model}",
         PAID_AI_DISABLED: "Ranked on metrics alone. Paid AI can be switched on under AI Providers.",
-        NO_PRICE: "{model} has no price in the Model Catalog, so no paid call is allowed. Ranked on metrics alone.",
+        NO_PRICE: "{model} has no USD price in the Model Catalog (the caps are in USD), so no paid call is allowed. Ranked on metrics alone.",
+        CAP_REACHED: "Today's or this month's paid-AI cap is used up, so no paid call is allowed. Ranked on metrics alone.",
         NO_CREDENTIAL: "The routed provider has no API key. Ranked on metrics alone.",
         NO_PROVIDER: "No usable provider for {role}. Ranked on metrics alone.",
         CONFIG_ERROR: "The AI routing file could not be read. Ranked on metrics alone.",
@@ -602,7 +603,7 @@ export const en = {
     },
     warning: {
       SEARCH_PLAN_TRIMMED: "Only {allowed} of {planned} planned search calls were left today.",
-      QUOTA_STOPPED_EARLY: "The YouTube quota ran out after {search_calls} search calls. The results so far are kept.",
+      QUOTA_STOPPED_EARLY: "No search calls were left after {search_calls}. The results so far are kept.",
       SEARCH_STOPPED_EARLY: "YouTube stopped answering after {search_calls} search calls. The results so far are kept.",
       CANDIDATE_LIMIT: "Stopped at {limit} candidates, the per-run limit.",
       CHANNELS_UNAVAILABLE: "Channel details could not be read, so channel signals are missing.",
