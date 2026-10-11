@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from factory.backend.ai.contract import ChatModelProvider
 from factory.backend.ai.mock import MockAIProvider
 from factory.backend.ai.providers import AnyModelProvider
-from factory.backend.ai.roles import ProviderConfig, RoutingFile
+from factory.backend.ai.roles import DEFAULT_ENV_VAR, ProviderConfig, RoutingError, RoutingFile
 from factory.backend.settings import Settings
 
 
@@ -54,6 +54,9 @@ def _build(settings: Settings, cfg: ProviderConfig) -> ChatModelProvider:
         base_url = getattr(settings, str(cfg.options.get("base_url_setting", "")), None)
         if not isinstance(base_url, str) or not base_url.startswith("https://"):
             raise ValueError(f"provider {cfg.id!r}: base_url_setting must name an https URL setting")
-        return AnyModelProvider(base_url, instance_id=cfg.id, label=cfg.label, paid=cfg.paid,
-                                env_var=str(cfg.options.get("env_var", "ANYMODEL_API_KEY")))
+        # The default variable belongs to the gateway instance only; any other instance names its own.
+        env_var = cfg.options.get("env_var", DEFAULT_ENV_VAR if cfg.id == "anymodel" else None)
+        if not isinstance(env_var, str) or not env_var:
+            raise RoutingError(f"provider {cfg.id!r}: set env_var (only the 'anymodel' instance has a default)")
+        return AnyModelProvider(base_url, instance_id=cfg.id, label=cfg.label, paid=cfg.paid, env_var=env_var)
     raise ValueError(f"provider {cfg.id!r}: unknown kind {cfg.kind!r}")

@@ -82,6 +82,7 @@ class AIProvider(ABC):
 
 
 def keyring_username(provider_id: str) -> str:
+    """The credential belongs to the provider INSTANCE (P5-CRED-INSTANCE); ``anymodel`` stays ``anymodel_api_key``."""
     return f"{provider_id}_api_key"
 
 
@@ -170,7 +171,7 @@ class AnyModelProvider(AIProvider, ChatModelProvider):
         self._transport = transport
 
     def status(self) -> ProviderStatus:
-        source = credential_source(self.id, self.env_var)
+        source = credential_source(self.instance_id, self.env_var)
         # A stored key alone is not a verified connection.
         state = ProviderState.NOT_CONNECTED
         detail = {
@@ -179,10 +180,10 @@ class AnyModelProvider(AIProvider, ChatModelProvider):
             CredentialSource.NONE: "No API key stored.",
             CredentialSource.UNAVAILABLE: "The credential store is not available on this machine.",
         }[source]
-        return ProviderStatus(self.id, self.name, self.kind, self.base_url, state, source, detail)
+        return ProviderStatus(self.instance_id, self.name, self.kind, self.base_url, state, source, detail)
 
     def credential_ready(self) -> bool:
-        return credential_source(self.id, self.env_var) in (CredentialSource.KEYRING, CredentialSource.ENVIRONMENT)
+        return credential_source(self.instance_id, self.env_var) in (CredentialSource.KEYRING, CredentialSource.ENVIRONMENT)
 
     def _body(self, model_id: str, request: ChatRequest, structured: bool) -> dict[str, Any]:
         body: dict[str, Any] = {
@@ -203,7 +204,7 @@ class AnyModelProvider(AIProvider, ChatModelProvider):
 
     def complete(self, model_id: str, request: ChatRequest, *, structured_output: bool = False) -> ChatResult:
         self.refuse_tools(request)
-        key = read_credential(self.id, self.env_var)
+        key = read_credential(self.instance_id, self.env_var)
         if not key:
             raise ProviderCallError(CallOutcome.DEFINITE_FAILURE, FailureKind.NO_CREDENTIAL, "no AnyModel API key")
         transport = self._transport or httpx.HTTPTransport(retries=0)

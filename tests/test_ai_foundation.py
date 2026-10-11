@@ -666,3 +666,89 @@ def test_cli_route_needs_a_model_or_default_and_amounts_must_be_finite(migrated,
     for bad in ("nan", "inf", "-1", "0.0000001"):
         with pytest.raises(SystemExit, match="not an amount"):
             cli.main(["ai", "paid", "on", "--daily-usd", bad])
+
+
+# -- P5-CRED-INSTANCE: a credential belongs to the provider instance ------------------------------
+
+_OPENAI_OK = {"choices": [{"message": {"content": "{}"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+
+
+def test_a_credential_belongs_to_its_instance_not_its_class(monkeypatch, memory_keyring):
+    monkeypatch.delenv("ANYMODEL_API_KEY", raising=False)
+    monkeypatch.delenv("OTHER_API_KEY", raising=False)
+    memory_keyring.set_password("AIContentFactory", "anymodel_api_key", "sk-anymodel-only")
+    sent: list[httpx.Request] = []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(200, json=_OPENAI_OK)
+
+    transport = httpx.MockTransport(handler)
+    gateway = AnyModelProvider("https://gateway.invalid/v1", transport=transport)             # instance "anymodel"
+    other = AnyModelProvider("https://gateway.invalid/v1", instance_id="other", env_var="OTHER_API_KEY",
+                             transport=transport)
+    assert gateway.credential_ready() is True and other.credential_ready() is False
+    assert other.status().id == "other" and other.status().credential.value == "NONE"
+    with pytest.raises(ProviderCallError) as err:
+        other.complete("m/x", REQ)
+    assert err.value.kind == FailureKind.NO_CREDENTIAL and sent == []
+
+    memory_keyring.set_password("AIContentFactory", "other_api_key", "sk-other")
+    assert other.credential_ready() is True
+    other.complete("m/x", REQ)
+    assert sent[0].headers["Authorization"] == "Bearer sk-other"        # its own key, not the anymodel one
+    gateway.complete("m/x", REQ)
+    assert sent[1].headers["Authorization"] == "Bearer sk-anymodel-only"
+
+
+def test_the_gateway_keeps_its_existing_keyring_name(memory_keyring):
+    from factory.backend.ai.providers import KEYRING_SERVICE, keyring_username, store_credential
+
+    assert (KEYRING_SERVICE, keyring_username("anymodel")) == ("AIContentFactory", "anymodel_api_key")
+    store_credential("anymodel", "sk-x")
+    assert memory_keyring.get_password("AIContentFactory", "anymodel_api_key") == "sk-x"
+
+
+_TWO_PROVIDERS = """
+[providers.anymodel]
+kind = "openai_compatible"
+label = "AnyModel"
+base_url_setting = "anymodel_base_url"
+env_var = "ANYMODEL_API_KEY"
+[providers.other]
+kind = "openai_compatible"
+label = "Other"
+base_url_setting = "anymodel_base_url"
+{other_env}
+"""
+
+
+def _routing_with(tmp_path, migrated, providers: str):
+    text = (migrated.configs_dir / "ai_routing.toml").read_text(encoding="utf-8")
+    head, rest = text.split("[providers.anymodel]", 1)
+    tail = rest[rest.index("[providers.mock]"):]
+    (tmp_path / "ai_routing.toml").write_text(head + providers + tail, encoding="utf-8")
+    return tmp_path
+
+
+def test_instances_cannot_share_an_env_var_or_take_the_youtube_id(tmp_path, migrated):
+    shared = _routing_with(tmp_path, migrated, _TWO_PROVIDERS.format(other_env='env_var = "ANYMODEL_API_KEY"'))
+    with pytest.raises(RoutingError, match="already used"):
+        load_routing_file(shared)
+    youtube = _routing_with(tmp_path, migrated,
+                            _TWO_PROVIDERS.replace("[providers.other]", "[providers.youtube]")
+                            .format(other_env='env_var = "OTHER_API_KEY"'))
+    with pytest.raises(RoutingError, match="reserved"):
+        load_routing_file(youtube)
+    ok = _routing_with(tmp_path, migrated, _TWO_PROVIDERS.format(other_env='env_var = "OTHER_API_KEY"'))
+    assert set(load_routing_file(ok).providers) == {"anymodel", "other", "mock"}
+
+
+def test_only_the_gateway_instance_has_a_default_env_var(tmp_path, migrated):
+    ok = _routing_with(tmp_path, migrated, _TWO_PROVIDERS.format(other_env='env_var = "OTHER_API_KEY"'))
+    registry = ProviderRegistry.from_config(migrated, load_routing_file(ok))
+    assert registry.get("other").env_var == "OTHER_API_KEY" and registry.get("anymodel").env_var == "ANYMODEL_API_KEY"
+    missing = _routing_with(tmp_path, migrated, _TWO_PROVIDERS.format(other_env=""))
+    routing = load_routing_file(missing)          # the file loads; the instance cannot be built without its variable
+    with pytest.raises(RoutingError, match="env_var"):
+        ProviderRegistry.from_config(migrated, routing)

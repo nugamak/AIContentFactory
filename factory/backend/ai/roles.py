@@ -54,6 +54,11 @@ REQUIRED_CAPABILITY: dict[AIRole, str] = {
 }
 
 
+# "youtube" is the YouTube key's keyring entry (youtube_api_key).
+RESERVED_PROVIDER_IDS = frozenset({"youtube"})
+DEFAULT_ENV_VAR = "ANYMODEL_API_KEY"     # applies to the instance "anymodel" only (P5-CRED-INSTANCE)
+
+
 class RoutingError(ValueError):
     pass
 
@@ -170,11 +175,22 @@ def load_routing_file(configs_dir: Path) -> RoutingFile:
     for pid, meta in data.get("providers", {}).items():
         if not PROVIDER_ID_RE.fullmatch(pid):
             raise RoutingError(f"providers.{pid}: not a valid provider instance ID")
+        if pid in RESERVED_PROVIDER_IDS:
+            raise RoutingError(f"providers.{pid}: this ID is reserved (its keyring entry belongs to another credential)")
         kind = str(meta.get("kind", ""))
         if kind not in PROVIDER_KINDS:
             raise RoutingError(f"providers.{pid}: unknown kind {kind!r}")
         options = {k: v for k, v in meta.items() if k not in ("kind", "label", "paid")}
         providers[pid] = ProviderConfig(pid, kind, str(meta.get("label", pid)), bool(meta.get("paid", True)), options)
+    seen_env: dict[str, str] = {}
+    for pid, cfg in providers.items():
+        env_var = cfg.options.get("env_var")
+        if env_var is None and pid == "anymodel" and cfg.kind == "openai_compatible":
+            env_var = DEFAULT_ENV_VAR                 # the default the registry applies to the gateway instance
+        if isinstance(env_var, str) and env_var:
+            if env_var in seen_env:
+                raise RoutingError(f"providers.{pid}: env_var {env_var!r} is already used by providers.{seen_env[env_var]}")
+            seen_env[env_var] = pid
     if gateway not in providers:
         raise RoutingError(f"gateway.primary names an unconfigured provider: {gateway!r}")
 

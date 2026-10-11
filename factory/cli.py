@@ -289,26 +289,50 @@ def cmd_ui_build(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_ai_set_key(_args: argparse.Namespace) -> int:
-    """Store the AnyModel API key in Windows Credential Manager. It is typed, never echoed."""
+def _key_provider(args: argparse.Namespace) -> str | None:
+    """The configured provider instance the key belongs to, or None (a message is printed) if there is none."""
+    from factory.backend.ai.roles import RoutingError, load_routing_file
+
+    try:
+        routing = load_routing_file(get_settings().configs_dir)
+    except RoutingError as exc:
+        print(f"Refused: {exc}")
+        return None
+    provider = args.provider
+    config = routing.providers.get(provider)
+    if config is None or config.kind == "mock":
+        print(f"No provider instance with a key called {provider!r}. Configured: "
+              f"{', '.join(sorted(p for p, c in routing.providers.items() if c.kind != 'mock'))}")
+        return None
+    return provider
+
+
+def cmd_ai_set_key(args: argparse.Namespace) -> int:
+    """Store a provider instance's API key in Windows Credential Manager. It is typed, never echoed."""
     import getpass
 
-    from factory.backend.ai.providers import AnyModelProvider, store_credential
+    from factory.backend.ai.providers import store_credential
 
-    secret = getpass.getpass("AnyModel API key (input hidden): ").strip()
+    provider = _key_provider(args)
+    if provider is None:
+        return 2
+    secret = getpass.getpass(f"API key for {provider} (input hidden): ").strip()
     if not secret:
         print("Nothing stored.")
         return 1
-    store_credential(AnyModelProvider.id, secret)
+    store_credential(provider, secret)
     del secret
     print("Key stored in Windows Credential Manager. It is never shown again, logged or written to files.")
     return 0
 
 
-def cmd_ai_clear_key(_args: argparse.Namespace) -> int:
-    from factory.backend.ai.providers import AnyModelProvider, delete_credential
+def cmd_ai_clear_key(args: argparse.Namespace) -> int:
+    from factory.backend.ai.providers import delete_credential
 
-    print("Key removed." if delete_credential(AnyModelProvider.id) else "No key was stored.")
+    provider = _key_provider(args)
+    if provider is None:
+        return 2
+    print("Key removed." if delete_credential(provider) else "No key was stored.")
     return 0
 
 
@@ -506,9 +530,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("serve", help="start the Control Center (API + web UI) on 127.0.0.1").set_defaults(func=cmd_serve)
     ai = sub.add_parser("ai", help="AI gateway and role routing").add_subparsers(dest="ai_command", required=True)
-    ai.add_parser("set-key", help="store the AnyModel API key in Windows Credential Manager").set_defaults(
-        func=cmd_ai_set_key)
-    ai.add_parser("clear-key", help="remove the stored AnyModel API key").set_defaults(func=cmd_ai_clear_key)
+    p = ai.add_parser("set-key", help="store a provider instance's API key in Windows Credential Manager")
+    p.add_argument("--provider", default="anymodel", help="provider instance (default: anymodel)")
+    p.set_defaults(func=cmd_ai_set_key)
+    p = ai.add_parser("clear-key", help="remove a provider instance's stored API key")
+    p.add_argument("--provider", default="anymodel", help="provider instance (default: anymodel)")
+    p.set_defaults(func=cmd_ai_clear_key)
     ai.add_parser("status", help="gateway credential state and role routing").set_defaults(func=cmd_ai_status)
     p = ai.add_parser("route", help="point an AI role at a model (audited)")
     p.add_argument("role")
