@@ -1234,8 +1234,9 @@ as its level (HIGH / MEDIUM / LOW) or status with its
 reasons (Factory codes; NICHE_RELEVANCE adds up to 3
 short AI notes, shown as plain text), never the multiple,
 the views per hour or the ordering value
-(discovery/views.py). Whether showing levels fits Route A
-is open for the user: see the known gap in §29A.
+(discovery/views.py). Showing levels with reasons fits
+Route A (user decision 2026-10-11, DECISIONS P5-LEVELS,
+§29A).
 
 
 # =====================================================================
@@ -1770,7 +1771,9 @@ DERIVED METRICS
   UI shows raw public metrics as reported (with provider and
   observed time) plus the non-numeric "why found", rights
   status and data provenance. Derived scores are not shown
-  as values; they only order the results.
+  as values: they order the results and appear only as
+  coarse levels with reasons (user decision 2026-10-11,
+  DECISIONS P5-LEVELS).
 
 Phase 5 (discovery/views.py, Results tab): counts as
 reported, a hidden count shown as hidden (never 0), with
@@ -1779,14 +1782,13 @@ queries, page, position); rights status; a test-fixture
 badge on fixture runs. Component values and inputs never
 reach the API; the weighted ordering value only sorts the
 list (configs/discovery_ranking.toml, ranking-v2).
-Known gap (open for the user): the Results view also
-shows each component's level (HIGH, MEDIUM, LOW, not
-enough data or not computed) and its reasons, including up
-to three short AI notes for NICHE_RELEVANCE (DECISIONS
-P5-RANK), so derived scores do more than order the
-results. Whether a level counts as "shown as a value"
-under FA-YOUTUBE is the user's call; the answer becomes a
-DECISIONS row and the UI follows it.
+The Results view also shows each component's level (HIGH,
+MEDIUM, LOW, not enough data or not computed) and its
+reasons, including up to three short AI notes for
+NICHE_RELEVANCE (DECISIONS P5-RANK). The user decided on
+2026-10-11 that this fits Route A (DECISIONS P5-LEVELS): a
+level is not a derived score shown as a value. No number,
+multiple, rate, ordering value or probability is shown.
 
 
 Changing the route (Route B: apply to Google for a quota

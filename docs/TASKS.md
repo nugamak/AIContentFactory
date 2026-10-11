@@ -46,6 +46,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 - [x] CHANNEL_OUTLIER and VELOCITY (deterministic), NICHE_RELEVANCE and SHORT_POTENTIAL (AI, metadata only)
 - [x] `ranking-v2`: VELOCITY compares only uploads of a similar age; AI scores stored per batch
 - [x] Levels + reasons + provenance; insufficient evidence instead of a number; no virality probability
+- [x] Levels with reasons fit Route A: your decision of 2026-10-11 (DECISIONS P5-LEVELS)
 
 ## 9. Discovery UI (spec §161, §7)
 - [x] `/a/<slug>/discovery`: Results, Profiles, Account defaults tabs; no second account selector
