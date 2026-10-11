@@ -2,11 +2,51 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import keyring
+import keyring.backend
+import keyring.core
+import keyring.errors
 import pytest
 
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.database.migrate import upgrade
 from factory.backend.settings import PROJECT_ROOT, Settings
+
+
+class MemoryKeyring(keyring.backend.KeyringBackend):
+    """A keyring that lives in the test process only. Tests never touch the real OS credential store."""
+
+    priority = 1                                    # type: ignore[assignment]
+
+    def __init__(self) -> None:
+        self._store: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service: str, username: str) -> str | None:
+        return self._store.get((service, username))
+
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self._store[(service, username)] = password
+
+    def delete_password(self, service: str, username: str) -> None:
+        try:
+            del self._store[(service, username)]
+        except KeyError:
+            raise keyring.errors.PasswordDeleteError("not stored") from None
+
+
+@pytest.fixture(autouse=True)
+def memory_keyring(monkeypatch: pytest.MonkeyPatch):
+    """Every test runs with an empty in-memory keyring (the real Credential Manager may hold real keys).
+
+    Worker subprocesses inherit PYTHON_KEYRING_BACKEND and get the null backend: they never see a stored key.
+    A test that needs a stored key sets it on this fixture.
+    """
+    previous = keyring.core._keyring_backend        # noqa: SLF001 - restore without initialising the real backend
+    backend = MemoryKeyring()
+    keyring.set_keyring(backend)
+    monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.null.Keyring")
+    yield backend
+    keyring.core._keyring_backend = previous        # noqa: SLF001
 
 
 @pytest.fixture
