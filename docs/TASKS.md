@@ -1,8 +1,8 @@
-# Phase 5 — Discovery Foundation (IN REVIEW)
+# Phase 5 — Discovery Foundation (CLOSED)
 
 Scope (DECISIONS FA-P5SCOPE, user brief of 2026-10-06): YouTube only, DiscoveryIntent CLIP_SOURCE only, search and
-metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `2770530`. Implemented and verified on the
-branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not started. Decisions: DECISIONS P5-*.
+metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `2770530`, merged into main with PR #7 on
+2026-10-12 (merge commit `97734cc`). Phase 5 is closed (DECISIONS P5-CLOSE). Phase 6 is not started. Decisions: DECISIONS P5-*.
 
 ## 1. AI foundation (spec §45, §45B, §91A, §126, §140, §156)
 - [x] `ChatModelProvider` contract, opaque `ModelRef(provider_id, model_id)`, `ProviderRegistry` from `configs/ai_routing.toml`
@@ -64,8 +64,11 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 ## Verification
 - [x] Python tests, migration: single head, fresh upgrade, upgrade from 0004 with data, downgrade
 - [x] Frontend typecheck, build, Playwright e2e (discovery on the fixture + mock provider)
-- [ ] CI green (Windows, Ubuntu, web UI) on the PR (re-run after the 2026-10-12 pre-merge fixes)
-- [ ] **Your review** of the PR (do not merge before it)
+- [x] CI green (Windows, Ubuntu, web UI) on PR #7 at `15103fb`, after the 2026-10-12 pre-merge fixes
+- [x] **Your review**: final review done (no merge blocker), PR #7 merged on 2026-10-12
+
+## Next
+Phase 6 is not started. It starts only from verified main, on your go; its checklist goes here then.
 
 ## Not in Phase 5 (by design)
 yt-dlp, media download, Whisper / ASR, clipping, rendering, publishing, Characters, Viral Remake, GenerationRecipe,
