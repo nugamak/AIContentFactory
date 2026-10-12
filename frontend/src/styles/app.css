@@ -1866,6 +1866,17 @@
   justify-content: space-between;
 }
 
+/* Below this width the text column wraps under the buttons instead of being squeezed beside them */
+.paid-ai > .grow {
+  flex: 1 1 260px;
+}
+
+/* A long command in running text may break; plain .code stays on one line */
+.code--wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .src-more > summary {
   border-bottom: 0;
 }

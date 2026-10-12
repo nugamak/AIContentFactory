@@ -85,6 +85,11 @@ test("discovery is live in Russian, with no placeholder actions left", async ({ 
   }
 });
 
+// Content that must be on screen before a page is measured, where its width once broke the layout.
+const ready: Record<string, string> = {
+  "/providers": ".paid-ai code", // the long CLI command in the paid-AI card
+};
+
 test.describe("Russian at phone width", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -96,9 +101,29 @@ test.describe("Russian at phone width", () => {
       for (const path of ["/", "/a/gaming/overview", "/a/gaming/discovery", "/a/gaming/discovery?view=profiles", "/a/gaming/discovery?view=settings", "/a/gaming/content", "/a/gaming/branding", "/queue", "/workers", "/providers", "/costs", "/logs", "/security", "/settings"]) {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
+        // Measure the rendered page, not its loading skeleton: the header shows before the data does.
+        await expect(page.locator("main .skeleton")).toHaveCount(0);
+        if (ready[path]) await expect(page.locator(ready[path])).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
       }
+    }
+  });
+});
+
+test.describe("English at phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the AI providers page has no horizontal overflow", async ({ page }) => {
+    await useLanguage(page, "en");
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/providers");
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.locator("main .skeleton")).toHaveCount(0);
+      await expect(page.locator(ready["/providers"])).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `/providers at ${width}px`).toBeLessThanOrEqual(0);
     }
   });
 });
