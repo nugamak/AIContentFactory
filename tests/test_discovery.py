@@ -47,7 +47,7 @@ from factory.backend.discovery.quota import (
     quota_day,
     search_calls_left,
 )
-from factory.backend.discovery.ranking import Previous, channel_outlier, order_score, velocity
+from factory.backend.discovery.ranking import Component, Previous, channel_outlier, order_score, velocity
 from factory.backend.discovery.youtube import (
     FixtureTransport,
     HttpTransport,
@@ -1390,3 +1390,57 @@ def test_the_committed_quota_facts_match_the_verified_google_model():
     for name in ("videos.list", "channels.list", "playlistItems.list"):
         assert (c.operations[name].bucket, c.operations[name].units) == ("DEFAULT", 1)
     assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-10-12" in c.api.facts_checked
+
+
+# -- P5-SCORE-UNIQ ------------------------------------------------------------------------------------
+
+
+def test_one_score_of_a_kind_per_source_and_run_and_the_schema_has_no_drift(disc):
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import inspect
+    from sqlalchemy.exc import IntegrityError
+
+    from factory.backend.database.base import Base
+    from factory.backend.database.migrate import alembic_config
+
+    settings, engine, gaming, _ = disc
+    run_id, _result = run_now(settings, engine, gaming, make_profile(settings, engine, gaming)["id"])
+    first = rows(engine, SourceScore, SourceScore.run_id == run_id)[0]
+    source_id, kind = first["source_id"], first["score_kind"]
+    before = count(engine, SourceScore)
+    with pytest.raises(IntegrityError):
+        with write_transaction(engine) as conn:
+            runs._insert_score(conn, Component(kind, "INSUFFICIENT_DATA", "none", "METRICS"),
+                               source_id=source_id, account_id=None, run_id=run_id, now=NOW,
+                               expires_at=NOW + timedelta(days=1), version="x")
+    assert count(engine, SourceScore) == before
+    with engine.connect() as conn:
+        uniques = {u["name"]: u["column_names"] for u in inspect(conn).get_unique_constraints("source_scores")}
+        indexes = {i["name"] for i in inspect(conn).get_indexes("source_scores")}
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), Base.metadata)
+    assert uniques == {"uq_source_scores_run_source_kind": ["run_id", "source_id", "score_kind"]}
+    assert "ix_source_scores_run_source" not in indexes
+    assert diff == []                                    # the models and the migrations agree
+    assert len(ScriptDirectory.from_config(alembic_config(settings.db_url)).get_heads()) == 1
+
+
+def test_a_retry_after_stored_ai_batches_adds_no_duplicate_scores(disc, monkeypatch):
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    run = svc.start_run(engine, settings, gaming, make_profile(settings, engine, gaming)["id"], actor="ui")
+
+    class Stop(Exception):
+        pass
+
+    original = runs.Executor._finish
+    monkeypatch.setattr(runs.Executor, "_finish", lambda self, run_id, outcome: (_ for _ in ()).throw(Stop()))
+    with pytest.raises(Stop):
+        executor_for(engine, settings, run["id"]).execute(run["id"])
+    stored = count(engine, SourceScore)
+    monkeypatch.setattr(runs.Executor, "_finish", original)
+    executor_for(engine, settings, run["id"], attempt=2).execute(run["id"])
+    assert count(engine, SourceScore) == stored
+    keys = [(s["source_id"], s["score_kind"]) for s in rows(engine, SourceScore, SourceScore.run_id == run["id"])]
+    assert len(keys) == len(set(keys))

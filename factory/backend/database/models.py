@@ -502,7 +502,8 @@ class SourceScore(Base):
 
     __tablename__ = "source_scores"
     __table_args__ = (
-        Index("ix_source_scores_run_source", "run_id", "source_id"),
+        # One score of a kind per source and run (P5-SCORE-UNIQ). Plain INSERTs: a duplicate is a bug and fails.
+        UniqueConstraint("run_id", "source_id", "score_kind", name="uq_source_scores_run_source_kind"),
         Index("ix_source_scores_expires_at", "expires_at"),
         CheckConstraint("score_kind IN ('CHANNEL_OUTLIER', 'VELOCITY', 'NICHE_RELEVANCE', 'SHORT_POTENTIAL')",
                         name="kind_phase5"),

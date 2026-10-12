@@ -219,11 +219,11 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['ai_call_id'], ['ai_calls.id'], name=op.f('fk_source_scores_ai_call_id_ai_calls'), ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['run_id'], ['discovery_runs.id'], name=op.f('fk_source_scores_run_id_discovery_runs'), ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['source_id'], ['sources.id'], name=op.f('fk_source_scores_source_id_sources'), ondelete='RESTRICT'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_source_scores'))
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_source_scores')),
+    sa.UniqueConstraint('run_id', 'source_id', 'score_kind', name=op.f('uq_source_scores_run_source_kind'))
     )
     with op.batch_alter_table('source_scores', schema=None) as batch_op:
         batch_op.create_index('ix_source_scores_expires_at', ['expires_at'], unique=False)
-        batch_op.create_index('ix_source_scores_run_source', ['run_id', 'source_id'], unique=False)
 
     with op.batch_alter_table('ai_calls', schema=None) as batch_op:
         batch_op.add_column(sa.Column('owner_scope', sa.String(length=16), nullable=True))
@@ -293,7 +293,6 @@ def downgrade() -> None:
         batch_op.drop_column('owner_scope')
 
     with op.batch_alter_table('source_scores', schema=None) as batch_op:
-        batch_op.drop_index('ix_source_scores_run_source')
         batch_op.drop_index('ix_source_scores_expires_at')
 
     op.drop_table('source_scores')
