@@ -52,3 +52,48 @@ def hard_kill(pid: int) -> None:
         psutil.Process(pid).kill()
     except psutil.NoSuchProcess:
         pass
+
+
+def hold_run_job(engine: Any, run_id: str, *, worker: str = "w-test") -> str:
+    """The lease token of a discovery run's job: the token it already holds, else lease it through the queue.
+
+    Tests that run the Executor directly use this so the run fence (P5-FENCE) sees a real held lease.
+    """
+    from sqlalchemy import select
+
+    from factory.backend.database.models import DiscoveryRun, Job
+    from factory.backend.jobs.queue import JobQueue
+    from factory.backend.jobs.states import ResourceClass
+
+    runs, jobs = DiscoveryRun.__table__, Job.__table__
+    with engine.connect() as conn:
+        job = conn.execute(select(jobs.c.id, jobs.c.lease_token, jobs.c.state).join(
+            runs, runs.c.job_id == jobs.c.id).where(runs.c.id == run_id)).one()
+    if job.lease_token and job.state in ("LEASED", "RUNNING"):
+        return job.lease_token
+    lease = JobQueue(engine).lease(worker, ResourceClass.NET)
+    assert lease is not None and lease.job_id == job.id, "the run's job was not the next NET job"
+    return lease.token
+
+
+def take_over_job(engine: Any, *, release_worker: str | None = None, worker: str = "w-B") -> Any:
+    """Another worker takes the NET job a worker held: reclaimed past its expiry, or (``release_worker``) handed back.
+
+    ``release_worker`` gives the attempt back (``release_owned_by``), so the new lease has the SAME attempt number.
+    Returns the new Lease. The caller's old lease token no longer matches the job.
+    """
+    from datetime import timedelta
+
+    from factory.backend.core.ids import utcnow
+    from factory.backend.jobs.queue import JobQueue
+    from factory.backend.jobs.states import ResourceClass
+
+    queue = JobQueue(engine)
+    later = utcnow() + timedelta(hours=1)
+    if release_worker is not None:
+        assert queue.release_owned_by(release_worker, reason="test: stopped on purpose", now=later)
+    else:
+        assert queue.reclaim_expired(now=later)
+    lease = queue.lease(worker, ResourceClass.NET, now=later + timedelta(hours=1))
+    assert lease is not None
+    return lease

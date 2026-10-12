@@ -25,7 +25,7 @@ def discovery_run(ctx: JobContext) -> dict[str, Any]:
     if not isinstance(run_id, str) or not run_id:
         raise PermanentJobError("discovery.run needs a run_id")
     executor = Executor(ctx.engine, ctx.settings, job_id=ctx.lease.job_id, attempt=ctx.lease.attempt,
-                        max_attempts=ctx.lease.max_attempts, check_cancelled=ctx.check_cancelled)
+                        lease_token=ctx.lease.token, max_attempts=ctx.lease.max_attempts, check_cancelled=ctx.check_cancelled)
     try:
         return executor.execute(run_id)
     except RunRetry as exc:

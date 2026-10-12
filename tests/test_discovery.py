@@ -62,6 +62,7 @@ from factory.backend.discovery.youtube import (
 )
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.settings import PROJECT_ROOT
+from tests.helpers import hold_run_job
 
 FIXTURE = PROJECT_ROOT / "tests" / "fixtures" / "youtube_discovery.json"
 NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
@@ -91,9 +92,14 @@ def make_profile(settings, engine, ctx, **params):
                                    params={**base, **params}, actor="ui")
 
 
+def executor_for(engine, settings, run_id, **kwargs):
+    """An Executor holding the run's job lease, as the worker does (the run fence needs a real held lease)."""
+    return runs.Executor(engine, settings, lease_token=hold_run_job(engine, run_id), **kwargs)
+
+
 def run_now(settings, engine, ctx, profile_id, **executor):
     run = svc.start_run(engine, settings, ctx, profile_id, actor="ui")
-    result = runs.Executor(engine, settings, **executor).execute(run["id"])
+    result = executor_for(engine, settings, run["id"], **executor).execute(run["id"])
     return run["id"], result
 
 
@@ -222,7 +228,7 @@ def test_quota_is_not_money_and_a_provider_quota_answer_stops_the_day(disc):
     run_id, _ = None, None
     run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
     with pytest.raises(runs.RunFailed) as exc:
-        runs.Executor(engine, settings).execute(run["id"])
+        executor_for(engine, settings, run["id"]).execute(run["id"])
     assert exc.value.code == "PROVIDER_QUOTA_EXHAUSTED"
     [failed] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert failed["state"] == "FAILED" and failed["error_code"] == "PROVIDER_QUOTA_EXHAUSTED"
@@ -481,10 +487,10 @@ def test_transient_errors_retry_through_the_queue_then_fail(disc):
     profile = make_profile(settings, engine, gaming, queries=["rate test"])
     run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
     with pytest.raises(runs.RunRetry):
-        runs.Executor(engine, settings, attempt=1, max_attempts=2).execute(run["id"])
+        executor_for(engine, settings, run["id"], attempt=1, max_attempts=2).execute(run["id"])
     assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "RUNNING"
     with pytest.raises(runs.RunFailed):
-        runs.Executor(engine, settings, attempt=2, max_attempts=2).execute(run["id"])
+        executor_for(engine, settings, run["id"], attempt=2, max_attempts=2).execute(run["id"])
     [failed] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert (failed["state"], failed["error_code"], failed["attempts"]) == ("FAILED", "RATE_LIMITED", 2)
 
@@ -508,7 +514,7 @@ def test_a_cancelled_run_writes_nothing_more(disc):
         if calls["n"] == 2:
             cancel_during_work()
 
-    result = runs.Executor(engine, settings, check_cancelled=check).execute(run["id"])
+    result = executor_for(engine, settings, run["id"], check_cancelled=check).execute(run["id"])
     assert result["skipped"] is True
     [cancelled] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert cancelled["state"] == "CANCELLED" and count(engine, DiscoveryEvent) == 0
@@ -558,11 +564,11 @@ def test_resume_after_a_stop_between_results_and_ranking(disc):
     runs.Executor._rank = broken_rank
     try:
         with pytest.raises(Stop):
-            runs.Executor(engine, settings).execute(run["id"])
+            executor_for(engine, settings, run["id"]).execute(run["id"])
     finally:
         runs.Executor._rank = original
     events_before = count(engine, DiscoveryEvent)
-    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2).execute(run["id"])
     assert count(engine, DiscoveryEvent) == events_before            # results not fetched or written twice
     assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "COMPLETED"
 
@@ -591,13 +597,13 @@ def test_a_retry_after_a_metadata_error_does_not_search_again(disc, monkeypatch)
 
     monkeypatch.setattr(runs, "build_provider", flaky_videos_list)
     with pytest.raises(runs.RunRetry):
-        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
+        executor_for(engine, settings, run["id"], attempt=1, max_attempts=3).execute(run["id"])
     [waiting] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     checkpoint = waiting["search_checkpoint"]
     assert waiting["state"] == "RUNNING" and checkpoint["search_calls"] == 2
     assert {k for c in checkpoint["candidates"] for k in c} == {"id", "q", "page", "pos", "matched"}  # IDs only
     searches = count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH")
-    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2, max_attempts=3).execute(run["id"])
     assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == searches == 2
     [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert done["state"] == "COMPLETED" and done["search_checkpoint"] is None
@@ -626,11 +632,11 @@ def test_a_retry_after_an_interrupted_search_continues_where_it_stopped(disc, mo
 
     monkeypatch.setattr(runs, "build_provider", busy_on_the_second_search)
     with pytest.raises(OperationalError):
-        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
+        executor_for(engine, settings, run["id"], attempt=1, max_attempts=3).execute(run["id"])
     [waiting] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     checkpoint = waiting["search_checkpoint"]
     assert (checkpoint["complete"], checkpoint["search_calls"], checkpoint["pages_done"]) == (False, 1, [[0, 0]])
-    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2, max_attempts=3).execute(run["id"])
     assert searched == ["gaming", "speedrun", "speedrun"]                 # "gaming" is not searched again
     assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 2
     [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
@@ -696,8 +702,8 @@ def test_a_retry_with_no_search_calls_left_keeps_the_checkpointed_results(disc, 
 
     monkeypatch.setattr(runs, "build_provider", stopped_while_the_second_call_is_out)
     with pytest.raises(OperationalError):
-        runs.Executor(engine, settings, attempt=1, max_attempts=3).execute(run["id"])
-    runs.Executor(engine, settings, attempt=2, max_attempts=3).execute(run["id"])
+        executor_for(engine, settings, run["id"], attempt=1, max_attempts=3).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2, max_attempts=3).execute(run["id"])
     assert searched == ["gaming", "speedrun"]                            # the allocation is used up: no third call
     assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 2
     [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
@@ -720,8 +726,8 @@ def test_a_run_without_hits_is_not_searched_again_on_retry(disc, monkeypatch):
 
     monkeypatch.setattr(runs.Executor, "_finish", busy_once)
     with pytest.raises(OperationalError):
-        runs.Executor(engine, settings).execute(run["id"])
-    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+        executor_for(engine, settings, run["id"]).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2).execute(run["id"])
     assert count(engine, QuotaLedgerEntry, QuotaLedgerEntry.bucket == "SEARCH") == 1
     [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
     assert (done["state"], done["counts"]["search_calls"], done["counts"]["candidates"]) == ("COMPLETED", 1, 0)
@@ -743,7 +749,7 @@ def test_a_run_cancelled_after_its_results_sends_no_ai_call(disc, monkeypatch):
     monkeypatch.setattr(runs.Executor, "_write_results", write_then_cancel)
     sent = []
     monkeypatch.setattr(MockAIProvider, "complete", lambda self, *a, **k: sent.append(a) or pytest.fail("sent"))
-    assert runs.Executor(engine, settings).execute(run["id"])["skipped"] is True
+    assert executor_for(engine, settings, run["id"]).execute(run["id"])["skipped"] is True
     assert sent == [] and count(engine, AICall) == 0
     assert rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["state"] == "CANCELLED"
 
@@ -765,10 +771,10 @@ def test_an_ai_batch_that_may_have_run_is_never_sent_again(disc, monkeypatch):
 
     monkeypatch.setattr(MockAIProvider, "complete", killed_while_the_request_is_out)
     with pytest.raises(WorkerKilled):
-        runs.Executor(engine, settings).execute(run["id"])
+        executor_for(engine, settings, run["id"]).execute(run["id"])
     [call] = rows(engine, AICall)
     assert call["state"] == "SUBMITTING" and call["subject_key"] and len(sent) == 1
-    runs.Executor(engine, settings, attempt=2).execute(run["id"])     # would raise WorkerKilled if it resent
+    executor_for(engine, settings, run["id"], attempt=2).execute(run["id"])     # would raise WorkerKilled if it resent
     assert len(sent) == 1
     [call] = rows(engine, AICall)
     assert (call["state"], call["error_class"]) == ("OUTCOME_UNKNOWN", "INTERRUPTED")
@@ -797,11 +803,11 @@ def test_a_stop_after_ai_ranking_keeps_its_scores_and_calls_nothing_again(disc, 
 
     monkeypatch.setattr(runs.Executor, "_finish", stop)
     with pytest.raises(Stop):
-        runs.Executor(engine, settings).execute(run["id"])
+        executor_for(engine, settings, run["id"]).execute(run["id"])
     judged = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
     assert judged and {s["status"] for s in judged} == {"OK"}           # stored per batch, before the end
     monkeypatch.setattr(runs.Executor, "_finish", original)
-    runs.Executor(engine, settings, attempt=2).execute(run["id"])
+    executor_for(engine, settings, run["id"], attempt=2).execute(run["id"])
     assert count(engine, AICall) == 1
     again = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
     assert {s["id"] for s in again} == {s["id"] for s in judged}
@@ -833,9 +839,10 @@ def test_a_run_that_is_no_longer_running_books_no_quota(disc):
 
     profile = make_profile(settings, engine, gaming)
     run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
+    token = hold_run_job(engine, run["id"])
     runs.cancel_run(engine, JobQueue(engine), account_id=gaming.id, run_id=run["id"], actor="ui")
     guard = QuotaGuard(engine, cfg(settings), "FIXTURE", run_id=run["id"], profile_id=profile["id"],
-                       account_id=gaming.id, search_allocation=10)
+                       account_id=gaming.id, search_allocation=10, lease_token=token)
     with pytest.raises(RunStopped), guard.request("search.list"):
         pytest.fail("a cancelled run must not send")
     assert count(engine, QuotaLedgerEntry) == 0
@@ -863,7 +870,7 @@ def test_searching_stops_once_the_candidate_limit_is_reached(disc):
     settings, engine, gaming, _ = disc
     profile = make_profile(settings, engine, gaming, queries=["gaming", "speedrun"])
     run = svc.start_run(engine, settings, gaming, profile["id"], actor="ui")
-    executor = runs.Executor(engine, settings)
+    executor = executor_for(engine, settings, run["id"])
     executor.cfg = executor.cfg.model_copy(update={
         "limits": executor.cfg.limits.model_copy(update={"max_candidates_per_run": 2})})
     executor.execute(run["id"])
@@ -882,7 +889,7 @@ def test_a_trend_never_outlives_the_older_snapshot_it_was_computed_from(disc):
         run = runs.start_run(engine, settings, account_id=gaming.id, profile_id=profile["id"],
                              account_niche=gaming.niche, account_time_zone=gaming.time_zone, trigger="MANUAL",
                              actor="ui", now=at)
-        runs.Executor(engine, settings, clock=lambda at=at: at).execute(run["id"])
+        executor_for(engine, settings, run["id"], clock=lambda at=at: at).execute(run["id"])
         run_ids.append(run["id"])
     older = {s["source_id"]: s["retain_until"]
              for s in rows(engine, SourceMetricSnapshot, SourceMetricSnapshot.run_id == run_ids[0])}
@@ -918,7 +925,7 @@ def test_daily_schedule_starts_one_run_per_local_day(disc):
     assert svc.due_scheduled_runs(engine, settings, early) == []
     late = datetime(2026, 10, 6, 5, 0, tzinfo=UTC)                   # 10:00 in Tashkent
     [run_id] = svc.due_scheduled_runs(engine, settings, late)
-    runs.Executor(engine, settings).execute(run_id)
+    executor_for(engine, settings, run_id).execute(run_id)
     assert svc.due_scheduled_runs(engine, settings, late + timedelta(hours=3)) == []
     [run] = rows(engine, DiscoveryRun, DiscoveryRun.id == run_id)
     assert (run["trigger"], run["requested_by"], run["profile_id"]) == ("SCHEDULED", "scheduler", profile["id"])
@@ -1013,7 +1020,7 @@ def test_api_happy_path_profile_run_results(client):
     r = c.post(f"/api/accounts/gaming/discovery/profiles/{profile['id']}/runs", headers=UI)
     assert r.status_code == 201 and r.json()["state"] == "QUEUED"
     run_id = r.json()["id"]
-    runs.Executor(engine, settings).execute(run_id)
+    executor_for(engine, settings, run_id).execute(run_id)
     detail = c.get(f"/api/accounts/gaming/discovery/runs/{run_id}").json()
     assert detail["run"]["state"] == "COMPLETED" and detail["run"]["quota"]["search_calls"] == 1
     kept = detail["results"]["kept"]
@@ -1048,7 +1055,7 @@ def test_api_errors_carry_a_code_and_never_provider_text(client, monkeypatch):
     r = c.post(f"/api/accounts/gaming/discovery/profiles/{profile['id']}/runs", headers=UI)
     run_id = r.json()["id"]
     with pytest.raises(runs.RunFailed):
-        runs.Executor(engine, settings).execute(run_id)
+        executor_for(engine, settings, run_id).execute(run_id)
     run = c.get(f"/api/accounts/gaming/discovery/runs/{run_id}").json()["run"]
     assert run["state"] == "FAILED" and run["error"]["code"] == "INVALID_CREDENTIAL"
     assert "keyInvalid" not in json.dumps(run)
@@ -1226,3 +1233,148 @@ def test_upgrade_from_0004_keeps_ai_calls_as_global_and_downgrade_round_trips(se
         assert current_revision(settings.db_url) == "0005"
     finally:
         engine.dispose()
+
+
+# -- P5-FENCE: a worker whose job lease was reclaimed writes nothing ---------------------------------
+
+
+def _started_run(settings, engine, gaming, **params):
+    profile = make_profile(settings, engine, gaming, **params)
+    return svc.start_run(engine, settings, gaming, profile["id"], actor="ui"), profile
+
+
+def test_a_stale_worker_cannot_book_quota(disc):
+    from tests.helpers import take_over_job
+
+    settings, engine, gaming, _ = disc
+    run, profile = _started_run(settings, engine, gaming)
+    stale = hold_run_job(engine, run["id"])
+    take_over_job(engine)
+    guard = QuotaGuard(engine, cfg(settings), "FIXTURE", run_id=run["id"], profile_id=profile["id"],
+                       account_id=gaming.id, search_allocation=10, lease_token=stale)
+    with pytest.raises(RunStopped), guard.request("search.list"):
+        pytest.fail("a stale worker must not send")
+    assert count(engine, QuotaLedgerEntry) == 0
+    with pytest.raises(ValueError):                    # there is no unfenced mode
+        QuotaGuard(engine, cfg(settings), "FIXTURE", run_id=run["id"])
+    with pytest.raises(ValueError):
+        runs.Executor(engine, settings, lease_token="")
+    with pytest.raises(TypeError):
+        runs.Executor(engine, settings)                # type: ignore[call-arg]
+
+
+def test_a_stale_executor_writes_nothing_and_the_current_attempt_completes(disc):
+    from tests.helpers import take_over_job
+
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    run, _profile = _started_run(settings, engine, gaming)
+    stale = executor_for(engine, settings, run["id"])
+    started = stale._begin(run["id"])                  # attempt 1 starts, then its worker hangs and loses the lease
+    assert started.state == "RUNNING"
+    new = take_over_job(engine)
+    current = runs.Executor(engine, settings, job_id=new.job_id, attempt=new.attempt, lease_token=new.token)
+    assert current._begin(run["id"]) is not None
+    version = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])[0]["version"]
+
+    fetched = runs.Fetched([], {}, {}, 0, [])
+    with pytest.raises(runs.RunGone):
+        stale._write_results(started, fetched)
+    with pytest.raises(runs.RunGone):
+        stale._save_checkpoint(run["id"], runs.SearchProgress())
+    with pytest.raises(runs.RunGone):
+        stale._store_ai(run["id"], {})
+    with pytest.raises(runs.RunGone):
+        stale._finish(run["id"], {"reason": None, "total": 0})
+    stale._update(run["id"], state="RUNNING", warning=runs._warning("RETRYING", attempt=1, reason="X"))
+    stale.fail(run["id"], "INTERNAL_ERROR", "stale")
+    assert stale.execute(run["id"]) == {"run_id": run["id"], "skipped": True}
+    [row] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert (row["state"], row["version"], row["error_code"], row["warnings"]) == ("RUNNING", version, None, [])
+    assert count(engine, Source) == count(engine, SourceScore) == count(engine, AICall) == 0
+    assert count(engine, QuotaLedgerEntry) == 0
+
+    assert current.execute(run["id"]) == {"run_id": run["id"], "state": "COMPLETED"}      # the owner finishes the run
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert done["state"] == "COMPLETED" and done["ranking"]["ai_state"] == "COMPLETED"
+    assert count(engine, Source) > 0 and count(engine, AICall) == 1
+
+
+def test_a_run_is_not_started_by_a_worker_that_does_not_hold_its_job(disc):
+    from tests.helpers import take_over_job
+
+    settings, engine, gaming, _ = disc
+    run, _profile = _started_run(settings, engine, gaming)
+    stale = hold_run_job(engine, run["id"])
+    take_over_job(engine)
+    assert runs.Executor(engine, settings, lease_token=stale).execute(run["id"]) == {"run_id": run["id"],
+                                                                                    "skipped": True}
+    [row] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert row["state"] == "QUEUED" and row["attempts"] == 0 and count(engine, QuotaLedgerEntry) == 0
+
+
+def test_a_takeover_while_the_ai_request_is_out_never_sends_the_batch_twice(disc, monkeypatch):
+    """Review scenario: attempt A's request is out when its lease is reclaimed and attempt B runs the whole run."""
+    from tests.helpers import take_over_job
+
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    run, _profile = _started_run(settings, engine, gaming)
+    token_a = hold_run_job(engine, run["id"])
+    sent: list[str] = []
+    original = MockAIProvider.complete
+    nested: dict[str, object] = {}
+
+    def complete(self, model_id, request, *, structured_output=False):
+        sent.append(model_id)
+        if len(sent) == 1:                              # A's request is out: its lease is reclaimed, B runs the run
+            new = take_over_job(engine)
+            nested["result"] = runs.Executor(engine, settings, job_id=new.job_id, attempt=2,
+                                             lease_token=new.token).execute(run["id"])
+        return original(self, model_id, request, structured_output=structured_output)
+
+    monkeypatch.setattr(MockAIProvider, "complete", complete)
+    result = runs.Executor(engine, settings, job_id=None, attempt=1, lease_token=token_a).execute(run["id"])
+    assert result == {"run_id": run["id"], "skipped": True}           # A was fenced when it tried to store its answer
+    assert nested["result"] == {"run_id": run["id"], "state": "COMPLETED"}
+    assert len(sent) == 1                                              # B did not send the batch again
+    sendable = ("SUBMITTING", "SUCCESS", "OUTCOME_UNKNOWN")
+    per_subject: dict[str, int] = {}
+    for call in rows(engine, AICall):
+        if call["state"] in sendable:
+            per_subject[call["subject_key"]] = per_subject.get(call["subject_key"], 0) + 1
+    assert per_subject and max(per_subject.values()) == 1
+    [done] = rows(engine, DiscoveryRun, DiscoveryRun.id == run["id"])
+    assert done["state"] == "COMPLETED" and done["ranking"]["ai_reason"] == "AI_NOT_REPEATED"
+    ai = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert ai and {s["status"] for s in ai} == {"NOT_COMPUTED"}
+    assert {s["reasons"][0]["code"] for s in ai} == {"AI_NOT_REPEATED"}
+
+
+def test_an_unknown_outcome_with_a_new_attempt_marks_the_subject_not_repeated(disc, monkeypatch):
+    from factory.backend.ai.contract import CallOutcome, FailureKind, ProviderCallError
+    from tests.helpers import take_over_job
+
+    settings, engine, gaming, _ = disc
+    set_role_model(engine, settings.configs_dir, "BULK_FILTER", "mock-chat", actor="cli", provider="mock")
+    run, _profile = _started_run(settings, engine, gaming)
+    token_a = hold_run_job(engine, run["id"])
+    sent: list[str] = []
+    taken: dict[str, object] = {}
+
+    def times_out_after_the_takeover(self, model_id, request, *, structured_output=False):
+        sent.append(model_id)
+        taken["lease"] = take_over_job(engine)         # A's lease is reclaimed while its request is out
+        raise ProviderCallError(CallOutcome.OUTCOME_UNKNOWN, FailureKind.TIMEOUT, "mock: no answer in time")
+
+    monkeypatch.setattr(MockAIProvider, "complete", times_out_after_the_takeover)
+    stale = runs.Executor(engine, settings, attempt=1, lease_token=token_a).execute(run["id"])
+    assert stale == {"run_id": run["id"], "skipped": True}             # A is fenced; its outcome was still recorded
+    [call] = rows(engine, AICall)
+    assert call["state"] == "OUTCOME_UNKNOWN" and call["error_class"] == "TIMEOUT" and len(sent) == 1
+    new = taken["lease"]
+    done = runs.Executor(engine, settings, attempt=2, lease_token=new.token).execute(run["id"])
+    assert done == {"run_id": run["id"], "state": "COMPLETED"} and len(sent) == 1       # no retry, no fallback
+    ai = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
+    assert ai and {s["status"] for s in ai} == {"NOT_COMPUTED"}
+    assert {s["reasons"][0]["code"] for s in ai} == {"AI_NOT_REPEATED"}

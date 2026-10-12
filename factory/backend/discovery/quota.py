@@ -9,8 +9,10 @@ transaction that also checks:
 * for search calls, the profile's own daily allocation (per-profile split);
 * whether the provider already answered "quota exceeded" today.
 
-So two runs can never both spend the last call, and a run that was cancelled
-books nothing more (the check reads the run row in the same transaction).
+So two runs can never both spend the last call, and a caller that no longer owns
+the run books nothing more: the run must still be RUNNING and its job held with
+the caller's lease token (the run fence, P5-FENCE), checked in the same
+transaction, so a cancelled run and a worker whose lease was reclaimed both stop.
 The ledger is the Factory's record; Google's counter stays the authority, which is why a provider's own
 "quota exceeded" answer stops further requests for that quota day. A request
 that is booked counts even if it fails afterwards (Google charges failed
@@ -30,13 +32,13 @@ from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import DiscoveryRun, QuotaLedgerEntry
+from factory.backend.database.models import QuotaLedgerEntry
 from factory.backend.discovery.config import YouTubeConfig
+from factory.backend.jobs import fence
 
 PROVIDER = "YOUTUBE"
 SEARCH_BUCKET = "SEARCH"
 _ledger = QuotaLedgerEntry.__table__
-_runs = DiscoveryRun.__table__
 
 
 class QuotaRefused(Exception):
@@ -49,7 +51,7 @@ class QuotaRefused(Exception):
 
 
 class RunStopped(Exception):
-    """The request was not sent: the run it belongs to is no longer RUNNING (cancelled or closed)."""
+    """The request was not sent: the caller no longer owns the run (cancelled, closed or its lease was reclaimed)."""
 
 
 def quota_day(cfg: YouTubeConfig, now: datetime) -> str:
@@ -138,6 +140,11 @@ class QuotaGuard:
     account_id: str | None = None
     search_allocation: int | None = None   # the profile's daily search calls
     clock: Callable[[], datetime] = utcnow
+    lease_token: str | None = None       # the worker's job lease: required with ``run_id`` (the run fence)
+
+    def __post_init__(self) -> None:
+        if self.run_id is not None and not self.lease_token:
+            raise ValueError("a run-owned quota guard needs its worker's lease token")
 
     @contextmanager
     def request(self, operation: str) -> Iterator[Ticket]:
@@ -149,6 +156,7 @@ class QuotaGuard:
         try:
             yield ticket
         finally:
+            # Not fenced: this records the outcome of a request that was already booked (and maybe sent).
             with write_transaction(self.engine) as conn:
                 conn.execute(update(_ledger).where(_ledger.c.id == ticket.id).values(
                     outcome=ticket.outcome, http_status=ticket.http_status, reason=ticket.reason,
@@ -159,10 +167,8 @@ class QuotaGuard:
         day = quota_day(self.cfg, now)
         allowance = self.cfg.buckets[bucket].factory_allowance_per_day
         with write_transaction(self.engine) as conn:
-            if self.run_id is not None:
-                state = conn.execute(select(_runs.c.state).where(_runs.c.id == self.run_id)).scalar()
-                if state != "RUNNING":
-                    raise RunStopped(self.run_id)
+            if self.run_id is not None and not fence.is_owner(conn, self.run_id, self.lease_token or ""):
+                raise RunStopped(self.run_id)
             if provider_exhausted(conn, bucket, day):
                 raise QuotaRefused("PROVIDER_QUOTA_EXHAUSTED", bucket,
                                    "YouTube reported the daily quota as used up; requests wait for the next quota day.")

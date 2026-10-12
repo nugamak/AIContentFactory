@@ -50,8 +50,11 @@ from factory.backend.ai.schemas import ModelOutputError, parse_rank_metadata
 from factory.backend.core.ids import new_ulid
 from factory.backend.core.money import Money
 from factory.backend.database.base import make_engine, write_transaction
-from factory.backend.database.models import Account, AICall, AuditLog, DiscoveryProfile, DiscoveryRun
+from factory.backend.database.models import Account, AICall, AuditLog, DiscoveryProfile, DiscoveryRun, Job
 from factory.backend.jobs.control import write_state
+from factory.backend.jobs.queue import JobQueue, JobSpec, enqueue_in
+from factory.backend.jobs.states import ResourceClass
+from tests.helpers import take_over_job
 
 RUN_SCHEMA = "discovery.rank_metadata.v1"
 
@@ -78,7 +81,13 @@ def owner(engine):
             id=run_id, profile_id=profile_id, account_id=account_id, intent="CLIP_SOURCE", provider="YOUTUBE",
             trigger="MANUAL", requested_by="ui", profile_version=1, params={}, params_sha256="0" * 64,
             data_origin="FIXTURE", state="RUNNING", attempts=1, warnings=[], counts={}, version=1, created_at=now))
-    return CallOwner(discovery_run_id=run_id, account_id=account_id)
+        job = enqueue_in(conn, JobSpec("discovery.run", ResourceClass.NET, {"run_id": run_id}, account_id=account_id),
+                         now=now)
+        conn.execute(DiscoveryRun.__table__.update().where(DiscoveryRun.__table__.c.id == run_id).values(
+            job_id=job.job_id))
+    lease = JobQueue(engine).lease("w-A", ResourceClass.NET)           # the worker that owns the run
+    assert lease is not None and lease.job_id == job.job_id
+    return CallOwner(discovery_run_id=run_id, account_id=account_id, job_id=lease.job_id, lease_token=lease.token)
 
 
 def calls(engine) -> list[dict]:
@@ -752,3 +761,144 @@ def test_only_the_gateway_instance_has_a_default_env_var(tmp_path, migrated):
     routing = load_routing_file(missing)          # the file loads; the instance cannot be built without its variable
     with pytest.raises(RoutingError, match="env_var"):
         ProviderRegistry.from_config(migrated, routing)
+
+
+# -- P5-FENCE: a worker whose job lease was taken back cannot reserve or send -------------------
+
+
+def _run_args(migrated):
+    prompt, refs = rank_prompt(migrated)
+    return prompt, (lambda raw: parse_rank_metadata(raw, refs))
+
+
+def _owner_of(owner, lease):
+    return CallOwner(discovery_run_id=owner.discovery_run_id, account_id=owner.account_id, job_id=lease.job_id,
+                     lease_token=lease.token)
+
+
+def _paid_held(engine) -> int:
+    with engine.connect() as conn:
+        return budget.usage(conn, budget.read_policy(engine, "Asia/Tashkent"))["today"]["amount_micros"]
+
+
+@pytest.mark.parametrize("release", [False, True], ids=["reclaimed-after-expiry", "released-same-attempt-number"])
+def test_a_stale_worker_cannot_reserve(migrated, engine, owner, release):
+    prompt, parse = _run_args(migrated)
+    old_attempt = _attempts(engine, owner.job_id)
+    new = take_over_job(engine, release_worker="w-A" if release else None)
+    if release:                          # release gives the attempt back, so both attempts carry the same number
+        assert new.attempt == old_attempt == 1
+    provider = MockAIProvider("mock")
+    runner, _ = runner_with(engine, migrated, provider)
+    with pytest.raises(OwnerStopped):
+        runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=mock_route(ModelRef("mock", "mock-chat")))
+    assert provider.calls == [] and calls(engine) == [] and _paid_held(engine) == 0
+    # the current holder of the lease is the owner now
+    done = runner.run(AIRole.BULK_FILTER, prompt, parse, owner=_owner_of(owner, new),
+                      route=mock_route(ModelRef("mock", "mock-chat")))
+    assert done.ref.provider_id == "mock" and [c["state"] for c in calls(engine)] == ["SUCCESS"]
+
+
+def _attempts(engine, job_id) -> int:
+    with engine.connect() as conn:
+        return conn.execute(select(Job.__table__.c.attempts).where(Job.__table__.c.id == job_id)).scalar_one()
+
+
+def test_a_stale_worker_cannot_claim_a_reservation_it_made_before_the_takeover(migrated, engine, owner, monkeypatch):
+    prompt, parse = _run_args(migrated)
+    provider = MockAIProvider("mock")
+    runner, _ = runner_with(engine, migrated, provider)
+    reserve = runner._reserve
+
+    def reserve_then_lose_the_lease(*args, **kwargs):
+        call_id = reserve(*args, **kwargs)
+        take_over_job(engine)                          # between the reservation and the claim
+        return call_id
+
+    monkeypatch.setattr(runner, "_reserve", reserve_then_lose_the_lease)
+    with pytest.raises(OwnerStopped):
+        runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=mock_route(ModelRef("mock", "mock-chat")))
+    assert provider.calls == []                          # nothing was sent
+    [row] = calls(engine)
+    assert (row["state"], row["error_class"], row["submitted_at"]) == ("DEFINITE_FAILURE", "NOT_SENT", None)
+
+
+def test_an_unknown_outcome_after_a_takeover_is_recorded_and_never_retried_or_resent(migrated, engine, owner):
+    from factory.backend.ai.calls import subjects_sent
+
+    prompt, parse = _run_args(migrated)
+
+    class TimesOutWhileTakenOver(MockAIProvider):
+        def complete(self, model_id, request, *, structured_output=False):
+            take_over_job(engine)                        # the lease is reclaimed while the request is out
+            return super().complete(model_id, request, structured_output=structured_output)
+
+    first, second = TimesOutWhileTakenOver("mock", script=["unknown"]), MockAIProvider("backup")
+    runner, _ = runner_with(engine, migrated, first, second)
+    route = mock_route(ModelRef("mock", "mock-chat"), ModelRef("backup", "mock-chat"))
+    with pytest.raises(AIOutcomeUnknown):
+        runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=route, subject_key="batch-1")
+    assert len(first.calls) == 1 and second.calls == []          # no fallback
+    [row] = calls(engine)
+    assert (row["state"], row["error_class"]) == ("OUTCOME_UNKNOWN", "TIMEOUT")   # the stale worker still records it
+    with engine.connect() as conn:
+        assert subjects_sent(conn, discovery_run_id=owner.discovery_run_id) == {"batch-1"}
+
+
+def _insert_call(engine, owner, *, state, subject, request_id, error_class=None):
+    with write_transaction(engine) as conn:
+        conn.execute(AICall.__table__.insert().values(
+            id=new_ulid(), provider="mock", model="mock-chat", role="BULK_FILTER", owner_scope="DISCOVERY_RUN",
+            discovery_run_id=owner.discovery_run_id, account_id=owner.account_id, request_id=request_id,
+            route_position=0, state=state, success=state == "SUCCESS", error_class=error_class, subject_key=subject,
+            estimated_cost_micros=0, estimated_cost_currency="USD", created_at=datetime.now(UTC)))
+
+
+@pytest.mark.parametrize("state, error_class", [("OUTCOME_UNKNOWN", "INTERRUPTED"), ("SUBMITTING", None),
+                                                ("SUCCESS", None), ("DEFINITE_FAILURE", "INVALID_OUTPUT")])
+def test_a_subject_another_request_may_have_sent_is_never_claimed_again(migrated, engine, owner, state, error_class):
+    prompt, parse = _run_args(migrated)
+    _insert_call(engine, owner, state=state, subject="batch-1", request_id=new_ulid(), error_class=error_class)
+    provider = MockAIProvider("mock")
+    runner, _ = runner_with(engine, migrated, provider)
+    with pytest.raises(CallSuperseded) as refused:
+        runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=mock_route(ModelRef("mock", "mock-chat")),
+                   subject_key="batch-1")
+    assert not isinstance(refused.value, OwnerStopped) and provider.calls == []
+    mine = [c for c in calls(engine) if c["state"] == "DEFINITE_FAILURE" and c["error_class"] == "NOT_SENT"]
+    assert len(mine) == 1 and mine[0]["submitted_at"] is None
+    # another subject is still free
+    done = runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=mock_route(ModelRef("mock", "mock-chat")),
+                      subject_key="batch-2")
+    assert done.ref.provider_id == "mock" and len(provider.calls) == 1
+
+
+def test_a_fallback_inside_one_run_may_follow_an_invalid_answer_for_the_same_subject(migrated, engine, owner):
+    prompt, parse = _run_args(migrated)
+    first, second = MockAIProvider("mock", script=["wrong_shape"]), MockAIProvider("backup")
+    runner, _ = runner_with(engine, migrated, first, second)
+    route = mock_route(ModelRef("mock", "mock-chat"), ModelRef("backup", "mock-chat"))
+    done = runner.run(AIRole.BULK_FILTER, prompt, parse, owner=owner, route=route, subject_key="batch-1")
+    assert done.ref.provider_id == "backup" and len(first.calls) == len(second.calls) == 1
+    rows_ = calls(engine)
+    assert [(r["state"], r["error_class"]) for r in rows_] == [("DEFINITE_FAILURE", "INVALID_OUTPUT"), ("SUCCESS", None)]
+    assert rows_[0]["request_id"] == rows_[1]["request_id"]
+
+
+def test_the_claim_is_once_per_subject_even_if_two_requests_reserved_it(migrated, engine, owner):
+    """Two requests reserve the same subject; only the first to claim sends."""
+    prompt, _ = _run_args(migrated)
+    provider = MockAIProvider("mock")
+    runner, _ = runner_with(engine, migrated, provider)
+    request = ChatRequest(messages=prompt.messages, schema_id=prompt.template.schema)
+    ref = ModelRef("mock", "mock-chat")
+    ids = [runner._reserve(AIRole.BULK_FILTER, ref, provider, None, request, prompt, owner, new_ulid(), 0, "batch-1")
+           for _ in range(2)]
+    outcomes = []
+    for call_id in ids:
+        try:
+            runner._submit(call_id, provider, ref, None, request, owner)
+            outcomes.append("sent")
+        except CallSuperseded:
+            outcomes.append("refused")
+    assert outcomes == ["sent", "refused"] and len(provider.calls) == 1

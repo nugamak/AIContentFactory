@@ -10,9 +10,17 @@ Rules enforced here:
 * A paid call needs paid AI switched on and a successful budget reservation;
   the reservation is the ai_calls row, written before anything is sent.
 * One submission per row. No transaction is open while the provider works.
-* Nothing is reserved or sent for a run that is no longer RUNNING (cancelled,
-  failed or finished): both the reservation and the claim before sending
-  check the owning run's state in the same transaction (OwnerStopped).
+* Nothing is reserved or sent unless the caller still owns the run (P5-FENCE):
+  the run is RUNNING and its job is held with the caller's lease token. Both
+  the reservation and the claim before sending check this in their own
+  transaction (OwnerStopped), so a cancelled run, a reclaimed lease or a
+  worker superseded by a newer attempt sends nothing. Recording the answer of
+  a request that was already sent (``_finish``, ``_mark_invalid``) is not
+  fenced: the money was spent, so the outcome must be written.
+* The claim is also once per subject: a subject that another request of the
+  same run already submitted (or got an unusable answer for) is never
+  claimed again (CallSuperseded). A fallback inside one ``run()`` shares its
+  request ID and is not affected.
 * A row that a stopped worker left behind is settled by ``settle_interrupted``:
   RESERVED was provably never sent (released), SUBMITTING becomes
   OUTCOME_UNKNOWN. Callers use ``subject_key`` to see that something was
@@ -35,6 +43,7 @@ from datetime import datetime
 from typing import Any, Generic, TypeVar
 
 from sqlalchemy import Connection, Engine, exists, insert, select, update
+from sqlalchemy.sql.elements import ColumnElement
 
 from factory.backend.ai import budget
 from factory.backend.ai.contract import (
@@ -54,13 +63,13 @@ from factory.backend.core.ids import canonical_json, new_ulid, sha256_hex, utcno
 from factory.backend.core.logging import get_logger
 from factory.backend.core.money import Money
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import AICall, DiscoveryRun
+from factory.backend.database.models import AICall
+from factory.backend.jobs import fence
 from factory.backend.settings import Settings
 
 log = get_logger(__name__)
 T = TypeVar("T")
 _calls = AICall.__table__
-_runs = DiscoveryRun.__table__
 
 # States of a call that may still be in flight or may have run.
 OPEN_STATES = ("RESERVED", "SUBMITTING")
@@ -75,11 +84,15 @@ class CallOwner:
     account_id: str | None = None
     job_id: str | None = None
     global_reason: str | None = None
+    # The owning worker's lease token (memory only, never stored): the fence of a run-owned call.
+    lease_token: str | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.discovery_run_id is not None:
             if not self.account_id or self.global_reason is not None:
                 raise ValueError("a run-owned call needs the account and no GLOBAL reason")
+            if not self.lease_token:
+                raise ValueError("a run-owned call needs its worker's lease token")
         elif not (self.global_reason or "").strip():
             raise ValueError("a call without an owning run must state its GLOBAL reason")
 
@@ -114,11 +127,11 @@ class AIUnavailable(Exception):
 
 
 class CallSuperseded(Exception):
-    """This worker's reservation was settled by a newer attempt of the same run: stop, send nothing."""
+    """This worker's reservation was settled, or its subject was already submitted by another request: send nothing."""
 
 
 class OwnerStopped(CallSuperseded):
-    """The owning run is no longer RUNNING (cancelled, failed or finished): nothing more is sent for it."""
+    """The caller no longer owns the run (cancelled, failed or finished, or its lease was reclaimed): send nothing."""
 
 
 class AIOutcomeUnknown(Exception):
@@ -169,6 +182,20 @@ def request_fingerprint(ref: ModelRef, request: ChatRequest) -> str:
     }))
 
 
+def _may_have_run(t: Any) -> ColumnElement[bool]:
+    """A row (of table or alias ``t``) whose request was submitted or whose answer was unusable: it may have billed."""
+    return t.c.state.in_(MAY_HAVE_RUN) | t.c.error_class.in_((FailureKind.INVALID_OUTPUT.value,
+                                                              FailureKind.BAD_RESPONSE.value))
+
+
+def _not_sent_before(t: Any) -> ColumnElement[bool]:
+    """Claim-once: no other request of the run already submitted this row's subject (the ``subjects_sent`` rule)."""
+    other = _calls.alias("sent_before")
+    return t.c.subject_key.is_(None) | ~exists().where(
+        other.c.discovery_run_id == t.c.discovery_run_id, other.c.subject_key == t.c.subject_key,
+        other.c.request_id != t.c.request_id, _may_have_run(other))
+
+
 @dataclass
 class ChatRunner:
     engine: Engine
@@ -206,7 +233,7 @@ class ChatRunner:
             call_id = self._reserve(role, ref, provider, entry, request, prompt, owner, request_id, position,
                                     subject_key)
             try:
-                result = self._submit(call_id, provider, ref, entry, request)
+                result = self._submit(call_id, provider, ref, entry, request, owner)
             except ProviderCallError as exc:
                 attempts.append(Attempt(ref, exc.outcome.value, exc.kind.value, call_id))
                 if not exc.definite:
@@ -233,10 +260,9 @@ class ChatRunner:
         now = self.clock()
         call_id = new_ulid()
         with write_transaction(self.engine) as conn:
-            if owner.discovery_run_id is not None:
-                state = conn.execute(select(_runs.c.state).where(_runs.c.id == owner.discovery_run_id)).scalar()
-                if state != "RUNNING":
-                    raise OwnerStopped(owner.discovery_run_id)
+            if owner.discovery_run_id is not None and not fence.is_owner(
+                    conn, owner.discovery_run_id, owner.lease_token or ""):
+                raise OwnerStopped(owner.discovery_run_id)
             if provider.paid:
                 policy = budget.get_policy(conn, self.time_zone)
                 if not policy.enabled:
@@ -258,19 +284,29 @@ class ChatRunner:
         return call_id
 
     def _submit(self, call_id: str, provider: ChatModelProvider, ref: ModelRef, entry: CatalogEntry | None,
-                request: ChatRequest) -> ChatResult:
-        owner_running = _calls.c.discovery_run_id.is_(None) | exists().where(
-            _runs.c.id == _calls.c.discovery_run_id, _runs.c.state == "RUNNING")
+                request: ChatRequest, owner: CallOwner) -> ChatResult:
+        """Claim RESERVED -> SUBMITTING in one transaction, then send. Nothing is sent unless the claim succeeds.
+
+        The claim needs the run fence (a global call has no run) and, for a call with a subject, that no
+        other request of the run already submitted that subject.
+        """
+        conditions = [_calls.c.id == call_id, _calls.c.state == "RESERVED", _not_sent_before(_calls)]
+        if owner.discovery_run_id is not None:
+            conditions.append(fence.run_owned(_calls.c.discovery_run_id, owner.lease_token or ""))
+        owner_lost = False
         try:
             with write_transaction(self.engine) as conn:
-                claimed = conn.execute(update(_calls).where(_calls.c.id == call_id, _calls.c.state == "RESERVED",
-                                                            owner_running)
+                claimed = conn.execute(update(_calls).where(*conditions)
                                        .values(state="SUBMITTING", submitted_at=self.clock())).rowcount
+                if not claimed and owner.discovery_run_id is not None:
+                    owner_lost = not fence.is_owner(conn, owner.discovery_run_id, owner.lease_token or "")
         except Exception:
             self._release_unsent(call_id)          # nothing was sent: give the reservation back
             raise
-        if not claimed:                            # settled meanwhile, or the run stopped: never send
+        if not claimed:                            # no longer ours, settled meanwhile or already sent: never send
             self._release_unsent(call_id)
+            if owner_lost:
+                raise OwnerStopped(owner.discovery_run_id)
             raise CallSuperseded(call_id)
         started = time.monotonic()
         try:
@@ -286,6 +322,10 @@ class ChatRunner:
         cost = actual_cost(entry, result)
         self._finish(call_id, CallOutcome.SUCCESS.value, started, result=result, cost=cost)
         return result
+
+    # _finish, _release_unsent and _mark_invalid are deliberately NOT fenced: they record what happened to a
+    # request that was already sent (or release one that was never sent), and that must be written whoever
+    # owns the run now. The run's own writes are fenced in discovery/runs.py.
 
     def _finish(self, call_id: str, state: str, started: float, *, result: ChatResult | None = None,
                 cost: Money | None = None, error_class: str | None = None, error_message: str | None = None) -> None:
@@ -348,7 +388,5 @@ def settle_interrupted(conn: Connection, *, discovery_run_id: str, now: datetime
 def subjects_sent(conn: Connection, *, discovery_run_id: str) -> set[str]:
     """Subjects of this run that were already submitted and may have run (and billed): never send again."""
     rows = conn.execute(select(_calls.c.subject_key).where(
-        _calls.c.discovery_run_id == discovery_run_id, _calls.c.subject_key.isnot(None),
-        _calls.c.state.in_(MAY_HAVE_RUN) | _calls.c.error_class.in_((FailureKind.INVALID_OUTPUT.value,
-                                                                       FailureKind.BAD_RESPONSE.value)))).all()
+        _calls.c.discovery_run_id == discovery_run_id, _calls.c.subject_key.isnot(None), _may_have_run(_calls))).all()
     return {r.subject_key for r in rows}

@@ -15,8 +15,9 @@ execute (the ``discovery.run`` job, NET worker)
     2. videos.list for every candidate, filters, channels.list, the
        channel baselines (bounded by configs/youtube.toml [limits]);
     3. ONE write transaction: Sources (dedup), DiscoveryEvents, metric
-       snapshots and the deterministic scores, fenced on the run still
-       being RUNNING (a cancelled run writes nothing);
+       snapshots and the deterministic scores, fenced on the run fence
+       (below): a cancelled run or a worker whose job lease was reclaimed
+       writes nothing;
     4. AI ranking in fixed batches (no transaction open during a call);
        each batch's scores are stored as soon as they are known; then
        COMPLETED.
@@ -35,6 +36,17 @@ Failures
     Missing key, rejected key, quota stops and bad requests fail the run
     with a stable code and Factory wording; raw provider text is never
     stored. Cancel marks the run CANCELLED and cancels its job.
+
+The run fence (P5-FENCE, ``jobs/fence.py``)
+    The executor holds the lease token of its job. Everything it starts or
+    records for the run (the checkpoint, the results, the AI scores, the final
+    state, ``fail``, and through ``CallOwner`` / ``QuotaGuard`` every AI
+    reservation, AI claim and quota booking) needs the run RUNNING and the job
+    still held with that token, in the same transaction. A worker whose lease
+    was reclaimed therefore stops, even if a newer attempt owns the run now.
+    Not fenced on purpose: ``cancel_run`` and ``reconcile`` (control side) and
+    the outcome records of requests already sent (the ``ai_calls`` finish and
+    the quota ledger settle).
 """
 
 from __future__ import annotations
@@ -58,6 +70,7 @@ from factory.backend.discovery.provider import ChannelInfo, ProviderError, Searc
 from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, RunStopped, search_calls_left
 from factory.backend.discovery.ranking import AIItem, Component, Previous, ai_components, channel_outlier, velocity
 from factory.backend.discovery.youtube import build_provider, credential_state, has_credential
+from factory.backend.jobs import fence
 from factory.backend.jobs.queue import JobQueue, JobSpec, enqueue_in
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import audit
@@ -108,7 +121,7 @@ class RunRetry(Exception):
 
 
 class RunGone(Exception):
-    """The run is no longer RUNNING (cancelled or finished elsewhere): write nothing more."""
+    """This worker no longer owns the run (cancelled, finished, or its job lease was reclaimed): write nothing more."""
 
 
 def data_origin(settings: Settings) -> str:
@@ -263,12 +276,16 @@ class Executor:
     job_id: str | None = None
     attempt: int = 1
     max_attempts: int = MAX_ATTEMPTS
+    # The worker's job lease token: the run fence (P5-FENCE). Required, there is no unfenced mode.
+    lease_token: str = field(kw_only=True)
     check_cancelled: Callable[[], None] = lambda: None
     clock: Callable[[], datetime] = utcnow
     runner: ChatRunner | None = None
     runner_factory: Callable[[], ChatRunner] | None = None
 
     def __post_init__(self) -> None:
+        if not self.lease_token:
+            raise ValueError("Executor needs the lease token of the job it runs for")
         self.cfg: YouTubeConfig = youtube_config(self.settings.configs_dir)
         self.rank_cfg: RankingConfig = ranking_config(self.settings.configs_dir)
 
@@ -303,6 +320,8 @@ class Executor:
             run = conn.execute(select(_runs).where(_runs.c.id == run_id)).first()
             if run is None or run.state in TERMINAL_STATES:
                 return None
+            if not fence.is_owner(conn, run_id, self.lease_token, running=False):
+                return None                      # the job was reclaimed: a newer attempt owns the run
             conn.execute(update(_runs).where(_runs.c.id == run_id).values(
                 state="RUNNING", attempts=self.attempt, started_at=run.started_at or self.clock(),
                 version=_runs.c.version + 1))
@@ -310,8 +329,8 @@ class Executor:
 
     def _update(self, run_id: str, *, state: str, warning: dict[str, Any] | None = None) -> None:
         with write_transaction(self.engine) as conn:
-            run = conn.execute(select(_runs.c.state, _runs.c.warnings).where(_runs.c.id == run_id)).first()
-            if run is None or run.state != "RUNNING":
+            run = conn.execute(select(_runs.c.warnings).where(_runs.c.id == run_id)).first()
+            if run is None or not fence.is_owner(conn, run_id, self.lease_token):
                 return
             values: dict[str, Any] = {"state": state, "version": _runs.c.version + 1}
             if warning:
@@ -319,11 +338,17 @@ class Executor:
             conn.execute(update(_runs).where(_runs.c.id == run_id).values(**values))
 
     def fail(self, run_id: str, code: str, message: str) -> None:
+        """Close the run FAILED, only while this worker still holds its job (a stale worker changes nothing)."""
         with write_transaction(self.engine) as conn:
-            conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES)).values(
+            closed = conn.execute(update(_runs).where(
+                _runs.c.id == run_id, _runs.c.state.in_(OPEN_STATES),
+                fence.run_owned(_runs.c.id, self.lease_token, running=False)).values(
                 state="FAILED", finished_at=self.clock(), error_code=code[:40], error_message=message[:300],
-                search_checkpoint=None, version=_runs.c.version + 1))
-            settle_interrupted(conn, discovery_run_id=run_id, now=self.clock())
+                search_checkpoint=None, version=_runs.c.version + 1)).rowcount
+            if closed:
+                settle_interrupted(conn, discovery_run_id=run_id, now=self.clock())
+        if not closed:
+            return
         log.info("discovery.run.failed", run=run_id, code=code)
 
     # -- step 1-2: provider work, no transaction open -----------------------------------------
@@ -331,7 +356,8 @@ class Executor:
     def _guard(self, run: Any, params: profile_svc.ProfileParams) -> QuotaGuard:
         return QuotaGuard(self.engine, self.cfg, credential_state(self.cfg, self.settings.youtube_fixture_file),
                           run_id=run.id, profile_id=run.profile_id, account_id=run.account_id,
-                          search_allocation=params.daily_search_allocation, clock=self.clock)
+                          search_allocation=params.daily_search_allocation, clock=self.clock,
+                          lease_token=self.lease_token)
 
     def _fetch(self, run: Any) -> Fetched:
         params = profile_svc.ProfileParams.model_validate(run.params["profile"])
@@ -382,9 +408,10 @@ class Executor:
         return fetched
 
     def _save_checkpoint(self, run_id: str, progress: SearchProgress) -> None:
-        """Video IDs, positions and page tokens only (no provider metadata), fenced on the run still RUNNING."""
+        """Video IDs, positions and page tokens only (no provider metadata), fenced on the run fence."""
         with write_transaction(self.engine) as conn:
-            done = conn.execute(update(_runs).where(_runs.c.id == run_id, _runs.c.state == "RUNNING").values(
+            done = conn.execute(update(_runs).where(
+                _runs.c.id == run_id, fence.run_owned(_runs.c.id, self.lease_token)).values(
                 search_checkpoint=_to_checkpoint(progress), version=_runs.c.version + 1)).rowcount
         if not done:
             raise RunGone()
@@ -495,8 +522,8 @@ class Executor:
         counts = {"search_calls": fetched.search_calls, "candidates": len(fetched.candidates), "kept": 0,
                   "filtered_out": 0, "unavailable": 0, "new_sources": 0}
         with write_transaction(self.engine) as conn:
-            state = conn.execute(select(_runs.c.state, _runs.c.warnings).where(_runs.c.id == run.id)).one()
-            if state.state != "RUNNING":
+            state = conn.execute(select(_runs.c.warnings).where(_runs.c.id == run.id)).one()
+            if not fence.is_owner(conn, run.id, self.lease_token):
                 raise RunGone()
             for c in fetched.candidates:
                 url = f"https://www.youtube.com/watch?v={c.external_id}"
@@ -542,7 +569,8 @@ class Executor:
             settle_interrupted(conn, discovery_run_id=run.id, now=now)   # an earlier attempt's calls
             sent = subjects_sent(conn, discovery_run_id=run.id)
         items = self._ai_items(run, now)
-        owner = CallOwner(discovery_run_id=run.id, account_id=run.account_id, job_id=self.job_id)
+        owner = CallOwner(discovery_run_id=run.id, account_id=run.account_id, job_id=self.job_id,
+                          lease_token=self.lease_token)
         params = run.params["profile"]
         profile = {"niche": run.params.get("account_niche"), "queries": params.get("queries", []),
                    "language": params.get("language"), "negative_keywords": params.get("negative_keywords", [])}
@@ -571,8 +599,8 @@ class Executor:
         """One batch's AI components, as soon as they are known. A Source whose metadata is gone gets none."""
         now = self.clock()
         with write_transaction(self.engine) as conn:
-            run = conn.execute(select(_runs.c.state, _runs.c.account_id).where(_runs.c.id == run_id)).one()
-            if run.state != "RUNNING":
+            run = conn.execute(select(_runs.c.account_id).where(_runs.c.id == run_id)).one()
+            if not fence.is_owner(conn, run_id, self.lease_token):
                 raise RunGone()
             sources = {r.id: r for r in conn.execute(select(_sources).where(_sources.c.id.in_(list(batch)))).all()}
             for source_id, pair in batch.items():
@@ -587,8 +615,7 @@ class Executor:
         self.check_cancelled()
         now = self.clock()
         with write_transaction(self.engine) as conn:
-            run = conn.execute(select(_runs.c.state).where(_runs.c.id == run_id)).one()
-            if run.state != "RUNNING":
+            if not fence.is_owner(conn, run_id, self.lease_token):
                 raise RunGone()
             judged = conn.execute(select(_scores.c.status, _scores.c.reasons).where(
                 _scores.c.run_id == run_id, _scores.c.score_kind == "NICHE_RELEVANCE")).all()
