@@ -1,8 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
 // Runs against a live `factory serve` (UI built into frontend/dist) with a
-// seeded database. Set BASE_URL to point elsewhere; set CHROMIUM_PATH to use
-// a preinstalled browser instead of `npx playwright install chromium`.
+// seeded database. Discovery tests also need a NET worker (`factory worker
+// --kind NET`) and the server started with FACTORY_YOUTUBE_FIXTURE_FILE=
+// tests/fixtures/youtube_discovery.json and FACTORY_AI_MOCK_ENABLED=true, as
+// in CI. Set BASE_URL to point elsewhere; set CHROMIUM_PATH to use a
+// preinstalled browser instead of `npx playwright install chromium`.
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,

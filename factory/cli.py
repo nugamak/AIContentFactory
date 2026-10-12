@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from factory import __version__
 from factory.backend.settings import get_settings
@@ -288,26 +289,50 @@ def cmd_ui_build(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_ai_set_key(_args: argparse.Namespace) -> int:
-    """Store the AnyModel API key in Windows Credential Manager. It is typed, never echoed."""
+def _key_provider(args: argparse.Namespace) -> str | None:
+    """The configured provider instance the key belongs to, or None (a message is printed) if there is none."""
+    from factory.backend.ai.roles import RoutingError, load_routing_file
+
+    try:
+        routing = load_routing_file(get_settings().configs_dir)
+    except RoutingError as exc:
+        print(f"Refused: {exc}")
+        return None
+    provider = args.provider
+    config = routing.providers.get(provider)
+    if config is None or config.kind == "mock":
+        print(f"No provider instance with a key called {provider!r}. Configured: "
+              f"{', '.join(sorted(p for p, c in routing.providers.items() if c.kind != 'mock'))}")
+        return None
+    return provider
+
+
+def cmd_ai_set_key(args: argparse.Namespace) -> int:
+    """Store a provider instance's API key in Windows Credential Manager. It is typed, never echoed."""
     import getpass
 
-    from factory.backend.ai.providers import AnyModelProvider, store_credential
+    from factory.backend.ai.providers import store_credential
 
-    secret = getpass.getpass("AnyModel API key (input hidden): ").strip()
+    provider = _key_provider(args)
+    if provider is None:
+        return 2
+    secret = getpass.getpass(f"API key for {provider} (input hidden): ").strip()
     if not secret:
         print("Nothing stored.")
         return 1
-    store_credential(AnyModelProvider.id, secret)
+    store_credential(provider, secret)
     del secret
     print("Key stored in Windows Credential Manager. It is never shown again, logged or written to files.")
     return 0
 
 
-def cmd_ai_clear_key(_args: argparse.Namespace) -> int:
-    from factory.backend.ai.providers import AnyModelProvider, delete_credential
+def cmd_ai_clear_key(args: argparse.Namespace) -> int:
+    from factory.backend.ai.providers import delete_credential
 
-    print("Key removed." if delete_credential(AnyModelProvider.id) else "No key was stored.")
+    provider = _key_provider(args)
+    if provider is None:
+        return 2
+    print("Key removed." if delete_credential(provider) else "No key was stored.")
     return 0
 
 
@@ -325,7 +350,149 @@ def cmd_ai_status(_args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     for r in view["roles"]:
-        print(f"  {r['role']:<17} {r['model']}{'  (changed)' if r['overridden'] else ''}")
+        print(f"  {r['role']:<17} {r['provider']}: {r['model']}{'  (changed)' if r['overridden'] else ''}")
+    return 0
+
+
+def cmd_ai_route(args: argparse.Namespace) -> int:
+    """Point an AI role at a model (audited, actor "cli"); --default restores the file default."""
+    from factory.backend.ai.roles import RoutingError, set_role_model
+    from factory.backend.database.base import make_engine
+
+    if args.default == (args.model is not None) or (args.default and args.provider):
+        print("Give a model (optionally with --provider), or --default alone.")
+        return 2
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        view = set_role_model(engine, settings.configs_dir, args.role, None if args.default else args.model,
+                              actor="cli", provider=args.provider)
+    except RoutingError as exc:
+        print(f"Refused: {exc}")
+        return 1
+    finally:
+        engine.dispose()
+    row = next(r for r in view["roles"] if r["role"] == args.role)
+    print(f"{row['role']} -> {row['provider']}: {row['model']}")
+    return 0
+
+
+def _usd_micros(value: str) -> int:
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        amount = Decimal(value) * 1_000_000
+        if not amount.is_finite():
+            raise InvalidOperation
+    except InvalidOperation:
+        raise SystemExit(f"not an amount in USD: {value!r}") from None
+    if amount < 0 or amount != amount.to_integral_value():
+        raise SystemExit(f"not an amount in USD with at most 6 decimals: {value!r}")
+    return int(amount)
+
+
+def cmd_ai_paid(args: argparse.Namespace) -> int:
+    """Paid AI switch and caps (FA-BUDGET). Off by default; `on` uses the beta caps unless given."""
+    from factory.backend.ai import budget
+    from factory.backend.database.base import make_engine
+    from factory.backend.services.integrations_service import BUDGET_TIME_ZONE, paid_ai
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        if args.action != "status":
+            current = budget.read_policy(engine, BUDGET_TIME_ZONE)
+            enabled = args.action == "on"
+            daily = _usd_micros(args.daily_usd) if args.daily_usd is not None else (
+                budget.BETA_DAILY.amount_micros if enabled and current.daily_cap.amount_micros == 0
+                else current.daily_cap.amount_micros)
+            monthly = _usd_micros(args.monthly_usd) if args.monthly_usd is not None else (
+                budget.BETA_MONTHLY.amount_micros if enabled and current.monthly_cap.amount_micros == 0
+                else current.monthly_cap.amount_micros)
+            try:
+                budget.set_paid_ai(engine, enabled=enabled, daily_cap_micros=daily, monthly_cap_micros=monthly,
+                                   actor="cli", time_zone=BUDGET_TIME_ZONE)
+            except ValueError as exc:
+                print(f"Refused: {exc}")
+                return 1
+        view = paid_ai(engine)
+    finally:
+        engine.dispose()
+    pol, use = view["policy"], view["usage"]
+    print(f"Paid AI: {'ON' if pol['enabled'] else 'OFF'}  "
+          f"caps {_money_text(pol['daily_cap'])}/day, {_money_text(pol['monthly_cap'])}/month ({pol['time_zone']})")
+    print(f"Held today: {_money_text(use['today'])}  this month: {_money_text(use['this_month'])}")
+    return 0
+
+
+def _money_text(money: dict[str, Any]) -> str:
+    """Exact decimal text of a public Money dict (int micros, never a float)."""
+    micros = int(money["amount_micros"])
+    sign = "-" if micros < 0 else ""
+    units, frac = divmod(abs(micros), 1_000_000)
+    return f"{sign}{units}.{frac:06d}".rstrip("0").rstrip(".") + f" {money['currency']}"
+
+
+def cmd_youtube_set_key(_args: argparse.Namespace) -> int:
+    """Store the YouTube Data API key in Windows Credential Manager. It is typed, never echoed."""
+    import getpass
+
+    from factory.backend.ai.providers import store_credential
+    from factory.backend.discovery.youtube import CREDENTIAL_ID
+
+    secret = getpass.getpass("YouTube Data API key (input hidden): ").strip()
+    if not secret:
+        print("Nothing stored.")
+        return 1
+    store_credential(CREDENTIAL_ID, secret)
+    del secret
+    print("Key stored in Windows Credential Manager. It is never shown again, logged or written to files.")
+    return 0
+
+
+def cmd_youtube_clear_key(_args: argparse.Namespace) -> int:
+    from factory.backend.ai.providers import delete_credential
+    from factory.backend.discovery.youtube import CREDENTIAL_ID
+
+    print("Key removed." if delete_credential(CREDENTIAL_ID) else "No key was stored.")
+    return 0
+
+
+def cmd_youtube_status(_args: argparse.Namespace) -> int:
+    from factory.backend.database.base import make_engine
+    from factory.backend.discovery.service import youtube_status
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        view = youtube_status(engine, settings)
+    finally:
+        engine.dispose()
+    print(f"YouTube Data API  credential: {view['credential']}  data: {view['data_origin']}")
+    quota = view["quota"]
+    print(f"  quota day {quota['quota_day']} ({quota['time_zone']}), facts {quota['facts_version']}")
+    for name, b in quota["buckets"].items():
+        flag = "  PROVIDER SAID EXHAUSTED" if b["provider_exhausted"] else ""
+        print(f"  {name:<8} used {b['used']} of {b['factory_allowance']} {b['unit']} "
+              f"(Google default {b['google_default']}){flag}")
+    print(f"  search calls promised to active profiles: {view['allocated_active']} of {view['factory_allowance']}")
+    return 0
+
+
+def cmd_discovery_retention(args: argparse.Namespace) -> int:
+    """Purge third-party YouTube data that is due (spec §29A). --dry-run only counts."""
+    from factory.backend.database.base import make_engine
+    from factory.backend.discovery import retention
+    from factory.backend.discovery.config import youtube_config
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        cfg = youtube_config(settings.configs_dir)
+        result = retention.due_counts(engine, cfg) if args.dry_run else retention.purge(engine, cfg, actor="cli")
+    finally:
+        engine.dispose()
+    print(json.dumps(result, indent=2))
     return 0
 
 
@@ -363,10 +530,35 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("serve", help="start the Control Center (API + web UI) on 127.0.0.1").set_defaults(func=cmd_serve)
     ai = sub.add_parser("ai", help="AI gateway and role routing").add_subparsers(dest="ai_command", required=True)
-    ai.add_parser("set-key", help="store the AnyModel API key in Windows Credential Manager").set_defaults(
-        func=cmd_ai_set_key)
-    ai.add_parser("clear-key", help="remove the stored AnyModel API key").set_defaults(func=cmd_ai_clear_key)
+    p = ai.add_parser("set-key", help="store a provider instance's API key in Windows Credential Manager")
+    p.add_argument("--provider", default="anymodel", help="provider instance (default: anymodel)")
+    p.set_defaults(func=cmd_ai_set_key)
+    p = ai.add_parser("clear-key", help="remove a provider instance's stored API key")
+    p.add_argument("--provider", default="anymodel", help="provider instance (default: anymodel)")
+    p.set_defaults(func=cmd_ai_clear_key)
     ai.add_parser("status", help="gateway credential state and role routing").set_defaults(func=cmd_ai_status)
+    p = ai.add_parser("route", help="point an AI role at a model (audited)")
+    p.add_argument("role")
+    p.add_argument("model", nargs="?")
+    p.add_argument("--provider", help="provider instance (default: the gateway)")
+    p.add_argument("--default", action="store_true", help="restore the default from configs/ai_routing.toml")
+    p.set_defaults(func=cmd_ai_route)
+    p = ai.add_parser("paid", help="paid AI switch and caps in USD (audited; off by default)")
+    p.add_argument("action", choices=["status", "on", "off"])
+    p.add_argument("--daily-usd")
+    p.add_argument("--monthly-usd")
+    p.set_defaults(func=cmd_ai_paid)
+    yt = sub.add_parser("youtube", help="YouTube Data API key and quota").add_subparsers(dest="youtube_command",
+                                                                                         required=True)
+    yt.add_parser("set-key", help="store the YouTube Data API key in Windows Credential Manager").set_defaults(
+        func=cmd_youtube_set_key)
+    yt.add_parser("clear-key", help="remove the stored YouTube Data API key").set_defaults(func=cmd_youtube_clear_key)
+    yt.add_parser("status", help="credential state and today's quota").set_defaults(func=cmd_youtube_status)
+    disc = sub.add_parser("discovery", help="Discovery maintenance").add_subparsers(dest="discovery_command",
+                                                                                   required=True)
+    p = disc.add_parser("retention", help="purge third-party YouTube data that is due (30 days)")
+    p.add_argument("--dry-run", action="store_true", help="only count what is due")
+    p.set_defaults(func=cmd_discovery_retention)
     ui = sub.add_parser("ui", help="web UI commands").add_subparsers(dest="ui_command", required=True)
     ui.add_parser("build", help="npm ci + build the web UI into frontend/dist").set_defaults(func=cmd_ui_build)
 

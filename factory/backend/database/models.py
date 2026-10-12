@@ -1,4 +1,4 @@
-"""Database models: configuration (Phase 2); queue, workers, GPU lock (Phase 3).
+"""Database models: configuration (Phase 2); queue, workers, GPU lock (Phase 3); AI calls (4.1); discovery (5).
 
 Later phases add their own tables in new migrations (sources, jobs,
 artifacts, publications, ...). IDs are ULID strings; times are UTC.
@@ -269,28 +269,58 @@ class SystemState(Base):
 
 
 class AICall(Base):
-    """One call to an AI model. The only source for the Costs page.
+    """One call to an AI model: its budget reservation, its provenance and its outcome.
 
     Costs are Money (spec §125A): int64 micros plus an ISO 4217 currency, set
     or NULL together. NULL means "not known", 0 means "free". No row means no
-    call was made. Nothing is estimated after the fact.
+    call was reserved or made. Nothing is estimated after the fact. The
+    estimated cost is the reservation (spec §126).
+
+    Phase 5 (FA-RUNOWNER, FA-PROMPT, §91A): every row belongs to exactly one
+    owning run (a DiscoveryRun) or is an explicit GLOBAL case with a reason;
+    state follows RESERVED -> SUBMITTING -> SUCCESS / DEFINITE_FAILURE /
+    OUTCOME_UNKNOWN. The prompt, its version and hashes are kept; the text
+    sent and the answer are not stored (third-party data, spec §29A).
     """
 
     __tablename__ = "ai_calls"
     __table_args__ = (
         Index("ix_ai_calls_created_at", "created_at"),
+        Index("ix_ai_calls_discovery_run_id", "discovery_run_id"),
         CheckConstraint("(estimated_cost_micros IS NULL) = (estimated_cost_currency IS NULL)",
                         name="estimated_cost_has_currency"),
         CheckConstraint("(actual_cost_micros IS NULL) = (actual_cost_currency IS NULL)",
                         name="actual_cost_has_currency"),
+        CheckConstraint("state IN ('RESERVED', 'SUBMITTING', 'SUCCESS', 'DEFINITE_FAILURE', 'OUTCOME_UNKNOWN')",
+                        name="state_known"),
+        CheckConstraint(
+            "(owner_scope = 'DISCOVERY_RUN' AND discovery_run_id IS NOT NULL AND account_id IS NOT NULL"
+            " AND global_reason IS NULL)"
+            " OR (owner_scope = 'GLOBAL' AND discovery_run_id IS NULL AND global_reason IS NOT NULL)",
+            name="one_owner"),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
-    provider: Mapped[str] = mapped_column(String(40), nullable=False)
-    model: Mapped[str] = mapped_column(String(140), nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)        # provider instance ID
+    model: Mapped[str] = mapped_column(String(140), nullable=False)          # its model ID (opaque)
     role: Mapped[str] = mapped_column(String(32), nullable=False)
     job_id: Mapped[str | None] = mapped_column(String(26))
-    account_id: Mapped[str | None] = mapped_column(String(26))
+    account_id: Mapped[str | None] = mapped_column(String(26))               # the Content Account
+    owner_scope: Mapped[str] = mapped_column(String(16), nullable=False, default="GLOBAL")
+    discovery_run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="RESTRICT"))
+    global_reason: Mapped[str | None] = mapped_column(String(120))
+    request_id: Mapped[str | None] = mapped_column(String(26))               # primary and fallbacks share it
+    subject_key: Mapped[str | None] = mapped_column(String(64))              # what the call judged, within its run
+    route_position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="SUCCESS")
+    served_model: Mapped[str | None] = mapped_column(String(140))
+    prompt_id: Mapped[str | None] = mapped_column(String(64))
+    prompt_version: Mapped[int | None] = mapped_column(Integer)
+    prompt_sha256: Mapped[str | None] = mapped_column(String(64))
+    schema_id: Mapped[str | None] = mapped_column(String(64))
+    request_sha256: Mapped[str | None] = mapped_column(String(64))
+    output_sha256: Mapped[str | None] = mapped_column(String(64))
+    provider_meta: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     estimated_cost_micros: Mapped[int | None] = mapped_column(BigInteger)
@@ -300,4 +330,237 @@ class AICall(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     success: Mapped[bool] = mapped_column(Boolean, nullable=False)
     error_class: Mapped[str | None] = mapped_column(String(16))
+    error_message: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+# -- Phase 5: Discovery Foundation (spec §14A, §18A, §29A; DECISIONS FA-SOURCE) ----------
+
+
+class DiscoveryProfile(Base):
+    """What one Content Account wants Discovery to look for (spec §18). Intent CLIP_SOURCE only."""
+
+    __tablename__ = "discovery_profiles"
+    __table_args__ = (
+        Index("ix_discovery_profiles_account", "account_id", "status"),
+        CheckConstraint("intent IN ('CLIP_SOURCE')", name="intent_phase5"),
+        CheckConstraint("provider IN ('YOUTUBE')", name="provider_phase5"),
+        CheckConstraint("status IN ('ACTIVE', 'PAUSED', 'ARCHIVED')", name="status_known"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    intent: Mapped[str] = mapped_column(String(24), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)    # validated ProfileParams
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class DiscoveryRun(Base):
+    """One execution of a DiscoveryProfile. Factory-owned provenance: never purged."""
+
+    __tablename__ = "discovery_runs"
+    __table_args__ = (
+        Index("ix_discovery_runs_account_created", "account_id", "created_at"),
+        Index("ix_discovery_runs_profile_created", "profile_id", "created_at"),
+        CheckConstraint("intent IN ('CLIP_SOURCE')", name="intent_phase5"),
+        CheckConstraint("state IN ('QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED')", name="state_known"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    profile_id: Mapped[str] = mapped_column(ForeignKey("discovery_profiles.id", ondelete="RESTRICT"), nullable=False)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    intent: Mapped[str] = mapped_column(String(24), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    trigger: Mapped[str] = mapped_column(String(12), nullable=False)          # MANUAL | SCHEDULED
+    requested_by: Mapped[str] = mapped_column(String(40), nullable=False)
+    profile_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)     # the profile params as run
+    params_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_origin: Mapped[str] = mapped_column(String(12), nullable=False)     # YOUTUBE_API | FIXTURE
+    state: Mapped[str] = mapped_column(String(12), nullable=False)
+    job_id: Mapped[str | None] = mapped_column(String(26))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    error_message: Mapped[str | None] = mapped_column(String(300))           # Factory wording, never a raw body
+    warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    counts: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False, default=dict)
+    ranking: Mapped[dict[str, Any] | None] = mapped_column(JSON)            # which scorers ran, AI state
+    # The search step's output (video IDs and positions only) while metadata is fetched, so a retry
+    # never spends search calls twice; cleared when the results are written or the run ends.
+    search_checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class Source(Base):
+    """The canonical, FACTORY-WIDE record of one external item (FA-SOURCE): no account column.
+
+    Identity (provider, external_id, canonical_url, first_seen_at) is the
+    Factory's own key and is kept. Everything else is third-party provider
+    metadata: it has fetched_at / refresh_due_at and is purged at
+    refresh_due_at unless a later fetch refreshed it (spec §29A).
+    """
+
+    __tablename__ = "sources"
+    __table_args__ = (
+        UniqueConstraint("provider", "external_id"),
+        Index("ix_sources_refresh_due_at", "refresh_due_at"),
+        CheckConstraint("provider IN ('YOUTUBE')", name="provider_phase5"),
+        CheckConstraint("metadata_state IN ('AVAILABLE', 'UNAVAILABLE', 'PURGED')", name="metadata_state_known"),
+        CheckConstraint("rights_status IN ('OWN', 'LICENSED', 'PUBLIC_DOMAIN', 'CREATIVE_COMMONS', 'PARTNER', 'UNKNOWN')",
+                        name="rights_status_known"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_url: Mapped[str] = mapped_column(String(200), nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    metadata_state: Mapped[str] = mapped_column(String(12), nullable=False)
+    fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    refresh_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # provider metadata (third-party, purgeable)
+    title: Mapped[str | None] = mapped_column(String(300))
+    channel_id: Mapped[str | None] = mapped_column(String(64))
+    channel_title: Mapped[str | None] = mapped_column(String(200))
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    duration_us: Mapped[int | None] = mapped_column(BigInteger)              # SOURCE time domain, microseconds
+    provider_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # rights: a status plus evidence, never a score (spec §32, §14A). Phase 5 never sets anything but UNKNOWN.
+    rights_status: Mapped[str] = mapped_column(String(20), nullable=False, default="UNKNOWN")
+    rights_evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class DiscoveryEvent(Base):
+    """"This run of this account found this Source": the only account link to a Source (FA-SOURCE)."""
+
+    __tablename__ = "discovery_events"
+    __table_args__ = (
+        UniqueConstraint("run_id", "source_id"),
+        Index("ix_discovery_events_account_source", "account_id", "source_id"),
+        CheckConstraint("intent IN ('CLIP_SOURCE')", name="intent_phase5"),
+        CheckConstraint("status IN ('KEPT', 'FILTERED_OUT', 'UNAVAILABLE')", name="status_known"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    run_id: Mapped[str] = mapped_column(ForeignKey("discovery_runs.id", ondelete="RESTRICT"), nullable=False)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="RESTRICT"), nullable=False)
+    intent: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    filter_reason: Mapped[str | None] = mapped_column(String(40))           # a Factory code, never provider text
+    matched_queries: Mapped[list[str]] = mapped_column(JSON, nullable=False)  # the profile's own queries
+    first_query_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    page_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)          # rank in the provider's result page
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class SourceMetricSnapshot(Base):
+    """Raw public metrics as observed (spec §14A). NULL = not reported. Third-party: purged at retain_until."""
+
+    __tablename__ = "source_metric_snapshots"
+    __table_args__ = (
+        Index("ix_source_metric_snapshots_source_observed", "source_id", "observed_at"),
+        Index("ix_source_metric_snapshots_retain_until", "retain_until"),
+        CheckConstraint("retain_until > observed_at", name="retain_after_observed"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="RESTRICT"), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="SET NULL"))
+    observed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    retain_until: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    views: Mapped[int | None] = mapped_column(BigInteger)
+    likes: Mapped[int | None] = mapped_column(BigInteger)
+    comments: Mapped[int | None] = mapped_column(BigInteger)
+    channel_subscribers: Mapped[int | None] = mapped_column(BigInteger)
+    channel_views: Mapped[int | None] = mapped_column(BigInteger)
+    channel_videos: Mapped[int | None] = mapped_column(BigInteger)
+    provider_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class SourceScore(Base):
+    """A derived judgement about a Source, with reasons and provenance (spec §14A, FA-METRICS).
+
+    Never a "virality probability". Expires no later than the retained data it
+    was computed from and is purged with it.
+    """
+
+    __tablename__ = "source_scores"
+    __table_args__ = (
+        # One score of a kind per source and run (P5-SCORE-UNIQ). Plain INSERTs: a duplicate is a bug and fails.
+        UniqueConstraint("run_id", "source_id", "score_kind", name="uq_source_scores_run_source_kind"),
+        Index("ix_source_scores_expires_at", "expires_at"),
+        CheckConstraint("score_kind IN ('CHANNEL_OUTLIER', 'VELOCITY', 'NICHE_RELEVANCE', 'SHORT_POTENTIAL')",
+                        name="kind_phase5"),
+        CheckConstraint("status IN ('OK', 'INSUFFICIENT_DATA', 'NOT_COMPUTED')", name="status_known"),
+        CheckConstraint("(status = 'OK') = (value IS NOT NULL)", name="value_only_when_ok"),
+        CheckConstraint("level IS NULL OR level IN ('HIGH', 'MEDIUM', 'LOW')", name="level_known"),
+        CheckConstraint("inputs_ref IN ('METRICS', 'METADATA_ONLY')", name="inputs_ref_known"),
+        CheckConstraint("expires_at > computed_at", name="expires_after_computed"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="RESTRICT"), nullable=False)
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))   # NULL = any account
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="SET NULL"))
+    score_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    scorer_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[float | None] = mapped_column(Float)
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    level: Mapped[str | None] = mapped_column(String(8))
+    reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)   # [{code, params}]
+    inputs_ref: Mapped[str] = mapped_column(String(16), nullable=False)
+    inputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    ai_call_id: Mapped[str | None] = mapped_column(ForeignKey("ai_calls.id", ondelete="SET NULL"))
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class QuotaLedgerEntry(Base):
+    """One YouTube API request and the quota it used (spec §29A). Quota units are not Money.
+
+    Written BEFORE the request is sent (RESERVED), settled after it. The
+    Factory's ledger is its own record; Google's quota counter stays the
+    authority, which is why a provider "quota exceeded" answer is recorded too.
+    """
+
+    __tablename__ = "quota_ledger"
+    __table_args__ = (
+        Index("ix_quota_ledger_day_bucket", "provider", "quota_day", "bucket"),
+        Index("ix_quota_ledger_run", "run_id"),
+        CheckConstraint("units >= 0", name="units_not_negative"),
+        CheckConstraint("outcome IN ('RESERVED', 'OK', 'ERROR', 'QUOTA_EXCEEDED', 'NOT_SENT')", name="outcome_known"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    bucket: Mapped[str] = mapped_column(String(16), nullable=False)
+    operation: Mapped[str] = mapped_column(String(40), nullable=False)
+    units: Mapped[int] = mapped_column(Integer, nullable=False)
+    quota_day: Mapped[str] = mapped_column(String(10), nullable=False)        # YYYY-MM-DD in the provider's quota time zone
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="SET NULL"))
+    profile_id: Mapped[str | None] = mapped_column(String(26))
+    account_id: Mapped[str | None] = mapped_column(String(26))
+    credential: Mapped[str] = mapped_column(String(16), nullable=False)       # KEYRING | ENVIRONMENT | FIXTURE
+    cost_source: Mapped[str] = mapped_column(String(60), nullable=False)      # which facts version priced it
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(String(40))                    # provider error reason code
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    settled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

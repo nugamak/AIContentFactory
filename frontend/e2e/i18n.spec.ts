@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { useLanguage } from "./lang";
+import { stubThumbnails } from "./thumbs";
 
 const errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
+  await stubThumbnails(page);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 });
@@ -52,7 +54,7 @@ test("source language is content, not interface language", async ({ page, reques
     return { language: a.language, discovery: a.discovery };
   };
   const before = await pick();
-  await page.goto("/a/gaming/discovery");
+  await page.goto("/a/gaming/discovery?view=settings");
   const select = page.getByLabel("Язык источников");
   await expect(select).toHaveValue("en");
   await expect(select.locator("option:checked")).toHaveText("English");
@@ -62,18 +64,24 @@ test("source language is content, not interface language", async ({ page, reques
 
 test("canonical values stay canonical while the UI shows Russian labels", async ({ page, request }) => {
   await useLanguage(page, "ru");
-  await page.goto("/a/gaming/discovery");
+  await page.goto("/a/gaming/discovery?view=settings");
   await expect(page.getByRole("radiogroup", { name: "Режим поиска" }).getByLabel(/Автоматический поиск/)).toBeChecked();
   const raw = JSON.stringify((await (await request.get("/api/accounts/gaming")).json()).discovery);
   expect(raw).toContain("AUTO_DISCOVERY");
   expect(raw).not.toContain("Автоматический");
 });
 
-test("Phase 5 discovery actions are visibly disabled", async ({ page }) => {
+test("discovery is live in Russian, with no placeholder actions left", async ({ page }) => {
   await useLanguage(page, "ru");
   await page.goto("/a/gaming/discovery");
+  const tabs = page.getByRole("tablist", { name: "Разделы поиска" });
+  await expect(tabs.getByRole("tab", { name: "Результаты" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "Состояние поиска" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Профили" }).click();
+  await expect(page).toHaveURL(/view=profiles/);
+  await expect(page.getByRole("button", { name: "Новый профиль" })).toBeEnabled();
   for (const name of ["Найти сейчас", "Тестовый запуск", "Запустить автопилот"]) {
-    await expect(page.getByRole("button", { name })).toBeDisabled();
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
   }
 });
 
@@ -85,7 +93,7 @@ test.describe("Russian at phone width", () => {
     // 360 as well as 390: font metrics differ between machines by a few px.
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ["/", "/a/gaming/overview", "/a/gaming/discovery", "/a/gaming/content", "/a/gaming/branding", "/queue", "/workers", "/providers", "/costs", "/logs", "/security", "/settings"]) {
+      for (const path of ["/", "/a/gaming/overview", "/a/gaming/discovery", "/a/gaming/discovery?view=profiles", "/a/gaming/discovery?view=settings", "/a/gaming/content", "/a/gaming/branding", "/queue", "/workers", "/providers", "/costs", "/logs", "/security", "/settings"]) {
         await page.goto(path);
         await expect(page.locator("h1").first()).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

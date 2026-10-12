@@ -1,14 +1,15 @@
-import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, PlugZap, Route, ShieldCheck, Undo2 } from "lucide-react";
+import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, PlugZap, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
 import { errorMessage } from "../api/client";
-import { useProviders, useSetRoleModel, useSetRouting } from "../api/hooks";
+import { useProviders, useSetPaidAI, useSetRoleModel, useSetRouting } from "../api/hooks";
 import type { ProvidersResponse, RoutingMode } from "../api/types";
+import { ConfirmButton } from "../components/ConfirmButton";
 import { PageHeader } from "../components/PageHeader";
 import { Popover } from "../components/Popover";
 import { Badge, Button, Callout, Card, Chip, Segmented, SkeletonRows, Tooltip } from "../components/primitives";
 import { Fill, QueryView } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
-import type { Tone } from "../lib/format";
+import { money, type Tone } from "../lib/format";
 
 const CREDENTIAL_TONE: Record<ProvidersResponse["gateway"]["credential"], Tone> = {
   KEYRING: "ok",
@@ -70,6 +71,8 @@ function Gateway({ p }: { p: ProvidersResponse }) {
   );
 }
 
+const ref = (provider: string, model: string) => JSON.stringify([provider, model]);
+
 function Routing({ p }: { p: ProvidersResponse }) {
   const { t, f } = useI18n();
   const x = t.providers;
@@ -78,7 +81,8 @@ function Routing({ p }: { p: ProvidersResponse }) {
   const setRole = useSetRoleModel();
   const mode = p.routing_mode.mode;
   const localMode = p.routing_mode.local_modes.includes(mode);
-  const byId = new Map(p.roles.models.map((m) => [m.id, m]));
+  // A model is (provider instance, opaque ID); the pair is the option value.
+  const byKey = new Map(p.roles.models.map((m) => [ref(m.provider, m.id), m]));
   const code = (s: string) => <code className="code" translate="no">{s}</code>;
 
   return (
@@ -107,8 +111,11 @@ function Routing({ p }: { p: ProvidersResponse }) {
       </div>
       <div className="role-list">
         {p.roles.roles.map((r) => {
-          const options = p.roles.models.filter((m) => m.capabilities.includes(r.required_capability) || m.id === r.model);
-          const known = byId.get(r.model);
+          const usable = new Set(p.roles.providers.filter((pr) => pr.available).map((pr) => pr.id));
+          const options = p.roles.models.filter((m) => (usable.has(m.provider) && m.capabilities.includes(r.required_capability)) || (m.provider === r.provider && m.id === r.model));
+          const known = byKey.get(ref(r.provider, r.model));
+          const groups = p.roles.providers.filter((pr) => options.some((m) => m.provider === pr.id));
+          const label = (provider: string, model: string) => byKey.get(ref(provider, model))?.label ?? model;
           return (
             <div key={r.role} className="role-row">
               <div className="role-row__role">
@@ -123,27 +130,36 @@ function Routing({ p }: { p: ProvidersResponse }) {
                 <select
                   className="select"
                   aria-label={f(x.modelFor, { role: t.enums.role[r.role] })}
-                  value={r.model}
+                  value={ref(r.provider, r.model)}
                   translate="no"
                   disabled={setRole.isPending}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const [provider, model] = JSON.parse(e.target.value) as [string, string];
                     setRole.mutate(
-                      { role: r.role, model: e.target.value },
+                      { role: r.role, model, provider },
                       {
-                        onSuccess: () => toast("ok", f(x.roleSaved, { role: t.enums.role[r.role], model: byId.get(e.target.value)?.label ?? e.target.value })),
+                        onSuccess: () => toast("ok", f(x.roleSaved, { role: t.enums.role[r.role], model: label(provider, model) })),
                         onError: (err) => toast("error", x.roleNotSaved, errorMessage(err)),
                       },
-                    )
-                  }
+                    );
+                  }}
                 >
-                  {!known && <option value={r.model}>{r.model}</option>}
-                  {options.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
+                  {!known && <option value={ref(r.provider, r.model)}>{r.model}</option>}
+                  {groups.map((g) => (
+                    <optgroup key={g.id} label={g.available ? g.label : `${g.label} (${x.notAvailable})`}>
+                      {options
+                        .filter((m) => m.provider === g.id)
+                        .map((m) => (
+                          <option key={m.id} value={ref(m.provider, m.id)}>
+                            {m.label}
+                          </option>
+                        ))}
+                    </optgroup>
                   ))}
                 </select>
-                <span className="mono faint role-row__id" title={r.model} translate="no">{r.model}</span>
+                <span className="mono faint role-row__id" title={`${r.provider}: ${r.model}`} translate="no">
+                  {r.provider}: {r.model}
+                </span>
               </div>
               <div className="role-row__reset">
                 {r.overridden && (
@@ -155,6 +171,81 @@ function Routing({ p }: { p: ProvidersResponse }) {
             </div>
           );
         })}
+      </div>
+    </Card>
+  );
+}
+
+/** FA-BUDGET: off with caps 0 by default; a person turns it on, and the switch is audited. */
+function PaidAI({ p }: { p: ProvidersResponse }) {
+  const { t, f } = useI18n();
+  const x = t.providers.paid;
+  const toast = useToast();
+  const set = useSetPaidAI();
+  const { policy, usage, beta_caps } = p.paid_ai;
+  const caps = { daily: money([beta_caps.daily]), monthly: money([beta_caps.monthly]) };
+  const change = (enabled: boolean) =>
+    set.mutate(
+      enabled
+        ? { enabled, daily_cap_micros: beta_caps.daily.amount_micros, monthly_cap_micros: beta_caps.monthly.amount_micros }
+        : { enabled, daily_cap_micros: policy.daily_cap.amount_micros, monthly_cap_micros: policy.monthly_cap.amount_micros },
+      {
+        onSuccess: () => toast("ok", enabled ? x.turnedOn : x.turnedOff),
+        onError: (err) => toast("error", x.notChanged, errorMessage(err)),
+      },
+    );
+  return (
+    <Card title={x.title} icon={<Wallet />} meta={<Badge tone={policy.enabled ? "warn" : "neutral"}>{policy.enabled ? x.on : x.off}</Badge>}>
+      <div className="paid-ai">
+        <div className="stack-sm grow">
+          <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+            {policy.enabled ? x.onText : x.offText}
+          </p>
+          <dl className="kv">
+            <dt>{x.caps}</dt>
+            <dd className="mono">{f(x.capsValue, { daily: money([policy.daily_cap]), monthly: money([policy.monthly_cap]) })}</dd>
+            <dt>{x.spent}</dt>
+            <dd className="mono">{f(x.spentValue, { today: money([usage.today]), month: money([usage.this_month]) })}</dd>
+          </dl>
+          <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>
+            {f(x.window, { tz: policy.time_zone })} <Fill text={x.otherCaps} values={{ cmd: <code className="code" translate="no">.\factory.cmd ai paid on --daily-usd 1 --monthly-usd 10</code> }} />
+          </span>
+        </div>
+        <div className="btn-row">
+          {policy.enabled ? (
+            <ConfirmButton prompt={x.turnOffPrompt} confirmLabel={x.turnOff} variant="default" size="md" disabled={set.isPending} onConfirm={() => change(false)}>
+              {x.turnOff}
+            </ConfirmButton>
+          ) : (
+            <ConfirmButton prompt={f(x.turnOnPrompt, caps)} confirmLabel={x.turnOn} variant="default" size="md" disabled={set.isPending} onConfirm={() => change(true)}>
+              {x.turnOn}
+            </ConfirmButton>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** The discovery data source: key state and today's quota, whole factory. */
+function YouTubeCard({ p }: { p: ProvidersResponse }) {
+  const { t, f } = useI18n();
+  const x = t.providers.youtube;
+  const yt = p.youtube;
+  const s = yt.quota.buckets.SEARCH;
+  const u = yt.quota.buckets.DEFAULT;
+  return (
+    <Card title={x.title} icon={<Search />} meta={<Badge tone={yt.ready ? (yt.credential === "FIXTURE" ? "demo" : "ok") : "warn"} title={yt.credential}>{t.discovery.status.credential[yt.credential]}</Badge>}>
+      <div className="stack-sm">
+        <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>{x.text}</p>
+        <dl className="kv">
+          <dt>{x.searches}</dt>
+          <dd className="mono">{f(x.ofValue, { used: s.used, allowance: s.factory_allowance })}</dd>
+          <dt>{x.units}</dt>
+          <dd className="mono">{f(x.ofValue, { used: u.used, allowance: u.factory_allowance })}</dd>
+        </dl>
+        <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{f(x.quotaDay, { day: yt.quota.quota_day, tz: yt.quota.time_zone, checked: yt.quota.facts_version })}</span>
+        {!yt.ready && <pre className="code-block" translate="no">.\factory.cmd youtube set-key</pre>}
       </div>
     </Card>
   );
@@ -203,6 +294,10 @@ export function Providers() {
           <div className="stack">
             <Gateway p={p} />
             <Routing p={p} />
+            <div className="grid grid-2">
+              <PaidAI p={p} />
+              <YouTubeCard p={p} />
+            </div>
             <Consensus />
             <div className="grid grid-2">
               <Card title={x.direct} icon={<Cloud />} meta={x.futureOptional} flush>
@@ -224,7 +319,6 @@ export function Providers() {
                 ))}
               </Card>
             </div>
-            {!p.paid_calls_enabled && <Callout icon={<ShieldCheck />}>{x.paidOff}</Callout>}
           </div>
         )}
       </QueryView>

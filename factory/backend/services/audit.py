@@ -22,11 +22,20 @@ ACTOR_RE = re.compile(
     r"|(user|worker|policy|copilot|mcp-client):[A-Za-z0-9][A-Za-z0-9._-]*)$"
 )
 MAX_ACTOR_LENGTH = 40
+PERSON_ACTOR_RE = re.compile(r"^(ui|cli|user:[A-Za-z0-9][A-Za-z0-9._-]*)$")
 
 
 def check_actor(actor: str) -> str:
     if len(actor) > MAX_ACTOR_LENGTH or not ACTOR_RE.fullmatch(actor):
         raise ValueError(f"not a typed actor: {actor!r}")
+    return actor
+
+
+def check_person(actor: str) -> str:
+    """For commands only a person may run (FA-BUDGET: paid AI and its caps): the UI, the CLI or a named user."""
+    check_actor(actor)
+    if not PERSON_ACTOR_RE.fullmatch(actor):
+        raise ValueError(f"only a person may do this, not {actor!r}")
     return actor
 
 

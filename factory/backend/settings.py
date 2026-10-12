@@ -81,6 +81,17 @@ class Settings(BaseSettings):
         pattern=r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$",
     )
 
+    # Deterministic, offline MockAIProvider (AN-7, FA-PROMPT). Off by default: its
+    # answers are canned, not judgements. Tests, CI and demos switch it on.
+    ai_mock_enabled: bool = False
+
+    # Discovery (Phase 5). The YouTube API key is never a setting: it lives in
+    # Windows Credential Manager (`factory youtube set-key`) or YOUTUBE_API_KEY.
+    # A fixture file makes the YouTube provider read a local JSON dataset
+    # instead of the API (tests, CI, demos); runs record data_origin FIXTURE.
+    youtube_fixture_file: Path | None = None
+    maintenance_interval_s: float = Field(default=60.0, ge=5.0, le=3600.0)
+
     # GPU lock (report sections S, T).
     gpu_lock_name: str = Field(default="AIContentFactory.GPU0", pattern=r"^[A-Za-z0-9._-]{1,80}$")
     gpu_heartbeat_s: float = 5.0

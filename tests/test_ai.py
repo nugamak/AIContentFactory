@@ -1,4 +1,4 @@
-"""AI foundation (Phase 4.1): role routing, output validation, consensus, costs. No real calls."""
+"""AI foundation (Phase 4.1, Phase 5): role routing, output validation, consensus, costs. No real calls."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from factory.backend.ai.consensus import ConsensusPolicy
+from factory.backend.ai.contract import ModelRef
 from factory.backend.ai.providers import AnyModelProvider, CredentialSource
 from factory.backend.ai.roles import (
     STATE_KEY,
@@ -49,24 +50,28 @@ def test_every_role_has_a_default_model_in_the_file(migrated):
     f = load_routing_file(migrated.configs_dir)
     assert f.gateway == "anymodel"
     assert set(f.roles) == set(AIRole)
-    assert f.roles[AIRole.PRIMARY_ANALYSIS] == "ag/gemini-3.7-flash-high"
-    assert f.roles[AIRole.TIE_BREAKER] == "cc/claude-sonnet-5"
+    assert f.roles[AIRole.PRIMARY_ANALYSIS] == ModelRef("anymodel", "ag/gemini-3.7-flash-high")
+    assert f.roles[AIRole.TIE_BREAKER] == ModelRef("anymodel", "cc/claude-sonnet-5")
 
 
 def test_pipeline_asks_for_a_role_and_edits_win_over_the_file(migrated, engine):
-    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ("anymodel", "cx/gpt-6-luna")
+    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ModelRef("anymodel", "cx/gpt-6-luna")
     view = set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
-    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ("anymodel", "cc/claude-sonnet-5")
+    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW) == ModelRef("anymodel", "cc/claude-sonnet-5")
     assert view == routing_view(engine, migrated.configs_dir)          # the command returns the normal read
     set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", None, actor="cli")
-    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW)[1] == "cx/gpt-6-luna"
+    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW).model_id == "cx/gpt-6-luna"
 
 
 def test_uncatalogued_model_ids_are_allowed_if_well_formed(migrated, engine):
     view = set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "newvendor/tiny-2", actor="cli")
     assert next(r for r in view["roles"] if r["role"] == "BULK_FILTER")["label"] is None
-    with pytest.raises(RoutingError):
-        set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "no-slash", actor="cli")
+    # Phase 5: a model ID is opaque (FA-CHAT); it needs no "vendor/" prefix, but it must be one clean token.
+    view = set_role_model(engine, migrated.configs_dir, "BULK_FILTER", "no-slash", actor="cli")
+    assert next(r for r in view["roles"] if r["role"] == "BULK_FILTER")["model"] == "no-slash"
+    for bad in ("no slash", "a/b; rm", "../x", ""):
+        with pytest.raises(RoutingError):
+            set_role_model(engine, migrated.configs_dir, "BULK_FILTER", bad, actor="cli")
 
 
 # -- routing audit (spec §123A) ------------------------------------------------------
@@ -89,10 +94,11 @@ def test_role_model_change_writes_an_audit_row_with_its_actor(migrated, engine):
         ("cli", "ai.role_model.set", "AI_ROLE", "FINAL_REVIEW"),
         ("user:allayar", "ai.role_model.set", "AI_ROLE", "FINAL_REVIEW"),
     ]
+    providers = {"from_provider": "anymodel", "to_provider": "anymodel", "default_provider": "anymodel"}
     assert rows[0]["detail"] == {"from": "cx/gpt-6-luna", "to": "cc/claude-sonnet-5", "default": "cx/gpt-6-luna",
-                                 "overridden": True}
+                                 "overridden": True, **providers}
     assert rows[1]["detail"] == {"from": "cc/claude-sonnet-5", "to": "cx/gpt-6-luna", "default": "cx/gpt-6-luna",
-                                 "overridden": False}
+                                 "overridden": False, **providers}
     assert saved_routing(engine)["updated_by"] == "user:allayar"
 
 
@@ -127,7 +133,7 @@ def test_failed_audit_write_rolls_the_routing_change_back(migrated, engine, monk
     monkeypatch.setattr(audit, "record", broken)
     with pytest.raises(RuntimeError):
         set_role_model(engine, migrated.configs_dir, "FINAL_REVIEW", "cc/claude-sonnet-5", actor="cli")
-    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW)[1] == "cx/gpt-6-luna"
+    assert model_for(engine, migrated.configs_dir, AIRole.FINAL_REVIEW).model_id == "cx/gpt-6-luna"
     assert saved_routing(engine) is None and audit_rows(engine) == []
     with pytest.raises(RuntimeError):
         set_routing_mode(engine, "HYBRID", actor="cli")
@@ -240,15 +246,15 @@ def test_costs_distinguish_no_calls_real_zero_and_unknown(migrated, engine):
     with factory() as s:
         assert costs_today(s, "Asia/Tashkent", now=now)["spent"] is None              # no call -> no number
     with factory.begin() as s:
-        s.add(AICall(provider="anymodel", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=True,
+        s.add(AICall(global_reason="test row", provider="anymodel", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=True,
                      input_tokens=100, output_tokens=10, actual_cost_micros=0, actual_cost_currency="USD",
                      created_at=now))
     with factory() as s:
         today = costs_today(s, "Asia/Tashkent", now=now)
     assert today["spent"] == [{"amount_micros": 0, "currency": "USD"}] and today["calls"] == 1   # real zero
     with factory.begin() as s:
-        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True, created_at=now))
-        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
+        s.add(AICall(global_reason="test row", provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True, created_at=now))
+        s.add(AICall(global_reason="test row", provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
                      estimated_cost_micros=2_000, estimated_cost_currency="USD",
                      created_at=now - timedelta(days=2)))                              # yesterday: not counted
     with factory() as s:
@@ -261,12 +267,12 @@ def test_costs_are_integer_micros_per_currency_never_summed_across(migrated, eng
     factory = make_session_factory(engine)
     now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
     with factory.begin() as s:
-        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
+        s.add(AICall(global_reason="test row", provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
                      estimated_cost_micros=9_000, estimated_cost_currency="USD",
                      actual_cost_micros=1_250, actual_cost_currency="USD", created_at=now))   # actual wins
-        s.add(AICall(provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
+        s.add(AICall(global_reason="test row", provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
                      estimated_cost_micros=500, estimated_cost_currency="USD", created_at=now))
-        s.add(AICall(provider="other", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=False,
+        s.add(AICall(global_reason="test row", provider="other", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=False,
                      actual_cost_micros=700_000, actual_cost_currency="EUR", created_at=now))
     with factory() as s:
         today = costs_today(s, "Asia/Tashkent", now=now)

@@ -110,33 +110,8 @@ class JobQueue:
 
     # -- producer side ---------------------------------------------------
     def enqueue(self, spec: JobSpec, *, now: datetime | None = None) -> EnqueueResult:
-        now = now or utcnow()
-        key = spec.key()
         with write_transaction(self.engine) as conn:
-            existing = conn.execute(select(_jobs.c.id).where(_jobs.c.idempotency_key == key)).scalar_one_or_none()
-            if existing is not None:
-                return EnqueueResult(existing, created=False)
-            job_id = new_ulid()
-            conn.execute(
-                insert(_jobs).values(
-                    id=job_id,
-                    pipeline_id=spec.pipeline_id,
-                    account_id=spec.account_id,
-                    stage=spec.stage,
-                    resource_class=ResourceClass(spec.resource_class).value,
-                    state=S.QUEUED.value,
-                    priority=spec.priority,
-                    idempotency_key=key,
-                    payload=spec.payload,
-                    est_vram_mb=spec.est_vram_mb,
-                    attempts=0,
-                    max_attempts=spec.max_attempts,
-                    next_attempt_at=spec.not_before or now,
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-        return EnqueueResult(job_id, created=True)
+            return enqueue_in(conn, spec, now=now)
 
     # -- worker side -----------------------------------------------------
     def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None) -> Lease | None:
@@ -394,6 +369,36 @@ class JobQueue:
                 )
                 reclaimed.append(row.id)
         return reclaimed
+
+
+def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) -> EnqueueResult:
+    """Enqueue on the caller's open write transaction, so a command and its job commit together."""
+    now = now or utcnow()
+    key = spec.key()
+    existing = conn.execute(select(_jobs.c.id).where(_jobs.c.idempotency_key == key)).scalar_one_or_none()
+    if existing is not None:
+        return EnqueueResult(existing, created=False)
+    job_id = new_ulid()
+    conn.execute(
+        insert(_jobs).values(
+            id=job_id,
+            pipeline_id=spec.pipeline_id,
+            account_id=spec.account_id,
+            stage=spec.stage,
+            resource_class=ResourceClass(spec.resource_class).value,
+            state=S.QUEUED.value,
+            priority=spec.priority,
+            idempotency_key=key,
+            payload=spec.payload,
+            est_vram_mb=spec.est_vram_mb,
+            attempts=0,
+            max_attempts=spec.max_attempts,
+            next_attempt_at=spec.not_before or now,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    return EnqueueResult(job_id, created=True)
 
 
 def _cleared_lease(now: datetime) -> dict[str, Any]:

@@ -1,0 +1,59 @@
+# YouTube Data API facts and Factory allowances for Discovery (spec §29A, DECISIONS FA-YOUTUBE, Route A).
+# Search and metadata only: no download, no scraping, no unofficial endpoint.
+#
+# Quota facts are VERSIONED CONFIG, not code. Source and check status:
+#   facts_version  = the API quota model these numbers describe
+#   facts_checked  = when and how they were checked
+# Google's own quota counter (Cloud Console) stays the authority; the Factory's
+# ledger is its own record and stops early, never late.
+
+[api]
+base_url = "https://www.googleapis.com/youtube/v3"
+quota_time_zone = "America/Los_Angeles"     # Google resets the daily quota at midnight Pacific Time
+facts_version = "youtube-quota-2026-06-01"
+facts_checked = "2026-10-12: re-verified against developers.google.com/youtube/v3 (determine_quota_cost and revision_history)."
+env_var = "YOUTUBE_API_KEY"                 # or Windows Credential Manager: `factory youtube set-key`
+
+# Since 1 June 2026 search.list has its own daily bucket (100 calls by default);
+# every other read method spends units from the general 10,000-unit bucket.
+[buckets.SEARCH]
+unit = "calls"
+google_default_per_day = 100
+factory_allowance_per_day = 100   # the Factory's own ceiling; never above what Google grants
+
+[buckets.DEFAULT]
+unit = "units"
+google_default_per_day = 10000
+factory_allowance_per_day = 10000
+
+[operations."search.list"]
+bucket = "SEARCH"
+units = 1
+
+[operations."videos.list"]
+bucket = "DEFAULT"
+units = 1           # up to 50 IDs per request
+
+[operations."channels.list"]
+bucket = "DEFAULT"
+units = 1           # up to 50 IDs per request
+
+[operations."playlistItems.list"]
+bucket = "DEFAULT"
+units = 1
+
+# Bounds per run, so one run can never page or fan out without limit.
+[limits]
+max_queries = 10
+max_pages_per_query = 3
+max_results_per_page = 50
+max_candidates_per_run = 150
+max_baseline_channels = 25
+baseline_uploads = 20
+
+# Third-party data retention (Route A): refreshed or deleted within 30 days.
+# The purge runs hourly and removes data that would expire within the margin,
+# so nothing is kept past the 30 days while the factory is running.
+[retention]
+days = 30
+purge_margin_hours = 24

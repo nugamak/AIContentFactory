@@ -20,6 +20,7 @@ def register(stage: str) -> Callable[[Handler], Handler]:
 
 
 def load_handlers() -> dict[str, Handler]:
+    from factory.backend.discovery import jobs  # noqa: F401  (registers discovery.*)
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     return HANDLERS

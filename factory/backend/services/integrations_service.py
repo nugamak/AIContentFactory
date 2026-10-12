@@ -16,8 +16,10 @@ from typing import Any
 import httpx
 from sqlalchemy import Engine
 
+from factory.backend.ai import budget
 from factory.backend.ai.providers import FUTURE_DIRECT_PROVIDERS, FUTURE_LOCAL_PROVIDERS, AnyModelProvider
-from factory.backend.ai.roles import routing_view
+from factory.backend.ai.registry import available
+from factory.backend.ai.roles import load_routing_file, routing_view
 from factory.backend.database.base import write_transaction
 from factory.backend.jobs.control import read_state, write_state
 from factory.backend.services import audit
@@ -28,6 +30,7 @@ ROUTING_MODES = ("CLOUD_ONLY", "CLOUD_FIRST", "HYBRID", "LOCAL_FIRST", "LOCAL_ON
 LOCAL_MODES = frozenset({"LOCAL_FIRST", "LOCAL_ONLY", "HYBRID"})
 DEFAULT_ROUTING = "CLOUD_ONLY"          # no local model in the initial setup
 OLLAMA_URL = "http://127.0.0.1:11434"
+BUDGET_TIME_ZONE = "Asia/Tashkent"     # paid-AI cap windows (AN-6 default)
 
 PLATFORMS = [
     {"id": "YOUTUBE", "name": "YouTube", "phase": 12},
@@ -87,14 +90,37 @@ def set_routing_mode(engine: Engine, mode: str, *, actor: str) -> dict[str, Any]
     return get_routing_mode(engine)
 
 
+def roles_view(settings: Settings, engine: Engine) -> dict[str, Any]:
+    """Role routing with each provider instance marked available or not in this installation."""
+    view = routing_view(engine, settings.configs_dir)
+    configured = load_routing_file(settings.configs_dir).providers
+    for p in view["providers"]:
+        cfg = configured.get(p["id"])
+        p["available"] = bool(cfg and available(settings, cfg))
+    return view
+
+
+def paid_ai(engine: Engine) -> dict[str, Any]:
+    policy = budget.read_policy(engine, BUDGET_TIME_ZONE)
+    with engine.connect() as conn:
+        spent = budget.usage(conn, policy)
+    return {"policy": policy.public(), "usage": spent,
+            "beta_caps": {"daily": budget.BETA_DAILY.public(), "monthly": budget.BETA_MONTHLY.public()}}
+
+
 def providers(settings: Settings, engine: Engine) -> dict[str, Any]:
+    from factory.backend.discovery.service import youtube_status
+
     gateway = AnyModelProvider(settings.anymodel_base_url)
+    paid = paid_ai(engine)
     return {
         "gateway": gateway.status().public(),
         "routing_mode": get_routing_mode(engine),
-        "roles": routing_view(engine, settings.configs_dir),
+        "roles": roles_view(settings, engine),
         "direct": [{**p, "state": "DISABLED", "optional": True} for p in FUTURE_DIRECT_PROVIDERS],
         "local": [{**p, "state": "NOT_CONFIGURED"} for p in FUTURE_LOCAL_PROVIDERS],
         "credential_store": credential_store(),
-        "paid_calls_enabled": False,   # budgets are $0 (AN-7); nothing calls a model before Phase 5
+        "paid_calls_enabled": paid["policy"]["enabled"],   # FA-BUDGET: off with caps 0 until a person changes it
+        "paid_ai": paid,
+        "youtube": youtube_status(engine, settings),
     }

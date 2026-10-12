@@ -8,6 +8,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Stable error code from routes that answer ``{code, message}`` (e.g. discovery). */
+    public readonly code: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -22,6 +24,10 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 function detailText(detail: unknown): string {
   if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    const message = (detail as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0] as { loc?: unknown[]; msg?: string };
     const where = Array.isArray(first.loc) ? first.loc.filter((p) => p !== "body").join(".") : "";
@@ -47,13 +53,16 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   }
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
+    let code: string | null = null;
     try {
       const data = (await response.json()) as { detail?: unknown };
       if (data.detail !== undefined) message = detailText(data.detail);
+      const c = (data.detail as { code?: unknown } | undefined)?.code;
+      if (typeof c === "string") code = c;
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, code);
   }
   return (await response.json()) as T;
 }

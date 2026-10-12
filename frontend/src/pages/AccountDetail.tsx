@@ -130,7 +130,6 @@ function Schedule({ a }: { a: Account }) {
 function Budget({ a }: { a: Account }) {
   const { t } = useI18n();
   const x = t.account;
-  const off = a.budgets.daily_usd === 0 && a.budgets.monthly_usd === 0 && a.budgets.per_job_usd === 0;
   return (
     <Card title={x.budget} icon={<Wallet />}>
       <div className="stack">
@@ -141,7 +140,7 @@ function Budget({ a }: { a: Account }) {
             [x.perMonth, <span className="mono">{usd(a.budgets.monthly_usd)}</span>],
           ]}
         />
-        {off && <Callout icon={<ShieldCheck />}>{x.budgetOff}</Callout>}
+        <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.budgetNote}</p>
       </div>
     </Card>
   );

@@ -3,6 +3,13 @@ import { api } from "./client";
 import type {
   AIRole,
   Account,
+  DiscoveryOverview,
+  DiscoveryProfile,
+  DiscoveryRun,
+  PaidAI,
+  ProfileParams,
+  ProfileStatus,
+  RunDetail,
   CostsResponse,
   RoleRouting,
   Connection,
@@ -30,6 +37,8 @@ export const keys = {
   jobs: ["queue", "jobs"] as const,
   errors: ["queue", "errors"] as const,
   workers: ["workers"] as const,
+  discovery: (slug: string) => ["discovery", slug] as const,
+  run: (slug: string, id: string) => ["discovery", slug, "run", id] as const,
 };
 
 export const useAccounts = () =>
@@ -60,8 +69,8 @@ export const useJobs = (limit = 100, account?: string | null) =>
 export const useRecentErrors = () =>
   useQuery({ queryKey: keys.errors, queryFn: () => api<Job[]>("/api/queue/errors"), refetchInterval: SLOW });
 
-export const useWorkers = () =>
-  useQuery({ queryKey: keys.workers, queryFn: () => api<WorkersResponse>("/api/workers"), refetchInterval: LIVE });
+export const useWorkers = (enabled = true) =>
+  useQuery({ queryKey: keys.workers, queryFn: () => api<WorkersResponse>("/api/workers"), refetchInterval: LIVE, enabled });
 
 export const useConnections = () =>
   useQuery({ queryKey: ["connections"], queryFn: () => api<Connection[]>("/api/connections") });
@@ -100,6 +109,7 @@ function useAccountMutation<V>(fn: (vars: V) => Promise<Account>) {
     onSuccess: (account) => {
       qc.setQueryData(keys.account(account.slug), account);
       void qc.invalidateQueries({ queryKey: keys.accounts });
+      void qc.invalidateQueries({ queryKey: keys.discovery(account.slug) }); // new profiles start from these settings
     },
   });
 }
@@ -175,11 +185,87 @@ export function useSetRouting() {
   });
 }
 
+/** ``model: null`` resets the role to its default; ``provider`` names the provider instance. */
 export function useSetRoleModel() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ role, model }: { role: AIRole; model: string | null }) =>
-      api<RoleRouting>(`/api/providers/roles/${role}`, "PUT", { model }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["providers"] }),
+    mutationFn: ({ role, model, provider }: { role: AIRole; model: string | null; provider?: string }) =>
+      api<RoleRouting>(`/api/providers/roles/${role}`, "PUT", model === null ? { model: null } : { model, provider }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["providers"] });
+      void qc.invalidateQueries({ queryKey: ["discovery"] });
+    },
+  });
+}
+
+/** FA-BUDGET: only a person turns paid AI on; caps are USD micros. */
+export function useSetPaidAI() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { enabled: boolean; daily_cap_micros: number; monthly_cap_micros: number }) =>
+      api<PaidAI>("/api/providers/paid-ai", "PUT", body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["providers"] });
+      void qc.invalidateQueries({ queryKey: ["costs"] });
+      void qc.invalidateQueries({ queryKey: ["discovery"] });
+    },
+  });
+}
+
+/* ---------- discovery (spec §18A, §161) ---------- */
+
+const ACTIVE_RUN = new Set(["QUEUED", "RUNNING", "WAITING_RETRY"]);
+export const runIsActive = (run: Pick<DiscoveryRun, "state"> | null | undefined) => Boolean(run && ACTIVE_RUN.has(run.state));
+
+export const useDiscovery = (slug: string) =>
+  useQuery({
+    queryKey: keys.discovery(slug),
+    queryFn: () => api<DiscoveryOverview>(`/api/accounts/${slug}/discovery`),
+    enabled: Boolean(slug),
+    // Poll quickly only while a run is moving.
+    refetchInterval: (q) => (q.state.data?.runs.some(runIsActive) ? 2000 : SLOW),
+  });
+
+export const useRunDetail = (slug: string, runId: string | null) =>
+  useQuery({
+    queryKey: keys.run(slug, runId ?? ""),
+    queryFn: () => api<RunDetail>(`/api/accounts/${slug}/discovery/runs/${runId}`),
+    enabled: Boolean(runId),
+    refetchInterval: (q) => (runIsActive(q.state.data?.run) ? 2000 : false),
+  });
+
+function useDiscoveryMutation<V, R>(slug: string, fn: (vars: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.discovery(slug) }),
+  });
+}
+
+export const useCreateProfile = (slug: string) =>
+  useDiscoveryMutation(slug, (body: { name: string; params: ProfileParams }) =>
+    api<DiscoveryProfile>(`/api/accounts/${slug}/discovery/profiles`, "POST", body),
+  );
+
+export const useUpdateProfile = (slug: string) =>
+  useDiscoveryMutation(
+    slug,
+    ({ id, ...body }: { id: string; expected_version: number; name?: string; params?: ProfileParams; status?: ProfileStatus }) =>
+      api<DiscoveryProfile>(`/api/accounts/${slug}/discovery/profiles/${id}`, "PUT", body),
+  );
+
+export const useStartRun = (slug: string) =>
+  useDiscoveryMutation(slug, (profileId: string) =>
+    api<DiscoveryRun>(`/api/accounts/${slug}/discovery/profiles/${profileId}/runs`, "POST"),
+  );
+
+export function useCancelRun(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => api<DiscoveryRun>(`/api/accounts/${slug}/discovery/runs/${runId}/cancel`, "POST"),
+    onSuccess: (run) => {
+      void qc.invalidateQueries({ queryKey: keys.discovery(slug) });
+      void qc.invalidateQueries({ queryKey: keys.run(slug, run.id) });
+    },
   });
 }

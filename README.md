@@ -29,7 +29,7 @@ cd AIContentFactory
 | `factory config show gaming [--freeze]` | Effective config for an account; `--freeze` stores an immutable snapshot |
 | `factory serve` | Control Center and API on `http://127.0.0.1:8000` (API docs at `/api/docs`) |
 | `factory ui build` | Install locked npm packages and build the web UI |
-| `factory ai set-key` / `clear-key` / `status` | AnyModel API key in Windows Credential Manager (hidden prompt, never shown again); gateway and role routing |
+| `factory ai set-key` / `clear-key` / `status` | A provider instance's API key (`--provider`, default `anymodel`) in Windows Credential Manager (hidden prompt, never shown again); gateway and role routing |
 | `factory supervise` | Start the workers; Ctrl+C stops them safely (finish, wait, terminate, reclaim) |
 | `factory queue status` | Jobs by state, running workers, GPU lock, kill switch |
 | `factory queue diag noop\|sleep\|fail\|spawn_child\|gpu_hold` | Queue a diagnostic job (self-test, fault drills) |

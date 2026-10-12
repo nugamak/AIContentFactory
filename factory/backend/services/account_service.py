@@ -177,7 +177,7 @@ def set_topic(
 def create_manual_search(session: Session, slug: str, *, instruction: str, actor: str = "ui") -> dict[str, Any]:
     """One-time natural-language request (spec §17).
 
-    The text is stored as data for the SearchQueryGenerator (Phase 5); it is
+    The text is stored as data for a later query generator (not built in Phase 5); it is
     never executed and never interpreted as a command.
     """
     account = _account(session, slug)
