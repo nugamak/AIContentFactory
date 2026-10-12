@@ -13,11 +13,14 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 - [x] Paid AI off by default (caps 0); budget reservation before submission; beta caps only on an explicit, audited switch
 - [x] Every `ai_calls` row owned by one DiscoveryRun or GLOBAL with a reason (check constraint)
 - [x] A stopped worker's calls are settled (unsent -> released, out -> OUTCOME_UNKNOWN); a possibly billed batch is never resent
-- [x] A run that is no longer RUNNING reserves and sends no AI call, not even a fallback
+- [x] A run that is no longer RUNNING, or whose worker lost its job lease, reserves and sends no AI call, not even a
+      fallback; a subject is claimed once per run (P5-FENCE, `jobs/fence.py`)
+- [x] A credential belongs to its provider instance; `factory ai set-key | clear-key --provider <instance>` (P5-CRED-INSTANCE)
 
 ## 2. Discovery data (spec §18A, §14A, §122A)
 - [x] Migration 0005: discovery_profiles, discovery_runs, discovery_events, sources (factory-wide), source_metric_snapshots,
       source_scores, quota_ledger; `version` on mutable rows; `ai_calls` run ownership
+- [x] One score of a kind per source and run: `uq_source_scores_run_source_kind` (P5-SCORE-UNIQ)
 - [x] Upgrade from 0004 keeps data (legacy `ai_calls` rows become GLOBAL); downgrade back to 0004
 
 ## 3. YouTube SourceProvider (spec §29A)
@@ -28,6 +31,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 
 ## 4. Quota ledger (spec §29A, §101)
 - [x] Ledger row per call, reserved before the call; Google quota day (Pacific) vs the Factory allowance
+- [x] Quota facts re-verified against Google's documentation on 2026-10-12 (P5-QUOTA-VERIFIED)
 - [x] Daily search allowance 100, per-profile allocation (sum over active profiles <= allowance), hard stop
 - [x] Provider quota exhaustion (quotaExceeded) stops the run and blocks that bucket until the quota day ends
 - [x] Search checkpoint after every search call: a retry repeats at most the call that was out, and none once the results are written; no start when the metadata units are used up; a cancelled run books nothing
@@ -60,7 +64,7 @@ branch; the PR waits for your review. Phase 5 is NOT closed and Phase 6 is not s
 ## Verification
 - [x] Python tests, migration: single head, fresh upgrade, upgrade from 0004 with data, downgrade
 - [x] Frontend typecheck, build, Playwright e2e (discovery on the fixture + mock provider)
-- [ ] CI green (Windows, Ubuntu, web UI) on the PR
+- [ ] CI green (Windows, Ubuntu, web UI) on the PR (re-run after the 2026-10-12 pre-merge fixes)
 - [ ] **Your review** of the PR (do not merge before it)
 
 ## Not in Phase 5 (by design)
