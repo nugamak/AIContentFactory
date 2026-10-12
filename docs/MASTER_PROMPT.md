@@ -1710,8 +1710,12 @@ not add up to more than the allowance. Every request is
 booked before it is sent, in one short write transaction
 that refuses it at the profile's allocation, at the
 allowance, after a provider quota-exceeded answer that
-quota day, or when its run is no longer RUNNING (a
-cancelled run books nothing more). A run does not start
+quota day, when its run is no longer RUNNING (a
+cancelled run books nothing more), or when the caller no
+longer holds the run's job lease (P5-FENCE: the job is
+LEASED or RUNNING and jobs.lease_token still equals the
+token the worker leased with; a reclaimed worker books
+nothing more, RunStopped). A run does not start
 when any bucket it needs is used up or blocked, so no
 search is spent whose videos could not be read. A run with
 fewer calls left than it plans (queries x pages) trims the
@@ -3499,7 +3503,17 @@ never submitted by its old worker (CallSuperseded). A run
 that is no longer RUNNING (cancelled, failed, finished)
 gets no new reservation and no submission: both
 transactions check the run's state, so a cancel also
-stops a fallback (OwnerStopped). Each
+stops a fallback (OwnerStopped). Under P5-FENCE both
+transactions also check that the caller still holds the
+run's job lease (the job is LEASED or RUNNING and
+jobs.lease_token equals the token the worker leased
+with); a worker whose job was reclaimed gets no new
+reservation and no submission either (OwnerStopped), and
+a claim refused this way releases its reservation
+(NOT_SENT). This only stops new work: recording the
+outcome of a request already sent is not fenced, and an
+OUTCOME_UNKNOWN row is still never retried and never
+falls back. Each
 row carries the subject_key of the batch it judged; a run
 never sends again a batch whose call may have run
 (SUBMITTING, SUCCESS, OUTCOME_UNKNOWN, or an answer that
