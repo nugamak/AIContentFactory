@@ -221,4 +221,6 @@ def due_scheduled_runs(engine: Engine, settings: Settings, now: datetime | None 
                 log.info("discovery.scheduled_run.started", run=run["id"], profile=profile.id)
         except (run_svc.RunError, profile_svc.ProfileError) as exc:
             log.debug("discovery.scheduled_run.skipped", profile=profile.id, code=getattr(exc, "code", None))
+        except Exception as exc:  # noqa: BLE001 - one broken profile must not stop the others' scheduled runs (P5-SCHED-ISOLATE)
+            log.warning("discovery.scheduled_run.error", profile=profile.id, error=type(exc).__name__)   # never the message
     return started

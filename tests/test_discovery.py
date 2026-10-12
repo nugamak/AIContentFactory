@@ -28,6 +28,7 @@ from factory.backend.database.models import (
     AICall,
     AuditLog,
     DiscoveryEvent,
+    DiscoveryProfile,
     DiscoveryRun,
     Job,
     QuotaLedgerEntry,
@@ -1444,3 +1445,19 @@ def test_a_retry_after_stored_ai_batches_adds_no_duplicate_scores(disc, monkeypa
     assert count(engine, SourceScore) == stored
     keys = [(s["source_id"], s["score_kind"]) for s in rows(engine, SourceScore, SourceScore.run_id == run["id"])]
     assert len(keys) == len(set(keys))
+
+
+def test_one_broken_profile_does_not_stop_the_other_scheduled_runs(disc, monkeypatch):
+    settings, engine, gaming, food = disc
+    broken = make_profile(settings, engine, gaming, schedule="DAILY", schedule_time="09:00")
+    good = make_profile(settings, engine, food, schedule="DAILY", schedule_time="09:00")
+    with write_transaction(engine) as conn:                       # a value the API would refuse, as if saved by hand
+        conn.execute(DiscoveryProfile.__table__.update().where(DiscoveryProfile.__table__.c.id == broken["id"]).values(
+            params={**broken["params"], "schedule_time": "not-a-time"}))
+    logged = []
+    monkeypatch.setattr(svc.log, "warning", lambda event, **fields: logged.append((event, fields)))
+    late = datetime(2026, 10, 6, 5, 0, tzinfo=UTC)
+    started = svc.due_scheduled_runs(engine, settings, late)
+    assert [r["profile_id"] for r in rows(engine, DiscoveryRun, DiscoveryRun.id.in_(started))] == [good["id"]]
+    assert logged == [("discovery.scheduled_run.error", {"profile": broken["id"], "error": "ValueError"})]
+    assert "not-a-time" not in str(logged)                          # the type only, never the message
