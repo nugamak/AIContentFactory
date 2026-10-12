@@ -11,7 +11,7 @@
 base_url = "https://www.googleapis.com/youtube/v3"
 quota_time_zone = "America/Los_Angeles"     # Google resets the daily quota at midnight Pacific Time
 facts_version = "youtube-quota-2026-06-01"
-facts_checked = "2026-10-06: developers.google.com was unreachable from the build environment; numbers from the 2026-10-02 review (official-page snippets) and several secondary sources agree. Re-check determine_quota_cost and the revision history on the official site."
+facts_checked = "2026-10-12: re-verified against developers.google.com/youtube/v3 (determine_quota_cost and revision_history)."
 env_var = "YOUTUBE_API_KEY"                 # or Windows Credential Manager: `factory youtube set-key`
 
 # Since 1 June 2026 search.list has its own daily bucket (100 calls by default);

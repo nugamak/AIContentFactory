@@ -1378,3 +1378,15 @@ def test_an_unknown_outcome_with_a_new_attempt_marks_the_subject_not_repeated(di
     ai = rows(engine, SourceScore, SourceScore.run_id == run["id"], SourceScore.score_kind == "NICHE_RELEVANCE")
     assert ai and {s["status"] for s in ai} == {"NOT_COMPUTED"}
     assert {s["reasons"][0]["code"] for s in ai} == {"AI_NOT_REPEATED"}
+
+
+def test_the_committed_quota_facts_match_the_verified_google_model():
+    """Re-verified against developers.google.com/youtube/v3 on 2026-10-12 (P5-QUOTA-VERIFIED)."""
+    c = youtube_config(PROJECT_ROOT / "configs")
+    assert (c.buckets["SEARCH"].unit, c.buckets["SEARCH"].google_default_per_day) == ("calls", 100)
+    assert (c.buckets["DEFAULT"].unit, c.buckets["DEFAULT"].google_default_per_day) == ("units", 10000)
+    assert all(b.factory_allowance_per_day <= b.google_default_per_day for b in c.buckets.values())
+    assert (c.operations["search.list"].bucket, c.operations["search.list"].units) == ("SEARCH", 1)
+    for name in ("videos.list", "channels.list", "playlistItems.list"):
+        assert (c.operations[name].bucket, c.operations[name].units) == ("DEFAULT", 1)
+    assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-10-12" in c.api.facts_checked
