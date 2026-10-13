@@ -72,6 +72,12 @@ There is no "Phase 6" (superseded by DECISIONS PD-SLICES, 2026-10-13). The next 
 slices S1 File → Suggestions, S2 Review, S3 YouTube, S4 Results (S5 Watch Folder optional, after S1–S4). S1 starts
 only from verified main, on your go; its checklist goes here then.
 
+S1 order constraints (not a task list):
+- A dependency / environment spike comes first, before any S1 dependency is approved (PD-PKG).
+- The deterministic S1 path works end to end first.
+- Paid `CLIP_SELECTION` only after the `ai_calls` PIPELINE_RUN owner / fencing fix is tested and every paid-AI gate
+  in PD-CLIPSELECTION holds.
+
 Compatibility note (not a task list): the approved policy PD-RIGHTSREVIEW is stricter than parts of the current
 runtime/UI wording. Before any wedge publication path becomes usable, reconcile the backend/UI wording and behaviour so
 UNKNOWN rights can never be published merely through a manual approval. Known references today (not changed now):

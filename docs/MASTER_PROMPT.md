@@ -1888,6 +1888,12 @@ CREATIVE_COMMONS or PARTNER, and records the evidence /
 attestation; until then publication stays
 blocked. Bulk approval never resolves rights or consent.
 
+Attestation contents (DECISIONS PD-RIGHTSEVIDENCE): a basis
+is required for every non-UNKNOWN state; an external
+evidence reference / note is required for LICENSED,
+PUBLIC_DOMAIN, CREATIVE_COMMONS and PARTNER and optional for
+OWN. UNKNOWN stays unresolved and publication-blocked.
+
 Rights status is NOT content safety (§129).
 A content-safety result of SAFE never overrides UNKNOWN rights.
 Neither Learning nor AI can bypass rights safeguards.
@@ -2238,6 +2244,16 @@ CONTENT_SAFETY    → am/nemotron-3.5-content-safety
 
 In ModelRef terms (§45) each entry is
 (anymodel, <AnyModel model ID>).
+
+CLIP_SELECTION (DECISIONS PD-CLIPSELECTION; STATUS: PLANNED,
+wedge slice S1, optional AI-ranking path): ranks clip
+candidates. The deterministic S1 path never needs it. A
+paid CLIP_SELECTION request needs, before the first paid
+request, an estimate from the actual AI input, a verified
+catalog price, the ai.paid sub-cap and an explicit person
+approval; otherwise ranking is deterministic. Not enabled
+before the ai_calls PIPELINE_RUN owner / fencing fix is
+tested.
 
 This mapping is a STARTING HYPOTHESIS, not proven truth.
 
