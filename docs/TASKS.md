@@ -68,7 +68,17 @@ metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `27
 - [x] **Your review**: final review done (no merge blocker), PR #7 merged on 2026-10-12
 
 ## Next
-Phase 6 is not started. It starts only from verified main, on your go; its checklist goes here then.
+There is no "Phase 6" (superseded by DECISIONS PD-SLICES, 2026-10-13). The next work is the first wedge, built as
+slices S1 File → Suggestions, S2 Review, S3 YouTube, S4 Results (S5 Watch Folder optional, after S1–S4). S1 starts
+only from verified main, on your go; its checklist goes here then.
+
+Compatibility note (not a task list): the approved policy PD-RIGHTSREVIEW is stricter than parts of the current
+runtime/UI wording. Before any wedge publication path becomes usable, reconcile the backend/UI wording and behaviour so
+UNKNOWN rights can never be published merely through a manual approval. Known references today (not changed now):
+`factory/backend/config/models.py` around lines 103–105 (validator comment and error text); the rights/review copy in
+`frontend/src/i18n/en.ts` / `ru.ts` (`rightsText`, `rightsTip`, `unknownRights`, `rightsUnknown`, the Security
+`rights` card). As of 2026-10-13 no code path publishes anything: no publish handler, no approval endpoint, and the
+Content Inspector's approve button is a disabled DEMO placeholder.
 
 ## Not in Phase 5 (by design)
 yt-dlp, media download, Whisper / ASR, clipping, rendering, publishing, Characters, Viral Remake, GenerationRecipe,

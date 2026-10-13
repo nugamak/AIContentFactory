@@ -68,6 +68,11 @@ STATUS: CURRENT
 STATUS: PLANNED (Phase N)
     Scheduled in §165. Build it in that phase, not earlier.
 
+STATUS: PLANNED (wedge slice Sn)
+    Scheduled in a slice of the first wedge (§165 WEDGE,
+    DECISIONS PD-SLICES). Build it in that slice, not
+    earlier.
+
 STATUS: FUTURE
     Accepted design direction with no phase yet. Do NOT
     build it until §165 and DECISIONS give it a phase.
@@ -100,6 +105,13 @@ produce high-quality vertical content,
 publish it to configured platforms,
 collect real analytics,
 and improve future decisions.
+
+This is the long-term direction. Near term (DECISIONS
+PD-IDENTITY, PD-WEDGE, PD-DISCOVERY) the first wedge starts
+from the operator's OWN/LICENSED long-form file, not from
+discovery; discovery is research and permitted-source
+discovery and never an auto-publish input for UNKNOWN-rights
+media.
 
 Complete conceptual flow:
 
@@ -187,7 +199,8 @@ Viral Remake factories or backend systems.
 Two producer families:
 
 CLIPPING     content made from existing Source media
-             STATUS: PLANNED (Phases 6-12)
+             STATUS: PLANNED (wedge slices S1-S4,
+             DECISIONS PD-SLICES)
 
 GENERATIVE   new media made with generation providers (§84A)
              STATUS: FUTURE
@@ -1812,7 +1825,9 @@ read_credential, as for ANYMODEL_API_KEY).
 # 30. MEDIA DOWNLOADER ABSTRACTION
 # =====================================================================
 
-STATUS: PLANNED (Phase 6). Not in Phase 5.
+STATUS: PLANNED. Not in Phase 5. The first wedge ingests
+local files only; yt-dlp and any third-party download are
+deferred (DECISIONS PD-YTDLP).
 
 Create:
 
@@ -1865,8 +1880,13 @@ UNKNOWN
 
 UNKNOWN blocks AUTO publishing.
 
-UNKNOWN content is published only after manual approval
-in RIGHTS_REVIEW (§132A).
+UNKNOWN content is never published (DECISIONS
+PD-RIGHTSREVIEW). RIGHTS_REVIEW (§132A) resolves rights; it
+is not an override: a person establishes an allowed
+non-UNKNOWN rights state, e.g. OWN, LICENSED, PUBLIC_DOMAIN,
+CREATIVE_COMMONS or PARTNER, and records the evidence /
+attestation; until then publication stays
+blocked. Bulk approval never resolves rights or consent.
 
 Rights status is NOT content safety (§129).
 A content-safety result of SAFE never overrides UNKNOWN rights.
@@ -3348,7 +3368,7 @@ Known gap: level 1 is the Source dedup at discovery time
 (one Source per provider and external ID); no
 EXACT_DUPLICATE / NEAR_DUPLICATE / LEGITIMATE_VARIANT
 class is recorded yet, and content hashes wait for media
-ingestion (§30, Phase 6).
+ingestion (§30, wedge slice S1).
 
 
 # =====================================================================
@@ -4289,7 +4309,8 @@ SOURCE
 
 Retention and TTL are configuration, per artifact class.
 
-STATUS: PLANNED (Phase 6).
+STATUS: PLANNED (wedge slice S1, DECISIONS PD-SLICES,
+PD-PERSIST).
 
 MEDIA DATA VOCABULARY (DECISIONS FA-VOCAB)
 
@@ -5090,6 +5111,9 @@ An item awaiting review exposes:
 - whether user approval can resolve it
 
 UNKNOWN rights always stop in RIGHTS_REVIEW (§32, AN-5).
+Approval there never publishes UNKNOWN content: only a
+resolved, evidenced rights state lifts the block
+(DECISIONS PD-RIGHTSREVIEW).
 Rights safeguards are not bypassable by Learning or AI.
 
 
@@ -6328,6 +6352,22 @@ Paid AI stays disabled by default (§127). No AnyModel
 model in configs/ai_routing.toml has a price yet, so a
 paid call is refused (PRICE_UNKNOWN, §126) until a person
 adds one; the AI signals then show as not computed.
+
+WEDGE (DECISIONS 2026-10-13, PD-*)
+The next work is the first product wedge, OWN/LICENSED
+long-form → 3-5 clips → review → YouTube → metrics, built
+as vertical slices, not as "Phase 6":
+S1 File → Suggestions
+S2 Review
+S3 YouTube
+S4 Results
+S5 Watch Folder (optional, only after S1-S4 work)
+Each slice starts only on the user's go and creates only
+the persistence it needs (PD-PERSIST). Phases 6-12 below
+no longer give the delivery order: their content is
+re-sequenced into the slices. Where the spec says "Phase 6"
+or "the first publisher phase", read the slice that needs
+the item.
 
 PHASE 6
 Media ingestion + FFprobe + Proxy + Storage.
