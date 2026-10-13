@@ -208,7 +208,7 @@ function PaidAI({ p }: { p: ProvidersResponse }) {
             <dd className="mono">{f(x.spentValue, { today: money([usage.today]), month: money([usage.this_month]) })}</dd>
           </dl>
           <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>
-            {f(x.window, { tz: policy.time_zone })} <Fill text={x.otherCaps} values={{ cmd: <code className="code" translate="no">.\factory.cmd ai paid on --daily-usd 1 --monthly-usd 10</code> }} />
+            {f(x.window, { tz: policy.time_zone })} <Fill text={x.otherCaps} values={{ cmd: <code className="code code--wrap" translate="no">.\factory.cmd ai paid on --daily-usd 1 --monthly-usd 10</code> }} />
           </span>
         </div>
         <div className="btn-row">
