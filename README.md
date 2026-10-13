@@ -2,7 +2,7 @@
 
 Local-first, Windows-first engine for discovering, producing and publishing short-form video, starting with the Shorts Autopilot module.
 
-Status: Phase 4 (Web Control Center) in review. Phases 1–3 are approved. See [`docs/TASKS.md`](docs/TASKS.md).
+Status: Phase 5 (Discovery Foundation) is closed and merged. Phase 6 is not started. See [`docs/TASKS.md`](docs/TASKS.md).
 
 ## First run on the laptop
 

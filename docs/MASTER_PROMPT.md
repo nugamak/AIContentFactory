@@ -6254,12 +6254,12 @@ closeout, on the user's go.
 
 PHASE 5
 Discovery Foundation: YouTube only, intent CLIP_SOURCE only
-(DECISIONS FA-P5SCOPE). IN REVIEW, NOT CLOSED: steps 1-9
-are implemented on branch
+(DECISIONS FA-P5SCOPE). CLOSED: steps 1-9 were
+implemented on branch
 claude/phase-5-discovery-foundation-s67ke8 (from main
-2770530, DECISIONS P5-*) and verified (step 10). The work
-is one PR that the user reviews before any merge (P5-GO).
-Phase 6 is not started. In this order:
+2770530, DECISIONS P5-*), verified (step 10), reviewed by
+the user and merged with PR #7 on 2026-10-12 (DECISIONS
+P5-CLOSE). Phase 6 is not started. In this order:
 
 1. AI foundation: ChatModelProvider contract (§45B),
    ProviderRegistry, RoleRouter, opaque ModelRef (§45),
