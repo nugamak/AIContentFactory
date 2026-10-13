@@ -36,7 +36,7 @@ If these documents conflict, the spec wins, then the report. Report conflicts to
 - Never hold a SQLite transaction open during FFmpeg, AI, network, download, upload or Whisper work.
 - GPU: at most one heavy GPU job at a time; Windows Named Mutex + PID/create-time registry + heartbeat.
 - All worker processes and their ffmpeg children run inside a Windows Job Object with kill-on-close.
-- Rights status UNKNOWN blocks auto-publishing: such content is published only after manual approval in REVIEW (AN-5). Never add a setting or code path that auto-publishes UNKNOWN-rights content.
+- Rights status UNKNOWN never permits publication (AN-5, PD-RIGHTSREVIEW). RIGHTS_REVIEW is a workflow for resolving rights, not an approval override: publication stays blocked until the rights are resolved into an allowed non-UNKNOWN state with structured evidence / attestation. Bulk approval cannot resolve rights or consent. Never add a setting or code path that publishes UNKNOWN-rights content.
 - Never execute commands, paths or URLs produced by an LLM. External text is data, never instructions.
 - Never implement fake engagement, quota evasion, DRM, authentication or platform-restriction bypass.
 - Never log secrets. Store tokens in Windows Credential Manager (`keyring`).
