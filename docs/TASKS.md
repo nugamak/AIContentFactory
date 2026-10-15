@@ -1,4 +1,45 @@
-# S1.1b — Local source upload and finalize (IN PROGRESS)
+# S1.1c — s1.prepare handler and stage transition infrastructure (IN PROGRESS)
+
+Scope (DECISIONS S1-DEFERRED-ACTIVATION): branch `feat/s1-1c-prepare-stage-infra` from main `bf0f1d5`. Handlers are
+built and merged one by one; production finalize still enqueues no `s1.*` job (F1 stays open until activation).
+
+- [x] Static S1 stage contract (code): job stage, key format, resource class, run stage, next stage
+- [x] Fenced sequential transition (plan §5.2): fenced begin, one fenced commit that writes the outputs, enqueues the
+      next stage under its plan key and moves `current_job_id`; a stale or replayed attempt writes nothing
+- [x] `s1.prepare` (plan §5.1, §5.6, §5.7, §9): source checks, ffprobe `media_info`, ASR_AUDIO (16 kHz mono WAV
+      aligned to SOURCE 0), SCENES via FFmpeg `scdet` with the plan's fallbacks; enqueues `s1.transcribe`
+- [x] N3 serial reconciliation (plan §15 + N3) as a callable, fenced, idempotent rule; scheduling comes with the
+      maintenance slice
+- [x] Handler imports stay free of the ASR / CUDA runtime (load_handlers works without it)
+- [x] Tests; full suite
+- [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixes applied;
+      both APPROVE on re-check)
+- [ ] **Your review** before commit / push / PR
+
+Next slices (planned):
+- S1.1d: G4 orphan sweep and staging TTL sweep (F2), F3 cancellation cleanup, scheduling of the N3 rule.
+- S1.2 transcribe, S1.3 select / rank, S1.4 previews; then the activation PR (F1).
+
+Implementation notes (slice refinements, PD-SLICES):
+- The transcribe worker class comes from `config_snapshot["asr"]["device"]` (`stages.run_resource_class`). A run
+  without it (every pre-activation run) is refused by `s1.prepare` with RUN_CONFIG_INVALID.
+- Domain outcome codes of `s1.prepare`: SOURCE_MISSING, SOURCE_CORRUPTED, MEDIA_CORRUPTED, MEDIA_UNSUPPORTED (no
+  video or no audio stream), FFMPEG_MISSING, RUN_CONFIG_INVALID, DISK_FULL (after one transient retry, plan §6.4).
+  The UI needs a message for each before activation. Reconciliation codes: DECISIONS S1-PREPARE-NOTES.
+- ASR_AUDIO uses `aresample=16000:async=1:first_pts=0`: sample n is SOURCE time n/16000, gaps inside the stream
+  stay silent. A scene-detection timeout records scenes as `none` (scenes are optional, plan §9); a `none` result is
+  never reused. ASR_AUDIO is re-hashed before reuse.
+- `advance` is for the declared serial successor only. S1.2's G1 redirects (missing ASR_AUDIO -> prepare,
+  GPU -> CPU) need their own fenced primitive that, in one transaction, raises `retry_generation`, rewrites
+  `asr.device` for a device switch, enqueues the redirected stage and moves `current_job_id`.
+- Long FFmpeg runs do not poll the cancel flag; cancellation relies on the plan §7.3 kill path (one-job process).
+- Accepted: the DISK_FULL rule retries only on the job's first attempt (`lease.attempt`), so a disk failure on a later
+  attempt (after an unrelated failure) fails the run at once; `retry_run` recovers it. The disk check measures the
+  temp volume, which holds `data/media` too in the default layout.
+- FFmpeg media tests are skipped where FFmpeg is absent (CI today); `media_info_from_probe` is covered by canned
+  ffprobe JSON tests that need no FFmpeg.
+
+# S1.1b — Local source upload and finalize (DONE, PR #13, merged as `bf0f1d5`)
 
 Scope: reserve -> stream the raw bytes to staging -> finalize ("Start processing") into an immutable SOURCE_LOCAL
 artifact and a QUEUED PipelineRun (S1 plan §4, §6.1–§6.3; G5, N5). Branch `feat/s1-1b-upload-finalize` from main
@@ -16,15 +57,16 @@ artifact and a QUEUED PipelineRun (S1 plan §4, §6.1–§6.3; G5, N5). Branch `
       sharing violation and a 256 MiB streamed upload through the running server
 - [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixes applied;
       both APPROVE on re-check)
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review**: approved; PR #13 merged (with the cross-platform path fix)
 
 Implementation notes (slice refinements, PD-SLICES):
-- Finalize creates the run QUEUED with `current_job_id` NULL and enqueues nothing. The prepare slice adds the
+- Finalize creates the run QUEUED with `current_job_id` NULL and enqueues nothing. The activation PR (F1) adds the
   `s1.prepare` enqueue and sets `current_job_id` inside both finalize transactions, with a test that no QUEUED run
   has a NULL `current_job_id` after finalize. Runs created by S1.1b are development data only: cancel them or
   reset the development database; there is no requeue path for them.
-- `config_snapshot` is fixed at creation and never rewritten. S1.1b writes only the inputs it knows (`schema: 1`,
-  development runs); the prepare slice's finalize writes the full plan §3.1 snapshot at creation.
+- `config_snapshot` is written at creation and afterwards rewritten only inside fenced or person transitions
+  (plan §5.4 retry with settings, §5.5 device switch / re-pin). S1.1b writes only the inputs it knows (`schema: 1`,
+  development runs); the activation PR's finalize writes the full plan §3.1 snapshot at creation.
 - A confirmation without `expected_rights_version` is refused with 409 `DUPLICATE` and the current attestation
   (plan §4). Before a duplicate upload's own copy is deleted, the stored source file is re-hashed (sha256 is the
   identity); a mismatch is `SOURCE_CORRUPTED` and the staged copy is kept.
@@ -36,9 +78,12 @@ Implementation notes (slice refinements, PD-SLICES):
   deduplication. Extensions come from an allowlist, otherwise `.bin`.
 
 Follow-ups (approved with the S1.1b commit; not implemented here):
-- [ ] F1 (immediate next slice): enqueue `s1.prepare` and set `current_job_id` in the same transaction as the
+- [ ] F1 (activation PR, after the deterministic chain is complete; DECISIONS S1-DEFERRED-ACTIVATION): enqueue
+      `s1.prepare` and set `current_job_id` in the same transaction as the
       PipelineRun is created / updated, in BOTH finalize paths (new source and confirmed existing source). After
-      that slice, for normal S1 runs: `state = 'QUEUED'` implies `current_job_id IS NOT NULL`. Rows from S1.1b with
+      that slice, for normal S1 runs: `state = 'QUEUED'` implies `current_job_id IS NOT NULL`. Finalize must also
+      write `config_snapshot.asr.device` (GPU or CPU, plan §5.5), and the N3 rule must be scheduled (S1.1d)
+      before activation. Rows from S1.1b with
       `state = 'QUEUED' AND current_job_id IS NULL` are development-only data, never executable production runs.
 - [ ] F2 (before closing S1.1): the G4 orphan sweep and the staging TTL sweep. They decide with the TTL / margin
       rules and a database `source_upload_id` check; the process-local upload locks are not an authority for them.

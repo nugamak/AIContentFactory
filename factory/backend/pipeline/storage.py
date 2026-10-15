@@ -133,6 +133,12 @@ class MediaPaths:
             raise UnsafePath("extension not allowed")
         return f"src/{check_ulid(upload_id, 'upload id')}{ext}"
 
+    def run_rel_path(self, run_id: str, artifact_id: str, ext: str) -> str:
+        """A run-owned artifact file (plan §3.2): ``runs/<run_id>/<artifact_id><ext>``, never reused."""
+        if not re.fullmatch(r"\.[a-z0-9]{1,8}", ext):
+            raise UnsafePath("extension not allowed")
+        return f"runs/{check_ulid(run_id, 'run id')}/{check_ulid(artifact_id, 'artifact id')}{ext}"
+
     def resolve_rel(self, account_id: str, rel_path: str) -> Path:
         """An artifact's rel_path (stored in the database) as an absolute path under the account dir.
 
