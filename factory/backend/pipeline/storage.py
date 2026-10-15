@@ -62,6 +62,23 @@ class Manifest:
         return datetime.fromisoformat(self.created_at)
 
 
+def check_rel_path(rel_path: str) -> str:
+    """Lexical check of a Factory-owned relative path, the same on every host OS.
+
+    Internal paths are '/'-separated relative paths such as ``src/<ULID>.mp4``. Anything that would
+    be unsafe or ambiguous under either the Windows or the POSIX path grammar is refused before the
+    path is joined or resolved: a backslash (a separator on Windows, a file-name character on POSIX),
+    a colon (drive letters such as ``C:``, NTFS alternate streams), a NUL, a leading ``/`` (POSIX
+    absolute paths and ``//server/share``), and empty, ``.`` or ``..`` components. Dots inside a file
+    name are fine.
+    """
+    if not rel_path or any(ch in rel_path for ch in ("\\", ":", "\x00")) or rel_path.startswith("/"):
+        raise UnsafePath("not a safe relative media path")
+    if any(part in ("", ".", "..") for part in rel_path.split("/")):
+        raise UnsafePath("not a safe relative media path")
+    return rel_path
+
+
 def check_ulid(value: str, what: str = "id") -> str:
     if not ULID_RE.fullmatch(value or ""):
         raise UnsafePath(f"not a valid {what}")
@@ -117,9 +134,13 @@ class MediaPaths:
         return f"src/{check_ulid(upload_id, 'upload id')}{ext}"
 
     def resolve_rel(self, account_id: str, rel_path: str) -> Path:
-        """An artifact's rel_path (stored in the database) as an absolute path under the account dir."""
+        """An artifact's rel_path (stored in the database) as an absolute path under the account dir.
+
+        The lexical check comes first (host-independent); the resolved containment check stays as
+        defence in depth.
+        """
         base = self.account_dir(account_id)
-        path = self._under_root(base / rel_path)
+        path = self._under_root(base / check_rel_path(rel_path))
         if not path.is_relative_to(base):
             raise UnsafePath("artifact path leaves its account directory")
         return path

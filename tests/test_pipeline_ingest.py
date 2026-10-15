@@ -336,6 +336,7 @@ def test_file_names_are_display_only_and_paths_stay_under_the_media_root(client,
     for bad in ("../x", "..\\x", "src/../../x", "/etc/passwd", "C:\\Windows\\x"):
         with pytest.raises(UnsafePath):
             p.resolve_rel(acc, bad)
+    assert p.resolve_rel(acc, f"src/{upload_id}.bin") == stored
     for bad_id in ("..", "../../x", "a" * 26, ""):
         with pytest.raises(UnsafePath):
             p.manifest(acc, bad_id)
@@ -343,6 +344,33 @@ def test_file_names_are_display_only_and_paths_stay_under_the_media_root(client,
     r = client.put("/api/accounts/gaming/pipeline-runs/uploads/..%2F..%2Fx", headers=RAW, content=b"x")
     assert r.status_code in (404, 405, 422)                                    # never reaches the upload route
     assert sorted(str(f) for f in app_settings.data_dir.rglob("*") if "logs" not in str(f)) ==         [f for f in before if "logs" not in f]
+
+
+SAFE_REL_PATHS = ["src/01M4ZG8QDKNNSSB0GQFWGQC7CV.mp4", "staging/01M4ZG8QDKNNSSB0GQFWGQC7CV.bin",
+                  "src/01M4ZG8QDKNNSSB0GQFWGQC7CV.tar.gz", "runs/01M4ZG8QDKNNSSB0GQFWGQC7CV/..hidden.json"]
+UNSAFE_REL_PATHS = ["../x", "..\\x", "src/../../x", "src\\..\\..\\x", "/etc/passwd", "C:\\Windows\\x",
+                    "C:/Windows/x", "C:x", "\\\\server\\share\\x", "//server/share/x", "", ".", "..", "src/./x",
+                    "src//x", "src/x/", "src/x.mp4:stream", "src/x\x00.mp4", "src/..", "a/../b"]
+
+
+@pytest.mark.parametrize("rel_path", SAFE_REL_PATHS)
+def test_safe_internal_paths_pass_on_every_host(app_settings, engine, rel_path):
+    from factory.backend.pipeline.storage import check_rel_path
+
+    assert check_rel_path(rel_path) == rel_path
+    acc = account_id(engine, "gaming")
+    resolved = paths(app_settings).resolve_rel(acc, rel_path)
+    assert resolved.is_relative_to(paths(app_settings).account_dir(acc))
+
+
+@pytest.mark.parametrize("rel_path", UNSAFE_REL_PATHS)
+def test_unsafe_paths_of_either_grammar_are_refused_on_every_host(app_settings, engine, rel_path):
+    from factory.backend.pipeline.storage import check_rel_path
+
+    with pytest.raises(UnsafePath):                     # the lexical rule alone, independent of the host OS
+        check_rel_path(rel_path)
+    with pytest.raises(UnsafePath):
+        paths(app_settings).resolve_rel(account_id(engine, "gaming"), rel_path)
 
 
 def test_an_existing_source_path_is_never_overwritten(client, app_settings, engine):
