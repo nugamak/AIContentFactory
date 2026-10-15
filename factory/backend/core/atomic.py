@@ -47,6 +47,31 @@ def replace_with_retry(src: Path, dst: Path, *, attempts: int = 10, delay_s: flo
             time.sleep(delay_s * attempt)
 
 
+def move_no_overwrite(src: Path, dst: Path, *, attempts: int = 10, delay_s: float = 0.2) -> None:
+    """Move ``src`` to ``dst`` and never replace an existing ``dst`` (S1 plan §6.3, R6-4).
+
+    ``FileExistsError`` is final: the caller decides what an existing destination means; it
+    is never retried and nothing is overwritten. Only ``PermissionError`` is retried, with the
+    same bounded backoff as ``replace_with_retry``: on Windows a sharing violation (WinError 32)
+    from a scanner, the indexer or another process arrives as ``PermissionError``. The cause of
+    a lock is not assumed. Callers never hold a database transaction open around this call.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            if os.name == "nt":
+                os.rename(src, dst)              # MoveFileEx without REPLACE_EXISTING: fails if dst exists
+            else:
+                os.link(src, dst)                # POSIX rename would replace dst; link refuses
+                os.unlink(src)
+            return
+        except FileExistsError:
+            raise
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(delay_s * attempt)
+
+
 def finalize_atomic(tmp: Path, final: Path, *, validate: Callable[[Path], None] | None = None) -> str:
     """Validate a closed temp file, hash it and move it into place. Returns sha256.
 

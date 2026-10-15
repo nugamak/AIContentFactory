@@ -1,4 +1,52 @@
-# S1.1a — Implementation branch + migration 0006 (IN PROGRESS)
+# S1.1b — Local source upload and finalize (IN PROGRESS)
+
+Scope: reserve -> stream the raw bytes to staging -> finalize ("Start processing") into an immutable SOURCE_LOCAL
+artifact and a QUEUED PipelineRun (S1 plan §4, §6.1–§6.3; G5, N5). Branch `feat/s1-1b-upload-finalize` from main
+`066c037`. No `s1.prepare`, FFmpeg, ASR, selector, preview, sweep or UI work; no job is enqueued yet.
+
+- [x] `move_no_overwrite` (os.rename / POSIX link; retries PermissionError only; FileExistsError is final)
+- [x] Reserve: size limit, disk check (critical threshold, 1.2 x (size + outstanding reservations)), manifest
+- [x] Upload: streamed body, exclusive `.part`, hashed while written, fsync, `.part` -> `.bin` without overwrite
+- [x] Cancel (N5): idempotent, under the upload's lock; refused once finalized; never touches `src/`
+- [x] Finalize: replay by Idempotency-Key, refused second finalize per upload, file-first move, one short
+      BEGIN IMMEDIATE transaction; new sha256 -> attested source (version 1); known sha256 -> confirm current
+      rights only (compare-and-set); G5 restore of a missing source file, audited, rights unchanged
+- [x] Rights attestation per PD-RIGHTSEVIDENCE (whitespace-only text refused)
+- [x] Tests: `tests/test_pipeline_ingest.py`, including real threads for concurrent finalize, a real Windows
+      sharing violation and a 256 MiB streamed upload through the running server
+- [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixes applied;
+      both APPROVE on re-check)
+- [ ] **Your review** before commit / push / PR
+
+Implementation notes (slice refinements, PD-SLICES):
+- Finalize creates the run QUEUED with `current_job_id` NULL and enqueues nothing. The prepare slice adds the
+  `s1.prepare` enqueue and sets `current_job_id` inside both finalize transactions, with a test that no QUEUED run
+  has a NULL `current_job_id` after finalize. Runs created by S1.1b are development data only: cancel them or
+  reset the development database; there is no requeue path for them.
+- `config_snapshot` is fixed at creation and never rewritten. S1.1b writes only the inputs it knows (`schema: 1`,
+  development runs); the prepare slice's finalize writes the full plan §3.1 snapshot at creation.
+- A confirmation without `expected_rights_version` is refused with 409 `DUPLICATE` and the current attestation
+  (plan §4). Before a duplicate upload's own copy is deleted, the stored source file is re-hashed (sha256 is the
+  identity); a mismatch is `SOURCE_CORRUPTED` and the staged copy is kept.
+- Abandoned RESERVED uploads stop counting in the disk check at the staging TTL.
+- The memory-flat upload check runs with 256 MiB through the real server (stand-in for the plan's 2 GB check).
+- When an identical new file loses the race to another upload, its moved bytes go back to staging (rather than
+  being deleted as plan §6.3 words it), so the same upload can confirm the existing source.
+- Source files are named by upload id (`src/<upload_id><ext>`, plan §3.2); the sha256 is the identity used for
+  deduplication. Extensions come from an allowlist, otherwise `.bin`.
+
+Follow-ups (approved with the S1.1b commit; not implemented here):
+- [ ] F1 (immediate next slice): enqueue `s1.prepare` and set `current_job_id` in the same transaction as the
+      PipelineRun is created / updated, in BOTH finalize paths (new source and confirmed existing source). After
+      that slice, for normal S1 runs: `state = 'QUEUED'` implies `current_job_id IS NOT NULL`. Rows from S1.1b with
+      `state = 'QUEUED' AND current_job_id IS NULL` are development-only data, never executable production runs.
+- [ ] F2 (before closing S1.1): the G4 orphan sweep and the staging TTL sweep. They decide with the TTL / margin
+      rules and a database `source_upload_id` check; the process-local upload locks are not an authority for them.
+- [ ] F3 (low): shield the `abort_stage` cleanup in `pipeline_runs.py` against ASGI task cancellation
+      (`asyncio.CancelledError`), e.g. with an AnyIO shielded cancel scope. Non-blocking: a leftover `.part` is
+      detected on the next transfer and is never mistaken for a completed upload.
+
+# S1.1a — Implementation branch + migration 0006 (DONE, PR #12, merged as `066c037`)
 
 Scope: schema only, for wedge slice S1 File → Suggestions. Branch `feat/s1-1-schema-0006` from main `301bead`.
 Technical baseline: S1 Technical Plan Revision 6 (frozen; N1–N12, G1–G12, AR-1…AR-4; kept outside the repository).

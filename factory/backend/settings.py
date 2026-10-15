@@ -12,7 +12,7 @@ import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # Disk thresholds in GB (report section AA).
     disk_warning_gb: float = 60.0
     disk_critical_gb: float = 25.0
+
+    # S1 local source uploads (S1 plan §6). A staged upload not finalized within the TTL is refused
+    # (and later swept); finalize refuses one that is closer than the margin to its TTL.
+    upload_max_bytes: int = Field(default=50 * 1024**3, ge=1)
+    staging_ttl_s: float = Field(default=24 * 3600.0, gt=0)
+    staging_finalize_margin_s: float = Field(default=3600.0, ge=0)
 
     log_level: str = Field(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR)$")
 
@@ -100,6 +106,13 @@ class Settings(BaseSettings):
     gpu_vram_margin_mb: int = 512
     gpu_recovery_timeout_s: float = 60.0
 
+    @model_validator(mode="after")
+    def _finalize_margin_below_ttl(self) -> Settings:
+        if self.staging_finalize_margin_s >= self.staging_ttl_s:
+            raise ValueError("staging_finalize_margin_s must be smaller than staging_ttl_s, "
+                             "or no upload could ever be finalized")
+        return self
+
     @field_validator("host")
     @classmethod
     def _loopback_only(cls, value: str) -> str:
@@ -144,6 +157,11 @@ class Settings(BaseSettings):
     @property
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @property
+    def media_dir(self) -> Path:
+        """Factory-owned media: <media>/<account_id>/{staging,src,runs} (S1 plan §6.4)."""
+        return self.data_dir / "media"
 
     @property
     def locks_dir(self) -> Path:
