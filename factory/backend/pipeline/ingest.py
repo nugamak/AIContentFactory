@@ -15,9 +15,10 @@
             Replays: the same Idempotency-Key with the same body returns the same run; a second
             finalize of an upload is refused (UNIQUE (account_id, source_upload_id)).
 
-The run is created QUEUED. S1.1b ends here: no job is enqueued yet. The prepare slice adds the
-`s1.prepare` enqueue and sets ``current_job_id`` inside both finalize transactions; runs created by
-S1.1b are development data only (cancel them or reset the development database) and never progress.
+The run is created QUEUED and no job is enqueued: activation is deliberately deferred (DECISIONS
+S1-DEFERRED-ACTIVATION) to a separate slice that enqueues `s1.prepare` and sets ``current_job_id``
+inside both finalize transactions once the whole deterministic stage chain has functional handlers.
+Runs created before that are development data only and never progress.
 
 Filesystem work never happens inside a database transaction; callers serialise work on one
 upload with a per-upload lock (the API runs in one process).
@@ -373,7 +374,7 @@ def _run_values(*, account_id: str, upload_id: str, source_id: str, rights_class
         "title": title, "state": "QUEUED", "rights_class_snapshot": rights_class,
         "rights_version_snapshot": rights_version, "source_artifact_id": source_id, "source_upload_id": upload_id,
         # Fixed at creation and never rewritten. S1.1b knows only these inputs (schema 1, development runs);
-        # the prepare slice's finalize writes the full plan §3.1 snapshot at creation.
+        # the activation slice's finalize writes the full plan §3.1 snapshot at creation.
         "config_snapshot": {"schema": 1, "ranking_mode": "DETERMINISTIC", "framing_policy": "FIT_BLUR",
                             "language": None},
         "requested_candidates": candidates, "paid_ai_opt_in": False, "retry_generation": 0, "stage_timings": {},
