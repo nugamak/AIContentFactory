@@ -33,10 +33,16 @@ def wait_until_dead(pid: int, create_time: float, *, timeout: float = 10.0, what
 
 
 def read_marker(temp_dir: Path, job_id: str) -> dict[str, Any] | None:
+    """The job's marker, or None while it is not readable yet (a polling helper for wait_for).
+
+    The marker is written atomically (write_atomic: .tmp then os.replace). On Windows a file that was
+    just replaced can refuse to open for a moment (PermissionError, e.g. while a scanner holds it).
+    A failure that does not go away still fails the test through wait_for's timeout.
+    """
     path = temp_dir / job_id / "marker.json"
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return None
 
 
