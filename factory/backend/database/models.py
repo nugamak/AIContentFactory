@@ -1,4 +1,5 @@
-"""Database models: configuration (Phase 2); queue, workers, GPU lock (Phase 3); AI calls (4.1); discovery (5).
+"""Database models: configuration (Phase 2); queue, workers, GPU lock (Phase 3); AI calls (4.1); discovery (5);
+S1 pipeline runs, artifacts and content items (wedge slice S1).
 
 Later phases add their own tables in new migrations (sources, jobs,
 artifacts, publications, ...). IDs are ULID strings; times are UTC.
@@ -14,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     Float,
     ForeignKey,
     Index,
@@ -21,6 +23,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
@@ -177,10 +180,11 @@ class Job(Base):
     __table_args__ = (
         Index("ix_jobs_lease_pick", "resource_class", "state", "next_attempt_at", "priority"),
         Index("ix_jobs_state_lease_expires", "state", "lease_expires_at"),
+        Index("ix_jobs_pipeline_id", "pipeline_id"),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
-    pipeline_id: Mapped[str | None] = mapped_column(String(26))       # FK once pipelines exist (Phase 5)
+    pipeline_id: Mapped[str | None] = mapped_column(String(26))       # the owning PipelineRun (no FK, S1 plan §21)
     account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
     stage: Mapped[str] = mapped_column(String(60), nullable=False)
     resource_class: Mapped[str] = mapped_column(String(8), nullable=False)
@@ -267,6 +271,21 @@ class SystemState(Base):
 
 # -- Phase 4.1: AI call records (written from Phase 5 on) ----------------------
 
+# Exactly one owner, NULL-safe (S1 plan §3.4): every branch states each owner column explicitly.
+AI_CALL_ONE_OWNER = (
+    "(owner_scope = 'DISCOVERY_RUN' AND discovery_run_id IS NOT NULL AND pipeline_run_id IS NULL"
+    " AND global_reason IS NULL AND account_id IS NOT NULL)"
+    " OR (owner_scope = 'PIPELINE_RUN' AND pipeline_run_id IS NOT NULL AND discovery_run_id IS NULL"
+    " AND global_reason IS NULL AND account_id IS NOT NULL)"
+    " OR (owner_scope = 'GLOBAL' AND discovery_run_id IS NULL AND pipeline_run_id IS NULL"
+    " AND global_reason IS NOT NULL)"
+)
+# The owner identity, computed by the database (a GLOBAL call's id is only known there).
+AI_CALL_OWNER_KEY = (
+    "CASE owner_scope WHEN 'DISCOVERY_RUN' THEN 'D:' || discovery_run_id"
+    " WHEN 'PIPELINE_RUN' THEN 'P:' || pipeline_run_id ELSE 'G:' || id END"
+)
+
 
 class AICall(Base):
     """One call to an AI model: its budget reservation, its provenance and its outcome.
@@ -281,23 +300,26 @@ class AICall(Base):
     state follows RESERVED -> SUBMITTING -> SUCCESS / DEFINITE_FAILURE /
     OUTCOME_UNKNOWN. The prompt, its version and hashes are kept; the text
     sent and the answer are not stored (third-party data, spec §29A).
+
+    S1 (migration 0006, PD-PERSIST): a PipelineRun is a third owner. ``owner_key`` is a STORED column
+    the database generates ('D:<discovery run>' / 'P:<pipeline run>' / 'G:<call id>'); the ORM never
+    writes it. Nothing reads it yet: the claim-once / settle / fence code moves to it with the paid
+    CLIP_SELECTION path (PD-CLIPSELECTION).
     """
 
     __tablename__ = "ai_calls"
     __table_args__ = (
         Index("ix_ai_calls_created_at", "created_at"),
         Index("ix_ai_calls_discovery_run_id", "discovery_run_id"),
+        Index("ix_ai_calls_pipeline_run_id", "pipeline_run_id"),
+        Index("ix_ai_calls_owner_key_subject_key", "owner_key", "subject_key"),
         CheckConstraint("(estimated_cost_micros IS NULL) = (estimated_cost_currency IS NULL)",
                         name="estimated_cost_has_currency"),
         CheckConstraint("(actual_cost_micros IS NULL) = (actual_cost_currency IS NULL)",
                         name="actual_cost_has_currency"),
         CheckConstraint("state IN ('RESERVED', 'SUBMITTING', 'SUCCESS', 'DEFINITE_FAILURE', 'OUTCOME_UNKNOWN')",
                         name="state_known"),
-        CheckConstraint(
-            "(owner_scope = 'DISCOVERY_RUN' AND discovery_run_id IS NOT NULL AND account_id IS NOT NULL"
-            " AND global_reason IS NULL)"
-            " OR (owner_scope = 'GLOBAL' AND discovery_run_id IS NULL AND global_reason IS NOT NULL)",
-            name="one_owner"),
+        CheckConstraint(AI_CALL_ONE_OWNER, name="one_owner"),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
@@ -308,6 +330,13 @@ class AICall(Base):
     account_id: Mapped[str | None] = mapped_column(String(26))               # the Content Account
     owner_scope: Mapped[str] = mapped_column(String(16), nullable=False, default="GLOBAL")
     discovery_run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="RESTRICT"))
+    pipeline_run_id: Mapped[str | None] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="RESTRICT"))
+    # Generated by the database, never written by the ORM. Not declared NOT NULL: for a valid row the
+    # one_owner CHECK guarantees a value, and a NOT NULL here would fire first and hide that CHECK's error.
+    # Alembic batch mode copies a generated column like a plain one ("cannot INSERT into generated
+    # column"), so any later batch rebuild of ai_calls must drop owner_key and add it back with the same
+    # Computed(..., persisted=True) in that batch (tests/test_migration_0006.py shows the pattern).
+    owner_key: Mapped[str | None] = mapped_column(String(28), Computed(AI_CALL_OWNER_KEY, persisted=True))
     global_reason: Mapped[str | None] = mapped_column(String(120))
     request_id: Mapped[str | None] = mapped_column(String(26))               # primary and fallbacks share it
     subject_key: Mapped[str | None] = mapped_column(String(64))              # what the call judged, within its run
@@ -564,3 +593,199 @@ class QuotaLedgerEntry(Base):
     reason: Mapped[str | None] = mapped_column(String(40))                    # provider error reason code
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
     settled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+# -- S1 (wedge slice S1 File -> Suggestions; DECISIONS PD-PERSIST, PD-RIGHTSEVIDENCE) -----------------
+
+RIGHTS_CLASSES_SQL = "'OWN', 'LICENSED', 'PUBLIC_DOMAIN', 'CREATIVE_COMMONS', 'PARTNER', 'UNKNOWN'"
+PIPELINE_RUN_STATES_SQL = "'QUEUED', 'RUNNING', 'AWAITING_PAID_AI_APPROVAL', 'COMPLETED', 'FAILED', 'CANCELLED'"
+ARTIFACT_CLASSES_SQL = ("'SOURCE_LOCAL', 'ASR_AUDIO', 'TRANSCRIPT', 'SCENES', 'CANDIDATE_POOL', 'SUGGESTION_PREVIEW',"
+                        " 'THUMBNAIL'")
+# Every rights CHECK is NULL-safe: a CHECK that evaluates to NULL passes, so each one tests NULLs explicitly.
+# One-argument trim() in SQLite strips spaces only; text made of tabs or line breaks must not count as a basis.
+_BLANK = "' ' || char(9) || char(10) || char(13)"
+_RIGHTS_COLUMNS = ("rights_class", "rights_basis", "rights_evidence_note", "rights_attested_by", "rights_attested_at",
+                   "rights_version")
+
+
+class PipelineRun(Base):
+    """One run of a producer template over one source (S1: a local file -> 3-5 suggested clips).
+
+    The UI calls it a project (PD-PROJECT); there is no Project table. ``source_upload_id`` is the
+    upload a run was finalized from (an upload is finalized at most once); NULL is reserved for later
+    runs started on an existing source without a new upload. Rights are a snapshot of the source's
+    attestation when the run was created and are never rewritten.
+    """
+
+    __tablename__ = "pipeline_runs"
+    __table_args__ = (
+        UniqueConstraint("account_id", "source_upload_id", name="uq_pipeline_runs_account_source_upload"),
+        UniqueConstraint("account_id", "client_request_id", name="uq_pipeline_runs_account_client_request"),
+        CheckConstraint(f"state IN ({PIPELINE_RUN_STATES_SQL})", name="state_known"),
+        CheckConstraint("stage IS NULL OR stage IN ('PREPARING', 'TRANSCRIBING', 'FINDING_MOMENTS',"
+                        " 'PREPARING_PREVIEWS', 'QUALITY_CHECKS')", name="stage_known"),
+        CheckConstraint("ranking_used IS NULL OR ranking_used IN ('DETERMINISTIC', 'AI')", name="ranking_used_known"),
+        CheckConstraint(f"rights_class_snapshot IN ({RIGHTS_CLASSES_SQL})", name="rights_class_snapshot_known"),
+        CheckConstraint("rights_version_snapshot >= 1", name="rights_version_snapshot_positive"),
+        CheckConstraint("requested_candidates BETWEEN 3 AND 5", name="requested_candidates_range"),
+        CheckConstraint("retry_generation >= 0", name="retry_generation_not_negative"),
+        CheckConstraint("(paid_ai_estimate_micros IS NULL) = (paid_ai_estimate_currency IS NULL)",
+                        name="paid_ai_estimate_has_currency"),
+        CheckConstraint("(paid_ai_limit_micros IS NULL) = (paid_ai_limit_currency IS NULL)",
+                        name="paid_ai_limit_has_currency"),
+        CheckConstraint("(paid_ai_confirmed_by IS NULL) = (paid_ai_confirmed_at IS NULL)",
+                        name="paid_ai_confirmed_together"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    producer: Mapped[str] = mapped_column(String(16), nullable=False)          # CLIPPING
+    template: Mapped[str] = mapped_column(String(40), nullable=False)          # LONG_VIDEO_TO_SHORTS
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False)             # N11: fits AWAITING_PAID_AI_APPROVAL
+    paid_ai_estimate_micros: Mapped[int | None] = mapped_column(BigInteger)
+    paid_ai_estimate_currency: Mapped[str | None] = mapped_column(String(3))
+    paid_ai_model_ref: Mapped[str | None] = mapped_column(String(180))
+    paid_ai_confirmed_by: Mapped[str | None] = mapped_column(String(40))
+    paid_ai_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    rights_class_snapshot: Mapped[str] = mapped_column(String(20), nullable=False)
+    rights_version_snapshot: Mapped[int] = mapped_column(Integer, nullable=False)
+    outcome_code: Mapped[str | None] = mapped_column(String(32))
+    ranking_used: Mapped[str | None] = mapped_column(String(16))
+    stage: Mapped[str | None] = mapped_column(String(24))
+    current_job_id: Mapped[str | None] = mapped_column(String(26))             # serial-stage owner; NULL in fan-out
+    source_artifact_id: Mapped[str] = mapped_column(
+        ForeignKey("artifacts.id", ondelete="RESTRICT", use_alter=True), nullable=False)
+    source_upload_id: Mapped[str | None] = mapped_column(String(26))
+    config_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    requested_candidates: Mapped[int] = mapped_column(Integer, nullable=False)
+    paid_ai_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    paid_ai_limit_micros: Mapped[int | None] = mapped_column(BigInteger)
+    paid_ai_limit_currency: Mapped[str | None] = mapped_column(String(3))
+    checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    retry_generation: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    stage_timings: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    client_request_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    client_request_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Artifact(Base):
+    """A file the Factory owns: a source (SOURCE_LOCAL, no run, carries the rights attestation) or a
+    run-owned derived file. Files are named by artifact id and never overwritten.
+
+    A derived artifact's ``producer_key`` is unique within its run among COMPLETE rows only, so a
+    FAILED or DELETED row never blocks regenerating the same output.
+    """
+
+    __tablename__ = "artifacts"
+    __table_args__ = (
+        Index("uq_artifacts_run_producer", "pipeline_run_id", "producer_key", unique=True,
+              sqlite_where=text("pipeline_run_id IS NOT NULL AND state = 'COMPLETE'"),
+              postgresql_where=text("pipeline_run_id IS NOT NULL AND state = 'COMPLETE'")),
+        Index("uq_artifacts_source_sha256", "account_id", "sha256", unique=True,
+              sqlite_where=text("artifact_class = 'SOURCE_LOCAL' AND state = 'COMPLETE'"),
+              postgresql_where=text("artifact_class = 'SOURCE_LOCAL' AND state = 'COMPLETE'")),
+        Index("uq_artifacts_source_producer_key", "producer_key", unique=True,
+              sqlite_where=text("artifact_class = 'SOURCE_LOCAL'"),
+              postgresql_where=text("artifact_class = 'SOURCE_LOCAL'")),
+        CheckConstraint(f"artifact_class IN ({ARTIFACT_CLASSES_SQL})", name="class_known"),
+        CheckConstraint("state IN ('COMPLETE', 'FAILED', 'DELETED')", name="state_known"),
+        CheckConstraint("retention_class IN ('KEEP_WITH_RUN', 'CACHE')", name="retention_class_known"),
+        CheckConstraint("time_domain IS NULL OR time_domain IN ('SOURCE', 'CLIP', 'EDITED', 'FINAL')",
+                        name="time_domain_known"),
+        CheckConstraint("(artifact_class = 'SOURCE_LOCAL') = (pipeline_run_id IS NULL)", name="source_has_no_run"),
+        CheckConstraint(
+            f"artifact_class <> 'SOURCE_LOCAL' OR (rights_class IS NOT NULL AND rights_class IN ({RIGHTS_CLASSES_SQL})"
+            " AND rights_version IS NOT NULL AND rights_version >= 1"
+            f" AND length(trim(coalesce(rights_attested_by, ''), {_BLANK})) > 0"
+            " AND rights_attested_at IS NOT NULL)", name="source_rights_attested"),
+        CheckConstraint(
+            "artifact_class <> 'SOURCE_LOCAL' OR coalesce(rights_class, '') = 'UNKNOWN'"
+            f" OR length(trim(coalesce(rights_basis, ''), {_BLANK})) > 0", name="source_rights_basis"),
+        CheckConstraint(
+            "artifact_class <> 'SOURCE_LOCAL'"
+            " OR coalesce(rights_class, '') NOT IN ('LICENSED', 'PUBLIC_DOMAIN', 'CREATIVE_COMMONS', 'PARTNER')"
+            f" OR length(trim(coalesce(rights_evidence_note, ''), {_BLANK})) > 0", name="source_rights_evidence"),
+        CheckConstraint(
+            "artifact_class = 'SOURCE_LOCAL' OR (" + " AND ".join(f"{c} IS NULL" for c in _RIGHTS_COLUMNS) + ")",
+            name="rights_only_on_source"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    pipeline_run_id: Mapped[str | None] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="RESTRICT"))
+    content_item_id: Mapped[str | None] = mapped_column(
+        ForeignKey("content_items.id", ondelete="RESTRICT", use_alter=True))
+    artifact_class: Mapped[str] = mapped_column(String(24), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    producer_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    rel_path: Mapped[str] = mapped_column(String(260), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    media_type: Mapped[str | None] = mapped_column(String(80))
+    time_domain: Mapped[str | None] = mapped_column(String(8))
+    derived_from_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    producer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)      # tool / model / params / attempt
+    media_info: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    original_name: Mapped[str | None] = mapped_column(String(255))              # display only, never a path
+    retention_class: Mapped[str] = mapped_column(String(16), nullable=False)
+    rights_class: Mapped[str | None] = mapped_column(String(20))
+    rights_basis: Mapped[str | None] = mapped_column(Text)
+    rights_evidence_note: Mapped[str | None] = mapped_column(Text)
+    rights_attested_by: Mapped[str | None] = mapped_column(String(40))
+    rights_attested_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    rights_version: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class ContentItem(Base):
+    """A suggested clip: immutable seed data plus its suggestion preview and suggestion QA.
+
+    S2 attaches EditDocument v1 to it; S1 never edits, approves or publishes (PD-EDITDOC-ADR).
+    """
+
+    __tablename__ = "content_items"
+    __table_args__ = (
+        UniqueConstraint("pipeline_run_id", "rank", name="uq_content_items_run_rank"),
+        CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI')", name="selection_source_known"),
+        CheckConstraint("framing_policy IN ('FIT_BLUR', 'CENTER')", name="framing_policy_known"),
+        CheckConstraint("preview_state IN ('PENDING', 'RENDERING', 'READY', 'FAILED')", name="preview_state_known"),
+        CheckConstraint(f"rights_class_snapshot IN ({RIGHTS_CLASSES_SQL})", name="rights_class_snapshot_known"),
+        CheckConstraint("rights_version_snapshot >= 1", name="rights_version_snapshot_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    pipeline_run_id: Mapped[str] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="RESTRICT"), nullable=False)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    pool_candidate_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_start_us: Mapped[int] = mapped_column(BigInteger, nullable=False)     # SOURCE time domain, immutable
+    source_end_us: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    transcript_artifact_id: Mapped[str] = mapped_column(
+        ForeignKey("artifacts.id", ondelete="RESTRICT"), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    order_value: Mapped[float] = mapped_column(Float, nullable=False)           # hidden; never in a DTO
+    selection_source: Mapped[str] = mapped_column(String(16), nullable=False)
+    framing_policy: Mapped[str] = mapped_column(String(16), nullable=False)
+    caption_preset_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    review_state: Mapped[str] = mapped_column(String(16), nullable=False)       # NEW only in S1
+    preview_state: Mapped[str] = mapped_column(String(16), nullable=False)
+    preview_job_id: Mapped[str | None] = mapped_column(String(26))
+    preview_generation: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    suggestion_preview_artifact_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    suggestion_qa_state: Mapped[str] = mapped_column(String(16), nullable=False)
+    suggestion_qa_findings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    rights_class_snapshot: Mapped[str] = mapped_column(String(20), nullable=False)
+    rights_version_snapshot: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

@@ -1212,7 +1212,7 @@ def test_upgrade_from_0004_keeps_ai_calls_as_global_and_downgrade_round_trips(se
                     " :at, :m, :c)"), {"id": call_id, "ok": ok, "at": NOW.replace(tzinfo=None), "m": micros,
                                        "c": None if micros is None else "USD"})
         upgrade(settings.db_url)
-        assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0005"
+        assert current_revision(settings.db_url) == head_revision(settings.db_url)   # 0005 and later
         assert phase5 <= set(inspect(engine).get_table_names())
         with engine.connect() as conn:
             got = conn.execute(text("SELECT id, owner_scope, global_reason, state, discovery_run_id,"
@@ -1231,7 +1231,7 @@ def test_upgrade_from_0004_keeps_ai_calls_as_global_and_downgrade_round_trips(se
             kept = conn.execute(text("SELECT id, estimated_cost_micros FROM ai_calls ORDER BY id")).all()
         assert "owner_scope" not in cols and [tuple(r) for r in kept] == [("A" * 26, 2_000), ("B" * 26, None)]
         upgrade(settings.db_url)
-        assert current_revision(settings.db_url) == "0005"
+        assert current_revision(settings.db_url) == head_revision(settings.db_url)
     finally:
         engine.dispose()
 
