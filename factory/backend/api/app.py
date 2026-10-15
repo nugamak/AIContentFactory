@@ -3,7 +3,7 @@
 Phase 2: health, accounts, effective config. Phase 4: system status and
 telemetry, discovery editing, queue and workers, connections, providers,
 logs, and serving the built web UI from frontend/dist. Phase 5: Discovery
-profiles, runs and results.
+profiles, runs and results. S1: local source upload and start of a pipeline run.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
-from factory.backend.api.routes import accounts, discovery, integrations, queue, system
+from factory.backend.api.routes import accounts, discovery, integrations, pipeline_runs, queue, system
 from factory.backend.api.security import require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.services.telemetry import Telemetry
@@ -56,7 +56,7 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     app.state.session_factory = make_session_factory(engine)
     app.state.telemetry = Telemetry(settings)
 
-    for module in (system, accounts, discovery, queue, integrations):
+    for module in (system, accounts, discovery, queue, integrations, pipeline_runs):
         app.include_router(module.router)
 
     @app.middleware("http")
