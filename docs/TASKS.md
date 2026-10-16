@@ -1,4 +1,33 @@
-# S1.1c — s1.prepare handler and stage transition infrastructure (IN PROGRESS)
+# S1.1d — S1.1 maintenance closeout (IN PROGRESS)
+
+Scope: branch `feat/s1-1d-maintenance-closeout` from main `39c2b07`. Maintenance only; activation stays deferred
+(DECISIONS S1-DEFERRED-ACTIVATION, F1 open). No schema, API or dependency change.
+
+- [x] S1 housekeeping in the existing supervisor maintenance tick (`discovery/maintenance.Maintenance.tick` calls
+      `pipeline/maintenance.run_once`; no second scheduler): N3 reconciliation every maintenance interval
+- [x] Staging sweep (plan §6.4): RESERVED / FAILED / STAGED uploads past the staging TTL; the staged `.bin` of an
+      upload the database shows finalized; stray staging files past the TTL (F2)
+- [x] Orphan sweep (plan §6.4 + G4): unreferenced `src/` files only past the TTL and the upload's own expiry;
+      unreferenced `runs/<run>/` files only when the run is terminal or holds no LEASED / RUNNING job (by
+      `pipeline_id` or `current_job_id`, read under BEGIN IMMEDIATE; the unlink follows) and the file is older
+      than the lease timeout; S1 attempt directories no held lease
+      owns. The database and the TTL margins decide; the API's upload locks are never consulted (F2)
+- [x] F3: the upload abort cleanup runs under an AnyIO shielded cancel scope; the cancellation still propagates
+- [x] SCENES reuse is sha256-checked like ASR_AUDIO (method `none` still never reused)
+- [x] CI installs FFmpeg (Ubuntu apt, Windows Chocolatey), points `FACTORY_FFMPEG_DIR` at it, checks discovery,
+      and sets `FACTORY_REQUIRE_FFMPEG=1` so the media tests fail instead of skipping without it
+- [x] Tests (`tests/test_pipeline_maintenance.py`); full suite
+- [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixed: a
+      malformed manifest or vanished directory no longer stops the sweep for other accounts; the manifest is
+      removed only after its data files; `current_job_id` counts as holding a run; a failing abort cleanup
+      never replaces the cancellation; both APPROVE on re-check)
+- [ ] Follow-ups noted by the reviewers (later slice): attempt-dir sweep keeps only the token dir of a held
+      job (contract for future stages); `staging_finalize_margin_s` allows 0; one bad manifest fails every
+      `reserve` (ingest); staging `*.json.tmp` leftovers are not swept; Windows CI uses Chocolatey shims
+- [ ] Green CI on both OSes with real FFmpeg (Ubuntu apt FFmpeg 6.1 rotation fallback unverified locally)
+- [ ] **Your review** before commit / push / PR
+
+# S1.1c — s1.prepare handler and stage transition infrastructure (DONE, PR #14, merged as `39c2b07`)
 
 Scope (DECISIONS S1-DEFERRED-ACTIVATION): branch `feat/s1-1c-prepare-stage-infra` from main `bf0f1d5`. Handlers are
 built and merged one by one; production finalize still enqueues no `s1.*` job (F1 stays open until activation).
@@ -14,7 +43,7 @@ built and merged one by one; production finalize still enqueues no `s1.*` job (F
 - [x] Tests; full suite
 - [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixes applied;
       both APPROVE on re-check)
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review**: approved; PR #14 merged
 
 Next slices (planned):
 - S1.1d: G4 orphan sweep and staging TTL sweep (F2), F3 cancellation cleanup, scheduling of the N3 rule.
@@ -85,9 +114,9 @@ Follow-ups (approved with the S1.1b commit; not implemented here):
       write `config_snapshot.asr.device` (GPU or CPU, plan §5.5), and the N3 rule must be scheduled (S1.1d)
       before activation. Rows from S1.1b with
       `state = 'QUEUED' AND current_job_id IS NULL` are development-only data, never executable production runs.
-- [ ] F2 (before closing S1.1): the G4 orphan sweep and the staging TTL sweep. They decide with the TTL / margin
+- [x] F2 (before closing S1.1; done in S1.1d): the G4 orphan sweep and the staging TTL sweep. They decide with the TTL / margin
       rules and a database `source_upload_id` check; the process-local upload locks are not an authority for them.
-- [ ] F3 (low): shield the `abort_stage` cleanup in `pipeline_runs.py` against ASGI task cancellation
+- [x] F3 (low; done in S1.1d): shield the `abort_stage` cleanup in `pipeline_runs.py` against ASGI task cancellation
       (`asyncio.CancelledError`), e.g. with an AnyIO shielded cancel scope. Non-blocking: a leftover `.part` is
       detected on the next transfer and is never mistaken for a completed upload.
 

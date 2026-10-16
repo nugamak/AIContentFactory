@@ -6,9 +6,11 @@ is off:
 * close runs whose job ended without them (worker stopped on its last try);
 * enqueue the retention purge (CPU job) when something is due, at most once
   an hour (idempotency key per hour);
-* start today's DAILY profile runs whose time has come.
+* start today's DAILY profile runs whose time has come;
+* S1 housekeeping (pipeline/maintenance.py): the N3 run reconciliation and the staging / orphan /
+  attempt-directory sweeps. It never enqueues an S1 job.
 
-A failure here is logged and never stops the supervisor.
+A failure here is logged and never stops the supervisor; the S1 part runs even if Discovery's fails.
 """
 
 from __future__ import annotations
@@ -66,3 +68,11 @@ class Maintenance:
                 log.info("discovery.maintenance", **result)
         except Exception as exc:  # noqa: BLE001 - housekeeping must never take the supervisor down
             log.warning("discovery.maintenance.failed", error=type(exc).__name__)
+        try:
+            from factory.backend.pipeline import maintenance as pipeline_maintenance
+
+            s1 = pipeline_maintenance.run_once(self.settings, self.engine)
+            if s1["closed_runs"] or s1["staging"] or s1["orphans"] or s1["attempt_dirs"]:
+                log.info("pipeline.maintenance", **s1)
+        except Exception as exc:  # noqa: BLE001 - housekeeping must never take the supervisor down
+            log.warning("pipeline.maintenance.failed", error=type(exc).__name__)

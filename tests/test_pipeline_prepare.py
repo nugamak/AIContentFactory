@@ -8,6 +8,7 @@ FFmpeg.
 from __future__ import annotations
 
 import ast
+import os
 import hashlib
 import json
 import shutil
@@ -52,10 +53,17 @@ def env(migrated):
     engine.dispose()
 
 
+def no_ffmpeg() -> None:
+    """Skip a media test where FFmpeg is absent, except where it is required (CI sets FACTORY_REQUIRE_FFMPEG=1)."""
+    if os.environ.get("FACTORY_REQUIRE_FFMPEG") == "1":
+        pytest.fail("FFmpeg / ffprobe are required here (FACTORY_REQUIRE_FFMPEG=1) but were not found")
+    pytest.skip("FFmpeg / ffprobe not available on this machine")
+
+
 def tools_or_skip(settings) -> ff.FFmpegTools:
     tools = ff.locate(settings.ffmpeg_candidates())
     if tools is None or tools.ffprobe is None:
-        pytest.skip("FFmpeg / ffprobe not available on this machine")
+        no_ffmpeg()
     return tools
 
 
@@ -66,7 +74,7 @@ def media(tmp_path_factory):
 
     tools = ff.locate(Settings().ffmpeg_candidates())
     if tools is None or tools.ffprobe is None:
-        pytest.skip("FFmpeg / ffprobe not available on this machine")
+        no_ffmpeg()
     d = tmp_path_factory.mktemp("media")
     base = ["-hide_banner", "-loglevel", "error", "-y"]
     two_scenes = ["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=2",
@@ -91,6 +99,9 @@ def media(tmp_path_factory):
         assert result.ok, (name, result.stderr)
     result = ff.run(tools.ffmpeg, [*base, "-display_rotation", "90", "-i", str(d / "plain.mp4"), "-c", "copy",
                                    str(d / "rotated.mp4")], timeout=60)
+    if not result.ok:                     # FFmpeg before 7.0 (e.g. Ubuntu's 6.1): the rotate tag writes the matrix
+        result = ff.run(tools.ffmpeg, [*base, "-i", str(d / "plain.mp4"), "-c", "copy", "-metadata:s:v:0", "rotate=90",
+                                       str(d / "rotated.mp4")], timeout=60)
     assert result.ok, result.stderr
     # A 6 s tone with 2-4 s of audio removed but its timestamps kept (dropped audio frames in a recording).
     result = ff.run(tools.ffmpeg, [*base, "-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100",

@@ -280,9 +280,9 @@ def _reusable(paths: MediaPaths, account_id: str, row: dict[str, Any], ctx: JobC
     path = paths.resolve_rel(account_id, row["rel_path"])
     if not _file_ok(path, row["size_bytes"]):
         return False
-    if row["artifact_class"] == "SCENES":
-        return (row.get("media_info") or {}).get("method") not in (None, "none")
-    return _sha256(path, ctx) == row["sha256"]          # ASR_AUDIO feeds transcription: check the bytes
+    if row["artifact_class"] == "SCENES" and (row.get("media_info") or {}).get("method") in (None, "none"):
+        return False                                     # a scene list from a failed or timed-out detection
+    return _sha256(path, ctx) == row["sha256"]          # the bytes must be the recorded ones (sha256)
 
 
 def _sha256(path: Path, ctx: JobContext) -> str:

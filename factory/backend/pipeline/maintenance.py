@@ -1,0 +1,283 @@
+"""S1 housekeeping, run from the supervisor's maintenance tick (no scheduler of its own).
+
+* ``reconcile_serial``: plan §15 + N3 (pipeline/transition.py). It only looks at runs whose
+  ``current_job_id`` names a dead job, so runs without a job (every pre-activation run) are untouched.
+* ``sweep_staging``: plan §6.4 "staging sweep". RESERVED, FAILED and STAGED uploads older than the staging
+  TTL, the staged ``.bin`` of an upload the database shows finalized, and stray staging files.
+* ``sweep_media_orphans``: plan §6.4 "orphan sweep" with G4. A file is deleted only when no artifact row
+  references it (checked again inside BEGIN IMMEDIATE) and nothing could still commit it:
+  - ``src/<upload_id><ext>``: only finalize commits it, and finalize refuses an upload older than
+    TTL - margin; so the upload's manifest must be gone or past the TTL, and the file older than the TTL;
+  - ``runs/<run>/<artifact_id><ext>``: only the attempt that wrote it commits it; so the run must be
+    terminal or have no LEASED / RUNNING job, and the file older than the lease timeout.
+* ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 jobs that no held lease owns.
+
+Authority is the database (artifact rows, run state, job leases) plus the TTL / lease-timeout margins;
+the API's in-process upload locks are never consulted. Directories are listed before the database is
+read, so an attempt that starts after the snapshot is never mistaken for an orphan. Only names this
+module generates (ULIDs) are considered; anything else is left alone. The BEGIN IMMEDIATE re-check gives a
+consistent snapshot; the unlink happens after it, so safety rests on the TTL / lease margins and on every
+committer re-checking its files inside its own transaction, not on holding the lock. Deleting never raises: a
+locked file is skipped and retried on the next tick, and one failing account or job never stops the others.
+Nothing here enqueues a job or starts a run.
+"""
+
+from __future__ import annotations
+
+import shutil
+import time
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Engine, select
+
+from factory.backend.core.ids import utcnow
+from factory.backend.core.logging import get_logger
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Artifact, Job, PipelineRun
+from factory.backend.jobs.fence import HELD_STATES
+from factory.backend.pipeline import transition
+from factory.backend.pipeline.storage import ULID_RE, MediaPaths, UploadState, read_manifest
+from factory.backend.settings import Settings
+
+log = get_logger(__name__)
+
+_art = Artifact.__table__
+_run = PipelineRun.__table__
+_jobs = Job.__table__
+TERMINAL_RUN_STATES = ("COMPLETED", "FAILED", "CANCELLED")
+
+
+def run_once(settings: Settings, engine: Engine, now: datetime | None = None) -> dict[str, Any]:
+    """One maintenance pass. Each part is isolated: one failing never stops the others."""
+    now = now or utcnow()
+    paths = MediaPaths(settings.media_dir)
+    parts: dict[str, Callable[[], Any]] = {
+        "closed_runs": lambda: transition.reconcile_serial(engine, now=now),
+        "staging": lambda: sweep_staging(settings, engine, paths, now=now),
+        "orphans": lambda: sweep_media_orphans(settings, engine, paths, now=now),
+        "attempt_dirs": lambda: sweep_attempt_dirs(settings, engine),
+    }
+    result: dict[str, Any] = {}
+    for name, part in parts.items():
+        try:
+            result[name] = part()
+        except Exception as exc:  # noqa: BLE001 - housekeeping must never take the supervisor down
+            log.warning("pipeline.maintenance.failed", part=name, error=type(exc).__name__)
+            result[name] = None
+    return result
+
+
+def _remove(path: Path) -> bool:
+    try:
+        path.unlink(missing_ok=True)
+        return True
+    except OSError as exc:                                  # e.g. still open on Windows: next tick
+        log.warning("pipeline.maintenance.remove_failed", path=str(path), error=type(exc).__name__)
+        return False
+
+
+def _age_s(path: Path) -> float:
+    try:
+        return time.time() - path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _account_dirs(paths: MediaPaths) -> list[tuple[str, Path]]:
+    if not paths.root.is_dir():
+        return []
+    return [(d.name, d) for d in sorted(paths.root.iterdir()) if d.is_dir() and ULID_RE.fullmatch(d.name)]
+
+
+def _isolated(part: str, key: str, fn: Callable[[], int]) -> int:
+    """One account / job failing (a malformed manifest, a directory vanishing mid-pass) never stops the rest."""
+    try:
+        return fn()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("pipeline.maintenance.item_failed", part=part, key=key, error=type(exc).__name__)
+        return 0
+
+
+def _expired(manifest: Any, ttl: timedelta, now: datetime) -> bool | None:
+    """Whether the upload is past its TTL; None when ``created_at`` is unusable (treated as no manifest)."""
+    try:
+        return bool(manifest.created + ttl <= now)
+    except (ValueError, TypeError):
+        return None
+
+
+def _ulid_stem(path: Path) -> str | None:
+    stem = path.name.split(".", 1)[0]
+    return stem if ULID_RE.fullmatch(stem) else None
+
+
+# -- staging (plan §6.4) -------------------------------------------------------------------------------
+
+
+def sweep_staging(settings: Settings, engine: Engine, paths: MediaPaths, *, now: datetime) -> int:
+    return sum(_isolated("staging", account_id,
+                         lambda a=account_id, d=account_dir: _sweep_staging_account(settings, engine, a, d, now))
+               for account_id, account_dir in _account_dirs(paths))
+
+
+def _sweep_staging_account(settings: Settings, engine: Engine, account_id: str, account_dir: Path,
+                           now: datetime) -> int:
+    ttl = timedelta(seconds=settings.staging_ttl_s)
+    removed = 0
+    staging = account_dir / "staging"
+    if staging.is_dir():
+        files = sorted(staging.iterdir())                       # listed before the database is read
+        uploads = {stem for f in files if (stem := _ulid_stem(f))}
+        with engine.connect() as conn:
+            finalized = set(conn.execute(select(_run.c.source_upload_id).where(
+                _run.c.account_id == account_id, _run.c.source_upload_id.in_(sorted(uploads)))).scalars())
+        for upload_id in sorted(uploads):
+            manifest_path = staging / f"{upload_id}.json"
+            part, staged = staging / f"{upload_id}.part", staging / f"{upload_id}.bin"
+            try:
+                manifest = read_manifest(manifest_path)
+            except (OSError, ValueError, TypeError):
+                manifest = None
+            expired = None if manifest is None or manifest.account_id != account_id else _expired(manifest, ttl, now)
+            if expired is None:
+                # Stray staging files without a usable manifest: only once they are older than the TTL.
+                for f in (manifest_path, part, staged):
+                    if f.exists() and _age_s(f) >= settings.staging_ttl_s:
+                        removed += _remove(f)
+                continue
+            if upload_id in finalized and staged.exists():
+                removed += _remove(staged)                      # the run owns its source elsewhere
+            if expired:
+                data_gone = True
+                for f in (part, staged):
+                    if f.exists():
+                        ok = _remove(f)
+                        removed += ok
+                        data_gone = data_gone and ok
+                if data_gone and manifest_path.exists():       # manifest last: a locked file keeps its manifest
+                    removed += _remove(manifest_path)
+            elif manifest.state == UploadState.FAILED and part.exists():
+                removed += _remove(part)
+    return removed
+
+
+# -- orphan files under src/ and runs/ (plan §6.4 + G4) ---------------------------------------------------
+
+
+def sweep_media_orphans(settings: Settings, engine: Engine, paths: MediaPaths, *, now: datetime) -> int:
+    removed = 0
+    for account_id, account_dir in _account_dirs(paths):
+        removed += _isolated("orphans", account_id,
+                             lambda a=account_id, d=account_dir: _sweep_src(settings, engine, paths, a, d / "src", now))
+        runs_dir = account_dir / "runs"
+        run_dirs = _isolated_list(runs_dir)
+        for run_dir in run_dirs:
+            if run_dir.is_dir() and ULID_RE.fullmatch(run_dir.name):
+                removed += _isolated("orphans", run_dir.name,
+                                     lambda a=account_id, r=run_dir: _sweep_run_dir(settings, engine, a, r))
+    return removed
+
+
+def _isolated_list(directory: Path) -> list[Path]:
+    try:
+        return sorted(directory.iterdir()) if directory.is_dir() else []
+    except OSError:
+        return []
+
+
+def _unreferenced(engine: Engine, account_id: str, rels: list[str]) -> set[str]:
+    with engine.connect() as conn:
+        used = set(conn.execute(select(_art.c.rel_path).where(
+            _art.c.account_id == account_id, _art.c.rel_path.in_(rels))).scalars())
+    return {r for r in rels if r not in used}
+
+
+def _sweep_src(settings: Settings, engine: Engine, paths: MediaPaths, account_id: str, src: Path,
+               now: datetime) -> int:
+    if not src.is_dir():
+        return 0
+    files = {f"src/{f.name}": f for f in sorted(src.iterdir()) if f.is_file() and _ulid_stem(f)}
+    removed = 0
+    ttl = timedelta(seconds=settings.staging_ttl_s)
+    for rel in sorted(_unreferenced(engine, account_id, list(files))):
+        f = files[rel]
+        if _age_s(f) < settings.staging_ttl_s:
+            continue
+        try:
+            manifest = read_manifest(paths.manifest(account_id, _ulid_stem(f) or ""))
+        except (OSError, ValueError, TypeError):
+            manifest = None
+        if manifest is not None and _expired(manifest, ttl, now) is False:
+            continue                                            # its finalize may still commit it
+        with write_transaction(engine) as conn:                 # G4: decided under BEGIN IMMEDIATE
+            owned = conn.execute(select(_art.c.id).where(_art.c.account_id == account_id,
+                                                         _art.c.rel_path == rel)).first()
+        if owned is None:
+            removed += _remove(f)
+    return removed
+
+
+def _sweep_run_dir(settings: Settings, engine: Engine, account_id: str, run_dir: Path) -> int:
+    run_id = run_dir.name
+    files = {f"runs/{run_id}/{f.name}": f for f in sorted(run_dir.iterdir()) if f.is_file() and _ulid_stem(f)}
+    candidates = [rel for rel in sorted(_unreferenced(engine, account_id, list(files)))
+                  if _age_s(files[rel]) >= settings.lease_ttl_s]
+    if not candidates:
+        return 0
+    with write_transaction(engine) as conn:                     # G4: decided under BEGIN IMMEDIATE
+        run = conn.execute(select(_run.c.state, _run.c.account_id, _run.c.current_job_id)
+                           .where(_run.c.id == run_id)).first()
+        # Held by a job of this run, or by the run's current job (the fence's own key), whichever applies.
+        held_by = _jobs.c.pipeline_id == run_id
+        if run is not None and run.current_job_id is not None:
+            held_by = held_by | (_jobs.c.id == run.current_job_id)
+        held = conn.execute(select(_jobs.c.id).where(held_by, _jobs.c.state.in_(HELD_STATES))).first()
+        still_unreferenced = set(candidates) - set(conn.execute(select(_art.c.rel_path).where(
+            _art.c.account_id == account_id, _art.c.rel_path.in_(candidates))).scalars())
+    if run is not None and run.account_id != account_id:
+        return 0                                                # never across accounts
+    if run is None:
+        # No run: nothing can commit into this directory (artifact rows need the run). Wait the TTL anyway.
+        eligible = [r for r in still_unreferenced if _age_s(files[r]) >= settings.staging_ttl_s]
+    elif run.state in TERMINAL_RUN_STATES or held is None:
+        eligible = sorted(still_unreferenced)
+    else:
+        eligible = []                                           # a held attempt may still commit its outputs
+    return sum(_remove(files[r]) for r in eligible)
+
+
+# -- attempt directories ----------------------------------------------------------------------------
+
+
+def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
+    """Remove ``data/temp/<job_id>/<token[:8]>`` of S1 jobs unless that exact attempt holds its lease."""
+    temp = settings.temp_dir
+    if not temp.is_dir():
+        return 0
+    listed = {d.name: [t for t in _isolated_list(d) if t.is_dir()] for d in _isolated_list(temp)
+              if d.is_dir() and ULID_RE.fullmatch(d.name)}             # listed before the database is read
+    if not listed:
+        return 0
+    with engine.connect() as conn:
+        jobs = {r.id: r for r in conn.execute(select(_jobs.c.id, _jobs.c.stage, _jobs.c.state, _jobs.c.lease_token)
+                                                  .where(_jobs.c.id.in_(sorted(listed))))}
+    removed = 0
+    for job_id, attempts in listed.items():
+        job = jobs.get(job_id)
+        if job is None or not job.stage.startswith("s1."):
+            continue                                            # not ours to judge
+        current = (job.lease_token or "")[:8] if job.state in HELD_STATES else None
+        for attempt in attempts:
+            if attempt.name == current or _age_s(attempt) < settings.lease_ttl_s:
+                continue
+            shutil.rmtree(attempt, ignore_errors=True)
+            removed += not attempt.exists()
+        if current is None:
+            try:
+                (temp / job_id).rmdir()                         # only if empty
+            except OSError:
+                pass
+    return removed

@@ -19,9 +19,11 @@ from fastapi import APIRouter, Header, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect
 
+from factory.backend.core.logging import get_logger
 from factory.backend.pipeline import ingest
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 
+log = get_logger(__name__)
 router = APIRouter(prefix="/api/accounts/{slug}/pipeline-runs", tags=["pipeline-runs"])
 
 ID = Annotated[str, Path(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
@@ -119,6 +121,23 @@ class _Held:
             del self.locks[self.upload_id]
 
 
+async def _abort_upload(paths: MediaPaths, writer: ingest.StageWriter, *, account_id: str, upload_id: str,
+                        reason: str) -> None:
+    """Remove the partial upload even while the request is being cancelled (S1.1b follow-up F3).
+
+    Inside a cancelled AnyIO scope every await raises at once, so an unshielded cleanup would never run
+    and would leave the ``.part`` file and a RESERVED manifest behind. The shield covers only this cleanup;
+    the caller re-raises the original cancellation afterwards. A failing cleanup is logged, never raised,
+    so it cannot replace that cancellation; the staging sweep removes what it left behind.
+    """
+    with anyio.CancelScope(shield=True):
+        try:
+            await anyio.to_thread.run_sync(functools.partial(
+                ingest.abort_stage, paths, writer, account_id=account_id, upload_id=upload_id, reason=reason))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("upload.abort_failed", upload_id=upload_id, error=type(exc).__name__)
+
+
 @router.post("/uploads", status_code=201)
 async def reserve_upload(slug: str, body: ReserveBody, request: Request) -> dict[str, Any]:
     settings = request.app.state.settings
@@ -150,8 +169,7 @@ async def upload_bytes(slug: str, upload_id: ID, request: Request) -> dict[str, 
                 await _run(writer.write, data=bytes(buffer))
         except BaseException as exc:
             reason = "the client disconnected" if isinstance(exc, ClientDisconnect) else "the transfer failed"
-            await anyio.to_thread.run_sync(functools.partial(
-                ingest.abort_stage, paths, writer, account_id=account_id, upload_id=upload_id, reason=reason))
+            await _abort_upload(paths, writer, account_id=account_id, upload_id=upload_id, reason=reason)
             if isinstance(exc, (HTTPException, asyncio.CancelledError)):
                 raise
             raise _error("UPLOAD_INTERRUPTED", "The transfer was interrupted; start again.", 400) from exc
