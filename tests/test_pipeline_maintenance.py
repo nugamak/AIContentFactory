@@ -35,6 +35,7 @@ from tests.test_pipeline_prepare import (  # noqa: F401  (media is a pytest fixt
     leased_ctx,
     make_run,
     media,
+    media_settings,
     run_row,
     tools_or_skip,
 )
@@ -49,7 +50,7 @@ def env(migrated):
         seed_from_files(session, migrated.configs_dir)
     with engine.connect() as c:
         ids = dict(c.execute(select(Account.slug, Account.id)).all())
-    yield migrated, engine, ids["gaming"], ids["food"]
+    yield media_settings(migrated), engine, ids["gaming"], ids["food"]
     engine.dispose()
 
 

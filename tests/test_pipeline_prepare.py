@@ -42,6 +42,16 @@ COMPLETE_SNAPSHOT = {"schema": 2, "ranking_mode": "DETERMINISTIC", "framing_poli
 # -- fixtures ------------------------------------------------------------------------------------------
 
 
+def media_settings(migrated):
+    """Test settings without the production free-disk reserve (25 GB by default).
+
+    The fixtures are a few seconds of media; whether the host has 10 GB or 300 GB free must not decide the
+    test. The size check for the prepared audio itself stays real; DiskFull is tested by patching
+    ``_disk_low`` explicitly.
+    """
+    return migrated.model_copy(update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
+
+
 @pytest.fixture
 def env(migrated):
     engine = make_engine(migrated.db_url)
@@ -49,7 +59,7 @@ def env(migrated):
         seed_from_files(session, migrated.configs_dir)
     with engine.connect() as c:
         account_id = c.execute(select(Account.id).where(Account.slug == "gaming")).scalar_one()
-    yield migrated, engine, account_id
+    yield media_settings(migrated), engine, account_id
     engine.dispose()
 
 
@@ -753,6 +763,21 @@ def test_disk_full_retries_once_then_fails_the_run(env, media, monkeypatch):
     second = dataclasses.replace(ctx, lease=dataclasses.replace(ctx.lease, attempt=2))
     assert prep.prepare(second) == {"run_id": run_id, "outcome": "DISK_FULL"}
     assert run_row(engine, run_id)["outcome_code"] == "DISK_FULL" and artifacts_of(engine, run_id) == []
+
+
+def test_normal_prepare_does_not_depend_on_the_host_free_disk_reserve(env, media, monkeypatch):
+    from collections import namedtuple
+
+    from factory.backend.settings import Settings
+
+    settings, engine, account_id = env
+    tools_or_skip(settings)
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(prep.shutil, "disk_usage", lambda _p: usage(2**40, 2**40 - 2**30, 2**30))  # 1 GiB free
+    assert prep._disk_low(settings.temp_dir, 0, Settings.model_fields["disk_critical_gb"].default)  # production
+    run_id, _s, _j = make_run(settings, engine, account_id, media / "plain.mp4")
+    assert prep.prepare(leased_ctx(settings, engine))["next_job_id"]                 # the tiny fixture fits
+    assert run_row(engine, run_id)["outcome_code"] is None
 
 
 def test_an_output_that_vanishes_before_the_commit_is_not_committed(env, media, monkeypatch):
