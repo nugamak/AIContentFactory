@@ -428,6 +428,12 @@ def finalize(engine: Engine, paths: MediaPaths, *, account_id: str, upload_id: s
                             body_sha, actor, now)
     else:
         if isinstance(rights, Attestation):
+            # The "existing" source may be the one a concurrent finalize of this very upload just committed:
+            # then this is a repeat of that upload (replay / already finalized), not a rights change.
+            with engine.connect() as conn:
+                replayed = _replay(conn, account_id, client_request_id, body_sha, upload_id)
+            if replayed is not None:
+                return replayed
             raise IngestError("RIGHTS_CHANGE_NOT_AVAILABLE",
                               "This file is already in the Factory; confirm its current rights instead.",
                               artifact_id=existing["id"], current_rights=_current_rights(existing))
