@@ -1,3 +1,24 @@
+# S1.2a — ASR domain foundation (IN PROGRESS)
+
+Scope (DECISIONS S1.2-SPLIT): branch `feat/s1-2a-asr-foundation` from main `87a38d6`. No ASR package, no model
+download, no handler registration, no activation, no queue redesign, no schema change.
+
+- [x] `configs/asr.toml` (profiles, model pins, provisional G12 / AR-1 / guard constants) + strict loader (`asr/config.py`)
+- [x] Local model validation without a download, incomplete pins refused (`asr/models.py`)
+- [x] Backend boundary, error types, failure policy FAIL / RETRY / REPIN (`asr/backend.py`)
+- [x] AR-1 word sanitisation and the hallucination guard (`asr/words.py`)
+- [x] G12 coverage planning and bounded recovery over the boundary (`asr/coverage.py`)
+- [x] TRANSCRIPT schema, validation, canonical bytes, G8 producer key (`asr/transcript.py`)
+- [x] Device / profile selection and GPU probe record (`asr/device.py`)
+- [x] Append-only re-pin history in the run snapshot (`asr/snapshot.py`)
+- [x] Shared artifact helpers incl. G2 (`pipeline/artifacts.py`); `s1.prepare` uses them
+- [x] `transition.redirect` / `restart_stage_in` (G1), `est_vram_mb` on the next job, reconcile outcome precedence
+- [x] Tests; full suite
+- [ ] **Your review** before commit / push / PR
+- Later: S1.2b (CPU one-shot mode, watchdog G7, sleep prevention, GPU probe G11, writers of the WORKER_STOPPED /
+  GPU_DISABLED / ASR_STALLED `last_error` markers), S1.2c (dependency / GPU preflight, packages, backend, prepare-model,
+  handler, AR-4)
+
 # S1.1d — S1.1 maintenance closeout (IN PROGRESS)
 
 Scope: branch `feat/s1-1d-maintenance-closeout` from main `39c2b07`. Maintenance only; activation stays deferred

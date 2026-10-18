@@ -63,3 +63,13 @@ def run_resource_class(definition: StageDef, config_snapshot: dict) -> ResourceC
     if device not in ("GPU", "CPU"):
         raise ValueError("the run has no pinned ASR device")
     return ResourceClass(device)
+
+
+def est_vram_mb(definition: StageDef, config_snapshot: dict) -> int | None:
+    """The VRAM estimate a GPU-pinned stage carries on its job (the GPU lock waits for it). It comes from the
+    run's pinned ASR profile; a run without one (or on the CPU) has none."""
+    if definition.resource_class is not None:
+        return None
+    asr = (config_snapshot or {}).get("asr") or {}
+    value = asr.get("est_vram_mb")
+    return value if asr.get("device") == "GPU" and isinstance(value, int) and not isinstance(value, bool) else None

@@ -164,6 +164,11 @@ class Settings(BaseSettings):
         return self.data_dir / "media"
 
     @property
+    def asr_models_dir(self) -> Path:
+        """Verified local ASR models: <models>/<role>/<revision[:12]>/ (S1 plan AR-2). Written only by prepare-model."""
+        return self.data_dir / "models" / "asr"
+
+    @property
     def locks_dir(self) -> Path:
         """Lock files for the POSIX GPU lock fallback (Windows uses a named mutex)."""
         return self.data_dir / "locks"

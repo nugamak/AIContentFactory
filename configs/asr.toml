@@ -1,0 +1,98 @@
+# ASR configuration for s1.transcribe (S1 plan §7, §20.1, G8, G12, AR-1, AR-2; DECISIONS ASR-PKG-01).
+#
+# Every value that changes the TRANSCRIPT bytes ([decode], [vad], [g12], [ar1], [hallucination], [language])
+# is part of the transcript producer identity (G8), so editing one makes a new transcript instead of
+# silently reusing an old one. [limits] and the est_vram_mb of a profile do not change the output.
+#
+# PROVISIONAL (DECISIONS ASR-PKG-01 condition 1): the [vad], [g12], [ar1], [hallucination] and
+# [language] numbers are candidate defaults from the three-way review, not product invariants. They are
+# validated and tuned by the natural 20-60 minute AR-4 test before S1.2c is complete.
+version = "asr-v1"
+
+[decode]                      # common settings (plan §20.1)
+word_timestamps = true
+vad_filter = true
+beam_size = 5
+# faster-whisper's normal anti-hallucination thresholds. G12 never lowers them to force text out of noise.
+no_speech_threshold = 0.6
+log_prob_threshold = -1.0
+compression_ratio_threshold = 2.4
+
+[vad]                         # the bundled Silero VAD; every other option stays at the library default
+min_silence_duration_ms = 500
+max_speech_duration_s = 15
+
+[g12]                         # speech-coverage validation and recovery (plan G12)
+min_speech_ms = 1000          # a speech region shorter than this is not examined
+min_uncovered_ms = 1500       # minimum uncovered span to act on
+coverage_threshold = 0.20     # recognised / speech duration below this: the whole region is suspicious
+padding_ms = 250              # boundary padding of one re-transcription
+max_attempts = 12             # recovery budget per source
+max_extra_wall_s = 300.0      # extra wall time budget per source
+
+[ar1]                         # word timestamp post-processing (AR-1)
+min_word_ms = 60              # not a permanent product invariant
+
+[hallucination]               # review guard (plan §7.4): flag, never delete
+phrases = [
+  "Субтитры сделал",
+  "Субтитры делал",
+  "Субтитры создавал",
+  "Продолжение следует",
+  "Thanks for watching",
+  "Subtitles by",
+]
+tail_window_s = 3.0           # a segment ending within this distance of the audio end is a tail segment
+tail_max_duration_s = 1.0     # ... and a very short one when it lasts at most this long
+tail_max_word_probability = 0.5
+
+[language]
+min_probability = 0.5         # automatic detection below this, without an override: LANGUAGE_DETECTION_FAILED (N12)
+
+[limits]                      # not output-affecting
+max_redirects_per_run = 3     # handler-initiated redirects / re-pins in one run (plan G1)
+gpu_probe_ttl_s = 900.0       # a GPU probe older than this is not fresh (plan §5.5)
+
+[defaults]                    # the profile pinned at finalize for a usable GPU / for the CPU
+gpu = "GPU_TURBO_FP16"
+cpu = "CPU_SMALL_INT8"
+
+# Profiles: a model role + device + compute type, with the fallback that follows when it cannot run.
+# est_vram_mb is the peak measured in the S1.0b spike (turbo float16 2.5 GiB, small float16 below 1 GiB).
+[profiles.GPU_TURBO_FP16]
+model = "turbo"
+device = "GPU"
+compute_type = "float16"
+est_vram_mb = 2560
+fallback = "GPU_SMALL_FP16"
+
+[profiles.GPU_SMALL_FP16]
+model = "small"
+device = "GPU"
+compute_type = "float16"
+est_vram_mb = 1024
+fallback = "CPU_SMALL_INT8"
+
+[profiles.CPU_SMALL_INT8]
+model = "small"
+device = "CPU"
+compute_type = "int8"
+
+# Model pins (AR-2). Production never downloads a model: a separate, explicit prepare-model step (S1.2c)
+# fetches this exact repo + revision and records size and sha256 of every file here. Until every listed
+# file has both, the pin is INCOMPLETE and a worker refuses the model (MODEL_NOT_PINNED); a model that is
+# not fully pinned is never trusted. Sizes/hashes below are only the ones known from the plan.
+[models.turbo]
+repo = "dropbox-dash/faster-whisper-large-v3-turbo"
+revision = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+license = "MIT"
+
+[models.turbo.files."model.bin"]
+size_bytes = 1617884929
+
+[models.small]
+repo = "Systran/faster-whisper-small"
+revision = "536b0662742c02347bc0e980a01041f333bce120"
+license = "MIT"
+
+[models.small.files."model.bin"]
