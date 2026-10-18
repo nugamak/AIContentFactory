@@ -18,7 +18,6 @@ outputs move to new artifact-id paths without overwrite and become COMPLETE only
 from __future__ import annotations
 
 import errno
-import hashlib
 import json
 import shutil
 import time
@@ -37,7 +36,8 @@ from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Artifact
 from factory.backend.jobs.retry import TransientJobError
-from factory.backend.pipeline import transition
+from factory.backend.pipeline import artifacts, transition
+from factory.backend.pipeline.artifacts import producer_key  # noqa: F401  (re-exported: the ASR_AUDIO / SCENES keys)
 from factory.backend.pipeline.stages import PREPARE, TRANSCRIBE, run_resource_class
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.workers.context import JobContext
@@ -66,12 +66,6 @@ class PrepareFailed(Exception):
     def __init__(self, code: str, detail: str = "") -> None:
         super().__init__(detail or code)
         self.code = code
-
-
-def producer_key(artifact_class: str, input_sha256s: list[str], params: dict[str, Any], slot: str | None = None) -> str:
-    """Plan §3.2: sha256(class + input sha256s + params hash + slot). Every input the output depends on."""
-    payload = {"class": artifact_class, "inputs": input_sha256s, "params": params, "slot": slot}
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 # -- ffprobe -> media_info (plan §5.6, §5.7) ------------------------------------------------------------
@@ -272,7 +266,7 @@ def _scene_times(tools: ff.FFmpegTools, src: Path, info: dict[str, Any], workdir
 
 
 def _file_ok(path: Path, size: int) -> bool:
-    return path.is_file() and path.stat().st_size == size
+    return artifacts.file_ok(path, size)
 
 
 def _reusable(paths: MediaPaths, account_id: str, row: dict[str, Any], ctx: JobContext) -> bool:
@@ -287,12 +281,7 @@ def _reusable(paths: MediaPaths, account_id: str, row: dict[str, Any], ctx: JobC
 
 def _sha256(path: Path, ctx: JobContext) -> str:
     """sha256 of a file, checking for cancellation between chunks (plan §5.2 step 3)."""
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        while chunk := fh.read(8 * 1024 * 1024):
-            digest.update(chunk)
-            ctx.check_cancelled()
-    return digest.hexdigest()
+    return artifacts.sha256_checked(path, ctx.check_cancelled)
 
 
 @register(PREPARE.job_stage)
@@ -459,8 +448,7 @@ def _demote(ctx: JobContext, run_id: str, artifact_id: str) -> None:
     with write_transaction(ctx.engine) as conn:
         if not transition.owns(conn, run_id=run_id, job_id=ctx.lease.job_id, token=ctx.lease.token):
             raise PrepareLost()
-        conn.execute(update(_art).where(_art.c.id == artifact_id, _art.c.state == "COMPLETE")
-                     .values(state="FAILED", updated_at=utcnow()))
+        artifacts.demote_complete(conn, artifact_id)
 
 
 class PrepareLost(Exception):
