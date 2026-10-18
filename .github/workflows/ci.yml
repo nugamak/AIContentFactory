@@ -22,7 +22,27 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Install Python 3.11 and locked dependencies
         run: uv sync --locked
+      # FFmpeg for the S1 media tests, from the runner's package manager. The Factory never looks
+      # FFmpeg up on PATH: FACTORY_FFMPEG_DIR points it at the installed tools, as in production.
+      - name: Install FFmpeg (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          echo "FACTORY_FFMPEG_DIR=$(dirname "$(command -v ffmpeg)")" >> "$GITHUB_ENV"
+      - name: Install FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          "FACTORY_FFMPEG_DIR=C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Check that the Factory finds ffmpeg and ffprobe
+        run: |
+          uv run python -c "from factory.backend.core import ffmpeg as ff; from factory.backend.settings import Settings; t = ff.locate(Settings().ffmpeg_candidates()); assert t is not None and t.ffprobe is not None, t; print(t); print(ff.version(t)[0])"
       - name: Run tests
+        env:
+          # The FFmpeg media tests must run here, not skip.
+          FACTORY_REQUIRE_FFMPEG: "1"
         run: uv run pytest -q
       - name: Migrate, seed and resolve from scratch
         run: |

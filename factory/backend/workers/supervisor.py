@@ -121,7 +121,7 @@ class Supervisor:
                 self._spawn(slot)
         if self.gpu_slot is not None and not self.gpu_slot.running and self._gpu_work_ready():
             self._spawn(self.gpu_slot, "--idle-exit", str(GPU_IDLE_EXIT_S))
-        self.maintenance.tick()      # Discovery housekeeping: retention, scheduled runs (throttled)
+        self.maintenance.tick()      # housekeeping: Discovery retention / scheduled runs, S1 N3 + sweeps
 
     def shutdown(self, grace_s: float | None = None) -> None:
         grace_s = self.settings.shutdown_grace_s if grace_s is None else grace_s
