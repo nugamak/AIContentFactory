@@ -1,3 +1,19 @@
+# S1.2b — ASR runtime safety / worker lifecycle (IN PROGRESS)
+
+Scope: branch `feat/s1-2b-asr-runtime-safety` from main `ab4ea7a`. No ASR package, no model download, no handler
+registration, no activation, no queue redesign, no migration. The stage set is data (`workers/asr_runtime.py`).
+
+- [x] CPU one-shot: a worker exits after one job of `ONE_SHOT_STAGES`; other CPU jobs unchanged (`workers/runner.py`)
+- [x] Atomic `progress.json` channel with the execution's identity, conservative judging (`workers/progress.py`)
+- [x] Watchdog G7: observe, then re-verify job / lease / worker / PID+create time / run / progress before killing (`workers/watchdog.py`)
+- [x] Supervisor kill through the slot's Job Object, reap without backoff (`workers/supervisor.py`)
+- [x] Windows sleep prevention behind an abstraction, restored in `finally` (`workers/power.py`)
+- [x] GPU probe G11 outside any worker: separate process, timeout, tree kill, normalised record (`workers/gpu_probe.py`, `probe_child.py`)
+- [x] Markers: `ASR_STALLED` (watchdog), `WORKER_STOPPED` (recovery, `stage_prefixes`), `GPU_DISABLED` (maintenance)
+- [x] Tests (`tests/test_asr_runtime.py`, `tests/probe_diag.py`); full suite
+- [ ] **Your review** before commit / push / PR
+- Later: S1.2c (real encode probe body, dependency / GPU preflight, packages, backend, prepare-model, handler, AR-4)
+
 # S1.2a — ASR domain foundation (IN PROGRESS)
 
 Scope (DECISIONS S1.2-SPLIT): branch `feat/s1-2a-asr-foundation` from main `87a38d6`. No ASR package, no model

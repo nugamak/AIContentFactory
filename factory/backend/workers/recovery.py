@@ -27,6 +27,7 @@ from factory.backend.jobs.queue import JobQueue
 from factory.backend.jobs.states import ACTIVE
 from factory.backend.settings import Settings
 from factory.backend.workers import registry
+from factory.backend.workers.asr_runtime import worker_stopped_prefixes
 from factory.backend.workers.gpu_lock import HungOwner, sweep_gpu_locks
 from factory.backend.workers.registry import WorkerState
 
@@ -57,10 +58,10 @@ def recover(settings: Settings, engine: Engine, *, remove_tmp: bool) -> Recovery
         registry.mark_finished(engine, uuid, WorkerState.DEAD)
         report.dead_workers.append(uuid)
         reason = f"worker process {worker['pid']} is gone"
-        report.reclaimed_jobs += queue.reclaim_owned_by(uuid, reason=reason)
+        report.reclaimed_jobs += queue.reclaim_owned_by(uuid, reason=reason, stage_prefixes=worker_stopped_prefixes())
         log.warning("recovery.worker_dead", worker=uuid, pid=worker["pid"], kind=worker["kind"])
 
-    report.reclaimed_jobs += queue.reclaim_expired()
+    report.reclaimed_jobs += queue.reclaim_expired(stage_prefixes=worker_stopped_prefixes())
     report.hung_gpu_owners = sweep_gpu_locks(settings, engine)
     if remove_tmp:
         report.tmp_files_removed = remove_orphan_tmp_files(settings, engine)
