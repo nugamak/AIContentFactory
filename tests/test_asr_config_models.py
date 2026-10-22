@@ -16,7 +16,15 @@ from pydantic import ValidationError
 from asr_helpers import ROOT, config
 from factory.backend.asr.backend import ModelInvalid, ModelNotPinned, ModelNotPrepared
 from factory.backend.asr.config import MODEL_ROLE_PATTERN, AsrConfig, ModelPin, is_model_role, load_asr_config
-from factory.backend.asr.models import MANIFEST_NAME, model_dir, validate_local_model
+from factory.backend.asr.models import (
+    MANIFEST_NAME,
+    missing_required,
+    model_dir,
+    open_for_reading,
+    opened_within,
+    validate_local_model,
+    validate_model_directory,
+)
 from factory.backend.settings import Settings
 
 TOML = ROOT / "configs" / "asr.toml"
@@ -42,9 +50,40 @@ def test_the_shipped_config_loads_and_pins_the_approved_models():
     assert p["CPU_SMALL_INT8"].fallback is None
 
 
-def test_the_shipped_pins_are_incomplete_until_prepare_model_records_every_hash():
+# The pins measured from the pinned revisions in the S1.2c preflight (DECISIONS S1.2c-MODELS). Until S1.2c the
+# shipped pins were incomplete on purpose; this replaces the S1.2a assertion that they were.
+SHIPPED = {
+    "small": {
+        "config.json": (2370, "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"),
+        "model.bin": (483546902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"),
+        "tokenizer.json": (2203239, "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"),
+        "vocabulary.txt": (459861, "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"),
+    },
+    "turbo": {
+        "config.json": (2263, "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e"),
+        "model.bin": (1617884929, "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"),
+        "preprocessor_config.json": (340, "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"),
+        "tokenizer.json": (2710337, "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"),
+        "vocabulary.json": (1068114, "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1"),
+    },
+}
+
+
+def test_the_shipped_pins_are_complete_with_exactly_the_preflight_files_sizes_and_hashes():
     cfg = config()
-    assert not cfg.models["turbo"].complete and not cfg.models["small"].complete
+    assert set(cfg.models) == set(SHIPPED)
+    for role, files in SHIPPED.items():
+        pin = cfg.models[role]
+        assert pin.complete and missing_required(pin) == []
+        assert {n: (f.size_bytes, f.sha256) for n, f in pin.files.items()} == files
+    assert "preprocessor_config.json" not in cfg.models["small"].files       # small uses faster-whisper's 80-mel default
+
+
+def test_the_probe_profile_is_the_gpu_fallback_small_float16():
+    cfg = config()
+    assert cfg.defaults.probe == "GPU_SMALL_FP16"
+    probe = cfg.profile(cfg.defaults.probe)
+    assert (probe.model, probe.device, probe.compute_type) == ("small", "GPU", "float16")
 
 
 def _toml_with(tmp_path: Path, old: str, new: str) -> Path:
@@ -61,6 +100,8 @@ def _toml_with(tmp_path: Path, old: str, new: str) -> Path:
     ('fallback = "GPU_SMALL_FP16"', 'fallback = "NOPE"'),                                 # unknown fallback
     ('est_vram_mb = 2560\n', ''),                                                          # a GPU profile needs it
     ('gpu = "GPU_TURBO_FP16"', 'gpu = "CPU_SMALL_INT8"'),                                  # wrong device default
+    ('probe = "GPU_SMALL_FP16"', 'probe = "CPU_SMALL_INT8"'),                              # the probe runs on the GPU
+    ('probe = "GPU_SMALL_FP16"', 'probe = "NOPE"'),
     ('revision = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"', 'revision = "main"'),       # a branch is not a pin
     ('coverage_threshold = 0.20', 'coverage_threshold = 0.0'),
 ])
@@ -107,7 +148,10 @@ def _prepare(tmp_path: Path, files: dict[str, bytes], pin: ModelPin | None = Non
     return pin, directory
 
 
-FILES = {"model.bin": b"weights" * 100, "config.json": b"{}"}
+# The smallest file set the S1.2c contract accepts (models.missing_required): before S1.2c this was model.bin and
+# config.json only; tokenizer.json and a vocabulary are now required of every pinned model.
+FILES = {"model.bin": b"weights" * 100, "config.json": b"{}", "tokenizer.json": b'{"model": {}}',
+         "vocabulary.txt": b"a\nb\n"}
 
 
 def test_a_prepared_model_validates_and_reports_its_identity(tmp_path, monkeypatch):
@@ -130,9 +174,17 @@ def test_the_directory_is_named_by_role_and_revision_prefix(tmp_path):
     assert model_dir(tmp_path, "turbo", pin) == tmp_path / "turbo" / ("a" * 12)
 
 
+def _without(pin: ModelPin, name: str, field: str) -> ModelPin:
+    files = {n: f.model_dump() for n, f in pin.files.items()}
+    files[name][field] = None
+    return ModelPin.model_validate({**pin.model_dump(), "files": files})
+
+
 def test_an_unpinned_model_is_refused_before_anything_is_read(tmp_path):
+    # The shipped turbo pin served as the incomplete example until S1.2c completed it; the same pin with one
+    # hash removed is the example now.
     with pytest.raises(ModelNotPinned):
-        validate_local_model("turbo", config().models["turbo"], tmp_path)
+        validate_local_model("turbo", _without(config().models["turbo"], "model.bin", "sha256"), tmp_path)
     with pytest.raises(ModelNotPinned):
         validate_local_model("x", ModelPin.model_validate({"repo": "O/m", "revision": "b" * 40, "license": "MIT"}),
                              tmp_path)
@@ -206,11 +258,90 @@ def test_a_verified_model_identity_carries_the_hashes_checked_against_the_disk(t
     assert len(ident["files_sha256"]) == 64
 
 
-def test_shipped_incomplete_pins_still_fail_with_model_not_pinned_by_default(tmp_path):
+def test_a_shipped_pin_missing_any_size_or_hash_still_fails_with_model_not_pinned(tmp_path):
+    # Replaces "shipped incomplete pins fail": the shipped pins are complete since S1.2c, so every way of making
+    # one incomplete again is checked instead.
     for role, pin in config().models.items():
-        assert not pin.complete
-        with pytest.raises(ModelNotPinned):
+        for name in pin.files:
+            for field in ("size_bytes", "sha256"):
+                broken = _without(pin, name, field)
+                assert not broken.complete
+                with pytest.raises(ModelNotPinned):
+                    validate_local_model(role, broken, tmp_path)
+
+
+def test_a_complete_shipped_pin_without_a_prepared_model_is_not_prepared_and_not_downloaded(tmp_path, monkeypatch):
+    def no_network(*a, **k):
+        raise AssertionError("model validation must never use the network")
+
+    monkeypatch.setattr(socket, "socket", no_network)
+    for role, pin in config().models.items():
+        with pytest.raises(ModelNotPrepared, match="nothing is downloaded"):
             validate_local_model(role, pin, tmp_path)
+
+
+# -- the files a pinned model must carry (S1.2c) -----------------------------------------------------------------
+
+
+def _pin_of(names: list[str], repo: str = "Org/model") -> ModelPin:
+    return _pin({name: FILES.get(name, b"x") for name in names}, repo=repo)
+
+
+@pytest.mark.parametrize("names,missing", [
+    (["model.bin", "config.json", "vocabulary.txt"], "tokenizer.json"),     # faster-whisper would fetch a tokenizer
+    (["config.json", "tokenizer.json", "vocabulary.txt"], "model.bin"),
+    (["model.bin", "tokenizer.json", "vocabulary.txt"], "config.json"),
+    (["model.bin", "config.json", "tokenizer.json"], "vocabulary"),
+])
+def test_a_pin_without_a_file_the_runtime_needs_is_not_pinned(tmp_path, names, missing):
+    pin = _pin_of(names)
+    assert pin.complete and missing in " ".join(missing_required(pin))
+    with pytest.raises(ModelNotPinned, match=missing):
+        validate_local_model("small", pin, tmp_path)
+
+
+def test_turbo_needs_its_preprocessor_config_and_small_does_not(tmp_path):
+    turbo_repo = config().models["turbo"].repo
+    base = ["model.bin", "config.json", "tokenizer.json", "vocabulary.json"]
+    without = _pin_of(base, repo=turbo_repo)
+    assert missing_required(without) == ["preprocessor_config.json"]
+    with pytest.raises(ModelNotPinned, match="preprocessor_config.json"):
+        validate_local_model("turbo", without, tmp_path)
+    assert missing_required(_pin_of([*base, "preprocessor_config.json"], repo=turbo_repo)) == []
+    assert missing_required(_pin_of(base, repo=config().models["small"].repo)) == []
+
+
+def test_the_manifest_name_cannot_be_a_pinned_model_file(tmp_path):
+    pin = _pin({**FILES, MANIFEST_NAME: b"{}"})
+    with pytest.raises(ModelInvalid, match="preparation record"):
+        validate_local_model("small", pin, tmp_path)
+
+
+@pytest.mark.parametrize("planted", ["preprocessor_config.json", "extra.bin", "manifest.json.tmp"])
+def test_an_unpinned_entry_in_the_model_directory_is_refused(tmp_path, planted):
+    """Only pinned files: e.g. a planted preprocessor_config.json would change the features of the small model."""
+    pin, directory = _prepare(tmp_path, FILES)
+    (directory / planted).write_bytes(b"{}")
+    with pytest.raises(ModelInvalid, match="unpinned"):
+        validate_local_model("small", pin, tmp_path)
+    (directory / planted).unlink()
+    (directory / "sub").mkdir()
+    with pytest.raises(ModelInvalid, match="unpinned"):
+        validate_local_model("small", pin, tmp_path)
+
+
+def test_validate_model_directory_applies_the_same_checks_to_any_directory(tmp_path):
+    pin, directory = _prepare(tmp_path, FILES)
+    staging = tmp_path / "elsewhere" / "staging"
+    staging.parent.mkdir()
+    directory.rename(staging)
+    model = validate_model_directory("small", pin, staging)
+    assert model.directory == staging and model.hashes_verified
+    (staging / "model.bin").write_bytes(b"x" * len(FILES["model.bin"]))
+    with pytest.raises(ModelInvalid, match="sha256"):
+        validate_model_directory("small", pin, staging)
+    with pytest.raises(ModelNotPrepared):
+        validate_local_model("small", pin, tmp_path)                       # the published location is empty
 
 
 # -- model role syntax and path confinement ------------------------------------------------------------
@@ -325,6 +456,41 @@ def test_a_file_link_that_resolves_outside_the_model_directory_is_rejected(tmp_p
         validate_local_model("small", pin, tmp_path / "root")
 
 
+# -- the handle-level form of the confinement rule (S1.2c; prepare-model reads its source through it) -------------
+
+
+def test_open_for_reading_describes_the_object_it_opened(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "model.bin").write_bytes(b"weights")
+    opened = open_for_reading(root / "model.bin")
+    with opened.file as fh:
+        assert opened.regular and opened.size == 7 and fh.read() == b"weights"
+        assert opened.location == (root / "model.bin").resolve()
+        assert opened_within(opened, root.resolve()) and not opened_within(opened, (tmp_path / "other").resolve())
+
+
+def test_opened_within_judges_where_the_handle_is_not_the_name_it_was_opened_by(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "model.bin").write_bytes(b"x")
+    root = tmp_path / "root"
+    _link(root / "linked", outside)                          # a junction on Windows: no privilege needed
+    opened = open_for_reading(root / "linked" / "model.bin")  # the name is under root ...
+    with opened.file:
+        assert opened.location == (outside / "model.bin").resolve()      # ... the opened object is not
+        assert not opened_within(opened, root.resolve())
+
+
+def test_a_directory_is_never_an_opened_regular_file(tmp_path):
+    try:
+        opened = open_for_reading(tmp_path)
+    except OSError:                                           # Windows refuses to open a directory this way
+        return
+    with opened.file:                                         # POSIX opens it: it is not a regular file
+        assert not opened.regular and not opened_within(opened, tmp_path.parent.resolve())
+
+
 def test_a_pinned_file_name_cannot_escape_the_model_directory(tmp_path):
     pin = ModelPin.model_validate({"repo": "O/m", "revision": "d" * 40, "license": "MIT",
                                    "files": {"../evil.bin": {"size_bytes": 1, "sha256": "e" * 64}}})
@@ -350,6 +516,7 @@ def test_the_asr_foundation_imports_without_any_heavy_runtime():
             "import factory.backend.asr.config, factory.backend.asr.models, factory.backend.asr.backend\n"
             "import factory.backend.asr.words, factory.backend.asr.coverage, factory.backend.asr.transcript\n"
             "import factory.backend.asr.device, factory.backend.asr.snapshot, factory.backend.pipeline.transition\n"
+            "import factory.backend.asr.gpu_runtime, factory.backend.asr.prepare_model\n"
             "heavy = [m for m in ('faster_whisper','ctranslate2','onnxruntime','av','numpy','torch','nvidia','huggingface_hub') if m in sys.modules]\n"
             "assert not heavy, heavy\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)

@@ -56,6 +56,7 @@ gpu_probe_ttl_s = 900.0       # a GPU probe older than this is not fresh (plan Â
 [defaults]                    # the profile pinned at finalize for a usable GPU / for the CPU
 gpu = "GPU_TURBO_FP16"
 cpu = "CPU_SMALL_INT8"
+probe = "GPU_SMALL_FP16"      # the GPU readiness probe loads this profile's model and runs one encode (S1.2c)
 
 # Profiles: a model role + device + compute type, with the fallback that follows when it cannot run.
 # est_vram_mb is the peak measured in the S1.0b spike (turbo float16 2.5 GiB, small float16 below 1 GiB).
@@ -78,21 +79,55 @@ model = "small"
 device = "CPU"
 compute_type = "int8"
 
-# Model pins (AR-2). Production never downloads a model: a separate, explicit prepare-model step (S1.2c)
-# fetches this exact repo + revision and records size and sha256 of every file here. Until every listed
-# file has both, the pin is INCOMPLETE and a worker refuses the model (MODEL_NOT_PINNED); a model that is
-# not fully pinned is never trusted. Sizes/hashes below are only the ones known from the plan.
+# Model pins (AR-2). Production never downloads a model: the explicit `factory asr prepare-model` step
+# (S1.2c) copies (--from-dir) or fetches (--download) exactly these files of this repo + revision and
+# refuses any file whose size or sha256 differs; it never edits this file. The values were measured from
+# the pinned revisions in the S1.2c preflight (2026-10-22) and match the Hub's metadata of that revision
+# (LFS sha256 for model.bin, git blob id for the other files). A pin without a size and a sha256 for every
+# file, or without a file the runtime needs (tokenizer.json; preprocessor_config.json for turbo), is
+# refused (MODEL_NOT_PINNED); a model that is not fully pinned is never trusted.
 [models.turbo]
 repo = "dropbox-dash/faster-whisper-large-v3-turbo"
 revision = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
 license = "MIT"
 
+[models.turbo.files."config.json"]
+size_bytes = 2263
+sha256 = "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e"
+
 [models.turbo.files."model.bin"]
 size_bytes = 1617884929
+sha256 = "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"
+
+[models.turbo.files."preprocessor_config.json"]
+size_bytes = 340
+sha256 = "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"
+
+[models.turbo.files."tokenizer.json"]
+size_bytes = 2710337
+sha256 = "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"
+
+[models.turbo.files."vocabulary.json"]
+size_bytes = 1068114
+sha256 = "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1"
 
 [models.small]
 repo = "Systran/faster-whisper-small"
 revision = "536b0662742c02347bc0e980a01041f333bce120"
 license = "MIT"
 
+[models.small.files."config.json"]
+size_bytes = 2370
+sha256 = "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+
 [models.small.files."model.bin"]
+size_bytes = 483546902
+sha256 = "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+
+[models.small.files."tokenizer.json"]
+size_bytes = 2203239
+sha256 = "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+
+[models.small.files."vocabulary.txt"]
+size_bytes = 459861
+sha256 = "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"

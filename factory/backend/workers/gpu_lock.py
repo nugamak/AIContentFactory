@@ -170,14 +170,16 @@ class GpuLock:
     def held(self) -> bool:
         return self._owner is not None
 
-    def acquire(self, owner: GpuOwner, *, timeout_s: float) -> AcquireOutcome:
+    def acquire(self, owner: GpuOwner, *, timeout_s: float, wait: bool = True) -> AcquireOutcome:
+        """``wait=False`` never blocks after the mutex wait (the GPU readiness probe, S1.2c): a lock still in its
+        recovery cooldown is refused instead of waited out, and free VRAM is read once."""
         if self._owner is not None:
             raise RuntimeError("GPU lock is already held by this object")
         result = self._mutex.acquire(timeout_s)
         if result is MutexResult.TIMEOUT:
             return AcquireOutcome(False, "GPU is busy with another job")
         try:
-            outcome = self._after_mutex(owner, abandoned=result is MutexResult.ABANDONED)
+            outcome = self._after_mutex(owner, abandoned=result is MutexResult.ABANDONED, wait=wait)
         except BaseException:
             self._mutex.release()
             raise
@@ -210,7 +212,7 @@ class GpuLock:
         self._mutex.close()
 
     # -- internals -------------------------------------------------------
-    def _after_mutex(self, owner: GpuOwner, *, abandoned: bool) -> AcquireOutcome:
+    def _after_mutex(self, owner: GpuOwner, *, abandoned: bool, wait: bool = True) -> AcquireOutcome:
         row = _load_or_create(self.engine, self.name)
         state = GpuLockState(row["state"])
         # We hold the mutex, so a row still marked LOCKED / STALE means its
@@ -227,10 +229,12 @@ class GpuLock:
             released_at = row["released_at"] or utcnow()
             remaining = (released_at + timedelta(seconds=self.settings.gpu_cooldown_s) - utcnow()).total_seconds()
             if remaining > 0:
+                if not wait:
+                    return AcquireOutcome(False, "GPU is recovering from its previous job", dead_owner)
                 self.sleep(remaining)                                  # spec §54 cooldown
 
         need = (owner.est_vram_mb or 0) + self.settings.gpu_vram_margin_mb
-        wait_s = self.settings.gpu_recovery_timeout_s if state is GpuLockState.RECOVERING else 0.0
+        wait_s = self.settings.gpu_recovery_timeout_s if state is GpuLockState.RECOVERING and wait else 0.0
         gpu = self._wait_for_vram(need, wait_s)
         if gpu is not None and gpu.free_mb < need:
             return AcquireOutcome(False, f"not enough free VRAM: {gpu.free_mb} MiB free, {need} MiB needed",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from datetime import timedelta
 
 import pytest
@@ -103,3 +104,58 @@ def test_sweep_marks_dead_owner_recovering_and_reports_hung_owner(fast, fast_eng
     assert row(fast_engine, fast.gpu_lock_name)["state"] == "RECOVERING"
     wait_for(lambda: not sweep_gpu_locks(fast, fast_engine) and
              row(fast_engine, fast.gpu_lock_name)["state"] == "AVAILABLE", timeout=5)
+
+
+# -- wait=False: the GPU readiness probe never blocks (S1.2c, DECISIONS S1.2c-PROBE-LOCK) --------------------------
+
+
+def _never_sleep(seconds):
+    raise AssertionError(f"a non-waiting acquire must not sleep ({seconds} s)")
+
+
+def test_without_waiting_a_lock_held_by_another_process_is_refused_at_once(fast, fast_engine, holder):
+    lock = GpuLock(fast, fast_engine, vram_query=lambda: None, sleep=_never_sleep)
+    started = time.monotonic()
+    outcome = lock.acquire(owner(), timeout_s=0.0, wait=False)
+    assert not outcome.acquired and "busy" in outcome.reason and time.monotonic() - started < 2.0
+    assert row(fast_engine, fast.gpu_lock_name)["pid"] == holder.pid          # the holder's registry row is untouched
+    lock.close()
+
+
+def test_without_waiting_a_lock_in_its_recovery_cooldown_is_refused_and_the_mutex_released(fast, fast_engine):
+    slow = fast.model_copy(update={"gpu_cooldown_s": 60.0})
+    first = GpuLock(slow, fast_engine, vram_query=lambda: None)
+    assert first.acquire(owner(), timeout_s=1).acquired
+    first.release()                                                              # RECOVERING for 60 s
+    probe = GpuLock(slow, fast_engine, vram_query=lambda: None, sleep=_never_sleep)
+    outcome = probe.acquire(owner("probe"), timeout_s=0.0, wait=False)
+    assert not outcome.acquired and "recovering" in outcome.reason and not probe.held
+    assert row(fast_engine, fast.gpu_lock_name)["state"] == "RECOVERING"
+    sweep_gpu_locks(slow, fast_engine, now=utcnow() + timedelta(seconds=61))   # the cooldown is over
+    again = GpuLock(slow, fast_engine, vram_query=lambda: None, sleep=_never_sleep)
+    assert again.acquire(owner("probe"), timeout_s=0.0, wait=False).acquired   # the mutex was released
+    again.close()
+    probe.close()
+    first.close()
+
+
+def test_without_waiting_short_vram_is_read_once_and_refused(fast, fast_engine):
+    reads = []
+
+    def low():
+        reads.append(1)
+        return GpuInfo("RTX 3060 Laptop", "616.92", 6144, 5800, 344)
+
+    lock = GpuLock(fast, fast_engine, vram_query=low, sleep=_never_sleep)
+    outcome = lock.acquire(owner(vram=1024), timeout_s=0.0, wait=False)
+    assert not outcome.acquired and "VRAM" in outcome.reason and reads == [1]
+    lock.close()
+
+
+def test_without_waiting_a_free_gpu_is_acquired_as_usual(fast, fast_engine):
+    lock = GpuLock(fast, fast_engine, vram_query=lambda: None, sleep=_never_sleep)
+    outcome = lock.acquire(GpuOwner("w-probe", current_identity().pid, current_identity().create_time, None,
+                                    "gpu_probe", 1024), timeout_s=0.0, wait=False)
+    assert outcome.acquired and row(fast_engine, fast.gpu_lock_name)["stage"] == "gpu_probe"
+    lock.close()
+    assert row(fast_engine, fast.gpu_lock_name)["state"] == "RECOVERING"

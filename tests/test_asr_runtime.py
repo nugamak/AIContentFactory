@@ -752,11 +752,15 @@ def test_a_leased_job_and_a_cpu_job_are_not_touched_by_the_gpu_rule(env):
 # -- the definitive-code ALLOWLIST: passing the code-shape check never grants definitive semantics -----------
 
 
-def test_the_definitive_codes_are_exactly_the_three_approved_ones():
-    assert gpu_probe.DEFINITIVE_CODES == frozenset({"PROBE_NOT_CONFIGURED", "GPU_DISABLED_BY_CONFIG", "CUDA_UNAVAILABLE"})
+APPROVED_DEFINITIVE = ["PROBE_NOT_CONFIGURED", "GPU_DISABLED_BY_CONFIG", "CUDA_UNAVAILABLE", "CUBLAS_MISSING"]
 
 
-@pytest.mark.parametrize("code", ["PROBE_NOT_CONFIGURED", "GPU_DISABLED_BY_CONFIG", "CUDA_UNAVAILABLE"])
+def test_the_definitive_codes_are_exactly_the_four_approved_ones():
+    # S1.2c added exactly one code: CUBLAS_MISSING (the pinned cuBLAS package or one of its DLLs is not installed).
+    assert gpu_probe.DEFINITIVE_CODES == frozenset(APPROVED_DEFINITIVE)
+
+
+@pytest.mark.parametrize("code", APPROVED_DEFINITIVE)
 def test_only_the_allowlisted_codes_are_definitive_unavailable(code):
     assert gpu_probe.classify(False, code) == "DEFINITIVE_UNAVAILABLE"
 
@@ -766,6 +770,12 @@ def test_only_the_allowlisted_codes_are_definitive_unavailable(code):
     "OUT_OF_MEMORY", "INTERNAL_ERROR", "TEMPORARY_FAILURE", "IMPORT_ERROR", "DRIVER_BUSY",       # plausible child codes
     "FUTURE_VENDOR_ERROR", "NO_CUDA_DEVICE", "CUDA_INIT_FAILED", "DRIVER_ERROR",                  # valid shape, not allowlisted
     "cuda_unavailable", "CUDA_UNAVAILABLE ", "", None,                                            # near-misses and no code
+    # S1.2c: every code the real probe emits besides the allowlisted ones, and near-misses of the new one
+    "CUBLAS_LOAD_FAILED", "CUBLAS_SYMBOL_MISMATCH", "CUBLAS_UNTRUSTED", "GPU_RUNTIME_UNSUPPORTED",
+    "PROBE_SKIPPED_GPU_BUSY", "MODEL_NOT_PINNED", "MODEL_NOT_PREPARED", "MODEL_INVALID", "DEVICE_QUERY_FAILED",
+    "CT2_NOT_INSTALLED", "CT2_VERSION_MISMATCH", "CT2_IMPORT_FAILED", "CUDA_DEVICE_NOT_VISIBLE",
+    "GPU_MODEL_LOAD_FAILED", "GPU_EXECUTION_FAILED", "GPU_OUTPUT_INVALID", "PROBE_INTERNAL_ERROR",
+    "CUBLAS_MISSING_", "cublas_missing", "CUBLAS_MISSING ", "CUBLAS",
 ])
 def test_every_other_failure_is_unknown_never_definitive(code):
     assert gpu_probe.classify(False, code) == "UNKNOWN"
@@ -779,6 +789,8 @@ def test_a_successful_result_is_usable_whatever_code_it_carries():
     ("CUDA_UNAVAILABLE", "DEFINITIVE_UNAVAILABLE"), ("OUT_OF_MEMORY", "UNKNOWN"), ("INTERNAL_ERROR", "UNKNOWN"),
     ("TEMPORARY_FAILURE", "UNKNOWN"), ("IMPORT_ERROR", "UNKNOWN"), ("DRIVER_BUSY", "UNKNOWN"),
     ("FUTURE_VENDOR_ERROR", "UNKNOWN"),
+    ("CUBLAS_MISSING", "DEFINITIVE_UNAVAILABLE"), ("CUBLAS_LOAD_FAILED", "UNKNOWN"),
+    ("CUBLAS_SYMBOL_MISMATCH", "UNKNOWN"), ("CUBLAS_UNTRUSTED", "UNKNOWN"), ("GPU_EXECUTION_FAILED", "UNKNOWN"),
 ])
 def test_a_child_that_reports_a_code_is_classified_by_the_allowlist_end_to_end(code, health):
     out = ('{"ok": false, "error_code": "%s", "ctranslate2_version": null, "driver_version": null}' % code).encode()
@@ -812,7 +824,8 @@ def test_a_definitive_outage_broken_by_an_unknown_error_needs_a_new_full_window(
 
 
 @pytest.mark.parametrize("code", ["OUT_OF_MEMORY", "INTERNAL_ERROR", "TEMPORARY_FAILURE", "IMPORT_ERROR", "DRIVER_BUSY",
-                                  gpu_probe.TIMEOUT, gpu_probe.CRASHED, gpu_probe.BAD_OUTPUT])
+                                  gpu_probe.TIMEOUT, gpu_probe.CRASHED, gpu_probe.BAD_OUTPUT,
+                                  "CUBLAS_LOAD_FAILED", "CUBLAS_SYMBOL_MISMATCH", "CUBLAS_UNTRUSTED"])
 def test_unknown_or_transient_probe_errors_never_terminalize_an_old_waiting_resource_job(env, code):
     settings, engine, _account = env
     run_id, job_id = old_gpu_job(env)
@@ -826,7 +839,7 @@ def test_unknown_or_transient_probe_errors_never_terminalize_an_old_waiting_reso
     assert job_row(engine, job_id)["state"] == "WAITING_RESOURCE" and job_row(engine, job_id)["attempts"] == 0
 
 
-@pytest.mark.parametrize("code", ["PROBE_NOT_CONFIGURED", "GPU_DISABLED_BY_CONFIG", "CUDA_UNAVAILABLE"])
+@pytest.mark.parametrize("code", APPROVED_DEFINITIVE)
 def test_each_approved_definitive_code_takes_part_in_the_continuous_outage_logic(env, code):
     settings, engine, _account = env
     run_id, job_id = old_gpu_job(env)
@@ -975,11 +988,15 @@ def test_the_stored_probe_record_drives_the_device_pinning(env):
     assert pin_at_finalize(CFG, gpu_enabled=True, probe=failed, now=utcnow())[0] == CFG.defaults.cpu
 
 
-def test_production_reports_not_configured_it_never_pretends_the_gpu_is_healthy(env):
+def test_the_production_child_without_a_prepared_model_never_pretends_the_gpu_is_healthy(env):
+    """S1.2c replaced the PROBE_NOT_CONFIGURED placeholder with the real probe; without the pinned local probe model
+    it can test nothing, so it says so (UNKNOWN), never "healthy" and never the old placeholder."""
     settings, engine, _account = env
+    settings = settings.model_copy(update={"gpu_lock_name": f"test-{new_ulid()}"})     # never the factory's real lock
     res = gpu_probe.run_probe(gpu_probe.child_command(), timeout_s=120.0, env=worker_env(settings),
                               cwd=settings.project_root)
-    assert (res.ok, res.error_code) == (False, gpu_probe.NOT_CONFIGURED)
+    assert (res.ok, res.error_code, res.health) == (False, "MODEL_NOT_PREPARED", "UNKNOWN")
+    assert res.error_code != gpu_probe.NOT_CONFIGURED and not res.skipped
     assert not probe_usable(parse_probe(res.record), utcnow(), 900.0)
 
 
@@ -1024,8 +1041,15 @@ def test_the_supervisor_and_workers_import_no_asr_runtime():
     code = ("import sys\n"
             "import factory.backend.workers.supervisor, factory.backend.workers.runner, factory.backend.workers.watchdog\n"
             "import factory.backend.workers.gpu_probe, factory.backend.workers.probe_child, factory.backend.pipeline.maintenance\n"
-            "heavy = {'ctranslate2', 'faster_whisper', 'numpy', 'torch', 'av', 'onnxruntime'}\n"
+            "import factory.backend.asr.gpu_runtime, factory.backend.asr.prepare_model, factory.cli\n"
+            "heavy = {'ctranslate2', 'faster_whisper', 'numpy', 'torch', 'av', 'onnxruntime', 'tokenizers',\n"
+            "         'huggingface_hub', 'nvidia'}\n"
             "bad = sorted(m for m in sys.modules if m.split('.')[0] in heavy)\n"
+            "if sys.platform == 'win32':\n"
+            "    import ctypes\n"
+            "    get = ctypes.WinDLL('kernel32').GetModuleHandleW\n"
+            "    get.argtypes, get.restype = [ctypes.c_wchar_p], ctypes.c_void_p\n"
+            "    bad += [d for d in ('cublas64_12.dll', 'cublasLt64_12.dll', 'ctranslate2.dll') if get(d)]\n"
             "print(bad)\nsys.exit(1 if bad else 0)\n")
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent, env={**os.environ, "PYTHONPATH": str(

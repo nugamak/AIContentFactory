@@ -1,4 +1,27 @@
-# S1.2b — ASR runtime safety / worker lifecycle (IN PROGRESS)
+# S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (IN PROGRESS)
+
+Scope (DECISIONS S1.2c-*): branch `feat/s1-2c-asr-runtime` from main `13caed0`. No `s1.transcribe` handler, no
+activation, no paid `rank_ai`, no queue / worker redesign, no migration.
+
+- [x] Extras `asr` / `asr-gpu` in `pyproject.toml`, `uv.lock` (+19 packages, 0 changed); a plain `uv sync --locked`
+      installs neither (S1.2c-PINS)
+- [x] Windows cuBLAS runtime: pinned wheel by metadata, absolute-path preload, typed errors (`asr/gpu_runtime.py`)
+- [x] Complete model pins, required files, `validate_model_directory` (`asr/models.py`, `configs/asr.toml`)
+- [x] `factory asr prepare-model <role> --from-dir DIR | --download`: staged, verified, atomic (`asr/prepare_model.py`)
+- [x] Real GPU probe, one bounded attempt (`workers/probe_child.py`); allowlist + CUBLAS_MISSING; non-blocking GPU
+      lock, a skipped cycle stores nothing (`workers/gpu_lock.py`, `workers/gpu_probe.py`); `factory asr probe`
+- [x] Tests (`test_asr_gpu_runtime.py`, `test_asr_prepare_model.py`, `test_asr_probe.py`, updated S1.2a / S1.2b
+      tests); full suite without extras and with both extras
+- [x] Laptop: both extras installed, small prepared from the preflight copy, real probe USABLE on the RTX 3060
+- [x] NVRTC accepted as a transitive dependency of the pinned cuBLAS wheel only (DECISIONS S1.2c-NVRTC)
+- [x] Independent review, adjudicated and fixed (DECISIONS S1.2c-REVIEW1): bounded free-VRAM read in the probe;
+      --from-dir source checked, sized, hashed and copied through one open handle; Astra delta re-review APPROVE
+- [ ] Gemini 4 Argon review: the API was unavailable; the WEB package (current code) waits for the user
+- [ ] **Your review** before commit / push / PR
+- Next: S1.2c-B (faster-whisper backend, `s1.transcribe` handler and registration, free-VRAM admission, turbo
+  preparation, AR-4)
+
+# S1.2b — ASR runtime safety / worker lifecycle (DONE, PR #17, merged as `13caed0`)
 
 Scope: branch `feat/s1-2b-asr-runtime-safety` from main `ab4ea7a`. No ASR package, no model download, no handler
 registration, no activation, no queue redesign, no migration. The stage set is data (`workers/asr_runtime.py`).
@@ -11,10 +34,10 @@ registration, no activation, no queue redesign, no migration. The stage set is d
 - [x] GPU probe G11 outside any worker: separate process, timeout, tree kill, normalised record (`workers/gpu_probe.py`, `probe_child.py`)
 - [x] Markers: `ASR_STALLED` (watchdog), `WORKER_STOPPED` (recovery, `stage_prefixes`), `GPU_DISABLED` (maintenance)
 - [x] Tests (`tests/test_asr_runtime.py`, `tests/probe_diag.py`); full suite
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review** before commit / push / PR
 - Later: S1.2c (real encode probe body, dependency / GPU preflight, packages, backend, prepare-model, handler, AR-4)
 
-# S1.2a — ASR domain foundation (IN PROGRESS)
+# S1.2a — ASR domain foundation (DONE, PR #16, merged as `ab4ea7a`)
 
 Scope (DECISIONS S1.2-SPLIT): branch `feat/s1-2a-asr-foundation` from main `87a38d6`. No ASR package, no model
 download, no handler registration, no activation, no queue redesign, no schema change.
@@ -30,7 +53,7 @@ download, no handler registration, no activation, no queue redesign, no schema c
 - [x] Shared artifact helpers incl. G2 (`pipeline/artifacts.py`); `s1.prepare` uses them
 - [x] `transition.redirect` / `restart_stage_in` (G1), `est_vram_mb` on the next job, reconcile outcome precedence
 - [x] Tests; full suite
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review** before commit / push / PR
 - Later: S1.2b (CPU one-shot mode, watchdog G7, sleep prevention, GPU probe G11, writers of the WORKER_STOPPED /
   GPU_DISABLED / ASR_STALLED `last_error` markers), S1.2c (dependency / GPU preflight, packages, backend, prepare-model,
   handler, AR-4)

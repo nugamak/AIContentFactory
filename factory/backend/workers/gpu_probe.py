@@ -14,15 +14,22 @@ The parent never trusts the child beyond that line:
 * a timeout kills the whole process tree (Job Object / process group), a crash or silence is reported as such;
 * the record goes to ``system_state["asr.gpu_probe"]`` in one short transaction, never while the child runs.
 
-Outcomes: ``ok`` | ``PROBE_NOT_CONFIGURED`` | ``PROBE_TIMEOUT`` | ``PROBE_CRASHED`` | ``PROBE_BAD_OUTPUT`` | an
-error code the child reported. The real probe body (a CTranslate2 ``encode()``) belongs to S1.2c; until it
-exists the child reports ``PROBE_NOT_CONFIGURED``, so production never claims a healthy GPU it did not test.
+Outcomes: ``ok`` | ``PROBE_TIMEOUT`` | ``PROBE_CRASHED`` | ``PROBE_BAD_OUTPUT`` | an error code the child
+reported. The child (``probe_child``, S1.2c) makes ONE bounded attempt: the pinned local probe model, the device,
+the pinned cuBLAS runtime, then one real CTranslate2 load + ``encode()`` on CUDA whose output must be finite.
+It no longer reports ``PROBE_NOT_CONFIGURED`` (the S1.2b placeholder); that code stays definitive for old records.
+
+The probe never contends with a GPU job (DECISIONS S1.2c-PROBE-LOCK): the child takes the GPU lock without
+waiting, and when the GPU is busy (a job holds it, it is still recovering, free VRAM is short) it reports
+``PROBE_SKIPPED_GPU_BUSY``. A skipped cycle is not a result: nothing is stored, so the previous record, its
+``unusable_since`` and the outage continuity stay exactly as they were, and the TTL makes an old record stale.
 
 Health and the unavailability window (what ``pipeline.maintenance.close_unleasable_gpu_jobs`` may act on)::
 
     USABLE                  the probe succeeded                          unusable_since = null
     DEFINITIVE_UNAVAILABLE  an explicit "no" from the allowlist ``DEFINITIVE_CODES`` (PROBE_NOT_CONFIGURED,
-                            GPU_DISABLED_BY_CONFIG, CUDA_UNAVAILABLE); no other code is ever definitive                  unusable_since = start of the CONTINUOUS run
+                            GPU_DISABLED_BY_CONFIG, CUDA_UNAVAILABLE, CUBLAS_MISSING); no other code is ever
+                            definitive                                   unusable_since = start of the CONTINUOUS run
     UNKNOWN                 timeout / crash / bad output / pending / any other code / missing / stale   unusable_since = null
 
 The first definitive result starts the window at its ``checked_at``; a later definitive result that follows within
@@ -46,6 +53,7 @@ from sqlalchemy import Engine
 
 from factory.backend.asr.config import asr_config
 from factory.backend.asr.device import PROBE_STATE_KEY, parse_probe
+from factory.backend.asr.gpu_runtime import CUBLAS_MISSING
 from factory.backend.asr.types import as_utc
 from factory.backend.core.ids import utcnow
 from factory.backend.core.logging import get_logger
@@ -58,23 +66,26 @@ from factory.backend.workers.jobobject import create_container
 log = get_logger(__name__)
 
 MAX_OUTPUT = 4096
-NOT_CONFIGURED = "PROBE_NOT_CONFIGURED"
+NOT_CONFIGURED = "PROBE_NOT_CONFIGURED"        # the S1.2b placeholder child; the real probe never reports it
 TIMEOUT = "PROBE_TIMEOUT"
 CRASHED = "PROBE_CRASHED"
 BAD_OUTPUT = "PROBE_BAD_OUTPUT"
 PENDING = "PROBE_PENDING"                      # written at supervisor start: no probe of this process has finished yet
+SKIPPED_GPU_BUSY = "PROBE_SKIPPED_GPU_BUSY"    # the child found the GPU busy and tested nothing: never stored
 DISABLED_BY_CONFIG = "GPU_DISABLED_BY_CONFIG"  # settings.gpu_enabled is false: an explicit, definitive "no"
 USABLE = "USABLE"
 DEFINITIVE_UNAVAILABLE = "DEFINITIVE_UNAVAILABLE"
 UNKNOWN = "UNKNOWN"
-CUDA_UNAVAILABLE = "CUDA_UNAVAILABLE"          # the probe ran and found no usable CUDA runtime / device
+CUDA_UNAVAILABLE = "CUDA_UNAVAILABLE"          # nvidia-smi: no NVIDIA driver tool, or "No devices were found"
 # The ONLY codes that mean "the GPU is definitively unavailable". This is a safety contract of the protocol, not an
 # operator setting (a configuration change must not be able to turn an arbitrary probe failure into an irreversible
-# GPU_DISABLED). A code is added here only when the real probe (S1.2c) actually emits it with tested semantics.
-DEFINITIVE_CODES = frozenset({NOT_CONFIGURED, DISABLED_BY_CONFIG, CUDA_UNAVAILABLE})
+# GPU_DISABLED). A code is added here only when the real probe actually emits it with tested semantics:
+# CUBLAS_MISSING (S1.2c) means the pinned cuBLAS package or one of its DLLs is genuinely not installed; a cuBLAS
+# that is there but fails to load or mismatches stays UNKNOWN.
+DEFINITIVE_CODES = frozenset({NOT_CONFIGURED, DISABLED_BY_CONFIG, CUDA_UNAVAILABLE, CUBLAS_MISSING})
 DEFAULT_TTL_S = 900.0
 _CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
-_VERSION_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
+VERSION_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 CHILD_MODULE = "factory.backend.workers.probe_child"
 
 
@@ -84,6 +95,11 @@ class ProbeResult:
     ok: bool
     error_code: str | None
     health: str = UNKNOWN
+
+    @property
+    def skipped(self) -> bool:
+        """The child found the GPU busy and tested nothing: this cycle has no result and is never stored."""
+        return not self.ok and self.error_code == SKIPPED_GPU_BUSY
 
 
 def classify(ok: bool, error_code: str | None) -> str:
@@ -122,7 +138,7 @@ def normalize(output: bytes, returncode: int | None, now: datetime) -> ProbeResu
     versions = {}
     for name in ("ctranslate2_version", "driver_version"):
         value = doc.get(name)
-        if value is not None and not (isinstance(value, str) and _VERSION_RE.fullmatch(value)):
+        if value is not None and not (isinstance(value, str) and VERSION_RE.fullmatch(value)):
             return _record(now, ok=False, error_code=BAD_OUTPUT)
         versions[name] = value
     code = doc.get("error_code")
@@ -275,12 +291,16 @@ def probe_ttl_s(settings: Settings) -> float:
     return asr_config(settings.configs_dir).limits.gpu_probe_ttl_s
 
 
-def store_probe(engine: Engine, result: ProbeResult, *, ttl_s: float = DEFAULT_TTL_S) -> None:
+def store_probe(engine: Engine, result: ProbeResult, *, ttl_s: float = DEFAULT_TTL_S) -> bool:
     """Merge the result into ``system_state`` (one short transaction: the previous record and the new one are
-    read and written atomically, so the unavailability window is never torn)."""
+    read and written atomically, so the unavailability window is never torn). A skipped cycle writes nothing and
+    returns False: the stored record, its ``unusable_since`` and the outage continuity stay as they were."""
+    if result.skipped:
+        return False
     with write_transaction(engine) as conn:
         previous = read_state(conn, PROBE_STATE_KEY)
         write_state(conn, PROBE_STATE_KEY, with_window(previous, dict(result.record), ttl_s), actor="gpu_probe")
+    return True
 
 
 def reset_probe(engine: Engine, *, ttl_s: float = DEFAULT_TTL_S, clock: Callable[[], datetime] = utcnow) -> None:
@@ -338,6 +358,9 @@ class GpuProbeScheduler:
                                    clock=self._clock)
             else:
                 result = disabled_result(self._clock())
+            if result.skipped:                    # the GPU is busy: no result this cycle, the record stays as is
+                log.info("gpu_probe.skipped", error_code=result.error_code)
+                return
             store_probe(self.engine, result, ttl_s=probe_ttl_s(self.settings))
             log.info("gpu_probe.done", health=result.health, error_code=result.error_code)
         except Exception as exc:  # noqa: BLE001 - a failed probe leaves the old record to go stale: UNKNOWN

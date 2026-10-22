@@ -19,6 +19,21 @@ dependencies = [
     "tzdata>=2024.1",
 ]
 
+# The ASR runtime is optional (DECISIONS ASR-PKG-01, S1.2c-PINS): a plain `uv sync` installs neither extra.
+# CPU: `uv sync --extra asr`. Windows GPU: `uv sync --extra asr --extra asr-gpu` (cuBLAS 12 only, no cuDNN).
+[project.optional-dependencies]
+asr = [
+    "faster-whisper==1.2.1",
+    "ctranslate2==4.8.3",
+    "onnxruntime==1.31.0",
+    "av==18.1.0",
+    "tokenizers==0.23.3",
+    "huggingface-hub==2.2.0",
+]
+asr-gpu = [
+    "nvidia-cublas-cu12==12.9.2.10; sys_platform == 'win32'",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.2",

@@ -36,9 +36,15 @@ cd AIContentFactory
 | `factory queue cancel JOB` / `retry JOB` | Cancel a job / queue a FAILED or DEAD_LETTER job again |
 | `factory kill-switch on\|off\|status [--cancel-active]` | STOP ALL: no new jobs start; `--cancel-active` also stops running ones |
 | `factory recover` | Crash recovery now: dead workers, expired leases, GPU lock, `*.tmp` files |
+| `factory asr prepare-model ROLE --from-dir DIR` / `--download` | Verify and install a pinned ASR model (`configs\asr.toml`) into `data\models\asr`; workers never download |
+| `factory asr probe` | Run the GPU readiness probe once, as the supervisor does, and print its record (nothing is stored) |
 | `factory test [pytest args]` | Test suite |
 
 On Windows run them as `.\factory.cmd <command>`.
+
+The ASR runtime is optional and not installed by a plain `uv sync`: `uv sync --extra asr` for the CPU, or
+`uv sync --extra asr --extra asr-gpu` on Windows for the GPU (cuBLAS 12 from a pinned wheel; no CUDA Toolkit, no
+cuDNN). Each model is then prepared once: `factory asr prepare-model small --download` (or `--from-dir DIR`).
 
 ## Control Center (web UI)
 
