@@ -496,6 +496,47 @@ def cmd_discovery_retention(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_asr_prepare_model(args: argparse.Namespace) -> int:
+    """Prepare a pinned ASR model in the local model store (the only writer of it; workers never download)."""
+    from factory.backend.asr import prepare_model
+    from factory.backend.asr.backend import AsrError
+    from factory.backend.asr.config import asr_config
+
+    settings = get_settings()
+    models = asr_config(settings.configs_dir).models
+    if args.role not in models:
+        print(f"unknown model role {args.role!r}; configs/asr.toml pins: {', '.join(sorted(models))}", file=sys.stderr)
+        return 2
+    try:
+        if args.from_dir:
+            result = prepare_model.prepare_from_dir(args.role, models[args.role], settings.asr_models_dir,
+                                                    Path(args.from_dir))
+        else:
+            result = prepare_model.prepare_from_hub(args.role, models[args.role], settings.asr_models_dir)
+    except (AsrError, OSError) as exc:
+        code = getattr(exc, "code", type(exc).__name__)
+        print(f"prepare-model {args.role}: {code}: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"status": result.status, "directory": str(result.model.directory),
+                      **result.model.identity()}, indent=2))
+    return 0
+
+
+def cmd_asr_probe(_args: argparse.Namespace) -> int:
+    """Run the GPU readiness probe once, exactly as the supervisor does, and print its record. Nothing is stored."""
+    from factory.backend.workers.gpu_probe import child_command, run_probe
+    from factory.backend.workers.supervisor import worker_env
+
+    settings = get_settings()
+    if not settings.gpu_enabled:
+        print("the GPU is disabled by configuration (FACTORY_GPU_ENABLED=false); no probe runs", file=sys.stderr)
+        return 1
+    result = run_probe(child_command(), timeout_s=settings.gpu_probe_timeout_s, env=worker_env(settings),
+                       cwd=settings.project_root)
+    print(json.dumps({**result.record, "skipped": result.skipped}, indent=2))
+    return 0 if result.ok else 1
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     root = get_settings().project_root
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
@@ -559,6 +600,17 @@ def build_parser() -> argparse.ArgumentParser:
     p = disc.add_parser("retention", help="purge third-party YouTube data that is due (30 days)")
     p.add_argument("--dry-run", action="store_true", help="only count what is due")
     p.set_defaults(func=cmd_discovery_retention)
+    asr = sub.add_parser("asr", help="ASR models and the GPU readiness probe").add_subparsers(dest="asr_command",
+                                                                                            required=True)
+    p = asr.add_parser("prepare-model", help="verify and install a pinned model (configs/asr.toml) into data\\models")
+    p.add_argument("role", help="model role, e.g. small or turbo")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--from-dir", metavar="DIR", help="import the pinned files from a downloaded directory")
+    source.add_argument("--download", action="store_true",
+                        help="fetch the pinned files of the pinned revision from the Hugging Face Hub")
+    p.set_defaults(func=cmd_asr_prepare_model)
+    asr.add_parser("probe", help="run the GPU readiness probe once and print its record (never stored)").set_defaults(
+        func=cmd_asr_probe)
     ui = sub.add_parser("ui", help="web UI commands").add_subparsers(dest="ui_command", required=True)
     ui.add_parser("build", help="npm ci + build the web UI into frontend/dist").set_defaults(func=cmd_ui_build)
 

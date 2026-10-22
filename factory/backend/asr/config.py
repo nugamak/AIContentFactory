@@ -79,6 +79,7 @@ class Limits(Strict):
 class Defaults(Strict):
     gpu: str
     cpu: str
+    probe: str                  # the GPU profile whose model the readiness probe loads and runs once (S1.2c)
 
 
 class Profile(Strict):
@@ -138,7 +139,7 @@ class AsrConfig(Strict):
                 raise ValueError(f"profile {name}: unknown fallback {profile.fallback!r}")
             if profile.device == "GPU" and profile.est_vram_mb is None:
                 raise ValueError(f"profile {name}: a GPU profile needs est_vram_mb")
-        for role, wanted in (("gpu", "GPU"), ("cpu", "CPU")):
+        for role, wanted in (("gpu", "GPU"), ("cpu", "CPU"), ("probe", "GPU")):
             named = getattr(self.defaults, role)
             if named not in self.profiles or self.profiles[named].device != wanted:
                 raise ValueError(f"defaults.{role}: {named!r} is not a {wanted} profile")

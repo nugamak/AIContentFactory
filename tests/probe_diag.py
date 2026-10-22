@@ -17,6 +17,13 @@ def main(mode: str) -> int:
     elif mode == "gpu_fail":
         print(json.dumps({"ok": False, "error_code": "CUDA_UNAVAILABLE", "ctranslate2_version": None,
                           "driver_version": None}))
+    elif mode == "skipped":                                 # the GPU lock was busy: nothing was tested (S1.2c)
+        print(json.dumps({"ok": False, "error_code": "PROBE_SKIPPED_GPU_BUSY", "ctranslate2_version": None,
+                          "driver_version": None}))
+    elif mode == "skipped_but_crashed":
+        print(json.dumps({"ok": False, "error_code": "PROBE_SKIPPED_GPU_BUSY", "ctranslate2_version": None,
+                          "driver_version": None}))
+        return 4
     elif mode == "crash":
         return 3
     elif mode == "garbage":
