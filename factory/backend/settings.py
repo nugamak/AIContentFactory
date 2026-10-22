@@ -106,6 +106,16 @@ class Settings(BaseSettings):
     gpu_vram_margin_mb: int = 512
     gpu_recovery_timeout_s: float = 60.0
 
+    # ASR runtime safety (S1 plan §7.3 G7, §5.5 G11). PROVISIONAL values: the real ones come from the
+    # AR-4 benchmark (S1.2c). The stall limit counts from the last recorded progress; the start grace
+    # covers the model load before the first progress; the cap bounds any deadline a job writes.
+    asr_stall_s: float = Field(default=300.0, gt=0)
+    asr_startup_grace_s: float = Field(default=900.0, gt=0)
+    asr_deadline_cap_s: float = Field(default=6 * 3600.0, gt=0)
+    gpu_probe_timeout_s: float = Field(default=60.0, gt=0)
+    gpu_probe_interval_s: float = Field(default=300.0, gt=0)
+    gpu_unleasable_timeout_s: float = Field(default=600.0, gt=0)
+
     @model_validator(mode="after")
     def _finalize_margin_below_ttl(self) -> Settings:
         if self.staging_finalize_margin_s >= self.staging_ttl_s:

@@ -16,6 +16,7 @@ from factory.backend.jobs.queue import Lease
 from factory.backend.jobs.retry import JobError
 from factory.backend.jobs.states import ErrorClass
 from factory.backend.settings import Settings
+from factory.backend.workers import progress as progress_mod
 from factory.backend.workers.gpu_lock import AcquireOutcome, GpuLock, GpuOwner
 
 
@@ -45,6 +46,7 @@ class JobContext:
     worker_uuid: str
     identity: ProcessIdentity
     cancel: threading.Event = field(default_factory=threading.Event)
+    _progress: progress_mod.ProgressWriter | None = field(default=None, init=False, repr=False)
 
     @property
     def payload(self) -> dict[str, Any]:
@@ -56,6 +58,25 @@ class JobContext:
         path = self.settings.temp_dir / self.lease.job_id
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @property
+    def attempt_dir(self) -> Path:
+        """data/temp/<job_id>/<token[:8]>/ — the directory of this attempt only (progress.json lives here)."""
+        path = progress_mod.attempt_dir(self.settings, self.lease.job_id, self.lease.token)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def report_progress(self, *, status: str = "RUNNING", deadline_in_s: float | None = None,
+                        counters: dict[str, float] | None = None) -> None:
+        """Record progress for the watchdog (atomic replace of progress.json). Cheap; call it as work completes.
+
+        It carries this execution's identity, so progress can never be mistaken for another attempt's."""
+        if self._progress is None:
+            execution = progress_mod.Execution(self.lease.job_id, self.lease.token, self.worker_uuid,
+                                               self.identity.pid, self.identity.create_time)
+            self._progress = progress_mod.ProgressWriter(self.attempt_dir / progress_mod.FILE_NAME, execution,
+                                                         self.lease.stage)
+        self._progress.update(status=status, deadline_in_s=deadline_in_s, counters=counters)
 
     def check_cancelled(self) -> None:
         if self.cancel.is_set():

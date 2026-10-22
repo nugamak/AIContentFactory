@@ -7,7 +7,10 @@ child (ffmpeg) can be started outside it. If the supervisor dies first, stdin
 closes and the worker exits.
 
 A GPU worker runs exactly one job and exits (spec §49): the OS frees all
-VRAM with the process.
+VRAM with the process. A CPU worker does the same after a job of a one-shot
+stage (``asr_runtime.ONE_SHOT_STAGES``, plan §7.3); other CPU jobs are unchanged.
+While a watched (ASR) stage runs, the system is asked not to sleep and the job's
+progress channel is opened (S1.2b).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import argparse
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 
 from sqlalchemy import Engine
@@ -30,9 +34,11 @@ from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.settings import Settings, get_settings
 from factory.backend.workers import registry
+from factory.backend.workers.asr_runtime import ONE_SHOT_STAGES, WATCHED_STAGES
 from factory.backend.workers.context import Handler, JobCancelled, JobContext, ResourceUnavailable
 from factory.backend.workers.handlers import load_handlers
 from factory.backend.workers.jobobject import ensure_in_own_container
+from factory.backend.workers.power import SleepGuard, default_guard, prevent_sleep
 from factory.backend.workers.registry import WorkerState
 
 log = get_logger(__name__)
@@ -49,6 +55,7 @@ class Worker:
     max_jobs: int | None = None
     idle_exit_s: float | None = None
     handlers: dict[str, Handler] = field(default_factory=load_handlers)
+    sleep_guard: SleepGuard = field(default_factory=default_guard)
 
     def __post_init__(self) -> None:
         self.queue = JobQueue(self.engine, lease_ttl_s=self.settings.lease_ttl_s,
@@ -84,6 +91,9 @@ class Worker:
                 idle_since = time.monotonic()
                 if self.max_jobs is not None and done >= self.max_jobs:
                     break
+                if lease.stage in ONE_SHOT_STAGES:      # a native ASR job leaves its memory behind: recycle
+                    log.info("worker.one_shot_exit", worker=self.uuid, stage=lease.stage)
+                    break
         finally:
             self.stop.set()
             beat.join(timeout=self.settings.heartbeat_s + 5)
@@ -106,10 +116,14 @@ class Worker:
             handler = self.handlers.get(lease.stage)
             ctx = JobContext(lease, self.settings, self.engine, self.uuid, self.identity, cancel)
             bound.info("job.started")
+            watched = lease.stage in WATCHED_STAGES
             try:
                 if handler is None:
                     raise PermanentJobError(f"no handler for stage {lease.stage!r}")
-                result = handler(ctx)
+                with prevent_sleep(self.sleep_guard) if watched else nullcontext():
+                    if watched:
+                        self._open_progress(ctx, bound)
+                    result = handler(ctx)
                 ctx.check_cancelled()
                 self.queue.complete(lease, result)
                 bound.info("job.completed")
@@ -128,6 +142,15 @@ class Worker:
             with self._lock:
                 self._lease, self._cancel = None, None
             registry.set_state(self.engine, self.uuid, WorkerState.IDLE)
+
+    @staticmethod
+    def _open_progress(ctx: JobContext, bound) -> None:
+        """The first progress record: the watchdog measures the model-load grace from the database, but a file
+        that names this execution lets it tell a slow start from a missing one. Never fails the job."""
+        try:
+            ctx.report_progress(status="STARTING")
+        except OSError as exc:
+            bound.warning("job.progress_unwritable", error=type(exc).__name__)
 
     # -- heartbeat thread ---------------------------------------------------
     def _heartbeat_loop(self) -> None:

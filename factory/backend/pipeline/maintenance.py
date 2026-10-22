@@ -11,6 +11,10 @@
   - ``runs/<run>/<artifact_id><ext>``: only the attempt that wrote it commits it; so the run must be
     terminal or have no LEASED / RUNNING job, and the file older than the lease timeout.
 * ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 jobs that no held lease owns.
+* ``close_unleasable_gpu_jobs``: plan §5.5 "GPU job that can never be leased". An ASR job pinned to the GPU that has
+  been ready for ``gpu_unleasable_timeout_s`` while the GPU has been CONTINUOUSLY and DEFINITIVELY unavailable for as long is cancelled by the
+  system with the marker ``GPU_DISABLED`` (reconcile_serial turns it into the run's FAILED ``GPU_DISABLED``). A GPU
+  that is merely busy (WAITING_RESOURCE with a healthy GPU) is untouched. No attempt is consumed and no retry loop exists.
 
 Authority is the database (artifact rows, run state, job leases) plus the TTL / lease-timeout margins;
 the API's in-process upload locks are never consulted. Directories are listed before the database is
@@ -31,16 +35,21 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, update
 
+from factory.backend.asr.device import PROBE_STATE_KEY
 from factory.backend.core.ids import utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Artifact, Job, PipelineRun
+from factory.backend.jobs.control import read_state
 from factory.backend.jobs.fence import HELD_STATES
+from factory.backend.jobs.states import LEASABLE, JobState, ResourceClass, check_transition
 from factory.backend.pipeline import transition
 from factory.backend.pipeline.storage import ULID_RE, MediaPaths, UploadState, read_manifest
 from factory.backend.settings import Settings
+from factory.backend.workers.asr_runtime import ASR_STAGES, GPU_DISABLED, marker
+from factory.backend.workers.gpu_probe import definitive_outage, probe_ttl_s
 
 log = get_logger(__name__)
 
@@ -59,6 +68,7 @@ def run_once(settings: Settings, engine: Engine, now: datetime | None = None) ->
         "staging": lambda: sweep_staging(settings, engine, paths, now=now),
         "orphans": lambda: sweep_media_orphans(settings, engine, paths, now=now),
         "attempt_dirs": lambda: sweep_attempt_dirs(settings, engine),
+        "gpu_disabled": lambda: close_unleasable_gpu_jobs(settings, engine, now=now),
     }
     result: dict[str, Any] = {}
     for name, part in parts.items():
@@ -281,3 +291,49 @@ def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
             except OSError:
                 pass
     return removed
+
+
+# -- GPU ASR job that can never be leased (plan §5.5) -----------------------------------------------------
+
+
+def close_unleasable_gpu_jobs(settings: Settings, engine: Engine, *, now: datetime) -> list[str]:
+    """Cancel (marker ``GPU_DISABLED``) ASR GPU jobs that waited ``gpu_unleasable_timeout_s`` while the GPU has been
+    CONTINUOUSLY and DEFINITIVELY unavailable for at least as long. All of these must hold, and are re-checked inside
+    the write transaction (the probe store uses the same lock, so no usable result can slip in between):
+
+    * the stored probe is fresh and DEFINITIVE_UNAVAILABLE with a valid ``unusable_since``;
+    * ``now - unusable_since >= gpu_unleasable_timeout_s``;
+    * the job itself became ready at least ``gpu_unleasable_timeout_s`` ago and is leasable and unleased.
+
+    UNKNOWN evidence (timeout, crash, bad output, stale, missing, a restart that has not probed yet) and a busy but
+    healthy GPU never terminalize a job. No attempt is consumed."""
+    timeout_s = settings.gpu_unleasable_timeout_s
+    ttl_s = probe_ttl_s(settings)
+
+    def outage_long_enough(conn) -> bool:
+        outage = definitive_outage(read_state(conn, PROBE_STATE_KEY), now, ttl_s)
+        return outage is not None and outage.total_seconds() >= timeout_s
+
+    with engine.connect() as conn:                          # cheap pre-check: the common case never takes the write lock
+        if not outage_long_enough(conn):
+            return []
+    cutoff = now - timedelta(seconds=timeout_s)
+    leasable = [s.value for s in LEASABLE]
+    reason = f"the GPU has been definitively unavailable for at least {int(timeout_s)} s"
+    closed: list[str] = []
+    with write_transaction(engine) as conn:
+        if not outage_long_enough(conn):                    # revalidated under the write lock
+            return []
+        rows = conn.execute(select(_jobs.c.id, _jobs.c.state).where(
+            _jobs.c.stage.in_(sorted(ASR_STAGES)), _jobs.c.resource_class == ResourceClass.GPU.value,
+            _jobs.c.state.in_(leasable), _jobs.c.lease_token.is_(None), _jobs.c.next_attempt_at <= cutoff)
+            .order_by(_jobs.c.id)).all()
+        for job_id, state in rows:
+            check_transition(state, JobState.CANCELLED)
+            changed = conn.execute(update(_jobs).where(
+                _jobs.c.id == job_id, _jobs.c.state == state, _jobs.c.lease_token.is_(None))
+                .values(state=JobState.CANCELLED.value, last_error=marker(GPU_DISABLED, reason), finished_at=now,
+                        updated_at=now)).rowcount
+            if changed == 1:
+                closed.append(job_id)
+    return closed

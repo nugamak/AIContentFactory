@@ -39,8 +39,10 @@ from factory.backend.jobs.queue import JobQueue
 from factory.backend.jobs.states import LEASABLE, ResourceClass
 from factory.backend.settings import Settings
 from factory.backend.workers import registry
+from factory.backend.workers.gpu_probe import GpuProbeScheduler, probe_ttl_s, reset_probe
 from factory.backend.workers.jobobject import ProcessContainer, create_container
 from factory.backend.workers.recovery import RecoveryReport, recover
+from factory.backend.workers.watchdog import AsrWatchdog
 
 log = get_logger(__name__)
 
@@ -57,6 +59,7 @@ class Slot:
     stderr: IO[bytes] | None = None
     failures: int = 0
     next_spawn_at: float = 0.0
+    stopped_on_purpose: bool = False       # the watchdog killed it: reap without restart backoff (plan §7.3)
 
     @property
     def running(self) -> bool:
@@ -81,6 +84,8 @@ class Supervisor:
         from factory.backend.discovery.maintenance import Maintenance
 
         self.maintenance = Maintenance(s, self.engine)
+        self.watchdog = AsrWatchdog(self.engine, s, self._terminate_for_watchdog)      # G7
+        self.probe = GpuProbeScheduler(s, self.engine, env=lambda: worker_env(s))       # G11
 
     # -- lifecycle ------------------------------------------------------------
     def start(self) -> RecoveryReport:
@@ -88,6 +93,10 @@ class Supervisor:
         report = recover(self.settings, self.engine, remove_tmp=True)
         self._kill_hung(report)
         self.started = True
+        # A record left by a previous process is forgotten before the first maintenance pass can read it: nothing may
+        # terminalize a GPU job until a probe of THIS process has completed (plan G11).
+        reset_probe(self.engine, ttl_s=probe_ttl_s(self.settings))
+        self.probe.maybe_start()          # G11: routing never waits for a GPU worker to exist
         log.info("supervisor.started", pid=os.getpid(), slots=[f"{s.kind.value}{s.index}" for s in self.slots])
         return report
 
@@ -107,6 +116,7 @@ class Supervisor:
             self._reap(slot)
         report = recover(self.settings, self.engine, remove_tmp=False)
         self._kill_hung(report)
+        self.watchdog.tick()              # G7: a stalled ASR job is killed even while the kill switch is engaged
         if self.shutting_down:
             return
         switch = get_kill_switch(self.engine)
@@ -121,6 +131,7 @@ class Supervisor:
                 self._spawn(slot)
         if self.gpu_slot is not None and not self.gpu_slot.running and self._gpu_work_ready():
             self._spawn(self.gpu_slot, "--idle-exit", str(GPU_IDLE_EXIT_S))
+        self.probe.maybe_start()
         self.maintenance.tick()      # housekeeping: Discovery retention / scheduled runs, S1 N3 + sweeps
 
     def shutdown(self, grace_s: float | None = None) -> None:
@@ -229,6 +240,7 @@ class Supervisor:
         if slot.proc is None or slot.proc.poll() is None:
             return
         code = slot.proc.returncode
+        stopped_on_purpose = stopped_on_purpose or slot.stopped_on_purpose
         if slot.container is not None:
             slot.container.close()          # kills children the worker left behind (ffmpeg)
         if slot.proc.stdin is not None:
@@ -247,6 +259,19 @@ class Supervisor:
             log.warning("supervisor.worker_exited", kind=slot.kind.value, slot=slot.index, code=code,
                         restart_in_s=delay)
         slot.proc, slot.container, slot.stderr = None, None, None
+        slot.stopped_on_purpose = False
+
+    def _terminate_for_watchdog(self, pid: int, create_time: float) -> bool:
+        """Kill the worker tree for the watchdog. The slot's Job Object is used only when the slot's process is
+        the one the watchdog verified (PID + create time); otherwise ``kill_tree`` re-checks the identity itself."""
+        for slot in self._all_slots():
+            if slot.proc is not None and slot.proc.pid == pid and slot.container is not None:
+                identity = identify(pid)
+                if identity is not None and _same_process(identity, pid, create_time):
+                    slot.stopped_on_purpose = True
+                    slot.container.terminate_all()
+                    return True
+        return kill_tree(pid, create_time)
 
     def _kill_hung(self, report: RecoveryReport) -> None:
         for owner in report.hung_gpu_owners:

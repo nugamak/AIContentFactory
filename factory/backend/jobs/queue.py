@@ -17,6 +17,7 @@ Rules this module enforces:
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -277,18 +278,23 @@ class JobQueue:
                 values["attempts"] = 0
             conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(**values))
 
-    def reclaim_expired(self, *, now: datetime | None = None) -> list[str]:
-        """Take back leases whose heartbeat stopped (worker died or hung)."""
+    def reclaim_expired(self, *, now: datetime | None = None,
+                        stage_prefixes: Mapping[str, str] | None = None) -> list[str]:
+        """Take back leases whose heartbeat stopped (worker died or hung).
+
+        ``stage_prefixes`` maps a stage to a prefix of the recorded reason (a machine-readable outcome marker)."""
         now = now or utcnow()
         return self._reclaim(
             [_jobs.c.lease_expires_at < now],
             reason="lease expired: worker stopped sending heartbeats",
-            now=now,
+            now=now, stage_prefixes=stage_prefixes,
         )
 
-    def reclaim_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None) -> list[str]:
+    def reclaim_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None,
+                         stage_prefixes: Mapping[str, str] | None = None) -> list[str]:
         """Take back every lease of a worker known to be dead, without waiting for expiry."""
-        return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow())
+        return self._reclaim([_jobs.c.lease_owner == worker_uuid], reason=reason, now=now or utcnow(),
+                             stage_prefixes=stage_prefixes)
 
     def release_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None) -> list[str]:
         """Hand back the leases of a worker the factory stopped on purpose (shutdown, kill switch).
@@ -347,11 +353,12 @@ class JobQueue:
         delay = backoff_delay(attempts, base_s=self.retry_base_s, cap_s=self.retry_cap_s, rng=self.rng)
         return S.RETRY_SCHEDULED, now + delay
 
-    def _reclaim(self, conditions: list[Any], *, reason: str, now: datetime, count_attempt: bool = True) -> list[str]:
+    def _reclaim(self, conditions: list[Any], *, reason: str, now: datetime, count_attempt: bool = True,
+                 stage_prefixes: Mapping[str, str] | None = None) -> list[str]:
         reclaimed: list[str] = []
         with write_transaction(self.engine) as conn:
             rows = conn.execute(
-                select(_jobs.c.id, _jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts)
+                select(_jobs.c.id, _jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts, _jobs.c.stage)
                 .where(_jobs.c.state.in_([s.value for s in ACTIVE]), *conditions)
             ).all()
             for row in rows:
@@ -364,7 +371,8 @@ class JobQueue:
                 conn.execute(
                     update(_jobs).where(_jobs.c.id == row.id)
                     .values(state=target.value, attempts=attempts, error_class=ErrorClass.TRANSIENT.value,
-                            last_error=reason, next_attempt_at=next_at,
+                            last_error=_describe((stage_prefixes or {}).get(row.stage, "") + reason),
+                            next_attempt_at=next_at,
                             finished_at=None if target is S.RETRY_SCHEDULED else now, **_cleared_lease(now))
                 )
                 reclaimed.append(row.id)
