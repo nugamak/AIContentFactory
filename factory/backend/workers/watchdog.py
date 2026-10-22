@@ -31,7 +31,7 @@ from sqlalchemy import Engine, select
 
 from factory.backend.core.ids import utcnow
 from factory.backend.core.logging import get_logger
-from factory.backend.core.process import CREATE_TIME_TOLERANCE_S, is_alive
+from factory.backend.core.process import CREATE_TIME_TOLERANCE_S, is_alive, wait_gone
 from factory.backend.database.models import Job, PipelineRun, Worker
 from factory.backend.jobs.queue import JobQueue, Lease, LeaseLost
 from factory.backend.jobs.states import ErrorClass, JobState
@@ -46,6 +46,7 @@ _jobs = Job.__table__
 _workers = Worker.__table__
 _runs = PipelineRun.__table__
 RUN_OPEN_STATES = ("QUEUED", "RUNNING")
+TERMINATE_CONFIRM_S = 10.0                   # bound on confirming that the killed worker process is really gone
 
 TERMINATED = "TERMINATED"                    # killed and the job failed (fenced) with ASR_STALLED
 SKIPPED = "SKIPPED"                          # something no longer holds: nothing was done
@@ -123,7 +124,7 @@ def _run_moved_on(engine: Engine, row) -> bool:
 
 
 def confirm_and_terminate(engine: Engine, settings: Settings, candidate: Candidate, terminate: Terminate, *,
-                          clock: Callable[[], datetime] = utcnow) -> Outcome:
+                          clock: Callable[[], datetime] = utcnow, confirm_s: float = TERMINATE_CONFIRM_S) -> Outcome:
     jid = candidate.job_id
     rows = _rows(engine, jid)
     if not rows:
@@ -143,7 +144,7 @@ def confirm_and_terminate(engine: Engine, settings: Settings, candidate: Candida
 
     log.error("watchdog.terminating", job=jid, worker=candidate.worker_uuid, pid=candidate.pid, reason=verdict.reason)
     terminate(candidate.pid, candidate.create_time)
-    if is_alive(candidate.pid, candidate.create_time):
+    if not wait_gone(candidate.pid, candidate.create_time, timeout_s=confirm_s):
         return Outcome(TERMINATE_FAILED, "the worker process survived the kill", jid)
 
     if _run_moved_on(engine, row):

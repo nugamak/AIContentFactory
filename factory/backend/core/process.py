@@ -8,6 +8,7 @@ and its creation time matches the recorded one within a tolerance.
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 
 import psutil
@@ -78,3 +79,21 @@ def kill_tree(pid: int, create_time: float, *, timeout_s: float = 5.0) -> bool:
             pass
     psutil.wait_procs(procs, timeout=timeout_s)
     return True
+
+
+def wait_gone(pid: int, create_time: float, *, timeout_s: float, poll_s: float = 0.05) -> bool:
+    """True once the recorded process (PID + create time) no longer runs, polling for at most ``timeout_s``.
+
+    The exit-confirmation contract of a termination: on Windows one ``is_alive`` observation right after a kill
+    or an exit can still report the process (see ``is_alive``), so an instantaneous "alive" is not proof that the
+    kill failed. This returns False only if the process was still observed alive when the bound ran out; a PID
+    that now belongs to another process (other create time) counts as gone, so a replacement is never waited on.
+    """
+    deadline = time.monotonic() + timeout_s
+    while True:
+        if not is_alive(pid, create_time):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(poll_s, remaining))

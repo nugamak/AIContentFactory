@@ -16,7 +16,7 @@ from sqlalchemy import insert, select, update
 
 from factory.backend.asr.device import parse_probe, pin_at_finalize, probe_usable
 from factory.backend.core.ids import new_ulid, utcnow
-from factory.backend.core.process import identify
+from factory.backend.core.process import identify, wait_gone
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job, SystemState
 from factory.backend.database.models import Worker as WorkerRow
@@ -418,7 +418,7 @@ def test_a_process_that_survives_the_kill_attempt_leaves_the_job_untouched(env, 
     ctx.report_progress()
     (cand,) = watchdog.observe(engine, settings, now=stale_now(settings))
     out = watchdog.confirm_and_terminate(engine, settings, cand, lambda pid, ct: False,
-                                         clock=lambda: stale_now(settings))
+                                         clock=lambda: stale_now(settings), confirm_s=0.3)
     assert out.action == watchdog.TERMINATE_FAILED and alive(proc)
     assert job_row(engine, ctx.lease.job_id)["state"] == "RUNNING"
 
@@ -477,12 +477,29 @@ def test_a_normal_job_of_a_vanished_worker_keeps_the_generic_reason(env, child):
     lease = queue.lease("W" * 26, ResourceClass.CPU)
     queue.start(lease)
     proc = child()
+    created = identify(proc.pid).create_time
     bind(engine, JobContext(lease, settings, engine, "W" * 26, identify(os.getpid())), proc)
     proc.kill()
     proc.wait(timeout=10)
+    assert wait_gone(proc.pid, created, timeout_s=10)       # recovery observes the OS, not our Popen handle
     recover(settings, engine, remove_tmp=False)
     reason = job_row(engine, job_id)["last_error"]
     assert reason.startswith("worker process") and asr_runtime.WORKER_STOPPED not in reason
+
+
+def test_wait_gone_confirms_an_exited_process_and_is_bounded_for_a_live_one(child):
+    proc = child()
+    created = identify(proc.pid).create_time
+    assert wait_gone(proc.pid, created, timeout_s=0.2, poll_s=0.01) is False          # still running: bounded False
+    proc.kill()
+    proc.wait(timeout=10)
+    assert wait_gone(proc.pid, created, timeout_s=10) is True
+
+
+def test_wait_gone_treats_another_process_on_the_pid_as_gone(child):
+    proc = child()
+    created = identify(proc.pid).create_time
+    assert wait_gone(proc.pid, created - 1000, timeout_s=0.2) is True                # different create time: not ours
 
 
 # -- GPU_DISABLED (maintenance) ---------------------------------------------------------------------------------
