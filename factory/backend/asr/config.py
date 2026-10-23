@@ -37,14 +37,30 @@ class Decode(Strict):
     word_timestamps: bool
     vad_filter: bool
     beam_size: int = Field(ge=1, le=10)
+    best_of: int = Field(ge=1, le=10)
+    patience: float = Field(gt=0.0)
+    temperatures: tuple[float, ...] = Field(min_length=1, max_length=10)
+    condition_on_previous_text: bool
+    prompt_reset_on_temperature: float = Field(ge=0.0, le=1.0)
     no_speech_threshold: float = Field(ge=0.0, le=1.0)
     log_prob_threshold: float = Field(le=0.0)
     compression_ratio_threshold: float = Field(gt=0.0)
+    seed: int = Field(ge=0, le=2**31 - 1)
+
+    @field_validator("temperatures")
+    @classmethod
+    def _ladder(cls, value: tuple[float, ...]) -> tuple[float, ...]:
+        if any(not 0.0 <= t <= 1.0 for t in value) or list(value) != sorted(value):
+            raise ValueError("temperatures must be an increasing ladder within 0..1")
+        return value
 
 
 class Vad(Strict):
+    threshold: float = Field(gt=0.0, lt=1.0)
+    min_speech_duration_ms: int = Field(ge=0)
     min_silence_duration_ms: int = Field(ge=0)
     max_speech_duration_s: float = Field(gt=0)
+    speech_pad_ms: int = Field(ge=0)
 
 
 class G12(Strict):
@@ -69,6 +85,8 @@ class Hallucination(Strict):
 
 class Language(Strict):
     min_probability: float = Field(ge=0.0, le=1.0)
+    detection_threshold: float = Field(ge=0.0, le=1.0)
+    detection_segments: int = Field(ge=1, le=10)
 
 
 class Limits(Strict):
@@ -160,13 +178,17 @@ class AsrConfig(Strict):
             raise ValueError(f"unknown ASR profile {name!r}") from None
 
     def decode_options(self) -> DecodeOptions:
+        d, v = self.decode, self.vad
         return DecodeOptions(
-            beam_size=self.decode.beam_size, word_timestamps=self.decode.word_timestamps,
-            vad_filter=self.decode.vad_filter, min_silence_duration_ms=self.vad.min_silence_duration_ms,
-            max_speech_duration_s=self.vad.max_speech_duration_s,
-            no_speech_threshold=self.decode.no_speech_threshold,
-            log_prob_threshold=self.decode.log_prob_threshold,
-            compression_ratio_threshold=self.decode.compression_ratio_threshold)
+            beam_size=d.beam_size, word_timestamps=d.word_timestamps, vad_filter=d.vad_filter,
+            min_silence_duration_ms=v.min_silence_duration_ms, max_speech_duration_s=v.max_speech_duration_s,
+            no_speech_threshold=d.no_speech_threshold, log_prob_threshold=d.log_prob_threshold,
+            compression_ratio_threshold=d.compression_ratio_threshold, best_of=d.best_of, patience=d.patience,
+            temperatures=d.temperatures, condition_on_previous_text=d.condition_on_previous_text,
+            prompt_reset_on_temperature=d.prompt_reset_on_temperature, vad_threshold=v.threshold,
+            vad_min_speech_duration_ms=v.min_speech_duration_ms, vad_speech_pad_ms=v.speech_pad_ms,
+            language_detection_threshold=self.language.detection_threshold,
+            language_detection_segments=self.language.detection_segments)
 
     def identity(self) -> dict[str, Any]:
         """Every parameter that can change the transcript output, as plain JSON (G8)."""

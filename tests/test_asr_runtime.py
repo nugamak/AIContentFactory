@@ -31,7 +31,7 @@ from factory.backend.workers.jobobject import create_container
 from factory.backend.workers.power import NullGuard, prevent_sleep
 from factory.backend.workers.recovery import recover
 from factory.backend.workers.runner import Worker
-from factory.backend.workers.supervisor import Supervisor, worker_env
+from factory.backend.workers.supervisor import Supervisor, worker_env, worker_python
 from asr_helpers import config
 from test_pipeline_prepare import env, jobs_of, run_row  # noqa: F401  (env is a fixture)
 from test_pipeline_redirect import CPU_PIN, GPU_SNAPSHOT, at_transcribe
@@ -1231,13 +1231,151 @@ def test_the_supervisor_tick_runs_the_watchdog_and_starts_the_probe(env, child, 
 # -- contracts ---------------------------------------------------------------------------------------------
 
 
-def test_no_production_asr_handler_is_registered_and_the_markers_match_the_reconcile_reader():
+def test_the_only_asr_handler_runs_under_every_runtime_protection_and_the_markers_match_the_reconcile_reader():
+    # S1.2b shipped the protections without a handler; S1.2c-B registers s1.transcribe under exactly those stages.
+    from factory.backend.pipeline import transcribe
+
     handlers = load_handlers()
-    assert not set(handlers) & asr_runtime.ASR_STAGES
-    assert stages.TRANSCRIBE.job_stage in asr_runtime.ASR_STAGES
+    assert {name: handlers[name] for name in set(handlers) & asr_runtime.ASR_STAGES} == \
+        {"s1.transcribe": transcribe.transcribe}
+    assert stages.TRANSCRIBE.job_stage in asr_runtime.ONE_SHOT_STAGES & asr_runtime.WATCHED_STAGES
     assert asr_runtime.OUTCOME_MARKERS == transition.SPECIFIC_JOB_OUTCOMES
     assert asr_runtime.ONE_SHOT_STAGES <= asr_runtime.ASR_STAGES and asr_runtime.WATCHED_STAGES <= asr_runtime.ASR_STAGES
     with pytest.raises(ValueError):
         asr_runtime.marker("SOMETHING_ELSE", "x")
     assert transition.job_outcome_marker(asr_runtime.marker("ASR_STALLED", "x")) == "ASR_STALLED"
+
+
+# -- S1.2c-B: a cancelled ASR job whose native call never returns (DECISIONS S1.2c-B-CANCEL) ------------------------
+
+
+def cancel_job(engine, ctx, *, ago_s: float) -> dict:
+    """Cancel the job as the Control Center does, ``ago_s`` seconds ago; the job row as cancelled."""
+    assert JobQueue(engine).cancel(ctx.lease.job_id, reason="cancelled in the Control Center")
+    with write_transaction(engine) as conn:
+        conn.execute(update(Job.__table__).where(Job.id == ctx.lease.job_id)
+                     .values(finished_at=utcnow() - timedelta(seconds=ago_s)))
+    return job_row(engine, ctx.lease.job_id)
+
+
+def test_a_cancelled_asr_job_that_stops_cooperatively_is_never_killed(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    with write_transaction(engine) as conn:                       # the runner saw it and left the job (IDLE, no job)
+        conn.execute(update(WorkerRow.__table__).where(WorkerRow.worker_uuid == ctx.worker_uuid)
+                     .values(state="IDLE", current_job_id=None))
+    assert watchdog.observe_cancelled(engine, settings) == []
+    assert watchdog.AsrWatchdog(engine, settings, kill_with(proc)).tick() == [] and alive(proc)
+
+
+def test_a_cancelled_asr_job_hung_in_a_native_call_is_terminated_and_stays_cancelled(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    before = cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (cand,) = watchdog.observe_cancelled(engine, settings)
+    assert (cand.job_id, cand.pid, cand.worker_uuid) == (ctx.lease.job_id, proc.pid, ctx.worker_uuid)
+    out = watchdog.confirm_and_terminate_cancelled(engine, settings, cand, kill_with(proc))
+    assert (out.action, out.new_state) == (watchdog.CANCEL_KILLED, "CANCELLED") and not alive(proc)
+    assert job_row(engine, ctx.lease.job_id) == before                       # the kill wrote nothing
+    recover(settings, engine, remove_tmp=False)                              # the dead worker is reaped later ...
+    after = job_row(engine, ctx.lease.job_id)
+    assert (after["state"], after["attempts"], after["last_error"]) == ("CANCELLED", before["attempts"],
+                                                                        before["last_error"])   # ... never retried
+    assert transition.reconcile_serial(engine) == [(run_id, "STAGE_CANCELLED")]
+    assert run_row(engine, run_id)["outcome_code"] == "STAGE_CANCELLED"
+
+
+def test_the_watchdog_tick_runs_the_cancellation_kill(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (out,) = watchdog.AsrWatchdog(engine, settings, kill_with(proc)).tick()
+    assert out.action == watchdog.CANCEL_KILLED and not alive(proc)
+
+
+def test_within_the_grace_a_cancelled_job_is_left_to_stop_by_itself(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    cancel_job(engine, ctx, ago_s=1)
+    assert watchdog.observe_cancelled(engine, settings) == []
+    forced = watchdog.CancelledCandidate(ctx.lease.job_id, ctx.worker_uuid, proc.pid, ctx.identity.create_time,
+                                         "s1.transcribe")
+    out = watchdog.confirm_and_terminate_cancelled(engine, settings, forced, kill_with(proc))
+    assert out.action == watchdog.SKIPPED and "grace" in out.detail and alive(proc)
+
+
+@pytest.mark.parametrize("change", ["pid", "create_time", "other_job", "stopped", "reused_pid"])
+def test_a_stale_cancellation_candidate_can_never_kill_another_process(env, child, change):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (cand,) = watchdog.observe_cancelled(engine, settings)
+    values = {"pid": {"pid": proc.pid + 7}, "create_time": {"process_create_time": ctx.identity.create_time + 100},
+              "other_job": {"current_job_id": new_ulid()}, "stopped": {"state": "STOPPED"}}.get(change)
+    if values is not None:
+        with write_transaction(engine) as conn:
+            conn.execute(update(WorkerRow.__table__).where(WorkerRow.worker_uuid == ctx.worker_uuid).values(**values))
+    else:                                       # the PID now belongs to another process: another create time
+        cand = watchdog.CancelledCandidate(cand.job_id, cand.worker_uuid, cand.pid, cand.create_time + 100, cand.stage)
+    out = watchdog.confirm_and_terminate_cancelled(engine, settings, cand, kill_with(proc))
+    assert out.action == watchdog.SKIPPED and alive(proc)
+
+
+def test_a_progress_record_naming_another_process_blocks_the_cancellation_kill(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    other = progress.Execution(ctx.lease.job_id, ctx.lease.token, ctx.worker_uuid, proc.pid + 1,
+                               ctx.identity.create_time)
+    progress.ProgressWriter(ctx.attempt_dir / progress.FILE_NAME, other, "s1.transcribe").update()
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (cand,) = watchdog.observe_cancelled(engine, settings)
+    out = watchdog.confirm_and_terminate_cancelled(engine, settings, cand, kill_with(proc))
+    assert out.action == watchdog.SKIPPED and "progress" in out.detail and alive(proc)
+
+
+def test_a_matching_progress_record_does_not_block_the_cancellation_kill(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    ctx.report_progress(counters={"segments": 3})                    # this very execution
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (cand,) = watchdog.observe_cancelled(engine, settings)
+    assert watchdog.confirm_and_terminate_cancelled(engine, settings, cand, kill_with(proc)).action == \
+        watchdog.CANCEL_KILLED
+
+
+def test_only_cancelled_jobs_of_one_shot_asr_stages_are_cancellation_candidates(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    late = utcnow() + timedelta(seconds=settings.asr_cancel_grace_s + 5)
+    assert watchdog.observe_cancelled(engine, settings, now=late) == []       # RUNNING, not cancelled
+    cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    with write_transaction(engine) as conn:
+        conn.execute(update(Job.__table__).where(Job.id == ctx.lease.job_id).values(stage="diag.sleep"))
+    assert watchdog.observe_cancelled(engine, settings) == []               # not an ASR stage: never killed for a cancel
+
+
+def test_a_process_that_survives_the_cancellation_kill_is_reported(env, child):
+    settings, engine, run_id, proc, ctx = armed(env, child)
+    before = cancel_job(engine, ctx, ago_s=settings.asr_cancel_grace_s + 5)
+    (cand,) = watchdog.observe_cancelled(engine, settings)
+    out = watchdog.confirm_and_terminate_cancelled(engine, settings, cand, lambda pid, ct: False, confirm_s=0.3)
+    assert out.action == watchdog.TERMINATE_FAILED and alive(proc) and job_row(engine, ctx.lease.job_id) == before
+
+
+# -- S1.2c-B: a process that ran a native ASR job ends without interpreter teardown (DECISIONS S1.2c-B-EXIT) --------
+
+
+DRIVER = Path(__file__).resolve().parent / "native_exit_driver.py"
+
+
+@pytest.mark.parametrize("stage,teardown", [("s1.transcribe", False), ("diag.noop", True)])
+def test_only_a_process_that_ran_a_one_shot_asr_job_skips_interpreter_teardown(fast, fast_engine, tmp_path, stage,
+                                                                               teardown):
+    job_id = JobQueue(fast_engine).enqueue(JobSpec(stage=stage, resource_class=ResourceClass.CPU, payload={},
+                                                   idempotency_key=new_ulid())).job_id
+    marker_file = tmp_path / "teardown.txt"
+    done = subprocess.run([worker_python(), str(DRIVER), stage, str(marker_file)], env=worker_env(fast),
+                          capture_output=True, timeout=120)
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")[-2000:]
+    assert marker_file.exists() is teardown                                   # atexit ran only without os._exit
+    with fast_engine.connect() as conn:
+        job = conn.execute(select(Job.__table__).where(Job.id == job_id)).mappings().one()
+        workers = conn.execute(select(WorkerRow.__table__)).mappings().all()
+    assert job["state"] == "COMPLETED" and job["result"] == {"ran": stage}
+    assert [w["state"] for w in workers] == ["STOPPED"] and workers[0]["current_job_id"] is None
+    log_text = (fast.logs_dir / "native-exit.jsonl").read_text(encoding="utf-8")
+    assert "worker.stopped" in log_text                                       # flushed before the exit
 

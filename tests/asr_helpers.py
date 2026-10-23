@@ -61,8 +61,10 @@ class StubBackend:
     def detect_speech(self, samples, options) -> list[Interval]:
         return list(self.speech)
 
-    def transcribe(self, samples, options, *, language, on_segment) -> TranscribeResult:
+    def transcribe(self, samples, options, *, language, on_segment, on_language=None) -> TranscribeResult:
         self.main_calls.append((options, language))
+        if on_language is not None:
+            on_language(self.language)
         for seg in self.segments:
             on_segment(seg)
         return TranscribeResult(self.language, self.segments)

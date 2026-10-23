@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -11,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from factory.backend.core.gpu import GpuInfo, query_gpu
 from factory.backend.core.process import ProcessIdentity
 from factory.backend.jobs.queue import Lease
 from factory.backend.jobs.retry import JobError
@@ -27,12 +29,18 @@ class JobCancelled(JobError):
 
 
 class ResourceUnavailable(Exception):
-    """The job cannot run now (GPU busy, not enough VRAM). It goes to WAITING_RESOURCE."""
+    """The job cannot run now (GPU busy, not enough VRAM). It goes to WAITING_RESOURCE.
 
-    def __init__(self, reason: str, retry_after_s: float = 30.0) -> None:
+    ``code`` and ``gpu`` say why, for a handler that acts on it (the GPU lock's outcome code and the free-VRAM read
+    it was judged on, S1.2c-B admission); the runner only uses ``reason`` and ``retry_after_s``."""
+
+    def __init__(self, reason: str, retry_after_s: float = 30.0, *, code: str | None = None,
+                 gpu: GpuInfo | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
         self.retry_after_s = retry_after_s
+        self.code = code
+        self.gpu = gpu
 
 
 Handler = Callable[["JobContext"], "dict[str, Any] | None"]
@@ -88,15 +96,19 @@ class JobContext:
             self.check_cancelled()
 
     @contextmanager
-    def gpu(self, *, timeout_s: float = 5.0) -> Iterator[AcquireOutcome]:
-        """Hold the GPU for the block, or raise ResourceUnavailable (spec §50)."""
-        lock = GpuLock(self.settings, self.engine)
+    def gpu(self, *, timeout_s: float = 5.0, vram_timeout_s: float | None = None) -> Iterator[AcquireOutcome]:
+        """Hold the GPU for the block, or raise ResourceUnavailable (spec §50). ``vram_timeout_s`` bounds each
+        free-VRAM read made while the mutex is held (nvidia-smi's own default otherwise)."""
+        if vram_timeout_s is None:
+            lock = GpuLock(self.settings, self.engine)
+        else:
+            lock = GpuLock(self.settings, self.engine, vram_query=functools.partial(query_gpu, timeout_s=vram_timeout_s))
         owner = GpuOwner(self.worker_uuid, self.identity.pid, self.identity.create_time, self.lease.job_id,
                          self.lease.stage, self.lease.est_vram_mb or 0)
         try:
             outcome = lock.acquire(owner, timeout_s=timeout_s)
             if not outcome.acquired:
-                raise ResourceUnavailable(outcome.reason)
+                raise ResourceUnavailable(outcome.reason, code=outcome.code, gpu=outcome.gpu)
             try:
                 yield outcome
             finally:

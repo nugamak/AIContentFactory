@@ -9,18 +9,30 @@
 # validated and tuned by the natural 20-60 minute AR-4 test before S1.2c is complete.
 version = "asr-v1"
 
-[decode]                      # common settings (plan §20.1)
+[decode]                      # common settings (plan §20.1); every value is passed to faster-whisper explicitly
 word_timestamps = true
 vad_filter = true
 beam_size = 5
+# The decoding values every spike ran with (faster-whisper 1.2.1's own): a window that fails the thresholds below
+# is decoded again at the next temperature of the ladder, which samples. `seed` seeds CTranslate2 before the model
+# loads, so that sampling is reproducible (DECISIONS S1.2c-B-DECODE).
+best_of = 5
+patience = 1.0
+temperatures = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+condition_on_previous_text = true
+prompt_reset_on_temperature = 0.5
 # faster-whisper's normal anti-hallucination thresholds. G12 never lowers them to force text out of noise.
 no_speech_threshold = 0.6
 log_prob_threshold = -1.0
 compression_ratio_threshold = 2.4
+seed = 0
 
-[vad]                         # the bundled Silero VAD; every other option stays at the library default
+[vad]                         # the bundled Silero VAD (onnxruntime CPU); every option is set here, none by default
+threshold = 0.5
+min_speech_duration_ms = 0
 min_silence_duration_ms = 500
 max_speech_duration_s = 15
+speech_pad_ms = 400
 
 [g12]                         # speech-coverage validation and recovery (plan G12)
 min_speech_ms = 1000          # a speech region shorter than this is not examined
@@ -48,6 +60,8 @@ tail_max_word_probability = 0.5
 
 [language]
 min_probability = 0.5         # automatic detection below this, without an override: LANGUAGE_DETECTION_FAILED (N12)
+detection_threshold = 0.5     # faster-whisper stops looking once one language is this likely ...
+detection_segments = 1        # ... within this many 30 s windows of speech
 
 [limits]                      # not output-affecting
 max_redirects_per_run = 3     # handler-initiated redirects / re-pins in one run (plan G1)

@@ -9,9 +9,14 @@ WAV is SOURCE 0, so recognised times need no offset::
                  words: [{start_us, end_us, text, probability, flags}]}],
      speech_intervals_us: [[start, end]],
      coverage: {speech_us, ratio_before, ratio_after, budget_exhausted},
-     recovery: [{start_us, end_us, padding_us, reason, words_recovered, duration_ms, outcome}],
+     recovery: [{start_us, end_us, padding_us, reason, words_recovered, outcome}],
      warnings: [{code: "UNCOVERED_VAD_SPAN", start_us, end_us}],
      sanitisation: {...}}
+
+The document is deterministic semantic output only (DECISIONS S1.2c-B-DETERMINISM): nothing measured on the host
+(wall times, RTF, free VRAM, threads, the device) is part of it; that lives in ``artifacts.producer["diagnostics"]``,
+outside the file, its sha256 and the G8 key. The one time-dependent fact is G12's own: when the wall-time recovery
+budget runs out, ``coverage.budget_exhausted`` is true and which spans were tried depended on time.
 
 G8: the producer key of a TRANSCRIPT derives from the source identity, the *semantic* identity of its
 ASR_AUDIO (the ASR_AUDIO producer_key, never the WAV bytes), the requested language and every configured
@@ -51,7 +56,7 @@ _DOC_KEYS = {"schema", "time_domain", "language", "language_probability", "langu
 _SEGMENT_KEYS = {"id", "start_us", "end_us", "text", "avg_logprob", "no_speech_prob", "compression_ratio", "flags",
                  "words"}
 _WORD_KEYS = {"start_us", "end_us", "text", "probability", "flags"}
-_RECOVERY_KEYS = {"start_us", "end_us", "padding_us", "reason", "words_recovered", "duration_ms", "outcome"}
+_RECOVERY_KEYS = {"start_us", "end_us", "padding_us", "reason", "words_recovered", "outcome"}
 
 
 class TranscriptInvalid(ValueError):
@@ -108,6 +113,12 @@ def _segment_dict(seg: Segment) -> dict[str, Any]:
                        "flags": list(w.flags)} for w in seg.words]}
 
 
+def _attempt_dict(attempt: RecoveryAttempt) -> dict[str, Any]:
+    """One G12 attempt as the document records it: what was tried and what came of it, never how long it took."""
+    return {"start_us": attempt.start_us, "end_us": attempt.end_us, "padding_us": attempt.padding_us,
+            "reason": attempt.reason, "words_recovered": attempt.words_recovered, "outcome": attempt.outcome}
+
+
 def build_document(*, language: DetectedLanguage, duration_us: int, segments: tuple[Segment, ...],
                    speech: list[Interval], ratio_before: float, ratio_after: float, speech_us: int,
                    budget_exhausted: bool, attempts: list[RecoveryAttempt], warnings: list[CoverageWarning],
@@ -119,7 +130,7 @@ def build_document(*, language: DetectedLanguage, duration_us: int, segments: tu
         "speech_intervals_us": [[i.start_us, i.end_us] for i in speech],
         "coverage": {"speech_us": speech_us, "ratio_before": round(ratio_before, 6),
                      "ratio_after": round(ratio_after, 6), "budget_exhausted": budget_exhausted},
-        "recovery": [asdict(a) for a in attempts],
+        "recovery": [_attempt_dict(a) for a in attempts],
         "warnings": [asdict(w) for w in warnings],
         "sanitisation": asdict(sanitisation),
     }
