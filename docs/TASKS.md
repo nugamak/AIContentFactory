@@ -21,8 +21,10 @@ no AR-4 harness.
       `git diff --check` clean
 - [x] Independent review of packages A (B1 + B2) and B (B3 + B4), not Opus (DECISIONS S1.2c-B-REVIEW): Gemini 4 Argon
       APPROVE, 0 blockers (Q1 no defect, Q2 accepted contract); GPT-6 Astra DEGRADED_TIMEOUT, no further Astra review
+- [x] AR-4 validation (DECISIONS S1.2c-AR4): one natural ~60 min OWN source in an isolated benchmark root; R1 / R2
+      GPU_TURBO_FP16 byte-identical, R3 GPU_SMALL_FP16, R4 / R5 CPU_SMALL_INT8 4 / 8 threads; offline, no watchdog
+      action, clean one-shot exits; timing settings unchanged; harness kept outside the repository: PASS
 - [ ] **Your review** before commit / push / PR
-- Later (separate slice after the core review): AR-4 natural 20-60 minute benchmark and its harness
 
 # S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
 
