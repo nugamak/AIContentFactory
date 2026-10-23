@@ -443,6 +443,7 @@ def test_a_vanished_worker_marks_its_asr_job_worker_stopped_and_the_last_attempt
     settings, engine, run_id, proc, ctx = armed(env, child)
     proc.kill()
     proc.wait(timeout=10)
+    assert wait_gone(proc.pid, ctx.identity.create_time, timeout_s=10)  # recovery observes the OS, not our Popen handle
     recover(settings, engine, remove_tmp=False)
     row = job_row(engine, ctx.lease.job_id)
     assert row["state"] == "RETRY_SCHEDULED" and row["last_error"].startswith("WORKER_STOPPED: worker process")
@@ -455,6 +456,7 @@ def test_an_exhausted_asr_job_of_a_vanished_worker_fails_the_run_with_worker_sto
         conn.execute(update(Job.__table__).where(Job.id == ctx.lease.job_id).values(max_attempts=1))
     proc.kill()
     proc.wait(timeout=10)
+    assert wait_gone(proc.pid, ctx.identity.create_time, timeout_s=10)  # recovery observes the OS, not our Popen handle
     recover(settings, engine, remove_tmp=False)
     assert job_row(engine, ctx.lease.job_id)["state"] == "DEAD_LETTER"
     assert transition.reconcile_serial(engine) == [(run_id, "WORKER_STOPPED")]
