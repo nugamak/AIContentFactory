@@ -1,0 +1,148 @@
+# Selection / ranking configuration for s1.select and s1.rank (S1.3; DECISIONS S1.3-CONFIG, S1.3-DURATION).
+#
+# EVERY NUMBER IS AN INTEGER (milliseconds, permille, points, counts): the configuration is serialised as canonical
+# JSON and hashed (SelectionConfig.identity), so it must contain deterministic primitive data only.
+#
+# PROVISIONAL (S1.3-GOLDEN): the weights and thresholds below are conservative starting values, not tuned numbers.
+# They stay [meta] status = "PROVISIONAL" until the Golden Set holds at least five meaningfully different OWN /
+# LICENSED sources; the single AR-4 source is used for correctness, determinism and performance only.
+#
+# A run must eventually carry this configuration FROZEN BY VALUE in its configuration snapshot (SelectionConfig.payload()):
+# a mutable file plus a hash cannot reproduce an older committed pool. Editing this file never changes a committed
+# run; it changes the identity of the pools computed afterwards.
+
+[meta]
+status = "PROVISIONAL"        # PROVISIONAL | FINAL
+version = 1                   # schema of this file
+
+[duration]                    # the hard clip band (the padded window) and the soft ideal inside it
+min_ms = 20000
+max_ms = 60000
+ideal_min_ms = 30000
+ideal_max_ms = 45000
+
+[lattice]                     # boundary candidates: silences between words, never the middle of a word
+min_pause_ms = 250            # level 1: a gap this long is a boundary
+soft_pause_ms = 100           # level 2 adds shorter gaps (and the pause nearest to each topic peak)
+strong_pause_ms = 1000        # a pause this long scores the full boundary value
+max_lead_ms = 350             # padding before the first word: min(max_lead, half of the silence before it)
+max_tail_ms = 450             # padding after the last word: min(max_tail, half of the silence after it)
+fallback_min_windows = 8      # fewer valid windows than this widens the lattice to the next level
+max_boundaries_per_min = 12   # density limit per level; the strongest pauses are kept
+
+[cohesion]                    # weak topic signal: TextTiling on word blocks, integer arithmetic, no word lists
+block_words = 20
+compare_blocks = 10
+smooth_width = 3              # odd
+df_stop_permille = 150        # a term present in this share of the blocks is not content (pseudo-stopword)
+topic_snap_ms = 5000          # a window edge within this distance of a topic peak earns the topic bonus
+suppress_blocks = 4           # two topic peaks closer than this many blocks keep the deeper one
+cohesion_full_permille = 400  # a mean block similarity this high counts as fully cohesive
+
+[exclusion]                   # hard, structural exclusions only (S1.3-EXCLUSIONS)
+min_words = 5                 # TOO_FEW_WORDS
+uncovered_tolerance_ms = 0    # UNCOVERED_SPEECH: an uncovered VAD span longer than this inside the window
+asr_floor_permille = 0        # 0 = disabled: low ASR confidence is a penalty, never an exclusion
+
+[pool]
+size = 30
+max_shared_permille = 250     # a window sharing this much of the shorter one with a kept window is a duplicate
+
+[pace]
+min_mwps = 1800               # milli-words per second
+max_mwps = 4200
+dead_air_gap_ms = 500         # a gap between two words at least this long is dead air
+dead_air_free_permille = 80   # the share of the window that may be dead air without a penalty
+dead_air_full_permille = 400  # the full penalty
+
+[hook]
+opening_ms = 4000             # the opening of a clip
+min_density_mwps = 1200       # a slower opening scores proportionally less
+cue_tokens = 6                # a hook cue must sit in this many leading tokens
+filler_tokens = 2             # leading tokens inspected for a filler opener
+end_tokens = 12               # trailing tokens inspected for a closure phrase
+cta_zone_ms = 10000           # the opening and the closing of a clip inspected for call-to-action phrases
+
+[asr]                         # ASR reliability is a scored penalty (S1.3-EXCLUSIONS)
+ok_permille = 900             # a mean word probability above this is not penalised
+span_permille = 300           # the penalty is full this far below ok_permille
+low_word_permille = 500       # a word below this probability counts as low
+low_share_free_permille = 50
+low_share_full_permille = 250
+hallucination_full_permille = 100   # share of words inside hallucination-flagged segments for the full penalty
+
+[repetition]                  # ASR loops: an n-gram that already occurred within the last window_words words
+ngram = 3
+window_words = 60
+free_permille = 100
+full_permille = 350
+
+[rarity]                      # distinctive terms: integer log2 of (blocks / blocks containing the term)
+ok_bits = 3
+full_bits = 7
+
+[scenes]                      # weak optional alignment of a window edge with a scene cut
+max_cuts_per_min = 4          # above this density the feature is gated off (cuts carry no information)
+tolerance_ms = 400
+
+[zones]
+intro_ms = 30000
+outro_ms = 45000
+
+[rank]                        # frozen into every pool document; K itself is never part of the pool
+proximity_ms = 90000          # a clip closer than this to an already chosen one is penalised
+proximity_penalty = 150
+
+[weights]                     # points per feature at the full value 1000; a negative weight is a penalty
+pause_start = 90
+pause_end = 90
+no_pause = -120
+duration_fit = 100
+pace = 80
+dead_air = -150
+opening_density = 70
+hook_question = 40
+hook_number = 30
+hook_direct = 30
+hook_contrast = 30
+filler_opening = -80
+anaphora_opening = -60
+dangling_start = -60
+dangling_end = -80
+closure = 50
+topic_boundary = 60
+cohesion = 50
+distinctive = 40
+low_asr = -120
+hallucination = -150
+scene_alignment = 20
+intro_zone = -80
+outro_zone = -80
+cta = -250
+repetition = -120
+
+# Optional lexical features, one table per language code (S1.3-LANG). A language without a table works with the
+# structural features only. Entries are lower-case words or space-separated phrases; they are normalised (NFC,
+# casefold) and sorted when the file is loaded.
+
+[lexicon.en]
+interrogatives = ["how", "why", "what", "when", "who", "where", "which", "do you", "did you", "have you", "can you", "are you", "is it", "would you"]
+direct_address = ["you", "your", "you're", "you've", "let me", "here's", "listen", "imagine", "look", "watch"]
+contrast = ["never", "don't", "stop", "mistake", "wrong", "myth", "nobody", "no one", "without", "actually", "however", "but"]
+filler_openers = ["um", "uh", "so yeah", "okay so", "anyway", "i mean", "you know", "well", "so", "like"]
+anaphora = ["this", "that", "it", "they", "these", "those", "he", "she", "them"]
+connectives = ["and", "but", "so", "because", "which", "or", "then", "also", "cause"]
+dangling_end = ["the", "a", "an", "and", "but", "or", "to", "of", "in", "on", "for", "with", "that", "which", "because", "so", "is", "are", "was", "if", "as", "at", "by", "from"]
+closure_phrases = ["that's why", "that is why", "in summary", "the takeaway", "and that's it", "that's it", "to sum up", "in conclusion", "remember"]
+cta_phrases = ["subscribe", "like and subscribe", "link in the description", "sponsored by", "this video is sponsored", "hit the bell", "follow me", "patreon", "use code", "promo code"]
+
+[lexicon.ru]
+interrogatives = ["как", "почему", "зачем", "что", "когда", "кто", "где", "какой", "сколько", "вы знали", "знаете ли"]
+direct_address = ["вы", "ваш", "вам", "ты", "тебе", "смотрите", "представьте", "послушайте", "давайте", "вот"]
+contrast = ["никогда", "хватит", "ошибка", "миф", "никто", "без", "однако", "но", "на самом деле"]
+filler_openers = ["ну", "эм", "значит", "так", "короче", "в общем", "ну вот", "как бы", "типа"]
+anaphora = ["это", "этот", "эта", "эти", "он", "она", "они", "оно", "тот", "те"]
+connectives = ["и", "но", "а", "потому", "который", "которая", "которые", "или", "тогда", "также"]
+dangling_end = ["и", "но", "а", "в", "на", "с", "к", "по", "из", "от", "для", "что", "чтобы", "потому", "если", "как", "это", "о", "у", "за", "же"]
+closure_phrases = ["вот почему", "в итоге", "в заключение", "главный вывод", "вот и всё", "вот и все", "подведём итог", "запомните"]
+cta_phrases = ["подписывайтесь", "подпишитесь", "ссылка в описании", "спонсор", "промокод", "ставьте лайк", "колокольчик", "патреон"]
