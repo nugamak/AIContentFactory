@@ -1,4 +1,29 @@
-# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (IN PROGRESS)
+# S1.3-A — pure deterministic selection / ranking core (IN PROGRESS)
+
+Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
+no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
+edit of any existing production module (not `transcribe.py`). Later slices: S1.3-B (the `s1.select` stage), S1.3-C
+(`s1.rank`, `transition.fan_out`, `reconcile_fanout`; blocked until a frozen `caption_preset_ref` exists), S1.3-D (real
+acceptance, closes ASR-PKG-01 condition 6).
+
+- [x] S1.3 decisions recorded in `docs/DECISIONS.md` (S1.3-SCOPE ... S1.3-RANK-PROVENANCE)
+- [ ] `configs/selection.toml` (integers only, `[meta] status = "PROVISIONAL"`) and `selection/config.py`: canonical
+      payload, sha256 identity, loader from a supplied (frozen) payload
+- [ ] `selection/transcript_view.py`: validated view (NFC + casefold tokens, integer probabilities, optional scenes),
+      label sanitiser, expected TRANSCRIPT producer key
+- [ ] `selection/boundaries.py`: VAD / word-gap boundary lattice (three levels), padding, thinning
+- [ ] `selection/cohesion.py`: integer TextTiling with document-frequency pseudo-stopwords, word rarity
+- [ ] `selection/windows.py`: window enumeration and the five hard exclusions
+- [ ] `selection/features.py`: integer features, reason codes, scoring
+- [ ] `selection/pool.py`: NMS, pool identity and candidate ids, canonical bytes, strict validator
+- [ ] `selection/rank.py`: `rank_pool(pool, K)` with the prefix property
+- [ ] Determinism: repeat runs, `PYTHONHASHSEED`, key order, golden hash (Windows + Ubuntu), static guards (no `random`
+      / `numpy` / true division / float literals / `hash()`)
+- [ ] Parity test of the expected TRANSCRIPT key against the real `transcribe` stage
+- [ ] Suites: new selection tests, ASR / transcript tests, full base suite, ASR-extras suite, `git diff --check`
+- [ ] **Your review** before push / PR
+
+# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
 
 Scope (DECISIONS S1.2c-B-*): branch `feat/s1-2c-b-transcribe` from main `28c0f99`. ChatGPT: APPROVE WITH REQUIRED
 CHANGES (TAINT, CANCEL, REJECTED, DETERMINISM). No package, no migration, no activation, no paid `rank_ai`, no S1.3,
@@ -24,7 +49,7 @@ no AR-4 harness.
 - [x] AR-4 validation (DECISIONS S1.2c-AR4): one natural ~60 min OWN source in an isolated benchmark root; R1 / R2
       GPU_TURBO_FP16 byte-identical, R3 GPU_SMALL_FP16, R4 / R5 CPU_SMALL_INT8 4 / 8 threads; offline, no watchdog
       action, clean one-shot exits; timing settings unchanged; harness kept outside the repository: PASS
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review**: approved; PR #19 merged
 
 # S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
 
