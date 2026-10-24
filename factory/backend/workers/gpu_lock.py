@@ -142,12 +142,20 @@ class GpuOwner:
     est_vram_mb: int = 0
 
 
+# What an acquisition came to, for callers that act on it (S1.2c-B admission). ``reason`` stays the human text.
+ACQUIRED = "ACQUIRED"          # the lock is held; ``gpu`` is the free-VRAM read it was judged on (None: no figure)
+BUSY = "BUSY"                  # another holder kept the mutex for the whole wait
+RECOVERING = "RECOVERING"      # still in the previous holder's cooldown (only refused like this with wait=False)
+VRAM_LOW = "VRAM_LOW"          # a free-VRAM figure below est_vram_mb + margin; ``gpu`` carries it
+
+
 @dataclass
 class AcquireOutcome:
     acquired: bool
     reason: str
     recovered_from_dead_owner: bool = False
     gpu: GpuInfo | None = None
+    code: str = ACQUIRED
 
 
 @dataclass
@@ -177,7 +185,7 @@ class GpuLock:
             raise RuntimeError("GPU lock is already held by this object")
         result = self._mutex.acquire(timeout_s)
         if result is MutexResult.TIMEOUT:
-            return AcquireOutcome(False, "GPU is busy with another job")
+            return AcquireOutcome(False, "GPU is busy with another job", code=BUSY)
         try:
             outcome = self._after_mutex(owner, abandoned=result is MutexResult.ABANDONED, wait=wait)
         except BaseException:
@@ -230,7 +238,8 @@ class GpuLock:
             remaining = (released_at + timedelta(seconds=self.settings.gpu_cooldown_s) - utcnow()).total_seconds()
             if remaining > 0:
                 if not wait:
-                    return AcquireOutcome(False, "GPU is recovering from its previous job", dead_owner)
+                    return AcquireOutcome(False, "GPU is recovering from its previous job", dead_owner,
+                                          code=RECOVERING)
                 self.sleep(remaining)                                  # spec §54 cooldown
 
         need = (owner.est_vram_mb or 0) + self.settings.gpu_vram_margin_mb
@@ -238,7 +247,7 @@ class GpuLock:
         gpu = self._wait_for_vram(need, wait_s)
         if gpu is not None and gpu.free_mb < need:
             return AcquireOutcome(False, f"not enough free VRAM: {gpu.free_mb} MiB free, {need} MiB needed",
-                                  dead_owner, gpu)
+                                  dead_owner, gpu, code=VRAM_LOW)
 
         now = utcnow()
         with write_transaction(self.engine) as conn:

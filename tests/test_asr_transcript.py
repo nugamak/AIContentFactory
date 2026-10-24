@@ -65,6 +65,11 @@ def test_the_language_override_is_normalised_but_auto_differs_from_a_language():
     ("g12", "padding_ms", 300), ("g12", "max_attempts", 3), ("g12", "max_extra_wall_s", 60.0),
     ("ar1", "min_word_ms", 40), ("hallucination", "tail_window_s", 5.0),
     ("hallucination", "phrases", ("Only this",)), ("language", "min_probability", 0.7),
+    # S1.2c-B: every decoding argument the backend passes from the config (DECISIONS S1.2c-B-DECODE)
+    ("decode", "best_of", 3), ("decode", "patience", 2.0), ("decode", "temperatures", (0.0,)),
+    ("decode", "condition_on_previous_text", False), ("decode", "prompt_reset_on_temperature", 0.7),
+    ("decode", "seed", 7), ("vad", "threshold", 0.6), ("vad", "min_speech_duration_ms", 250),
+    ("vad", "speech_pad_ms", 200), ("language", "detection_threshold", 0.8), ("language", "detection_segments", 3),
 ])
 def test_every_output_affecting_config_field_changes_the_key(section, field, value):
     changed = CFG.model_copy(update={section: getattr(CFG, section).model_copy(update={field: value})})
@@ -216,6 +221,21 @@ def test_main_pass_sanitise_recover_and_build_a_valid_document():
     assert len(seen) == 2 and doc["coverage"]["ratio_after"] > doc["coverage"]["ratio_before"]
     assert [a["outcome"] for a in doc["recovery"]] == ["RECOVERED"] and doc["warnings"] == []
     assert tr.media_summary(doc)["words"] == 26
+
+
+def test_recovery_wall_time_never_reaches_the_document():
+    """DECISIONS S1.2c-B-DETERMINISM: the document is semantic output only; how long an attempt took is not."""
+    from factory.backend.asr.types import RecoveryAttempt
+
+    fast = RecoveryAttempt(1 * S, 2 * S, 250_000, "LOW_COVERAGE", 3, 12, "RECOVERED")
+    slow = RecoveryAttempt(1 * S, 2 * S, 250_000, "LOW_COVERAGE", 3, 98_765, "RECOVERED")
+    first, second = _document(attempts=[fast]), _document(attempts=[slow])
+    assert tr.dumps(first) == tr.dumps(second)                                 # identical bytes, whatever it took
+    assert "duration_ms" not in first["recovery"][0]
+    timed = copy.deepcopy(first)
+    timed["recovery"][0]["duration_ms"] = 12
+    with pytest.raises(tr.TranscriptInvalid, match="recovery"):
+        tr.validate_document(timed)                                            # a wall time is not part of schema 1
 
 
 def test_unresolved_warnings_travel_in_the_document_for_select_and_qa():

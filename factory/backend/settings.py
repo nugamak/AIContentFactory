@@ -115,6 +115,15 @@ class Settings(BaseSettings):
     gpu_probe_timeout_s: float = Field(default=60.0, gt=0)
     gpu_probe_interval_s: float = Field(default=300.0, gt=0)
     gpu_unleasable_timeout_s: float = Field(default=600.0, gt=0)
+    # s1.transcribe (DECISIONS S1.2c-B-TIMING), PROVISIONAL until AR-4 as well. The deadline a job writes is
+    # floor + rtf x audio duration + the G12 wall budget (still capped by asr_deadline_cap_s). A cancelled ASR job
+    # whose worker still runs after the grace is terminated (S1.2c-B-CANCEL). The CPU threads never change the
+    # transcript identity (S1.2c-B-DETERMINISM).
+    asr_deadline_floor_s: float = Field(default=900.0, gt=0)
+    asr_deadline_rtf_gpu: float = Field(default=1.0, gt=0)
+    asr_deadline_rtf_cpu: float = Field(default=2.0, gt=0)
+    asr_cancel_grace_s: float = Field(default=60.0, gt=0)
+    asr_cpu_threads: int = Field(default=4, ge=1, le=16)
 
     @model_validator(mode="after")
     def _finalize_margin_below_ttl(self) -> Settings:

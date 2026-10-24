@@ -73,7 +73,8 @@ class DetectedLanguage:
 @dataclass(frozen=True)
 class DecodeOptions:
     """The output-affecting decode options the backend must apply. The same object serves the main pass and
-    every G12 span, so recovery can never use looser thresholds than the main pass."""
+    every G12 span, so recovery can never use looser thresholds than the main pass; a span only fixes the
+    language, skips the VAD and drops the conditioning on previous text (plan G12 point 4)."""
 
     beam_size: int
     word_timestamps: bool
@@ -83,6 +84,16 @@ class DecodeOptions:
     no_speech_threshold: float
     log_prob_threshold: float
     compression_ratio_threshold: float
+    best_of: int
+    patience: float
+    temperatures: tuple[float, ...]
+    condition_on_previous_text: bool
+    prompt_reset_on_temperature: float
+    vad_threshold: float
+    vad_min_speech_duration_ms: int
+    vad_speech_pad_ms: int
+    language_detection_threshold: float
+    language_detection_segments: int
 
 
 @dataclass(frozen=True)

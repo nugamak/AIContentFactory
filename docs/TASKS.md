@@ -1,4 +1,32 @@
-# S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (IN PROGRESS)
+# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (IN PROGRESS)
+
+Scope (DECISIONS S1.2c-B-*): branch `feat/s1-2c-b-transcribe` from main `28c0f99`. ChatGPT: APPROVE WITH REQUIRED
+CHANGES (TAINT, CANCEL, REJECTED, DETERMINISM). No package, no migration, no activation, no paid `rank_ai`, no S1.3,
+no AR-4 harness.
+
+- [x] B1 deterministic backend: ASR_AUDIO reader (`asr/audio.py`), explicit decoding configuration (`configs/asr.toml`,
+      `asr/config.py`, `asr/types.py`), `FasterWhisperBackend` (lazy, local-only, integer µs, type-based error
+      classification, poisoned GPU state), document vs diagnostics (`asr/transcript.py`); focused tests
+      (`test_asr_faster_whisper_backend.py`; the real CPU engine in child processes: offline, repeatable)
+- [x] B2 GPU admission / fallback: structured lock outcome + bounded VRAM read (`workers/gpu_lock.py`,
+      `workers/context.py`), `admit_gpu` + `gpu_taint` (`asr/device.py`); decision-table tests, the taint rows produced
+      by the real queue operations (`test_asr_gpu_admission.py`)
+- [x] B3 `s1.transcribe` handler + registration (`pipeline/transcribe.py`, `workers/handlers.py`): begin / reuse / G2,
+      ASR_AUDIO redirect, model validation, progress + deadline, VAD, transcription, AR-1 / guard / G12, atomic
+      publication, fenced advance, failure / retry / redirect, account isolation; handler tests
+      (`test_pipeline_transcribe.py`, real tiny models prepared by prepare-model)
+- [x] B4 one-shot native exit (`workers/runner.py`) + guarded cancellation kill (`workers/watchdog.py`); watchdog,
+      reconcile, crash / stall / reclaim tests (`test_asr_runtime.py`, `native_exit_driver.py`)
+- [x] Affected suites 846 / 2 skipped; full suite with both extras 1272 / 2 skipped, without them 1265 / 9 skipped;
+      `git diff --check` clean
+- [x] Independent review of packages A (B1 + B2) and B (B3 + B4), not Opus (DECISIONS S1.2c-B-REVIEW): Gemini 4 Argon
+      APPROVE, 0 blockers (Q1 no defect, Q2 accepted contract); GPT-6 Astra DEGRADED_TIMEOUT, no further Astra review
+- [x] AR-4 validation (DECISIONS S1.2c-AR4): one natural ~60 min OWN source in an isolated benchmark root; R1 / R2
+      GPU_TURBO_FP16 byte-identical, R3 GPU_SMALL_FP16, R4 / R5 CPU_SMALL_INT8 4 / 8 threads; offline, no watchdog
+      action, clean one-shot exits; timing settings unchanged; harness kept outside the repository: PASS
+- [ ] **Your review** before commit / push / PR
+
+# S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
 
 Scope (DECISIONS S1.2c-*): branch `feat/s1-2c-asr-runtime` from main `13caed0`. No `s1.transcribe` handler, no
 activation, no paid `rank_ai`, no queue / worker redesign, no migration.
@@ -16,8 +44,8 @@ activation, no paid `rank_ai`, no queue / worker redesign, no migration.
 - [x] NVRTC accepted as a transitive dependency of the pinned cuBLAS wheel only (DECISIONS S1.2c-NVRTC)
 - [x] Independent review, adjudicated and fixed (DECISIONS S1.2c-REVIEW1): bounded free-VRAM read in the probe;
       --from-dir source checked, sized, hashed and copied through one open handle; Astra delta re-review APPROVE
-- [ ] Gemini 4 Argon review: the API was unavailable; the WEB package (current code) waits for the user
-- [ ] **Your review** before commit / push / PR
+- [x] Gemini 4 Argon review (WEB package of the current code): APPROVE 0/0
+- [x] **Your review** before commit / push / PR
 - Next: S1.2c-B (faster-whisper backend, `s1.transcribe` handler and registration, free-VRAM admission, turbo
   preparation, AR-4)
 

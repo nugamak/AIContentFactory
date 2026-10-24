@@ -11,16 +11,24 @@ VRAM with the process. A CPU worker does the same after a job of a one-shot
 stage (``asr_runtime.ONE_SHOT_STAGES``, plan §7.3); other CPU jobs are unchanged.
 While a watched (ASR) stage runs, the system is asked not to sleep and the job's
 progress channel is opened (S1.2b).
+
+A process that ran a one-shot (native ASR) job ends with ``os._exit`` once its
+registry row is STOPPED, the engine disposed and the logs flushed: no interpreter
+teardown runs, so no CTranslate2 / CUDA object is destroyed after a GPU failure
+(DECISIONS S1.2c-B-EXIT).
 """
 
 from __future__ import annotations
 
 import argparse
+import logging
+import os
 import sys
 import threading
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field
+from typing import NoReturn
 
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
@@ -63,6 +71,7 @@ class Worker:
         self.identity: ProcessIdentity = current_identity()
         self.uuid = registry.register_worker(self.engine, self.kind.value, self.identity)
         self.stop = threading.Event()
+        self.native_touched = False                 # a one-shot (native ASR) job ran in this process
         self._lease: Lease | None = None
         self._cancel: threading.Event | None = None
         self._lock = threading.Lock()
@@ -103,6 +112,8 @@ class Worker:
 
     def _run_one(self, lease: Lease) -> None:
         bound = log.bind(worker=self.uuid, job=lease.job_id, stage=lease.stage, attempt=lease.attempt)
+        if lease.stage in ONE_SHOT_STAGES:
+            self.native_touched = True              # before the handler: it may load a native runtime
         cancel = threading.Event()
         with self._lock:
             self._lease, self._cancel = lease, cancel
@@ -191,9 +202,30 @@ def main(argv: list[str] | None = None) -> int:
     max_jobs = 1 if kind is ResourceClass.GPU else args.max_jobs   # spec §49: one job per GPU process
     engine = make_engine(settings.db_url)
     try:
-        return Worker(settings, engine, kind, max_jobs=max_jobs, idle_exit_s=args.idle_exit).run()
+        worker = Worker(settings, engine, kind, max_jobs=max_jobs, idle_exit_s=args.idle_exit)
+        code = worker.run()
     finally:
         engine.dispose()
+    return finish(worker, code)
+
+
+def finish(worker: Worker, code: int) -> int:
+    """The process's last step, after ``run`` returned and the engine was disposed (DECISIONS S1.2c-B-EXIT)."""
+    if worker.native_touched:
+        exit_without_teardown(code)
+    return code
+
+
+def exit_without_teardown(code: int) -> NoReturn:
+    """End a process that ran a native ASR job. Its registry row is STOPPED and its engine disposed already; the
+    logging handlers and the standard streams are flushed, then the process leaves without interpreter teardown."""
+    logging.shutdown()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            continue
+    os._exit(code)
 
 
 if __name__ == "__main__":

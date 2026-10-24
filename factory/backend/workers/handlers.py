@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 
 from factory.backend.workers.context import Handler
@@ -22,6 +23,7 @@ def register(stage: str) -> Callable[[Handler], Handler]:
 def load_handlers() -> dict[str, Handler]:
     from factory.backend.discovery import jobs  # noqa: F401  (registers discovery.*)
     from factory.backend.pipeline import prepare  # noqa: F401  (registers s1.prepare; inert until activation)
+    importlib.import_module("factory.backend.pipeline.transcribe")    # registers s1.transcribe; inert until activation
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     return HANDLERS
