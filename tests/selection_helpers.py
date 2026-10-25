@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from factory.backend.selection.boundaries import boundary_kind, end_us, start_us
-from factory.backend.selection.config import SelectionConfig, selection_config
+from factory.backend.selection.config import ALGO_VERSION, RANK_VERSION, SelectionConfig, selection_config
+from factory.backend.selection.pool import pool_candidate_id, pool_identity
 from factory.backend.selection.transcript_view import TranscriptView, view_of
 from factory.backend.selection.windows import Window
 
@@ -109,7 +110,7 @@ def long_doc(seed: int = 7, minutes: int = 12, topics: int = 6, *, language: str
         pause_ms = rng.randrange(150, 1800) if rng.randrange(8) else rng.randrange(2000, 3500)
         parts.append((pause_ms / 1000, " ".join(words), 0.9 + rng.randrange(0, 90) / 1000))
         elapsed_ms += pause_ms + n * 300
-    return build_doc(parts, word_ms=300)
+    return build_doc(parts, word_ms=300, language=language)
 
 
 def timed_doc(texts: Sequence[str], gaps_ms: Sequence[int] = (), *, first_ms: int = 1000, word_ms: int = 300,
@@ -129,3 +130,31 @@ def window_of(view: TranscriptView, cfg: SelectionConfig, first: int = 0, end: i
     end = len(view.words) if end is None else end
     return Window(first, end, start_us(view, cfg, first), end_us(view, cfg, end), boundary_kind(view, cfg, first),
                   boundary_kind(view, cfg, end))
+
+
+CONFIG_SHA = hashlib.sha256(b"a selection configuration").hexdigest()
+
+
+def synthetic_pool(spans: Sequence[tuple[int, int, int]], *, proximity_ms: int = 90_000, penalty: int = 150,
+                   overlap: int = 250, duration_us: int = 3_600_000_000) -> dict[str, Any]:
+    """A VALID pool of hand-made ``(start_us, end_us, score)`` candidates in canonical order (scores must be non-zero)."""
+    identity = pool_identity(algo=ALGO_VERSION, config_sha256=CONFIG_SHA, transcript_sha256=T_SHA, scenes_sha256=None)
+    ordered = sorted(spans, key=lambda s: (-s[2], s[0], s[1]))
+    candidates = [{
+        "id": pool_candidate_id(identity, start, end), "start_us": start, "end_us": end, "score": score,
+        "features": {"pause_start": 1000}, "reasons": [{"code": "PAUSE_START", "points": score}],
+        "first_word": 0, "last_word": 9, "boundary": {"start": "PAUSE", "end": "PAUSE"}, "label": "a clip",
+    } for start, end, score in ordered]
+    return {
+        "schema": 1, "time_domain": "SOURCE", "algo": ALGO_VERSION, "config_sha256": CONFIG_SHA, "pool_identity": identity,
+        "language": "en", "duration_us": duration_us,
+        "inputs": {"transcript_sha256": T_SHA, "scenes_sha256": None},
+        "rank_params": {"algo": RANK_VERSION, "overlap_permille": overlap, "proximity_ms": proximity_ms,
+                        "proximity_penalty": penalty},
+        "stats": {"words": 10, "boundaries": 2, "boundary_level": 1, "windows": len(candidates),
+                  "excluded": {"DURATION_OUT_OF_BOUNDS": 0, "BOUNDARY_HALLUCINATED": 0, "UNCOVERED_SPEECH": 0,
+                               "INVALID_TIMING": 0, "TOO_FEW_WORDS": 0, "ASR_BELOW_FLOOR": 0},
+                  "pool_size": len(candidates), "lexicon": "en", "scenes": "none", "topic_boundaries": 0,
+                  "sentence_end_permille": 0, "speech_permille": 500},
+        "candidates": candidates,
+    }

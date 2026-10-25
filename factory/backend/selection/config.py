@@ -26,6 +26,7 @@ ALGO_VERSION = "s1.select/1"
 RANK_VERSION = "s1.rank/1"
 MAX_REQUESTED_CANDIDATES = 5          # pipeline_runs.requested_candidates is CHECKed 3..5; K is valid in 1..5
 LANGUAGE_PATTERN = r"^[a-z]{2,8}$"
+RESERVED_LEXICON_CODES = frozenset({"none", "und"})     # "none" is what a pool reports for no lexicon; "und" is no language
 
 
 class SelectionConfigError(ValueError):
@@ -305,6 +306,8 @@ class SelectionConfig(Strict):
         for code in value:
             if len(code) < 2 or len(code) > 8 or not code.isascii() or not code.isalpha() or code != code.lower():
                 raise ValueError(f"lexicon language {code!r} is not a lower-case language code")
+            if code in RESERVED_LEXICON_CODES:
+                raise ValueError(f"lexicon language {code!r} is reserved")
         return value
 
     def payload(self) -> dict[str, Any]:
@@ -351,4 +354,4 @@ def load_selection_config(path: Path) -> SelectionConfig:
 
 @lru_cache(maxsize=4)
 def selection_config(configs_dir: Path) -> SelectionConfig:
-    return load_selection_config(Path(configs_dir) / CONFIG_NAME)
+    return load_selection_config(Path(configs_dir).joinpath(CONFIG_NAME))

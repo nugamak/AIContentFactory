@@ -81,8 +81,7 @@ class _Lex:
 
 def _index(entries: list[str]) -> _Index:
     """Lexicon entries as token tuples (the form ``token_of`` gives words), without empty tokens, in sorted order."""
-    found = {tuple(token_of(part) for part in entry.split()) for entry in entries}
-    phrases = sorted(p for p in found if p and all(p))
+    phrases = [p for p in sorted({tuple(token_of(part) for part in entry.split()) for entry in entries}) if p and all(p)]
     first: dict[str, list[tuple[str, ...]]] = {}
     last: dict[str, list[tuple[str, ...]]] = {}
     for phrase in phrases:
