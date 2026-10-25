@@ -1,4 +1,4 @@
-# S1.3-A — pure deterministic selection / ranking core (IN PROGRESS)
+# S1.3-A — pure deterministic selection / ranking core (DONE locally, awaiting your review; not pushed)
 
 Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
 no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
@@ -6,21 +6,23 @@ edit of any existing production module (not `transcribe.py`). Later slices: S1.3
 (`s1.rank`, `transition.fan_out`, `reconcile_fanout`; blocked until a frozen `caption_preset_ref` exists), S1.3-D (real
 acceptance, closes ASR-PKG-01 condition 6).
 
-- [x] S1.3 decisions recorded in `docs/DECISIONS.md` (S1.3-SCOPE ... S1.3-RANK-PROVENANCE)
-- [ ] `configs/selection.toml` (integers only, `[meta] status = "PROVISIONAL"`) and `selection/config.py`: canonical
+- [x] S1.3 decisions recorded in `docs/DECISIONS.md` (S1.3-SCOPE ... S1.3-RANK-PROVENANCE) and the implementation
+      choices of this slice (S1.3-A-ASR-FLOOR, S1.3-A-POOL-SCHEMA, S1.3-A-SCORE; open for your review)
+- [x] `configs/selection.toml` (integers only, `[meta] status = "PROVISIONAL"`) and `selection/config.py`: canonical
       payload, sha256 identity, loader from a supplied (frozen) payload
-- [ ] `selection/transcript_view.py`: validated view (NFC + casefold tokens, integer probabilities, optional scenes),
+- [x] `selection/transcript_view.py`: validated view (NFC + casefold tokens, integer probabilities, optional scenes),
       label sanitiser, expected TRANSCRIPT producer key
-- [ ] `selection/boundaries.py`: VAD / word-gap boundary lattice (three levels), padding, thinning
-- [ ] `selection/cohesion.py`: integer TextTiling with document-frequency pseudo-stopwords, word rarity
-- [ ] `selection/windows.py`: window enumeration and the five hard exclusions
-- [ ] `selection/features.py`: integer features, reason codes, scoring
-- [ ] `selection/pool.py`: NMS, pool identity and candidate ids, canonical bytes, strict validator
-- [ ] `selection/rank.py`: `rank_pool(pool, K)` with the prefix property
-- [ ] Determinism: repeat runs, `PYTHONHASHSEED`, key order, golden hash (Windows + Ubuntu), static guards (no `random`
-      / `numpy` / true division / float literals / `hash()`)
-- [ ] Parity test of the expected TRANSCRIPT key against the real `transcribe` stage
-- [ ] Suites: new selection tests, ASR / transcript tests, full base suite, ASR-extras suite, `git diff --check`
+- [x] `selection/boundaries.py`: word-gap boundary lattice (three levels), padding, thinning
+- [x] `selection/cohesion.py`: integer TextTiling with document-frequency pseudo-stopwords, word rarity
+- [x] `selection/windows.py`: window enumeration, the five hard exclusions and the optional ASR floor (off by default)
+- [x] `selection/features.py`: 26 integer features, reason codes, scoring
+- [x] `selection/pool.py`: NMS, pool identity and candidate ids, canonical bytes, strict validator
+- [x] `selection/rank.py`: `rank_pool(pool, K)` with the prefix property
+- [x] Determinism: repeat runs, `PYTHONHASHSEED`, key order, golden hash (Windows locally; **Ubuntu is proved by CI
+      after the push**), static guards (no `random` / `numpy` / true division / float literals / `hash()` / set order)
+- [x] Parity test of the expected TRANSCRIPT key against the real `transcribe` stage
+- [x] Suites: 277 new selection tests (10 files); full suite with both extras 1549 passed / 2 skipped, base suite
+      (separate venv, no extras) 1542 passed / 9 skipped (the previous 1272 / 1265 plus the 277); `git diff --check` clean
 - [ ] **Your review** before push / PR
 
 # S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)

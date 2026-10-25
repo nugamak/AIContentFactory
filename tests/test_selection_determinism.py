@@ -113,8 +113,7 @@ def test_the_order_of_mapping_keys_in_the_inputs_does_not_change_the_pool():
 
 def test_the_line_endings_of_the_configuration_file_do_not_change_its_identity(tmp_path):
     text = (ROOT / "configs" / "selection.toml").read_bytes().replace(b"\r\n", b"\n")
-    for name, data in (("lf.toml", text), ("crlf.toml", text.replace(b"\n", b"\r\n")),
-                       ("bom_free_utf8.toml", text)):
+    for name, data in (("lf.toml", text), ("crlf.toml", text.replace(b"\n", b"\r\n"))):
         path = tmp_path / name
         path.write_bytes(data)
         assert load_selection_config(path).identity() == GOLDEN_CONFIG, name
