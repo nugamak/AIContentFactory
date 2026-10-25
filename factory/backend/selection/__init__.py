@@ -1,4 +1,5 @@
-"""The pure, deterministic selection and ranking core of S1.3 (DECISIONS S1.3-*).
+"""The pure, deterministic selection and ranking core of S1.3 (DECISIONS S1.3-*). Standard library only: no third-party
+package and no other ``factory`` package is imported (S1.3-A-REVIEW-STDLIB; guarded by a test).
 
 No database, no queue, no handler and no I/O beyond reading the configuration file: a validated TRANSCRIPT document, an
 optional scene list and a selection configuration go in; a canonical CANDIDATE_POOL document comes out, and

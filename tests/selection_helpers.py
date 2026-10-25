@@ -34,7 +34,7 @@ def config_with(**edits: dict[str, Any]) -> SelectionConfig:
     payload = copy.deepcopy(config().payload())
     for section, values in edits.items():
         payload[section] = {**payload[section], **values}
-    return SelectionConfig.model_validate(payload)
+    return SelectionConfig.from_data(payload)
 
 
 def doc_from_words(words: Sequence[tuple[int, int, str, float]], *, duration_us: int, language: str = "en",
@@ -138,7 +138,8 @@ CONFIG_SHA = hashlib.sha256(b"a selection configuration").hexdigest()
 def synthetic_pool(spans: Sequence[tuple[int, int, int]], *, proximity_ms: int = 90_000, penalty: int = 150,
                    overlap: int = 250, duration_us: int = 3_600_000_000) -> dict[str, Any]:
     """A VALID pool of hand-made ``(start_us, end_us, score)`` candidates in canonical order (scores must be non-zero)."""
-    identity = pool_identity(algo=ALGO_VERSION, config_sha256=CONFIG_SHA, transcript_sha256=T_SHA, scenes_sha256=None)
+    identity = pool_identity(algo=ALGO_VERSION, rank_algo=RANK_VERSION, config_sha256=CONFIG_SHA, transcript_sha256=T_SHA,
+                             scenes_sha256=None)
     ordered = sorted(spans, key=lambda s: (-s[2], s[0], s[1]))
     candidates = [{
         "id": pool_candidate_id(identity, start, end), "start_us": start, "end_us": end, "score": score,

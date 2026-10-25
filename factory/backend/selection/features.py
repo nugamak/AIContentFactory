@@ -1,10 +1,11 @@
 """Deterministic integer features and reason codes for one candidate window (S1.3; DECISIONS S1.3-DETERMINISM, S1.3-LANG,
-S1.3-EXCLUSIONS, S1.3-SCENES).
+S1.3-EXCLUSIONS, S1.3-SCENES, S1.3-A-REVIEW-TRUNCATION).
 
-Every feature is an integer VALUE in ``0..1000`` (permille of its full effect). A window's score is the sum of
-``points = weight * value // 1000`` over its applicable features; a penalty has a negative weight and the division rounds
-toward zero for both signs, so a penalty mirrors the bonus of the same size. Nothing here uses floating point, randomness,
-``hash()`` or the iteration order of a set. The score orders candidates; it is NOT a probability that a clip performs well.
+Every feature is an integer VALUE in ``0..1000`` (permille of its full effect). A window's score is the sum of its points
+over the applicable features, ``points = sign(p) * (abs(p) // 1000)`` with ``p = weight * value``: truncation toward
+zero for both signs, so a penalty (a negative weight) mirrors the bonus of the same size. That is NOT Python's
+``p // 1000``, which floors a negative product. Nothing here uses floating point, randomness, ``hash()`` or the
+iteration order of a set. The score orders candidates; it is NOT a probability that a clip performs well.
 
 Structural features work for every language: pauses, duration, pace, dead air, opening density, a number in the opening,
 topic structure, cohesion, distinctive terms (document-derived rarity), ASR reliability, hallucinated words, scene
@@ -109,8 +110,9 @@ def _graded(offset: int, horizon: int) -> int:
 
 
 def _points(weight: int, value: int) -> int:
-    """``weight * value / 1000`` rounded toward zero, whatever the sign of the weight."""
-    return weight * value // FULL if weight >= 0 else -(-weight * value // FULL)
+    """``sign(p) * (abs(p) // 1000)`` for ``p = weight * value``: truncation toward zero, never Python's floor."""
+    product = weight * value
+    return product // FULL if product >= 0 else -(-product // FULL)
 
 
 def _first_at(tokens: tuple[str, ...], first: int, end: int, index: _Index, horizon: int) -> int | None:

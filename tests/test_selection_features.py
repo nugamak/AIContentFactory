@@ -1,4 +1,5 @@
-"""S1.3-A: the integer features, their reason codes and the score (DECISIONS S1.3-LANG, S1.3-EXCLUSIONS, S1.3-DETERMINISM).
+"""S1.3-A: the integer features, their reason codes and the score (DECISIONS S1.3-LANG, S1.3-EXCLUSIONS, S1.3-DETERMINISM,
+S1.3-A-REVIEW-TRUNCATION).
 
 Every expected number below is worked out by hand from ``configs/selection.toml`` (the comment on each case shows how)."""
 
@@ -385,6 +386,34 @@ def test_points_round_toward_zero_for_both_signs():
     assert _points(-120, 999) == -119 and _points(90, 1000) == 90 and _points(-1000, 1) == -1
     assert _points(999, 1) == 0 and _points(-999, 1) == 0
     assert _points(0, 500) == 0 and _points(-80, 0) == 0
+
+
+@pytest.mark.parametrize("weight, value, points, floored", [
+    (-120, 999, -119, -120),         # p = -119880
+    (-1, 1, 0, -1),                  # p = -1
+    (-150, 333, -49, -50),           # p = -49950
+    (-7, 999, -6, -7),               # p = -6993
+    (-999, 999, -998, -999),         # p = -998001
+    (-1000, 1, -1, -1),              # p = -1000: divisible, the two agree
+])
+def test_a_negative_non_divisible_product_is_truncated_toward_zero_not_floored(weight, value, points, floored):
+    assert _points(weight, value) == points
+    assert (weight * value) // 1000 == floored                        # what plain Python floor division would give
+    assert _points(weight, value) == -_points(-weight, value)          # a penalty mirrors the bonus of the same size
+
+
+def test_points_are_the_sign_times_the_truncated_magnitude_for_every_weight_and_value():
+    for weight in range(-1000, 1001, 37):
+        for value in range(0, 1001, 41):
+            product = weight * value
+            assert _points(weight, value) == (1 if product >= 0 else -1) * (abs(product) // 1000), (weight, value)
+
+
+def test_a_truncated_penalty_reaches_the_reasons_and_the_score():
+    scored = run(numbered(20), prob=0.8)                                # low_asr 333 at weight -120: p = -39960
+    assert val(scored, "low_asr") == 333
+    assert dict(scored.reasons)["LOW_ASR_CONFIDENCE"] == -39            # floor division would have made it -40
+    assert scored.score == sum(points for _code, points in scored.reasons)
 
 
 def test_the_score_is_the_sum_of_its_reasons_which_are_ordered_and_never_zero():

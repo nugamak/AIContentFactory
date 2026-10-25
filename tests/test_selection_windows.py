@@ -1,13 +1,16 @@
-"""S1.3-A: candidate windows and the five hard structural exclusions (DECISIONS S1.3-EXCLUSIONS, S1.3-DURATION)."""
+"""S1.3-A: candidate windows and the five hard structural exclusions (DECISIONS S1.3-EXCLUSIONS, S1.3-DURATION,
+S1.3-A-REVIEW-FLOOR)."""
 
 from __future__ import annotations
 
 import random
 
+import pytest
 from selection_helpers import HALLUCINATION, config, config_with, doc_from_words, long_doc, make_view
 
 from factory.backend.selection.boundaries import lattice
 from factory.backend.selection.cohesion import analyze
+from factory.backend.selection.config import SelectionConfigError
 from factory.backend.selection.windows import (
     ASR_BELOW_FLOOR,
     BOUNDARY_HALLUCINATED,
@@ -150,23 +153,19 @@ def lower_the_third_utterance(words):                                           
         words[i] = (start, end, text, 0.5)
 
 
-def test_the_asr_floor_is_off_by_default_and_excludes_below_a_mean_probability_when_set():
+def test_low_asr_confidence_never_excludes_a_window_and_a_hard_floor_is_refused():
     windows, excluded = scenario(tweak=lower_the_third_utterance)
     assert spans(windows) == ALL_VALID and excluded == counts(duration=5)             # floor 0: low confidence is eligible
-    floor_800 = config_with(duration=BAND, exclusion={"asr_floor_permille": 800})
-    windows, excluded = scenario(floor_800, tweak=lower_the_third_utterance)
-    assert spans(windows) == [(0, 20), (30, 50)]                                      # every window with that utterance: < 800
-    assert excluded == counts(duration=5, floor=5)
-    floor_700 = config_with(duration=BAND, exclusion={"asr_floor_permille": 700})
-    windows, excluded = scenario(floor_700, tweak=lower_the_third_utterance)
-    assert spans(windows) == ALL_VALID and excluded == counts(duration=5)             # (10,30) averages exactly 700: not below
+    assert excluded[ASR_BELOW_FLOOR] == 0                                             # the reserved counter is reported
+    for floor in (700, 800):
+        with pytest.raises(SelectionConfigError, match="asr_floor_permille"):
+            config_with(duration=BAND, exclusion={"asr_floor_permille": floor})      # locked until the Golden Set
 
 
 def reference(view, cfg, bounds):
     """A plain double loop: the same rules, written independently of the production loop."""
     words, n = view.words, len(view.words)
     lo, hi = cfg.duration.min_ms * 1000, cfg.duration.max_ms * 1000
-    floor_ppm = cfg.exclusion.asr_floor_permille * 1000
     tally = {code: 0 for code in EXCLUSION_CODES}
     valid = []
     for a in bounds:
@@ -193,8 +192,6 @@ def reference(view, cfg, bounds):
                 tally[BOUNDARY_HALLUCINATED] += 1
             elif covered:
                 tally[UNCOVERED_SPEECH] += 1
-            elif floor_ppm and sum(w.prob_ppm for w in words[a:b]) < floor_ppm * (b - a):
-                tally[ASR_BELOW_FLOOR] += 1
             else:
                 valid.append((a, b, begin, finish))
     return valid, tally
@@ -212,7 +209,7 @@ def overlap_words(doc, indexes):
 
 def test_the_enumeration_equals_a_plain_double_loop_on_random_documents():
     cfg = config_with(duration={"min_ms": 8000, "max_ms": 25000, "ideal_min_ms": 10000, "ideal_max_ms": 20000},
-                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100, "asr_floor_permille": 940})
+                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100})
     rng = random.Random(2026)
     seen = {code: 0 for code in EXCLUSION_CODES}
     for seed in range(1, 7):
@@ -234,7 +231,9 @@ def test_the_enumeration_equals_a_plain_double_loop_on_random_documents():
             assert all(0 <= w.start_us < w.end_us <= view.duration_us for w in windows)
             for code in EXCLUSION_CODES:
                 seen[code] += excluded[code]
-    assert all(seen[code] > 0 for code in EXCLUSION_CODES)                           # the documents exercise every rule
+    structural = [code for code in EXCLUSION_CODES if code != ASR_BELOW_FLOOR]
+    assert len(structural) == 5 and all(seen[code] > 0 for code in structural)       # the documents exercise every rule
+    assert seen[ASR_BELOW_FLOOR] == 0                                                 # the reserved counter never counts
 
 
 def test_every_window_meets_the_hard_rules_on_a_real_shaped_document():

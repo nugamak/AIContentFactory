@@ -1,5 +1,6 @@
 """The candidate pool: one deterministic, immutable document per (transcript, optional scenes, configuration)
-(S1.3; DECISIONS S1.3-POOL-ID, S1.3-POOL-IMMUTABLE, S1.3-POOL-K, S1.3-CANDIDATE-COUNT, S1.3-DETERMINISM, S1.3-TEXT).
+(S1.3; DECISIONS S1.3-POOL-ID, S1.3-POOL-ID-RANK, S1.3-POOL-IMMUTABLE, S1.3-POOL-K, S1.3-CANDIDATE-COUNT,
+S1.3-DETERMINISM, S1.3-TEXT).
 
 ``build_pool`` turns a ``TranscriptView`` into a pool document: boundary lattice (widened level by level while there are
 fewer than ``lattice.fallback_min_windows`` valid windows), windows, hard exclusions, features and score, then a greedy
@@ -10,8 +11,12 @@ input: the pool, its identity and its bytes never depend on it (``rank.rank_pool
 The document is canonical JSON (``dumps_pool``): integers, strings, lists and objects only, sorted keys, no whitespace.
 It holds no database ids, no timings and no diagnostics, so the same inputs and configuration always produce the same bytes.
 
-    pool_identity = sha256(canonical JSON {kind, v, algo, config_sha256, transcript_sha256, scenes_sha256 | null})
+    pool_identity = sha256(canonical JSON {kind, v, algo, rank_algo, config_sha256, transcript_sha256,
+                                           scenes_sha256 | null})
     candidate_id  = sha256(canonical JSON ["s1.select.candidate", 1, pool_identity, start_us, end_us]).hexdigest()[:32]
+
+``algo`` is the select algorithm (the document's ``algo``) and ``rank_algo`` the rank algorithm whose semantics the
+document embeds (its ``rank_params.algo``), so a change of either is a new pool identity.
 
 ``validate_pool`` is strict: exact key sets, integers that are really integers, identities recomputed, ids recomputed,
 ``score == sum(points)``, labels sanitised, candidates in their canonical order. ``loads_pool`` additionally requires the
@@ -95,9 +100,11 @@ class PoolInvalid(ValueError):
         super().__init__(f"invalid candidate pool: {shown}")
 
 
-def pool_identity(*, algo: str, config_sha256: str, transcript_sha256: str, scenes_sha256: str | None) -> str:
-    return sha256_hex(canonical_json({"kind": POOL_KIND, "v": POOL_SCHEMA, "algo": algo, "config_sha256": config_sha256,
-                                      "transcript_sha256": transcript_sha256, "scenes_sha256": scenes_sha256}))
+def pool_identity(*, algo: str, rank_algo: str, config_sha256: str, transcript_sha256: str,
+                  scenes_sha256: str | None) -> str:
+    return sha256_hex(canonical_json({"kind": POOL_KIND, "v": POOL_SCHEMA, "algo": algo, "rank_algo": rank_algo,
+                                      "config_sha256": config_sha256, "transcript_sha256": transcript_sha256,
+                                      "scenes_sha256": scenes_sha256}))
 
 
 def pool_candidate_id(identity: str, start_us: int, end_us: int) -> str:
@@ -145,8 +152,8 @@ def build_pool(view: TranscriptView, cfg: SelectionConfig) -> dict[str, Any]:
         raise NoEligibleCandidates(excluded)
     ranked = sorted((scorer.score(w) for w in windows), key=lambda s: (-s.score, s.window.start_us, s.window.end_us))
     kept = _keep_distinct(ranked, cfg)
-    identity = pool_identity(algo=ALGO_VERSION, config_sha256=cfg.identity(), transcript_sha256=view.transcript_sha256,
-                             scenes_sha256=view.scenes_sha256)
+    identity = pool_identity(algo=ALGO_VERSION, rank_algo=RANK_VERSION, config_sha256=cfg.identity(),
+                             transcript_sha256=view.transcript_sha256, scenes_sha256=view.scenes_sha256)
     return {
         "schema": POOL_SCHEMA,
         "time_domain": TIME_DOMAIN,
@@ -273,13 +280,15 @@ def _validate_inputs_and_identity(doc: Mapping[str, Any], problems: list[str]) -
         problems.append("inputs.transcript_sha256 is not a sha256 hex digest")
     if scenes_sha is not None and not _is_hex64(scenes_sha):
         problems.append("inputs.scenes_sha256 is neither null nor a sha256 hex digest")
-    well_formed = (isinstance(doc["algo"], str) and _is_hex64(doc["config_sha256"]) and _is_hex64(transcript_sha)
-                   and (scenes_sha is None or _is_hex64(scenes_sha)))
+    rank = doc["rank_params"]
+    rank_algo = rank.get("algo") if isinstance(rank, dict) else None
+    well_formed = (isinstance(doc["algo"], str) and isinstance(rank_algo, str) and _is_hex64(doc["config_sha256"])
+                   and _is_hex64(transcript_sha) and (scenes_sha is None or _is_hex64(scenes_sha)))
     if well_formed and _is_hex64(doc["pool_identity"]):
-        expected = pool_identity(algo=doc["algo"], config_sha256=doc["config_sha256"], transcript_sha256=transcript_sha,
-                                 scenes_sha256=scenes_sha)
+        expected = pool_identity(algo=doc["algo"], rank_algo=rank_algo, config_sha256=doc["config_sha256"],
+                                 transcript_sha256=transcript_sha, scenes_sha256=scenes_sha)
         if doc["pool_identity"] != expected:
-            problems.append("pool_identity does not match the pool's algo, configuration and inputs")
+            problems.append("pool_identity does not match the pool's algorithms, configuration and inputs")
 
 
 def _validate_stats(stats: Any, problems: list[str]) -> dict[str, Any]:

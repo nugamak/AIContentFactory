@@ -25,7 +25,7 @@ def selection_key(env, run_id, language):
     pin = asr.models[profile.model]
     return expected_transcript_key(source_sha256=source_of(engine, run_id)["sha256"], language=language,
                                    model_repo=pin.repo, model_revision=pin.revision, compute_type=profile.compute_type,
-                                   asr=asr)
+                                   asr_identity=asr.identity())
 
 
 def test_the_expected_key_equals_the_key_of_a_transcript_the_stage_published(transcribe_env):

@@ -4,6 +4,7 @@ payload, and the normal form of the lexicons (DECISIONS S1.3-CONFIG, S1.3-DURATI
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import tomllib
 
@@ -33,7 +34,7 @@ def test_the_shipped_configuration_is_provisional_and_defaults_to_the_accepted_b
     assert (cfg.duration.min_ms, cfg.duration.max_ms) == (20_000, 60_000)
     assert cfg.exclusion.asr_floor_permille == 0                        # a hard ASR floor is off (S1.3-EXCLUSIONS)
     assert sorted(cfg.lexicon) == ["en", "ru"] and ALGO_VERSION == "s1.select/1"
-    assert sorted(FEATURE_NAMES) == sorted(cfg.weights.model_dump())     # a weight for every feature, no stray weight
+    assert sorted(FEATURE_NAMES) == sorted(cfg.payload()["weights"])     # a weight for every feature, no stray weight
     assert all(getattr(cfg.weights, name) <= 0 for name in PENALTY_FEATURES)
 
 
@@ -74,16 +75,16 @@ def test_the_identity_ignores_key_order_but_follows_every_value():
         if isinstance(value, dict):
             return {k: reverse(value[k]) for k in reversed(list(value))}
         return value
-    assert SelectionConfig.model_validate(reverse(cfg.payload())).identity() == cfg.identity()
+    assert SelectionConfig.from_data(reverse(cfg.payload())).identity() == cfg.identity()
     for section, key, new in (("duration", "max_ms", 61_000), ("weights", "cta", -251), ("cohesion", "block_words", 21),
                               ("meta", "status", "FINAL"), ("rank", "proximity_penalty", 151),
-                              ("exclusion", "asr_floor_permille", 100)):
+                              ("exclusion", "uncovered_tolerance_ms", 100)):
         changed = payload()
         changed[section][key] = new
-        assert SelectionConfig.model_validate(changed).identity() != cfg.identity(), (section, key)
+        assert SelectionConfig.from_data(changed).identity() != cfg.identity(), (section, key)
     changed = payload()
     changed["lexicon"]["en"]["cta_phrases"] = changed["lexicon"]["en"]["cta_phrases"] + ["buy now"]
-    assert SelectionConfig.model_validate(changed).identity() != cfg.identity()
+    assert SelectionConfig.from_data(changed).identity() != cfg.identity()
 
 
 @pytest.mark.parametrize("section,key,bad", [
@@ -149,8 +150,8 @@ def test_inconsistent_values_are_refused(edit, problem):
 def test_lexicon_entries_are_normalised_deduplicated_sorted_and_checked():
     frozen = payload()
     frozen["lexicon"]["en"]["contrast"] = ["Never", "never", "NO   ONE", "no one", "Café"]
-    cfg = SelectionConfig.model_validate(frozen)
-    assert cfg.lexicon["en"].contrast == sorted({"never", "no one", normalize_text("Café")})
+    cfg = SelectionConfig.from_data(frozen)
+    assert cfg.lexicon["en"].contrast == tuple(sorted({"never", "no one", normalize_text("Café")}))
     assert "café" in cfg.lexicon["en"].contrast                     # NFC + casefold
     for bad in ([""], ["   "], ["ok\x00bad"], ["tab\tfine​"]):
         broken = payload()
@@ -167,6 +168,44 @@ def test_lexicon_entries_are_normalised_deduplicated_sorted_and_checked():
         broken["lexicon"][code] = copy.deepcopy(broken["lexicon"]["en"])
         with pytest.raises(SelectionConfigError, match="reserved"):
             SelectionConfig.from_payload(broken)
+
+
+def test_a_nonzero_hard_asr_floor_is_refused_until_the_golden_set_justifies_one(tmp_path):
+    assert config().exclusion.asr_floor_permille == 0                    # 0 is accepted
+    for floor in (1, 500, 1000):
+        frozen = payload()
+        frozen["exclusion"]["asr_floor_permille"] = floor
+        with pytest.raises(SelectionConfigError, match="asr_floor_permille must be 0"):
+            SelectionConfig.from_payload(frozen)
+        with pytest.raises(SelectionConfigError, match="asr_floor_permille"):
+            SelectionConfig.from_data(frozen)
+    text = (CONFIGS / "selection.toml").read_text(encoding="utf-8")
+    assert text.count("asr_floor_permille = 0") == 1
+    (tmp_path / "floor.toml").write_text(text.replace("asr_floor_permille = 0", "asr_floor_permille = 100"), encoding="utf-8")
+    with pytest.raises(SelectionConfigError, match="asr_floor_permille"):
+        load_selection_config(tmp_path / "floor.toml")
+    with pytest.raises(SelectionConfigError, match="asr_floor_permille"):
+        dataclasses.replace(config().exclusion, asr_floor_permille=1)
+
+
+def test_the_configuration_is_immutable_and_validated_whenever_it_is_built():
+    cfg = config()
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        cfg.duration.min_ms = 1                                          # a frozen dataclass refuses assignment
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        cfg.lexicon = {}
+    with pytest.raises(TypeError):
+        cfg.lexicon["de"] = cfg.lexicon["en"]                            # the lexicon table is read-only
+    assert isinstance(cfg.lexicon["en"].contrast, tuple)
+    for bad in ({"min_ms": True}, {"min_ms": 20_000.0}, {"min_ms": 70_000}, {"ideal_max_ms": 10_000}):
+        with pytest.raises(SelectionConfigError):
+            dataclasses.replace(cfg.duration, **bad)                     # a copy is validated like the original
+    with pytest.raises(SelectionConfigError, match="weights"):
+        dataclasses.replace(cfg, weights=cfg.duration)
+    with pytest.raises(SelectionConfigError, match="reserved"):
+        dataclasses.replace(cfg, lexicon={"none": cfg.lexicon["en"]})
+    again = dataclasses.replace(cfg, lexicon=dict(reversed(list(cfg.lexicon.items()))))
+    assert again == cfg and list(again.lexicon) == ["en", "ru"] and again.identity() == cfg.identity()
 
 
 def test_a_configuration_without_any_lexicon_is_valid():

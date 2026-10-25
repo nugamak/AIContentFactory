@@ -1,5 +1,5 @@
 """Candidate windows: every pair of lattice boundaries that makes a clip, and the hard exclusions (S1.3; DECISIONS
-S1.3-EXCLUSIONS, S1.3-DURATION).
+S1.3-EXCLUSIONS, S1.3-DURATION, S1.3-A-REVIEW-FLOOR).
 
 A window is the words ``[first, end)`` between two boundaries, padded as ``boundaries.start_us`` / ``end_us`` say. Only
 structural problems remove a candidate; everything about quality is a score, not an exclusion. Each rejected pair is counted
@@ -9,9 +9,11 @@ under the FIRST code that applies, in this order:
 * ``INVALID_TIMING`` — a word of the window starts before the previous word ends (or the padded window is empty);
 * ``DURATION_OUT_OF_BOUNDS`` — the padded duration is outside ``[duration.min_ms, duration.max_ms]``;
 * ``BOUNDARY_HALLUCINATED`` — the first or the last word sits in a hallucination-flagged segment (``cue_eligible``);
-* ``UNCOVERED_SPEECH`` — the window overlaps an UNCOVERED_VAD_SPAN longer than ``exclusion.uncovered_tolerance_ms``;
-* ``ASR_BELOW_FLOOR`` — the mean word probability is below ``exclusion.asr_floor_permille``. The floor is 0 (disabled) by
-  default: low ASR confidence is a scored penalty, never an exclusion, until the Golden Set justifies a floor.
+* ``UNCOVERED_SPEECH`` — the window overlaps an UNCOVERED_VAD_SPAN longer than ``exclusion.uncovered_tolerance_ms``.
+
+``ASR_BELOW_FLOOR`` is a reserved, forward-compatible counter and always 0: the configuration refuses any hard ASR floor
+but 0 until the Golden Set justifies one, so low ASR confidence is only ever a scored penalty. Evaluating a non-zero floor
+arrives, with its tests, with that later decision.
 
 Pairs whose first words are further apart than ``duration.max_ms`` can only be too long and are not visited.
 """
@@ -53,7 +55,6 @@ def enumerate_windows(view: TranscriptView, cfg: SelectionConfig, bounds: Sequen
     n = len(words)
     min_us, max_us = cfg.duration.min_ms * 1000, cfg.duration.max_ms * 1000
     tolerance = cfg.exclusion.uncovered_tolerance_ms * 1000
-    floor_ppm = cfg.exclusion.asr_floor_permille * 1000
     uncovered = [(a, b) for a, b in view.uncovered_us if b - a > tolerance]
     out: list[Window] = []
     for i, first in enumerate(bounds):
@@ -79,9 +80,6 @@ def enumerate_windows(view: TranscriptView, cfg: SelectionConfig, bounds: Sequen
                 continue
             if any(a < finish and begin < b for a, b in uncovered):
                 excluded[UNCOVERED_SPEECH] += 1
-                continue
-            if floor_ppm and view.prob_prefix[end] - view.prob_prefix[first] < floor_ppm * (end - first):
-                excluded[ASR_BELOW_FLOOR] += 1
                 continue
             out.append(Window(first, end, begin, finish, boundary_kind(view, cfg, first), boundary_kind(view, cfg, end)))
     return out, excluded

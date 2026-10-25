@@ -1,5 +1,6 @@
 """S1.3-A: the candidate pool document, its identity, its immutability and its strict validator (DECISIONS S1.3-POOL-ID,
-S1.3-POOL-IMMUTABLE, S1.3-POOL-K, S1.3-CANDIDATE-COUNT, S1.3-SCENES, S1.3-LANG, S1.3-EXCLUSIONS, S1.3-TEXT)."""
+S1.3-POOL-ID-RANK, S1.3-POOL-IMMUTABLE, S1.3-POOL-K, S1.3-CANDIDATE-COUNT, S1.3-SCENES, S1.3-LANG, S1.3-EXCLUSIONS,
+S1.3-A-REVIEW-FLOOR, S1.3-TEXT)."""
 
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from test_selection_windows import overlap_words
 
 from factory.backend.selection.boundaries import lattice
 from factory.backend.selection.cohesion import analyze
-from factory.backend.selection.config import ALGO_VERSION, SelectionConfig, SelectionConfigError
+from factory.backend.selection.config import ALGO_VERSION, RANK_VERSION, SelectionConfig, SelectionConfigError
 from factory.backend.selection.features import LEXICAL_FEATURES
 from factory.backend.selection.pool import (
     LABEL_WORDS,
@@ -91,11 +92,13 @@ def test_the_identities_follow_the_documented_formulas():
     pool = pool_of()
     cfg = config()
     expected = hashlib.sha256(json.dumps(
-        {"kind": "s1.select.pool", "v": 1, "algo": "s1.select/1", "config_sha256": cfg.identity(),
-         "transcript_sha256": T_SHA, "scenes_sha256": None},
+        {"kind": "s1.select.pool", "v": 1, "algo": "s1.select/1", "rank_algo": "s1.rank/1",
+         "config_sha256": cfg.identity(), "transcript_sha256": T_SHA, "scenes_sha256": None},
         sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    assert pool["pool_identity"] == expected == pool_identity(algo=ALGO_VERSION, config_sha256=cfg.identity(),
-                                                              transcript_sha256=T_SHA, scenes_sha256=None)
+    assert pool["pool_identity"] == expected == pool_identity(algo=ALGO_VERSION, rank_algo=RANK_VERSION,
+                                                              config_sha256=cfg.identity(), transcript_sha256=T_SHA,
+                                                              scenes_sha256=None)
+    assert pool["rank_params"]["algo"] == RANK_VERSION == "s1.rank/1" and pool["algo"] == ALGO_VERSION
     for cand in pool["candidates"]:
         text = json.dumps(["s1.select.candidate", 1, expected, cand["start_us"], cand["end_us"]], separators=(",", ":"))
         assert cand["id"] == hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
@@ -113,6 +116,18 @@ def test_a_frozen_payload_reproduces_an_old_pool_after_the_configuration_file_ha
     assert dumps_pool(build_pool(view, restored)) == original               # ... the frozen VALUE still gives the old bytes
     with pytest.raises(SelectionConfigError):                               # a payload other than the recorded one is refused
         SelectionConfig.from_payload(edited.payload(), expected_sha256=recorded)
+
+
+def test_the_identity_commits_to_both_algorithms():
+    base = dict(config_sha256="c" * 64, transcript_sha256=T_SHA, scenes_sha256=None)
+    identities = {pool_identity(algo=algo, rank_algo=rank, **base)
+                  for algo in ("s1.select/1", "s1.select/2") for rank in ("s1.rank/1", "s1.rank/2")}
+    assert len(identities) == 4                                         # a new select OR rank algorithm is a new pool
+    pool = pool_of()
+    pool["rank_params"]["algo"] = "s1.rank/2"
+    with pytest.raises(PoolInvalid) as raised:
+        validate_pool(pool)
+    assert any("pool_identity does not match" in problem for problem in raised.value.problems)
 
 
 def test_the_identity_follows_every_input_and_the_configuration():
@@ -192,7 +207,7 @@ def noisy_doc(seed=3, minutes=5):
 
 def test_the_hard_exclusions_are_counted_in_the_pool_stats_for_the_lattice_level_that_was_used():
     cfg = config_with(duration={"min_ms": 8000, "max_ms": 25000, "ideal_min_ms": 10000, "ideal_max_ms": 20000},
-                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100, "asr_floor_permille": 940})
+                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100})
     view = make_view(noisy_doc())
     pool = build_pool(view, cfg)
     stats = pool["stats"]
@@ -200,7 +215,8 @@ def test_the_hard_exclusions_are_counted_in_the_pool_stats_for_the_lattice_level
     bounds = lattice(view, cfg, analyze(view, cfg), stats["boundary_level"])
     windows, counts = enumerate_windows(view, cfg, bounds)
     assert stats["excluded"] == counts and stats["windows"] == len(windows) and stats["boundaries"] == len(bounds)
-    assert all(count > 0 for count in counts.values())                  # this document exercises every rule
+    assert all(count > 0 for code, count in counts.items() if code != "ASR_BELOW_FLOOR")   # every structural rule fires
+    assert counts["ASR_BELOW_FLOOR"] == 0                               # the reserved counter (S1.3-A-REVIEW-FLOOR)
     validate_pool(pool)
 
 
@@ -221,17 +237,15 @@ def test_nothing_eligible_raises_before_any_pool_exists():
         build_pool(empty, config())
 
 
-def test_low_asr_confidence_is_a_penalty_with_the_default_floor_and_an_exclusion_when_a_floor_is_set():
+def test_low_asr_confidence_is_only_a_penalty_and_a_hard_floor_cannot_be_configured():
     doc = build_doc([(1.0, " ".join(f"word{i}x{j}" for j in range(12)), 0.4) for i in range(10)])    # every word at 0.4
     cfg = config_with(duration=SMALL_BAND)
     pool = build_pool(make_view(doc), cfg)                              # floor 0: eligible, penalised
     assert pool["candidates"] and pool["stats"]["excluded"]["ASR_BELOW_FLOOR"] == 0
     for cand in pool["candidates"]:
         assert dict((r["code"], r["points"]) for r in cand["reasons"])["LOW_ASR_CONFIDENCE"] < 0
-    floored = config_with(duration=SMALL_BAND, exclusion={"asr_floor_permille": 500})
-    with pytest.raises(NoEligibleCandidates) as raised:
-        build_pool(make_view(doc), floored)
-    assert raised.value.excluded["ASR_BELOW_FLOOR"] > 0
+    with pytest.raises(SelectionConfigError, match="asr_floor_permille"):
+        config_with(duration=SMALL_BAND, exclusion={"asr_floor_permille": 500})
 
 
 def test_a_transcript_without_pauses_widens_the_lattice_to_the_block_grid():
