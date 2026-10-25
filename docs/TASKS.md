@@ -1,4 +1,4 @@
-# S1.3-A — pure deterministic selection / ranking core (DONE locally, awaiting your review; not pushed)
+# S1.3-A — pure deterministic selection / ranking core (review fixes in progress; not pushed)
 
 Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
 no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
@@ -23,6 +23,14 @@ acceptance, closes ASR-PKG-01 condition 6).
 - [x] Parity test of the expected TRANSCRIPT key against the real `transcribe` stage
 - [x] Suites: 277 new selection tests (10 files); full suite with both extras 1549 passed / 2 skipped, base suite
       (separate venv, no extras) 1542 passed / 9 skipped (the previous 1272 / 1265 plus the 277); `git diff --check` clean
+- [x] Review 2026-10-25 (ChatGPT: BLOCK before push) recorded in `docs/DECISIONS.md` (S1.3-A-REVIEW-*, S1.3-POOL-ID-RANK,
+      S1.3-B-*)
+- [ ] BLOCKER 1: stdlib-only selection core (dataclass configuration, consumed-field TRANSCRIPT checks, key helper on
+      plain data), import guard test
+- [ ] BLOCKER 2: the pool identity commits to the rank algorithm; formula tests and golden hashes re-pinned
+- [ ] BLOCKER 3: a non-zero `asr_floor_permille` is refused (`SelectionConfigError`); the counter stays, always 0
+- [ ] WARNING: points pinned as `sign(p) * (abs(p) // 1000)`; negative non-divisible products tested
+- [ ] Local checks: selection tests, determinism subprocesses, import guard, parity, `git diff --check`, full suites
 - [ ] **Your review** before push / PR
 
 # S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
