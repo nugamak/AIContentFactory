@@ -1,4 +1,4 @@
-# S1.3-A — pure deterministic selection / ranking core (review fixes in progress; not pushed)
+# S1.3-A — pure deterministic selection / ranking core (review fixes DONE locally; not pushed, awaiting approval)
 
 Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
 no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
@@ -14,7 +14,8 @@ acceptance, closes ASR-PKG-01 condition 6).
       label sanitiser, expected TRANSCRIPT producer key
 - [x] `selection/boundaries.py`: word-gap boundary lattice (three levels), padding, thinning
 - [x] `selection/cohesion.py`: integer TextTiling with document-frequency pseudo-stopwords, word rarity
-- [x] `selection/windows.py`: window enumeration, the five hard exclusions and the optional ASR floor (off by default)
+- [x] `selection/windows.py`: window enumeration and the five hard exclusions (the `ASR_BELOW_FLOOR` counter is
+      reserved and always 0: the floor is locked at 0, S1.3-A-REVIEW-FLOOR)
 - [x] `selection/features.py`: 26 integer features, reason codes, scoring
 - [x] `selection/pool.py`: NMS, pool identity and candidate ids, canonical bytes, strict validator
 - [x] `selection/rank.py`: `rank_pool(pool, K)` with the prefix property
@@ -25,12 +26,15 @@ acceptance, closes ASR-PKG-01 condition 6).
       (separate venv, no extras) 1542 passed / 9 skipped (the previous 1272 / 1265 plus the 277); `git diff --check` clean
 - [x] Review 2026-10-25 (ChatGPT: BLOCK before push) recorded in `docs/DECISIONS.md` (S1.3-A-REVIEW-*, S1.3-POOL-ID-RANK,
       S1.3-B-*)
-- [ ] BLOCKER 1: stdlib-only selection core (dataclass configuration, consumed-field TRANSCRIPT checks, key helper on
-      plain data), import guard test
-- [ ] BLOCKER 2: the pool identity commits to the rank algorithm; formula tests and golden hashes re-pinned
-- [ ] BLOCKER 3: a non-zero `asr_floor_permille` is refused (`SelectionConfigError`); the counter stays, always 0
-- [ ] WARNING: points pinned as `sign(p) * (abs(p) // 1000)`; negative non-divisible products tested
-- [ ] Local checks: selection tests, determinism subprocesses, import guard, parity, `git diff --check`, full suites
+- [x] BLOCKER 1: stdlib-only selection core (dataclass configuration, consumed-field TRANSCRIPT checks, key helper on
+      plain data), import guard test (source AST and a fresh interpreter); the configuration identity is unchanged
+- [x] BLOCKER 2: the pool identity commits to the rank algorithm; formula tests and golden hashes re-pinned (only the
+      identity and the candidate ids changed: the rest of the golden pool is byte-identical to `1327d4a`)
+- [x] BLOCKER 3: a non-zero `asr_floor_permille` is refused (`SelectionConfigError`); the counter stays, always 0
+- [x] WARNING: points pinned as `sign(p) * (abs(p) // 1000)`; negative non-divisible products tested
+- [x] Local checks after the fixes: 328 selection tests (10 files) incl. the determinism child processes, the
+      stdlib-only import guard and the parity tests; full suite with both extras 1600 passed / 2 skipped, base suite
+      (throw-away venv without extras) 1593 passed / 9 skipped; `git diff --check` clean
 - [ ] **Your review** before push / PR
 
 # S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
