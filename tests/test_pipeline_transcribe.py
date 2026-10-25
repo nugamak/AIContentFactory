@@ -278,7 +278,7 @@ def next_attempt(env, ctx, outcome: str) -> JobContext:
 def test_the_stage_is_registered_and_still_unreachable_from_production():
     handlers = load_handlers()
     assert handlers["s1.transcribe"] is ts.transcribe and stages.TRANSCRIBE.next_stage == "s1.select"
-    assert "s1.select" not in handlers                                    # S1.3 is not part of this slice
+    assert "s1.select" in handlers and "s1.rank" not in handlers          # S1.3-B adds select; rank is S1.3-C
 
 
 # -- the CPU path end to end ------------------------------------------------------------------------------------------
