@@ -9,7 +9,9 @@ under the FIRST code that applies, in this order:
 * ``INVALID_TIMING`` — a word of the window starts before the previous word ends (or the padded window is empty);
 * ``DURATION_OUT_OF_BOUNDS`` — the padded duration is outside ``[duration.min_ms, duration.max_ms]``;
 * ``BOUNDARY_HALLUCINATED`` — the first or the last word sits in a hallucination-flagged segment (``cue_eligible``);
-* ``UNCOVERED_SPEECH`` — the window overlaps an UNCOVERED_VAD_SPAN longer than ``exclusion.uncovered_tolerance_ms``.
+* ``UNCOVERED_SPEECH`` — the window overlaps an UNCOVERED_VAD_SPAN longer than ``exclusion.uncovered_tolerance_ms``;
+* ``ASR_BELOW_FLOOR`` — the mean word probability is below ``exclusion.asr_floor_permille``. The floor is 0 (disabled) by
+  default: low ASR confidence is a scored penalty, never an exclusion, until the Golden Set justifies a floor.
 
 Pairs whose first words are further apart than ``duration.max_ms`` can only be too long and are not visited.
 """
@@ -28,7 +30,9 @@ INVALID_TIMING = "INVALID_TIMING"
 DURATION_OUT_OF_BOUNDS = "DURATION_OUT_OF_BOUNDS"
 BOUNDARY_HALLUCINATED = "BOUNDARY_HALLUCINATED"
 UNCOVERED_SPEECH = "UNCOVERED_SPEECH"
-EXCLUSION_CODES = (DURATION_OUT_OF_BOUNDS, BOUNDARY_HALLUCINATED, UNCOVERED_SPEECH, INVALID_TIMING, TOO_FEW_WORDS)
+ASR_BELOW_FLOOR = "ASR_BELOW_FLOOR"
+EXCLUSION_CODES = (DURATION_OUT_OF_BOUNDS, BOUNDARY_HALLUCINATED, UNCOVERED_SPEECH, INVALID_TIMING, TOO_FEW_WORDS,
+                   ASR_BELOW_FLOOR)
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,7 @@ def enumerate_windows(view: TranscriptView, cfg: SelectionConfig, bounds: Sequen
     n = len(words)
     min_us, max_us = cfg.duration.min_ms * 1000, cfg.duration.max_ms * 1000
     tolerance = cfg.exclusion.uncovered_tolerance_ms * 1000
+    floor_ppm = cfg.exclusion.asr_floor_permille * 1000
     uncovered = [(a, b) for a, b in view.uncovered_us if b - a > tolerance]
     out: list[Window] = []
     for i, first in enumerate(bounds):
@@ -74,6 +79,9 @@ def enumerate_windows(view: TranscriptView, cfg: SelectionConfig, bounds: Sequen
                 continue
             if any(a < finish and begin < b for a, b in uncovered):
                 excluded[UNCOVERED_SPEECH] += 1
+                continue
+            if floor_ppm and view.prob_prefix[end] - view.prob_prefix[first] < floor_ppm * (end - first):
+                excluded[ASR_BELOW_FLOOR] += 1
                 continue
             out.append(Window(first, end, begin, finish, boundary_kind(view, cfg, first), boundary_kind(view, cfg, end)))
     return out, excluded

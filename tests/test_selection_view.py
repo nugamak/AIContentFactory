@@ -28,6 +28,8 @@ def test_a_token_is_normalised_and_loses_edge_punctuation_only():
     assert token_of("  Hello, ") == "hello" and token_of("(Don't)") == "don't" and token_of("…") == ""
     assert token_of("Straße") == "strasse" and token_of("Café") == "café"
     assert token_of("well-known.") == "well-known" and token_of("3.5%") == "3.5"
+    assert token_of("Don\N{RIGHT SINGLE QUOTATION MARK}t") == token_of("don\N{MODIFIER LETTER APOSTROPHE}t") == "don't"
+    assert token_of("DON'T") == "don't"                                          # one apostrophe whichever way it is typed
 
 
 def test_a_label_loses_controls_collapses_whitespace_and_is_truncated():
@@ -46,6 +48,7 @@ def test_the_view_holds_integers_only_and_precomputed_gaps():
     assert [w.token for w in view.words] == ["hello", "world", "again"] and view.words[0].text == "Hello"
     assert view.gaps == (1_000_000, 0, 2_000_000, 1_000_000)                      # first start, 0, silence, trailing silence
     assert view.duration_us == 4_900_000 and view.bad_prefix == (0, 0, 0, 0) and view.language == "en"
+    assert view.prob_prefix == (0, 950_000, 1_950_000, 2_900_000)
     assert view.transcript_sha256 == T_SHA and view.scenes_us == () and view.scenes_sha256 is None
 
 

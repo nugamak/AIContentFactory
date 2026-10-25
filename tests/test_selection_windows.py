@@ -9,6 +9,7 @@ from selection_helpers import HALLUCINATION, config, config_with, doc_from_words
 from factory.backend.selection.boundaries import lattice
 from factory.backend.selection.cohesion import analyze
 from factory.backend.selection.windows import (
+    ASR_BELOW_FLOOR,
     BOUNDARY_HALLUCINATED,
     DURATION_OUT_OF_BOUNDS,
     EXCLUSION_CODES,
@@ -51,9 +52,9 @@ def spans(windows):
     return [(w.first, w.end) for w in windows]
 
 
-def counts(duration=0, hallucinated=0, uncovered=0, invalid=0, few=0):
+def counts(duration=0, hallucinated=0, uncovered=0, invalid=0, few=0, floor=0):
     return {DURATION_OUT_OF_BOUNDS: duration, BOUNDARY_HALLUCINATED: hallucinated, UNCOVERED_SPEECH: uncovered,
-            INVALID_TIMING: invalid, TOO_FEW_WORDS: few}
+            INVALID_TIMING: invalid, TOO_FEW_WORDS: few, ASR_BELOW_FLOOR: floor}
 
 
 def test_the_windows_between_boundaries_are_padded_and_counted_by_hand():
@@ -143,10 +144,29 @@ def test_an_uncovered_span_that_only_touches_a_window_does_not_overlap_it():
     assert excluded == counts(duration=5, uncovered=5)
 
 
+def lower_the_third_utterance(words):                                              # words 20..29 at probability 0.5
+    for i in range(20, 30):
+        start, end, text, _ = words[i]
+        words[i] = (start, end, text, 0.5)
+
+
+def test_the_asr_floor_is_off_by_default_and_excludes_below_a_mean_probability_when_set():
+    windows, excluded = scenario(tweak=lower_the_third_utterance)
+    assert spans(windows) == ALL_VALID and excluded == counts(duration=5)             # floor 0: low confidence is eligible
+    floor_800 = config_with(duration=BAND, exclusion={"asr_floor_permille": 800})
+    windows, excluded = scenario(floor_800, tweak=lower_the_third_utterance)
+    assert spans(windows) == [(0, 20), (30, 50)]                                      # every window with that utterance: < 800
+    assert excluded == counts(duration=5, floor=5)
+    floor_700 = config_with(duration=BAND, exclusion={"asr_floor_permille": 700})
+    windows, excluded = scenario(floor_700, tweak=lower_the_third_utterance)
+    assert spans(windows) == ALL_VALID and excluded == counts(duration=5)             # (10,30) averages exactly 700: not below
+
+
 def reference(view, cfg, bounds):
     """A plain double loop: the same rules, written independently of the production loop."""
     words, n = view.words, len(view.words)
     lo, hi = cfg.duration.min_ms * 1000, cfg.duration.max_ms * 1000
+    floor_ppm = cfg.exclusion.asr_floor_permille * 1000
     tally = {code: 0 for code in EXCLUSION_CODES}
     valid = []
     for a in bounds:
@@ -173,6 +193,8 @@ def reference(view, cfg, bounds):
                 tally[BOUNDARY_HALLUCINATED] += 1
             elif covered:
                 tally[UNCOVERED_SPEECH] += 1
+            elif floor_ppm and sum(w.prob_ppm for w in words[a:b]) < floor_ppm * (b - a):
+                tally[ASR_BELOW_FLOOR] += 1
             else:
                 valid.append((a, b, begin, finish))
     return valid, tally
@@ -190,7 +212,7 @@ def overlap_words(doc, indexes):
 
 def test_the_enumeration_equals_a_plain_double_loop_on_random_documents():
     cfg = config_with(duration={"min_ms": 8000, "max_ms": 25000, "ideal_min_ms": 10000, "ideal_max_ms": 20000},
-                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100})
+                      exclusion={"min_words": 12, "uncovered_tolerance_ms": 100, "asr_floor_permille": 940})
     rng = random.Random(2026)
     seen = {code: 0 for code in EXCLUSION_CODES}
     for seed in range(1, 7):

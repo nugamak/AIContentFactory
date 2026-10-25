@@ -59,6 +59,7 @@ class TranscriptView:
     halluc: tuple[bool, ...]                   # per segment: carries the hallucination flag (not cue_eligible)
     gaps: tuple[int, ...]                      # n + 1 entries: the silence at word boundary g (0 = media start, n = media end)
     bad_prefix: tuple[int, ...]                # n + 1 prefix counts of words that start before the previous word ends
+    prob_prefix: tuple[int, ...]               # n + 1 prefix sums of the word probabilities (ppm)
     speech_us: tuple[tuple[int, int], ...]     # VAD speech intervals as recorded (diagnostics)
     uncovered_us: tuple[tuple[int, int], ...]  # UNCOVERED_VAD_SPAN warnings, sorted
     scenes_us: tuple[int, ...]                 # sorted scene cuts inside the media; empty when there is no scene input
@@ -76,8 +77,9 @@ def _edge_punctuation(ch: str) -> bool:
 
 
 def token_of(text: str) -> str:
-    """The comparable form of one word: normalised, with punctuation and symbols removed from both ends only."""
-    s = normalize_text(text).strip()
+    """The comparable form of one word: normalised, typographic apostrophes folded to ``'``, with punctuation and symbols
+    removed from both ends only."""
+    s = normalize_text(text).strip().replace("\u2019", "'").replace("\u02bc", "'")
     start, end = 0, len(s)
     while start < end and _edge_punctuation(s[start]):
         start += 1
@@ -154,13 +156,15 @@ def view_of(doc: Any, *, transcript_sha256: str, scenes_us: Sequence[int] = (),
     else:
         gaps[0] = duration
     bad = [0] * (n + 1)
+    prob = [0] * (n + 1)
     for i in range(n):
         bad[i + 1] = bad[i] + (1 if i > 0 and words[i].start_us < words[i - 1].end_us else 0)
+        prob[i + 1] = prob[i] + words[i].prob_ppm
     speech = tuple((a, b) for a, b in doc["speech_intervals_us"])
     return TranscriptView(
         transcript_sha256=transcript_sha256, scenes_sha256=scenes_sha256,
         language=normalize_language(doc["language"]), duration_us=duration, words=tuple(words), halluc=tuple(halluc),
-        gaps=tuple(gaps), bad_prefix=tuple(bad), speech_us=speech,
+        gaps=tuple(gaps), bad_prefix=tuple(bad), prob_prefix=tuple(prob), speech_us=speech,
         uncovered_us=tuple(sorted((w["start_us"], w["end_us"]) for w in doc["warnings"]
                                   if w["code"] == UNCOVERED_VAD_SPAN)),
         scenes_us=tuple(sorted({t for t in cuts if 0 <= t <= duration})),

@@ -10,8 +10,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from factory.backend.selection.boundaries import boundary_kind, end_us, start_us
 from factory.backend.selection.config import SelectionConfig, selection_config
 from factory.backend.selection.transcript_view import TranscriptView, view_of
+from factory.backend.selection.windows import Window
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIGS = ROOT / "configs"
@@ -108,3 +110,22 @@ def long_doc(seed: int = 7, minutes: int = 12, topics: int = 6, *, language: str
         parts.append((pause_ms / 1000, " ".join(words), 0.9 + rng.randrange(0, 90) / 1000))
         elapsed_ms += pause_ms + n * 300
     return build_doc(parts, word_ms=300)
+
+
+def timed_doc(texts: Sequence[str], gaps_ms: Sequence[int] = (), *, first_ms: int = 1000, word_ms: int = 300,
+              tail_ms: int = 1000, prob: float | Sequence[float] = 0.95, language: str = "en", **kw: Any) -> dict[str, Any]:
+    """One word per entry of ``texts``; ``gaps_ms[i]`` is the silence between word i and word i + 1 (none by default) and
+    ``prob`` is one probability for every word or one per word."""
+    t = first_ms * 1000
+    words: list[tuple[int, int, str, float]] = []
+    for i, text in enumerate(texts):
+        words.append((t, t + word_ms * 1000, text, prob if isinstance(prob, float) else prob[i]))
+        t += word_ms * 1000 + (gaps_ms[i] * 1000 if i < len(gaps_ms) else 0)
+    return doc_from_words(words, duration_us=t + tail_ms * 1000, language=language, **kw)
+
+
+def window_of(view: TranscriptView, cfg: SelectionConfig, first: int = 0, end: int | None = None) -> Window:
+    """The window over words ``[first, end)`` padded like the lattice pads it (no validity checks)."""
+    end = len(view.words) if end is None else end
+    return Window(first, end, start_us(view, cfg, first), end_us(view, cfg, end), boundary_kind(view, cfg, first),
+                  boundary_kind(view, cfg, end))

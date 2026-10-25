@@ -5,7 +5,7 @@ The transcript is cut into blocks of ``block_words`` words (the pseudo-sentences
 punctuation). Terms that occur in ``df_stop_permille`` of the blocks are pseudo-stopwords of THIS document, so no
 per-language list is needed. The similarity of the ``compare_blocks`` blocks before and after every gap is a fixed-point
 cosine (``math.isqrt``), smoothed, turned into depth scores and thresholded at mean - std / 2 like NLTK's default; the
-deepest valleys, at least ``suppress_blocks`` apart, are the topic peaks. A topic peak is coarse (about one block, several
+deepest valleys (a valley of depth 0 is none), at least ``suppress_blocks`` apart, are the topic peaks. A topic peak is coarse (about one block, several
 seconds): it is only ever a bonus near a real pause, never a cut point.
 
 ``rarity_bits`` (integer log2 of blocks / blocks containing the term) feeds the distinctiveness feature.
@@ -112,7 +112,7 @@ def analyze(view: TranscriptView, cfg: SelectionConfig) -> TopicMap:
         mean = sum(depth) // len(depth)
         deviation = isqrt(sum((d - mean) * (d - mean) for d in depth) // len(depth))
         cutoff = mean - deviation // 2
-        for i in sorted((i for i, d in enumerate(depth) if d > cutoff), key=lambda i: (-depth[i], i)):
+        for i in sorted((i for i, d in enumerate(depth) if d > cutoff and d > 0), key=lambda i: (-depth[i], i)):
             if all(abs(i - p) >= c.suppress_blocks for p in chosen):
                 chosen.append(i)
     peaks = tuple(sorted((view.words[(i + 1) * w].start_us, depth[i]) for i in chosen))

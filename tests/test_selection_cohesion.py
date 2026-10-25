@@ -26,6 +26,15 @@ def test_a_topic_peak_sits_at_the_switch_between_two_vocabularies():
     assert nearest <= 2 * 6_000_000 and topic.peak_distance_us(switch_us) == nearest
 
 
+def test_a_topic_peak_is_a_real_valley_never_a_flat_stretch():
+    for view in (two_topics(), make_view(long_doc(seed=3, minutes=10))):
+        topic = analyze(view, config())
+        assert topic.peaks and all(depth > 0 for _time, depth in topic.peaks)
+        assert [t for t, _depth in topic.peaks] == sorted({t for t, _depth in topic.peaks})
+    flat = make_view(build_doc([(0, " ".join(f"word{i % 7}x" for i in range(2000)))]))
+    assert analyze(flat, config()).peaks == ()                         # one repeating vocabulary: nowhere to cut
+
+
 def test_pseudo_stopwords_come_from_the_document_not_from_a_language_list():
     words = []
     for block in range(40):                                  # 40 blocks: three words in every block, the rest unique
