@@ -1,4 +1,43 @@
-# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (IN PROGRESS)
+# S1.3-A — pure deterministic selection / ranking core (review fixes DONE locally; not pushed, awaiting approval)
+
+Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
+no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
+edit of any existing production module (not `transcribe.py`). Later slices: S1.3-B (the `s1.select` stage), S1.3-C
+(`s1.rank`, `transition.fan_out`, `reconcile_fanout`; blocked until a frozen `caption_preset_ref` exists), S1.3-D (real
+acceptance, closes ASR-PKG-01 condition 6).
+
+- [x] S1.3 decisions recorded in `docs/DECISIONS.md` (S1.3-SCOPE ... S1.3-RANK-PROVENANCE) and the implementation
+      choices of this slice (S1.3-A-ASR-FLOOR, S1.3-A-POOL-SCHEMA, S1.3-A-SCORE; open for your review)
+- [x] `configs/selection.toml` (integers only, `[meta] status = "PROVISIONAL"`) and `selection/config.py`: canonical
+      payload, sha256 identity, loader from a supplied (frozen) payload
+- [x] `selection/transcript_view.py`: validated view (NFC + casefold tokens, integer probabilities, optional scenes),
+      label sanitiser, expected TRANSCRIPT producer key
+- [x] `selection/boundaries.py`: word-gap boundary lattice (three levels), padding, thinning
+- [x] `selection/cohesion.py`: integer TextTiling with document-frequency pseudo-stopwords, word rarity
+- [x] `selection/windows.py`: window enumeration and the five hard exclusions (the `ASR_BELOW_FLOOR` counter is
+      reserved and always 0: the floor is locked at 0, S1.3-A-REVIEW-FLOOR)
+- [x] `selection/features.py`: 26 integer features, reason codes, scoring
+- [x] `selection/pool.py`: NMS, pool identity and candidate ids, canonical bytes, strict validator
+- [x] `selection/rank.py`: `rank_pool(pool, K)` with the prefix property
+- [x] Determinism: repeat runs, `PYTHONHASHSEED`, key order, golden hash (Windows locally; **Ubuntu is proved by CI
+      after the push**), static guards (no `random` / `numpy` / true division / float literals / `hash()` / set order)
+- [x] Parity test of the expected TRANSCRIPT key against the real `transcribe` stage
+- [x] Suites: 277 new selection tests (10 files); full suite with both extras 1549 passed / 2 skipped, base suite
+      (separate venv, no extras) 1542 passed / 9 skipped (the previous 1272 / 1265 plus the 277); `git diff --check` clean
+- [x] Review 2026-10-25 (ChatGPT: BLOCK before push) recorded in `docs/DECISIONS.md` (S1.3-A-REVIEW-*, S1.3-POOL-ID-RANK,
+      S1.3-B-*)
+- [x] BLOCKER 1: stdlib-only selection core (dataclass configuration, consumed-field TRANSCRIPT checks, key helper on
+      plain data), import guard test (source AST and a fresh interpreter); the configuration identity is unchanged
+- [x] BLOCKER 2: the pool identity commits to the rank algorithm; formula tests and golden hashes re-pinned (only the
+      identity and the candidate ids changed: the rest of the golden pool is byte-identical to `1327d4a`)
+- [x] BLOCKER 3: a non-zero `asr_floor_permille` is refused (`SelectionConfigError`); the counter stays, always 0
+- [x] WARNING: points pinned as `sign(p) * (abs(p) // 1000)`; negative non-divisible products tested
+- [x] Local checks after the fixes: 328 selection tests (10 files) incl. the determinism child processes, the
+      stdlib-only import guard and the parity tests; full suite with both extras 1600 passed / 2 skipped, base suite
+      (throw-away venv without extras) 1593 passed / 9 skipped; `git diff --check` clean
+- [ ] **Your review** before push / PR
+
+# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
 
 Scope (DECISIONS S1.2c-B-*): branch `feat/s1-2c-b-transcribe` from main `28c0f99`. ChatGPT: APPROVE WITH REQUIRED
 CHANGES (TAINT, CANCEL, REJECTED, DETERMINISM). No package, no migration, no activation, no paid `rank_ai`, no S1.3,
@@ -24,7 +63,7 @@ no AR-4 harness.
 - [x] AR-4 validation (DECISIONS S1.2c-AR4): one natural ~60 min OWN source in an isolated benchmark root; R1 / R2
       GPU_TURBO_FP16 byte-identical, R3 GPU_SMALL_FP16, R4 / R5 CPU_SMALL_INT8 4 / 8 threads; offline, no watchdog
       action, clean one-shot exits; timing settings unchanged; harness kept outside the repository: PASS
-- [ ] **Your review** before commit / push / PR
+- [x] **Your review**: approved; PR #19 merged
 
 # S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
 
