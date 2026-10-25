@@ -1,4 +1,19 @@
-# S1.3-A — pure deterministic selection / ranking core (review fixes DONE locally; not pushed, awaiting approval)
+# S1.3-B — the `s1.select` stage (IN PROGRESS)
+
+Scope (DECISIONS S1.3-B-*): branch `feat/s1-3b-selection-stage` from main `5c7f06d`. The real `s1.select` stage on the
+existing primitives (fenced begin / advance / fail / redirect, `producer_key`, G2 reuse, atomic write, G4 commit check).
+No change to the selection core, no ContentItems, no fan-out / reconcile, no `s1.rank` handler, no render / preview /
+QA / publish, no activation (finalize keeps its development snapshot), no migration, no new dependency.
+
+- [x] Decisions recorded in `docs/DECISIONS.md` (S1.3-B-SUCCESSOR, -SNAPSHOT, -INPUT, -POOL-KEY, -REUSE, -OUTCOMES)
+- [ ] `pipeline/select.py`: frozen selection snapshot (builder + checks), expected TRANSCRIPT, pool producer key, reuse /
+      repair, cancellation checks, NO_ELIGIBLE_CANDIDATES, atomic write and fenced commit; handler registered
+- [ ] Tests: frozen config, input artifact, scenes, deterministic bytes, reuse, fencing, cancellation,
+      NO_ELIGIBLE_CANDIDATES, error classes
+- [ ] Suites: targeted, selection, artifact / job / stage, full with extras, base, `git diff --check`
+- [ ] **Your review** before push / PR
+
+# S1.3-A — pure deterministic selection / ranking core (DONE, PR #20, merged as `5c7f06d`)
 
 Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
 no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
