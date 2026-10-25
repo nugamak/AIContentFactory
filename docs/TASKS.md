@@ -1,16 +1,21 @@
-# S1.3-B — the `s1.select` stage (IN PROGRESS)
+# S1.3-B — the `s1.select` stage (DONE locally; not pushed, awaiting review)
 
 Scope (DECISIONS S1.3-B-*): branch `feat/s1-3b-selection-stage` from main `5c7f06d`. The real `s1.select` stage on the
 existing primitives (fenced begin / advance / fail / redirect, `producer_key`, G2 reuse, atomic write, G4 commit check).
 No change to the selection core, no ContentItems, no fan-out / reconcile, no `s1.rank` handler, no render / preview /
 QA / publish, no activation (finalize keeps its development snapshot), no migration, no new dependency.
 
-- [x] Decisions recorded in `docs/DECISIONS.md` (S1.3-B-SUCCESSOR, -SNAPSHOT, -INPUT, -POOL-KEY, -REUSE, -OUTCOMES)
-- [ ] `pipeline/select.py`: frozen selection snapshot (builder + checks), expected TRANSCRIPT, pool producer key, reuse /
+- [x] Decisions recorded in `docs/DECISIONS.md` (S1.3-B-SUCCESSOR, -SNAPSHOT, -INPUT, -POOL-KEY, -REUSE, -OUTCOMES;
+      -INPUT and -REUSE refined before the code: one logical pool per run, the repair hash from every earlier row)
+- [x] `pipeline/select.py`: frozen selection snapshot (builder + checks), expected TRANSCRIPT, pool producer key, reuse /
       repair, cancellation checks, NO_ELIGIBLE_CANDIDATES, atomic write and fenced commit; handler registered
-- [ ] Tests: frozen config, input artifact, scenes, deterministic bytes, reuse, fencing, cancellation,
-      NO_ELIGIBLE_CANDIDATES, error classes
-- [ ] Suites: targeted, selection, artifact / job / stage, full with extras, base, `git diff --check`
+- [x] Tests (`tests/test_pipeline_select.py`, 63): frozen config, input artifact (incl. a real `s1.transcribe` output),
+      scenes, deterministic bytes, reuse / repair, fencing, cancellation, NO_ELIGIBLE_CANDIDATES, error classes
+- [x] Suites: targeted 63; pipeline + selection 629 (before the last 2 tests); full with extras 1663 passed / 2 skipped,
+      base (throw-away venv without extras) 1656 passed / 9 skipped; `git diff --check` clean
+- [x] External review: Astra (two full-context requests timed out at 120 s; a focused one: BLOCK on an orphan-sweep race
+      that the real sweep rules exclude, plus a warning on lost-fence orphans, fixed; follow-up with the sweep rules:
+      APPROVE)
 - [ ] **Your review** before push / PR
 
 # S1.3-A — pure deterministic selection / ranking core (DONE, PR #20, merged as `5c7f06d`)
