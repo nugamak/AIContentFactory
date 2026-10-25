@@ -68,7 +68,7 @@ def test_every_feature_has_one_reason_code_and_the_order_follows_the_configurati
 
 def test_the_pause_features_follow_the_silence_next_to_the_clip():
     scored = run(numbered(20), first_ms=500, tail_ms=2000)          # 500 ms before the first word, 2 s after the last
-    assert val(scored, "pause_start") == 500 and val(scored, "pause_end") == 1000      # strong_pause_ms = 1000: 1000 * 500 / 1000
+    assert val(scored, "pause_start") == 500 and val(scored, "pause_end") == 1000      # strong_pause_ms is 1000: 500 / 1000
     assert val(run(numbered(20), first_ms=0, tail_ms=0), "pause_start") == 0
 
 
@@ -211,7 +211,7 @@ def test_russian_lexicon_and_case_folding():
     assert val(run("вот почему это важно".split(), language="ru"), "closure") == 1000 * 10 // 12
     assert val(run("подписывайтесь на канал".split(), language="ru"), "cta") == 1000
     assert val(run("вы знали это".split(), language="ru"), "hook_direct") == 1000
-    assert val(run("почему это важно".split(), language="en"), "hook_question") == 0          # the English lexicon is not Russian
+    assert val(run("почему это важно".split(), language="en"), "hook_question") == 0      # the English lexicon is not Russian
 
 
 def test_a_language_without_a_lexicon_keeps_the_structural_features_and_never_fails():

@@ -194,8 +194,8 @@ def set_iterations(tree, filename):
                 found.append(f"{where} iterates a set")
             elif isinstance(node, ast.comprehension) and unordered(node.iter):
                 found.append(f"{where} iterates a set in a comprehension")
-            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"list", "tuple", "iter", "next"} \
-                    and node.args and unordered(node.args[0]):
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                    and node.func.id in {"list", "tuple", "iter", "next"} and node.args and unordered(node.args[0]):
                 found.append(f"{where} turns a set into a sequence without sorting")
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "pop" \
                     and isinstance(node.func.value, ast.Name) and node.func.value.id in set_names and not node.args:

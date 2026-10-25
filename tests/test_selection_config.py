@@ -162,7 +162,7 @@ def test_lexicon_entries_are_normalised_deduplicated_sorted_and_checked():
         broken["lexicon"][code] = copy.deepcopy(broken["lexicon"]["en"])
         with pytest.raises(SelectionConfigError, match="language"):
             SelectionConfig.from_payload(broken)
-    for code in ("none", "und"):                                    # words the pool and the view use for "no lexicon / language"
+    for code in ("none", "und"):                                    # what a pool / a view say for "no lexicon / language"
         broken = payload()
         broken["lexicon"][code] = copy.deepcopy(broken["lexicon"]["en"])
         with pytest.raises(SelectionConfigError, match="reserved"):
