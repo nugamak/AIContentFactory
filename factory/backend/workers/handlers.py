@@ -25,6 +25,7 @@ def load_handlers() -> dict[str, Handler]:
     from factory.backend.pipeline import prepare  # noqa: F401  (registers s1.prepare; inert until activation)
     importlib.import_module("factory.backend.pipeline.transcribe")    # registers s1.transcribe; inert until activation
     importlib.import_module("factory.backend.pipeline.select")        # registers s1.select; inert until activation
+    importlib.import_module("factory.backend.pipeline.rank")          # registers s1.rank; inert until activation
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     return HANDLERS

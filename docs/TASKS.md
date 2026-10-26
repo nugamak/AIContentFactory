@@ -1,4 +1,29 @@
-# S1.3-B — the `s1.select` stage (DONE locally; not pushed, awaiting review)
+# S1.3-C — `s1.rank`, ContentItems, fan-out and reconcile (DONE locally; not pushed, awaiting review)
+
+Scope (DECISIONS S1.3-C-*): branch `feat/s1-3c-rank-contentitems` from main `6ad238f`. The real `s1.rank` stage on the
+existing primitives plus one new fenced move (`transition.fan_out`) and its maintenance rule (`reconcile_fanout`). No
+change to the selection core, no new ranking rule, no `s1.preview` handler (S1.4), no render / QA / publish, no
+activation (finalize unchanged), no migration, no new dependency.
+
+- [x] Decisions recorded in `docs/DECISIONS.md` (S1.3-C-RANK, -K, -POOL-INPUT, -ITEMS, -CAPTION, -FANOUT, -RECONCILE,
+      -OUTCOMES; -OUTCOMES and -POOL-INPUT refined after the Astra review)
+- [x] `pipeline/select.py`: the expected TRANSCRIPT key and the pool identity check moved to module level, unchanged
+- [x] `pipeline/transition.py`: `fan_out` (one fenced transaction), `reconcile_fanout`, the ItemsExist guard in
+      `restart_stage_in`
+- [x] `pipeline/rank.py`: frozen configuration checks, K, the exact expected pool, redirect / mismatch, `rank_pool`,
+      cancellation checks, the fan-out; handler registered; `reconcile_fanout` in the maintenance tick
+- [x] Tests (`tests/test_pipeline_rank.py`, 100): input pool, K, ContentItems, fan-out, fencing, cancellation, injected
+      rollback (SQLite triggers), reconcile, caption preset, the real worker; the three assertions that pinned "no
+      `s1.rank` handler" now pin the `s1.preview` boundary
+- [x] Suites: rank + select + pipeline + selection + queue / model / worker 852 (before the last cancellation check);
+      full with extras 1763 passed / 2 skipped; base (throw-away venv without extras) 1756 passed / 9 skipped; `git diff --check` clean
+- [x] External review: Astra, four focused requests (fan-out: BLOCK from an abbreviation in my context, then APPROVE;
+      reconcile_fanout: APPROVE; the stage: BLOCK on two points, the cancellation one fixed, the file-replacement one
+      answered (outside the threat model), then APPROVE with that warning; the whole module: the same point, then
+      APPROVE)
+- [ ] **Your review** before push / PR
+
+# S1.3-B — the `s1.select` stage (DONE, PR #21, merged as `6ad238f`)
 
 Scope (DECISIONS S1.3-B-*): branch `feat/s1-3b-selection-stage` from main `5c7f06d`. The real `s1.select` stage on the
 existing primitives (fenced begin / advance / fail / redirect, `producer_key`, G2 reuse, atomic write, G4 commit check).
@@ -16,7 +41,7 @@ QA / publish, no activation (finalize keeps its development snapshot), no migrat
 - [x] External review: Astra (two full-context requests timed out at 120 s; a focused one: BLOCK on an orphan-sweep race
       that the real sweep rules exclude, plus a warning on lost-fence orphans, fixed; follow-up with the sweep rules:
       APPROVE)
-- [ ] **Your review** before push / PR
+- [x] Your review; pushed, PR #21 merged
 
 # S1.3-A — pure deterministic selection / ranking core (DONE, PR #20, merged as `5c7f06d`)
 
