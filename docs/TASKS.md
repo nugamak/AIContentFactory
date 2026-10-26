@@ -1,4 +1,30 @@
-# S1.3-C — `s1.rank`, ContentItems, fan-out and reconcile (DONE locally; not pushed, awaiting review)
+# S1.4 — the `s1.preview` stage (DONE locally; not pushed, awaiting review)
+
+Scope (DECISIONS S1.4-*): branch `feat/s1-4-preview` from main `f953f0f`. The real `s1.preview` handler on the existing
+primitives plus two fenced per-item moves (`transition.begin_preview`, `commit_preview`) and the success fan-in in
+`reconcile_fanout`. No captions (S1.4-CAPTION), no Smart Reframe, no GPU encoder, no QA / publish handler, no change to
+selection / ranking, no activation (finalize unchanged), no migration, no new dependency.
+
+- [x] Audit of the existing contract (no preview format existed); decisions recorded first in `docs/DECISIONS.md`
+      (S1.4-SCOPE, -FORMAT, -RANGE, -FRAMING, -CAPTION, -ASR, -INPUT, -KEY, -REUSE, -FENCE, -COMMIT, -CANCEL, -OUTCOMES,
+      -FANIN, -REVIEW, -TESTS)
+- [x] `core/ffmpeg.py`: `run` takes the job's cancel event, kills the whole tree on a cancel or a timeout, bounded drain;
+      `core/process.py`: `descendants`
+- [x] `pipeline/transition.py`: `begin_preview`, `owns_preview`, `commit_preview`; the S1.4-FANIN rule in
+      `reconcile_fanout` (QUALITY_CHECKS, no job, never COMPLETED)
+- [x] `pipeline/preview.py`: exact item and source (G2), range checks, producer key, reuse / demotion, CPU libx264 + AAC
+      MP4 720x1280 with FIT_BLUR / CENTER, ffprobe validation, no-overwrite move, fenced commit, cancellation, outcomes;
+      handler registered
+- [x] Tests (`tests/test_pipeline_preview.py`, 82): input, lineage, producer key, reuse, argv, FFmpeg failures, timeout /
+      cancel tree kill (incl. an orphaned descendant), stale worker, injected commit failures (SQLite triggers), move /
+      G4 failures, cancellation before / during / after FFmpeg / after the move / after the commit, fan-in (real worker,
+      mixed, cancelled, open, all failed), real-media acceptance (ffprobe, duration, same bytes on this build)
+- [x] The four S1.3 assertions that pinned "no `s1.preview` handler" now pin the S1.4 boundary (S1.4-TESTS); exact
+      `reconcile_fanout` results also assert `"fanned_in": []`
+- [x] External review: Astra, BLOCK (orphaned-descendant pipe hang) fixed, then APPROVE with the residual as a warning
+- [ ] **Your review** before push / PR
+
+# S1.3-C — `s1.rank`, ContentItems, fan-out and reconcile (DONE, PR #22, merged as `f953f0f`)
 
 Scope (DECISIONS S1.3-C-*): branch `feat/s1-3c-rank-contentitems` from main `6ad238f`. The real `s1.rank` stage on the
 existing primitives plus one new fenced move (`transition.fan_out`) and its maintenance rule (`reconcile_fanout`). No
