@@ -9,6 +9,7 @@ production transaction itself is what has to roll back."""
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import sys
 import threading
@@ -225,10 +226,12 @@ def test_the_stage_reads_no_asr_configuration_transcript_or_caption_preset():
 # -- pure contract: the range, the key, the argv, the output check (no FFmpeg needed) ---------------------------------
 
 FACTS = pv.SourceFacts(duration_us=8 * SECOND, video_index=0, audio_index=1)
+BUILD = "f" * 64                                         # an FFmpeg build fingerprint (S1.4-KEY)
 
 
 def params(**kw):
-    values = {"start_us": SECOND, "end_us": 3 * SECOND, "framing_policy": "FIT_BLUR", "facts": FACTS, **kw}
+    values = {"start_us": SECOND, "end_us": 3 * SECOND, "framing_policy": "FIT_BLUR", "facts": FACTS,
+              "ffmpeg_fingerprint": BUILD, **kw}
     return pv.preview_params(**values)
 
 
@@ -269,11 +272,50 @@ def test_the_producer_key_commits_every_byte_affecting_input_and_nothing_else():
     assert key != pv.preview_key(sha, {**params(), "profile": {**pv.PROFILE, "crf": 23}}, rank=1)   # the profile
     assert key != pv.preview_key(sha, {**params(), "algo": "s1.preview/2"}, rank=1)
     assert key != pv.preview_key(sha, params(), rank=2)                           # the item slot (S1.4-KEY)
+    assert key == pv.preview_key(sha, params(ffmpeg_fingerprint=BUILD), rank=1)   # the same FFmpeg build
+    assert key != pv.preview_key(sha, params(ffmpeg_fingerprint="e" * 64), rank=1)   # another FFmpeg build
     p = params()
     assert set(p) == {"schema", "algo", "time_domain", "start_us", "end_us", "framing_policy", "video_stream_index",
-                      "audio_stream_index", "profile"}                            # no generation, job, time, caption
+                      "audio_stream_index", "profile", "ffmpeg_fingerprint_sha256"}   # no generation, job, time
     with pytest.raises(pv.PreviewFailed):
         params(framing_policy="SMART")
+
+
+FIRST_LINE = "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+VERSION_TEXT = (FIRST_LINE + "\r\nbuilt with gcc 16.2.0\r\nconfiguration: --enable-gpl --enable-libx264  \r\n\r\n"
+                "libavcodec     63.  1.102 / 63.  1.102\r\n")
+
+
+def test_the_ffmpeg_fingerprint_is_the_normalized_build_text_and_never_the_install_path(monkeypatch):
+    seen = []
+
+    def version_of(exe, args, **kw):
+        seen.append((exe, args))
+        return ff.RunResult(0, VERSION_TEXT, "")
+    monkeypatch.setattr(ff, "run", version_of)
+    here = ff.fingerprint(ff.FFmpegTools(Path("C:/one place/ffmpeg.exe"), None))
+    there = ff.fingerprint(ff.FFmpegTools(Path("/opt/other/bin/ffmpeg"), None))
+    assert here == there                                                           # same build, any path
+    assert seen[0][1] == ["-hide_banner", "-version"]
+    text = ff.normalized_version_text(VERSION_TEXT)
+    assert text == (FIRST_LINE + "\nbuilt with gcc 16.2.0\nconfiguration: --enable-gpl --enable-libx264\n"
+                    "libavcodec     63.  1.102 / 63.  1.102")
+    assert here.sha256 == hashlib.sha256(text.encode("utf-8")).hexdigest() and here.version_line == FIRST_LINE
+    assert ff.normalized_version_text(VERSION_TEXT.replace("\r\n", "\n")) == text   # line endings do not matter
+    other = VERSION_TEXT.replace("63.  1.102", "63.  2.100")
+    monkeypatch.setattr(ff, "run", lambda *a, **k: ff.RunResult(0, other, ""))
+    assert ff.fingerprint(ff.FFmpegTools(Path("x"), None)).sha256 != here.sha256  # another build, another fingerprint
+    for broken in (ff.RunResult(1, VERSION_TEXT, ""), ff.RunResult(0, "", ""), ff.RunResult(0, "not ffmpeg", "")):
+        monkeypatch.setattr(ff, "run", lambda *a, _r=broken, **k: _r)
+        assert ff.fingerprint(ff.FFmpegTools(Path("x"), None)) is None
+
+
+def test_the_real_ffmpeg_fingerprint_is_stable_and_path_free(prepare_env):
+    tools = tools_or_skip(prepare_env[0])
+    first, second = ff.fingerprint(tools), ff.fingerprint(tools)
+    assert first is not None and first == second and len(first.sha256) == 64
+    text = ff.normalized_version_text(ff.run(tools.ffmpeg, ["-hide_banner", "-version"]).stdout)
+    assert str(tools.bin_dir) not in text and tools.bin_dir.as_posix() not in text
 
 
 def test_the_ffmpeg_argv_is_the_exact_contract_and_keeps_paths_with_spaces_whole():
@@ -420,12 +462,16 @@ def test_a_preview_is_rendered_from_the_exact_range_and_the_item_becomes_ready(p
     assert art["producer"]["algo"] == "s1.preview/1" and art["producer"]["tool"] == "ffmpeg"
     with engine.connect() as c:
         source_sha = c.execute(select(Artifact.sha256).where(Artifact.id == source_id)).scalar_one()
+    build = ff.fingerprint(tools_or_skip(prepare_env[0]))
     expected = pv.preview_key(source_sha, pv.preview_params(start_us=SECOND, end_us=3 * SECOND,
-                                                            framing_policy="FIT_BLUR", facts=FACTS), rank=1)
+                                                            framing_policy="FIT_BLUR", facts=FACTS,
+                                                            ffmpeg_fingerprint=build.sha256), rank=1)
     assert art["producer_key"] == expected
+    assert (art["producer"]["ffmpeg_fingerprint_sha256"], art["producer"]["version"]) == (build.sha256,
+                                                                                         build.version_line)
+    assert art["producer"]["params"]["ffmpeg_fingerprint_sha256"] == build.sha256
     path = file_of(prepare_env, art)
     assert path.stat().st_size == art["size_bytes"]
-    import hashlib
     assert hashlib.sha256(path.read_bytes()).hexdigest() == art["sha256"]
     done = item(engine, row["id"])
     assert (done["preview_state"], done["suggestion_preview_artifact_id"]) == ("READY", art["id"])
@@ -607,6 +653,35 @@ def test_an_intact_committed_preview_is_reused_without_ffmpeg(prepare_env, clip)
     done = item(engine, row["id"])
     assert (done["preview_state"], done["suggestion_preview_artifact_id"], done["preview_generation"]) == (
         "READY", first["id"], 1)
+
+
+def test_a_preview_of_another_ffmpeg_build_is_never_reused(prepare_env, clip, monkeypatch):
+    """S1.4-KEY: the fingerprint is computed before the reuse lookup; another build renders again under its own key."""
+    engine = prepare_env[1]
+    run_id, _source, (row,) = fanned_out(prepare_env, clip)
+    run(preview_ctx(prepare_env))
+    (first,) = previews_of(engine, run_id)
+    retry_item(prepare_env, run_id, row)
+    real = ff.fingerprint
+    monkeypatch.setattr(pv.ff, "fingerprint", lambda tools: ff.Fingerprint("e" * 64, real(tools).version_line))
+    spy = Spy()
+    out = run(preview_ctx(prepare_env), spy)
+    assert spy.renders() == 1 and out["reused"] is False and out["preview"] != first["id"]
+    rows = {r["id"]: r for r in previews_of(engine, run_id)}
+    assert set(rows) == {first["id"], out["preview"]}                               # both COMPLETE, each its own key
+    assert rows[out["preview"]]["producer_key"] != first["producer_key"]
+    assert rows[out["preview"]]["producer"]["ffmpeg_fingerprint_sha256"] == "e" * 64
+    assert item(engine, row["id"])["suggestion_preview_artifact_id"] == out["preview"]
+
+
+def test_an_unreadable_ffmpeg_version_is_ffmpeg_missing(prepare_env, clip, monkeypatch):
+    run_id, _source, (row,) = fanned_out(prepare_env, clip)
+    monkeypatch.setattr(pv.ff, "fingerprint", lambda tools: None)
+    spy = Spy()
+    with pytest.raises(PermanentJobError, match="^FFMPEG_MISSING: ffmpeg -version"):
+        run(preview_ctx(prepare_env), spy)
+    assert spy.calls == []
+    nothing_committed(prepare_env, run_id, row["id"])
 
 
 @pytest.mark.parametrize("damage", ["flip", "truncate", "remove"])
@@ -966,3 +1041,20 @@ def test_the_fan_in_never_touches_a_run_outside_fan_out(prepare_env, clip):
         conn.execute(update(transition._run).where(transition._run.c.id == run_id).values(current_job_id=new_ulid()))
     assert transition.reconcile_fanout(engine)["fanned_in"] == []
     assert run_row(engine, run_id)["stage"] == "PREPARING_PREVIEWS"
+
+
+def test_repeated_maintenance_leaves_a_run_parked_at_quality_checks_untouched(prepare_env, clip):
+    """ChatGPT S1.4 adjudication: a run at QUALITY_CHECKS with no current job is neither a serial run behind a dead job
+    (never STAGE_LOST) nor still in fan-out, whatever its finished preview jobs and however often maintenance runs."""
+    settings, engine, _account = prepare_env
+    run_id, _source, _items = fanned_out(prepare_env, clip, THREE[:2])
+    Worker(settings, engine, ResourceClass.CPU, idle_exit_s=0.5).run()
+    assert maintenance.run_once(settings, engine)["fan_out_runs"]["fanned_in"] == [run_id]
+    parked = run_row(engine, run_id)
+    assert (parked["state"], parked["stage"], parked["current_job_id"], parked["outcome_code"]) == (
+        "RUNNING", "QUALITY_CHECKS", None, None)
+    for _ in range(3):
+        result = maintenance.run_once(settings, engine)
+        assert result["closed_runs"] == [] and result["fan_out_runs"] == {"items": [], "runs": [], "fanned_in": []}
+    assert transition.reconcile_serial(engine) == []
+    assert run_row(engine, run_id) == parked

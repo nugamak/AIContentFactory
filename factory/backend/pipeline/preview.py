@@ -130,13 +130,16 @@ def checked_range(item: dict[str, Any], facts: SourceFacts) -> tuple[int, int]:
     return start, end
 
 
-def preview_params(*, start_us: int, end_us: int, framing_policy: str, facts: SourceFacts) -> dict[str, Any]:
-    """S1.4-KEY: every parameter that changes the preview bytes (the source sha256 is the key's input)."""
+def preview_params(*, start_us: int, end_us: int, framing_policy: str, facts: SourceFacts,
+                   ffmpeg_fingerprint: str) -> dict[str, Any]:
+    """S1.4-KEY: every parameter that changes the preview bytes (the source sha256 is the key's input), the FFmpeg build
+    included (``core.ffmpeg.fingerprint``): bytes are reproducible only within one build."""
     if framing_policy not in FRAMING_GRAPHS:
         raise PreviewFailed(PREVIEW_INPUT_INVALID, "the item's framing policy has no preview graph")
     return {"schema": SCHEMA, "algo": ALGO, "time_domain": "SOURCE", "start_us": start_us, "end_us": end_us,
             "framing_policy": framing_policy, "video_stream_index": facts.video_index,
-            "audio_stream_index": facts.audio_index, "profile": PROFILE}
+            "audio_stream_index": facts.audio_index, "profile": PROFILE,
+            "ffmpeg_fingerprint_sha256": ffmpeg_fingerprint}
 
 
 def preview_key(source_sha256: str, params: dict[str, Any], rank: int) -> str:
@@ -249,15 +252,19 @@ class _Attempt:
         source, src = self._source()
         facts = source_facts(source["media_info"])
         start, end = checked_range(self.item, facts)
-        params = preview_params(start_us=start, end_us=end, framing_policy=self.item["framing_policy"], facts=facts)
+        tools = ff.locate(self.ctx.settings.ffmpeg_candidates())
+        if tools is None or tools.ffprobe is None:
+            raise PreviewFailed(FFMPEG_MISSING, "ffmpeg / ffprobe not found")
+        build = ff.fingerprint(tools)                                           # S1.4-KEY: before the reuse lookup
+        if build is None:
+            raise PreviewFailed(FFMPEG_MISSING, "ffmpeg -version could not be read")
+        params = preview_params(start_us=start, end_us=end, framing_policy=self.item["framing_policy"], facts=facts,
+                                ffmpeg_fingerprint=build.sha256)
         key = preview_key(source["sha256"], params, self.item["rank"])
         reused = self._reusable(key)
         if reused is not None:
             self.ctx.check_cancelled()
             return self._commit(source, key, reused=reused)
-        tools = ff.locate(self.ctx.settings.ffmpeg_candidates())
-        if tools is None or tools.ffprobe is None:
-            raise PreviewFailed(FFMPEG_MISSING, "ffmpeg / ffprobe not found")
         self.workdir.mkdir(parents=True, exist_ok=True)
         need = (end - start) * BYTES_PER_SECOND // 1_000_000 + 64 * 1024**2
         if self._disk_low(need):
@@ -267,7 +274,7 @@ class _Attempt:
         self._render(tools, src, out, params, end - start, need)
         media_info = self._validate(tools, out, end - start)
         self.ctx.check_cancelled()                                              # after FFmpeg, before the commit
-        return self._commit(source, key, out=out, params=params, media_info=media_info, tools=tools)
+        return self._commit(source, key, out=out, params=params, media_info=media_info, build=build)
 
     # -- the input ------------------------------------------------------------------------------------------------
     def _source(self) -> tuple[dict[str, Any], Path]:
@@ -356,11 +363,11 @@ class _Attempt:
     # -- the commit (S1.4-COMMIT) ---------------------------------------------------------------------------------
     def _commit(self, source: dict[str, Any], key: str, *, reused: dict[str, Any] | None = None,
                 out: Path | None = None, params: dict[str, Any] | None = None, media_info: dict[str, Any] | None = None,
-                tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
+                build: ff.Fingerprint | None = None) -> dict[str, Any]:
         row: dict[str, Any] | None = None
         final: Path | None = None
         if reused is None:
-            assert out is not None and params is not None and tools is not None
+            assert out is not None and params is not None and build is not None
             artifact_id = new_ulid()
             rel = self.paths.run_rel_path(self.run_id, artifact_id, EXT)
             final = self.paths.resolve_rel(self.account_id, rel)
@@ -375,7 +382,8 @@ class _Attempt:
                    "content_item_id": self.item_id, "artifact_class": ARTIFACT_CLASS, "state": "COMPLETE",
                    "producer_key": key, "rel_path": rel, "sha256": digest, "size_bytes": size,
                    "media_type": MEDIA_TYPE, "time_domain": "CLIP", "derived_from_id": source["id"],
-                   "producer": {"tool": "ffmpeg", "version": ff.version(tools)[0], "algo": ALGO, "params": params,
+                   "producer": {"tool": "ffmpeg", "version": build.version_line,
+                                "ffmpeg_fingerprint_sha256": build.sha256, "algo": ALGO, "params": params,
                                 "job_id": self.job_id, "attempt": self.ctx.lease.attempt,
                                 "generation": self.generation, "content_item_id": self.item_id},
                    "media_info": media_info, "retention_class": "KEEP_WITH_RUN", "created_at": now,

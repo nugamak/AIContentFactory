@@ -15,14 +15,17 @@ selection / ranking, no activation (finalize unchanged), no migration, no new de
 - [x] `pipeline/preview.py`: exact item and source (G2), range checks, producer key, reuse / demotion, CPU libx264 + AAC
       MP4 720x1280 with FIT_BLUR / CENTER, ffprobe validation, no-overwrite move, fenced commit, cancellation, outcomes;
       handler registered
-- [x] Tests (`tests/test_pipeline_preview.py`, 82): input, lineage, producer key, reuse, argv, FFmpeg failures, timeout /
+- [x] Tests (`tests/test_pipeline_preview.py`, 87): input, lineage, producer key, reuse, argv, FFmpeg failures, timeout /
       cancel tree kill (incl. an orphaned descendant), stale worker, injected commit failures (SQLite triggers), move /
       G4 failures, cancellation before / during / after FFmpeg / after the move / after the commit, fan-in (real worker,
       mixed, cancelled, open, all failed), real-media acceptance (ffprobe, duration, same bytes on this build)
 - [x] The four S1.3 assertions that pinned "no `s1.preview` handler" now pin the S1.4 boundary (S1.4-TESTS); exact
       `reconcile_fanout` results also assert `"fanned_in": []`
 - [x] External review: Astra, BLOCK (orphaned-descendant pipe hang) fixed, then APPROVE with the residual as a warning
-- [ ] **Your review** before push / PR
+- [x] ChatGPT review: one REAL_BLOCKER (the FFmpeg build missing from the preview producer identity) fixed as
+      S1.4-KEY (amended): `core.ffmpeg.fingerprint` in the key, computed before reuse; the other points accepted
+      (S1.4-ADJUDICATION); a regression test for a run parked at QUALITY_CHECKS
+- [ ] **Final approval-to-push**
 
 # S1.3-C — `s1.rank`, ContentItems, fan-out and reconcile (DONE, PR #22, merged as `f953f0f`)
 

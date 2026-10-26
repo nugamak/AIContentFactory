@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import signal
@@ -123,6 +124,29 @@ def version(tools: FFmpegTools) -> tuple[str, int | None]:
     line = (result.stdout or result.stderr).splitlines()[0] if (result.stdout or result.stderr) else ""
     match = re.search(r"version\s+n?(\d+)\.", line)
     return line, int(match.group(1)) if match else None
+
+
+@dataclass(frozen=True)
+class Fingerprint:
+    sha256: str          # the build identity a producer key may commit to
+    version_line: str    # human-readable, for provenance
+
+
+def normalized_version_text(text: str) -> str:
+    """``ffmpeg -version`` output in canonical form: one line ending, no trailing whitespace, no empty lines."""
+    lines = (line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+    return "\n".join(line for line in lines if line)
+
+
+def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
+    """The FFmpeg build behind ``tools``: sha256 of the normalized ``-version`` output (version, compiler, configure
+    flags, linked library versions). It holds no executable path, no local timestamp and nothing random, so the same
+    build gives the same fingerprint wherever it is installed. None when the output cannot be read."""
+    result = run(tools.ffmpeg, ["-hide_banner", "-version"], timeout=20)
+    text = normalized_version_text(result.stdout)
+    if not result.ok or not text.startswith("ffmpeg version "):
+        return None
+    return Fingerprint(hashlib.sha256(text.encode("utf-8")).hexdigest(), text.split("\n", 1)[0])
 
 
 def list_names(tools: FFmpegTools, flag: str) -> set[str]:
