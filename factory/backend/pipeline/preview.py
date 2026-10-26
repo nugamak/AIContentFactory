@@ -257,7 +257,7 @@ class _Attempt:
             raise PreviewFailed(FFMPEG_MISSING, "ffmpeg / ffprobe not found")
         build = ff.fingerprint(tools)                                           # S1.4-KEY: before the reuse lookup
         if build is None:
-            raise PreviewFailed(FFMPEG_MISSING, "ffmpeg -version could not be read")
+            raise PreviewFailed(FFMPEG_MISSING, "the FFmpeg build could not be fingerprinted (binary, shim target or -version)")
         params = preview_params(start_us=start, end_us=end, framing_policy=self.item["framing_policy"], facts=facts,
                                 ffmpeg_fingerprint=build.sha256)
         key = preview_key(source["sha256"], params, self.item["rank"])

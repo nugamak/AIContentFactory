@@ -335,12 +335,93 @@ def test_an_unreadable_binary_or_version_has_no_fingerprint(tmp_path, monkeypatc
         assert ff.fingerprint(_binary(tmp_path / f"broken{i}", b"MZ")) is None
 
 
+SHIM_BYTES = b"MZ shim image " + "--shimgen-help --shimgen-noop".encode("utf-16-le")   # a .NET shim's strings
+
+
+def _noop_report(target: str) -> str:
+    return ("[shim]: Set up Shim to run with the following parameters:\r\n"
+            f"  path to executable: {target}\r\n  working directory: C:\\bin\r\n  is gui? False\r\n"
+            "  wait for exit? True\r\n  command (optional):\r\n")
+
+
+class ShimRun:
+    """ff.run for a fake Chocolatey shim: ``--shimgen-noop`` answers with the report, ``-version`` with the build text."""
+
+    def __init__(self, report: str):
+        self.report, self.calls = report, []
+
+    def __call__(self, exe, args, **kw):
+        self.calls.append((Path(exe), list(args)))
+        if args == ["--shimgen-noop"]:
+            return ff.RunResult(0, self.report, "")
+        return ff.RunResult(0, VERSION_TEXT, "")
+
+
+def test_a_normal_executable_is_its_own_encoding_binary_and_is_never_asked_shim_questions(tmp_path, monkeypatch):
+    fake = ShimRun("")
+    monkeypatch.setattr(ff, "run", fake)
+    normal = _binary(tmp_path / "plain", b"\x7fELF a real build")                   # Linux / macOS / non-shim
+    assert ff.encoding_binary(normal.ffmpeg) == normal.ffmpeg
+    found = ff.fingerprint(normal)
+    assert found.sha256 == ff.fingerprint_of(hashlib.sha256(b"\x7fELF a real build").hexdigest(), VERSION_TEXT)
+    assert [args for _exe, args in fake.calls] == [["-hide_banner", "-version"]]      # no --shimgen-noop
+
+
+@pytest.mark.parametrize("marker", ["ascii", "utf-16-le"])
+def test_a_chocolatey_shim_fingerprints_its_target_never_its_own_bytes(tmp_path, monkeypatch, marker):
+    target = _binary(tmp_path / "lib" / "ffmpeg" / "tools", b"MZ the real encoder, build 1")
+    shim_bytes = b"MZ shim image " + "--shimgen-help".encode(marker)
+    shim = _binary(tmp_path / "bin", shim_bytes)
+    fake = ShimRun(_noop_report(str(target.ffmpeg)))
+    monkeypatch.setattr(ff, "run", fake)
+    assert ff.encoding_binary(shim.ffmpeg) == target.ffmpeg.resolve()
+    found = ff.fingerprint(shim)
+    assert found.sha256 == ff.fingerprint_of(hashlib.sha256(b"MZ the real encoder, build 1").hexdigest(), VERSION_TEXT)
+    assert found.sha256 != ff.fingerprint_of(hashlib.sha256(shim_bytes).hexdigest(), VERSION_TEXT)
+    assert found == ff.fingerprint(target)                                         # the shim is transparent
+    assert (target.ffmpeg.resolve(), ["-hide_banner", "-version"]) in fake.calls      # the real build's text
+    target.ffmpeg.write_bytes(b"MZ the real encoder, build 2 (patched)")            # same shim, same text
+    assert ff.fingerprint(shim).sha256 != found.sha256                             # the target's bytes count
+
+
+def test_a_relative_shim_target_is_resolved_against_the_shim(tmp_path, monkeypatch):
+    target = _binary(tmp_path / "lib" / "ffmpeg", b"MZ relative target")
+    shim = _binary(tmp_path / "bin", SHIM_BYTES)
+    monkeypatch.setattr(ff, "run", ShimRun(_noop_report(f"..\\lib\\ffmpeg\\ffmpeg{ff.EXE}" if ff.EXE else
+                                                        "../lib/ffmpeg/ffmpeg")))
+    assert ff.encoding_binary(shim.ffmpeg) == target.ffmpeg.resolve()
+
+
+@pytest.mark.parametrize("case", ["no report", "no [shim] line", "two targets", "missing target", "not ffmpeg",
+                                  "a shim of a shim", "the shim itself"])
+def test_an_unresolvable_shim_target_fails_safely_never_fingerprinting_the_shim(tmp_path, monkeypatch, case):
+    shim = _binary(tmp_path / "bin", SHIM_BYTES)
+    real = _binary(tmp_path / "lib", b"MZ the real encoder")
+    other = tmp_path / "lib" / f"ffprobe{ff.EXE}"
+    other.write_bytes(b"MZ not the encoder")
+    nested = _binary(tmp_path / "nested", SHIM_BYTES + b" nested")
+    reports = {
+        "no report": "",
+        "no [shim] line": f"  path to executable: {real.ffmpeg}\n",
+        "two targets": _noop_report(str(real.ffmpeg)) + f"  path to executable: {real.ffmpeg}\n",
+        "missing target": _noop_report(str(tmp_path / "gone" / f"ffmpeg{ff.EXE}")),
+        "not ffmpeg": _noop_report(str(other)),
+        "a shim of a shim": _noop_report(str(nested.ffmpeg)),
+        "the shim itself": _noop_report(str(shim.ffmpeg)),
+    }
+    monkeypatch.setattr(ff, "run", ShimRun(reports[case]))
+    assert ff.encoding_binary(shim.ffmpeg) is None
+    assert ff.fingerprint(shim) is None                                            # -> FFMPEG_MISSING in the stage
+
+
 def test_the_real_ffmpeg_fingerprint_is_stable_and_path_free(prepare_env):
     tools = tools_or_skip(prepare_env[0])
     first, second = ff.fingerprint(tools), ff.fingerprint(tools)
     assert first is not None and first == second and len(first.sha256) == 64
     text = ff.normalized_version_text(ff.run(tools.ffmpeg, ["-hide_banner", "-version"]).stdout)
     assert str(tools.bin_dir) not in text and tools.bin_dir.as_posix() not in text
+    binary = ff.encoding_binary(tools.ffmpeg)                                     # a shim on the Windows CI
+    assert binary is not None and binary.stem.lower() == "ffmpeg" and not ff._looks_like_shim(binary)
 
 
 def test_the_ffmpeg_argv_is_the_exact_contract_and_keeps_paths_with_spaces_whole():
@@ -703,7 +784,7 @@ def test_an_unreadable_ffmpeg_version_is_ffmpeg_missing(prepare_env, clip, monke
     run_id, _source, (row,) = fanned_out(prepare_env, clip)
     monkeypatch.setattr(pv.ff, "fingerprint", lambda tools: None)
     spy = Spy()
-    with pytest.raises(PermanentJobError, match="^FFMPEG_MISSING: ffmpeg -version"):
+    with pytest.raises(PermanentJobError, match="^FFMPEG_MISSING: the FFmpeg build could not be fingerprinted"):
         run(preview_ctx(prepare_env), spy)
     assert spy.calls == []
     nothing_committed(prepare_env, run_id, row["id"])

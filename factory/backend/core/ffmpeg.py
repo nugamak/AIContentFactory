@@ -150,30 +150,76 @@ def fingerprint_of(executable_sha256: str, version_text: str) -> str:
 _FINGERPRINTS: dict[tuple[str, int, int, int], Fingerprint] = {}
 _FINGERPRINTS_LOCK = threading.Lock()
 
+# A Chocolatey (ShimGen) shim redirects to its target. It is small and carries its own ``--shimgen-*`` switches in its
+# strings (UTF-16 in a .NET image); ``--shimgen-noop`` reports the target without running it:
+#   [shim]: Set up Shim to run with the following parameters:
+#     path to executable: <target>
+SHIM_MARKER = "--shimgen-"
+SHIM_MAX_BYTES = 16 * 1024**2
+_SHIM_TARGET = re.compile(r"^\s*path to executable:\s*(.+?)\s*$", re.MULTILINE)
 
-def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
-    """The FFmpeg implementation behind ``tools``: ``fingerprint_of`` its executable bytes and its normalized
-    ``-version`` output (version, compiler, configure flags, linked library versions). The same bytes give the same
-    fingerprint wherever they are installed; other bytes or another build text give another. None when the binary or
-    its output cannot be read.
 
-    Cached per process under the file's path, size, mtime and inode: those only decide whether the binary must be hashed
-    again (a replaced binary gets a new entry) and never enter the fingerprint."""
+def _looks_like_shim(path: Path) -> bool:
+    if path.stat().st_size > SHIM_MAX_BYTES:                # a shim is a few hundred KB; a static FFmpeg is far larger
+        return False
+    data = path.read_bytes().lower()
+    return SHIM_MARKER.encode("ascii") in data or SHIM_MARKER.encode("utf-16-le") in data
+
+
+def encoding_binary(exe: Path) -> Path | None:
+    """The binary that actually encodes when ``exe`` runs: ``exe`` itself, or the target of a Chocolatey shim. None when
+    a shim's target cannot be resolved to exactly one existing ``ffmpeg`` file that is not a shim itself (then nothing
+    is fingerprinted: never the shim's own bytes)."""
     try:
-        stat = tools.ffmpeg.stat()
+        if not _looks_like_shim(exe):
+            return exe
     except OSError:
         return None
-    cache_key = (str(tools.ffmpeg), stat.st_size, stat.st_mtime_ns, stat.st_ino)
+    result = run(exe, ["--shimgen-noop"], timeout=20)
+    report = f"{result.stdout}\n{result.stderr}"
+    targets = _SHIM_TARGET.findall(report)
+    if "[shim]" not in report or len(targets) != 1:
+        return None
+    target = Path(targets[0].strip().strip('"'))
+    if not target.is_absolute():
+        target = exe.parent / target
+    try:
+        target = target.resolve(strict=True)
+        if not target.is_file() or target.stem.lower() != "ffmpeg" or target == exe.resolve() \
+                or _looks_like_shim(target):
+            return None
+    except OSError:
+        return None
+    return target
+
+
+def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
+    """The FFmpeg implementation behind ``tools``: ``fingerprint_of`` the bytes of the binary that encodes
+    (``encoding_binary``: the target of a Chocolatey shim, never the shim) and its normalized ``-version`` output
+    (version, compiler, configure flags, linked library versions). The same bytes give the same fingerprint wherever
+    they are installed; other bytes or another build text give another. None when the binary or its output cannot be
+    read.
+
+    Cached per process under that binary's path, size, mtime and inode: those only decide whether it must be hashed
+    again (a replaced binary gets a new entry) and never enter the fingerprint."""
+    binary = encoding_binary(tools.ffmpeg)
+    if binary is None:
+        return None
+    try:
+        stat = binary.stat()
+    except OSError:
+        return None
+    cache_key = (str(binary), stat.st_size, stat.st_mtime_ns, stat.st_ino)
     with _FINGERPRINTS_LOCK:
         cached = _FINGERPRINTS.get(cache_key)
     if cached is not None:
         return cached
-    result = run(tools.ffmpeg, ["-hide_banner", "-version"], timeout=20)
+    result = run(binary, ["-hide_banner", "-version"], timeout=20)
     text = normalized_version_text(result.stdout)
     if not result.ok or not text.startswith("ffmpeg version "):
         return None
     try:
-        executable_sha256 = sha256_file(tools.ffmpeg)
+        executable_sha256 = sha256_file(binary)
     except OSError:
         return None
     found = Fingerprint(fingerprint_of(executable_sha256, text), text.split("\n", 1)[0])
