@@ -206,14 +206,14 @@ def retry_item(env, run_id, row, generation=1):
 
 # -- registration and the boundary ---------------------------------------------------------------------------------
 
-def test_the_stage_is_registered_and_is_the_end_of_the_s1_chain():
+def test_the_stage_is_registered_and_hands_the_run_to_the_quality_checks():
     handlers = load_handlers()
     assert handlers["s1.preview"] is pv.preview
-    assert stages.PREVIEW.next_stage is None and stages.PREVIEW.fan_out is None
+    assert stages.PREVIEW.next_stage == "s1.quality" and stages.PREVIEW.fan_out is None   # the fan-in (S1.5-START)
     assert stages.PREVIEW.resource_class is ResourceClass.CPU                     # no GPU, no NVENC (S1.4-FORMAT)
     assert sorted(n for n in handlers if n.startswith("s1.")) == [d.job_stage for d in sorted(
-        stages.DETERMINISTIC_CHAIN, key=lambda d: d.job_stage)]                    # nothing past the chain (no QA)
-    assert transition.FAN_IN_RUN_STAGE == "QUALITY_CHECKS"
+        stages.DETERMINISTIC_CHAIN, key=lambda d: d.job_stage)]                    # nothing past the chain
+    assert transition.FAN_IN_RUN_STAGE == "QUALITY_CHECKS" and transition.FAN_IN_SUCCESSOR is stages.QUALITY
 
 
 def test_the_stage_reads_no_asr_configuration_transcript_or_caption_preset():
@@ -1076,11 +1076,14 @@ def test_the_real_worker_renders_every_item_and_maintenance_hands_the_run_to_qua
     result = maintenance.run_once(settings, engine)
     assert result["fan_out_runs"] == {"items": [], "runs": [], "fanned_in": [run_id]}
     run_ = run_row(engine, run_id)
+    (qa_job,) = jobs_of(engine, run_id, "s1.quality")                              # S1.5-START: exactly one QA job
     assert (run_["state"], run_["stage"], run_["current_job_id"], run_["outcome_code"], run_["finished_at"]) == (
-        "RUNNING", "QUALITY_CHECKS", None, None, None)                               # never COMPLETED
+        "RUNNING", "QUALITY_CHECKS", qa_job["id"], None, None)                         # never COMPLETED here
+    assert qa_job["idempotency_key"] == stages.QUALITY.key(run_id, 0) and qa_job["state"] == "QUEUED"
     assert run_["checkpoint"] == checkpoint
     jobs = jobs_of(engine, run_id)
-    assert {j["stage"] for j in jobs} == {"s1.prepare", "s1.transcribe", "s1.select", "s1.rank", "s1.preview"}
+    assert {j["stage"] for j in jobs} == {"s1.prepare", "s1.transcribe", "s1.select", "s1.rank", "s1.preview",
+                                          "s1.quality"}
     assert maintenance.run_once(settings, engine)["fan_out_runs"] == {"items": [], "runs": [], "fanned_in": []}
     assert run_row(engine, run_id) == run_                                            # idempotent
     assert len(items) == 3 == len(previews_of(engine, run_id))
@@ -1149,18 +1152,19 @@ def test_the_fan_in_never_touches_a_run_outside_fan_out(prepare_env, clip):
     assert run_row(engine, run_id)["stage"] == "PREPARING_PREVIEWS"
 
 
-def test_repeated_maintenance_leaves_a_run_parked_at_quality_checks_untouched(prepare_env, clip):
-    """ChatGPT S1.4 adjudication: a run at QUALITY_CHECKS with no current job is neither a serial run behind a dead job
-    (never STAGE_LOST) nor still in fan-out, whatever its finished preview jobs and however often maintenance runs."""
+def test_repeated_maintenance_hands_a_run_to_quality_checks_once_and_never_loses_it(prepare_env, clip):
+    """ChatGPT S1.4 adjudication, at the S1.5 boundary: the run at QUALITY_CHECKS behind its one QA job is neither a
+    serial run behind a dead job (never STAGE_LOST) nor in fan-out again, however often maintenance runs."""
     settings, engine, _account = prepare_env
     run_id, _source, _items = fanned_out(prepare_env, clip, THREE[:2])
     Worker(settings, engine, ResourceClass.CPU, idle_exit_s=0.5).run()
     assert maintenance.run_once(settings, engine)["fan_out_runs"]["fanned_in"] == [run_id]
     parked = run_row(engine, run_id)
+    (qa_job,) = jobs_of(engine, run_id, "s1.quality")
     assert (parked["state"], parked["stage"], parked["current_job_id"], parked["outcome_code"]) == (
-        "RUNNING", "QUALITY_CHECKS", None, None)
+        "RUNNING", "QUALITY_CHECKS", qa_job["id"], None)
     for _ in range(3):
         result = maintenance.run_once(settings, engine)
         assert result["closed_runs"] == [] and result["fan_out_runs"] == {"items": [], "runs": [], "fanned_in": []}
     assert transition.reconcile_serial(engine) == []
-    assert run_row(engine, run_id) == parked
+    assert run_row(engine, run_id) == parked and len(jobs_of(engine, run_id, "s1.quality")) == 1

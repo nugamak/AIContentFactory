@@ -40,9 +40,12 @@ SELECT = StageDef("s1.select", "s1:select:{owner}:g{gen}", "FINDING_MOMENTS", Re
                   next_stage="s1.rank")
 RANK = StageDef("s1.rank", "s1:rank:{owner}:g{gen}", "FINDING_MOMENTS", ResourceClass.CPU,
                 fan_out="s1.preview")
-PREVIEW = StageDef("s1.preview", "s1p:{owner}:g{gen}", "PREPARING_PREVIEWS", ResourceClass.CPU)
+# A fan-out child's ``next_stage`` is the stage the fan-in hands the run to once every item is settled (S1.5-START).
+PREVIEW = StageDef("s1.preview", "s1p:{owner}:g{gen}", "PREPARING_PREVIEWS", ResourceClass.CPU,
+                   next_stage="s1.quality")
+QUALITY = StageDef("s1.quality", "s1:quality:{owner}:g{gen}", "QUALITY_CHECKS", ResourceClass.CPU)
 
-DETERMINISTIC_CHAIN: tuple[StageDef, ...] = (PREPARE, TRANSCRIBE, SELECT, RANK, PREVIEW)
+DETERMINISTIC_CHAIN: tuple[StageDef, ...] = (PREPARE, TRANSCRIBE, SELECT, RANK, PREVIEW, QUALITY)
 BY_JOB_STAGE: dict[str, StageDef] = {s.job_stage: s for s in DETERMINISTIC_CHAIN}
 # The stage finalize will enqueue once S1 is activated (not before: S1-DEFERRED-ACTIVATION).
 ENTRY = PREPARE

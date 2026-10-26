@@ -204,7 +204,7 @@ def test_the_deterministic_chain_is_declared_in_order():
         chain.append(current.job_stage)
         nxt = current.next_stage or current.fan_out
         current = stages.stage(nxt) if nxt else None
-    assert chain == ["s1.prepare", "s1.transcribe", "s1.select", "s1.rank", "s1.preview"]
+    assert chain == ["s1.prepare", "s1.transcribe", "s1.select", "s1.rank", "s1.preview", "s1.quality"]   # S1.5
     assert "s1.rank_ai" not in stages.BY_JOB_STAGE                         # paid path never on this chain
     for definition in stages.DETERMINISTIC_CHAIN:
         assert len(definition.key("Z" * 26, 999)) <= 64
@@ -221,8 +221,8 @@ def test_transcription_runs_on_the_device_pinned_in_the_run():
 def test_implemented_handlers_only_enqueue_declared_stages(env):
     handlers = load_handlers()
     implemented = [stages.BY_JOB_STAGE[name] for name in handlers if name.startswith("s1.")]
-    assert sorted(d.job_stage for d in implemented) == ["s1.prepare", "s1.preview", "s1.rank", "s1.select",
-                                                     "s1.transcribe"]  # S1.4
+    assert sorted(d.job_stage for d in implemented) == ["s1.prepare", "s1.preview", "s1.quality", "s1.rank",
+                                                     "s1.select", "s1.transcribe"]  # S1.5
     for definition in implemented:
         for successor in (definition.next_stage, definition.fan_out):
             if successor is not None:
