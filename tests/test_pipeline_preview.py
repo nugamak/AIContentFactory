@@ -286,28 +286,53 @@ VERSION_TEXT = (FIRST_LINE + "\r\nbuilt with gcc 16.2.0\r\nconfiguration: --enab
                 "libavcodec     63.  1.102 / 63.  1.102\r\n")
 
 
-def test_the_ffmpeg_fingerprint_is_the_normalized_build_text_and_never_the_install_path(monkeypatch):
-    seen = []
+def _binary(directory: Path, data: bytes) -> ff.FFmpegTools:
+    directory.mkdir(parents=True, exist_ok=True)
+    exe = directory / f"ffmpeg{ff.EXE}"
+    exe.write_bytes(data)
+    return ff.FFmpegTools(exe, None)
 
-    def version_of(exe, args, **kw):
-        seen.append((exe, args))
-        return ff.RunResult(0, VERSION_TEXT, "")
-    monkeypatch.setattr(ff, "run", version_of)
-    here = ff.fingerprint(ff.FFmpegTools(Path("C:/one place/ffmpeg.exe"), None))
-    there = ff.fingerprint(ff.FFmpegTools(Path("/opt/other/bin/ffmpeg"), None))
-    assert here == there                                                           # same build, any path
-    assert seen[0][1] == ["-hide_banner", "-version"]
+
+def test_the_ffmpeg_fingerprint_commits_the_executable_bytes_and_the_build_text_never_the_path(tmp_path, monkeypatch):
+    texts = {}                                                                     # the -version output per binary
+    monkeypatch.setattr(ff, "run", lambda exe, args, **kw: ff.RunResult(0, texts.get(Path(exe), VERSION_TEXT), ""))
+    here = _binary(tmp_path / "one place", b"MZ build A")
+    there = _binary(tmp_path / "another" / "bin", b"MZ build A")                  # the same bytes elsewhere
+    patched = _binary(tmp_path / "patched", b"MZ build A, patched")               # other bytes, the same text
+    rebuilt = _binary(tmp_path / "rebuilt", b"MZ build A")
+    texts[rebuilt.ffmpeg] = VERSION_TEXT.replace("63.  1.102", "63.  2.100")       # the same bytes, other text
+    a, b, c, d = (ff.fingerprint(t) for t in (here, there, patched, rebuilt))
+    assert a == b                                                                  # same bytes + text, any path
+    assert c.sha256 != a.sha256 and d.sha256 != a.sha256 and c.sha256 != d.sha256
+    assert a.version_line == c.version_line == FIRST_LINE                           # readable provenance kept
     text = ff.normalized_version_text(VERSION_TEXT)
     assert text == (FIRST_LINE + "\nbuilt with gcc 16.2.0\nconfiguration: --enable-gpl --enable-libx264\n"
                     "libavcodec     63.  1.102 / 63.  1.102")
-    assert here.sha256 == hashlib.sha256(text.encode("utf-8")).hexdigest() and here.version_line == FIRST_LINE
-    assert ff.normalized_version_text(VERSION_TEXT.replace("\r\n", "\n")) == text   # line endings do not matter
-    other = VERSION_TEXT.replace("63.  1.102", "63.  2.100")
-    monkeypatch.setattr(ff, "run", lambda *a, **k: ff.RunResult(0, other, ""))
-    assert ff.fingerprint(ff.FFmpegTools(Path("x"), None)).sha256 != here.sha256  # another build, another fingerprint
-    for broken in (ff.RunResult(1, VERSION_TEXT, ""), ff.RunResult(0, "", ""), ff.RunResult(0, "not ffmpeg", "")):
+    canonical = json.dumps({"executable_sha256": hashlib.sha256(b"MZ build A").hexdigest(), "version_text": text},
+                           sort_keys=True, separators=(",", ":"))
+    assert a.sha256 == hashlib.sha256(canonical.encode("utf-8")).hexdigest()      # the exact formula
+    assert ff.fingerprint_of(hashlib.sha256(b"MZ build A").hexdigest(), VERSION_TEXT.replace("\r\n", "\n")) == a.sha256
+    assert str(tmp_path) not in canonical                                           # no path in the identity
+
+
+def test_the_fingerprint_hashes_a_binary_once_per_process_until_the_file_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr(ff, "run", lambda *a, **k: ff.RunResult(0, VERSION_TEXT, ""))
+    hashed = []
+    real = ff.sha256_file
+    monkeypatch.setattr(ff, "sha256_file", lambda path: hashed.append(path) or real(path))
+    tools = _binary(tmp_path / "cache", b"MZ build A")
+    first = ff.fingerprint(tools)
+    assert ff.fingerprint(tools) == first and len(hashed) == 1                     # cached: not hashed per item
+    tools.ffmpeg.write_bytes(b"MZ build B, replaced in place")
+    assert ff.fingerprint(tools).sha256 != first.sha256 and len(hashed) == 2       # a replaced binary is re-hashed
+
+
+def test_an_unreadable_binary_or_version_has_no_fingerprint(tmp_path, monkeypatch):
+    assert ff.fingerprint(ff.FFmpegTools(tmp_path / "missing" / "ffmpeg", None)) is None
+    for i, broken in enumerate((ff.RunResult(1, VERSION_TEXT, ""), ff.RunResult(0, "", ""),
+                                ff.RunResult(0, "not ffmpeg", ""))):
         monkeypatch.setattr(ff, "run", lambda *a, _r=broken, **k: _r)
-        assert ff.fingerprint(ff.FFmpegTools(Path("x"), None)) is None
+        assert ff.fingerprint(_binary(tmp_path / f"broken{i}", b"MZ")) is None
 
 
 def test_the_real_ffmpeg_fingerprint_is_stable_and_path_free(prepare_env):

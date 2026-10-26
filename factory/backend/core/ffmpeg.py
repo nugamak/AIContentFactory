@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import signal
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from factory.backend.core import process
+from factory.backend.core.atomic import sha256_file
 
 EXE = ".exe" if sys.platform == "win32" else ""
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -138,15 +140,46 @@ def normalized_version_text(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def fingerprint_of(executable_sha256: str, version_text: str) -> str:
+    """The canonical implementation identity: sha256 of the sorted, compact JSON of the executable's sha256 and the
+    normalized ``-version`` text (the producer-key canonical form). No path, no timestamp."""
+    payload = {"executable_sha256": executable_sha256, "version_text": normalized_version_text(version_text)}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+_FINGERPRINTS: dict[tuple[str, int, int, int], Fingerprint] = {}
+_FINGERPRINTS_LOCK = threading.Lock()
+
+
 def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
-    """The FFmpeg build behind ``tools``: sha256 of the normalized ``-version`` output (version, compiler, configure
-    flags, linked library versions). It holds no executable path, no local timestamp and nothing random, so the same
-    build gives the same fingerprint wherever it is installed. None when the output cannot be read."""
+    """The FFmpeg implementation behind ``tools``: ``fingerprint_of`` its executable bytes and its normalized
+    ``-version`` output (version, compiler, configure flags, linked library versions). The same bytes give the same
+    fingerprint wherever they are installed; other bytes or another build text give another. None when the binary or
+    its output cannot be read.
+
+    Cached per process under the file's path, size, mtime and inode: those only decide whether the binary must be hashed
+    again (a replaced binary gets a new entry) and never enter the fingerprint."""
+    try:
+        stat = tools.ffmpeg.stat()
+    except OSError:
+        return None
+    cache_key = (str(tools.ffmpeg), stat.st_size, stat.st_mtime_ns, stat.st_ino)
+    with _FINGERPRINTS_LOCK:
+        cached = _FINGERPRINTS.get(cache_key)
+    if cached is not None:
+        return cached
     result = run(tools.ffmpeg, ["-hide_banner", "-version"], timeout=20)
     text = normalized_version_text(result.stdout)
     if not result.ok or not text.startswith("ffmpeg version "):
         return None
-    return Fingerprint(hashlib.sha256(text.encode("utf-8")).hexdigest(), text.split("\n", 1)[0])
+    try:
+        executable_sha256 = sha256_file(tools.ffmpeg)
+    except OSError:
+        return None
+    found = Fingerprint(fingerprint_of(executable_sha256, text), text.split("\n", 1)[0])
+    with _FINGERPRINTS_LOCK:
+        _FINGERPRINTS[cache_key] = found
+    return found
 
 
 def list_names(tools: FFmpegTools, flag: str) -> set[str]:
