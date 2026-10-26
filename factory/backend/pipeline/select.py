@@ -139,6 +139,40 @@ def pool_producer_key(*, transcript_sha256: str, config_sha256: str, scenes_sha2
                                              "scenes_sha256": scenes_sha256})
 
 
+def run_transcript_key(config_snapshot: Any, asr: AsrConfig, source_sha256: Callable[[], str]) -> str:
+    """The key of the TRANSCRIPT a run may read: the run's pin, language and source, as s1.transcribe forms it
+    (S1.3-B-INPUT; shared with s1.rank, S1.3-C-POOL-INPUT). The pin and the language are checked first
+    (StageFailed RUN_CONFIG_INVALID), then ``source_sha256()`` is asked for."""
+    snapshot = config_snapshot or {}
+    pin = snapshot.get("asr")
+    if not isinstance(pin, dict):
+        raise StageFailed(RUN_CONFIG_INVALID, "the run has no pinned ASR configuration")
+    name = pin.get("profile")
+    if not isinstance(name, str) or name not in asr.profiles:
+        raise StageFailed(RUN_CONFIG_INVALID, "the run's ASR profile is not defined")
+    profile = asr.profile(name)
+    if (pin.get("device"), pin.get("model"), pin.get("compute_type")) != \
+            (profile.device, profile.model, profile.compute_type):
+        raise StageFailed(RUN_CONFIG_INVALID, "the run's pin differs from its profile")
+    language = snapshot.get("language")
+    if language is not None:
+        if not (isinstance(language, str) and LANGUAGE_RE.fullmatch(language.strip().lower())):
+            raise StageFailed(RUN_CONFIG_INVALID, "the run's language is not a language code")
+        language = language.strip().lower()
+    model = asr.models[profile.model]
+    return expected_transcript_key(source_sha256=source_sha256(), language=language,
+                                   model_repo=model.repo, model_revision=model.revision,
+                                   compute_type=profile.compute_type, asr_identity=asr.identity())
+
+
+def pool_matches(pool: dict[str, Any], *, config_sha256: str, transcript_sha256: str) -> bool:
+    """A valid pool document is the pool of exactly these inputs, this configuration and both algorithms (S1.3-B-REUSE;
+    shared with s1.rank, S1.3-C-POOL-INPUT)."""
+    return (pool["algo"] == ALGO_VERSION and pool["rank_params"]["algo"] == RANK_VERSION
+            and pool["config_sha256"] == config_sha256
+            and pool["inputs"] == {"transcript_sha256": transcript_sha256, "scenes_sha256": None})
+
+
 @dataclass(frozen=True)
 class Deps:
     """What the stage runs on. Production uses the defaults; tests pass a stub core or clock."""
@@ -235,27 +269,7 @@ class _Attempt:
         return rows[0][1] if rows else None
 
     def _expected_transcript_key(self, asr: AsrConfig) -> str:
-        """The key of the TRANSCRIPT this run may read: the run's pin, language and source, as s1.transcribe forms it."""
-        snapshot = self.run.get("config_snapshot") or {}
-        pin = snapshot.get("asr")
-        if not isinstance(pin, dict):
-            raise StageFailed(RUN_CONFIG_INVALID, "the run has no pinned ASR configuration")
-        name = pin.get("profile")
-        if not isinstance(name, str) or name not in asr.profiles:
-            raise StageFailed(RUN_CONFIG_INVALID, "the run's ASR profile is not defined")
-        profile = asr.profile(name)
-        if (pin.get("device"), pin.get("model"), pin.get("compute_type")) != \
-                (profile.device, profile.model, profile.compute_type):
-            raise StageFailed(RUN_CONFIG_INVALID, "the run's pin differs from its profile")
-        language = snapshot.get("language")
-        if language is not None:
-            if not (isinstance(language, str) and LANGUAGE_RE.fullmatch(language.strip().lower())):
-                raise StageFailed(RUN_CONFIG_INVALID, "the run's language is not a language code")
-            language = language.strip().lower()
-        model = asr.models[profile.model]
-        return expected_transcript_key(source_sha256=self._source()["sha256"], language=language,
-                                       model_repo=model.repo, model_revision=model.revision,
-                                       compute_type=profile.compute_type, asr_identity=asr.identity())
+        return run_transcript_key(self.run.get("config_snapshot"), asr, lambda: self._source()["sha256"])
 
     def _source(self) -> dict[str, Any]:
         with self.engine.connect() as conn:
@@ -327,9 +341,7 @@ class _Attempt:
             pool = loads_pool(self._read(row, "CANDIDATE_POOL"))
         except PoolInvalid:
             return False
-        return (pool["algo"] == ALGO_VERSION and pool["rank_params"]["algo"] == RANK_VERSION
-                and pool["config_sha256"] == cfg.identity()
-                and pool["inputs"] == {"transcript_sha256": transcript["sha256"], "scenes_sha256": None})
+        return pool_matches(pool, config_sha256=cfg.identity(), transcript_sha256=transcript["sha256"])
 
     def _reuse(self, row: dict[str, Any]) -> dict[str, Any]:
         next_job = transition.advance(self.engine, run_id=self.run_id, job_id=self.job_id, token=self.token,
