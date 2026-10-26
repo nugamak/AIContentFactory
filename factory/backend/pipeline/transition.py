@@ -30,9 +30,14 @@ GPU_DISABLED, ASR_STALLED), named by the dead job's ``last_error``, win over the
 ``current_job_id`` and the job state it saw, so a run that moved on is never touched.
 
 ``reconcile_fanout`` is its counterpart for a run in fan-out (S1.3-C-RECONCILE): an open item whose current job is
-dead is FAILED, and a run whose items have all FAILED is closed FAILED (STAGE_CANCELLED or PREVIEWS_FAILED). It
-never makes an item READY or a run COMPLETED: that fan-in comes with the per-item stage's handler. Only the
-fan-out writes ``checkpoint``, and only its ``rank`` key; no other move here touches it.
+dead is FAILED, and a run whose items have all FAILED is closed FAILED (STAGE_CANCELLED or PREVIEWS_FAILED); a run
+whose items are all settled with at least one READY moves on to QUALITY_CHECKS without a job (S1.4-FANIN). It never
+makes an item READY or a run COMPLETED. Only the fan-out writes ``checkpoint``, and only its ``rank`` key; no other
+move here touches it.
+
+``begin_preview`` / ``commit_preview`` are the per-item moves of the fan-out stage (S1.4-FENCE): with no current job,
+the item is the owner (its ``preview_job_id`` and ``preview_generation``, the run in fan-out, the job's lease). The
+commit inserts the preview row and sets the item READY in one fenced transaction.
 
 No filesystem work happens inside any of these transactions.
 """
@@ -91,6 +96,7 @@ OPEN_ITEM_STATES = ("PENDING", "RENDERING")
 DEAD_ITEM_JOB_STATES = (JobState.FAILED.value, JobState.DEAD_LETTER.value, JobState.CANCELLED.value,
                         JobState.COMPLETED.value)
 PREVIEWS_FAILED = "PREVIEWS_FAILED"
+FAN_IN_RUN_STAGE = "QUALITY_CHECKS"           # S1.4-FANIN: where a run waits once its items are settled (S1.5)
 
 
 class StageConflict(RuntimeError):
@@ -254,6 +260,67 @@ def fan_out(engine: Engine, *, run_id: str, job_id: str, token: str, definition:
         return children
 
 
+def _preview_owned(*, run_id: str, account_id: str, item_id: str, generation: int, job_id: str, token: str,
+                   definition: StageDef, states: Iterable[str]) -> list[ColumnElement[bool]]:
+    """S1.4-FENCE: the item of the payload, still this job's in this generation, its run in fan-out, the lease held."""
+    if not token:
+        raise ValueError("the item fence needs the lease token")
+    return [_items.c.id == item_id, _items.c.pipeline_run_id == run_id, _items.c.account_id == account_id,
+            _items.c.preview_job_id == job_id, _items.c.preview_generation == generation,
+            _items.c.preview_state.in_(tuple(states)),
+            exists().where(_run.c.id == run_id, _run.c.account_id == account_id, _run.c.state == "RUNNING",
+                           _run.c.stage == definition.run_stage, _run.c.current_job_id.is_(None)),
+            _job_held(job_id, token)]
+
+
+def owns_preview(conn: Connection, *, run_id: str, account_id: str, item_id: str, generation: int, job_id: str,
+                 token: str, definition: StageDef) -> bool:
+    """Inside a write transaction: does this attempt still own the item (RENDERING)?"""
+    return conn.execute(select(_items.c.id).where(*_preview_owned(
+        run_id=run_id, account_id=account_id, item_id=item_id, generation=generation, job_id=job_id, token=token,
+        definition=definition, states=("RENDERING",)))).first() is not None
+
+
+def begin_preview(engine: Engine, *, run_id: str, account_id: str, item_id: str, generation: int, job_id: str,
+                  token: str, definition: StageDef, now: datetime | None = None) -> dict[str, Any] | None:
+    """S1.4-FENCE: PENDING / RENDERING -> RENDERING for exactly the payload's item. Returns {"item", "run"}, or None if
+    this attempt does not own the item (nothing is written)."""
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        changed = conn.execute(update(_items).where(*_preview_owned(
+            run_id=run_id, account_id=account_id, item_id=item_id, generation=generation, job_id=job_id, token=token,
+            definition=definition, states=OPEN_ITEM_STATES)).values(preview_state="RENDERING", updated_at=now)).rowcount
+        if changed != 1:
+            return None
+        item = dict(conn.execute(select(_items).where(_items.c.id == item_id)).mappings().one())
+        run = dict(conn.execute(select(_run).where(_run.c.id == run_id)).mappings().one())
+        return {"item": item, "run": run}
+
+
+def commit_preview(engine: Engine, *, run_id: str, account_id: str, item_id: str, generation: int, job_id: str,
+                   token: str, definition: StageDef, artifact: Mapping[str, Any] | None = None,
+                   reused_artifact_id: str | None = None, requires: Callable[[Connection], None] | None = None,
+                   now: datetime | None = None) -> bool:
+    """S1.4-FENCE / S1.4-COMMIT: ONE fenced transaction inserts the new preview row (or names the reused one) and sets
+    the item READY. ``requires`` is the caller's G4 check. False if this attempt no longer owns the item (nothing is
+    written); anything raised rolls all of it back."""
+    if (artifact is None) == (reused_artifact_id is None):
+        raise ValueError("a preview commit names exactly one artifact: a new row or a reused one")
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        if not owns_preview(conn, run_id=run_id, account_id=account_id, item_id=item_id, generation=generation,
+                            job_id=job_id, token=token, definition=definition):
+            return False
+        if requires is not None:
+            requires(conn)
+        if artifact is not None:
+            conn.execute(insert(_art).values(**artifact))
+        artifact_id = artifact["id"] if artifact is not None else reused_artifact_id
+        conn.execute(update(_items).where(_items.c.id == item_id).values(
+            preview_state="READY", suggestion_preview_artifact_id=artifact_id, updated_at=now))
+        return True
+
+
 def fail(engine: Engine, *, run_id: str, job_id: str, token: str, code: str, now: datetime | None = None) -> bool:
     """A domain outcome: fenced FAILED commit (plan §5.2). False if this attempt no longer owns the run."""
     now = now or utcnow()
@@ -291,12 +358,14 @@ def reconcile_fanout(engine: Engine, *, now: datetime | None = None) -> dict[str
     """S1.3-C-RECONCILE for runs RUNNING at a fan-out stage with no current job. An item still PENDING / RENDERING whose
     current job is dead (FAILED, DEAD_LETTER, CANCELLED, or COMPLETED without moving it) becomes FAILED; a run whose
     items have all FAILED is closed FAILED: STAGE_CANCELLED if every item's job was CANCELLED, else PREVIEWS_FAILED.
-    Nothing becomes READY or COMPLETED here (that fan-in is the per-item stage's, S1.4). Every update re-checks what
-    it read, so a pass is idempotent. Returns {"items": [failed item ids], "runs": [(run id, code)]}."""
+    S1.4-FANIN: a run whose items are all settled with at least one READY moves to QUALITY_CHECKS (no job: the S1.5
+    boundary). Nothing becomes READY or COMPLETED here. Every update re-checks what it read, so a pass is idempotent.
+    Returns {"items": [failed item ids], "runs": [(run id, code)], "fanned_in": [run ids]}."""
     now = now or utcnow()
     in_fan_out = (_run.c.state == "RUNNING", _run.c.stage.in_(FANOUT_RUN_STAGES), _run.c.current_job_id.is_(None))
     failed: list[str] = []
     closed: list[tuple[str, str]] = []
+    handed: list[str] = []
     with write_transaction(engine) as conn:
         rows = conn.execute(
             select(_items.c.id, _items.c.preview_job_id, _jobs.c.state)
@@ -327,7 +396,18 @@ def reconcile_fanout(engine: Engine, *, now: datetime | None = None) -> dict[str
                 .values(state="FAILED", outcome_code=code, finished_at=now, updated_at=now)).rowcount
             if changed == 1:
                 closed.append((run_id, code))
-    return {"items": failed, "runs": closed}
+        # S1.4-FANIN: every item settled and at least one READY: the run waits at the next boundary, with no job.
+        none_open = ~exists().where(_items.c.pipeline_run_id == _run.c.id, _items.c.preview_state.in_(OPEN_ITEM_STATES))
+        some_ready = exists().where(_items.c.pipeline_run_id == _run.c.id, _items.c.preview_state == "READY")
+        settled = conn.execute(select(_run.c.id).where(*in_fan_out, has_items, none_open, some_ready)
+                               .order_by(_run.c.id)).scalars().all()
+        for run_id in settled:
+            changed = conn.execute(
+                update(_run).where(_run.c.id == run_id, *in_fan_out, has_items, none_open, some_ready)
+                .values(stage=FAN_IN_RUN_STAGE, updated_at=now)).rowcount
+            if changed == 1:
+                handed.append(run_id)
+    return {"items": failed, "runs": closed, "fanned_in": handed}
 
 
 def restart_stage_in(conn: Connection, *, run: Mapping[str, Any], target: StageDef, from_stage: str, reason: str,

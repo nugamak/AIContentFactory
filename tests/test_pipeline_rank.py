@@ -33,6 +33,7 @@ from factory.backend.jobs.queue import JobQueue, JobSpec, LeaseLost, enqueue_in
 from factory.backend.jobs.retry import PermanentJobError, TransientJobError, classify
 from factory.backend.jobs.states import ErrorClass, JobState, ResourceClass
 from factory.backend.pipeline import maintenance, stages, transition
+from factory.backend.pipeline import preview as pv
 from factory.backend.pipeline import rank as rk
 from factory.backend.pipeline import select as sel
 from factory.backend.selection import config as selection_config_module
@@ -153,7 +154,7 @@ def test_the_stage_is_registered_and_fans_out_to_the_declared_stage():
     handlers = load_handlers()
     assert handlers["s1.rank"] is rk.rank_candidates
     assert stages.RANK.fan_out == "s1.preview" and stages.RANK.next_stage is None
-    assert "s1.preview" not in handlers                                          # S1.4; no stand-in handler
+    assert handlers["s1.preview"] is pv.preview                                  # the S1.4 boundary (S1.4-TESTS)
     assert transition.FANOUT_RUN_STAGES == ("PREPARING_PREVIEWS",)
 
 
@@ -865,7 +866,7 @@ def test_a_cancel_after_the_commit_leaves_the_run_to_its_items(prepare_env):
     with pytest.raises(LeaseLost):
         queue.complete(ctx.lease, out)                                            # what the runner then meets
     assert transition.reconcile_serial(engine) == []
-    assert transition.reconcile_fanout(engine) == {"items": [], "runs": []}
+    assert transition.reconcile_fanout(engine) == {"items": [], "runs": [], "fanned_in": []}
     run_ = run_row(engine, run_id)
     assert (run_["state"], run_["stage"]) == ("RUNNING", "PREPARING_PREVIEWS") and len(items_of(engine, run_id)) == 5
     assert {j["state"] for j in previews_of(engine, run_id)} == {"QUEUED"}
@@ -886,21 +887,21 @@ def test_items_whose_job_died_fail_and_then_the_run_once(prepare_env):
     run_id, _out, _ = fanned_out(prepare_env)
     items, queue = items_of(engine, run_id), JobQueue(engine)
     checkpoint = run_row(engine, run_id)["checkpoint"]
-    assert transition.reconcile_fanout(engine) == {"items": [], "runs": []}       # every child alive
+    assert transition.reconcile_fanout(engine) == {"items": [], "runs": [], "fanned_in": []}       # every child alive
     queue.fail(lease_preview(engine), PermanentJobError("no handler for stage 's1.preview'"))   # what happens today
-    assert transition.reconcile_fanout(engine) == {"items": [items[0]["id"]], "runs": []}
+    assert transition.reconcile_fanout(engine) == {"items": [items[0]["id"]], "runs": [], "fanned_in": []}
     assert run_row(engine, run_id)["state"] == "RUNNING"
     queue.cancel(items[1]["preview_job_id"])
     set_job(engine, items[2]["preview_job_id"], "DEAD_LETTER")
     set_job(engine, items[3]["preview_job_id"], "COMPLETED")                      # finished without moving its item
-    assert transition.reconcile_fanout(engine) == {"items": [i["id"] for i in items[1:4]], "runs": []}
+    assert transition.reconcile_fanout(engine) == {"items": [i["id"] for i in items[1:4]], "runs": [], "fanned_in": []}
     queue.fail(lease_preview(engine), PermanentJobError("no handler for stage 's1.preview'"))
-    assert transition.reconcile_fanout(engine) == {"items": [items[4]["id"]], "runs": [(run_id, "PREVIEWS_FAILED")]}
+    assert transition.reconcile_fanout(engine) == {"items": [items[4]["id"]], "runs": [(run_id, "PREVIEWS_FAILED")], "fanned_in": []}
     run_ = run_row(engine, run_id)
     assert (run_["state"], run_["outcome_code"], run_["stage"]) == ("FAILED", "PREVIEWS_FAILED", "PREPARING_PREVIEWS")
     assert run_["finished_at"] is not None and run_["checkpoint"] == checkpoint
     assert {i["preview_state"] for i in items_of(engine, run_id)} == {"FAILED"}
-    assert transition.reconcile_fanout(engine) == {"items": [], "runs": []}       # never finished twice
+    assert transition.reconcile_fanout(engine) == {"items": [], "runs": [], "fanned_in": []}       # never finished twice
     assert run_row(engine, run_id) == run_
 
 
@@ -924,7 +925,7 @@ def test_only_the_item_s_current_job_counts(prepare_env):
                                          account_id=account_id))
         conn.execute(update(ContentItem.__table__).where(ContentItem.id == item["id"])
                      .values(preview_job_id=newer.job_id, preview_generation=1))
-    assert transition.reconcile_fanout(engine) == {"items": [], "runs": []}
+    assert transition.reconcile_fanout(engine) == {"items": [], "runs": [], "fanned_in": []}
 
 
 def test_reconciliation_never_makes_an_item_ready_or_a_run_completed(prepare_env):
@@ -937,9 +938,10 @@ def test_reconciliation_never_makes_an_item_ready_or_a_run_completed(prepare_env
     set_job(engine, items[0]["preview_job_id"], "COMPLETED")
     for item in items[1:]:
         JobQueue(engine).cancel(item["preview_job_id"])
-    assert transition.reconcile_fanout(engine) == {"items": [i["id"] for i in items[1:]], "runs": []}
+    assert transition.reconcile_fanout(engine) == {"items": [i["id"] for i in items[1:]], "runs": [],
+                                                   "fanned_in": [run_id]}         # S1.4-FANIN: the S1.5 boundary
     run_ = run_row(engine, run_id)
-    assert (run_["state"], run_["outcome_code"]) == ("RUNNING", None)            # waits for the S1.4 fan-in
+    assert (run_["state"], run_["outcome_code"], run_["stage"]) == ("RUNNING", None, "QUALITY_CHECKS")
     assert [i["preview_state"] for i in items_of(engine, run_id)] == ["READY", "FAILED", "FAILED", "FAILED", "FAILED"]
 
 
@@ -950,12 +952,13 @@ def test_the_two_reconcilers_never_touch_each_other_s_runs(prepare_env):
     JobQueue(engine).cancel(ctx.lease.job_id, reason="test")
     assert transition.reconcile_serial(engine) == [(run_id, "STAGE_CANCELLED")]
     assert transition.reconcile_fanout(engine) == {"items": [i["id"] for i in items_of(engine, fanned_id)],
-                                                   "runs": [(fanned_id, "STAGE_CANCELLED")]}
+                                                   "runs": [(fanned_id, "STAGE_CANCELLED")], "fanned_in": []}
 
 
 def test_the_real_worker_ranks_and_today_s_boundary_ends_previews_failed(prepare_env):
-    """With the registered handlers: s1.rank fans out, every s1.preview job fails (no handler until S1.4, no stand-in)
-    and the maintenance tick closes the run PREVIEWS_FAILED: a terminal outcome, never a stranded or a fake success."""
+    """With the registered handlers: s1.rank fans out, every s1.preview job fails (the harness source is not media, so
+    it has no media_info: PREVIEW_INPUT_INVALID, S1.4-TESTS) and the maintenance tick closes the run PREVIEWS_FAILED: a
+    terminal outcome, never a stranded or a fake success."""
     settings, engine, _ = prepare_env
     run_id, ctx_s, _ = at_select(prepare_env, snap=snapshot(selection_config(settings.configs_dir)))
     out = run_select(ctx_s)
@@ -964,7 +967,8 @@ def test_the_real_worker_ranks_and_today_s_boundary_ends_previews_failed(prepare
     rank_job = JobQueue(engine).get(out["next_job_id"])
     assert rank_job["state"] == "COMPLETED" and rank_job["result"]["k_selected"] == 5
     previews = previews_of(engine, run_id)
-    assert len(previews) == 5 and all(j["state"] == "FAILED" and "no handler" in j["last_error"] for j in previews)
+    assert len(previews) == 5 and all(j["state"] == "FAILED" and j["last_error"].startswith("PermanentJobError: PREVIEW_INPUT_INVALID:")
+                                      for j in previews)
     result = maintenance.run_once(settings, engine)
     assert result["fan_out_runs"]["runs"] == [(run_id, "PREVIEWS_FAILED")]
     run_ = run_row(engine, run_id)
