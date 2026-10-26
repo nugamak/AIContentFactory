@@ -221,7 +221,8 @@ def test_transcription_runs_on_the_device_pinned_in_the_run():
 def test_implemented_handlers_only_enqueue_declared_stages(env):
     handlers = load_handlers()
     implemented = [stages.BY_JOB_STAGE[name] for name in handlers if name.startswith("s1.")]
-    assert sorted(d.job_stage for d in implemented) == ["s1.prepare", "s1.rank", "s1.select", "s1.transcribe"]  # S1.3-C
+    assert sorted(d.job_stage for d in implemented) == ["s1.prepare", "s1.preview", "s1.rank", "s1.select",
+                                                     "s1.transcribe"]  # S1.4
     for definition in implemented:
         for successor in (definition.next_stage, definition.fan_out):
             if successor is not None:
