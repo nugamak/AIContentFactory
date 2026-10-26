@@ -81,6 +81,23 @@ def kill_tree(pid: int, create_time: float, *, timeout_s: float = 5.0) -> bool:
     return True
 
 
+def descendants(identity: ProcessIdentity) -> list[ProcessIdentity]:
+    """The recorded process's descendants now (empty if it no longer runs), each with its own create time."""
+    if not is_alive(identity.pid, identity.create_time):
+        return []
+    found = []
+    try:
+        children = psutil.Process(identity.pid).children(recursive=True)
+    except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+        return []
+    for child in children:
+        try:
+            found.append(ProcessIdentity(child.pid, child.create_time()))
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            pass
+    return found
+
+
 def wait_gone(pid: int, create_time: float, *, timeout_s: float, poll_s: float = 0.05) -> bool:
     """True once the recorded process (PID + create time) no longer runs, polling for at most ``timeout_s``.
 

@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from factory.backend.core import process
 
 EXE = ".exe" if sys.platform == "win32" else ""
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -43,28 +48,73 @@ class RunResult:
         return self.returncode == 0
 
 
-def run(exe: Path, args: list[str], *, timeout: float = 60.0, cwd: Path | None = None) -> RunResult:
-    """Run a tool with explicit decoding; never a shell, never an LLM-built string."""
+TIMEOUT_RC = -1
+CANCELLED_RC = -2
+POLL_S = 0.2
+
+
+def run(exe: Path, args: list[str], *, timeout: float = 60.0, cwd: Path | None = None,
+        cancel: threading.Event | None = None) -> RunResult:
+    """Run a tool with explicit decoding; never a shell, never an LLM-built string.
+
+    A timeout returns ``TIMEOUT_RC`` and a set ``cancel`` event ``CANCELLED_RC`` (polled every ``POLL_S``); both kill
+    the whole process tree first, because a package-manager shim may run the real binary as its child. The tree is
+    the tool's descendants as last seen while polling (so one whose parent already exited is still killed) and, on
+    POSIX, the tool's own process group; the worker's Job Object stays the last line (report section C)."""
     env = dict(os.environ)
     env.setdefault("PYTHONUTF8", "1")
+    proc = subprocess.Popen([str(exe), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env,
+                            stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW, start_new_session=os.name != "nt")
+    identity = process.identify(proc.pid)
+    seen: set[process.ProcessIdentity] = set()
+    deadline = time.monotonic() + timeout
     try:
-        proc = subprocess.run(
-            [str(exe), *args],
-            capture_output=True,
-            timeout=timeout,
-            cwd=cwd,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            creationflags=_NO_WINDOW,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        return RunResult(returncode=-1, stdout="", stderr=f"timeout after {exc.timeout}s")
+        while True:
+            try:
+                out, err = proc.communicate(timeout=min(POLL_S, max(deadline - time.monotonic(), 0.0)))
+                break
+            except subprocess.TimeoutExpired:
+                if identity is not None:
+                    seen.update(process.descendants(identity))
+                if cancel is not None and cancel.is_set():
+                    _kill(proc, identity, seen)
+                    return RunResult(returncode=CANCELLED_RC, stdout="", stderr="cancelled")
+                if time.monotonic() >= deadline:
+                    _kill(proc, identity, seen)
+                    return RunResult(returncode=TIMEOUT_RC, stdout="", stderr=f"timeout after {timeout}s")
+    except BaseException:
+        _kill(proc, identity, seen)
+        raise
     return RunResult(
         returncode=proc.returncode,
-        stdout=proc.stdout.decode("utf-8", errors="replace"),
-        stderr=proc.stderr.decode("utf-8", errors="replace"),
+        stdout=out.decode("utf-8", errors="replace"),
+        stderr=err.decode("utf-8", errors="replace"),
     )
+
+
+KILL_DRAIN_S = 5.0
+
+
+def _kill(proc: subprocess.Popen, identity: process.ProcessIdentity | None,
+          seen: set[process.ProcessIdentity]) -> None:
+    """Kill the tool and every descendant seen (never a reused PID: an identity carries its create time), then reap it.
+    The final pipe drain is bounded: a survivor that still holds the pipes cannot hang the caller."""
+    if identity is not None:
+        seen = seen | set(process.descendants(identity))
+        process.kill_tree(identity.pid, identity.create_time)
+    for child in seen:
+        process.kill_tree(child.pid, child.create_time)
+    if os.name != "nt":
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)          # the tool's own session (start_new_session)
+        except (ProcessLookupError, PermissionError):
+            pass
+    if proc.poll() is None:
+        proc.kill()
+    try:
+        proc.communicate(timeout=KILL_DRAIN_S)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def version(tools: FFmpegTools) -> tuple[str, int | None]:
