@@ -2,6 +2,8 @@
 
 * ``reconcile_serial``: plan §15 + N3 (pipeline/transition.py). It only looks at runs whose
   ``current_job_id`` names a dead job, so runs without a job (every pre-activation run) are untouched.
+* ``reconcile_fanout``: its counterpart for a run in fan-out, which has no current job (S1.3-C-RECONCILE): items whose
+  current job is dead become FAILED, and a run whose items all FAILED is closed FAILED. It never completes a run.
 * ``sweep_staging``: plan §6.4 "staging sweep". RESERVED, FAILED and STAGED uploads older than the staging
   TTL, the staged ``.bin`` of an upload the database shows finalized, and stray staging files.
 * ``sweep_media_orphans``: plan §6.4 "orphan sweep" with G4. A file is deleted only when no artifact row
@@ -65,6 +67,7 @@ def run_once(settings: Settings, engine: Engine, now: datetime | None = None) ->
     paths = MediaPaths(settings.media_dir)
     parts: dict[str, Callable[[], Any]] = {
         "closed_runs": lambda: transition.reconcile_serial(engine, now=now),
+        "fan_out_runs": lambda: transition.reconcile_fanout(engine, now=now),
         "staging": lambda: sweep_staging(settings, engine, paths, now=now),
         "orphans": lambda: sweep_media_orphans(settings, engine, paths, now=now),
         "attempt_dirs": lambda: sweep_attempt_dirs(settings, engine),

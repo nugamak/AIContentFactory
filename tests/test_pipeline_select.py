@@ -197,7 +197,7 @@ def direct_bytes(env, transcript, doc=DOC, cfg=None):
 def test_the_stage_is_registered_and_hands_over_to_the_declared_successor():
     handlers = load_handlers()
     assert handlers["s1.select"] is sel.select_candidates
-    assert stages.SELECT.next_stage == "s1.rank" and "s1.rank" not in handlers      # rank is S1.3-C
+    assert stages.SELECT.next_stage == "s1.rank" and "s1.rank" in handlers          # S1.3-C: rank
 
 
 def test_select_reads_the_transcript_the_real_transcribe_stage_published(transcribe_env):

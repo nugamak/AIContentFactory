@@ -16,7 +16,12 @@ same fence idea as Discovery's ``jobs/fence.py``: a reclaimed attempt no longer 
                new generation, in the same fenced commit that moves ``current_job_id``, so a terminal job
                key is never reused. The snapshot gets an append-only history entry (asr/snapshot.py).
                ``restart_stage_in`` is the same move without the lease fence, for the person commands
-               (retry_run, retry_with_settings; N2, N12) that arrive with the API slice.
+               (retry_run, retry_with_settings; N2, N12) that arrive with the API slice. It refuses a run that
+               already has ContentItems (ItemsExist): they are created once per run (S1.3-C-ITEMS).
+* ``fan_out``: the end of the serial chain (S1.3-C-FANOUT). One fenced transaction creates the run's ContentItems,
+               one job of the declared fan-out stage per item (its ``preview_job_id``), ``ranking_used`` and the
+               rank provenance in ``checkpoint["rank"]``, and leaves the run at the fan-out stage with NO current job;
+               from then on the items own the work. A retry cannot fan out twice: the run no longer points at it.
 
 ``reconcile_serial`` is the maintenance rule of plan §15 widened by N3: a run that is QUEUED or
 RUNNING behind a current job that is FAILED, DEAD_LETTER or CANCELLED (or COMPLETED without the run
@@ -24,13 +29,18 @@ having moved: STAGE_LOST) is closed as FAILED. The specific outcomes of plan §5
 GPU_DISABLED, ASR_STALLED), named by the dead job's ``last_error``, win over the generic code. Each update re-checks the run state, its
 ``current_job_id`` and the job state it saw, so a run that moved on is never touched.
 
+``reconcile_fanout`` is its counterpart for a run in fan-out (S1.3-C-RECONCILE): an open item whose current job is
+dead is FAILED, and a run whose items have all FAILED is closed FAILED (STAGE_CANCELLED or PREVIEWS_FAILED). It
+never makes an item READY or a run COMPLETED: that fan-in comes with the per-item stage's handler. Only the
+fan-out writes ``checkpoint``, and only its ``rank`` key; no other move here touches it.
+
 No filesystem work happens inside any of these transactions.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -39,18 +49,19 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from factory.backend.asr import snapshot as asr_snapshot
 from factory.backend.asr.types import as_utc
-from factory.backend.core.ids import utcnow
+from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Artifact, Job, PipelineRun
+from factory.backend.database.models import Artifact, ContentItem, Job, PipelineRun
 from factory.backend.jobs.fence import HELD_STATES
 from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState
-from factory.backend.pipeline.stages import StageDef, run_resource_class, stage
+from factory.backend.pipeline.stages import DETERMINISTIC_CHAIN, StageDef, run_resource_class, stage
 from factory.backend.pipeline.stages import est_vram_mb as stage_est_vram_mb
 
 _run = PipelineRun.__table__
 _art = Artifact.__table__
 _jobs = Job.__table__
+_items = ContentItem.__table__
 
 SERIAL_STATES = ("QUEUED", "RUNNING")
 HELD_JOB_STATES = HELD_STATES          # the same 'job held' meaning as the Discovery fence (jobs/fence.py)
@@ -67,6 +78,20 @@ DEAD_JOB_OUTCOMES = {
 SPECIFIC_JOB_OUTCOMES = frozenset({"WORKER_STOPPED", "GPU_DISABLED", "ASR_STALLED"})
 _MARKER_RE = re.compile(r"^([A-Z][A-Z0-9_]*)(?::|$)")
 
+# S1.3-C-FANOUT: what the caller supplies per ContentItem; the fan-out sets the run, rights and lifecycle columns.
+ITEM_SEED_FIELDS = frozenset({"rank", "pool_candidate_id", "source_start_us", "source_end_us", "transcript_artifact_id",
+                              "label", "reasons", "order_value", "selection_source", "framing_policy",
+                              "caption_preset_ref"})
+RANKINGS = ("DETERMINISTIC", "AI")            # pipeline_runs.ranking_used = content_items.selection_source
+RANK_CHECKPOINT = "rank"                      # the checkpoint key of the rank provenance (S1.3-RANK-PROVENANCE)
+# S1.3-C-RECONCILE: the run stage of fan-out children (PREPARING_PREVIEWS), where a run has no current job.
+FANOUT_RUN_STAGES = tuple(sorted({stage(d.fan_out).run_stage for d in DETERMINISTIC_CHAIN if d.fan_out}))
+OPEN_ITEM_STATES = ("PENDING", "RENDERING")
+# An item's current job in one of these states will never move the item (COMPLETED: it finished without doing so).
+DEAD_ITEM_JOB_STATES = (JobState.FAILED.value, JobState.DEAD_LETTER.value, JobState.CANCELLED.value,
+                        JobState.COMPLETED.value)
+PREVIEWS_FAILED = "PREVIEWS_FAILED"
+
 
 class StageConflict(RuntimeError):
     """The next stage's job key already exists while this run still points at the current job."""
@@ -74,6 +99,10 @@ class StageConflict(RuntimeError):
 
 class RedirectLimitExceeded(RuntimeError):
     """The run has already been restarted ``max_redirects`` times (a loop guard, plan G1)."""
+
+
+class ItemsExist(RuntimeError):
+    """The run already has its ContentItems (or a recorded ranking): they are created once per run (S1.3-C-ITEMS)."""
 
 
 def job_outcome_marker(last_error: str | None) -> str | None:
@@ -95,6 +124,10 @@ def _owned(run_id: str, job_id: str, token: str, states: Iterable[str]) -> list[
 def owns(conn: Connection, *, run_id: str, job_id: str, token: str, states: Iterable[str] = ("RUNNING",)) -> bool:
     """Inside a write transaction: does this attempt still own the run?"""
     return conn.execute(select(_run.c.id).where(*_owned(run_id, job_id, token, states))).first() is not None
+
+
+def _has_items(conn: Connection, run_id: str) -> bool:
+    return conn.execute(select(_items.c.id).where(_items.c.pipeline_run_id == run_id).limit(1)).first() is not None
 
 
 def begin(engine: Engine, *, run_id: str, job_id: str, token: str, definition: StageDef,
@@ -145,6 +178,82 @@ def advance(engine: Engine, *, run_id: str, job_id: str, token: str, definition:
         return result.job_id
 
 
+def _checked_seeds(items: Sequence[Mapping[str, Any]], ranking: str) -> list[dict[str, Any]]:
+    """S1.3-C-FANOUT: exactly the seed fields, ranks 1..n in order, a SOURCE span, distinct candidates, the run's
+    ranking. A ValueError is a caller error, never a domain outcome."""
+    if ranking not in RANKINGS:
+        raise ValueError(f"unknown ranking {ranking!r}")
+    seeds = [dict(item) for item in items]
+    if not seeds:
+        raise ValueError("a fan-out needs at least one item")        # never a zero-item fan-out (S1.3-CANDIDATE-COUNT)
+    for number, seed in enumerate(seeds, start=1):
+        if set(seed) != ITEM_SEED_FIELDS:
+            raise ValueError(f"item {number}: the fields must be exactly {sorted(ITEM_SEED_FIELDS)}")
+        if type(seed["rank"]) is not int or seed["rank"] != number:
+            raise ValueError("the item ranks must be exactly 1..n in order")
+        start, end = seed["source_start_us"], seed["source_end_us"]
+        if not (type(start) is int and type(end) is int and 0 <= start < end):
+            raise ValueError(f"item {number}: not a SOURCE span")
+        if seed["selection_source"] != ranking:
+            raise ValueError(f"item {number}: the selection source is not the run's ranking")
+    candidates = [seed["pool_candidate_id"] for seed in seeds]
+    if len(set(candidates)) != len(candidates) or not all(isinstance(c, str) and 0 < len(c) <= 32 for c in candidates):
+        raise ValueError("the candidate ids must be distinct strings of at most 32 characters")
+    return seeds
+
+
+def fan_out(engine: Engine, *, run_id: str, job_id: str, token: str, definition: StageDef,
+            items: Sequence[Mapping[str, Any]], ranking: str, provenance: Mapping[str, Any],
+            requires: Callable[[Connection], None] | None = None, timings: dict[str, float] | None = None,
+            now: datetime | None = None) -> list[tuple[str, str]] | None:
+    """S1.3-C-FANOUT for a stage that declares ``fan_out``: ONE fenced transaction inserts the run's ContentItems in
+    rank order, enqueues one job of the fan-out stage per item (recorded as the item's ``preview_job_id``), sets
+    ``ranking_used`` and ``checkpoint["rank"]`` and leaves the run at the fan-out stage with no current job.
+    ``requires`` is the caller's own check inside the transaction (G4). Returns [(item id, job id)] in rank order, or
+    None if this attempt no longer owns the run (nothing is written). Raises ItemsExist if the run already ranked and
+    StageConflict if a child key exists; anything raised rolls all of it back."""
+    if definition.fan_out is None:
+        raise ValueError(f"{definition.job_stage} has no fan-out stage")
+    child = stage(definition.fan_out)
+    seeds = _checked_seeds(items, ranking)
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        run = conn.execute(select(_run).where(*_owned(run_id, job_id, token, ("RUNNING",)))).mappings().first()
+        if run is None:
+            return None
+        checkpoint = run["checkpoint"] or {}
+        if run["ranking_used"] is not None or RANK_CHECKPOINT in checkpoint or _has_items(conn, run_id):
+            raise ItemsExist(f"run {run_id} already has its ContentItems")
+        if len(seeds) > run["requested_candidates"]:
+            raise ValueError(f"{len(seeds)} items for a run that asked for {run['requested_candidates']}")
+        if requires is not None:
+            requires(conn)
+        account_id, snapshot = run["account_id"], run["config_snapshot"]
+        item_ids = [new_ulid() for _ in seeds]
+        for item_id, seed in zip(item_ids, seeds, strict=True):
+            conn.execute(insert(_items).values(
+                **seed, id=item_id, account_id=account_id, pipeline_run_id=run_id, review_state="NEW",
+                preview_state="PENDING", preview_generation=0, suggestion_qa_state="PENDING", suggestion_qa_findings=[],
+                rights_class_snapshot=run["rights_class_snapshot"],
+                rights_version_snapshot=run["rights_version_snapshot"], created_at=now, updated_at=now, version=1))
+        children: list[tuple[str, str]] = []
+        for item_id in item_ids:
+            result = enqueue_in(conn, JobSpec(
+                stage=child.job_stage, resource_class=run_resource_class(child, snapshot),
+                payload={"run_id": run_id, "account_id": account_id, "content_item_id": item_id, "generation": 0},
+                idempotency_key=child.key(item_id, 0), pipeline_id=run_id, account_id=account_id,
+                est_vram_mb=stage_est_vram_mb(child, snapshot)), now=now)
+            if not result.created:
+                raise StageConflict(f"{child.job_stage} job for item {item_id} generation 0 already exists")
+            conn.execute(update(_items).where(_items.c.id == item_id).values(preview_job_id=result.job_id))
+            children.append((item_id, result.job_id))
+        conn.execute(update(_run).where(_run.c.id == run_id).values(
+            stage=child.run_stage, current_job_id=None, ranking_used=ranking,
+            checkpoint={**checkpoint, RANK_CHECKPOINT: dict(provenance)},
+            stage_timings={**(run["stage_timings"] or {}), **(timings or {})}, updated_at=now))
+        return children
+
+
 def fail(engine: Engine, *, run_id: str, job_id: str, token: str, code: str, now: datetime | None = None) -> bool:
     """A domain outcome: fenced FAILED commit (plan §5.2). False if this attempt no longer owns the run."""
     now = now or utcnow()
@@ -178,6 +287,49 @@ def reconcile_serial(engine: Engine, *, now: datetime | None = None) -> list[tup
     return closed
 
 
+def reconcile_fanout(engine: Engine, *, now: datetime | None = None) -> dict[str, list[Any]]:
+    """S1.3-C-RECONCILE for runs RUNNING at a fan-out stage with no current job. An item still PENDING / RENDERING whose
+    current job is dead (FAILED, DEAD_LETTER, CANCELLED, or COMPLETED without moving it) becomes FAILED; a run whose
+    items have all FAILED is closed FAILED: STAGE_CANCELLED if every item's job was CANCELLED, else PREVIEWS_FAILED.
+    Nothing becomes READY or COMPLETED here (that fan-in is the per-item stage's, S1.4). Every update re-checks what
+    it read, so a pass is idempotent. Returns {"items": [failed item ids], "runs": [(run id, code)]}."""
+    now = now or utcnow()
+    in_fan_out = (_run.c.state == "RUNNING", _run.c.stage.in_(FANOUT_RUN_STAGES), _run.c.current_job_id.is_(None))
+    failed: list[str] = []
+    closed: list[tuple[str, str]] = []
+    with write_transaction(engine) as conn:
+        rows = conn.execute(
+            select(_items.c.id, _items.c.preview_job_id, _jobs.c.state)
+            .join(_run, _run.c.id == _items.c.pipeline_run_id)
+            .join(_jobs, _jobs.c.id == _items.c.preview_job_id)
+            .where(*in_fan_out, _items.c.preview_state.in_(OPEN_ITEM_STATES), _jobs.c.state.in_(DEAD_ITEM_JOB_STATES))
+            .order_by(_items.c.id)).all()
+        for item_id, job_id, job_state in rows:
+            changed = conn.execute(
+                update(_items).where(
+                    _items.c.id == item_id, _items.c.preview_job_id == job_id,
+                    _items.c.preview_state.in_(OPEN_ITEM_STATES),
+                    exists().where(and_(_jobs.c.id == job_id, _jobs.c.state == job_state)))
+                .values(preview_state="FAILED", updated_at=now)).rowcount
+            if changed == 1:
+                failed.append(item_id)
+        has_items = exists().where(_items.c.pipeline_run_id == _run.c.id)
+        all_failed = ~exists().where(_items.c.pipeline_run_id == _run.c.id, _items.c.preview_state != "FAILED")
+        finished = conn.execute(select(_run.c.id).where(*in_fan_out, has_items, all_failed)
+                                .order_by(_run.c.id)).scalars().all()
+        for run_id in finished:
+            not_cancelled = conn.execute(
+                select(_items.c.id).join(_jobs, _jobs.c.id == _items.c.preview_job_id)
+                .where(_items.c.pipeline_run_id == run_id, _jobs.c.state != JobState.CANCELLED.value)).first()
+            code = PREVIEWS_FAILED if not_cancelled is not None else DEAD_JOB_OUTCOMES[JobState.CANCELLED.value]
+            changed = conn.execute(
+                update(_run).where(_run.c.id == run_id, *in_fan_out, has_items, all_failed)
+                .values(state="FAILED", outcome_code=code, finished_at=now, updated_at=now)).rowcount
+            if changed == 1:
+                closed.append((run_id, code))
+    return {"items": failed, "runs": closed}
+
+
 def restart_stage_in(conn: Connection, *, run: Mapping[str, Any], target: StageDef, from_stage: str, reason: str,
                      job_id: str | None, repin: dict[str, Any] | None = None, language: Any = asr_snapshot.UNSET,
                      new_state: str | None = None, max_redirects: int | None = None,
@@ -188,10 +340,13 @@ def restart_stage_in(conn: Connection, *, run: Mapping[str, Any], target: StageD
     for retry_run later). One move: ``retry_generation`` + 1, the snapshot with its append-only history entry
     (and the re-pin / language override), the ``target`` job under the new generation's key, ``stage`` and
     ``current_job_id``. ``new_state="QUEUED"`` also reopens a FAILED run (outcome and finish time cleared).
-    Returns the new job id. Raises StageConflict if the new key exists, RedirectLimitExceeded past the guard.
+    Returns the new job id. Raises StageConflict if the new key exists, RedirectLimitExceeded past the guard and
+    ItemsExist once the run has ContentItems (S1.3-C-ITEMS: a new selection is a new PipelineRun).
     ``now`` must be timezone-aware (ValueError otherwise) and is used as UTC.
     """
     now = utcnow() if now is None else as_utc(now)
+    if _has_items(conn, run["id"]):
+        raise ItemsExist(f"run {run['id']} has ContentItems; they are created once per run")
     snapshot = run["config_snapshot"] or {}
     if max_redirects is not None and asr_snapshot.restart_count(snapshot) >= max_redirects:
         raise RedirectLimitExceeded(f"run {run['id']} was restarted {max_redirects} times already")
