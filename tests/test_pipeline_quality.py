@@ -217,7 +217,7 @@ def test_a_valid_preview_passes_and_the_run_completes(prepare_env, clip):
     tools = tools_or_skip(settings)
     ffmpeg_fp, ffprobe_fp = ff.fingerprint(tools, "ffmpeg"), ff.fingerprint(tools, "ffprobe")
     assert record == {
-        "layer": "technical", "algo": "s1.qa/1", "qa_identity": qa.qa_identity(ffmpeg_fp.sha256, ffprobe_fp.sha256),
+        "layer": "technical", "algo": "s1.qa/2", "qa_identity": qa.qa_identity(ffmpeg_fp.sha256, ffprobe_fp.sha256),
         "ffmpeg_fingerprint_sha256": ffmpeg_fp.sha256, "ffprobe_fingerprint_sha256": ffprobe_fp.sha256,
         "preview_artifact_id": preview_before["id"], "preview_sha256": preview_before["sha256"], "result": "PASS",
         "reasons": [], "metrics": record["metrics"]}
@@ -469,6 +469,37 @@ def test_another_tool_build_checks_again_under_its_own_identity(prepare_env, cli
     assert second["ffmpeg_fingerprint_sha256"] == "e" * 64 and out["state"] == "COMPLETED"
 
 
+def test_s1_qa_2_makes_the_decoder_error_detection_explicit_and_changes_the_identity(monkeypatch):
+    """S1.5-QA2: the decode flags are in the input scope (before -i) and the identity is not the s1.qa/1 one."""
+    args = qa.decode_args(Path("p.mp4"), video=True, audio=True)
+    flags = args.index("-err_detect")
+    assert args[flags + 1] == "bitstream+buffer+explode" and flags < args.index("-i") and "-xerror" in args
+    assert qa.QA_ALGO == "s1.qa/2" and qa.PROFILE["err_detect"] == "bitstream+buffer+explode"
+    current = qa.qa_identity("a" * 64, "b" * 64)
+    monkeypatch.setattr(qa, "QA_ALGO", "s1.qa/1")
+    monkeypatch.setattr(qa, "PROFILE", {k: v for k, v in qa.PROFILE.items() if k != "err_detect"})
+    assert qa.qa_identity("a" * 64, "b" * 64) != current                            # the s1.qa/1 identity
+
+
+def test_a_result_of_another_qa_identity_is_never_reused_and_never_rewritten_in_place(prepare_env, clip, media):
+    """S1.5-REUSE under S1.5-QA2: a committed s1.qa/1 result (even an ERROR) is checked again under s1.qa/2."""
+    engine = prepare_env[1]
+    run_id, (row,), ctx = at_quality(prepare_env, clip)
+    replace_preview(prepare_env, row, media["corrupt"])
+    old = {"layer": "technical", "algo": "s1.qa/1", "qa_identity": "1" * 64, "ffmpeg_fingerprint_sha256": "f" * 64,
+           "ffprobe_fingerprint_sha256": "f" * 64, "preview_artifact_id": row["suggestion_preview_artifact_id"],
+           "preview_sha256": artifact(engine, row["suggestion_preview_artifact_id"])["sha256"], "result": "PASS",
+           "reasons": [], "metrics": {}}
+    with write_transaction(engine) as conn:                                        # the wrong PASS s1.qa/1 gave on 6.1
+        conn.execute(update(ContentItem.__table__).where(ContentItem.id == row["id"]).values(
+            suggestion_qa_state="PASS", suggestion_qa_findings=[old]))
+    spy = Spy()
+    out = check(ctx, spy)
+    assert spy.calls and out["reused"] == [] and out["results"] == {row["id"]: "FAIL"}
+    record = technical(engine, row["id"])
+    assert (record["algo"], record["reasons"]) == ("s1.qa/2", ["CORRUPT_MEDIA"]) and record["qa_identity"] != "1" * 64
+
+
 def test_the_identity_commits_the_algorithm_the_profile_and_both_tools(monkeypatch):
     base = qa.qa_identity("a" * 64, "b" * 64)
     assert base == qa.qa_identity("a" * 64, "b" * 64)
@@ -677,7 +708,8 @@ def test_the_decode_report_is_parsed_into_integer_metrics():
 def test_the_decode_argv_is_explicit_and_only_maps_existing_streams():
     path = Path("C:/a b/p.mp4")
     assert qa.decode_args(path, video=True, audio=True) == [
-        "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-i", str(path), "-filter_complex",
+        "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-err_detect", "bitstream+buffer+explode",
+        "-i", str(path), "-filter_complex",
         "[0:v:0]blackdetect=d=0:pix_th=0.10[v];[0:a:0]volumedetect[a]", "-map", "[v]", "-map", "[a]", "-f", "null",
         "-"]
     assert "volumedetect" not in " ".join(qa.decode_args(path, video=True, audio=False))

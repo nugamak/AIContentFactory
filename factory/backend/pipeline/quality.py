@@ -48,10 +48,10 @@ _art = Artifact.__table__
 _items = ContentItem.__table__
 
 LAYER = "technical"
-QA_ALGO = "s1.qa/1"                      # bumped whenever a check or a threshold changes
+QA_ALGO = "s1.qa/2"                      # bumped whenever a check or a threshold changes (/2: S1.5-QA2)
 # S1.5-IDENTITY: the frozen thresholds; integers (or FFmpeg's own literal option text) only.
 PROFILE = {"duration_tolerance_us": 100_000, "black_min_percent": 95, "blackdetect": "d=0:pix_th=0.10",
-           "silent_max_volume_db_x10": -600}
+           "silent_max_volume_db_x10": -600, "err_detect": "bitstream+buffer+explode"}
 PROBE_TIMEOUT_S = 120.0
 FFMPEG_MISSING = "FFMPEG_MISSING"
 
@@ -121,7 +121,9 @@ def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: i
 
 
 def decode_args(path: Path, *, video: bool, audio: bool) -> list[str]:
-    """One full decode with the black and volume detectors; nothing is written (S1.5-CHECKS)."""
+    """One full decode with the black and volume detectors; nothing is written (S1.5-CHECKS). The decoder error
+    detection is explicit (S1.5-QA2): ``-err_detect`` in the input scope, before ``-i``, with ``-xerror``, so a corrupt
+    stream stops the decode on every build instead of being concealed by a build's defaults."""
     graph, maps = [], []
     if video:
         graph.append(f"[0:v:0]blackdetect={PROFILE['blackdetect']}[v]")
@@ -129,7 +131,8 @@ def decode_args(path: Path, *, video: bool, audio: bool) -> list[str]:
     if audio:
         graph.append("[0:a:0]volumedetect[a]")
         maps += ["-map", "[a]"]
-    return ["-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-i", str(path),
+    return ["-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-err_detect", PROFILE["err_detect"],
+            "-i", str(path),
             "-filter_complex", ";".join(graph), *maps, "-f", "null", "-"]
 
 
