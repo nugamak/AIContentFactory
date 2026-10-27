@@ -166,10 +166,10 @@ def _looks_like_shim(path: Path) -> bool:
     return SHIM_MARKER.encode("ascii") in data or SHIM_MARKER.encode("utf-16-le") in data
 
 
-def encoding_binary(exe: Path) -> Path | None:
-    """The binary that actually encodes when ``exe`` runs: ``exe`` itself, or the target of a Chocolatey shim. None when
-    a shim's target cannot be resolved to exactly one existing ``ffmpeg`` file that is not a shim itself (then nothing
-    is fingerprinted: never the shim's own bytes)."""
+def encoding_binary(exe: Path, tool: str = "ffmpeg") -> Path | None:
+    """The binary that actually runs when ``exe`` runs: ``exe`` itself, or the target of a Chocolatey shim. None when
+    a shim's target cannot be resolved to exactly one existing ``tool`` file (``ffmpeg`` or ``ffprobe``) that is not a
+    shim itself (then nothing is fingerprinted: never the shim's own bytes)."""
     try:
         if not _looks_like_shim(exe):
             return exe
@@ -185,7 +185,7 @@ def encoding_binary(exe: Path) -> Path | None:
         target = exe.parent / target
     try:
         target = target.resolve(strict=True)
-        if not target.is_file() or target.stem.lower() != "ffmpeg" or target == exe.resolve() \
+        if not target.is_file() or target.stem.lower() != tool or target == exe.resolve() \
                 or _looks_like_shim(target):
             return None
     except OSError:
@@ -193,16 +193,23 @@ def encoding_binary(exe: Path) -> Path | None:
     return target
 
 
-def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
-    """The FFmpeg implementation behind ``tools``: ``fingerprint_of`` the bytes of the binary that encodes
-    (``encoding_binary``: the target of a Chocolatey shim, never the shim) and its normalized ``-version`` output
+TOOLS = ("ffmpeg", "ffprobe")
+
+
+def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg") -> Fingerprint | None:
+    """The implementation of ``tool`` (``ffmpeg`` or ``ffprobe``) behind ``tools``: ``fingerprint_of`` the bytes of the
+    binary that runs (``encoding_binary``: the target of a Chocolatey shim, never the shim) and its normalized output of
+    ``-version``
     (version, compiler, configure flags, linked library versions). The same bytes give the same fingerprint wherever
     they are installed; other bytes or another build text give another. None when the binary or its output cannot be
     read.
 
     Cached per process under that binary's path, size, mtime and inode: those only decide whether it must be hashed
     again (a replaced binary gets a new entry) and never enter the fingerprint."""
-    binary = encoding_binary(tools.ffmpeg)
+    if tool not in TOOLS:
+        raise ValueError(f"not an FFmpeg tool: {tool!r}")
+    exe = tools.ffmpeg if tool == "ffmpeg" else tools.ffprobe
+    binary = encoding_binary(exe, tool) if exe is not None else None
     if binary is None:
         return None
     try:
@@ -216,7 +223,7 @@ def fingerprint(tools: FFmpegTools) -> Fingerprint | None:
         return cached
     result = run(binary, ["-hide_banner", "-version"], timeout=20)
     text = normalized_version_text(result.stdout)
-    if not result.ok or not text.startswith("ffmpeg version "):
+    if not result.ok or not text.startswith(f"{tool} version "):
         return None
     try:
         executable_sha256 = sha256_file(binary)

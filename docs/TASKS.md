@@ -1,4 +1,34 @@
-# S1.4 — the `s1.preview` stage (DONE locally; not pushed, awaiting review)
+# S1.5 — QUALITY_CHECKS, the technical QA gate (DONE locally; not pushed, awaiting review)
+
+Scope (DECISIONS S1.5-*): branch `feat/s1-5-quality-checks` from main `3a1c112`. One run-level `s1.quality` stage on the
+existing serial fence, its hand-over from the preview fan-in, per-item results in the existing QA columns and the run's
+terminal outcome. No migration, no new dependency, no ML / LLM / VLM, no render, no publishing, no activation.
+
+- [x] Audit and decisions first (S1.5-SCOPE, -STAGE, -START, -INPUT, -CHECKS, -IDENTITY, -RESULT, -COMMIT, -RETRY, -REUSE,
+      -CANCEL, -SUCCESSOR, -LAYERS, -REVIEW, -TESTS)
+- [x] `pipeline/stages.py`: `QUALITY`; `PREVIEW.next_stage = "s1.quality"` (the fan-in successor)
+- [x] `pipeline/transition.py`: the fan-in enqueues the run's one QA job and sets `current_job_id` (also for a run S1.4
+      parked without one); `record_quality`, `finish_quality`
+- [x] `core/ffmpeg.py`: `fingerprint` / `encoding_binary` name the tool (ffmpeg or ffprobe), the same primitive
+- [x] `pipeline/quality.py`: exact preview (G2), ffprobe + one decode (blackdetect, volumedetect), PASS / FAIL / ERROR
+      with stable codes and integer metrics, identity `s1.qa/1` + profile + both tool fingerprints, reuse, cancellation,
+      outcomes; handler registered
+- [x] Tests (`tests/test_pipeline_quality.py`, 62): hand-over, PASS, each FAIL reason on real media, ERROR without
+      repair, exact preview, account / run / tools, mixed / all failed / preview-failed items, reuse and identity,
+      stale worker (record and finish), cancellation before / during / after the decode / before the finish / in the
+      database, timeout, dead QA job -> STAGE_*, real worker end to end, parsers
+- [x] The S1.4 boundary assertions (chain, declared handlers, "QUALITY_CHECKS with no job") now pin the S1.5 one
+- [x] External review: Astra, BLOCK (a committed ERROR re-checked on a retry) fixed, then APPROVE
+- [x] PR #24 CI (Ubuntu FFmpeg 6.1.1 passed the XOR-corrupted fixture): `s1.qa/2` with explicit
+      `-err_detect bitstream+buffer+explode` + `-xerror` (S1.5-QA2); fixture unchanged
+- [x] One approved diagnostic run (6.1.1 logs the decoder error but exits 0): final `s1.qa/2` adds a separate
+      integrity pass at `-loglevel error`; CORRUPT_MEDIA iff rc != 0 or error-level stderr is non-empty (S1.5-QA2);
+      the diagnostic file is removed
+- [x] Windows CI judged the same corrupt file intact once: the integrity decoder is single-threaded
+      (`-threads 1`, `decoder_threads` in the profile); a repeat test (10 corrupt, 5 valid) guards it
+- [ ] **Your review** before push / PR
+
+# S1.4 — the `s1.preview` stage (DONE, PR #23, merged as `3a1c112`)
 
 Scope (DECISIONS S1.4-*): branch `feat/s1-4-preview` from main `f953f0f`. The real `s1.preview` handler on the existing
 primitives plus two fenced per-item moves (`transition.begin_preview`, `commit_preview`) and the success fan-in in

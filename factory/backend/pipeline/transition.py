@@ -55,6 +55,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from factory.backend.asr import snapshot as asr_snapshot
 from factory.backend.asr.types import as_utc
 from factory.backend.core.ids import new_ulid, utcnow
+from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Artifact, ContentItem, Job, PipelineRun
 from factory.backend.jobs.fence import HELD_STATES
@@ -63,6 +64,7 @@ from factory.backend.jobs.states import JobState
 from factory.backend.pipeline.stages import DETERMINISTIC_CHAIN, StageDef, run_resource_class, stage
 from factory.backend.pipeline.stages import est_vram_mb as stage_est_vram_mb
 
+log = get_logger(__name__)
 _run = PipelineRun.__table__
 _art = Artifact.__table__
 _jobs = Job.__table__
@@ -96,7 +98,11 @@ OPEN_ITEM_STATES = ("PENDING", "RENDERING")
 DEAD_ITEM_JOB_STATES = (JobState.FAILED.value, JobState.DEAD_LETTER.value, JobState.CANCELLED.value,
                         JobState.COMPLETED.value)
 PREVIEWS_FAILED = "PREVIEWS_FAILED"
-FAN_IN_RUN_STAGE = "QUALITY_CHECKS"           # S1.4-FANIN: where a run waits once its items are settled (S1.5)
+# S1.5-START: the stage a fan-out child names as its ``next_stage`` takes the run once every item is settled.
+FAN_IN_SUCCESSOR = stage(stage(next(d for d in DETERMINISTIC_CHAIN if d.fan_out).fan_out).next_stage or "")
+FAN_IN_RUN_STAGE = FAN_IN_SUCCESSOR.run_stage   # QUALITY_CHECKS
+QUALITY_CHECKS_FAILED = "QUALITY_CHECKS_FAILED"
+QA_TERMINAL_STATES = ("PASS", "FAIL", "ERROR")
 
 
 class StageConflict(RuntimeError):
@@ -330,6 +336,53 @@ def fail(engine: Engine, *, run_id: str, job_id: str, token: str, code: str, now
             .values(state="FAILED", outcome_code=code[:32], finished_at=now, updated_at=now)).rowcount == 1
 
 
+def record_quality(engine: Engine, *, run_id: str, job_id: str, token: str, item_id: str, preview_artifact_id: str,
+                   state: str, findings: list[dict[str, Any]], now: datetime | None = None) -> bool:
+    """S1.5-COMMIT: one item's QA result, under the run fence, for the item still READY with the same preview. False if
+    this attempt no longer owns the run (nothing is written). An item that changed is a contract violation (raises)."""
+    if state not in QA_TERMINAL_STATES:
+        raise ValueError(f"not a QA result: {state!r}")
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        if not owns(conn, run_id=run_id, job_id=job_id, token=token):
+            return False
+        changed = conn.execute(update(_items).where(
+            _items.c.id == item_id, _items.c.pipeline_run_id == run_id, _items.c.preview_state == "READY",
+            _items.c.suggestion_preview_artifact_id == preview_artifact_id)
+            .values(suggestion_qa_state=state, suggestion_qa_findings=findings, updated_at=now)).rowcount
+        if changed != 1:
+            raise RuntimeError(f"item {item_id} is no longer READY with preview {preview_artifact_id}")
+        return True
+
+
+def finish_quality(engine: Engine, *, run_id: str, job_id: str, token: str,
+                   requires: Callable[[Connection, list[dict[str, Any]]], None] | None = None,
+                   timings: dict[str, float] | None = None, now: datetime | None = None) -> str | None:
+    """S1.5-COMMIT: close the run after its QA, under the run fence. At least one READY item with PASS -> COMPLETED;
+    none -> FAILED QUALITY_CHECKS_FAILED. ``requires(conn, ready_items)`` is the caller's check that every READY item
+    carries a current result. Returns the run's new state, or None if this attempt no longer owns the run."""
+    now = now or utcnow()
+    with write_transaction(engine) as conn:
+        run = conn.execute(select(_run).where(*_owned(run_id, job_id, token, ("RUNNING",)))).mappings().first()
+        if run is None:
+            return None
+        ready = [dict(r) for r in conn.execute(select(_items).where(
+            _items.c.pipeline_run_id == run_id, _items.c.preview_state == "READY").order_by(_items.c.rank)).mappings()]
+        if not ready:
+            raise RuntimeError(f"run {run_id} reached its quality checks without a READY item")
+        if any(item["suggestion_qa_state"] not in QA_TERMINAL_STATES for item in ready):
+            raise RuntimeError(f"run {run_id} has a READY item without a QA result")
+        if requires is not None:
+            requires(conn, ready)
+        passed = any(item["suggestion_qa_state"] == "PASS" for item in ready)
+        values: dict[str, Any] = {"state": "COMPLETED" if passed else "FAILED", "finished_at": now, "updated_at": now,
+                                  "stage_timings": {**(run["stage_timings"] or {}), **(timings or {})}}
+        if not passed:
+            values["outcome_code"] = QUALITY_CHECKS_FAILED
+        conn.execute(update(_run).where(_run.c.id == run_id).values(**values))
+        return values["state"]
+
+
 def reconcile_serial(engine: Engine, *, now: datetime | None = None) -> list[tuple[str, str]]:
     """Close QUEUED/RUNNING runs whose current job is dead (plan §15 + N3). Idempotent; returns (run, code)."""
     now = now or utcnow()
@@ -358,8 +411,9 @@ def reconcile_fanout(engine: Engine, *, now: datetime | None = None) -> dict[str
     """S1.3-C-RECONCILE for runs RUNNING at a fan-out stage with no current job. An item still PENDING / RENDERING whose
     current job is dead (FAILED, DEAD_LETTER, CANCELLED, or COMPLETED without moving it) becomes FAILED; a run whose
     items have all FAILED is closed FAILED: STAGE_CANCELLED if every item's job was CANCELLED, else PREVIEWS_FAILED.
-    S1.4-FANIN: a run whose items are all settled with at least one READY moves to QUALITY_CHECKS (no job: the S1.5
-    boundary). Nothing becomes READY or COMPLETED here. Every update re-checks what it read, so a pass is idempotent.
+    S1.4-FANIN / S1.5-START: a run whose items are all settled with at least one READY moves to QUALITY_CHECKS with its
+    one ``s1.quality`` job as the current job (a run S1.4 parked there without a job too). Nothing becomes READY or
+    COMPLETED here. Every update re-checks what it read, so a pass is idempotent.
     Returns {"items": [failed item ids], "runs": [(run id, code)], "fanned_in": [run ids]}."""
     now = now or utcnow()
     in_fan_out = (_run.c.state == "RUNNING", _run.c.stage.in_(FANOUT_RUN_STAGES), _run.c.current_job_id.is_(None))
@@ -396,17 +450,29 @@ def reconcile_fanout(engine: Engine, *, now: datetime | None = None) -> dict[str
                 .values(state="FAILED", outcome_code=code, finished_at=now, updated_at=now)).rowcount
             if changed == 1:
                 closed.append((run_id, code))
-        # S1.4-FANIN: every item settled and at least one READY: the run waits at the next boundary, with no job.
+        # S1.4-FANIN / S1.5-START: every item settled and at least one READY: the run goes to its successor's one job.
         none_open = ~exists().where(_items.c.pipeline_run_id == _run.c.id, _items.c.preview_state.in_(OPEN_ITEM_STATES))
         some_ready = exists().where(_items.c.pipeline_run_id == _run.c.id, _items.c.preview_state == "READY")
-        settled = conn.execute(select(_run.c.id).where(*in_fan_out, has_items, none_open, some_ready)
-                               .order_by(_run.c.id)).scalars().all()
-        for run_id in settled:
+        handing = (_run.c.state == "RUNNING", _run.c.stage.in_((*FANOUT_RUN_STAGES, FAN_IN_RUN_STAGE)),
+                   _run.c.current_job_id.is_(None), has_items, none_open, some_ready)
+        settled = conn.execute(select(_run).where(*handing).order_by(_run.c.id)).mappings().all()
+        for run in settled:
+            successor, generation = FAN_IN_SUCCESSOR, run["retry_generation"]
+            result = enqueue_in(conn, JobSpec(
+                stage=successor.job_stage, resource_class=run_resource_class(successor, run["config_snapshot"]),
+                payload={"run_id": run["id"], "account_id": run["account_id"], "generation": generation},
+                idempotency_key=successor.key(run["id"], generation), pipeline_id=run["id"],
+                account_id=run["account_id"],
+                est_vram_mb=stage_est_vram_mb(successor, run["config_snapshot"])), now=now)
+            if not result.created:                  # a contract violation: never hand back an old job (plan G1)
+                log.warning("pipeline.fan_in.key_exists", run=run["id"], key=successor.key(run["id"], generation))
+                continue
             changed = conn.execute(
-                update(_run).where(_run.c.id == run_id, *in_fan_out, has_items, none_open, some_ready)
-                .values(stage=FAN_IN_RUN_STAGE, updated_at=now)).rowcount
-            if changed == 1:
-                handed.append(run_id)
+                update(_run).where(_run.c.id == run["id"], *handing)
+                .values(stage=successor.run_stage, current_job_id=result.job_id, updated_at=now)).rowcount
+            if changed != 1:                        # unreachable under BEGIN IMMEDIATE; never leave the job behind
+                raise RuntimeError(f"run {run['id']} moved during its fan-in")
+            handed.append(run["id"])
     return {"items": failed, "runs": closed, "fanned_in": handed}
 
 
