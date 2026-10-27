@@ -1,0 +1,118 @@
+"""S2.1 review routes for one account (DECISIONS S2-EDITDOC-*): Inbox, run review, the S1 preview stream, the edit view,
+version history and creation, reject and undo.
+
+Thin routes: the rules live in factory.backend.review.service. Every route sits under the account's slug; another
+account's object is 404. Mutations carry the CSRF header (app-wide) and ``expected_item_version``; creating a version also
+needs an Idempotency-Key. There is no approve route in S2.1.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Annotated, Any, Literal, TypeVar
+
+from fastapi import APIRouter, Header, HTTPException, Path, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from factory.backend.pipeline.storage import MediaPaths, UnsafePath
+from factory.backend.review import service
+
+router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
+
+ID = Annotated[str, Path(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
+IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+T = TypeVar("T")
+
+
+class NewVersionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_item_version: int = Field(ge=1)
+    based_on_version_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    first_word: int = Field(ge=0)
+    last_word: int = Field(ge=0)
+    framing_policy: Literal["FIT_BLUR", "CENTER"]
+
+
+class ReviewBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["REJECTED", "CLEARED"]
+    expected_item_version: int = Field(ge=1)
+    edit_version_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    reason_code: str | None = Field(default=None, max_length=32)
+    note: str | None = Field(default=None, max_length=2000)
+    subject_artifact_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+
+
+def _error(code: str, message: str, status: int) -> HTTPException:
+    return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+def _call(fn: Callable[[], T]) -> T:
+    try:
+        return fn()
+    except service.ReviewError as exc:
+        raise _error(exc.code, exc.message, exc.status) from exc
+    except UnsafePath as exc:
+        raise _error("STORAGE_UNAVAILABLE", "A stored file path is invalid.", 503) from exc
+
+
+def _ctx(request: Request, slug: str) -> tuple[Any, MediaPaths, str]:
+    engine = request.app.state.engine
+    return engine, MediaPaths(request.app.state.settings.media_dir), _call(lambda: service.account_id(engine, slug))
+
+
+@router.get("/review/inbox")
+def inbox(slug: str, request: Request) -> dict[str, Any]:
+    engine, _paths, account = _ctx(request, slug)
+    return _call(lambda: service.inbox(engine, account))
+
+
+@router.get("/pipeline-runs/{run_id}/review")
+def run_review(slug: str, run_id: ID, request: Request) -> dict[str, Any]:
+    engine, _paths, account = _ctx(request, slug)
+    return _call(lambda: service.run_review(engine, account, run_id))
+
+
+@router.get("/content-items/{item_id}/preview")
+def preview(slug: str, item_id: ID, request: Request) -> FileResponse:
+    engine, paths, account = _ctx(request, slug)
+    path, sha = _call(lambda: service.preview_file(engine, paths, account, item_id))
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-cache", "ETag": f'"{sha}"'})
+
+
+@router.get("/content-items/{item_id}/edit")
+def edit_view(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    return _call(lambda: service.edit_view(engine, paths, account, item_id))
+
+
+@router.get("/content-items/{item_id}/edit/versions")
+def versions(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
+    engine, _paths, account = _ctx(request, slug)
+    return _call(lambda: service.versions(engine, account, item_id))
+
+
+@router.post("/content-items/{item_id}/edit/versions")
+def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Request,
+                   idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None) -> dict[str, Any]:
+    if idempotency_key is None or not IDEMPOTENCY_KEY_RE.fullmatch(idempotency_key):
+        raise _error("IDEMPOTENCY_KEY_REQUIRED", "An Idempotency-Key header (8-64 letters, digits, - or _) is "
+                     "required.", 400)
+    engine, paths, account = _ctx(request, slug)
+    return _call(lambda: service.create_version(
+        engine, paths, account, item_id, client_request_id=idempotency_key,
+        expected_item_version=body.expected_item_version, based_on_version_id=body.based_on_version_id,
+        first_word=body.first_word, last_word=body.last_word, framing_policy=body.framing_policy))
+
+
+@router.post("/content-items/{item_id}/review")
+def review(slug: str, item_id: ID, body: ReviewBody, request: Request) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    return _call(lambda: service.review(
+        engine, paths, account, item_id, decision=body.decision, expected_item_version=body.expected_item_version,
+        edit_version_id=body.edit_version_id, reason_code=body.reason_code, note=body.note,
+        subject_artifact_id=body.subject_artifact_id))

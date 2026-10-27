@@ -199,7 +199,7 @@ def add(factory, *objs):
 
 
 def test_fresh_upgrade_reaches_0006_with_s1_tables_and_job_index(migrated):
-    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0006"
+    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0007"   # 0006, then S2.1
     assert S1_TABLES <= table_names(migrated)
     assert not any(t.startswith("_alembic_tmp") for t in table_names(migrated))
     assert ddl(migrated, "ix_jobs_pipeline_id") == "CREATE INDEX ix_jobs_pipeline_id ON jobs (pipeline_id)"
@@ -221,7 +221,7 @@ def test_upgrade_from_0005_keeps_source_score_links_and_ai_calls(settings):
     calls_before, links_before = ai_call_rows(settings), score_links(settings)
     assert links_before[0][1] == ids["call_run"]                        # a non-NULL link exists before
     upgrade(settings.db_url)
-    assert current_revision(settings.db_url) == "0006"
+    assert current_revision(settings.db_url) == head_revision(settings.db_url)   # through 0006
     assert score_links(settings) == links_before                        # ON DELETE SET NULL never fired
     assert ai_call_rows(settings) == calls_before
     con = raw(settings)
@@ -254,7 +254,7 @@ def test_injected_failure_after_the_rebuild_leaves_0005_intact_and_recoverable(s
     finally:
         con.close()
     upgrade(settings.db_url)                                            # recoverable: a clean retry succeeds
-    assert current_revision(settings.db_url) == "0006"
+    assert current_revision(settings.db_url) == head_revision(settings.db_url)
     assert score_links(settings) == links and score_links(settings)[0][1] == ids["call_run"]
 
 
@@ -673,7 +673,7 @@ def test_clean_downgrade_restores_the_0005_ai_calls_table_and_keeps_links(settin
     finally:
         con.close()
     upgrade(settings.db_url)
-    assert current_revision(settings.db_url) == "0006"
+    assert current_revision(settings.db_url) == head_revision(settings.db_url)
 
 
 def test_downgrade_is_refused_while_s1_rows_exist(s1):

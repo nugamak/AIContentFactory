@@ -1,19 +1,29 @@
-# S2 — Review (S2.0 ADR accepted; S2.1 next, not started)
+# S2 — Review (S2.0 ADR accepted; S2.1 committed locally, not pushed; S2.2 / S2.3 planned)
 
-The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24). Nothing below is implemented.
+The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24). S2.1 below is implemented
+locally; S2.2 and S2.3 are not implemented.
 S2 works over COMPLETED S1 runs and never reopens them.
 
-## S2.1 — Edit / Review foundation (NEXT; not started)
-- [ ] Migration 0007 (S2-EDITDOC-22): `content_items` rebuild (pointers, composite FKs, `review_state` CHECK,
+## S2.1 — Edit / Review foundation (DONE, committed locally on `feat/s2-1-edit-review-foundation`; not pushed)
+- [x] Migration 0007 (S2-EDITDOC-22): `content_items` rebuild (pointers, composite FKs, `review_state` CHECK,
       `(id, account_id)` index), `edit_document_versions`, `review_decisions`, `artifacts(id, content_item_id)` index;
       G6 tests, `foreign_key_check`, composite FKs refuse another item / account
-- [ ] Immutable versions, lazy seed (`s1.seed/1`, exact S1 range + candidate word indexes, captions disabled),
+- [x] Immutable versions, lazy seed (`s1.seed/1`, exact S1 range + candidate word indexes, captions disabled),
       version creation (`s2.editdoc/1`), optimistic concurrency, `Idempotency-Key` replay (S2-EDITDOC-02 .. 08, 16)
-- [ ] Review decisions for REJECTED / CLEARED, the projection, exact replay; no APPROVE transition (S2-EDITDOC-06, 07,
+- [x] Review decisions for REJECTED / CLEARED, the projection, exact replay; no APPROVE transition (S2-EDITDOC-06, 07,
       19)
-- [ ] Inbox / review read API, S1 preview stream, edit / version read APIs; no side effect on GET; `order_value` never
+- [x] Inbox / review read API, S1 preview stream, edit / version read APIs; no side effect on GET; `order_value` never
       in a DTO (S2-EDITDOC-20)
-- [ ] Tests (S2-EDITDOC-04 .. 08, 17, 19, 20; S1 run untouched; cross-account 404)
+- [x] Tests (S2-EDITDOC-04 .. 08, 17, 19, 20; S1 run untouched; cross-account 404): `tests/test_review_s21.py` (46),
+      `tests/test_migration_0007.py` (11, real DML on the composite keys); the four 0006 tests that pinned head
+      `0006` now assert the head (still every 0006 property)
+- [x] External review: Astra, APPROVE with one REAL_WARNING (a retried first reject of the virtual seed returned
+      STALE_VERSION instead of a replay) fixed with a regression test, then APPROVE
+- [x] Pre-commit assertions: `review_decisions.decision` already allows APPROVED / REJECTED / CLEARED (S2.2 needs no
+      rebuild; S2.1 still refuses APPROVED); `s2.editdoc/1` pins the boundary rule, 350 / 450 ms caps and band (a change
+      is `s2.editdoc/2`); both pinned by tests
+- [x] **Your review**: final review passed; approved to commit locally
+- [ ] Push / PR (not yet)
 
 ## S2.2 — Approval master (planned)
 - [ ] Migration 0008: `artifacts` rebuild adding APPROVAL_RENDER (G6, G9)
