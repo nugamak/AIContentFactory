@@ -288,6 +288,37 @@ def test_a_preview_rendered_from_a_broken_source_fails(prepare_env, media, sourc
         assert peak is None or peak <= -600
 
 
+def _integrity_answers(answer):
+    """Deps.run: the integrity pass answers ``answer``; every other call is the real tool."""
+    def run(exe, args, **kw):
+        return answer if "-loglevel" in args else ff.run(exe, args, **kw)
+    return run
+
+
+@pytest.mark.parametrize("answer,result,reasons", [
+    (ff.RunResult(1, "", ""), "FAIL", ["CORRUPT_MEDIA"]),                         # a non-zero exit
+    (ff.RunResult(0, "", "[h264] something\n"), "FAIL", ["CORRUPT_MEDIA"]),       # rc 0 + error-level output
+    (ff.RunResult(0, "", ""), "PASS", [])])                                        # clean: the analysis runs
+def test_the_integrity_pass_alone_decides_corrupt_media(prepare_env, clip, answer, result, reasons):
+    engine = prepare_env[1]
+    _run_id, (row,), ctx = at_quality(prepare_env, clip)
+    spy = Spy(fake={"ffmpeg": _integrity_answers(answer)})
+    assert check(ctx, spy)["results"] == {row["id"]: result}
+    assert technical(engine, row["id"])["reasons"] == reasons
+    analysed = any("-loglevel" not in args for name, args in spy.calls if name == "ffmpeg")
+    assert analysed is (result == "PASS")                                          # no analysis of corrupt media
+
+
+def test_an_analysis_failure_after_a_clean_integrity_pass_is_transient(prepare_env, clip):
+    engine = prepare_env[1]
+    run_id, _items, ctx = at_quality(prepare_env, clip)
+    fake = {"ffmpeg": lambda exe, args, **kw: ff.run(exe, args, **kw) if "-loglevel" in args
+            else ff.RunResult(1, "", "")}
+    with pytest.raises(TransientJobError, match="clean integrity pass"):
+        check(ctx, Spy(fake=fake))
+    no_results(engine, run_id)
+
+
 # -- the exact preview and its integrity (S1.5-INPUT) ------------------------------------------------------------------
 
 @pytest.mark.parametrize("damage,reason", [("remove", "PREVIEW_MISSING"), ("flip", "PREVIEW_CORRUPTED"),
@@ -471,9 +502,10 @@ def test_another_tool_build_checks_again_under_its_own_identity(prepare_env, cli
 
 def test_s1_qa_2_makes_the_decoder_error_detection_explicit_and_changes_the_identity(monkeypatch):
     """S1.5-QA2: the decode flags are in the input scope (before -i) and the identity is not the s1.qa/1 one."""
-    args = qa.decode_args(Path("p.mp4"), video=True, audio=True)
+    args = qa.integrity_args(Path("p.mp4"), video=True, audio=True)
     flags = args.index("-err_detect")
     assert args[flags + 1] == "bitstream+buffer+explode" and flags < args.index("-i") and "-xerror" in args
+    assert args[args.index("-loglevel") + 1] == "error"
     assert qa.QA_ALGO == "s1.qa/2" and qa.PROFILE["err_detect"] == "bitstream+buffer+explode"
     current = qa.qa_identity("a" * 64, "b" * 64)
     monkeypatch.setattr(qa, "QA_ALGO", "s1.qa/1")
@@ -539,8 +571,9 @@ def test_a_stale_worker_cannot_record_a_result_and_the_newer_attempt_does(prepar
     engine = prepare_env[1]
     run_id, (row,), stale = at_quality(prepare_env, clip)
     holder = {}
-    spy = Spy(after={"ffmpeg": lambda: holder.setdefault("newer", take_over(prepare_env, stale))})
+    spy = Spy(after={"ffmpeg": lambda: "newer" in holder or holder.update(newer=take_over(prepare_env, stale))})
     assert check(stale, spy) == {"skipped": "the fence was lost during the stage"}
+    assert "-loglevel" in spy.calls[1][1]                                        # taken over after the integrity pass
     no_results(engine, run_id)
     out = check(holder["newer"])
     assert out["state"] == "COMPLETED" and item(engine, row["id"])["suggestion_qa_state"] == "PASS"
@@ -596,6 +629,7 @@ def test_a_cancel_while_the_decode_runs_stops_it_and_writes_nothing(prepare_env,
 
     def cancelled_decode(exe, args, **kw):
         assert kw["cancel"] is ctx.cancel
+        assert args[args.index("-loglevel") + 1] == "error"                        # the integrity pass, first
         looped = list(args)
         looped[looped.index("-i"):looped.index("-i")] = ["-stream_loop", "-1"]    # a decode that never ends by itself
         ctx.cancel.set()
@@ -705,12 +739,28 @@ def test_the_decode_report_is_parsed_into_integer_metrics():
     assert qa.decode_metrics("")["black_us"] == 0
 
 
+def test_the_integrity_argv_is_the_exact_s1_qa_2_contract():
+    path = Path("C:/a b/p.mp4")
+    assert qa.integrity_args(path, video=True, audio=True) == [
+        "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect",
+        "bitstream+buffer+explode", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"]
+    assert qa.integrity_args(path, video=True, audio=False)[-5:] == ["-map", "0:v:0", "-f", "null", "-"]
+    assert qa.integrity_args(path, video=False, audio=True)[-5:] == ["-map", "0:a:0", "-f", "null", "-"]
+
+
+@pytest.mark.parametrize("result,intact", [
+    (ff.RunResult(0, "", ""), True), (ff.RunResult(0, "", "  \n\t\n"), True),          # rc 0, nothing at error level
+    (ff.RunResult(0, "", "anything at all\n"), False),                                 # rc 0 + error-level output
+    (ff.RunResult(1, "", ""), False), (ff.RunResult(3199971767, "", "x"), False)])       # a non-zero exit
+def test_integrity_is_the_exit_code_and_the_error_level_output_never_its_wording(result, intact):
+    assert qa.integrity_ok(result) is intact
+
+
 def test_the_decode_argv_is_explicit_and_only_maps_existing_streams():
     path = Path("C:/a b/p.mp4")
     assert qa.decode_args(path, video=True, audio=True) == [
-        "-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-err_detect", "bitstream+buffer+explode",
-        "-i", str(path), "-filter_complex",
+        "-hide_banner", "-nostdin", "-nostats", "-v", "info", "-i", str(path), "-filter_complex",
         "[0:v:0]blackdetect=d=0:pix_th=0.10[v];[0:a:0]volumedetect[a]", "-map", "[v]", "-map", "[a]", "-f", "null",
-        "-"]
+        "-"]                                                                        # no integrity flags: separate pass
     assert "volumedetect" not in " ".join(qa.decode_args(path, video=True, audio=False))
     assert "blackdetect" not in " ".join(qa.decode_args(path, video=False, audio=True))

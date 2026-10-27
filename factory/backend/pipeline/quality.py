@@ -120,10 +120,22 @@ def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: i
     return sorted(set(reasons)), metrics
 
 
+def integrity_args(path: Path, *, video: bool, audio: bool) -> list[str]:
+    """S1.5-QA2: the integrity pass, a full decode at ``-loglevel error`` with explicit decoder error detection
+    (``-err_detect`` in the input scope, before ``-i``) and ``-xerror``; nothing is written."""
+    maps = [*(["-map", "0:v:0"] if video else []), *(["-map", "0:a:0"] if audio else [])]
+    return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect", PROFILE["err_detect"],
+            "-i", str(path), *maps, "-f", "null", "-"]
+
+
+def integrity_ok(result: ff.RunResult) -> bool:
+    """S1.5-QA2: intact iff the pass exits 0 and FFmpeg wrote nothing at error level. No message text is matched."""
+    return result.returncode == 0 and not result.stderr.strip()
+
+
 def decode_args(path: Path, *, video: bool, audio: bool) -> list[str]:
-    """One full decode with the black and volume detectors; nothing is written (S1.5-CHECKS). The decoder error
-    detection is explicit (S1.5-QA2): ``-err_detect`` in the input scope, before ``-i``, with ``-xerror``, so a corrupt
-    stream stops the decode on every build instead of being concealed by a build's defaults."""
+    """The analysis pass: one full decode with the black and volume detectors at ``-v info``; nothing is written
+    (S1.5-CHECKS). Run only after a clean integrity pass, and never the integrity signal itself (S1.5-QA2)."""
     graph, maps = [], []
     if video:
         graph.append(f"[0:v:0]blackdetect={PROFILE['blackdetect']}[v]")
@@ -131,8 +143,7 @@ def decode_args(path: Path, *, video: bool, audio: bool) -> list[str]:
     if audio:
         graph.append("[0:a:0]volumedetect[a]")
         maps += ["-map", "[a]"]
-    return ["-hide_banner", "-nostdin", "-nostats", "-xerror", "-v", "info", "-err_detect", PROFILE["err_detect"],
-            "-i", str(path),
+    return ["-hide_banner", "-nostdin", "-nostats", "-v", "info", "-i", str(path),
             "-filter_complex", ";".join(graph), *maps, "-f", "null", "-"]
 
 
@@ -305,10 +316,14 @@ class _Attempt:
         has_video, has_audio = VIDEO_STREAM_MISSING not in reasons, AUDIO_STREAM_MISSING not in reasons
         metrics.update(black_us=None, max_volume_db_x10=None)
         if has_video or has_audio:
-            decoded = self._tool(self.tools.ffmpeg, decode_args(path, video=has_video, audio=has_audio))
-            if not decoded.ok:
+            intact_media = integrity_ok(self._tool(self.tools.ffmpeg, integrity_args(path, video=has_video,
+                                                                                   audio=has_audio)))
+            if not intact_media:
                 reasons.append(CORRUPT_MEDIA)
             else:
+                decoded = self._tool(self.tools.ffmpeg, decode_args(path, video=has_video, audio=has_audio))
+                if not decoded.ok:                          # after a clean integrity pass: an anomaly, not a verdict
+                    raise TransientJobError("the analysis decode failed after a clean integrity pass")
                 found = decode_metrics(decoded.stderr)
                 if has_video:
                     metrics["black_us"] = found["black_us"]
