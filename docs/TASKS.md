@@ -13,7 +13,7 @@ terminal outcome. No migration, no new dependency, no ML / LLM / VLM, no render,
 - [x] `pipeline/quality.py`: exact preview (G2), ffprobe + one decode (blackdetect, volumedetect), PASS / FAIL / ERROR
       with stable codes and integer metrics, identity `s1.qa/1` + profile + both tool fingerprints, reuse, cancellation,
       outcomes; handler registered
-- [x] Tests (`tests/test_pipeline_quality.py`, 61): hand-over, PASS, each FAIL reason on real media, ERROR without
+- [x] Tests (`tests/test_pipeline_quality.py`, 62): hand-over, PASS, each FAIL reason on real media, ERROR without
       repair, exact preview, account / run / tools, mixed / all failed / preview-failed items, reuse and identity,
       stale worker (record and finish), cancellation before / during / after the decode / before the finish / in the
       database, timeout, dead QA job -> STAGE_*, real worker end to end, parsers
@@ -24,6 +24,8 @@ terminal outcome. No migration, no new dependency, no ML / LLM / VLM, no render,
 - [x] One approved diagnostic run (6.1.1 logs the decoder error but exits 0): final `s1.qa/2` adds a separate
       integrity pass at `-loglevel error`; CORRUPT_MEDIA iff rc != 0 or error-level stderr is non-empty (S1.5-QA2);
       the diagnostic file is removed
+- [x] Windows CI judged the same corrupt file intact once: the integrity decoder is single-threaded
+      (`-threads 1`, `decoder_threads` in the profile); a repeat test (10 corrupt, 5 valid) guards it
 - [ ] **Your review** before push / PR
 
 # S1.4 — the `s1.preview` stage (DONE, PR #23, merged as `3a1c112`)

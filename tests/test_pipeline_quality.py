@@ -309,6 +309,23 @@ def test_the_integrity_pass_alone_decides_corrupt_media(prepare_env, clip, answe
     assert analysed is (result == "PASS")                                          # no analysis of corrupt media
 
 
+def test_the_integrity_verdict_is_the_same_every_time_for_the_same_committed_preview(prepare_env, clip, media):
+    """PR #24 Windows CI: the same corrupt file was once judged intact. The integrity pass on the same committed
+    previews, repeated in one process with no fixture regeneration: the corrupt one always, the valid one never."""
+    engine = prepare_env[1]
+    tools = tools_or_skip(prepare_env[0])
+    _run_id, items, _ctx = at_quality(prepare_env, clip, THREE[:2])
+    replace_preview(prepare_env, items[0], media["corrupt"])
+    corrupt = file_of(prepare_env, artifact(engine, items[0]["suggestion_preview_artifact_id"]))
+    valid = file_of(prepare_env, artifact(engine, items[1]["suggestion_preview_artifact_id"]))
+    verdicts = [qa.integrity_ok(ff.run(tools.ffmpeg, qa.integrity_args(corrupt, video=True, audio=True), timeout=120))
+                for _ in range(10)]
+    assert verdicts == [False] * 10, verdicts
+    verdicts = [qa.integrity_ok(ff.run(tools.ffmpeg, qa.integrity_args(valid, video=True, audio=True), timeout=120))
+                for _ in range(5)]
+    assert verdicts == [True] * 5, verdicts
+
+
 def test_an_analysis_failure_after_a_clean_integrity_pass_is_transient(prepare_env, clip):
     engine = prepare_env[1]
     run_id, _items, ctx = at_quality(prepare_env, clip)
@@ -743,7 +760,11 @@ def test_the_integrity_argv_is_the_exact_s1_qa_2_contract():
     path = Path("C:/a b/p.mp4")
     assert qa.integrity_args(path, video=True, audio=True) == [
         "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect",
-        "bitstream+buffer+explode", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"]
+        "bitstream+buffer+explode", "-threads", "1", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0", "-f", "null",
+        "-"]
+    threads = qa.integrity_args(path, video=True, audio=True).index("-threads")
+    assert threads < qa.integrity_args(path, video=True, audio=True).index("-i")    # the decoder side, before -i
+    assert qa.PROFILE["decoder_threads"] == 1 and "-threads" not in qa.decode_args(path, video=True, audio=True)
     assert qa.integrity_args(path, video=True, audio=False)[-5:] == ["-map", "0:v:0", "-f", "null", "-"]
     assert qa.integrity_args(path, video=False, audio=True)[-5:] == ["-map", "0:a:0", "-f", "null", "-"]
 

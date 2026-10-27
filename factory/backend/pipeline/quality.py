@@ -51,7 +51,7 @@ LAYER = "technical"
 QA_ALGO = "s1.qa/2"                      # bumped whenever a check or a threshold changes (/2: S1.5-QA2)
 # S1.5-IDENTITY: the frozen thresholds; integers (or FFmpeg's own literal option text) only.
 PROFILE = {"duration_tolerance_us": 100_000, "black_min_percent": 95, "blackdetect": "d=0:pix_th=0.10",
-           "silent_max_volume_db_x10": -600, "err_detect": "bitstream+buffer+explode"}
+           "silent_max_volume_db_x10": -600, "err_detect": "bitstream+buffer+explode", "decoder_threads": 1}
 PROBE_TIMEOUT_S = 120.0
 FFMPEG_MISSING = "FFMPEG_MISSING"
 
@@ -121,11 +121,12 @@ def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: i
 
 
 def integrity_args(path: Path, *, video: bool, audio: bool) -> list[str]:
-    """S1.5-QA2: the integrity pass, a full decode at ``-loglevel error`` with explicit decoder error detection
-    (``-err_detect`` in the input scope, before ``-i``) and ``-xerror``; nothing is written."""
+    """S1.5-QA2: the integrity pass, a full decode at ``-loglevel error`` with explicit decoder error detection and a
+    single-threaded decoder (``-err_detect`` and ``-threads`` in the input scope, before ``-i``) and ``-xerror``, so
+    the same file always gets the same verdict; nothing is written."""
     maps = [*(["-map", "0:v:0"] if video else []), *(["-map", "0:a:0"] if audio else [])]
     return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect", PROFILE["err_detect"],
-            "-i", str(path), *maps, "-f", "null", "-"]
+            "-threads", str(PROFILE["decoder_threads"]), "-i", str(path), *maps, "-f", "null", "-"]
 
 
 def integrity_ok(result: ff.RunResult) -> bool:
