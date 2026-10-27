@@ -1,4 +1,33 @@
-# S1.5 — QUALITY_CHECKS, the technical QA gate (DONE locally; not pushed, awaiting review)
+# S2 — Review (S2.0 ADR accepted; S2.1 next, not started)
+
+The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24). Nothing below is implemented.
+S2 works over COMPLETED S1 runs and never reopens them.
+
+## S2.1 — Edit / Review foundation (NEXT; not started)
+- [ ] Migration 0007 (S2-EDITDOC-22): `content_items` rebuild (pointers, composite FKs, `review_state` CHECK,
+      `(id, account_id)` index), `edit_document_versions`, `review_decisions`, `artifacts(id, content_item_id)` index;
+      G6 tests, `foreign_key_check`, composite FKs refuse another item / account
+- [ ] Immutable versions, lazy seed (`s1.seed/1`, exact S1 range + candidate word indexes, captions disabled),
+      version creation (`s2.editdoc/1`), optimistic concurrency, `Idempotency-Key` replay (S2-EDITDOC-02 .. 08, 16)
+- [ ] Review decisions for REJECTED / CLEARED, the projection, exact replay; no APPROVE transition (S2-EDITDOC-06, 07,
+      19)
+- [ ] Inbox / review read API, S1 preview stream, edit / version read APIs; no side effect on GET; `order_value` never
+      in a DTO (S2-EDITDOC-20)
+- [ ] Tests (S2-EDITDOC-04 .. 08, 17, 19, 20; S1 run untouched; cross-account 404)
+
+## S2.2 — Approval master (planned)
+- [ ] Migration 0008: `artifacts` rebuild adding APPROVAL_RENDER (G6, G9)
+- [ ] Orphan-sweep fix: a held job of a run blocks deleting its unreferenced files for any run state, with the
+      delayed-commit regression (S2-EDITDOC-15) — mandatory before APPROVAL_RENDER is enabled
+- [ ] `s2.approval_render` job, dedup transaction, fingerprint check (EXECUTION_IDENTITY_CHANGED), `s2.approval.qa/1`,
+      render stream, APPROVE, review UI with boundary editing; master / reuse / recovery / concurrency tests
+      (S2-EDITDOC-09 .. 15, 17)
+
+## S2.3 — Captions (planned)
+- [ ] Immutable / versioned caption styles frozen by value, font identity, libass, overrides; enabling captions = new
+      version -> new master -> re-approval; CAPTION_PRESET_UNKNOWN on that transition (S2-EDITDOC-16)
+
+# S1.5 — QUALITY_CHECKS, the technical QA gate (DONE, PR #24, merged as `5efbbc4`)
 
 Scope (DECISIONS S1.5-*): branch `feat/s1-5-quality-checks` from main `3a1c112`. One run-level `s1.quality` stage on the
 existing serial fence, its hand-over from the preview fan-in, per-item results in the existing QA columns and the run's
@@ -26,7 +55,7 @@ terminal outcome. No migration, no new dependency, no ML / LLM / VLM, no render,
       the diagnostic file is removed
 - [x] Windows CI judged the same corrupt file intact once: the integrity decoder is single-threaded
       (`-threads 1`, `decoder_threads` in the profile); a repeat test (10 corrupt, 5 valid) guards it
-- [ ] **Your review** before push / PR
+- [x] **Your review**: approved; PR #24 merged
 
 # S1.4 — the `s1.preview` stage (DONE, PR #23, merged as `3a1c112`)
 
