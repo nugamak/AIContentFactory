@@ -18,6 +18,7 @@ from sqlalchemy import (
     Computed,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -715,6 +716,8 @@ class Artifact(Base):
         CheckConstraint(
             "artifact_class = 'SOURCE_LOCAL' OR (" + " AND ".join(f"{c} IS NULL" for c in _RIGHTS_COLUMNS) + ")",
             name="rights_only_on_source"),
+        # S2-EDITDOC-05: the parent key of a review decision's same-item subject reference (0007, no rebuild).
+        Index("uq_artifacts_id_content_item", "id", "content_item_id", unique=True),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
@@ -746,20 +749,38 @@ class Artifact(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+REVIEW_STATES_SQL = "'NEW', 'APPROVED', 'REJECTED'"
+EDIT_KINDS_SQL = "'CLIP_EDIT'"
+REVIEW_DECISIONS_SQL = "'APPROVED', 'REJECTED', 'CLEARED'"
+REJECT_REASONS_SQL = ("'NOT_INTERESTING', 'WEAK_HOOK', 'BAD_START', 'BAD_END', 'DUPLICATE', 'AUDIO_ISSUE', 'VIDEO_ISSUE',"
+                      " 'CONTENT_MISMATCH', 'RIGHTS_CONCERN', 'OTHER'")
+
+
 class ContentItem(Base):
     """A suggested clip: immutable seed data plus its suggestion preview and suggestion QA.
 
-    S2 attaches EditDocument v1 to it; S1 never edits, approves or publishes (PD-EDITDOC-ADR).
+    S2 (DECISIONS S2-EDITDOC-*): ``current_edit_version_id`` names its current immutable EditDocument version (NULL until
+    the first S2 mutation needs one: the lazy seed) and ``review_state`` + ``current_review_decision_id`` project its
+    current review decision. Both pointers are same-item composite keys. S1 never edits, approves or publishes.
     """
 
     __tablename__ = "content_items"
     __table_args__ = (
         UniqueConstraint("pipeline_run_id", "rank", name="uq_content_items_run_rank"),
+        UniqueConstraint("id", "account_id", name="uq_content_items_id_account"),
         CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI')", name="selection_source_known"),
         CheckConstraint("framing_policy IN ('FIT_BLUR', 'CENTER')", name="framing_policy_known"),
         CheckConstraint("preview_state IN ('PENDING', 'RENDERING', 'READY', 'FAILED')", name="preview_state_known"),
         CheckConstraint(f"rights_class_snapshot IN ({RIGHTS_CLASSES_SQL})", name="rights_class_snapshot_known"),
         CheckConstraint("rights_version_snapshot >= 1", name="rights_version_snapshot_positive"),
+        CheckConstraint(f"review_state IN ({REVIEW_STATES_SQL})", name="review_state_known"),
+        CheckConstraint("(review_state = 'NEW') = (current_review_decision_id IS NULL)", name="review_projection"),
+        ForeignKeyConstraint(["current_edit_version_id", "id"],
+                             ["edit_document_versions.id", "edit_document_versions.content_item_id"],
+                             name="fk_content_items_current_edit_version", ondelete="RESTRICT", use_alter=True),
+        ForeignKeyConstraint(["current_review_decision_id", "id"],
+                             ["review_decisions.id", "review_decisions.content_item_id"],
+                             name="fk_content_items_current_review_decision", ondelete="RESTRICT", use_alter=True),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
@@ -777,7 +798,9 @@ class ContentItem(Base):
     selection_source: Mapped[str] = mapped_column(String(16), nullable=False)
     framing_policy: Mapped[str] = mapped_column(String(16), nullable=False)
     caption_preset_ref: Mapped[str] = mapped_column(String(64), nullable=False)
-    review_state: Mapped[str] = mapped_column(String(16), nullable=False)       # NEW only in S1
+    review_state: Mapped[str] = mapped_column(String(16), nullable=False)       # S1 writes NEW; S2 projects decisions
+    current_edit_version_id: Mapped[str | None] = mapped_column(String(26))
+    current_review_decision_id: Mapped[str | None] = mapped_column(String(26))
     preview_state: Mapped[str] = mapped_column(String(16), nullable=False)
     preview_job_id: Mapped[str | None] = mapped_column(String(26))
     preview_generation: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -789,3 +812,88 @@ class ContentItem(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+# -- S2: EditDocument versions and review decisions (DECISIONS S2-EDITDOC-*) -------------------------------------------
+
+
+class EditDocumentVersion(Base):
+    """One immutable version of a ContentItem's EditDocument (S2-EDITDOC-01 .. 04).
+
+    Never updated or deleted. ``payload`` is the typed snapshot, ``payload_sha256`` its canonical hash. Same-item and
+    same-account integrity is structural: ``(content_item_id, account_id)`` references the item, ``based_on_version_id``
+    references a version of the same item. ``(content_item_id, client_request_id)`` makes version creation idempotent.
+    """
+
+    __tablename__ = "edit_document_versions"
+    __table_args__ = (
+        UniqueConstraint("content_item_id", "version_no", name="uq_edit_document_versions_item_version"),
+        UniqueConstraint("content_item_id", "client_request_id", name="uq_edit_document_versions_item_request"),
+        UniqueConstraint("id", "content_item_id", name="uq_edit_document_versions_id_item"),
+        CheckConstraint("version_no >= 1", name="version_no_positive"),
+        CheckConstraint(f"kind IN ({EDIT_KINDS_SQL})", name="kind_known"),
+        CheckConstraint("kind <> 'CLIP_EDIT' OR transcript_artifact_id IS NOT NULL", name="clip_edit_has_transcript"),
+        CheckConstraint("(client_request_id IS NULL) = (request_sha256 IS NULL)", name="request_identity_together"),
+        ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
+                             name="fk_edit_document_versions_item_account", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["based_on_version_id", "content_item_id"],
+                             ["edit_document_versions.id", "edit_document_versions.content_item_id"],
+                             name="fk_edit_document_versions_based_on", ondelete="RESTRICT"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    content_item_id: Mapped[str] = mapped_column(String(26), nullable=False)
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    schema: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"), nullable=False)
+    transcript_artifact_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    based_on_version_id: Mapped[str | None] = mapped_column(String(26))
+    client_request_id: Mapped[str | None] = mapped_column(String(64))
+    request_sha256: Mapped[str | None] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class ReviewDecision(Base):
+    """One append-only human review decision about one EditDocument version (S2-EDITDOC-06, 09, 19).
+
+    APPROVED / REJECTED rows may be the item's current decision; CLEARED is history only. The version and the subject
+    artifact are same-item composite references; a REJECTED row needs a reason (OTHER needs a note).
+    """
+
+    __tablename__ = "review_decisions"
+    __table_args__ = (
+        UniqueConstraint("id", "content_item_id", name="uq_review_decisions_id_item"),
+        Index("ix_review_decisions_item_decided", "content_item_id", "decided_at"),
+        CheckConstraint(f"decision IN ({REVIEW_DECISIONS_SQL})", name="decision_known"),
+        CheckConstraint("(decision = 'REJECTED') = (reason_code IS NOT NULL)", name="reason_iff_rejected"),
+        CheckConstraint(f"reason_code IS NULL OR reason_code IN ({REJECT_REASONS_SQL})", name="reason_known"),
+        CheckConstraint(f"coalesce(reason_code, '') <> 'OTHER' OR length(trim(coalesce(note, ''), {_BLANK})) > 0",
+                        name="other_needs_note"),
+        CheckConstraint("(subject_artifact_id IS NULL) = (subject_artifact_sha256 IS NULL)", name="subject_together"),
+        CheckConstraint("decision <> 'APPROVED' OR subject_artifact_id IS NOT NULL", name="approved_has_subject"),
+        ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
+                             name="fk_review_decisions_item_account", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["edit_version_id", "content_item_id"],
+                             ["edit_document_versions.id", "edit_document_versions.content_item_id"],
+                             name="fk_review_decisions_edit_version", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["subject_artifact_id", "content_item_id"], ["artifacts.id", "artifacts.content_item_id"],
+                             name="fk_review_decisions_subject_artifact", ondelete="RESTRICT"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
+    content_item_id: Mapped[str] = mapped_column(String(26), nullable=False)
+    edit_version_id: Mapped[str] = mapped_column(String(26), nullable=False)
+    edit_payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason_code: Mapped[str | None] = mapped_column(String(32))
+    note: Mapped[str | None] = mapped_column(String(500))
+    subject_artifact_id: Mapped[str | None] = mapped_column(String(26))
+    subject_artifact_sha256: Mapped[str | None] = mapped_column(String(64))
+    decided_by: Mapped[str] = mapped_column(String(40), nullable=False)
+    decided_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
