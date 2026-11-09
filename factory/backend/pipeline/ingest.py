@@ -15,10 +15,9 @@
             Replays: the same Idempotency-Key with the same body returns the same run; a second
             finalize of an upload is refused (UNIQUE (account_id, source_upload_id)).
 
-The run is created QUEUED and no job is enqueued: activation is deliberately deferred (DECISIONS
-S1-DEFERRED-ACTIVATION) to a separate slice that enqueues `s1.prepare` and sets ``current_job_id``
-inside both finalize transactions once the whole deterministic stage chain has functional handlers.
-Runs created before that are development data only and never progress.
+New runs freeze their processing configuration before file placement. Both finalize transactions
+create the QUEUED run, its one s1.prepare job and current_job_id together (S1 Activation F1).
+Pre-activation development rows are preserved and never activated automatically.
 
 Filesystem work never happens inside a database transaction; callers serialise work on one
 upload with a per-upload lock (the API runs in one process).
@@ -36,12 +35,16 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from sqlalchemy import Connection, Engine, insert, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from factory.backend.core.atomic import move_no_overwrite, sha256_file
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Account, Artifact, AuditLog, PipelineRun
+from factory.backend.jobs.queue import JobSpec, enqueue_in
+from factory.backend.pipeline.activation import ActivationError, snapshot_for_new_run
+from factory.backend.pipeline.stages import ENTRY, run_resource_class
+from factory.backend.settings import Settings
 from factory.backend.pipeline.storage import (
     Manifest,
     MediaPaths,
@@ -343,6 +346,10 @@ def _replay(conn: Connection, account_id: str, client_request_id: str, body_sha:
     if row is not None:
         if row["client_request_sha256"] != body_sha:
             raise IngestError("IDEMPOTENCY_KEY_REUSED", "This request key was already used for a different request.")
+        snapshot = row["config_snapshot"] or {}
+        if snapshot.get("schema") == 1 and row["state"] == "QUEUED" and row["current_job_id"] is None:
+            raise IngestError("LEGACY_RUN_NOT_ACTIVATED",
+                              "This development run predates activation; start a new upload.", run_id=row["id"])
         return _run_dto(dict(row), replayed=True)
     run = _run_for_upload(conn, account_id, upload_id)
     if run is not None:
@@ -368,19 +375,40 @@ def _title(manifest: Manifest, title: str | None) -> str:
 
 def _run_values(*, account_id: str, upload_id: str, source_id: str, rights_class: str, rights_version: int,
                 title: str, candidates: int, client_request_id: str, body_sha: str, actor: str,
-                now: datetime) -> dict[str, Any]:
+                now: datetime, config_snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": new_ulid(), "account_id": account_id, "producer": "CLIPPING", "template": "LONG_VIDEO_TO_SHORTS",
         "title": title, "state": "QUEUED", "rights_class_snapshot": rights_class,
         "rights_version_snapshot": rights_version, "source_artifact_id": source_id, "source_upload_id": upload_id,
-        # Fixed at creation and never rewritten. S1.1b knows only these inputs (schema 1, development runs);
-        # the activation slice's finalize writes the full plan §3.1 snapshot at creation.
-        "config_snapshot": {"schema": 1, "ranking_mode": "DETERMINISTIC", "framing_policy": "FIT_BLUR",
-                            "language": None},
+        "config_snapshot": config_snapshot,
         "requested_candidates": candidates, "paid_ai_opt_in": False, "retry_generation": 0, "stage_timings": {},
         "client_request_id": client_request_id, "client_request_sha256": body_sha, "created_by": actor,
         "created_at": now, "updated_at": now, "version": 1,
     }
+
+
+def _create_run_with_prepare_in(conn: Connection, values: dict[str, Any], *, now: datetime) -> None:
+    """Called only inside the same write transaction as source/rights/audit changes."""
+    conn.execute(insert(_run).values(**values))
+    run_id, account_id = values["id"], values["account_id"]
+    job = enqueue_in(conn, JobSpec(
+        stage=ENTRY.job_stage, resource_class=run_resource_class(ENTRY, values["config_snapshot"]),
+        payload={"run_id": run_id, "account_id": account_id, "generation": 0},
+        idempotency_key=ENTRY.key(run_id, 0), pipeline_id=run_id, account_id=account_id), now=now)
+    if not job.created:
+        raise IngestError("ACTIVATION_CONFLICT", "Processing could not be scheduled safely.", 503)
+    changed = conn.execute(update(_run).where(
+        _run.c.id == run_id, _run.c.account_id == account_id, _run.c.state == "QUEUED",
+        _run.c.current_job_id.is_(None)).values(current_job_id=job.job_id)).rowcount
+    if changed != 1:
+        raise IngestError("ACTIVATION_CONFLICT", "Processing could not be scheduled safely.", 503)
+
+
+def _activation_snapshot(engine: Engine, settings: Settings, account_id: str, now: datetime) -> dict[str, Any]:
+    try:
+        return snapshot_for_new_run(engine, settings, account_id, now)
+    except ActivationError as exc:
+        raise IngestError(exc.code, str(exc), exc.status) from None
 
 
 def _read_run(conn: Connection, run_id: str) -> dict[str, Any]:
@@ -391,7 +419,7 @@ def _same_file(path: Path, size: int, sha: str) -> bool:
     return path.is_file() and path.stat().st_size == size and sha256_file(path) == sha
 
 
-def finalize(engine: Engine, paths: MediaPaths, *, account_id: str, upload_id: str, client_request_id: str,
+def finalize(engine: Engine, paths: MediaPaths, *, settings: Settings, account_id: str, upload_id: str, client_request_id: str,
              rights: Attestation | ConfirmCurrent, title: str | None, candidates: int | None, actor: str,
              staging_ttl_s: float, finalize_margin_s: float, now: datetime | None = None) -> dict[str, Any]:
     audit.check_person(actor)
@@ -424,8 +452,12 @@ def finalize(engine: Engine, paths: MediaPaths, *, account_id: str, upload_id: s
     if existing is None:
         if isinstance(rights, ConfirmCurrent):
             raise IngestError("NOTHING_TO_CONFIRM", "This file is new: give its rights attestation.", 422)
-        run = _finalize_new(engine, paths, manifest, sha, rights, title, candidates, client_request_id,
-                            body_sha, actor, now)
+        snapshot = _activation_snapshot(engine, settings, account_id, now)
+        try:
+            run = _finalize_new(engine, paths, manifest, sha, rights, title, candidates, client_request_id,
+                                body_sha, actor, now, snapshot)
+        except SQLAlchemyError:
+            raise IngestError("ACTIVATION_UNAVAILABLE", "Processing could not be scheduled; retry this request.", 503) from None
     else:
         if isinstance(rights, Attestation):
             # The "existing" source may be the one a concurrent finalize of this very upload just committed:
@@ -437,8 +469,15 @@ def finalize(engine: Engine, paths: MediaPaths, *, account_id: str, upload_id: s
             raise IngestError("RIGHTS_CHANGE_NOT_AVAILABLE",
                               "This file is already in the Factory; confirm its current rights instead.",
                               artifact_id=existing["id"], current_rights=_current_rights(existing))
-        run = _finalize_existing(engine, paths, manifest, existing, rights, title, candidates, client_request_id,
-                                 body_sha, actor, now)
+        if rights.expected_rights_version is None:
+            raise IngestError("DUPLICATE", "This file is already in the Factory; confirm its current rights.",
+                              artifact_id=existing["id"], current_rights=_current_rights(existing))
+        snapshot = _activation_snapshot(engine, settings, account_id, now)
+        try:
+            run = _finalize_existing(engine, paths, manifest, existing, rights, title, candidates, client_request_id,
+                                     body_sha, actor, now, snapshot)
+        except SQLAlchemyError:
+            raise IngestError("ACTIVATION_UNAVAILABLE", "Processing could not be scheduled; retry this request.", 503) from None
 
     manifest.state = UploadState.FINALIZED                      # best effort; the database decides
     manifest.finalized_run_id = run["id"]
@@ -451,7 +490,7 @@ def finalize(engine: Engine, paths: MediaPaths, *, account_id: str, upload_id: s
 
 def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: str, rights: Attestation,
                   title: str | None, candidates: int, client_request_id: str, body_sha: str, actor: str,
-                  now: datetime) -> dict[str, Any]:
+                  now: datetime, config_snapshot: dict[str, Any]) -> dict[str, Any]:
     account_id, upload_id = manifest.account_id, manifest.upload_id
     rel_path = paths.source_rel_path(upload_id, manifest.ext)
     dst = paths.resolve_rel(account_id, rel_path)
@@ -495,8 +534,8 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
             values = _run_values(account_id=account_id, upload_id=upload_id, source_id=upload_id,
                                  rights_class=rights.rights_class, rights_version=1, title=_title(manifest, title),
                                  candidates=candidates, client_request_id=client_request_id, body_sha=body_sha,
-                                 actor=actor, now=now)
-            conn.execute(insert(_run).values(**values))
+                                 actor=actor, now=now, config_snapshot=config_snapshot)
+            _create_run_with_prepare_in(conn, values, now=now)
             audit.record(conn, actor=actor, action="rights.attested", entity_type="artifact", entity_id=upload_id,
                          detail={"class": rights.rights_class, "version": 1})
             audit.record(conn, actor=actor, action="pipeline_run.created", entity_type="pipeline_run",
@@ -504,9 +543,9 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
             return _run_dto(_read_run(conn, values["id"]), duplicate_source=False, source_restored=False)
     except (IntegrityError, IngestError) as exc:
         failure = exc
-    # 3. Nothing was committed by us. The moved file is named by our own upload id: unless a committed
-    # row owns it (a concurrent finalize of this same upload won), put it back into staging so the
-    # person can retry or confirm the existing source with this upload.
+    # 3. Restore a staging COPY for retry/rights confirmation. Never move/delete dst:
+    # another finalize of this upload may commit after the ownership lookup below.
+    # Unowned source copies remain recoverable and are handled by the existing TTL sweep.
     with engine.connect() as conn:
         owned = conn.execute(select(_art.c.id).where(_art.c.id == upload_id)).first() is not None
         winner = _existing_source(conn, account_id, sha)
@@ -525,19 +564,26 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
 
 
 def _return_to_staging(dst: Path, staged: Path) -> None:
-    """Best effort: our own uncommitted source file goes back to staging, or is removed if it cannot."""
+    """Best-effort atomic copy; never remove bytes a concurrent winner may own."""
+    temporary = dst.with_name(f"{new_ulid()}.restore")
     try:
-        move_no_overwrite(dst, staged)
+        with dst.open("rb") as source, temporary.open("xb") as target:
+            shutil.copyfileobj(source, target)
+            target.flush()
+            os.fsync(target.fileno())
+        move_no_overwrite(temporary, staged)
     except OSError:
+        pass                                        # dst remains intact for retry or the existing TTL sweep
+    finally:
         try:
-            dst.unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
         except OSError:
-            pass                                             # left for the orphan sweep (plan G4)
+            pass                                    # never mask the original refusal with cleanup failure
 
 
 def _finalize_existing(engine: Engine, paths: MediaPaths, manifest: Manifest, source: dict[str, Any],
                        confirm: ConfirmCurrent, title: str | None, candidates: int, client_request_id: str,
-                       body_sha: str, actor: str, now: datetime) -> dict[str, Any]:
+                       body_sha: str, actor: str, now: datetime, config_snapshot: dict[str, Any]) -> dict[str, Any]:
     account_id, upload_id = manifest.account_id, manifest.upload_id
     if confirm.expected_rights_version is None:
         # Plan §4: a confirmation must name the attestation version it was shown.
@@ -599,8 +645,9 @@ def _finalize_existing(engine: Engine, paths: MediaPaths, manifest: Manifest, so
         values = _run_values(account_id=account_id, upload_id=upload_id, source_id=source["id"],
                              rights_class=current["rights_class"], rights_version=current["rights_version"],
                              title=_title(manifest, title), candidates=candidates,
-                             client_request_id=client_request_id, body_sha=body_sha, actor=actor, now=now)
-        conn.execute(insert(_run).values(**values))
+                             client_request_id=client_request_id, body_sha=body_sha, actor=actor, now=now,
+                             config_snapshot=config_snapshot)
+        _create_run_with_prepare_in(conn, values, now=now)
         audit.record(conn, actor=actor, action="rights.confirmed", entity_type="artifact", entity_id=source["id"],
                      detail={"previous_version": confirm.expected_rights_version,
                              "version": current["rights_version"], "upload_id": upload_id})

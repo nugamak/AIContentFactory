@@ -196,7 +196,7 @@ def encoding_binary(exe: Path, tool: str = "ffmpeg") -> Path | None:
 TOOLS = ("ffmpeg", "ffprobe")
 
 
-def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg") -> Fingerprint | None:
+def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg", *, fresh: bool = False) -> Fingerprint | None:
     """The implementation of ``tool`` (``ffmpeg`` or ``ffprobe``) behind ``tools``: ``fingerprint_of`` the bytes of the
     binary that runs (``encoding_binary``: the target of a Chocolatey shim, never the shim) and its normalized output of
     ``-version``
@@ -205,7 +205,9 @@ def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg") -> Fingerprint | None:
     read.
 
     Cached per process under that binary's path, size, mtime and inode: those only decide whether it must be hashed
-    again (a replaced binary gets a new entry) and never enter the fingerprint."""
+    again (a replaced binary gets a new entry) and never enter the fingerprint. Fresh mode bypasses this hint
+    cache and hashes before and after -version, refusing changes observed during that call. Execution gates must use
+    fresh=True; the default remains the S1 discovery cache."""
     if tool not in TOOLS:
         raise ValueError(f"not an FFmpeg tool: {tool!r}")
     exe = tools.ffmpeg if tool == "ffmpeg" else tools.ffprobe
@@ -219,8 +221,12 @@ def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg") -> Fingerprint | None:
     cache_key = (str(binary), stat.st_size, stat.st_mtime_ns, stat.st_ino)
     with _FINGERPRINTS_LOCK:
         cached = _FINGERPRINTS.get(cache_key)
-    if cached is not None:
+    if cached is not None and not fresh:
         return cached
+    try:
+        before_sha256 = sha256_file(binary) if fresh else None
+    except OSError:
+        return None
     result = run(binary, ["-hide_banner", "-version"], timeout=20)
     text = normalized_version_text(result.stdout)
     if not result.ok or not text.startswith(f"{tool} version "):
@@ -229,6 +235,8 @@ def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg") -> Fingerprint | None:
         executable_sha256 = sha256_file(binary)
     except OSError:
         return None
+    if fresh and before_sha256 != executable_sha256:
+        return None                         # changed during -version: no trustworthy execution identity
     found = Fingerprint(fingerprint_of(executable_sha256, text), text.split("\n", 1)[0])
     with _FINGERPRINTS_LOCK:
         _FINGERPRINTS[cache_key] = found

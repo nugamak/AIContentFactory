@@ -23,7 +23,7 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -89,8 +89,10 @@ def _us(value: Any) -> int | None:
         return None
 
 
-def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: int) -> tuple[list[str], dict[str, Any]]:
-    """S1.5-CHECKS from ffprobe: the streams exist, have the preview's recorded format and the item's length."""
+def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: int, *,
+                   tolerance_us: int | None = None) -> tuple[list[str], dict[str, Any]]:
+    """S1.5-CHECKS from ffprobe: the streams exist, have the preview's recorded format and the item's length.
+    ``tolerance_us`` defaults to this profile's (S2.2-SHARED: another algorithm passes its own)."""
     streams = probe.get("streams") or []
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
@@ -114,19 +116,20 @@ def stream_reasons(probe: dict[str, Any], expected: dict[str, Any], length_us: i
         durations.append(metrics["audio_duration_us"])
         if audio.get("codec_name") != expected["audio_codec"]:
             reasons.append(MEDIA_FORMAT_MISMATCH)
-    tolerance = PROFILE["duration_tolerance_us"]
+    tolerance = PROFILE["duration_tolerance_us"] if tolerance_us is None else tolerance_us
     if any(d is None or abs(d - length_us) > tolerance for d in durations):
         reasons.append(DURATION_MISMATCH)
     return sorted(set(reasons)), metrics
 
 
-def integrity_args(path: Path, *, video: bool, audio: bool) -> list[str]:
+def integrity_args(path: Path, *, video: bool, audio: bool, profile: Mapping[str, Any] | None = None) -> list[str]:
     """S1.5-QA2: the integrity pass, a full decode at ``-loglevel error`` with explicit decoder error detection and a
     single-threaded decoder (``-err_detect`` and ``-threads`` in the input scope, before ``-i``) and ``-xerror``, so
-    the same file always gets the same verdict; nothing is written."""
+    the same file always gets the same verdict; nothing is written. ``profile`` defaults to this module's."""
+    p = PROFILE if profile is None else profile
     maps = [*(["-map", "0:v:0"] if video else []), *(["-map", "0:a:0"] if audio else [])]
-    return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect", PROFILE["err_detect"],
-            "-threads", str(PROFILE["decoder_threads"]), "-i", str(path), *maps, "-f", "null", "-"]
+    return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-xerror", "-err_detect", p["err_detect"],
+            "-threads", str(p["decoder_threads"]), "-i", str(path), *maps, "-f", "null", "-"]
 
 
 def integrity_ok(result: ff.RunResult) -> bool:
@@ -134,12 +137,13 @@ def integrity_ok(result: ff.RunResult) -> bool:
     return result.returncode == 0 and not result.stderr.strip()
 
 
-def decode_args(path: Path, *, video: bool, audio: bool) -> list[str]:
+def decode_args(path: Path, *, video: bool, audio: bool, profile: Mapping[str, Any] | None = None) -> list[str]:
     """The analysis pass: one full decode with the black and volume detectors at ``-v info``; nothing is written
     (S1.5-CHECKS). Run only after a clean integrity pass, and never the integrity signal itself (S1.5-QA2)."""
+    p = PROFILE if profile is None else profile
     graph, maps = [], []
     if video:
-        graph.append(f"[0:v:0]blackdetect={PROFILE['blackdetect']}[v]")
+        graph.append(f"[0:v:0]blackdetect={p['blackdetect']}[v]")
         maps += ["-map", "[v]"]
     if audio:
         graph.append("[0:a:0]volumedetect[a]")
@@ -159,6 +163,38 @@ def decode_metrics(stderr: str) -> dict[str, Any]:
     peak = peaks[-1] if peaks else "-inf"
     max_x10 = None if (not samples or int(samples[-1]) == 0 or peak == "-inf") else int(round(float(peak) * 10))
     return {"black_us": black_us, "max_volume_db_x10": max_x10}
+
+
+def media_checks(probe: dict[str, Any], expected: dict[str, Any], length_us: int, *, path: Path,
+                 ffmpeg: Callable[[list[str]], ff.RunResult], profile: Mapping[str, Any] | None = None
+                 ) -> tuple[list[str], dict[str, Any]]:
+    """S1.5-CHECKS / S1.5-QA2 on a probed file: the stream rules, then the integrity pass, then (only after a clean
+    one) the black / silence analysis, with ``profile``'s thresholds (this module's by default; S2.2-SHARED).
+    ``ffmpeg(args)`` runs FFmpeg on the caller's terms (cancellation, timeout). Returns (reasons, metrics); a failed
+    analysis decode after a clean integrity pass is a TransientJobError (an anomaly, not a verdict)."""
+    p = PROFILE if profile is None else profile
+    reasons, metrics = stream_reasons(probe, expected, length_us, tolerance_us=p["duration_tolerance_us"])
+    has_video, has_audio = VIDEO_STREAM_MISSING not in reasons, AUDIO_STREAM_MISSING not in reasons
+    metrics.update(black_us=None, max_volume_db_x10=None)
+    if has_video or has_audio:
+        if not integrity_ok(ffmpeg(integrity_args(path, video=has_video, audio=has_audio, profile=p))):
+            reasons.append(CORRUPT_MEDIA)
+        else:
+            decoded = ffmpeg(decode_args(path, video=has_video, audio=has_audio, profile=p))
+            if not decoded.ok:                          # after a clean integrity pass: an anomaly, not a verdict
+                raise TransientJobError("the analysis decode failed after a clean integrity pass")
+            found = decode_metrics(decoded.stderr)
+            if has_video:
+                metrics["black_us"] = found["black_us"]
+                base = metrics["video_duration_us"] or length_us
+                if found["black_us"] * 100 >= base * p["black_min_percent"]:
+                    reasons.append(BLACK_OUTPUT)
+            if has_audio:
+                metrics["max_volume_db_x10"] = found["max_volume_db_x10"]
+                peak = found["max_volume_db_x10"]
+                if peak is None or peak <= p["silent_max_volume_db_x10"]:
+                    reasons.append(SILENT_AUDIO)
+    return reasons, metrics
 
 
 @dataclass(frozen=True)
@@ -313,29 +349,8 @@ class _Attempt:
             parsed = None
         if not isinstance(parsed, dict):
             return "FAIL", self._record(item, row, "FAIL", [CORRUPT_MEDIA], {"expected_duration_us": length_us})
-        reasons, metrics = stream_reasons(parsed, expected, length_us)
-        has_video, has_audio = VIDEO_STREAM_MISSING not in reasons, AUDIO_STREAM_MISSING not in reasons
-        metrics.update(black_us=None, max_volume_db_x10=None)
-        if has_video or has_audio:
-            intact_media = integrity_ok(self._tool(self.tools.ffmpeg, integrity_args(path, video=has_video,
-                                                                                   audio=has_audio)))
-            if not intact_media:
-                reasons.append(CORRUPT_MEDIA)
-            else:
-                decoded = self._tool(self.tools.ffmpeg, decode_args(path, video=has_video, audio=has_audio))
-                if not decoded.ok:                          # after a clean integrity pass: an anomaly, not a verdict
-                    raise TransientJobError("the analysis decode failed after a clean integrity pass")
-                found = decode_metrics(decoded.stderr)
-                if has_video:
-                    metrics["black_us"] = found["black_us"]
-                    base = metrics["video_duration_us"] or length_us
-                    if found["black_us"] * 100 >= base * PROFILE["black_min_percent"]:
-                        reasons.append(BLACK_OUTPUT)
-                if has_audio:
-                    metrics["max_volume_db_x10"] = found["max_volume_db_x10"]
-                    peak = found["max_volume_db_x10"]
-                    if peak is None or peak <= PROFILE["silent_max_volume_db_x10"]:
-                        reasons.append(SILENT_AUDIO)
+        reasons, metrics = media_checks(parsed, expected, length_us, path=path,
+                                        ffmpeg=lambda args: self._tool(self.tools.ffmpeg, args))
         result = "FAIL" if reasons else "PASS"
         return result, self._record(item, row, result, reasons, metrics)
 

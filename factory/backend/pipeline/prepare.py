@@ -30,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import Connection, select, update
 
+from factory.backend.asr.frozen import RUN_SCHEMA, SNAPSHOT_KEY, for_run
 from factory.backend.core import ffmpeg as ff
 from factory.backend.core.atomic import move_no_overwrite, sha256_file
 from factory.backend.core.ids import new_ulid, utcnow
@@ -315,9 +316,12 @@ def _prepare(ctx: JobContext, paths: MediaPaths, run: dict[str, Any], started: f
     run_id, account_id = run["id"], run["account_id"]
     job_id, token = ctx.lease.job_id, ctx.lease.token
     try:
-        run_resource_class(TRANSCRIBE, run.get("config_snapshot") or {})
+        snapshot = run.get("config_snapshot") or {}
+        run_resource_class(TRANSCRIBE, snapshot)
+        if snapshot.get("schema") == RUN_SCHEMA or SNAPSHOT_KEY in snapshot:
+            for_run(snapshot, ctx.settings.configs_dir)
     except ValueError:
-        raise PrepareFailed("RUN_CONFIG_INVALID", "the run has no pinned ASR device (pre-activation run)") from None
+        raise PrepareFailed("RUN_CONFIG_INVALID", "the run has an invalid ASR configuration") from None
 
     # 1. The source: the run's SOURCE_LOCAL artifact, its file, its size and its sha256 (the identity).
     with ctx.engine.connect() as conn:

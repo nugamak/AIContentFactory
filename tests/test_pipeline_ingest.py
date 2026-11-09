@@ -19,7 +19,8 @@ from factory.backend.api.app import create_app
 from factory.backend.core import atomic
 from factory.backend.core.atomic import move_no_overwrite
 from factory.backend.database.base import make_engine, make_session_factory
-from factory.backend.database.models import Account, Artifact, AuditLog, PipelineRun
+from factory.backend.database.models import Account, Artifact, AuditLog, Job, PipelineRun
+from tests.activation_helpers import activation_settings
 from factory.backend.pipeline import ingest
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath, read_manifest
 from factory.backend.services.config_service import seed_from_files
@@ -34,12 +35,13 @@ DATA = b"\x00\x01fake video bytes " * 4096
 
 
 @pytest.fixture
-def app_settings(migrated):
+def app_settings(migrated, tmp_path):
     engine = make_engine(migrated.db_url)
     with make_session_factory(engine).begin() as session:
         seed_from_files(session, migrated.configs_dir)
     engine.dispose()
-    return migrated.model_copy(update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
+    return activation_settings(migrated, tmp_path / "activation").model_copy(
+        update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
 
 
 @pytest.fixture
@@ -126,9 +128,12 @@ def test_upload_and_finalize_create_one_source_artifact_and_one_queued_run(clien
     assert not paths(app_settings).staged(acc, upload_id).exists()
     assert read_manifest(paths(app_settings).manifest(acc, upload_id)).state == "FINALIZED"
     [pr] = rows(engine, PipelineRun, PipelineRun.id == run["id"])
-    assert pr["current_job_id"] is None                                        # nothing enqueued in S1.1b
-    with engine.connect() as c:
-        assert c.execute(text("SELECT COUNT(*) FROM jobs")).scalar() == 0
+    [job] = rows(engine, Job)
+    assert pr["current_job_id"] == job["id"] and job["stage"] == "s1.prepare"
+    assert job["state"] == "QUEUED" and job["resource_class"] == "CPU"
+    assert job["account_id"] == acc and job["pipeline_id"] == pr["id"]
+    assert job["payload"] == {"run_id": pr["id"], "account_id": acc, "generation": 0}
+    assert job["idempotency_key"] == f"s1:prepare:{pr['id']}:g0"
     actions = {r["action"] for r in rows(engine, AuditLog)}
     assert {"rights.attested", "pipeline_run.created"} <= actions
 
@@ -171,7 +176,7 @@ def test_finalize_needs_an_idempotency_key(client):
 
 
 def _finalize_call(settings, engine, upload_id, key):
-    return ingest.finalize(engine, paths(settings), account_id=account_id(engine, "gaming"), upload_id=upload_id,
+    return ingest.finalize(engine, paths(settings), settings=settings, account_id=account_id(engine, "gaming"), upload_id=upload_id,
                            client_request_id=key, rights=ingest.check_attestation("OWN", "mine", None), title=None,
                            candidates=None, actor="ui", staging_ttl_s=settings.staging_ttl_s,
                            finalize_margin_s=settings.staging_finalize_margin_s)
@@ -196,6 +201,7 @@ def test_concurrent_finalize_of_one_upload_creates_one_source_and_one_run(client
         t.start()
     for t in threads:
         t.join(30)
+    assert len(rows(engine, Job)) == 1
     runs = [r for r in results if isinstance(r, dict)]
     errors = [r for r in results if isinstance(r, ingest.IngestError)]
     assert len(rows(engine, PipelineRun)) == 1 and len(rows(engine, Artifact)) == 1
@@ -246,7 +252,7 @@ def test_identical_new_files_finalized_concurrently_keep_one_source_and_the_lose
     with pytest.raises(ingest.IngestError) as err:
         ingest._finalize_new(engine, paths(app_settings), manifest_b, manifest_b.sha256,
                              ingest.check_attestation("OWN", "mine", None), None, 5, "key-b-race", "0" * 64, "ui",
-                             ingest.utcnow())
+                             ingest.utcnow(), rows(engine, PipelineRun)[0]["config_snapshot"])
     assert err.value.code == "DUPLICATE" and err.value.extra["artifact_id"] == a
     assert len(rows(engine, Artifact)) == 1
     assert source_file(app_settings, engine, a).read_bytes() == DATA            # the winner's file is untouched
@@ -693,11 +699,12 @@ def test_the_confirmation_refuses_a_source_that_left_complete(client, app_settin
     manifest = read_manifest(paths(app_settings).manifest(account_id(engine, "gaming"), second))
     with pytest.raises(ingest.IngestError) as err:
         ingest._finalize_existing(engine, paths(app_settings), manifest, source, ingest.ConfirmCurrent(1), None, 5,
-                                  "key-stale-1", "0" * 64, "ui", ingest.utcnow())
+                                  "key-stale-1", "0" * 64, "ui", ingest.utcnow(),
+                                  rows(engine, PipelineRun)[0]["config_snapshot"])
     assert err.value.code == "SOURCE_MISSING" and len(rows(engine, PipelineRun)) == 1
 
 
-def test_a_refusal_inside_the_transaction_puts_our_moved_file_back(client, app_settings, engine):
+def test_a_refusal_restores_staging_copy_and_preserves_source_bytes(client, app_settings, engine):
     a = staged_upload(client)
     finalize(client, a, key="shared-key-1")
     b = staged_upload(client, DATA + b"other")
@@ -705,10 +712,11 @@ def test_a_refusal_inside_the_transaction_puts_our_moved_file_back(client, app_s
     manifest = read_manifest(p.manifest(acc, b))
     with pytest.raises(ingest.IngestError) as err:                                  # same key, another request
         ingest._finalize_new(engine, p, manifest, manifest.sha256, ingest.check_attestation("OWN", "mine", None),
-                             None, 5, "shared-key-1", "f" * 64, "ui", ingest.utcnow())
+                             None, 5, "shared-key-1", "f" * 64, "ui", ingest.utcnow(),
+                             rows(engine, PipelineRun)[0]["config_snapshot"])
     assert err.value.code == "IDEMPOTENCY_KEY_REUSED"
     assert p.staged(acc, b).read_bytes() == DATA + b"other"
-    assert not p.resolve_rel(acc, f"src/{b}.mp4").exists()
+    assert p.resolve_rel(acc, f"src/{b}.mp4").read_bytes() == DATA + b"other"
     assert finalize(client, b, key="fresh-key-2").status_code == 201
 
 

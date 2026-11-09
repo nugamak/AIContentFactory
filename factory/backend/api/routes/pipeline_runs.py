@@ -202,7 +202,7 @@ async def start_processing(slug: str, body: FinalizeBody, request: Request, resp
         rights = ingest.ConfirmCurrent(body.rights.expected_rights_version)
     account_id = await _run(ingest.account_id_for_slug, engine=engine, slug=slug)
     async with _Held(request, body.upload_id):
-        run = await _run(ingest.finalize, engine=engine, paths=paths, account_id=account_id, upload_id=body.upload_id,
+        run = await _run(ingest.finalize, engine=engine, paths=paths, settings=settings, account_id=account_id, upload_id=body.upload_id,
                          client_request_id=idempotency_key, rights=rights, title=body.title,
                          candidates=body.candidates, actor="ui", staging_ttl_s=settings.staging_ttl_s,
                          finalize_margin_s=settings.staging_finalize_margin_s)

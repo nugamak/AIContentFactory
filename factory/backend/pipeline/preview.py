@@ -36,7 +36,7 @@ from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Artifact
 from factory.backend.jobs.retry import PermanentJobError, TransientJobError
-from factory.backend.pipeline import artifacts, transition
+from factory.backend.pipeline import artifacts, framing, transition
 from factory.backend.pipeline.stages import PREVIEW
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.workers.context import JobCancelled, JobContext
@@ -71,15 +71,8 @@ FFMPEG_MISSING = "FFMPEG_MISSING"
 PREVIEW_RENDER_FAILED = "PREVIEW_RENDER_FAILED"
 DISK_FULL = "DISK_FULL"
 
-# S1.4-FRAMING: one fixed graph per frozen policy. Pixels are made square first (display width = coded width x SAR).
-_SQUARE = "scale='trunc(iw*sar/2)*2':ih,setsar=1"
-_COVER = f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT}"
-_FIT = f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease:force_divisible_by=2"
-_OUT = f"setsar=1,fps={FPS},format=yuv420p"
-FRAMING_GRAPHS = {
-    "CENTER": f"{_SQUARE},{_COVER},{_OUT}",
-    "FIT_BLUR": f"{_SQUARE},split=2[bg][fg];[bg]{_COVER},{BLUR}[b];[fg]{_FIT}[f];[b][f]overlay=(W-w)/2:(H-h)/2,{_OUT}",
-}
+# S1.4-FRAMING: one fixed graph per frozen policy (pipeline/framing.py, shared with S2 without a colour conversion).
+FRAMING_GRAPHS = framing.graphs(WIDTH, HEIGHT, FPS, BLUR)
 
 
 class PreviewFailed(Exception):

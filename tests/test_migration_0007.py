@@ -68,9 +68,9 @@ def set_item(engine, item_id, **values):
 EDV, RD = EditDocumentVersion.__table__, ReviewDecision.__table__
 
 
-def test_head_is_0007_and_the_foreign_key_check_is_clean(db):
+def test_the_head_includes_0007_and_the_foreign_key_check_is_clean(db):
     settings, engine, *_ = db
-    assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0007"
+    assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0008"   # 0007, then S2.2
     with engine.connect() as c:
         assert c.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
@@ -208,7 +208,7 @@ def test_a_round_trip_without_s2_rows_keeps_the_s1_rows(db):
     finally:
         con.close()
     upgrade(settings.db_url)
-    assert current_revision(settings.db_url) == "0007"
+    assert current_revision(settings.db_url) == head_revision(settings.db_url)               # 0007, then 0008
     after = [{k: v for k, v in r.items() if k not in ("current_edit_version_id", "current_review_decision_id")}
              for r in items_of(engine, run_id)]
     assert after == before

@@ -32,9 +32,10 @@ from typing import Any
 
 from sqlalchemy import Connection, select
 
+from factory.backend.asr.frozen import FrozenAsrInvalid, for_run
 from factory.backend.asr import transcript as tr
 from factory.backend.asr.backend import REDIRECT_LIMIT, RUN_CONFIG_INVALID
-from factory.backend.asr.config import AsrConfig, asr_config
+from factory.backend.asr.config import AsrConfig
 from factory.backend.core.logging import get_logger
 from factory.backend.database.models import Artifact
 from factory.backend.jobs.retry import TransientJobError
@@ -166,7 +167,10 @@ class _Attempt:
             raise StageFailed(RUN_CONFIG_INVALID, str(exc)) from None
         k = requested_k(self.run)
         frozen = frozen_items(snapshot)
-        asr = asr_config(self.ctx.settings.configs_dir)
+        try:
+            asr = for_run(snapshot, self.ctx.settings.configs_dir)
+        except FrozenAsrInvalid as exc:
+            raise StageFailed(RUN_CONFIG_INVALID, str(exc)) from None
         transcript = self._own(tr.ARTIFACT_CLASS, run_transcript_key(snapshot, asr, self._source_sha256))
         if transcript is None:
             return self._back_to_select(asr, "no complete TRANSCRIPT under the expected key")

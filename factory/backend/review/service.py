@@ -1,16 +1,21 @@
-"""S2.1 Edit / Review foundation: reads, the lazy seed, version creation, reject and undo (DECISIONS S2-EDITDOC-*).
+"""S2 Edit / Review: reads, the lazy seed, version creation, the approval master, approve, reject and undo
+(DECISIONS S2-EDITDOC-*, S2.2-*).
 
 Every query names the account; another account's object is "not found" (404). Reads never write. A mutation reads and
-checks its inputs (the transcript, the pool for the seed) with no transaction open, then commits in ONE short
-BEGIN IMMEDIATE transaction that re-checks what it read: the item's ``version`` (optimistic concurrency), its current
-pointers and the bound artifact rows.
+checks its inputs (the transcript, the pool for the seed, a master's bytes) with no transaction open, then commits in
+ONE short BEGIN IMMEDIATE transaction that re-checks what it read: the item's ``version`` (optimistic concurrency), its
+current pointers and the bound artifact rows.
 
 * The lazy seed (S2-EDITDOC-04): an item without a version gets v1 (``s1.seed/1``: the item's exact range, the original
   candidate's word indexes) inside the transaction of the first mutation that needs a version.
 * Version creation (S2-EDITDOC-02, 08): the Idempotency-Key is looked up before anything else; a new current version
-  resets the review projection to NEW; ``version`` + 1 once.
-* Review (S2-EDITDOC-06, 07, 19): REJECTED or CLEARED (Undo). A replay (the projection already equals the request) is
-  recognised before the stale check and writes nothing. There is no APPROVE in S2.1.
+  resets the review projection to NEW; ``version`` + 1 once. Then, as an optimisation only, the item's live renders of
+  other payloads are cancelled (S2.2-SUPERSEDED).
+* The approval master (S2.2-API, S2.2-FAMILY, S2.2-DEMOTION): a request answers READY with an intact master, or names the
+  one job of the master's producer identity; a master is demoted only when this request's own G2 proved that exact
+  master missing or changed. The status read never writes.
+* Review (S2-EDITDOC-06, 07, 19; S2.2-APPROVE, S2.2-REPLAY): APPROVED, REJECTED or CLEARED (Undo). A replay (the
+  projection already equals the request) is recognised before the stale check and writes nothing.
 
 Nothing here touches a PipelineRun, an S1 artifact, the S1 QA fields or the item's S1 range.
 """
@@ -19,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -26,30 +32,54 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Connection, Engine, func, insert, select, update
+from sqlalchemy.exc import OperationalError
 
 from factory.backend.asr import transcript as tr
+from factory.backend.core import ffmpeg as ff
 from factory.backend.core.ids import new_ulid, utcnow
+from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Account, Artifact, ContentItem, EditDocumentVersion, PipelineRun, ReviewDecision
+from factory.backend.database.models import (
+    Account,
+    Artifact,
+    ContentItem,
+    EditDocumentVersion,
+    Job,
+    PipelineRun,
+    ReviewDecision,
+)
+from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import editdoc
+from factory.backend.review import editdoc, family, master
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
 from factory.backend.selection.transcript_view import TranscriptView, TranscriptViewInvalid, view_of
 
+log = get_logger(__name__)
 _items = ContentItem.__table__
 _runs = PipelineRun.__table__
 _art = Artifact.__table__
 _versions = EditDocumentVersion.__table__
 _decisions = ReviewDecision.__table__
+_jobs = Job.__table__
 
 REVIEWABLE_RUN_STATE = "COMPLETED"
 REJECT_REASONS = ("NOT_INTERESTING", "WEAK_HOOK", "BAD_START", "BAD_END", "DUPLICATE", "AUDIO_ISSUE", "VIDEO_ISSUE",
                   "CONTENT_MISMATCH", "RIGHTS_CONCERN", "OTHER")
 NOTE_MAX = 500
 CONTEXT_WORDS = 150            # words shown on each side of the range in the edit view
+RENDER_ROUNDS = 3              # S2.2-DEMOTION: an unseen master is validated outside the transaction at most this often
+SUBJECT_CLASSES = ("SUGGESTION_PREVIEW", master.ARTIFACT_CLASS)          # what a reject may name as viewed
+# S2.2-STATUS: the render status of the family's last job; COMPLETED without a master is a new start.
+_JOB_STATUS = {"QUEUED": "QUEUED", "LEASED": "QUEUED", "WAITING_RESOURCE": "QUEUED", "RUNNING": "RUNNING",
+               "RETRY_SCHEDULED": "RETRYING", "FAILED": "FAILED", "DEAD_LETTER": "FAILED", "CANCELLED": "CANCELLED",
+               "COMPLETED": "NOT_STARTED"}
+FAILURE_SHOWN = ("FAILED", "DEAD_LETTER", "RETRY_SCHEDULED")                 # requeue keeps an old last_error
+QA_REASONS = frozenset({"CORRUPT_MEDIA", "VIDEO_STREAM_MISSING", "AUDIO_STREAM_MISSING", "MEDIA_FORMAT_MISMATCH",
+                        "DURATION_MISMATCH", "BLACK_OUTPUT", "SILENT_AUDIO"})
+_FAILURE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*Error: )?([A-Z][A-Z0-9_]*)(?::\s*(.*))?$", re.DOTALL)
 
 
 class ReviewError(Exception):
@@ -292,8 +322,35 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         row = _insert_version(conn, item, payload, based_on=parent, actor=actor, client_request_id=client_request_id,
                               request_sha256=digest)
         _set_item(conn, item, current_edit_version_id=row["id"], review_state="NEW", current_review_decision_id=None)
-        return {"version": version_dto(row, current_id=row["id"]), "replayed": False,
-                "item_version": item["version"] + 1}
+        created = {"version": version_dto(row, current_id=row["id"]), "replayed": False,
+                   "item_version": item["version"] + 1}
+    cancel_superseded_renders(engine, account, item_id)
+    return created
+
+
+def cancel_superseded_renders(engine: Engine, account: str, item_id: str) -> list[str]:
+    """S2.2-SUPERSEDED, an optimisation only: cancel the item's live render jobs of another payload than the current
+    version's, in ONE transaction that re-reads the current version (a job whose payload is current again is kept).
+    Correctness never depends on it: the worker checks the current payload before rendering and approval needs the
+    current version. A busy database skips it."""
+    try:
+        with write_transaction(engine) as conn:
+            item = _item(conn, account, item_id)
+            current = _version(conn, item, item["current_edit_version_id"])
+            live = sorted(s.value for s in family.LIVE)
+            jobs = conn.execute(select(_jobs.c.id, _jobs.c.payload).where(
+                _jobs.c.stage == master.STAGE, _jobs.c.pipeline_id == item["pipeline_run_id"],
+                _jobs.c.state.in_(live))).all()
+            cancelled = [job_id for job_id, payload in jobs
+                         if (payload or {}).get("content_item_id") == item["id"]
+                         and (current is None or payload.get("edit_payload_sha256") != current["payload_sha256"])
+                         and cancel_in(conn, job_id, reason="SUPERSEDED: a newer edit of this clip exists")]
+    except OperationalError as exc:
+        log.warning("review.cancel_superseded_skipped", item=item_id, error=type(exc).__name__)
+        return []
+    if cancelled:
+        log.info("review.superseded_renders_cancelled", item=item_id, jobs=cancelled)
+    return cancelled
 
 
 # -- review decisions (S2-EDITDOC-06, 07, 19) -----------------------------------------------------------------------
@@ -310,9 +367,13 @@ def _clean_note(note: str | None) -> str | None:
 def review(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, decision: str, expected_item_version: int,
            edit_version_id: str | None, reason_code: str | None = None, note: str | None = None,
            subject_artifact_id: str | None = None, actor: str = "ui") -> dict[str, Any]:
-    """REJECTED or CLEARED (Undo) on the current version. APPROVED does not exist in S2.1."""
+    """APPROVED (S2.2-APPROVE), REJECTED or CLEARED (Undo) on the current version."""
+    if decision == "APPROVED":
+        return _approve(engine, paths, account, item_id, expected_item_version=expected_item_version,
+                        edit_version_id=edit_version_id, subject_artifact_id=subject_artifact_id,
+                        reason_code=reason_code, note=note, actor=actor)
     if decision not in ("REJECTED", "CLEARED"):
-        raise ReviewError("DECISION_UNSUPPORTED", "Only reject and undo are available.", 422)
+        raise ReviewError("DECISION_UNSUPPORTED", "Approve, reject and undo are the only decisions.", 422)
     note = _clean_note(note)
     if decision == "REJECTED":
         if reason_code is None:
@@ -365,32 +426,269 @@ def review(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, dec
 
 def _is_replay(conn: Connection, item: Mapping[str, Any], decision: str, edit_version_id: str | None,
                reason_code: str | None, note: str | None, subject_artifact_id: str | None) -> bool:
-    """S2-EDITDOC-07: the projection already equals the request (checked before the stale check)."""
+    """S2-EDITDOC-07, S2.2-REPLAY: the projection already equals the request (checked before the stale check). An
+    approval replays only for the same subject bytes."""
     if decision == "CLEARED":
         return item["review_state"] == "NEW"
     current = _decision(conn, item, item["current_review_decision_id"])
-    if item["review_state"] != "REJECTED" or current is None:
+    if item["review_state"] != decision or current is None or current["decision"] != decision:
         return False
     target = edit_version_id
-    if target is None:          # the request named the virtual seed: that is v1, if the item's first reject seeded it
+    if target is None and decision == "REJECTED":   # the virtual seed: that is v1, if the first reject seeded it
         seed = conn.execute(select(_versions.c.id).where(_versions.c.content_item_id == item["id"],
                                                          _versions.c.version_no == 1)).scalar_one_or_none()
         target = seed
-    return (target is not None and target == item["current_edit_version_id"] == current["edit_version_id"]
+    same = (target is not None and target == item["current_edit_version_id"] == current["edit_version_id"]
             and (current["reason_code"], current["note"], current["subject_artifact_id"])
             == (reason_code, note, subject_artifact_id))
+    if not same or decision != "APPROVED":
+        return same
+    subject = _artifact(conn, item["account_id"], subject_artifact_id)
+    return subject is not None and subject["sha256"] == current["subject_artifact_sha256"]
 
 
 def _subject(conn: Connection, account: str, item: Mapping[str, Any], subject_artifact_id: str | None
              ) -> dict[str, Any] | None:
-    """What the person viewed: in S2.1 only the item's own committed suggestion preview."""
+    """What the person viewed: the item's own committed suggestion preview or approval master."""
     if subject_artifact_id is None:
         return None
     row = _artifact(conn, account, subject_artifact_id)
-    if (row is None or row["content_item_id"] != item["id"] or row["artifact_class"] != "SUGGESTION_PREVIEW"
+    if (row is None or row["content_item_id"] != item["id"] or row["artifact_class"] not in SUBJECT_CLASSES
             or row["state"] != "COMPLETE"):
-        raise ReviewError("INVALID_SUBJECT", "The viewed preview is not this clip's preview.", 422)
+        raise ReviewError("INVALID_SUBJECT", "The viewed video is not this clip's preview or master.", 422)
     return row
+
+
+# -- approval (S2.2-APPROVE, S2.2-REPLAY, S2.2-DEMOTION) -------------------------------------------------------------
+
+@dataclass(frozen=True)
+class _Checked:
+    """A master this request G2-tested with no transaction open."""
+
+    artifact_id: str
+    sha256: str
+    intact: bool
+
+
+def _g2(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> _Checked:
+    """A full, uncached G2 of exactly ``row``: intact, or proven missing / of another size / of another sha256. A file
+    that cannot be read proves nothing (STORAGE_UNAVAILABLE, never a demotion)."""
+    try:
+        intact = artifacts.verify_complete(paths, account, dict(row))
+    except OSError:
+        raise ReviewError("STORAGE_UNAVAILABLE", "A file could not be read; try again.", 503) from None
+    return _Checked(row["id"], row["sha256"], intact)
+
+
+def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, expected_item_version: int,
+             edit_version_id: str | None, subject_artifact_id: str | None, reason_code: str | None, note: str | None,
+             actor: str) -> dict[str, Any]:
+    """APPROVED = the current version + its payload sha256 + the exact master + its sha256 (S2-EDITDOC-09)."""
+    if edit_version_id is None:
+        raise ReviewError("VERSION_REQUIRED", "An approval names the clip's current edit.", 422)
+    if subject_artifact_id is None:
+        raise ReviewError("SUBJECT_REQUIRED", "An approval names the master it approves.", 422)
+    if reason_code is not None or note is not None:
+        raise ReviewError("INVALID_REQUEST", "An approval takes no reason or note.", 422)
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        if _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
+            return {"item": item_state(conn, item), "replayed": True}
+        row = _artifact(conn, account, subject_artifact_id)
+    if row is None or row["artifact_class"] != master.ARTIFACT_CLASS or row["content_item_id"] != item["id"]:
+        raise ReviewError("INVALID_SUBJECT", "The approved master is not this clip's master.", 422)
+    if row["state"] != "COMPLETE":
+        raise ReviewError("RENDER_UNAVAILABLE", "This master is no longer available; prepare it again.", 409)
+    checked = _g2(paths, account, row)                     # immediately before the short transaction
+    if not checked.intact:
+        with write_transaction(engine) as conn:
+            artifacts.demote_complete(conn, checked.artifact_id)   # exactly the master this G2 proved broken
+        log.info("review.master_demoted", item=item_id, artifact=checked.artifact_id)
+        raise ReviewError("RENDER_UNAVAILABLE", "The master of this clip is damaged or missing; prepare it again.", 409)
+    with write_transaction(engine) as conn:
+        item = _item(conn, account, item_id)
+        if _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
+            return {"item": item_state(conn, item), "replayed": True}
+        if item["version"] != expected_item_version:
+            raise ReviewError("STALE_VERSION", "This clip changed in another window; reload it.")
+        if edit_version_id != item["current_edit_version_id"]:
+            raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
+        _require_reviewable(conn, account, item)
+        version = _version(conn, item, edit_version_id)
+        subject = _artifact(conn, account, checked.artifact_id)
+        if version is None or subject is None or subject["state"] != "COMPLETE" \
+                or subject["sha256"] != checked.sha256 or subject["content_item_id"] != item["id"]:
+            raise ReviewError("RENDER_UNAVAILABLE", "This master changed while it was checked; prepare it again.", 409)
+        mismatch = master.approval_mismatch(subject, version)
+        if mismatch is not None:
+            raise ReviewError("RENDER_MISMATCH", f"This master cannot be approved: {mismatch}.", 409)
+        decision = _insert_decision(conn, item, version, "APPROVED", None, None, subject, actor)
+        _set_item(conn, item, review_state="APPROVED", current_review_decision_id=decision["id"])
+        return {"item": item_state(conn, _item(conn, account, item_id)), "replayed": False}
+
+
+# -- the approval master: request and status (S2.2-API, S2.2-FAMILY, S2.2-DEMOTION, S2.2-STATUS) ---------------------
+
+def _identity(payload: Mapping[str, Any], payload_sha256: str, source: Mapping[str, Any] | None, item_id: str,
+              rt: master.Runtime) -> tuple[dict[str, Any], str]:
+    try:
+        return master.identity(payload, payload_sha256, source["media_info"] if source else None, item_id, rt)
+    except master.MasterFailed:
+        raise ReviewError("RENDER_INPUT_INVALID", "The source of this clip has not been prepared for rendering.") from None
+
+
+def _master_under(conn: Connection, account: str, item: Mapping[str, Any], key: str) -> dict[str, Any] | None:
+    """The item's COMPLETE master under ``key`` (one at most: the partial unique producer index)."""
+    row = conn.execute(select(_art).where(
+        _art.c.pipeline_run_id == item["pipeline_run_id"], _art.c.producer_key == key, _art.c.state == "COMPLETE",
+        _art.c.account_id == account, _art.c.content_item_id == item["id"],
+        _art.c.artifact_class == master.ARTIFACT_CLASS)).mappings().first()
+    return dict(row) if row is not None else None
+
+
+def _render_target(conn: Connection, paths: MediaPaths, account: str, item: Mapping[str, Any],
+                   run: Mapping[str, Any], inputs: Inputs, edit_version_id: str | None) -> dict[str, Any]:
+    """The payload to render: the named version, which must be current; or, for ``None``, the virtual seed (v1 if it
+    exists, else the seed payload that the write transaction persists)."""
+    current = _version(conn, item, item["current_edit_version_id"])
+    if edit_version_id is not None:
+        if current is None or edit_version_id != current["id"]:
+            raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
+        return current["payload"]
+    if current is None:
+        return seed_payload(conn, paths, account, item, run, inputs)
+    if current["version_no"] != 1:
+        raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
+    return current["payload"]
+
+
+def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, edit_version_id: str | None,
+                   tools: ff.FFmpegTools | None, actor: str = "ui") -> dict[str, Any]:
+    """POST approval-render: READY with an intact master of the version, or the one job that renders it. Idempotent by
+    producer identity; seeds v1 for the virtual seed in its transaction."""
+    rt = master.runtime(tools)
+    if rt is None:
+        raise ReviewError("FFMPEG_MISSING", "FFmpeg is not available on this machine.", 503)
+    checked: _Checked | None = None
+    for _ in range(RENDER_ROUNDS):
+        with engine.connect() as conn:
+            item = _item(conn, account, item_id)
+            run = _require_reviewable(conn, account, item)
+            inputs = _inputs(conn, account, item, run)
+            payload = _render_target(conn, paths, account, item, run, inputs, edit_version_id)
+            if (payload["source"], payload["transcript"]) != inputs.refs():
+                raise ReviewError("TRANSCRIPT_CHANGED", "The transcript of this clip is no longer the one it was made "
+                                  "from.")
+            payload_sha = editdoc.payload_sha256(payload)
+            _params, key = _identity(payload, payload_sha, inputs.source, item["id"], rt)
+            winner = _master_under(conn, account, item, key)
+        _transcript_view(paths, account, inputs.transcript)   # full SHA for every NEW / REUSE request round
+        if winner is not None and (checked is None or checked.artifact_id != winner["id"]):
+            checked = _g2(paths, account, winner)            # this exact master, before the transaction
+        try:
+            with write_transaction(engine) as conn:
+                done = _request_in(conn, account, item_id, edit_version_id=edit_version_id, payload=payload,
+                                   payload_sha=payload_sha, inputs=inputs, key=key, checked=checked, rt=rt, actor=actor)
+        except family.FamilyInvariant as exc:                # S2.2-STATES: loud, never adopted as a live job
+            log.error("review.render_family_invalid", item=item_id, error=str(exc))
+            raise ReviewError("RENDER_JOB_INVALID", "The render job of this clip is in an unexpected state; see the "
+                              "Control Center.", 500) from None
+        if done is not None:
+            return done
+    raise ReviewError("RENDER_CHANGED", "The master of this clip changed while it was checked; try again.")
+
+
+def _request_in(conn: Connection, account: str, item_id: str, *, edit_version_id: str | None, payload: dict[str, Any],
+                payload_sha: str, inputs: Inputs, key: str, checked: _Checked | None, rt: master.Runtime,
+                actor: str) -> dict[str, Any] | None:
+    """The request's ONE transaction; None: validate the master it found outside the transaction, then again."""
+    _inputs_unchanged(conn, account, inputs)
+    item = _item(conn, account, item_id)
+    _require_reviewable(conn, account, item)
+    version = _version(conn, item, item["current_edit_version_id"])
+    if edit_version_id is not None:
+        if version is None or edit_version_id != version["id"]:
+            raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
+    elif version is None:                                     # the lazy seed, in this transaction (S2-EDITDOC-04)
+        _inputs_unchanged(conn, account, inputs)
+        version = _insert_version(conn, item, payload, based_on=None, actor=actor)
+        _set_item(conn, item, current_edit_version_id=version["id"])
+        item = _item(conn, account, item_id)
+    elif version["version_no"] != 1:
+        raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
+    if version["payload_sha256"] != payload_sha:
+        raise ReviewError("STALE_VERSION", "This clip changed in another window; reload it.")
+    winner = _master_under(conn, account, item, key)
+    if winner is not None:
+        if checked is None or checked.artifact_id != winner["id"]:
+            return None                                       # a master this request has not validated: never demoted
+        if checked.intact:
+            return _requested(item, version, {"state": "READY", "artifact_id": winner["id"]})
+        if not artifacts.demote_complete(conn, winner["id"]):  # exactly the master this request proved broken
+            return None                                       # it changed under us: look again, never assume
+    ensured = family.ensure(conn, stage=master.STAGE, producer_key=key, spec_for=lambda family_key: master.job_spec(
+        family_key, account_id=account, run_id=item["pipeline_run_id"], content_item_id=item["id"],
+        edit_version_id=version["id"], edit_payload_sha256=payload_sha, producer_key=key, rt=rt))
+    job = conn.execute(select(_jobs).where(_jobs.c.id == ensured.job_id)).mappings().one()
+    return _requested(item, version, _job_status(job))
+
+
+def _requested(item: Mapping[str, Any], version: Mapping[str, Any], status: dict[str, Any]) -> dict[str, Any]:
+    return {"approval_render": {**status, "edit_version_id": version["id"]}, "item_version": item["version"]}
+
+
+def _failure(job: Mapping[str, Any]) -> dict[str, Any]:
+    """The machine code of a failed job (S2.2-STATUS); a QA failure also names its reason codes. Never raw error text."""
+    match = _FAILURE.match(job["last_error"] or "")
+    if match is None:
+        return {"code": "TRANSIENT" if job["error_class"] == "TRANSIENT" else "UNKNOWN"}
+    code, detail = match.group(1), match.group(2) or ""
+    failure: dict[str, Any] = {"code": code}
+    if code == master.QA_FAILED:
+        failure["reasons"] = sorted(r.strip() for r in detail.split(",") if r.strip() in QA_REASONS)
+    return failure
+
+
+def _job_status(job: Mapping[str, Any]) -> dict[str, Any]:
+    status: dict[str, Any] = {"state": _JOB_STATUS[job["state"]]}
+    if job["state"] in FAILURE_SHOWN:
+        status["failure"] = _failure(job)
+    return status
+
+
+def _render_status(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[str, Any],
+                   rt: master.Runtime | None) -> dict[str, Any]:
+    """Read-only: READY with the master of the current version on this runtime, the family's last job, or
+    NOT_STARTED. Never enqueues or requeues (S2.2-API)."""
+    version = _version(conn, item, item["current_edit_version_id"])
+    if version is None:
+        return {"state": "NOT_STARTED", "edit_version_id": None}
+    base = {"edit_version_id": version["id"]}
+    if rt is None:
+        return {**base, "state": "UNAVAILABLE", "failure": {"code": "FFMPEG_MISSING"}}
+    source = _artifact(conn, account, run["source_artifact_id"])
+    try:
+        _params, key = master.identity(version["payload"], version["payload_sha256"],
+                                       source["media_info"] if source else None, item["id"], rt)
+    except master.MasterFailed as exc:
+        return {**base, "state": "UNAVAILABLE", "failure": {"code": exc.code}}
+    winner = _master_under(conn, account, item, key)
+    if winner is not None:
+        return {**base, "state": "READY", "artifact_id": winner["id"]}
+    try:
+        jobs = family.generations(conn, stage=master.STAGE, producer_key=key)
+    except family.FamilyInvariant:
+        return {**base, "state": "FAILED", "failure": {"code": "RENDER_JOB_INVALID"}}
+    return {**base, **(_job_status(jobs[-1]) if jobs else {"state": "NOT_STARTED"})}
+
+
+def render_status(engine: Engine, account: str, item_id: str, *, tools: ff.FFmpegTools | None) -> dict[str, Any]:
+    """GET approval-render: the current version's master status."""
+    rt = master.runtime(tools)
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        run = _run(conn, account, item["pipeline_run_id"])
+        return {"approval_render": _render_status(conn, account, item, run, rt), "item_version": item["version"]}
 
 
 def _insert_decision(conn: Connection, item: Mapping[str, Any], version: Mapping[str, Any], decision: str,
@@ -431,7 +729,8 @@ def item_state(conn: Connection, item: Mapping[str, Any]) -> dict[str, Any]:
                 "edit_version_id": decision["edit_version_id"], "decided_at": decision["decided_at"].isoformat()}}
 
 
-def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[str, Any]) -> dict[str, Any]:
+def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[str, Any],
+          rt: master.Runtime | None) -> dict[str, Any]:
     """One suggestion for the review screen. Never ``order_value``, scores, points, keys or fingerprints."""
     version = _version(conn, item, item["current_edit_version_id"])
     if version is not None:
@@ -456,13 +755,14 @@ def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[
         "rights": {"class": item["rights_class_snapshot"], "blocked": item["rights_class_snapshot"] == "UNKNOWN"},
         "why": why(item["reasons"] or []),
         "edit": edit,
+        "approval_render": _render_status(conn, account, item, run, rt),
     }
 
 
-def _run_dto(conn: Connection, account: str, run: Mapping[str, Any]) -> dict[str, Any]:
+def _run_dto(conn: Connection, account: str, run: Mapping[str, Any], rt: master.Runtime | None) -> dict[str, Any]:
     items = [dict(r) for r in conn.execute(select(_items).where(
         _items.c.pipeline_run_id == run["id"], _items.c.account_id == account).order_by(_items.c.rank)).mappings()]
-    cards = [_card(conn, account, i, run) for i in items]
+    cards = [_card(conn, account, i, run, rt) for i in items]
     states = [c["review_state"] for c in cards if c["reviewable"]]
     return {"id": run["id"], "title": run["title"], "state": run["state"],
             "finished_at": run["finished_at"].isoformat() if run["finished_at"] else None,
@@ -471,21 +771,24 @@ def _run_dto(conn: Connection, account: str, run: Mapping[str, Any]) -> dict[str
             "items": cards}
 
 
-def inbox(engine: Engine, account: str) -> dict[str, Any]:
-    """COMPLETED runs of the account with their suggestions, newest first."""
+def inbox(engine: Engine, account: str, *, tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
+    """COMPLETED runs of the account with their suggestions, newest first. Without ``tools`` a master status is
+    UNAVAILABLE."""
+    rt = master.runtime(tools)
     with engine.connect() as conn:
         runs = [dict(r) for r in conn.execute(select(_runs).where(
             _runs.c.account_id == account, _runs.c.state == REVIEWABLE_RUN_STATE)
             .order_by(_runs.c.finished_at.desc(), _runs.c.id.desc())).mappings()]
-        return {"runs": [_run_dto(conn, account, r) for r in runs]}
+        return {"runs": [_run_dto(conn, account, r, rt) for r in runs]}
 
 
-def run_review(engine: Engine, account: str, run_id: str) -> dict[str, Any]:
+def run_review(engine: Engine, account: str, run_id: str, *, tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
+    rt = master.runtime(tools)
     with engine.connect() as conn:
         run = _run(conn, account, run_id)
         if run["state"] != REVIEWABLE_RUN_STATE:
             raise ReviewError("RUN_NOT_REVIEWABLE", "This project has not finished preparing its suggestions.")
-        return _run_dto(conn, account, run)
+        return _run_dto(conn, account, run, rt)
 
 
 def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> dict[str, Any]:
@@ -525,22 +828,16 @@ def versions(engine: Engine, account: str, item_id: str) -> dict[str, Any]:
     return {"item_id": item["id"], "item_version": item["version"], "versions": out}
 
 
-# -- the S1 preview stream -------------------------------------------------------------------------------------------
+# -- the S1 preview and S2 master streams ------------------------------------------------------------------------------
 
 _VERIFIED: dict[tuple[str, int, int], str] = {}
 _VERIFIED_LOCK = threading.Lock()
 
 
-def preview_file(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> tuple[Path, str]:
-    """The item's own committed SUGGESTION_PREVIEW file, intact (G2). Its sha256 is verified once per file state (path,
-    size, mtime) per process, not on every Range request. Returns (path, sha256)."""
-    with engine.connect() as conn:
-        item = _item(conn, account, item_id)
-        row = _artifact(conn, account, item["suggestion_preview_artifact_id"])
-    unavailable = ReviewError("PREVIEW_UNAVAILABLE", "The preview of this clip is not available.", 404)
-    if (row is None or row["artifact_class"] != "SUGGESTION_PREVIEW" or row["state"] != "COMPLETE"
-            or row["content_item_id"] != item["id"]):
-        raise unavailable
+def _streamable(paths: MediaPaths, account: str, row: Mapping[str, Any], unavailable: ReviewError,
+                what: str) -> tuple[Path, str]:
+    """The row's file, intact (G2). Its sha256 is verified once per file state (path, size, mtime) per process, not on
+    every Range request. Returns (path, sha256)."""
     path = paths.resolve_rel(account, row["rel_path"])
     try:
         stat = path.stat()
@@ -556,7 +853,32 @@ def preview_file(engine: Engine, paths: MediaPaths, account: str, item_id: str) 
     except FileNotFoundError:
         raise unavailable from None
     except OSError:
-        raise ReviewError("STORAGE_UNAVAILABLE", "The preview could not be read; try again.", 503) from None
+        raise ReviewError("STORAGE_UNAVAILABLE", f"The {what} could not be read; try again.", 503) from None
     if known != row["sha256"]:
         raise unavailable
     return path, row["sha256"]
+
+
+def preview_file(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> tuple[Path, str]:
+    """The item's own committed SUGGESTION_PREVIEW file, intact (G2). Returns (path, sha256)."""
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        row = _artifact(conn, account, item["suggestion_preview_artifact_id"])
+    unavailable = ReviewError("PREVIEW_UNAVAILABLE", "The preview of this clip is not available.", 404)
+    if (row is None or row["artifact_class"] != "SUGGESTION_PREVIEW" or row["state"] != "COMPLETE"
+            or row["content_item_id"] != item["id"]):
+        raise unavailable
+    return _streamable(paths, account, row, unavailable, "preview")
+
+
+def master_file(engine: Engine, paths: MediaPaths, account: str, item_id: str, artifact_id: str) -> tuple[Path, str]:
+    """One of the item's own COMPLETE APPROVAL_RENDER masters (any version's: history), intact (G2). A stream never
+    demotes (S2.2-DEMOTION is for G2 before an approval or a render request). Returns (path, sha256)."""
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        row = _artifact(conn, account, artifact_id)
+    unavailable = ReviewError("RENDER_UNAVAILABLE", "This master is not available.", 404)
+    if (row is None or row["artifact_class"] != master.ARTIFACT_CLASS or row["state"] != "COMPLETE"
+            or row["content_item_id"] != item["id"]):
+        raise unavailable
+    return _streamable(paths, account, row, unavailable, "master")

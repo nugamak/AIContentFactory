@@ -1,10 +1,46 @@
-# S2 — Review (S2.0 ADR accepted; S2.1 committed locally, not pushed; S2.2 / S2.3 planned)
+# S2 вЂ” Review (S2.0 ADR accepted; S2.1 merged; S2.2A in progress; S2.2B / S2.3 planned)
 
-The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24). S2.1 below is implemented
-locally; S2.2 and S2.3 are not implemented.
+The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24), the S2.2A design in S2.2-*.
 S2 works over COMPLETED S1 runs and never reopens them.
 
-## S2.1 — Edit / Review foundation (DONE, committed locally on `feat/s2-1-edit-review-foundation`; not pushed)
+## S2.2A вЂ” Approval master backend (IN PROGRESS, branch `feat/s2-2a-approval-master` from main `9e69a40`)
+Scope (DECISIONS S2.2-*): backend only. No Review UI (S2.2B), no captions (S2.3), no publication, no S1 run mutation,
+no new dependency.
+
+- [x] A: decisions recorded first (S2.2-ARCH .. S2.2-REVIEW, then S2.2-PROFILE-BENCH and S2.2-TESTS)
+- [x] A: migration 0008 (APPROVAL_RENDER in the class CHECK) and the model; orphan-sweep fix (a held job protects a
+      terminal run's files) and `s2.*` attempt directories; `requeue_in` / `cancel_in`; the job family
+      (`review/family.py`); tests `test_migration_0008.py`, `test_s2_render_family.py`, `test_s2_sweep.py`
+- [x] B: shared framing (`pipeline/framing.py`) / QA (`quality.media_checks`) primitives with the S1.4 / S1.5 suites
+      green; profile benchmark and visual check (one tagging defect found and fixed), then `/1` frozen; runtime
+      fingerprint guard; the `s2.approval_render` worker (`review/master.py`, `review/render.py`: HDR refusal, BT.709 SDR
+      path, reuse / demotion, fenced commit); `s2.approval.qa/1`; tests `test_s2_approval_render.py`
+- [x] C: render POST / GET status, master stream; review DTO (`approval_render` on every card); APPROVED (G2, demotion
+      contract, replay); rights; account isolation; tests `test_s2_approval.py`
+- [x] D: migration 0008 tests; S2.1 regression; sweep race (slice A rows and the real worker); queue concurrency; full
+      backend suite 2109 passed / 2 skipped (the two symlink skips of this machine); `git diff --check` clean; the
+      frontend does not call the review API (no build change)
+### S2.2A safety completion (2026-10-30, local Codex writer gpt-6.1-sol)
+
+- [x] Verified recovery checkpoint of all 29 original dirty entries, tracked/untracked source and Git index;
+      no stash/reset/clean/commit. UI worktree preserved.
+- [x] R1: uncached runtime identity and pinned ffmpeg/ffprobe invocation targets; fresh checks before media calls.
+- [x] T1/T2/T3: regressions added for warmed stream cache, stat-key-preserving executable edits, and real G2 races.
+- [x] A1: full bound-transcript SHA for NEW and all REUSE paths; approval remains exact-master G2 without an
+      extra transcript rehash when captions are disabled; render profile /1 retained.
+- [x] Late winner: verify real master/transcript bytes outside the transaction, preserving fence/account scope.
+- [x] Safety targeted suite: 106 passed; real executable-copy integration: 2 passed. Full local Windows backend:
+      2129 passed / 2 symlink skips (2026-10-31); external HTTP/socket guard, 0 external requests. Initial invalid
+      spawn launcher corrected outside the repository; original queue race and clean full repeat passed.
+- [x] Focused sanitized OPUS/ARGON/KIMI requests/manifests prepared outside the repository; exact source/evidence
+      identities and offline results recorded in the verification report. ARGON/KIMI native JSON_SCHEMA routes remain
+      STRUCTURED_OUTPUT_ROUTE_UNVERIFIED in the accepted Council; no fallback or Council change.
+- [ ] Council gate: PENDING_VALIDATION (separate live JSON_SCHEMA/COMPACT_V1.1 acceptance required).
+- [ ] Subsequently authorized independent Council reviews and explicit findings/improvement adjudication.
+- [ ] Windows + Ubuntu CI (after the push, with the PR)
+- [ ] **Your review** before commit / push / PR
+
+## S2.1 вЂ” Edit / Review foundation (DONE, PR #25, merged as `9e69a40`)
 - [x] Migration 0007 (S2-EDITDOC-22): `content_items` rebuild (pointers, composite FKs, `review_state` CHECK,
       `(id, account_id)` index), `edit_document_versions`, `review_decisions`, `artifacts(id, content_item_id)` index;
       G6 tests, `foreign_key_check`, composite FKs refuse another item / account
@@ -23,21 +59,17 @@ S2 works over COMPLETED S1 runs and never reopens them.
       rebuild; S2.1 still refuses APPROVED); `s2.editdoc/1` pins the boundary rule, 350 / 450 ms caps and band (a change
       is `s2.editdoc/2`); both pinned by tests
 - [x] **Your review**: final review passed; approved to commit locally
-- [ ] Push / PR (not yet)
+- [x] Push / PR: PR #25 merged
 
-## S2.2 — Approval master (planned)
-- [ ] Migration 0008: `artifacts` rebuild adding APPROVAL_RENDER (G6, G9)
-- [ ] Orphan-sweep fix: a held job of a run blocks deleting its unreferenced files for any run state, with the
-      delayed-commit regression (S2-EDITDOC-15) — mandatory before APPROVAL_RENDER is enabled
-- [ ] `s2.approval_render` job, dedup transaction, fingerprint check (EXECUTION_IDENTITY_CHANGED), `s2.approval.qa/1`,
-      render stream, APPROVE, review UI with boundary editing; master / reuse / recovery / concurrency tests
-      (S2-EDITDOC-09 .. 15, 17)
+## S2.2B вЂ” Review UI (planned, after S1 activation: F1, the ASR freeze, run creation from the UI)
+- [ ] Inbox, grid and focus, player, transcript boundary editing, render / approve / reject / undo, keyboard; designed
+      through the visual-reference process
 
-## S2.3 — Captions (planned)
+## S2.3 вЂ” Captions (planned)
 - [ ] Immutable / versioned caption styles frozen by value, font identity, libass, overrides; enabling captions = new
       version -> new master -> re-approval; CAPTION_PRESET_UNKNOWN on that transition (S2-EDITDOC-16)
 
-# S1.5 — QUALITY_CHECKS, the technical QA gate (DONE, PR #24, merged as `5efbbc4`)
+# S1.5 вЂ” QUALITY_CHECKS, the technical QA gate (DONE, PR #24, merged as `5efbbc4`)
 
 Scope (DECISIONS S1.5-*): branch `feat/s1-5-quality-checks` from main `3a1c112`. One run-level `s1.quality` stage on the
 existing serial fence, its hand-over from the preview fan-in, per-item results in the existing QA columns and the run's
@@ -67,7 +99,7 @@ terminal outcome. No migration, no new dependency, no ML / LLM / VLM, no render,
       (`-threads 1`, `decoder_threads` in the profile); a repeat test (10 corrupt, 5 valid) guards it
 - [x] **Your review**: approved; PR #24 merged
 
-# S1.4 — the `s1.preview` stage (DONE, PR #23, merged as `3a1c112`)
+# S1.4 вЂ” the `s1.preview` stage (DONE, PR #23, merged as `3a1c112`)
 
 Scope (DECISIONS S1.4-*): branch `feat/s1-4-preview` from main `f953f0f`. The real `s1.preview` handler on the existing
 primitives plus two fenced per-item moves (`transition.begin_preview`, `commit_preview`) and the success fan-in in
@@ -100,7 +132,7 @@ selection / ranking, no activation (finalize unchanged), no migration, no new de
       unresolvable shim is FFMPEG_MISSING
 - [ ] **Final approval-to-push**
 
-# S1.3-C — `s1.rank`, ContentItems, fan-out and reconcile (DONE, PR #22, merged as `f953f0f`)
+# S1.3-C вЂ” `s1.rank`, ContentItems, fan-out and reconcile (DONE, PR #22, merged as `f953f0f`)
 
 Scope (DECISIONS S1.3-C-*): branch `feat/s1-3c-rank-contentitems` from main `6ad238f`. The real `s1.rank` stage on the
 existing primitives plus one new fenced move (`transition.fan_out`) and its maintenance rule (`reconcile_fanout`). No
@@ -125,7 +157,7 @@ activation (finalize unchanged), no migration, no new dependency.
       APPROVE)
 - [ ] **Your review** before push / PR
 
-# S1.3-B — the `s1.select` stage (DONE, PR #21, merged as `6ad238f`)
+# S1.3-B вЂ” the `s1.select` stage (DONE, PR #21, merged as `6ad238f`)
 
 Scope (DECISIONS S1.3-B-*): branch `feat/s1-3b-selection-stage` from main `5c7f06d`. The real `s1.select` stage on the
 existing primitives (fenced begin / advance / fail / redirect, `producer_key`, G2 reuse, atomic write, G4 commit check).
@@ -145,7 +177,7 @@ QA / publish, no activation (finalize keeps its development snapshot), no migrat
       APPROVE)
 - [x] Your review; pushed, PR #21 merged
 
-# S1.3-A — pure deterministic selection / ranking core (DONE, PR #20, merged as `5c7f06d`)
+# S1.3-A вЂ” pure deterministic selection / ranking core (DONE, PR #20, merged as `5c7f06d`)
 
 Scope (DECISIONS S1.3-*): branch `feat/s1-3a-selection-core` from main `666cc94`. Only the pure core: no DB, no handler,
 no queue / transition / ContentItem / fan-out change, no migration, no activation, no new dependency (stdlib only), no
@@ -184,14 +216,14 @@ acceptance, closes ASR-PKG-01 condition 6).
       (throw-away venv without extras) 1593 passed / 9 skipped; `git diff --check` clean
 - [ ] **Your review** before push / PR
 
-# S1.2c-B — faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
+# S1.2c-B вЂ” faster-whisper backend, `s1.transcribe` handler, GPU admission, cancellation kill (DONE, PR #19, merged as `666cc94`)
 
 Scope (DECISIONS S1.2c-B-*): branch `feat/s1-2c-b-transcribe` from main `28c0f99`. ChatGPT: APPROVE WITH REQUIRED
 CHANGES (TAINT, CANCEL, REJECTED, DETERMINISM). No package, no migration, no activation, no paid `rank_ai`, no S1.3,
 no AR-4 harness.
 
 - [x] B1 deterministic backend: ASR_AUDIO reader (`asr/audio.py`), explicit decoding configuration (`configs/asr.toml`,
-      `asr/config.py`, `asr/types.py`), `FasterWhisperBackend` (lazy, local-only, integer µs, type-based error
+      `asr/config.py`, `asr/types.py`), `FasterWhisperBackend` (lazy, local-only, integer Вµs, type-based error
       classification, poisoned GPU state), document vs diagnostics (`asr/transcript.py`); focused tests
       (`test_asr_faster_whisper_backend.py`; the real CPU engine in child processes: offline, repeatable)
 - [x] B2 GPU admission / fallback: structured lock outcome + bounded VRAM read (`workers/gpu_lock.py`,
@@ -212,7 +244,7 @@ no AR-4 harness.
       action, clean one-shot exits; timing settings unchanged; harness kept outside the repository: PASS
 - [x] **Your review**: approved; PR #19 merged
 
-# S1.2c-A — ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
+# S1.2c-A вЂ” ASR packages, GPU runtime, model preparation, real GPU probe (DONE, PR #18, merged as `28c0f99`)
 
 Scope (DECISIONS S1.2c-*): branch `feat/s1-2c-asr-runtime` from main `13caed0`. No `s1.transcribe` handler, no
 activation, no paid `rank_ai`, no queue / worker redesign, no migration.
@@ -235,7 +267,7 @@ activation, no paid `rank_ai`, no queue / worker redesign, no migration.
 - Next: S1.2c-B (faster-whisper backend, `s1.transcribe` handler and registration, free-VRAM admission, turbo
   preparation, AR-4)
 
-# S1.2b — ASR runtime safety / worker lifecycle (DONE, PR #17, merged as `13caed0`)
+# S1.2b вЂ” ASR runtime safety / worker lifecycle (DONE, PR #17, merged as `13caed0`)
 
 Scope: branch `feat/s1-2b-asr-runtime-safety` from main `ab4ea7a`. No ASR package, no model download, no handler
 registration, no activation, no queue redesign, no migration. The stage set is data (`workers/asr_runtime.py`).
@@ -251,7 +283,7 @@ registration, no activation, no queue redesign, no migration. The stage set is d
 - [x] **Your review** before commit / push / PR
 - Later: S1.2c (real encode probe body, dependency / GPU preflight, packages, backend, prepare-model, handler, AR-4)
 
-# S1.2a — ASR domain foundation (DONE, PR #16, merged as `ab4ea7a`)
+# S1.2a вЂ” ASR domain foundation (DONE, PR #16, merged as `ab4ea7a`)
 
 Scope (DECISIONS S1.2-SPLIT): branch `feat/s1-2a-asr-foundation` from main `87a38d6`. No ASR package, no model
 download, no handler registration, no activation, no queue redesign, no schema change.
@@ -272,16 +304,16 @@ download, no handler registration, no activation, no queue redesign, no schema c
   GPU_DISABLED / ASR_STALLED `last_error` markers), S1.2c (dependency / GPU preflight, packages, backend, prepare-model,
   handler, AR-4)
 
-# S1.1d — S1.1 maintenance closeout (IN PROGRESS)
+# S1.1d вЂ” S1.1 maintenance closeout (IN PROGRESS)
 
 Scope: branch `feat/s1-1d-maintenance-closeout` from main `39c2b07`. Maintenance only; activation stays deferred
 (DECISIONS S1-DEFERRED-ACTIVATION, F1 open). No schema, API or dependency change.
 
 - [x] S1 housekeeping in the existing supervisor maintenance tick (`discovery/maintenance.Maintenance.tick` calls
       `pipeline/maintenance.run_once`; no second scheduler): N3 reconciliation every maintenance interval
-- [x] Staging sweep (plan §6.4): RESERVED / FAILED / STAGED uploads past the staging TTL; the staged `.bin` of an
+- [x] Staging sweep (plan В§6.4): RESERVED / FAILED / STAGED uploads past the staging TTL; the staged `.bin` of an
       upload the database shows finalized; stray staging files past the TTL (F2)
-- [x] Orphan sweep (plan §6.4 + G4): unreferenced `src/` files only past the TTL and the upload's own expiry;
+- [x] Orphan sweep (plan В§6.4 + G4): unreferenced `src/` files only past the TTL and the upload's own expiry;
       unreferenced `runs/<run>/` files only when the run is terminal or holds no LEASED / RUNNING job (by
       `pipeline_id` or `current_job_id`, read under BEGIN IMMEDIATE; the unlink follows) and the file is older
       than the lease timeout; S1 attempt directories no held lease
@@ -301,17 +333,17 @@ Scope: branch `feat/s1-1d-maintenance-closeout` from main `39c2b07`. Maintenance
 - [ ] Green CI on both OSes with real FFmpeg (Ubuntu apt FFmpeg 6.1 rotation fallback unverified locally)
 - [ ] **Your review** before commit / push / PR
 
-# S1.1c — s1.prepare handler and stage transition infrastructure (DONE, PR #14, merged as `39c2b07`)
+# S1.1c вЂ” s1.prepare handler and stage transition infrastructure (DONE, PR #14, merged as `39c2b07`)
 
 Scope (DECISIONS S1-DEFERRED-ACTIVATION): branch `feat/s1-1c-prepare-stage-infra` from main `bf0f1d5`. Handlers are
 built and merged one by one; production finalize still enqueues no `s1.*` job (F1 stays open until activation).
 
 - [x] Static S1 stage contract (code): job stage, key format, resource class, run stage, next stage
-- [x] Fenced sequential transition (plan §5.2): fenced begin, one fenced commit that writes the outputs, enqueues the
+- [x] Fenced sequential transition (plan В§5.2): fenced begin, one fenced commit that writes the outputs, enqueues the
       next stage under its plan key and moves `current_job_id`; a stale or replayed attempt writes nothing
-- [x] `s1.prepare` (plan §5.1, §5.6, §5.7, §9): source checks, ffprobe `media_info`, ASR_AUDIO (16 kHz mono WAV
+- [x] `s1.prepare` (plan В§5.1, В§5.6, В§5.7, В§9): source checks, ffprobe `media_info`, ASR_AUDIO (16 kHz mono WAV
       aligned to SOURCE 0), SCENES via FFmpeg `scdet` with the plan's fallbacks; enqueues `s1.transcribe`
-- [x] N3 serial reconciliation (plan §15 + N3) as a callable, fenced, idempotent rule; scheduling comes with the
+- [x] N3 serial reconciliation (plan В§15 + N3) as a callable, fenced, idempotent rule; scheduling comes with the
       maintenance slice
 - [x] Handler imports stay free of the ASR / CUDA runtime (load_handlers works without it)
 - [x] Tests; full suite
@@ -327,25 +359,25 @@ Implementation notes (slice refinements, PD-SLICES):
 - The transcribe worker class comes from `config_snapshot["asr"]["device"]` (`stages.run_resource_class`). A run
   without it (every pre-activation run) is refused by `s1.prepare` with RUN_CONFIG_INVALID.
 - Domain outcome codes of `s1.prepare`: SOURCE_MISSING, SOURCE_CORRUPTED, MEDIA_CORRUPTED, MEDIA_UNSUPPORTED (no
-  video or no audio stream), FFMPEG_MISSING, RUN_CONFIG_INVALID, DISK_FULL (after one transient retry, plan §6.4).
+  video or no audio stream), FFMPEG_MISSING, RUN_CONFIG_INVALID, DISK_FULL (after one transient retry, plan В§6.4).
   The UI needs a message for each before activation. Reconciliation codes: DECISIONS S1-PREPARE-NOTES.
 - ASR_AUDIO uses `aresample=16000:async=1:first_pts=0`: sample n is SOURCE time n/16000, gaps inside the stream
-  stay silent. A scene-detection timeout records scenes as `none` (scenes are optional, plan §9); a `none` result is
+  stay silent. A scene-detection timeout records scenes as `none` (scenes are optional, plan В§9); a `none` result is
   never reused. ASR_AUDIO is re-hashed before reuse.
 - `advance` is for the declared serial successor only. S1.2's G1 redirects (missing ASR_AUDIO -> prepare,
   GPU -> CPU) need their own fenced primitive that, in one transaction, raises `retry_generation`, rewrites
   `asr.device` for a device switch, enqueues the redirected stage and moves `current_job_id`.
-- Long FFmpeg runs do not poll the cancel flag; cancellation relies on the plan §7.3 kill path (one-job process).
+- Long FFmpeg runs do not poll the cancel flag; cancellation relies on the plan В§7.3 kill path (one-job process).
 - Accepted: the DISK_FULL rule retries only on the job's first attempt (`lease.attempt`), so a disk failure on a later
   attempt (after an unrelated failure) fails the run at once; `retry_run` recovers it. The disk check measures the
   temp volume, which holds `data/media` too in the default layout.
 - FFmpeg media tests are skipped where FFmpeg is absent (CI today); `media_info_from_probe` is covered by canned
   ffprobe JSON tests that need no FFmpeg.
 
-# S1.1b — Local source upload and finalize (DONE, PR #13, merged as `bf0f1d5`)
+# S1.1b вЂ” Local source upload and finalize (DONE, PR #13, merged as `bf0f1d5`)
 
 Scope: reserve -> stream the raw bytes to staging -> finalize ("Start processing") into an immutable SOURCE_LOCAL
-artifact and a QUEUED PipelineRun (S1 plan §4, §6.1–§6.3; G5, N5). Branch `feat/s1-1b-upload-finalize` from main
+artifact and a QUEUED PipelineRun (S1 plan В§4, В§6.1вЂ“В§6.3; G5, N5). Branch `feat/s1-1b-upload-finalize` from main
 `066c037`. No `s1.prepare`, FFmpeg, ASR, selector, preview, sweep or UI work; no job is enqueued yet.
 
 - [x] `move_no_overwrite` (os.rename / POSIX link; retries PermissionError only; FileExistsError is final)
@@ -368,16 +400,16 @@ Implementation notes (slice refinements, PD-SLICES):
   has a NULL `current_job_id` after finalize. Runs created by S1.1b are development data only: cancel them or
   reset the development database; there is no requeue path for them.
 - `config_snapshot` is written at creation and afterwards rewritten only inside fenced or person transitions
-  (plan §5.4 retry with settings, §5.5 device switch / re-pin). S1.1b writes only the inputs it knows (`schema: 1`,
-  development runs); the activation PR's finalize writes the full plan §3.1 snapshot at creation.
+  (plan В§5.4 retry with settings, В§5.5 device switch / re-pin). S1.1b writes only the inputs it knows (`schema: 1`,
+  development runs); the activation PR's finalize writes the full plan В§3.1 snapshot at creation.
 - A confirmation without `expected_rights_version` is refused with 409 `DUPLICATE` and the current attestation
-  (plan §4). Before a duplicate upload's own copy is deleted, the stored source file is re-hashed (sha256 is the
+  (plan В§4). Before a duplicate upload's own copy is deleted, the stored source file is re-hashed (sha256 is the
   identity); a mismatch is `SOURCE_CORRUPTED` and the staged copy is kept.
 - Abandoned RESERVED uploads stop counting in the disk check at the staging TTL.
 - The memory-flat upload check runs with 256 MiB through the real server (stand-in for the plan's 2 GB check).
 - When an identical new file loses the race to another upload, its moved bytes go back to staging (rather than
-  being deleted as plan §6.3 words it), so the same upload can confirm the existing source.
-- Source files are named by upload id (`src/<upload_id><ext>`, plan §3.2); the sha256 is the identity used for
+  being deleted as plan В§6.3 words it), so the same upload can confirm the existing source.
+- Source files are named by upload id (`src/<upload_id><ext>`, plan В§3.2); the sha256 is the identity used for
   deduplication. Extensions come from an allowlist, otherwise `.bin`.
 
 Follow-ups (approved with the S1.1b commit; not implemented here):
@@ -385,7 +417,7 @@ Follow-ups (approved with the S1.1b commit; not implemented here):
       `s1.prepare` and set `current_job_id` in the same transaction as the
       PipelineRun is created / updated, in BOTH finalize paths (new source and confirmed existing source). After
       that slice, for normal S1 runs: `state = 'QUEUED'` implies `current_job_id IS NOT NULL`. Finalize must also
-      write `config_snapshot.asr.device` (GPU or CPU, plan §5.5), and the N3 rule must be scheduled (S1.1d)
+      write `config_snapshot.asr.device` (GPU or CPU, plan В§5.5), and the N3 rule must be scheduled (S1.1d)
       before activation. Rows from S1.1b with
       `state = 'QUEUED' AND current_job_id IS NULL` are development-only data, never executable production runs.
 - [x] F2 (before closing S1.1; done in S1.1d): the G4 orphan sweep and the staging TTL sweep. They decide with the TTL / margin
@@ -394,14 +426,14 @@ Follow-ups (approved with the S1.1b commit; not implemented here):
       (`asyncio.CancelledError`), e.g. with an AnyIO shielded cancel scope. Non-blocking: a leftover `.part` is
       detected on the next transfer and is never mistaken for a completed upload.
 
-# S1.1a — Implementation branch + migration 0006 (DONE, PR #12, merged as `066c037`)
+# S1.1a вЂ” Implementation branch + migration 0006 (DONE, PR #12, merged as `066c037`)
 
-Scope: schema only, for wedge slice S1 File → Suggestions. Branch `feat/s1-1-schema-0006` from main `301bead`.
-Technical baseline: S1 Technical Plan Revision 6 (frozen; N1–N12, G1–G12, AR-1…AR-4; kept outside the repository).
+Scope: schema only, for wedge slice S1 File в†’ Suggestions. Branch `feat/s1-1-schema-0006` from main `301bead`.
+Technical baseline: S1 Technical Plan Revision 6 (frozen; N1вЂ“N12, G1вЂ“G12, AR-1вЂ¦AR-4; kept outside the repository).
 Decisions: PD-PERSIST, PD-CLIPSELECTION, PD-RIGHTSEVIDENCE, ASR-PKG-01. No API, worker stage, ASR dependency,
 sweep or UI work here; that is the later S1.1 upload / prepare work.
 
-## Migration 0006 (plan §3, §21)
+## Migration 0006 (plan В§3, В§21)
 - [x] G6: for SQLite the migration environment turns `foreign_keys` off on the DBAPI connection before any
       migration transaction, runs `PRAGMA foreign_key_check` inside each revision's transaction (a violation rolls
       that revision back) and turns it on again afterwards; app runtime connections keep `foreign_keys=ON`
@@ -414,12 +446,12 @@ sweep or UI work here; that is the later S1.1 upload / prepare work.
 - [x] `ix_jobs_pipeline_id`
 - [x] Downgrade refused while S1 rows exist; clean downgrade otherwise
 
-## ORM (plan §3)
+## ORM (plan В§3)
 - [x] `PipelineRun`, `Artifact`, `ContentItem` models; `AICall.pipeline_run_id`; `owner_key` mapped as
       `Computed(..., persisted=True)` (G10)
 
 ## Tests
-- [x] Upgrade 0005 → 0006 with data: non-NULL `source_scores.ai_call_id` survives; `foreign_key_check` clean (G6)
+- [x] Upgrade 0005 в†’ 0006 with data: non-NULL `source_scores.ai_call_id` survives; `foreign_key_check` clean (G6)
 - [x] Injected mid-migration failure leaves the 0005 schema and data intact (G6)
 - [x] Partial index predicates survive upgrade and reflection (G9)
 - [x] `source_upload_id` NULL / duplicate rules; producer uniqueness COMPLETE-only; rights CHECK matrix
@@ -440,9 +472,9 @@ sweep or UI work here; that is the later S1.1 upload / prepare work.
 - Rights text CHECKs treat spaces, tabs and line breaks as empty; the API still validates first.
 - Migrations run with SQLite `foreign_keys` OFF and a `foreign_key_check` per revision (G6); offline
   (`--sql`) generation has no such guard and must not be used for 0006.
-- The PostgreSQL path of 0006 is untested (plan §21 step 7); its rights CHECKs use SQLite `char()`, which
+- The PostgreSQL path of 0006 is untested (plan В§21 step 7); its rights CHECKs use SQLite `char()`, which
   PostgreSQL spells `chr()`, so the blank-character set must become dialect-specific there.
-- Plan question for the owner before S1.3: §15 cancel marks items FAILED `CANCELLED`, but §3.3 has no item
+- Plan question for the owner before S1.3: В§15 cancel marks items FAILED `CANCELLED`, but В§3.3 has no item
   error-code column.
 
 ## Verification
@@ -450,13 +482,13 @@ sweep or UI work here; that is the later S1.1 upload / prepare work.
 - [x] Local architect + critical-reviewer review before commit (both APPROVE WITH REQUIRED FIXES; fixes applied)
 - [ ] **Your review** before commit / push / PR
 
-# Phase 5 — Discovery Foundation (CLOSED)
+# Phase 5 вЂ” Discovery Foundation (CLOSED)
 
 Scope (DECISIONS FA-P5SCOPE, user brief of 2026-10-06): YouTube only, DiscoveryIntent CLIP_SOURCE only, search and
 metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `2770530`, merged into main with PR #7 on
 2026-10-12 (merge commit `97734cc`). Phase 5 is closed (DECISIONS P5-CLOSE). Phase 6 is not started. Decisions: DECISIONS P5-*.
 
-## 1. AI foundation (spec §45, §45B, §91A, §126, §140, §156)
+## 1. AI foundation (spec В§45, В§45B, В§91A, В§126, В§140, В§156)
 - [x] `ChatModelProvider` contract, opaque `ModelRef(provider_id, model_id)`, `ProviderRegistry` from `configs/ai_routing.toml`
 - [x] RoleRouter: role -> primary + ordered fallbacks; overrides `{provider, model}` through the audited P42-AUDIT command
 - [x] AnyModel as one provider instance (httpx retries off); `MockAIProvider` for tests, CI and the e2e run
@@ -469,42 +501,42 @@ metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `27
       fallback; a subject is claimed once per run (P5-FENCE, `jobs/fence.py`)
 - [x] A credential belongs to its provider instance; `factory ai set-key | clear-key --provider <instance>` (P5-CRED-INSTANCE)
 
-## 2. Discovery data (spec §18A, §14A, §122A)
+## 2. Discovery data (spec В§18A, В§14A, В§122A)
 - [x] Migration 0005: discovery_profiles, discovery_runs, discovery_events, sources (factory-wide), source_metric_snapshots,
       source_scores, quota_ledger; `version` on mutable rows; `ai_calls` run ownership
 - [x] One score of a kind per source and run: `uq_source_scores_run_source_kind` (P5-SCORE-UNIQ)
 - [x] Upgrade from 0004 keeps data (legacy `ai_calls` rows become GLOBAL); downgrade back to 0004
 
-## 3. YouTube SourceProvider (spec §29A)
+## 3. YouTube SourceProvider (spec В§29A)
 - [x] `search.list` + `videos.list` + `channels.list` / `playlistItems.list` (channel baseline) only; no download, no scraping
 - [x] API key in Windows Credential Manager (`factory youtube set-key`) or `YOUTUBE_API_KEY`; never logged or returned
 - [x] Provider errors mapped to Factory codes; provider text never shown; pagination and fan-out bounded by config
 - [x] Fixture mode (`FACTORY_YOUTUBE_FIXTURE_FILE`) for tests, e2e and CI: no network, no quota
 
-## 4. Quota ledger (spec §29A, §101)
+## 4. Quota ledger (spec В§29A, В§101)
 - [x] Ledger row per call, reserved before the call; Google quota day (Pacific) vs the Factory allowance
 - [x] Quota facts re-verified against Google's documentation on 2026-10-12 (P5-QUOTA-VERIFIED)
 - [x] Daily search allowance 100, per-profile allocation (sum over active profiles <= allowance), hard stop
 - [x] Provider quota exhaustion (quotaExceeded) stops the run and blocks that bucket until the quota day ends
 - [x] Search checkpoint after every search call: a retry repeats at most the call that was out, and none once the results are written; no start when the metadata units are used up; a cancelled run books nothing
 
-## 5. Retention (spec §29A Route A)
+## 5. Retention (spec В§29A Route A)
 - [x] Snapshots at retain_until (observed_at + 30 days), scores at expires_at, Source metadata and licence evidence at
       refresh_due_at; runs, events, ledger and `ai_calls` kept; hourly purge job + `factory discovery retention`
 
-## 6. Source-level dedup (spec §26)
+## 6. Source-level dedup (spec В§26)
 - [x] Unique (provider, external_id), canonical URL; concurrent upsert race test
 
-## 7. Rights metadata (spec §32)
+## 7. Rights metadata (spec В§32)
 - [x] Provider licence stored as evidence; rights status UNKNOWN on every Source; nothing sets OWN / LICENSED
 
-## 8. Ranking (spec §14A)
+## 8. Ranking (spec В§14A)
 - [x] CHANNEL_OUTLIER and VELOCITY (deterministic), NICHE_RELEVANCE and SHORT_POTENTIAL (AI, metadata only)
 - [x] `ranking-v2`: VELOCITY compares only uploads of a similar age; AI scores stored per batch
 - [x] Levels + reasons + provenance; insufficient evidence instead of a number; no virality probability
 - [x] Levels with reasons fit Route A: your decision of 2026-10-11 (DECISIONS P5-LEVELS)
 
-## 9. Discovery UI (spec §161, §7)
+## 9. Discovery UI (spec В§161, В§7)
 - [x] `/a/<slug>/discovery`: Results, Profiles, Account defaults tabs; no second account selector
 - [x] Profiles: create, edit, pause/resume, delete (archive), Run now; run state while running; results with signals,
       why found / why ranked, rights UNKNOWN, provenance, freshness, quota impact
@@ -521,7 +553,7 @@ metadata only. Branch `claude/phase-5-discovery-foundation-s67ke8` from main `27
 
 ## Next
 There is no "Phase 6" (superseded by DECISIONS PD-SLICES, 2026-10-13). The next work is the first wedge, built as
-slices S1 File → Suggestions, S2 Review, S3 YouTube, S4 Results (S5 Watch Folder optional, after S1–S4). S1 starts
+slices S1 File в†’ Suggestions, S2 Review, S3 YouTube, S4 Results (S5 Watch Folder optional, after S1вЂ“S4). S1 starts
 only from verified main, on your go; its checklist goes here then.
 
 S1 order constraints (not a task list):
@@ -533,7 +565,7 @@ S1 order constraints (not a task list):
 Compatibility note (not a task list): the approved policy PD-RIGHTSREVIEW is stricter than parts of the current
 runtime/UI wording. Before any wedge publication path becomes usable, reconcile the backend/UI wording and behaviour so
 UNKNOWN rights can never be published merely through a manual approval. Known references today (not changed now):
-`factory/backend/config/models.py` around lines 103–105 (validator comment and error text); the rights/review copy in
+`factory/backend/config/models.py` around lines 103вЂ“105 (validator comment and error text); the rights/review copy in
 `frontend/src/i18n/en.ts` / `ru.ts` (`rightsText`, `rightsTip`, `unknownRights`, `rightsUnknown`, the Security
 `rights` card). As of 2026-10-13 no code path publishes anything: no publish handler, no approval endpoint, and the
 Content Inspector's approve button is a disabled DEMO placeholder.
@@ -542,7 +574,7 @@ Content Inspector's approve button is a disabled DEMO placeholder.
 yt-dlp, media download, Whisper / ASR, clipping, rendering, publishing, Characters, Viral Remake, GenerationRecipe,
 MediaGenerationProvider, ContentPattern, Copilot, MCP, monetization, analytics learning loop, any second Source provider.
 
-# Phase 4.2 — Pre-Phase 5 closeout (CLOSED)
+# Phase 4.2 вЂ” Pre-Phase 5 closeout (CLOSED)
 
 Scope (FA-P42, user brief of 2026-10-05): exactly four areas, no Phase 5 work. Branch `claude/phase-4-2-pre-phase5-closeout`,
 merged into main with PR #5 on 2026-10-06. Phase 4.2 is closed (DECISIONS P42-CLOSE).
@@ -578,12 +610,12 @@ merged into main with PR #5 on 2026-10-06. Phase 4.2 is closed (DECISIONS P42-CL
 Phase 5 (DECISIONS FA-P5SCOPE) is not started. It starts only from verified main after this closeout, on your go;
 its checklist goes here then.
 
-# Phase 4 — Web Control Center
+# Phase 4 вЂ” Web Control Center
 
 Goal (report section AL + the user's Phase 4 brief): a polished local Control Center on 127.0.0.1 that shows what the
 factory is doing, edits discovery, reflects the real queue and workers, and lays out every later section.
 
-## Backend (no change to the Phase 1–3 architecture)
+## Backend (no change to the Phase 1вЂ“3 architecture)
 - [x] Seeding never overwrites edits made in the UI (seed compares with the last *seed* version)
 - [x] Telemetry service: CPU, RAM, disk, GPU/VRAM via nvidia-smi (cached 2 s); unavailable is reported, never zero
 - [x] API: system status + notices, telemetry, kill switch, doctor, settings, security, logs
@@ -607,7 +639,7 @@ factory is doing, edits discovery, reflects the real queue and workers, and lays
 - [x] Responsive: desktop, laptop, tablet, mobile (drawer navigation, compact telemetry)
 
 ## Verification
-- [x] Python tests (Phase 2–3 unchanged + 28 API tests)
+- [x] Python tests (Phase 2вЂ“3 unchanged + 28 API tests)
 - [x] Frontend typecheck + production build
 - [x] Playwright e2e: 10 flows (dashboard, account switch, discovery modes, save, manual search, queue, STOP, library, all sections, mobile nav)
 - [x] Visual review of rendered pages at 1440 / 1280 / 820 / 390 px, defects fixed
@@ -618,14 +650,14 @@ factory is doing, edits discovery, reflects the real queue and workers, and lays
 Discovery runs (Search now, Dry run, Start autopilot) are Phase 5; the buttons exist and say so. Content, analytics and
 costs have no data until their phases; nothing is invented to fill them.
 
-# Phase 4.1 — Final polish before merge
+# Phase 4.1 вЂ” Final polish before merge
 
 ## Localization
 - [x] Lightweight typed i18n (`frontend/src/i18n`): `en.ts` defines the shape, `ru.ts` must match it at compile time
-- [x] Russian default, English optional; Settings → Interface → Language, persisted by the backend (`/api/ui/preferences`)
-- [x] All user-facing text translated; technical names (CPU, VRAM, FFmpeg, API, model IDs, …) and logs stay as is
+- [x] Russian default, English optional; Settings в†’ Interface в†’ Language, persisted by the backend (`/api/ui/preferences`)
+- [x] All user-facing text translated; technical names (CPU, VRAM, FFmpeg, API, model IDs, вЂ¦) and logs stay as is
 - [x] Canonical values (modes, job states, stage IDs) mapped for display only; API and database unchanged
-- [x] Discovery: "Язык источников" is the content language, independent of the UI language
+- [x] Discovery: "РЇР·С‹Рє РёСЃС‚РѕС‡РЅРёРєРѕРІ" is the content language, independent of the UI language
 - [x] Backend notices carry a `code` + `params`, translated in the UI
 
 ## AI foundation (no AI calls)
@@ -642,8 +674,69 @@ costs have no data until their phases; nothing is invented to fill them.
 - [x] Russian visual QA at 1440 / 1280 / 820 / 390 px plus English toggle, defects fixed
 
 ## Verification
-- [x] Python tests (126, Phase 2–3 unchanged)
+- [x] Python tests (126, Phase 2вЂ“3 unchanged)
 - [x] Frontend typecheck + build
 - [x] Playwright e2e: 17 (11 English flows + 6 localization checks)
 - [ ] CI green
 - [ ] **Your review in the browser on the laptop**
+
+
+### S2.2A local engineering acceptance — 2026-11-07
+
+- [x] Fresh B/U inspection: 31 / 57 dirty entries, common HEAD 9e69a4006eea1e7fbed92e77a6f0164933bd236c;
+      all tracked/untracked Backend source and original index saved in a SHA-verified recovery checkpoint.
+- [x] Minimal EditDocument repair: reject boolean schema, numeric caption flags and non-hex bound SHA.
+      Five new rejection regressions reproduced the defect; one compatibility case preserves valid canonical
+      identity (including integral JSON schema 1.0). Recipe, producer identity and render profile /1 unchanged.
+- [x] Fresh local Windows checks: safety baseline 20 passed; targeted 72 passed; full backend 2134 passed /
+      3 skipped. The isolated-data ASR skip passed separately with a verified copy of the existing model;
+      runtime/model validation and VAD on silence only, not natural-speech decode. Two Windows symlink cases
+      remain skipped for privilege. No external/provider requests, no weakened tests or new suppressions.
+- [x] R1/T1/T2/T3/A1/late-winner regressions passed. AST/diff and bounded OpenAPI/request-schema checks passed.
+      No formal spec-validator/typecheck tooling installed; no Linux/CI or natural-media E2E claim. UI untouched.
+- [ ] Overall remains PENDING_VALIDATION / BLOCKED: separate live Council contract acceptance and valid focused
+      independent reviews/adjudication unconfirmed; Windows/Ubuntu CI pending for authorized push/PR;
+      owner review required before commit. No new Council, commit, push, merge or deployment performed.
+- Evidence: external engineering run S22A-20261107T162921Z, S22A_ENGINEERING_ACCEPTANCE.md and manifests.
+
+### S1 Activation F1 — 2026-11-07
+
+- [x] Owner-authorized implementation: both finalize transactions create run + s1.prepare + current_job_id atomically.
+- [x] New runs freeze complete ASR configuration by value/SHA; existing ASR policy, pins/history and old snapshots preserved.
+- [x] Replay, rights CAS, account scoping, model readiness, failure rollback and interrupted-process recovery regressions.
+- [x] API → real FFmpeg prepare handoff on generated synthetic media; cancellation/reconciliation checked.
+- [x] 42 new F1 regression cases pass in targeted checks; existing ingest 73 passed. No ASR speech-inference claim.
+- [x] Full Windows backend suite: 2176 passed / 3 skipped (2 symlink privileges, 1 optional real-ASR model absent
+      in isolated test store). All 53 test files covered exactly once; all 42 F1 cases passed. No failures/errors.
+- [x] AST of 207 Python files and git diff --check passed; no new suppressions. External/provider requests: 0.
+- [x] Final preservation: both HEAD/branches/indexes unchanged; UI 57 entries and all 313 files unchanged.
+      Backend original 32 dirty entries preserved; current 44 entries contain the bounded F1 changes.
+- [ ] Next: S1 Activation F2 — controlled natural-speech OWN/LICENSED media acceptance through the deterministic chain,
+      local model readiness and failure/restart checks, before separately authorized Backend/Review UI reconciliation.
+- [ ] S2.2A remains PENDING_VALIDATION / BLOCKED under its existing independent gates; F1 does not close them.
+
+Recovery checkpoint and execution evidence: C:/Users/agai2/.codex/engineering_runs/F1-20261107T173225Z/.
+No UI edits, package installation, Council/API calls, commit, push, merge or deployment are part of F1.
+
+
+### S1 Activation F2 — real-media CPU acceptance, 2026-11-07 UTC
+
+- [x] Owner-authorized 59m56s natural-speech video processed through the official isolated upload/API/supervisor S1 chain.
+      CPU_SMALL_INT8: COMPLETED, 549 segments / 10227 words, English; five READY/PASS previews.
+      Actual finalize-to-terminal 1838.506 s; ASR 1592.203 s (RTF 0.4427).
+- [x] Actual artifact SHA/size, transcript schema/canonical timestamps, frozen provenance, ranking and QA identities verified.
+      Terminal replay and six concurrent finalize replays created no duplicate runs/jobs/artifacts.
+- [x] Separate real-media cancellation and actual CPU-worker crash/recovery checked; same ASR job retried once under a new lease.
+      Cancellation yields FAILED/STAGE_CANCELLED; no exactly-once or full application/OS restart claim.
+- [x] Existing Small model and isolated copies verified by full pinned SHA; CUDA readiness probe passed.
+      No package/model download, provider request, source-code fix or Review UI change.
+- [ ] Full GPU ASR pending: pinned Turbo model is absent. Existing CPU route remains usable; ASR policy unchanged.
+- [ ] Audible/perceptual acceptance pending, including UNCOVERED_VAD_SPAN at SOURCE 984.540–986.096 s.
+      Selected clips do not overlap the warning; speech-duration coverage 0.962079 is not transcription accuracy.
+- [ ] S2.2A remains PENDING_VALIDATION / BLOCKED under its separate gates. No approval/render/publish bypass.
+
+Evidence: C:/Users/agai2/.codex/engineering_runs/F2-20261107T182103Z/F2_ENGINEERING_ACCEPTANCE.md.
+Fresh recovery preserves 301 Backend files and the index/diffs; all pre-existing dirty work is retained.
+Next bounded recommendation: obtain the already-pinned Turbo from an approved local source (or separately authorize
+its explicit model download), then verify GPU real-media operation. Do not silently substitute a model or start this phase.
+No commit, push, merge, deployment or Council call.

@@ -11,6 +11,9 @@ moment its lease is reclaimed, not by the clock.
 
 Every statement that starts or records something new for a run uses this one
 predicate, inside the transaction that writes it.
+
+``job_held`` / ``holds`` are the same token rule for one job that owns no run:
+the S2 approval render commits under its job's lease alone (DECISIONS S2.2-FENCE).
 """
 
 from __future__ import annotations
@@ -45,3 +48,15 @@ def run_owned(run_id: object, lease_token: str, *, running: bool = True) -> Colu
 
 def is_owner(conn: Connection, run_id: str, lease_token: str, *, running: bool = True) -> bool:
     return bool(conn.execute(select(run_owned(run_id, lease_token, running=running))).scalar())
+
+
+def job_held(job_id: str, lease_token: str) -> ColumnElement[bool]:
+    """EXISTS: the job is LEASED / RUNNING under exactly ``lease_token`` (a job-level fence: an S2 job owns no run)."""
+    if not lease_token:
+        raise ValueError("the job fence needs the lease token (there is no unfenced mode)")
+    return exists().where(_jobs.c.id == job_id, _jobs.c.lease_token == lease_token, _jobs.c.state.in_(HELD_STATES))
+
+
+def holds(conn: Connection, job_id: str, lease_token: str) -> bool:
+    """Inside a write transaction: does this attempt still hold its job?"""
+    return bool(conn.execute(select(job_held(job_id, lease_token))).scalar())

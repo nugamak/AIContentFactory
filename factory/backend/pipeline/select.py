@@ -40,9 +40,10 @@ from typing import Any
 
 from sqlalchemy import select
 
+from factory.backend.asr.frozen import FrozenAsrInvalid, for_run
 from factory.backend.asr import transcript as tr
 from factory.backend.asr.backend import REDIRECT_LIMIT, RUN_CONFIG_INVALID
-from factory.backend.asr.config import AsrConfig, asr_config
+from factory.backend.asr.config import AsrConfig
 from factory.backend.core.atomic import TMP_SUFFIX, move_no_overwrite, write_atomic
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.logging import get_logger
@@ -238,7 +239,10 @@ class _Attempt:
             cfg = frozen_selection(self.run.get("config_snapshot"))
         except SelectionSnapshotInvalid as exc:
             raise StageFailed(RUN_CONFIG_INVALID, str(exc)) from None
-        asr = asr_config(self.settings.configs_dir)
+        try:
+            asr = for_run(self.run.get("config_snapshot"), self.settings.configs_dir)
+        except FrozenAsrInvalid as exc:
+            raise StageFailed(RUN_CONFIG_INVALID, str(exc)) from None
         expected = self._expected_transcript_key(asr)
         transcript = self._own(tr.ARTIFACT_CLASS, expected)
         if transcript is None:

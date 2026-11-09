@@ -43,6 +43,7 @@ from typing import Any
 
 from sqlalchemy import Connection, select
 
+from factory.backend.asr.frozen import FrozenAsrInvalid, for_run
 from factory.backend.asr import transcript as tr
 from factory.backend.asr.audio import PcmAudio, read_asr_audio
 from factory.backend.asr.backend import (
@@ -56,7 +57,7 @@ from factory.backend.asr.backend import (
     cpu_profile_of,
     next_action,
 )
-from factory.backend.asr.config import AsrConfig, ModelPin, Profile, asr_config
+from factory.backend.asr.config import AsrConfig, ModelPin, Profile
 from factory.backend.asr.coverage import CoverageParams, RecoveryResult, recover_uncovered
 from factory.backend.asr.device import LOCK_ACQUIRED, LOCK_BUSY, Admit, admit_gpu, gpu_taint
 from factory.backend.asr.faster_whisper_backend import EngineSpec, open_backend
@@ -239,7 +240,10 @@ class _Attempt:
 
     # -- the attempt ---------------------------------------------------------------------------------------------
     def execute(self) -> dict[str, Any]:
-        self.config = asr_config(self.settings.configs_dir)
+        try:
+            self.config = for_run(self.run.get("config_snapshot"), self.settings.configs_dir)
+        except FrozenAsrInvalid as exc:
+            raise StageFailed(RUN_CONFIG_INVALID, str(exc)) from None
         self.profile_name, self.profile = self._pin()
         language = self._language()
         source = self._source()

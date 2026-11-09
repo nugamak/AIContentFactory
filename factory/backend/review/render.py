@@ -1,0 +1,432 @@
+"""s2.approval_render: one attempt at the APPROVAL_RENDER master of one edit version (DECISIONS S2.2-*).
+
+In this order; no database transaction is open while a file is hashed or FFmpeg runs:
+
+1. The payload names an account, run, item, version, payload hash, producer key and both tool fingerprints
+   (RENDER_INPUT_INVALID otherwise); the item, its run and the version are read under the account.
+2. Superseded (S2.2-SUPERSEDED): the item's current version must still carry this payload; otherwise the job completes
+   with ``skipped`` and renders nothing.
+3. Runtime identity (S2.2-RUNTIME): FFmpeg and ffprobe are found and fingerprinted again and the producer key is
+   recomputed from the version's payload, the frozen profiles and those fingerprints; another key is
+   EXECUTION_IDENTITY_CHANGED, before anything is rendered.
+4. Reuse (S2.2-DEMOTION): an intact COMPLETE master under the key is the result. Only a master this attempt's own G2
+   proves missing or changed is demoted (``demote_complete``, under this job's lease fence); an unreadable one is
+   transient; a demotion that changed no row looks again.
+5. Inputs: the run's source, exactly the version's (G2); full SHA verification of the bound transcript before NEW
+   and every REUSE (including a late winner); the source's media_info and colour (SOURCE_UNSUPPORTED_HDR for PQ / HLG, S2.2-COLOR); the range
+   inside the source.
+6. FFmpeg into the attempt directory, cancellable; the BT.709 tags (RENDER_FAILED otherwise); ``s2.approval.qa/1``
+   (QA_FAILED); sha256; ``move_no_overwrite`` to the artifact-id path; ONE fenced commit (S2.2-FENCE). A COMPLETE
+   winner is reused and this attempt's own new file removed; a lost lease removes it too.
+
+The job never writes a PipelineRun, an S1 artifact, a ContentItem or the S1 QA fields (S2.2-ARCH).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Engine, insert, select
+
+from factory.backend.core import ffmpeg as ff
+from factory.backend.core.atomic import move_no_overwrite
+from factory.backend.core.ids import new_ulid, utcnow
+from factory.backend.core.logging import get_logger
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Artifact, ContentItem, EditDocumentVersion, PipelineRun
+from factory.backend.jobs import fence
+from factory.backend.jobs.retry import PermanentJobError, TransientJobError
+from factory.backend.pipeline import artifacts
+from factory.backend.pipeline import quality as s1qa
+from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.review import master as m
+from factory.backend.workers.context import JobCancelled, JobContext
+from factory.backend.workers.handlers import register
+
+log = get_logger(__name__)
+_art, _items, _versions, _runs = (Artifact.__table__, ContentItem.__table__, EditDocumentVersion.__table__,
+                                  PipelineRun.__table__)
+
+BYTES_PER_SECOND = 4_000_000           # a generous upper bound for the profile (32 Mbit/s), for the disk check
+GIB = 1024**3
+REUSE_ROUNDS = 3
+PAYLOAD_KEYS = ("account_id", "run_id", "content_item_id", "edit_version_id", "edit_payload_sha256", "producer_key",
+                "ffmpeg_fingerprint_sha256", "ffprobe_fingerprint_sha256")
+
+
+class DiskFull(Exception):
+    """No room for the master (one transient retry, then DISK_FULL, as in s1.prepare / s1.preview)."""
+
+
+class MasterLost(Exception):
+    """This attempt's lease was lost mid-attempt; it stops without writing more."""
+
+
+@dataclass(frozen=True)
+class Deps:
+    """What the stage runs on. Production uses the defaults; tests wrap the tools or pass a clock."""
+
+    run: Callable[..., ff.RunResult] = ff.run
+    clock: Callable[[], float] = time.monotonic
+
+
+@register(m.STAGE)
+def approval_render(ctx: JobContext) -> dict[str, Any]:
+    return run_stage(ctx, Deps())
+
+
+def run_stage(ctx: JobContext, deps: Deps) -> dict[str, Any]:
+    attempt = _Attempt(ctx, deps)
+    try:
+        return attempt.execute()
+    except MasterLost:
+        return {"skipped": "the job's lease was lost during the attempt"}
+    except DiskFull as exc:
+        ctx.check_cancelled()                                                   # a cancelled attempt is no outcome
+        if ctx.lease.attempt <= 1:
+            raise TransientJobError(str(exc)) from None
+        raise PermanentJobError(f"{m.DISK_FULL}: {exc}") from None
+    except m.MasterFailed as exc:
+        ctx.check_cancelled()
+        log.info("master.failed", job=ctx.lease.job_id, code=exc.code)
+        raise PermanentJobError(str(exc)) from None
+    finally:
+        shutil.rmtree(attempt.workdir, ignore_errors=True)
+
+
+def commit_master(engine: Engine, *, job_id: str, token: str, row: Mapping[str, Any], source: Mapping[str, Any],
+                  version: Mapping[str, Any], final: Path) -> tuple[str, dict[str, Any] | None]:
+    """S2.2-FENCE: ONE BEGIN IMMEDIATE transaction. ("LOST", None) if this attempt no longer holds its job (nothing
+    written); ("WINNER", row) if a COMPLETE master under the key exists (nothing written); else the G4 check and the
+    INSERT: ("COMMITTED", row). Anything raised rolls all of it back."""
+    with write_transaction(engine) as conn:
+        if not fence.holds(conn, job_id, token):
+            return "LOST", None
+        now_source = conn.execute(select(_art.c.state, _art.c.sha256).where(_art.c.id == source["id"])).first()
+        if now_source is None or tuple(now_source) != ("COMPLETE", source["sha256"]):
+            raise TransientJobError("the source changed before the commit")
+        if conn.execute(select(_versions.c.id).where(
+                _versions.c.id == version["id"], _versions.c.content_item_id == row["content_item_id"],
+                _versions.c.payload_sha256 == version["payload_sha256"])).first() is None:
+            raise PermanentJobError(f"{m.RENDER_INPUT_INVALID}: the edit version is gone")
+        winner = conn.execute(select(_art).where(
+            _art.c.pipeline_run_id == row["pipeline_run_id"], _art.c.producer_key == row["producer_key"],
+            _art.c.state == "COMPLETE", _art.c.account_id == row["account_id"],
+            _art.c.content_item_id == row["content_item_id"],
+            _art.c.artifact_class == m.ARTIFACT_CLASS)).mappings().first()
+        if winner is not None:
+            return "WINNER", dict(winner)
+        if not artifacts.file_ok(final, row["size_bytes"]):                      # plan G4
+            raise TransientJobError("the master file disappeared before the commit")
+        conn.execute(insert(_art).values(**row))
+        return "COMMITTED", dict(row)
+
+
+@dataclass(frozen=True)
+class _Payload:
+    account_id: str
+    run_id: str
+    item_id: str
+    version_id: str
+    payload_sha256: str
+    producer_key: str
+    ffmpeg_fingerprint: str
+    ffprobe_fingerprint: str
+
+
+class _Attempt:
+    def __init__(self, ctx: JobContext, deps: Deps) -> None:
+        self.ctx, self.deps = ctx, deps
+        self.engine = ctx.engine
+        self.job_id, self.token = ctx.lease.job_id, ctx.lease.token
+        self.paths = MediaPaths(ctx.settings.media_dir)
+        self.workdir = ctx.settings.temp_dir / self.job_id / self.token[:8]
+        self.render_s: float | None = None
+        self.qa_s: float | None = None
+
+    def execute(self) -> dict[str, Any]:
+        p = self._payload()
+        item, run, version, current = self._rows(p)
+        if current is None or current["payload_sha256"] != p.payload_sha256:
+            log.info("master.superseded", job=self.job_id, item=p.item_id)
+            return {"skipped": "superseded: the clip's current edit is another one", "content_item_id": p.item_id}
+        rt = m.runtime(ff.locate(self.ctx.settings.ffmpeg_candidates()))
+        if rt is None:
+            raise m.MasterFailed(m.FFMPEG_MISSING, "ffmpeg / ffprobe not found or not fingerprinted")
+        self.runtime = rt
+        source = self._source_row(p, run, version)
+        params, key = m.identity(version["payload"], version["payload_sha256"], source["media_info"], item["id"], rt)
+        if (key, rt.ffmpeg.sha256, rt.ffprobe.sha256) != (p.producer_key, p.ffmpeg_fingerprint, p.ffprobe_fingerprint):
+            raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, "the tools or the recipe changed since the request")
+        self._transcript(p, version)
+        reused = self._reusable(p, key)
+        if reused is not None:
+            self.ctx.check_cancelled()
+            return self._result(p, reused, reused=True)
+        src = self._verified_source(p, source)
+        facts = m.source_facts(source["media_info"])
+        start, end = self._range(version, facts)
+        color = self._color(rt, src, facts.video_index, end - start)
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        need = (end - start) * BYTES_PER_SECOND // 1_000_000 + 64 * 1024**2
+        if self._disk_low(need):
+            raise DiskFull("not enough free disk space for the master")
+        out = self.workdir / f"master{m.EXT}"
+        self.ctx.check_cancelled()                                              # before FFmpeg
+        self._render(rt, src, out, version, facts, color, start, end, need)
+        media_info = self._checked(rt, out, params, end - start)
+        self.ctx.check_cancelled()                                              # after FFmpeg and QA, before the commit
+        return self._commit(p, version, source, key, params, rt, color, out, media_info)
+
+    # -- the payload and the rows ---------------------------------------------------------------------------------
+    def _payload(self) -> _Payload:
+        values = [self.ctx.payload.get(k) for k in PAYLOAD_KEYS]
+        if not all(isinstance(v, str) and v for v in values):
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the payload does not name its item, version and identity")
+        return _Payload(*values)
+
+    def _rows(self, p: _Payload) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]:
+        with self.engine.connect() as conn:
+            item = conn.execute(select(_items).where(_items.c.id == p.item_id, _items.c.account_id == p.account_id,
+                                                     _items.c.pipeline_run_id == p.run_id)).mappings().first()
+            run = conn.execute(select(_runs).where(_runs.c.id == p.run_id, _runs.c.account_id == p.account_id)
+                               ).mappings().first()
+            version = conn.execute(select(_versions).where(
+                _versions.c.id == p.version_id, _versions.c.content_item_id == p.item_id,
+                _versions.c.account_id == p.account_id)).mappings().first()
+            current = None if item is None or item["current_edit_version_id"] is None else conn.execute(
+                select(_versions).where(_versions.c.id == item["current_edit_version_id"])).mappings().first()
+        if item is None or run is None or version is None or version["payload_sha256"] != p.payload_sha256:
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the payload's item, run or version is not in its account")
+        if version["payload"].get("captions") != {"enabled": False}:
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "captions are not rendered before S2.3")
+        return dict(item), dict(run), dict(version), None if current is None else dict(current)
+
+    def _source_row(self, p: _Payload, run: dict[str, Any], version: dict[str, Any]) -> dict[str, Any]:
+        ref = version["payload"]["source"]
+        with self.engine.connect() as conn:
+            row = conn.execute(select(_art).where(
+                _art.c.id == run["source_artifact_id"], _art.c.account_id == p.account_id,
+                _art.c.artifact_class == "SOURCE_LOCAL")).mappings().first()
+        if row is None or row["state"] != "COMPLETE":
+            raise m.MasterFailed(m.SOURCE_MISSING, "no complete source artifact")
+        if (row["id"], row["sha256"]) != (ref["artifact_id"], ref["sha256"]):
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the edit names another source than its run's")
+        return dict(row)
+
+    def _verified_source(self, p: _Payload, source: dict[str, Any]) -> Path:
+        """G2 of the exact source bytes."""
+        src = self.paths.resolve_rel(p.account_id, source["rel_path"])
+        try:
+            if not src.is_file():
+                raise m.MasterFailed(m.SOURCE_MISSING, "the source file is missing")
+            if src.stat().st_size != source["size_bytes"]:
+                raise m.MasterFailed(m.SOURCE_CORRUPTED, "the source file size differs from its record")
+            self.ctx.check_cancelled()
+            digest = artifacts.sha256_checked(src, self.ctx.check_cancelled)
+        except OSError:
+            raise TransientJobError("the source file could not be read") from None
+        if digest != source["sha256"]:
+            raise m.MasterFailed(m.SOURCE_CORRUPTED, "the source file content differs from its record")
+        return src
+
+    def _transcript(self, p: _Payload, version: dict[str, Any]) -> None:
+        """Full bound-transcript G2 for NEW and every worker REUSE; no DB transaction while hashing."""
+        ref = version["payload"]["transcript"]
+        with self.engine.connect() as conn:
+            row = conn.execute(select(_art).where(
+                _art.c.id == ref["artifact_id"], _art.c.account_id == p.account_id)).mappings().first()
+        if row is None or (row["state"], row["sha256"], row["artifact_class"], row["pipeline_run_id"]) != (
+                "COMPLETE", ref["sha256"], "TRANSCRIPT", p.run_id):
+            raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "the clip's transcript binding changed")
+        try:
+            intact = artifacts.verify_complete(self.paths, p.account_id, dict(row), self.ctx.check_cancelled)
+        except OSError:
+            raise TransientJobError("the bound transcript could not be read") from None
+        if not intact:
+            raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "the bound transcript bytes changed or are missing")
+
+    @staticmethod
+    def _range(version: dict[str, Any], facts: m.SourceFacts) -> tuple[int, int]:
+        rng = version["payload"]["range"]
+        start, end = rng["start_us"], rng["end_us"]
+        if not (type(start) is int and type(end) is int and 0 <= start < end <= facts.duration_us):
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the edit's range is not inside the source")
+        if end - start > m.MAX_RANGE_US:
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the edit's range is longer than a master may be")
+        return start, end
+
+    def _color(self, rt: m.Runtime, src: Path, video_index: int, length_us: int) -> m.SourceColor:
+        assert rt.tools.ffprobe is not None
+        result = self._tool(rt.tools.ffprobe, m.color_probe_args(src, video_index), m.check_timeout_s(length_us))
+        try:
+            streams = (json.loads(result.stdout) if result.ok else {}).get("streams") or []
+        except json.JSONDecodeError:
+            streams = []
+        if len(streams) != 1 or streams[0].get("index") != video_index or streams[0].get("codec_type") != "video":
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "ffprobe could not read the source's video stream")
+        return m.source_color(streams[0])
+
+    # -- reuse (S2.2-DEMOTION) ---------------------------------------------------------------------------------------
+    def _reusable(self, p: _Payload, key: str) -> dict[str, Any] | None:
+        for _ in range(REUSE_ROUNDS):
+            with self.engine.connect() as conn:
+                row = conn.execute(select(_art).where(
+                    _art.c.pipeline_run_id == p.run_id, _art.c.producer_key == key, _art.c.state == "COMPLETE",
+                    _art.c.account_id == p.account_id, _art.c.content_item_id == p.item_id,
+                    _art.c.artifact_class == m.ARTIFACT_CLASS)).mappings().first()
+            if row is None:
+                return None
+            try:
+                intact = artifacts.verify_complete(self.paths, p.account_id, dict(row), self.ctx.check_cancelled)
+            except OSError:
+                raise TransientJobError("the committed master could not be read") from None
+            if intact:
+                return dict(row)
+            self.ctx.check_cancelled()                                          # a cancelled attempt writes nothing
+            with write_transaction(self.engine) as conn:
+                if not fence.holds(conn, self.job_id, self.token):
+                    raise MasterLost()
+                demoted = artifacts.demote_complete(conn, row["id"])            # exactly the row this G2 proved broken
+            log.info("master.demoted", job=self.job_id, artifact=row["id"], changed=demoted)
+            if demoted:
+                return None
+        raise TransientJobError("the committed master changed while it was checked")
+
+    # -- FFmpeg ---------------------------------------------------------------------------------------------------
+    def _tool(self, exe: Path, args: list[str], timeout: float) -> ff.RunResult:
+        rt = self.runtime
+        if exe == rt.tools.ffmpeg:
+            tool = "ffmpeg"
+        elif exe == rt.tools.ffprobe:
+            tool = "ffprobe"
+        else:
+            raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, "unregistered execution target")
+        expected = rt.ffmpeg if tool == "ffmpeg" else rt.ffprobe
+        # Invoke the pinned target itself, never re-enter a configured shim after checking its target.
+        if ff.encoding_binary(exe, tool) != exe or ff.fingerprint(rt.tools, tool, fresh=True) != expected:
+            raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, f"{tool} changed before execution")
+        result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel)
+        if result.returncode == ff.CANCELLED_RC:
+            self.ctx.check_cancelled()
+            raise TransientJobError(f"{exe.stem} was stopped")
+        if result.returncode == ff.TIMEOUT_RC:
+            raise TransientJobError(f"{exe.stem} timed out")
+        return result
+
+    def _disk_low(self, need: int) -> bool:
+        free = shutil.disk_usage(self.workdir).free
+        return free < self.ctx.settings.disk_critical_gb * GIB or free < need
+
+    def _render(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
+                color: m.SourceColor, start: int, end: int, need: int) -> None:
+        args = m.render_args(src, out, start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
+                             video_index=facts.video_index, audio_index=facts.audio_index, color=color)
+        started = self.deps.clock()
+        result = self._tool(rt.tools.ffmpeg, args, m.render_timeout_s(end - start))
+        if not result.ok:
+            stderr = result.stderr.lower()
+            if "no space left" in stderr or "disk full" in stderr or self._disk_low(need):
+                raise DiskFull("no room for the master")
+            raise m.MasterFailed(m.RENDER_FAILED, f"FFmpeg exit {result.returncode}: {result.stderr.strip()[-300:]}")
+        if not out.is_file():
+            raise m.MasterFailed(m.RENDER_FAILED, "FFmpeg wrote no master")
+        self.render_s = round(self.deps.clock() - started, 3)
+
+    def _checked(self, rt: m.Runtime, out: Path, params: dict[str, Any], length_us: int) -> dict[str, Any]:
+        """The BT.709 tags, then ``s2.approval.qa/1`` (S2.2-QA): the master's media_info with its QA record."""
+        assert rt.tools.ffprobe is not None
+        started = self.deps.clock()
+        timeout = m.check_timeout_s(length_us)
+        result = self._tool(rt.tools.ffprobe, m.probe_args(out), timeout)
+        try:
+            probe = json.loads(result.stdout) if result.ok else None
+        except json.JSONDecodeError:
+            probe = None
+        if isinstance(probe, dict) and not m.tagged_bt709(probe):
+            raise m.MasterFailed(m.RENDER_FAILED, "the master is not tagged BT.709 / limited range")
+        if not isinstance(probe, dict):
+            reasons, metrics = [s1qa.CORRUPT_MEDIA], {"expected_duration_us": length_us}
+        else:
+            expected = {k: m.QA_PROFILE[k] for k in ("video_codec", "audio_codec", "width", "height", "fps")}
+            reasons, metrics = s1qa.media_checks(probe, expected, length_us, path=out, profile=m.QA_PROFILE,
+                                                 ffmpeg=lambda args: self._tool(rt.tools.ffmpeg, args, timeout))
+        reasons = sorted(set(reasons))
+        if reasons:
+            raise m.MasterFailed(m.QA_FAILED, ",".join(reasons))
+        self.qa_s = round(self.deps.clock() - started, 3)
+        assert isinstance(probe, dict)
+        video = next(s for s in probe["streams"] if s.get("codec_type") == "video")
+        qa = {"layer": "technical", "algo": m.QA_ALGO, "qa_identity": params["qa_identity"],
+              "ffmpeg_fingerprint_sha256": rt.ffmpeg.sha256, "ffprobe_fingerprint_sha256": rt.ffprobe.sha256,
+              "result": "PASS", "reasons": [], "metrics": metrics}
+        return {"schema": 1, "time_domain": "FINAL",
+                "duration_us": max(metrics["video_duration_us"], metrics["audio_duration_us"]),
+                "video_duration_us": metrics["video_duration_us"], "audio_duration_us": metrics["audio_duration_us"],
+                "width": m.WIDTH, "height": m.HEIGHT, "fps": m.FPS, "video_codec": "h264", "audio_codec": "aac",
+                "format_name": (probe.get("format") or {}).get("format_name"),
+                "color": {k: video.get(k) for k in m.OUTPUT_COLOR}, "qa": qa}
+
+    # -- the commit (S2.2-FENCE) -------------------------------------------------------------------------------------
+    def _commit(self, p: _Payload, version: dict[str, Any], source: dict[str, Any], key: str, params: dict[str, Any],
+                rt: m.Runtime, color: m.SourceColor, out: Path, media_info: dict[str, Any]) -> dict[str, Any]:
+        artifact_id = new_ulid()
+        rel = self.paths.run_rel_path(p.run_id, artifact_id, m.EXT)
+        final = self.paths.resolve_rel(p.account_id, rel)
+        size, digest = out.stat().st_size, artifacts.sha256_checked(out, self.ctx.check_cancelled)
+        final.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            move_no_overwrite(out, final)
+        except PermissionError:
+            raise TransientJobError("the master file is locked") from None
+        now = utcnow()
+        row = {"id": artifact_id, "account_id": p.account_id, "pipeline_run_id": p.run_id,
+               "content_item_id": p.item_id, "artifact_class": m.ARTIFACT_CLASS, "state": "COMPLETE",
+               "producer_key": key, "rel_path": rel, "sha256": digest, "size_bytes": size, "media_type": m.MEDIA_TYPE,
+               "time_domain": "FINAL", "derived_from_id": source["id"],
+               "producer": {"tool": "ffmpeg", "version": rt.ffmpeg.version_line, "ffprobe_version": rt.ffprobe.version_line,
+                            "ffmpeg_fingerprint_sha256": rt.ffmpeg.sha256,
+                            "ffprobe_fingerprint_sha256": rt.ffprobe.sha256, "algo": m.RENDER_ALGO, "params": params,
+                            "rendered_for_edit_version_id": p.version_id, "content_item_id": p.item_id,
+                            "job_id": self.job_id, "attempt": self.ctx.lease.attempt, "source_color": color.tags,
+                            "color_conversion": m.convert_options(color), "render_s": self.render_s,
+                            "qa_s": self.qa_s},
+               "media_info": media_info, "retention_class": "KEEP_WITH_RUN", "created_at": now, "updated_at": now,
+               "version": 1}
+        try:
+            self.ctx.check_cancelled()                                          # the last check before the commit
+            outcome, committed = commit_master(self.engine, job_id=self.job_id, token=self.token, row=row,
+                                               source=source, version=version, final=final)
+        except JobCancelled:
+            self._discard(final)
+            raise
+        if outcome == "COMMITTED" and committed is not None:
+            log.info("master.committed", job=self.job_id, item=p.item_id, artifact=artifact_id)
+            return self._result(p, committed, reused=False)
+        self._discard(final)                                                    # no row can name this new file
+        if outcome == "WINNER" and committed is not None:
+            self._transcript(p, version)
+            winner = self._reusable(p, key)               # G2 outside the transaction, never trust the row alone
+            if winner is None:
+                raise TransientJobError("the late winner is missing or corrupted; render again")
+            self.ctx.check_cancelled()
+            return self._result(p, winner, reused=True)
+        raise MasterLost()
+
+    @staticmethod
+    def _discard(final: Path) -> None:
+        """This attempt's own new file, which no row can name, after a lost lease, a winner or a cancellation."""
+        try:
+            final.unlink(missing_ok=True)
+        except OSError:
+            pass                                                                # the G4 orphan sweep removes it later
+
+    def _result(self, p: _Payload, row: Mapping[str, Any], *, reused: bool) -> dict[str, Any]:
+        return {"run_id": p.run_id, "content_item_id": p.item_id, "artifact_id": row["id"], "reused": reused,
+                "render_s": self.render_s, "qa_s": self.qa_s}
