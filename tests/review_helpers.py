@@ -20,10 +20,11 @@ from factory.backend.jobs.queue import JobQueue
 from factory.backend.pipeline.storage import MediaPaths
 
 
-def completed_run(env):
-    """(run id, items in rank order) of a COMPLETED run ready for review."""
+def completed_run(env, **kw):
+    """(run id, items in rank order) of a COMPLETED run ready for review. ``kw`` reaches the S1.3 harness (``doc``,
+    ``media_file`` for a real source)."""
     settings, engine, account_id = env
-    run_id, _out, _transcript = fanned_out(env)
+    run_id, _out, _transcript = fanned_out(env, **kw)
     for job in jobs_of(engine, run_id, "s1.preview"):
         JobQueue(engine).cancel(job["id"], reason="test: S1.4 is simulated")
     paths = MediaPaths(settings.media_dir)

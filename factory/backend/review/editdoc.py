@@ -55,7 +55,8 @@ def _int(value: Any) -> bool:
 def _ref(value: Any, where: str) -> dict[str, str]:
     if not (isinstance(value, Mapping) and set(value) == {"artifact_id", "sha256"}
             and isinstance(value["artifact_id"], str) and isinstance(value["sha256"], str)
-            and len(value["sha256"]) == 64):
+            and len(value["sha256"]) == 64
+            and all(c in "0123456789abcdefABCDEF" for c in value["sha256"])):
         raise EditInvalid(f"{where} must be {{artifact_id, sha256}}")
     return {"artifact_id": value["artifact_id"], "sha256": value["sha256"]}
 
@@ -65,7 +66,7 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     if not (isinstance(payload, Mapping)
             and set(payload) == {"schema", "kind", "source", "transcript", "range", "framing", "captions"}):
         raise EditInvalid("the payload keys are not the CLIP_EDIT schema 1 keys")
-    if payload["schema"] != SCHEMA or payload["kind"] != KIND:
+    if isinstance(payload["schema"], bool) or payload["schema"] != SCHEMA or payload["kind"] != KIND:
         raise EditInvalid("not a CLIP_EDIT schema 1 payload")
     rng = payload["range"]
     if not (isinstance(rng, Mapping) and set(rng) == _RANGE_KEYS):
@@ -79,7 +80,8 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     framing = payload["framing"]
     if not (isinstance(framing, Mapping) and set(framing) == {"policy"} and framing["policy"] in FRAMING_POLICIES):
         raise EditInvalid("framing")
-    if payload["captions"] != {"enabled": False}:
+    captions = payload["captions"]
+    if not (isinstance(captions, Mapping) and set(captions) == {"enabled"} and captions["enabled"] is False):
         raise EditInvalid("captions are not enabled before S2.3")
     return {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
             "transcript": _ref(payload["transcript"], "transcript"),

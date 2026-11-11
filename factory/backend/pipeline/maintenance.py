@@ -11,9 +11,10 @@
   references it (checked again inside BEGIN IMMEDIATE) and nothing could still commit it:
   - ``src/<upload_id><ext>``: only finalize commits it, and finalize refuses an upload older than
     TTL - margin; so the upload's manifest must be gone or past the TTL, and the file older than the TTL;
-  - ``runs/<run>/<artifact_id><ext>``: only the attempt that wrote it commits it; so the run must be
-    terminal or have no LEASED / RUNNING job, and the file older than the lease timeout.
-* ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 jobs that no held lease owns.
+  - ``runs/<run>/<artifact_id><ext>``: only the attempt that wrote it commits it, and an S2 job commits into a
+    terminal run (DECISIONS S2.2-SWEEP); so the run must have no LEASED / RUNNING job, whatever the run's state,
+    and the file must be older than the lease timeout.
+* ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs that no held lease owns.
 * ``close_unleasable_gpu_jobs``: plan §5.5 "GPU job that can never be leased". An ASR job pinned to the GPU that has
   been ready for ``gpu_unleasable_timeout_s`` while the GPU has been CONTINUOUSLY and DEFINITIVELY unavailable for as long is cancelled by the
   system with the marker ``GPU_DISABLED`` (reconcile_serial turns it into the run's FAILED ``GPU_DISABLED``). A GPU
@@ -59,7 +60,7 @@ log = get_logger(__name__)
 _art = Artifact.__table__
 _run = PipelineRun.__table__
 _jobs = Job.__table__
-TERMINAL_RUN_STATES = ("COMPLETED", "FAILED", "CANCELLED")
+SWEPT_STAGE_PREFIXES = ("s1.", "s2.")          # the stages whose attempt directories this module judges
 
 
 def run_once(settings: Settings, engine: Engine, now: datetime | None = None) -> dict[str, Any]:
@@ -256,10 +257,12 @@ def _sweep_run_dir(settings: Settings, engine: Engine, account_id: str, run_dir:
     if run is None:
         # No run: nothing can commit into this directory (artifact rows need the run). Wait the TTL anyway.
         eligible = [r for r in still_unreferenced if _age_s(files[r]) >= settings.staging_ttl_s]
-    elif run.state in TERMINAL_RUN_STATES or held is None:
+    elif held is None:
         eligible = sorted(still_unreferenced)
     else:
-        eligible = []                                           # a held attempt may still commit its outputs
+        # A held attempt may still commit its outputs, whatever the run's state: an S2 job commits into a
+        # terminal run (S2.2-SWEEP). Once its lease is reclaimed or lost, the age rule above decides again.
+        eligible = []
     return sum(_remove(files[r]) for r in eligible)
 
 
@@ -267,7 +270,7 @@ def _sweep_run_dir(settings: Settings, engine: Engine, account_id: str, run_dir:
 
 
 def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
-    """Remove ``data/temp/<job_id>/<token[:8]>`` of S1 jobs unless that exact attempt holds its lease."""
+    """Remove ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs unless that exact attempt holds its lease."""
     temp = settings.temp_dir
     if not temp.is_dir():
         return 0
@@ -281,7 +284,7 @@ def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
     removed = 0
     for job_id, attempts in listed.items():
         job = jobs.get(job_id)
-        if job is None or not job.stage.startswith("s1."):
+        if job is None or not job.stage.startswith(SWEPT_STAGE_PREFIXES):
             continue                                            # not ours to judge
         current = (job.lease_token or "")[:8] if job.state in HELD_STATES else None
         for attempt in attempts:

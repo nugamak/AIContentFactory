@@ -28,6 +28,7 @@ def load_handlers() -> dict[str, Handler]:
     importlib.import_module("factory.backend.pipeline.rank")          # registers s1.rank; inert until activation
     importlib.import_module("factory.backend.pipeline.preview")       # registers s1.preview; inert until activation
     importlib.import_module("factory.backend.pipeline.quality")       # registers s1.quality; inert until activation
+    importlib.import_module("factory.backend.review.render")          # registers s2.approval_render (S2.2A)
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     return HANDLERS

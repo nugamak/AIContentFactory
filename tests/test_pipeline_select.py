@@ -112,12 +112,13 @@ def handed_over(engine, ctx, definition, artifacts):
     return next_id
 
 
-def at_select(env, *, doc=DOC, snap=None, key=None, transcript=True, cfg=None):
-    """A run owned by a leased, started s1.select job, after the real prepare and transcribe transitions."""
+def at_select(env, *, doc=DOC, snap=None, key=None, transcript=True, cfg=None, media_file=None):
+    """A run owned by a leased, started s1.select job, after the real prepare and transcribe transitions. The source's
+    bytes are ``media_file``'s (S2.2 renders them) or, by default, unique non-media bytes."""
     settings, engine, account_id = env
     quiet(engine)
     cfg = cfg or selection_config(settings.configs_dir)
-    run_id, _source, _job = make_run(settings, engine, account_id, None,
+    run_id, _source, _job = make_run(settings, engine, account_id, media_file,
                                      snapshot=snap if snap is not None else snapshot(cfg))
     transcribe_id = handed_over(engine, leased_ctx(settings, engine), stages.PREPARE, [])
     ctx_t = leased_ctx(settings, engine)                                          # the CPU pin: a CPU transcribe job

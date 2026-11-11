@@ -601,7 +601,7 @@ class QuotaLedgerEntry(Base):
 RIGHTS_CLASSES_SQL = "'OWN', 'LICENSED', 'PUBLIC_DOMAIN', 'CREATIVE_COMMONS', 'PARTNER', 'UNKNOWN'"
 PIPELINE_RUN_STATES_SQL = "'QUEUED', 'RUNNING', 'AWAITING_PAID_AI_APPROVAL', 'COMPLETED', 'FAILED', 'CANCELLED'"
 ARTIFACT_CLASSES_SQL = ("'SOURCE_LOCAL', 'ASR_AUDIO', 'TRANSCRIPT', 'SCENES', 'CANDIDATE_POOL', 'SUGGESTION_PREVIEW',"
-                        " 'THUMBNAIL'")
+                        " 'THUMBNAIL', 'APPROVAL_RENDER'")     # APPROVAL_RENDER: S2.2, migration 0008
 # Every rights CHECK is NULL-safe: a CHECK that evaluates to NULL passes, so each one tests NULLs explicitly.
 # One-argument trim() in SQLite strips spaces only; text made of tabs or line breaks must not count as a basis.
 _BLANK = "' ' || char(9) || char(10) || char(13)"
@@ -682,6 +682,10 @@ class Artifact(Base):
 
     A derived artifact's ``producer_key`` is unique within its run among COMPLETE rows only, so a
     FAILED or DELETED row never blocks regenerating the same output.
+
+    ``state`` is the file's current availability, not history: a COMPLETE row whose file G2 proves missing or
+    changed is demoted to FAILED. The identity and content columns (id, sha256, size, producer_key, producer,
+    rel_path, and media_info once written) never change (DECISIONS S2.2-ARTIFACT-STATE).
     """
 
     __tablename__ = "artifacts"

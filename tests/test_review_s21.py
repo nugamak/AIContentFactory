@@ -124,6 +124,30 @@ def test_only_the_exact_schema_1_payload_is_accepted(change):
         editdoc.payload_sha256(payload)
 
 
+@pytest.mark.parametrize("change", [
+    pytest.param(lambda p: p.update(schema=True), id="boolean-schema"),
+    pytest.param(lambda p: p["captions"].update(enabled=0), id="integer-captions"),
+    pytest.param(lambda p: p["captions"].update(enabled=0.0), id="float-captions"),
+    pytest.param(lambda p: p["source"].update(sha256="z" * 64), id="nonhex-source-sha"),
+    pytest.param(lambda p: p["transcript"].update(sha256="z" * 64), id="nonhex-transcript-sha"),
+])
+def test_payload_rejects_lookalike_json_types_and_nonhex_bound_hashes(change):
+    payload = json.loads(json.dumps(sample()))
+    change(payload)
+    with pytest.raises(editdoc.EditInvalid):
+        editdoc.validate_payload(payload)
+    with pytest.raises(editdoc.EditInvalid):
+        editdoc.payload_sha256(payload)
+
+
+def test_integral_json_schema_number_keeps_the_existing_canonical_identity():
+    payload = sample()
+    original_hash = editdoc.payload_sha256(payload)
+    payload["schema"] = 1.0
+    assert editdoc.validate_payload(payload) == sample()
+    assert editdoc.payload_sha256(payload) == original_hash
+
+
 def test_the_time_derivation_identity_pins_its_semantics():
     """``s2.editdoc/1`` names exactly this boundary rule: changing the formula, a pad cap or the band is s2.editdoc/2."""
     assert (editdoc.EDIT_ALGO, editdoc.LEAD_US, editdoc.TAIL_US, editdoc.MIN_US, editdoc.MAX_US) == (
@@ -399,11 +423,17 @@ def test_a_reject_subject_must_be_this_items_own_preview(s2):
     assert counts(s2["engine"]) == (0, 0)
 
 
-def test_only_reject_and_undo_exist(s2):
+def test_an_approval_needs_a_persisted_version_and_its_master(s2):
+    """The S2.2 boundary (S2.2-APPROVE): APPROVED exists, never for the virtual seed and never without the master it
+    approves; any other decision is still unsupported. Approval is a review decision, not a separate command."""
     row = item(s2)
-    refused("DECISION_UNSUPPORTED", service.review, s2["engine"], s2["paths"], s2["account"], row["id"],
+    refused("VERSION_REQUIRED", service.review, s2["engine"], s2["paths"], s2["account"], row["id"],
             decision="APPROVED", expected_item_version=row["version"], edit_version_id=None)
-    assert not hasattr(service, "approve")
+    refused("SUBJECT_REQUIRED", service.review, s2["engine"], s2["paths"], s2["account"], row["id"],
+            decision="APPROVED", expected_item_version=row["version"], edit_version_id="A" * 26)
+    refused("DECISION_UNSUPPORTED", service.review, s2["engine"], s2["paths"], s2["account"], row["id"],
+            decision="MAYBE", expected_item_version=row["version"], edit_version_id=None)
+    assert not hasattr(service, "approve") and counts(s2["engine"]) == (0, 0)
 
 
 # -- inputs and reviewability -------------------------------------------------------------------------------------------
@@ -576,7 +606,8 @@ def test_the_mutation_api(api, s2):
     assert undone.json()["item"]["review_state"] == "NEW"
     approve = api.post(f"{url}/review", headers=UI, json={
         "decision": "APPROVED", "expected_item_version": 1, "edit_version_id": None})
-    assert approve.status_code == 422                                                       # no approve in S2.1
+    assert approve.status_code == 422                       # an approval names its version and master (S2.2)
+    assert approve.json()["detail"]["code"] == "VERSION_REQUIRED"
     assert [v["version_no"] for v in api.get(f"{url}/edit/versions").json()["versions"]] == [1, 2]
 
 

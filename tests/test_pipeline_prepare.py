@@ -14,6 +14,7 @@ import json
 import shutil
 import sys
 import wave
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -114,12 +115,33 @@ def media(tmp_path_factory):
                                        str(d / "rotated.mp4")], timeout=60)
     assert result.ok, result.stderr
     # A 6 s tone with 2-4 s of audio removed but its timestamps kept (dropped audio frames in a recording).
+    # FFmpeg 8.0.1's aselect lacks its activate callback (fixed in 8.0.2). Select the same frames by
+    # metadata instead: no silence insertion or timestamp rewriting, including on affected builds.
     result = ff.run(tools.ffmpeg, [*base, "-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100",
                                    "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=6",
-                                   "-af", "aselect='not(between(t,2,4))'", "-map", "1:v", "-map", "0:a",
+                                   "-af", "ametadata=mode=add:key=gap_fixture_keep:value=1:enable='not(between(t,2,4))',"
+                                          "ametadata=mode=select:key=gap_fixture_keep", "-map", "1:v", "-map", "0:a",
                                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(d / "gap.mkv")],
                     timeout=60)
     assert result.ok, result.stderr
+    probe = ff.run(tools.ffprobe, ["-v", "error", "-select_streams", "a:0", "-show_packets", "-show_streams",
+                                   "-show_entries", "packet=pts,duration:stream=time_base", "-of", "json",
+                                   str(d / "gap.mkv")], timeout=30)
+    assert probe.ok, probe.stderr
+    audio = json.loads(probe.stdout)
+    time_base = Fraction(audio["streams"][0]["time_base"])
+    packets = [(int(p["pts"]) * time_base, int(p["duration"]) * time_base) for p in audio["packets"]]
+    assert packets and all(duration > 0 for _, duration in packets), "gap fixture needs timed audio packets"
+    assert all(b > a for (a, _), (b, _) in zip(packets, packets[1:])), "gap fixture PTS must increase"
+    gaps = [(a + duration, b) for (a, duration), (b, _) in zip(packets, packets[1:])
+            if b - a - duration > Fraction(1, 10)]
+    assert len(gaps) == 1, f"gap fixture must contain one timestamp discontinuity, got {gaps}"
+    start, end = gaps[0]
+    # Allow source-frame quantization; the measured output window must have no input packets at all.
+    assert abs(start - 2) < Fraction(1, 20) and abs(end - 4) < Fraction(1, 20), gaps
+    assert all(pts + duration <= Fraction(23, 10) or pts >= Fraction(37, 10) for pts, duration in packets), \
+        "gap fixture has audio packets inside the 2.3-3.7 s measurement window"
+    assert abs(packets[0][0]) < Fraction(1, 20) and abs(sum(packets[-1]) - 6) < Fraction(1, 20)
     (d / "broken.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 40)
     return d
 
@@ -574,11 +596,13 @@ def test_a_failed_handler_job_then_reconciliation_closes_the_run(env, media, mon
 # -- 32-35. deferred activation ---------------------------------------------------------------------
 
 
-def test_finalize_still_enqueues_no_job_and_leaves_current_job_id_null(migrated, tmp_path):
+def test_finalize_enqueues_prepare_with_complete_snapshot(migrated, tmp_path):
     engine = make_engine(migrated.db_url)
     with make_session_factory(engine).begin() as session:
         seed_from_files(session, migrated.configs_dir)
-    settings = migrated.model_copy(update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
+    from tests.activation_helpers import activation_settings
+    settings = activation_settings(migrated, tmp_path / "activation").model_copy(
+        update={"disk_warning_gb": 0.0, "disk_critical_gb": 0.0})
     ui = {"X-Factory-Request": "1"}
     data = b"bytes" * 1000
     with TestClient(create_app(settings, ui_dir=tmp_path / "no-ui")) as client:
@@ -590,22 +614,24 @@ def test_finalize_still_enqueues_no_job_and_leaves_current_job_id_null(migrated,
                           json={"upload_id": upload, "rights": {"class": "OWN", "basis": "mine"}}).json()
     try:
         with engine.connect() as c:
-            assert c.execute(text("SELECT COUNT(*) FROM jobs")).scalar() == 0
+            assert c.execute(text("SELECT COUNT(*) FROM jobs WHERE stage = 's1.prepare'")).scalar() == 1
             row = c.execute(select(PipelineRun.__table__).where(PipelineRun.id == run["id"])).mappings().one()
-        assert row["state"] == "QUEUED" and row["current_job_id"] is None
-        assert (row["config_snapshot"].get("asr") or {}).get("device") is None   # a pre-activation run
+        assert row["state"] == "QUEUED" and row["current_job_id"] is not None
+        assert row["config_snapshot"]["asr"]["device"] == "CPU"
+        assert row["config_snapshot"]["schema"] == 3
+        assert row["config_snapshot"]["asr_config"]["payload"]["models"]["small"]["revision"]
     finally:
         engine.dispose()
 
 
-def test_no_api_or_cli_code_creates_s1_jobs():
+def test_api_and_cli_never_execute_pipeline_handlers_or_paid_ranking():
     sources = [*(ROOT / "factory" / "backend" / "api").rglob("*.py"), ROOT / "factory" / "cli.py",
                ROOT / "factory" / "backend" / "pipeline" / "ingest.py"]
     for path in sources:
         code = path.read_text(encoding="utf-8")
         assert "pipeline.transition" not in code and "pipeline.prepare" not in code and "pipeline import stages" \
             not in code, path.name
-        assert '"s1.' not in code and "'s1." not in code and "s1:prepare" not in code, path.name
+        assert "s1.rank_ai" not in code and "AWAITING_PAID_AI_APPROVAL" not in code, path.name
 
 
 def create_app(*args, **kwargs):  # local import keeps the module import light for the non-API tests

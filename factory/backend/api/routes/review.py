@@ -1,9 +1,10 @@
-"""S2.1 review routes for one account (DECISIONS S2-EDITDOC-*): Inbox, run review, the S1 preview stream, the edit view,
-version history and creation, reject and undo.
+"""S2 review routes for one account (DECISIONS S2-EDITDOC-*, S2.2-*): Inbox, run review, the S1 preview stream, the edit
+view, version history and creation, the approval master (request, status, stream), approve, reject and undo.
 
 Thin routes: the rules live in factory.backend.review.service. Every route sits under the account's slug; another
-account's object is 404. Mutations carry the CSRF header (app-wide) and ``expected_item_version``; creating a version also
-needs an Idempotency-Key. There is no approve route in S2.1.
+account's object is 404. Mutations carry the CSRF header (app-wide). A review decision carries ``expected_item_version``;
+creating a version also needs an Idempotency-Key; a render request is idempotent by the master's producer identity and
+needs neither (S2.2-API). FFmpeg is located from the settings, never from PATH.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from fastapi import APIRouter, Header, HTTPException, Path, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
 
@@ -39,12 +41,18 @@ class NewVersionBody(BaseModel):
 class ReviewBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    decision: Literal["REJECTED", "CLEARED"]
+    decision: Literal["APPROVED", "REJECTED", "CLEARED"]
     expected_item_version: int = Field(ge=1)
     edit_version_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
     reason_code: str | None = Field(default=None, max_length=32)
     note: str | None = Field(default=None, max_length=2000)
     subject_artifact_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+
+
+class RenderBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    edit_version_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")   # None: the virtual seed
 
 
 def _error(code: str, message: str, status: int) -> HTTPException:
@@ -65,16 +73,20 @@ def _ctx(request: Request, slug: str) -> tuple[Any, MediaPaths, str]:
     return engine, MediaPaths(request.app.state.settings.media_dir), _call(lambda: service.account_id(engine, slug))
 
 
+def _tools(request: Request) -> ff.FFmpegTools | None:
+    return ff.locate(request.app.state.settings.ffmpeg_candidates())
+
+
 @router.get("/review/inbox")
 def inbox(slug: str, request: Request) -> dict[str, Any]:
     engine, _paths, account = _ctx(request, slug)
-    return _call(lambda: service.inbox(engine, account))
+    return _call(lambda: service.inbox(engine, account, tools=_tools(request)))
 
 
 @router.get("/pipeline-runs/{run_id}/review")
 def run_review(slug: str, run_id: ID, request: Request) -> dict[str, Any]:
     engine, _paths, account = _ctx(request, slug)
-    return _call(lambda: service.run_review(engine, account, run_id))
+    return _call(lambda: service.run_review(engine, account, run_id, tools=_tools(request)))
 
 
 @router.get("/content-items/{item_id}/preview")
@@ -107,6 +119,26 @@ def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Reques
         engine, paths, account, item_id, client_request_id=idempotency_key,
         expected_item_version=body.expected_item_version, based_on_version_id=body.based_on_version_id,
         first_word=body.first_word, last_word=body.last_word, framing_policy=body.framing_policy))
+
+
+@router.post("/content-items/{item_id}/approval-render")
+def request_render(slug: str, item_id: ID, body: RenderBody, request: Request) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    return _call(lambda: service.request_render(engine, paths, account, item_id, edit_version_id=body.edit_version_id,
+                                                tools=_tools(request)))
+
+
+@router.get("/content-items/{item_id}/approval-render")
+def render_status(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
+    engine, _paths, account = _ctx(request, slug)
+    return _call(lambda: service.render_status(engine, account, item_id, tools=_tools(request)))
+
+
+@router.get("/content-items/{item_id}/approval-renders/{artifact_id}")
+def master_stream(slug: str, item_id: ID, artifact_id: ID, request: Request) -> FileResponse:
+    engine, paths, account = _ctx(request, slug)
+    path, sha = _call(lambda: service.master_file(engine, paths, account, item_id, artifact_id))
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-cache", "ETag": f'"{sha}"'})
 
 
 @router.post("/content-items/{item_id}/review")

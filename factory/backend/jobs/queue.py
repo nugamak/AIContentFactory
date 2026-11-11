@@ -255,28 +255,13 @@ class JobQueue:
 
         Returns False if the job had already finished.
         """
-        now = now or utcnow()
         with write_transaction(self.engine) as conn:
-            state = self._state(conn, job_id)
-            if state in TERMINAL:
-                return False
-            check_transition(state, S.CANCELLED)
-            conn.execute(
-                update(_jobs).where(_jobs.c.id == job_id)
-                .values(state=S.CANCELLED.value, last_error=reason, finished_at=now, **_cleared_lease(now))
-            )
-        return True
+            return cancel_in(conn, job_id, reason=reason, now=now)
 
     def requeue(self, job_id: str, *, reset_attempts: bool = True, now: datetime | None = None) -> None:
         """UI action RETRY / RESUME for DEAD_LETTER, FAILED and WAITING_* jobs (spec §93)."""
-        now = now or utcnow()
         with write_transaction(self.engine) as conn:
-            check_transition(self._state(conn, job_id), S.QUEUED)
-            values: dict[str, Any] = {"state": S.QUEUED.value, "next_attempt_at": now, "finished_at": None,
-                                      "updated_at": now}
-            if reset_attempts:
-                values["attempts"] = 0
-            conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(**values))
+            requeue_in(conn, job_id, reset_attempts=reset_attempts, now=now)
 
     def reclaim_expired(self, *, now: datetime | None = None,
                         stage_prefixes: Mapping[str, str] | None = None) -> list[str]:
@@ -325,12 +310,6 @@ class JobQueue:
         return out
 
     # -- internals ---------------------------------------------------------
-    def _state(self, conn: Connection, job_id: str) -> JobState:
-        state = conn.execute(select(_jobs.c.state).where(_jobs.c.id == job_id)).scalar_one_or_none()
-        if state is None:
-            raise JobNotFound(job_id)
-        return JobState(state)
-
     def _fenced(self, conn: Connection, lease: Lease, target: JobState | None) -> dict[str, Any]:
         """Load the job only if ``lease`` still owns it; check the transition to ``target``."""
         row = conn.execute(
@@ -407,6 +386,37 @@ def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) 
         )
     )
     return EnqueueResult(job_id, created=True)
+
+
+def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: datetime | None = None) -> bool:
+    """``JobQueue.cancel`` on the caller's open write transaction (DECISIONS S2.2-QUEUE): False if already finished."""
+    now = now or utcnow()
+    state = _state_in(conn, job_id)
+    if state in TERMINAL:
+        return False
+    check_transition(state, S.CANCELLED)
+    conn.execute(
+        update(_jobs).where(_jobs.c.id == job_id)
+        .values(state=S.CANCELLED.value, last_error=reason, finished_at=now, **_cleared_lease(now))
+    )
+    return True
+
+
+def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, now: datetime | None = None) -> None:
+    """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
+    now = now or utcnow()
+    check_transition(_state_in(conn, job_id), S.QUEUED)
+    values: dict[str, Any] = {"state": S.QUEUED.value, "next_attempt_at": now, "finished_at": None, "updated_at": now}
+    if reset_attempts:
+        values["attempts"] = 0
+    conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(**values))
+
+
+def _state_in(conn: Connection, job_id: str) -> JobState:
+    state = conn.execute(select(_jobs.c.state).where(_jobs.c.id == job_id)).scalar_one_or_none()
+    if state is None:
+        raise JobNotFound(job_id)
+    return JobState(state)
 
 
 def _cleared_lease(now: datetime) -> dict[str, Any]:

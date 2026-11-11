@@ -44,13 +44,14 @@ DAY = 24 * 3600
 
 
 @pytest.fixture
-def env(migrated):
+def env(migrated, tmp_path):
     engine = make_engine(migrated.db_url)
     with make_session_factory(engine).begin() as session:
         seed_from_files(session, migrated.configs_dir)
     with engine.connect() as c:
         ids = dict(c.execute(select(Account.slug, Account.id)).all())
-    yield media_settings(migrated), engine, ids["gaming"], ids["food"]
+    from tests.activation_helpers import activation_settings
+    yield activation_settings(media_settings(migrated), tmp_path / "activation"), engine, ids["gaming"], ids["food"]
     engine.dispose()
 
 
@@ -235,8 +236,12 @@ def test_a_live_attempts_unreferenced_output_is_kept_until_nothing_can_commit_it
     fresh = run_file(settings, acc, idle_run, age_s=1)                          # younger than the lease timeout
     run_maintenance(settings, engine)
     assert held.exists() and fresh.exists() and not stale.exists()
-    with engine.begin() as c:                                                    # the live run ends
+    with engine.begin() as c:                                                    # the live run ends ...
         c.execute(text("UPDATE pipeline_runs SET state = 'COMPLETED' WHERE id = :r"), {"r": live_run})
+    run_maintenance(settings, engine)
+    assert held.exists()                       # ... but its job still holds the lease and may commit (S2.2-SWEEP)
+    with engine.begin() as c:                                                    # the attempt ends
+        c.execute(text("UPDATE jobs SET state = 'COMPLETED', lease_token = NULL WHERE id = :j"), {"j": live_job})
     run_maintenance(settings, engine)
     assert not held.exists()
 
@@ -390,7 +395,12 @@ def test_maintenance_never_touches_a_moved_run_or_a_pre_activation_run(env, clie
         newer = enqueue_in(c, JobSpec(stage="s1.transcribe", resource_class=ResourceClass.CPU, payload={},
                                       idempotency_key=stages.TRANSCRIBE.key(moved, 0))).job_id
         c.execute(update(PipelineRun.__table__).where(PipelineRun.id == moved).values(current_job_id=newer))
-    _upload, pre = finalized_upload(client)                                     # QUEUED, current_job_id NULL
+    # Explicit legacy development row: finalize now creates active runs.
+    pre_id, legacy_job = run_with_job(settings, engine, acc, job_state="QUEUED")
+    with write_transaction(engine) as c:
+        c.execute(update(PipelineRun).where(PipelineRun.id == pre_id).values(
+            state="QUEUED", current_job_id=None, config_snapshot={"schema": 1}))
+    pre = {"id": pre_id}
     jobs_before = {r["id"] for r in jobs_of(engine, moved)}
     Maintenance(settings, engine).tick()
     assert run_row(engine, moved)["state"] == "RUNNING" and run_row(engine, moved)["current_job_id"] == newer
@@ -409,7 +419,7 @@ def test_maintenance_never_creates_s1_jobs_or_starts_runs(env, client):
     for _ in range(3):
         Maintenance(settings, engine).tick()                                  # a fresh instance runs at once
     with engine.connect() as c:
-        assert c.execute(text("SELECT COUNT(*) FROM jobs WHERE stage LIKE 's1.%'")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM jobs WHERE stage LIKE 's1.%'")).scalar() == before
         assert c.execute(text("SELECT COUNT(*) FROM jobs")).scalar() == before
         states = set(c.execute(select(PipelineRun.state)).scalars())
     assert states == {"QUEUED"}
@@ -418,12 +428,12 @@ def test_maintenance_never_creates_s1_jobs_or_starts_runs(env, client):
 # -- deferred activation regression --------------------------------------------------------------
 
 
-def test_finalize_still_enqueues_nothing_and_the_paid_path_is_unreachable(env, client):
+def test_finalize_enqueues_only_prepare_and_the_paid_path_is_unreachable(env, client):
     settings, engine, acc, _ = env
     _upload, run = finalized_upload(client)
-    assert run["state"] == "QUEUED" and run_row(engine, run["id"])["current_job_id"] is None
+    assert run["state"] == "QUEUED" and run_row(engine, run["id"])["current_job_id"] is not None
     with engine.connect() as c:
-        assert c.execute(select(Job.id)).first() is None
+        assert c.execute(select(Job.stage)).scalars().all() == ["s1.prepare"]
     upload_id = client.post("/api/accounts/gaming/pipeline-runs/uploads", headers=UI,
                             json={"size": 3, "name": "b.mp4"}).json()["upload_id"]
     client.put(f"/api/accounts/gaming/pipeline-runs/uploads/{upload_id}",
