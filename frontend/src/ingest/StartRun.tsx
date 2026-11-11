@@ -1,0 +1,184 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ApiError, errorMessage } from "../api/client";
+import { Button, Card } from "../components/primitives";
+import { useI18n } from "../i18n";
+import { discardUpload, finalizeUpload, reserveUpload, stageUpload } from "./api";
+import { RunProgress } from "./RunProgress";
+import { currentRights, rightsClasses, type CurrentRights, type FinalizeAttempt, type RightsClass, type RunRights } from "./types";
+
+// An interrupted finalize may have committed. Keep its exact request within this tab
+// across account navigation without persisting rights text to browser storage.
+const pendingStarts = new Map<string, FinalizeAttempt>();
+const runStorageKey = (slug: string) => `aicf.s1-run:${slug}`;
+
+function rememberedRun(slug: string) {
+  try { return sessionStorage.getItem(runStorageKey(slug)); }
+  catch { return null; }
+}
+
+export function StartRun({ slug }: { slug: string }) {
+  const { t } = useI18n();
+  const c = t.ingest;
+  const id = useId();
+  const [file, setFile] = useState<File | null>(null);
+  const [inputRevision, setInputRevision] = useState(0);
+  const [uploadId, setUploadId] = useState<string | null>(null);
+  const [staged, setStaged] = useState(false);
+  const [duplicate, setDuplicate] = useState<CurrentRights | null>(null);
+  const [rightsClass, setRightsClass] = useState<RightsClass | "">("");
+  const [basis, setBasis] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [runId, setRunId] = useState(() => rememberedRun(slug));
+  const [pending, setPending] = useState(() => pendingStarts.get(slug) ?? null);
+  const [busy, setBusy] = useState<"uploading" | "starting" | "discarding" | null>(null);
+  const [error, setError] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const lastAttempt = useRef<FinalizeAttempt | null>(null);
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  function clearUpload() {
+    setUploadId(null);
+    setStaged(false);
+    setDuplicate(null);
+    setConfirmed(false);
+    setRightsClass("");
+    setBasis("");
+    setEvidence("");
+    setFile(null);
+    setInputRevision(value => value + 1);
+    lastAttempt.current = null;
+  }
+
+  async function perform(phase: NonNullable<typeof busy>, work: (signal: AbortSignal) => Promise<void>) {
+    if (active.current) return;
+    const operation = new AbortController();
+    active.current = operation;
+    setBusy(phase);
+    setError("");
+    try { await work(operation.signal); }
+    catch (cause) {
+      if (!operation.signal.aborted) setError(errorMessage(cause));
+    } finally {
+      if (active.current === operation) active.current = null;
+      if (!operation.signal.aborted) setBusy(null);
+    }
+  }
+
+  function uploadFile() {
+    if (!file || !file.size || uploadId || pending) return;
+    void perform("uploading", async signal => {
+      const reservation = await reserveUpload(slug, file, signal);
+      if (signal.aborted) return;
+      setUploadId(reservation.upload_id);
+      const received = await stageUpload(slug, reservation.upload_id, file, signal);
+      if (signal.aborted) return;
+      setDuplicate(received.duplicate?.current_rights ?? null);
+      setStaged(true);
+    });
+  }
+
+  function discard() {
+    if (!uploadId || pending) return;
+    void perform("discarding", async signal => {
+      await discardUpload(slug, uploadId, signal);
+      if (!signal.aborted) clearUpload();
+    });
+  }
+
+  function submit(attempt: FinalizeAttempt) {
+    void perform("starting", async scope => {
+      pendingStarts.set(slug, attempt);
+      setPending(attempt);
+      const signal = AbortSignal.any([scope, AbortSignal.timeout(90_000)]);
+      try {
+        const created = await finalizeUpload(slug, attempt, signal);
+        if (scope.aborted) return;
+        pendingStarts.delete(slug);
+        setPending(null);
+        try { sessionStorage.setItem(runStorageKey(slug), created.id); } catch { /* Optional storage. */ }
+        setRunId(created.id);
+        clearUpload();
+      } catch (cause) {
+        if (scope.aborted) return;
+        const rejected = cause instanceof ApiError && cause.status > 0 &&
+          (cause.status < 500 || (cause.status === 503 && !!cause.code));
+        if (rejected) {
+          pendingStarts.delete(slug);
+          setPending(null);
+          setConfirmed(false);
+          if (cause.code === "RIGHTS_VERSION_CONFLICT") {
+            const rights = currentRights(cause.detail?.current_rights);
+            if (rights) setDuplicate(rights);
+            else setStaged(false);
+          }
+        }
+        throw cause;
+      }
+    });
+  }
+
+  function start() {
+    if (!uploadId || !staged || !confirmed || (!duplicate && !rightsClass)) return;
+    const rights: RunRights = duplicate
+      ? { confirm_current: true, expected_rights_version: duplicate.version }
+      : { class: rightsClass as RightsClass, basis: basis.trim() || null, evidence_note: evidence.trim() || null };
+    const body = { upload_id: uploadId, rights };
+    let attempt = lastAttempt.current;
+    if (!attempt || JSON.stringify(attempt.body) !== JSON.stringify(body)) {
+      attempt = { body, key: crypto.randomUUID() };
+      lastAttempt.current = attempt;
+    }
+    submit(attempt);
+  }
+
+  const needsBasis = !!rightsClass && rightsClass !== "UNKNOWN";
+  const needsEvidence = needsBasis && rightsClass !== "OWN";
+
+  return <Card title={c.newSource}>
+    <div className="stack">
+      {pending ? <>
+        {!busy && <p role="status">{c.startUncertain}</p>}
+        <Button variant="primary" disabled={!!busy} onClick={() => submit(pending)}>{c.repeatStart}</Button>
+      </> : <>
+        <label className="field" htmlFor={id}>
+          <span className="field__label">{c.chooseFile}</span>
+          <input className="input" key={inputRevision} id={id} type="file" accept="video/*,.mkv"
+            disabled={!!busy || !!uploadId} onChange={event => { setFile(event.currentTarget.files?.[0] ?? null); setError(""); }} />
+        </label>
+        {!uploadId && <div><Button disabled={!!busy || !file?.size} onClick={uploadFile}>{c.upload}</Button></div>}
+        {staged && <div className="stack-sm">
+          {duplicate
+            ? <p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>
+            : <>
+              <label className="field"><span className="field__label">{c.rights}</span>
+                <select className="select" value={rightsClass} disabled={!!busy} onChange={event => {
+                  setRightsClass(event.currentTarget.value as RightsClass | ""); setConfirmed(false);
+                }}>
+                  <option value="">{c.selectRights}</option>
+                  {rightsClasses.map(value => <option key={value} value={value}>{c.rightsClasses[value]}</option>)}
+                </select>
+              </label>
+              {needsBasis && <label className="field"><span className="field__label">{c.basis}</span>
+                <input className="input" value={basis} maxLength={2000} disabled={!!busy}
+                  onChange={event => { setBasis(event.currentTarget.value); setConfirmed(false); }} />
+              </label>}
+              {needsEvidence && <label className="field"><span className="field__label">{c.evidence}</span>
+                <input className="input" value={evidence} maxLength={2000} disabled={!!busy}
+                  onChange={event => { setEvidence(event.currentTarget.value); setConfirmed(false); }} />
+              </label>}
+            </>}
+          <label className="row"><input type="checkbox" checked={confirmed} disabled={!!busy || (!duplicate && !rightsClass)}
+            onChange={event => setConfirmed(event.currentTarget.checked)} />{c.confirmRights}</label>
+          <div><Button variant="primary" onClick={start} disabled={!!busy || !confirmed ||
+            (!duplicate && (!rightsClass || (needsBasis && !basis.trim()) || (needsEvidence && !evidence.trim())))}>{c.start}</Button></div>
+        </div>}
+        {uploadId && <div><Button variant="ghost" disabled={!!busy} onClick={discard}>{c.discard}</Button></div>}
+      </>}
+      {busy && <p role="status">{c[busy]}</p>}
+      {error && <p role="alert">{error}</p>}
+      {runId && <RunProgress key={runId} slug={slug} runId={runId} />}
+    </div>
+  </Card>;
+}

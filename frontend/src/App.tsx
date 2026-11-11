@@ -21,6 +21,7 @@ import { Discovery } from "./pages/Discovery";
 import { Logs } from "./pages/Logs";
 import { NotFound } from "./pages/NotFound";
 import { Providers } from "./pages/Providers";
+import { Review } from "./pages/Review";
 import { Queue } from "./pages/Queue";
 import { Security } from "./pages/Security";
 import { SettingsPage } from "./pages/Settings";
@@ -81,6 +82,7 @@ export function App() {
         <Route path="a/:slug" element={<AccountScope />}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="discovery" element={<Discovery />} />
+          <Route path="review" element={<Review />} />
           <Route path="content" element={<ContentLibrary />} />
           <Route path="content/:id" element={<ContentInspector />} />
           <Route path="branding" element={<Branding />} />

@@ -210,7 +210,7 @@ test("content library and inspector foundations", async ({ page }) => {
   await expect(page.getByText("Subtitle sync")).toBeVisible();
   await page.goto("/a/gaming/content");
   await page.getByRole("button", { name: "Hide demo clips" }).click();
-  await expect(page.getByText("No clips yet")).toBeVisible();
+  await expect(page.getByText("No finished assets listed")).toBeVisible();
 });
 
 test("every section opens without errors", async ({ page }) => {

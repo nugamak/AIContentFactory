@@ -10,6 +10,7 @@ export class ApiError extends Error {
     message: string,
     /** Stable error code from routes that answer ``{code, message}`` (e.g. discovery). */
     public readonly code: string | null = null,
+    public readonly detail: Record<string, unknown> | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -36,33 +37,39 @@ function detailText(detail: unknown): string {
   return "Request failed";
 }
 
-export async function api<T>(path: string, method: Method = "GET", body?: unknown): Promise<T> {
+export async function api<T>(path: string, method: Method = "GET", body?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal; raw?: Blob } = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       headers: {
         Accept: "application/json",
+        ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
         ...(method !== "GET" ? { "X-Factory-Request": "1" } : {}),
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(options.raw ? { "Content-Type": "application/octet-stream" } : body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: options.raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      signal: options.signal,
     });
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
     throw new ApiError(0, "The factory API is not reachable. Is `factory serve` running?");
   }
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
     let code: string | null = null;
+    let detail: Record<string, unknown> | null = null;
     try {
       const data = (await response.json()) as { detail?: unknown };
       if (data.detail !== undefined) message = detailText(data.detail);
-      const c = (data.detail as { code?: unknown } | undefined)?.code;
-      if (typeof c === "string") code = c;
+      if (data.detail && typeof data.detail === "object" && !Array.isArray(data.detail)) {
+        detail = data.detail as Record<string, unknown>;
+        if (typeof detail.code === "string") code = detail.code;
+      }
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(response.status, message, code);
+    throw new ApiError(response.status, message, code, detail);
   }
   return (await response.json()) as T;
 }
