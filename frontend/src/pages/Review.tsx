@@ -1,0 +1,376 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api, ApiError, errorMessage } from "../api/client";
+import { PageHeader } from "../components/PageHeader";
+import { Badge, Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
+import { EmptyState, ErrorState } from "../components/states";
+import { useI18n } from "../i18n";
+import { useCurrentAccount } from "../layout/AccountContext";
+import { Transcript } from "../review/Transcript";
+import { useReviewInbox, useReviewMobile } from "../review/hooks";
+import { reasonText, reviewCopy } from "../review/messages";
+import { draftOf, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
+import "../styles/review.css";
+
+type Copy = ReturnType<typeof reviewCopy>;
+const tone = (state: string) => state === "APPROVED" || state === "READY" ? "ok" as const : state === "REJECTED" || state === "FAILED" ? "danger" as const : "neutral" as const;
+const base = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}`;
+
+export function Review() {
+  const { slug } = useCurrentAccount();
+  return <ReviewAccount key={slug} />;
+}
+
+function ReviewAccount() {
+  const { slug, account } = useCurrentAccount();
+  const { lang } = useI18n();
+  const c = reviewCopy(lang);
+  const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useState<ReviewState | "ALL">("ALL");
+  const [locked, setLocked] = useState(false);
+  const [notice, setNotice] = useState("");
+  const inbox = useReviewInbox(slug);
+  const [showClips, setShowClips] = useState(false);
+  useEffect(() => { if (!locked) setNotice(""); }, [locked]);
+  const runs = inbox.data?.runs ?? [];
+  const run = params.has("run") ? runs.find(r => r.id === params.get("run")) : runs[0];
+  const items = run?.items.filter(i => filter === "ALL" || i.review_state === filter) ?? [];
+  const selected = params.has("clip") ? run?.items.find(i => i.id === params.get("clip")) : items[0];
+  const missing = (params.has("run") && !run) || (params.has("clip") && !selected);
+  function choose(runId: string, itemId?: string) {
+    if (locked) { setNotice(c.saveFirst); return; }
+    setNotice(""); setShowClips(false);
+    setParams({ run: runId, ...(itemId ? { clip: itemId } : {}) });
+  }
+  return <div className="review-page">
+    <PageHeader title={c.title} description={c.subtitle} actions={<Button icon={<RefreshCw />} onClick={() => void inbox.refetch()}>{c.refresh}</Button>} />
+    <div className="review-context"><span className="review-eyebrow">{account?.name} / {c.inbox}</span><ButtonLink size="sm" to={"/a/" + slug + "/content"}>{lang === "ru" ? "Библиотека" : "Library"}</ButtonLink></div>
+    {inbox.isPending ? <Card><SkeletonRows rows={8} /></Card> : inbox.isError ? <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} /> :
+      !runs.length ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
+        <div className="review-toolbar">
+          <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter(e.target.value as typeof filter); if (run) choose(run.id); }}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>
+          <label className="review-run">{c.run}<select aria-label={c.run} value={run?.id ?? ""} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter("ALL"); choose(e.target.value); }}>
+            {missing && !run && <option value="">—</option>}
+            {runs.map(r => <option key={r.id} value={r.id}>{r.title || r.id} · {r.counts.items}</option>)}
+          </select></label>
+          <div className="review-filters" role="group" aria-label={c.clips}>
+            {(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => {
+              if (locked) { setNotice(c.saveFirst); return; }
+              setFilter(f); if (run) choose(run.id);
+            }}>{f === "ALL" ? c.all : c[f]} <span>{f === "ALL" ? run?.items.length ?? 0 : run?.items.filter(i => i.review_state === f).length ?? 0}</span></button>)}
+          </div>
+        </div>
+        {notice && locked && <p className="review-alert" role="status">{notice}</p>}
+        {missing ? <EmptyState icon={<Film />} title={c.missing} /> :
+        <div className="review-workspace">
+          <div className="review-clip-picker" data-open={showClips}><Button className="review-clips-toggle" aria-expanded={showClips} aria-controls="review-clip-list" onClick={() => setShowClips(v => !v)}>{showClips ? c.hideClips : c.showClips} · {items.length}</Button>
+          <aside id="review-clip-list" className="review-clips" aria-label={c.clips}>
+            <div className="review-clips__head"><Scissors size={15} /> {c.clips} <span className="mono">{items.length.toString().padStart(2, "0")}</span></div>
+            {!items.length && <p className="review-muted">{c.noFilter}</p>}
+            {items.map((item, index) => <button key={item.id} className={`review-clip ${selected?.id === item.id ? "is-selected" : ""}`} aria-pressed={selected?.id === item.id} onClick={() => run && choose(run.id, item.id)}>
+              <span className="review-clip__number mono">{(index + 1).toString().padStart(2, "0")}</span>
+              <span className="review-clip__content"><span className="review-clip__label">{item.label || `Clip ${item.rank}`}</span>
+                <span className="review-clip__time mono">{time(item.edit.range.start_us)} — {time(item.edit.range.end_us)}</span>
+                <Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
+              </span><CirclePlay size={18} /></button>)}
+          </aside></div>
+          {selected && slug ? <ReviewEditor key={`${slug}:${selected.id}`} slug={slug} item={selected} c={c} onLock={setLocked} onMove={direction => {
+            const index = items.findIndex(i => i.id === selected.id);
+            const next = items[index + direction]; if (next && run) choose(run.id, next.id);
+          }} canPrevious={items.findIndex(i => i.id === selected.id) > 0} canNext={items.findIndex(i => i.id === selected.id) < items.length - 1} /> :
+          <EmptyState icon={<Film />} title={c.noFilter} />}
+        </div>}
+      </>}
+  </div>;
+}
+
+function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
+  slug: string; item: ReviewItem; c: Copy; onLock: (locked: boolean) => void;
+  onMove: (direction: number) => void; canPrevious: boolean; canNext: boolean;
+}) {
+  const client = useQueryClient();
+  const { lang, locale } = useI18n();
+  const mobile = useReviewMobile();
+  const uiId = useId();
+  const [view, setView] = useState<"preview" | "edit" | "history">("edit");
+  const [seekNotice, setSeekNotice] = useState("");
+  const viewRequested = useRef(false);
+  useEffect(() => {
+    if (mobile && viewRequested.current) { viewRequested.current = false; document.getElementById(uiId + (view === "history" ? "-history" : "-stage"))?.scrollIntoView({ block: "start" }); }
+  }, [view, mobile, uiId]);
+  const errorNode = useRef<HTMLDivElement>(null);
+  const rejectForm = useRef<HTMLFormElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const editorNode = useRef<HTMLElement>(null);
+  const prefix = ["review", slug] as const;
+  const path = `${base(slug)}/content-items/${item.id}`;
+  const storageKey = `aicf.review-draft:${slug}:${item.id}`;
+  const edit = useQuery({ queryKey: [...prefix, item.id, "edit"], queryFn: ({ signal }) => api<EditView>(`${path}/edit`, "GET", undefined, { signal }), refetchInterval: 3000, retry: false });
+  const history = useQuery({ queryKey: [...prefix, item.id, "versions"], queryFn: ({ signal }) => api<History>(`${path}/edit/versions`, "GET", undefined, { signal }), refetchInterval: 3000, retry: false });
+  const status = useQuery({ queryKey: [...prefix, item.id, "render"], queryFn: ({ signal }) => api<{ approval_render: RenderStatus; item_version: number }>(`${path}/approval-render`, "GET", undefined, { signal }), refetchInterval: 2000, retry: false });
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const messageVersion = useRef<string | null>(null);
+  const [forceConflict, setForceConflict] = useState(false);
+  const [videoMode, setVideoMode] = useState<"suggestion" | "master">("suggestion");
+  const [selectedMaster, setSelectedMaster] = useState<string | null>(null);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [watched, setWatched] = useState<string | null>(null);
+  const [selectedWord, setSelectedWord] = useState<number | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState<typeof REASONS[number]>("NOT_INTERESTING");
+  const [note, setNote] = useState("");
+  const video = useRef<HTMLVideoElement>(null);
+
+  const saveAttempt = useRef<{ body: string; key: string } | null>(null);
+  useEffect(() => {
+    if (!edit.data || draft) return;
+    let initial = draftOf(edit.data);
+    try {
+      const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      if (stored && typeof stored === "object") {
+        const d = stored as Partial<Draft>;
+        if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
+          (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string")) initial = d as Draft;
+      }
+    } catch { /* Unavailable storage does not affect server state. */ }
+    setDraft(initial);
+  }, [edit.data, draft, storageKey]);
+  const changed = !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing);
+  const conflict = forceConflict || (!!draft && !!edit.data && draft.expected !== edit.data.item_version);
+  useEffect(() => {
+    onLock(changed || busy || conflict);
+  }, [changed, busy, conflict, onLock]);
+  useEffect(() => () => onLock(false), [onLock]);
+  useEffect(() => {
+    if (!draft) return;
+    try { if (changed || conflict) sessionStorage.setItem(storageKey, JSON.stringify(draft)); else sessionStorage.removeItem(storageKey); } catch { /* Optional draft recovery only. */ }
+  }, [draft, changed, conflict, storageKey]);
+  useEffect(() => {
+    if (!changed) return;
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [changed]);
+  const render = status.data?.approval_render;
+  const currentId = edit.data?.version?.id ?? null;
+  useEffect(() => { if (!busyRef.current && messageVersion.current !== currentId) { setMessage(""); setSeekNotice(""); } }, [currentId]);
+  useEffect(() => {
+    if (error && errorNode.current) { errorNode.current.focus({ preventScroll: true }); errorNode.current.scrollIntoView({ block: "nearest" }); }
+  }, [error]);
+  useEffect(() => {
+    if (rejecting) { rejectForm.current?.querySelector("select")?.focus({ preventScroll: true }); rejectForm.current?.scrollIntoView({ block: "nearest" }); }
+  }, [rejecting]);
+  useEffect(() => {
+    if (!rail.current || !editorNode.current) return;
+    const measure = () => editorNode.current?.style.setProperty("--review-rail-height", rail.current!.getBoundingClientRect().height + "px");
+    const observer = new ResizeObserver(measure); observer.observe(rail.current); measure();
+    return () => observer.disconnect();
+  }, [draft !== null, mobile]);
+  const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
+    render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
+  const artifact = ready ? render.artifact_id! : null;
+  const playbackIdentity = artifact ? JSON.stringify([currentId, artifact]) : null;
+  const masterSelected = !!playbackIdentity && playbackIdentity === selectedMaster;
+  const src = videoMode === "master"
+    ? masterSelected ? `${path}/approval-renders/${artifact}` : null
+    : item.preview.available ? `${path}/preview` : null;
+  // The immutable S1 preview uses v1's SOURCE interval, never a later edit's offset.
+  const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
+  const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
+  const queryError = edit.isError || history.isError || status.isError;
+  const canWrite = !!draft && !busy && !conflict && !queryError && item.reviewable;
+  const invalidRange = !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
+  const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
+  useEffect(() => { setMediaFailed(false); setWatched(null); }, [src, playbackIdentity]);
+  async function reload() {
+    setError(""); setMessage("");
+    const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: [...prefix, "inbox"] })]);
+    const fresh = results[0];
+    const failed = results.slice(0, 3).find(result => result && "isError" in result && result.isError);
+    if (failed && "error" in failed) { setError(errorMessage(failed.error)); return false; }
+    if (fresh.data && !fresh.isError) { setDraft(draftOf(fresh.data)); setForceConflict(false); saveAttempt.current = null; }
+    return true;
+  }
+  async function action(fn: () => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(""); setMessage("");
+    try { await fn(); }
+    catch (e) {
+      if (e instanceof ApiError && e.status === 409 && (e.code === "STALE_VERSION" || e.code === "VERSION_SUPERSEDED")) setForceConflict(true);
+      setError(`${errorMessage(e)}${e instanceof ApiError && e.status === 0 ? " " + c.uncertain : ""}`);
+    } finally { busyRef.current = false; setBusy(false); }
+  }
+  async function save(version?: Version) {
+    if (!draft || !canWrite) return;
+    const body = {
+      expected_item_version: draft.expected, based_on_version_id: draft.based,
+      first_word: version?.range.first_word ?? draft.first, last_word: version?.range.last_word ?? draft.last,
+      framing_policy: version?.framing ?? draft.framing,
+    };
+    const signature = JSON.stringify(body);
+    if (saveAttempt.current?.body !== signature) saveAttempt.current = { body: signature, key: crypto.randomUUID() };
+    const key = saveAttempt.current.key;
+    await action(async () => {
+      const saved = await api<{ version: Version }>(`${path}/edit/versions`, "POST", body, { idempotencyKey: key });
+      messageVersion.current = saved.version.id;
+      const refreshed = await reload(); setMessage(refreshed ? c.saved : c.appliedRefresh);
+    });
+  }
+  async function decide(decision: "APPROVED" | "REJECTED" | "CLEARED") {
+    if (!draft || !canWrite || changed) return;
+    if (decision === "APPROVED" && (!ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed)) return;
+    await action(async () => {
+      const decisionResult = await api<{ item: { current_edit_version_id: string | null } }>(`${path}/review`, "POST", {
+        decision, expected_item_version: draft.expected, edit_version_id: currentId,
+        ...(decision === "APPROVED" ? { subject_artifact_id: artifact } : {}),
+        ...(decision === "REJECTED" ? { reason_code: reason, note: note.trim() || null } : {}),
+      });
+      messageVersion.current = decisionResult.item.current_edit_version_id;
+      setRejecting(false); await reload();
+      setMessage(decision === "APPROVED" ? c.approved : decision === "REJECTED" ? c.rejected : c.cleared);
+    });
+  }
+  function selectWord(index: number) {
+    setSelectedWord(index);
+    const word = edit.data?.words.find(w => w.index === index);
+    if (word && shownRange && src && video.current && word.start_us >= shownRange.start_us && word.start_us < shownRange.end_us) {
+      video.current.currentTime = (word.start_us - shownRange.start_us) / 1_000_000; setSeekNotice("");
+    } else setSeekNotice(c.outside);
+  }
+  if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
+  if (!edit.data || !history.data || !draft) return <ErrorState error={edit.error ?? history.error ?? new Error(c.loadFailed)} onRetry={() => void reload()} />;
+  const editData = edit.data;
+  const first = editData.words.find(w => w.index === draft.first);
+  const last = editData.words.find(w => w.index === draft.last);
+  const approxDuration = first && last ? last.end_us - first.start_us : null;
+  const selectReason = (code: string | null) => code && REASONS.includes(code as typeof REASONS[number]) ? c[code as typeof REASONS[number]] : code;
+  const renderHelp = !render ? c.renderWaiting : render.state === "READY" ? c.renderReady : render.state === "QUEUED" || render.state === "RETRYING" ? c.renderQueued : render.state === "RUNNING" ? c.renderRunning : render.state === "NOT_STARTED" ? c.renderIdle : c.renderFailed;
+  const switchView = (next: typeof view) => { viewRequested.current = true; setView(next); if (next === "history") video.current?.pause(); };
+  const views = [{ id: "preview", label: c.previewView }, { id: "edit", label: c.editView }, { id: "history", label: c.historyView }] as const;
+  return <section ref={editorNode} className="review-editor" aria-label={item.label} data-view={view}>
+    <div className="review-editor__heading">
+      <div><span className="review-eyebrow">{c.version} {editData.version?.version_no ?? "—"}</span><h2 title={item.label}>{item.label}</h2></div>
+      <div className="review-inline"><Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
+        <Button iconOnly icon={<ArrowLeft />} disabled={!canPrevious || busy} onClick={() => onMove(-1)}>{c.previous}</Button>
+        <Button iconOnly icon={<ArrowRight />} disabled={!canNext || busy} onClick={() => onMove(1)}>{c.next}</Button>
+      </div>
+    </div>
+    <div ref={rail} className="review-actionbar">
+      <div className="review-actionbar__edit" role="group" aria-label={c.editView}>
+        <Button aria-label={c.save} variant="primary" icon={<Save />} disabled={!canWrite || invalidRange || (!changed && editData.persisted)} onClick={() => void save()}><span className="review-long-label">{busy ? c.busy : c.save}</span><span className="review-short-label">{c.saveShort}</span></Button>
+        <Button aria-label={c.render} icon={<Film />} disabled={!canWrite || changed || activeRender || !!ready} onClick={() => void action(async () => {
+          await api(`${path}/approval-render`, "POST", { edit_version_id: currentId }); await reload();
+        })}><span className="review-long-label">{c.render}</span><span className="review-short-label">{c.renderShort}</span></Button>
+      </div>
+      <div className="review-actionbar__decisions" role="group" aria-label="Review">
+        {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
+        <Button aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
+        <Button aria-label={c.approve} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
+      </div>
+      {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
+        {views.map((tab, index) => <button type="button" role="tab" id={uiId + "-tab-" + tab.id} key={tab.id}
+          aria-selected={view === tab.id} tabIndex={view === tab.id ? 0 : -1}
+          aria-controls={uiId + (tab.id === "history" ? "-history" : "-stage")}
+          onClick={() => switchView(tab.id)} onKeyDown={e => {
+            let next = index;
+            if (e.key === "ArrowRight") next = (index + 1) % views.length;
+            else if (e.key === "ArrowLeft") next = (index + views.length - 1) % views.length;
+            else if (e.key === "Home") next = 0;
+            else if (e.key === "End") next = views.length - 1;
+            else return;
+            e.preventDefault(); const target = views[next]!; switchView(target.id);
+            document.getElementById(uiId + "-tab-" + target.id)?.focus();
+          }}>{tab.label}</button>)}
+      </div>}
+    </div>
+    <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
+    {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
+    {conflict && <div className="review-alert" role="alert">{c.conflict} <Button disabled={busy} onClick={() => void reload()}>{c.reload}</Button></div>}
+    {queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
+    {error && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">{error}</div>}
+    {message && <p className="review-message" role="status">{message === c.saved && ready ? c.savedMasterReady : message}</p>}
+    {rejecting && <form ref={rejectForm} id={uiId + "-reject"} aria-label={c.reject} className="review-reject" onSubmit={e => { e.preventDefault(); if (reason !== "OTHER" || note.trim()) void decide("REJECTED"); }}>
+      <label>{c.reason}<select aria-label={c.reason} value={reason} onChange={e => setReason(e.target.value as typeof reason)}>{REASONS.map(r => <option key={r} value={r}>{c[r]}</option>)}</select></label>
+      <label>{c.note}<textarea aria-label={c.note} aria-describedby={reason === "OTHER" ? uiId + "-required" : undefined} maxLength={500} value={note} required={reason === "OTHER"} onChange={e => setNote(e.target.value)} /></label>
+      {reason === "OTHER" && <p id={uiId + "-required"} className="review-required" aria-live="polite">{c.noteRequired}</p>}
+      <div className="review-inline"><Button type="submit" variant="solid-danger" disabled={!canWrite || changed || (reason === "OTHER" && !note.trim())}>{c.confirmReject}</Button><Button onClick={() => setRejecting(false)}>{c.cancel}</Button></div>
+    </form>}
+    <div className="review-stage" id={uiId + "-stage"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-" + (view === "preview" ? "preview" : "edit") : undefined} hidden={mobile && view === "history"} data-mode={view}>
+      <div className="review-player-panel">
+        <div className="review-player-tabs" role="group" aria-label={c.player}>
+          <button aria-pressed={videoMode === "suggestion"} onClick={() => setVideoMode("suggestion")}>{c.suggestion}</button>
+          <button aria-pressed={videoMode === "master" && masterSelected} disabled={!ready} onClick={() => {
+            setSelectedMaster(playbackIdentity); setVideoMode("master");
+          }}>{c.master}<span className={ready ? "review-live-dot" : ""} /></button>
+        </div>
+        <div className="review-video">
+          {src && !mediaFailed ? <video key={videoMode === "master" ? playbackIdentity : src} ref={video} src={src} controls preload="metadata" playsInline aria-label={c.player}
+            onError={() => setMediaFailed(true)} onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
+            <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : c.noPreview}</p></div>}
+          <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : "S1 · PREVIEW"}</span>
+        </div>
+        <p className="review-muted review-player-hint">{videoMode === "master" ? c.masterHint : c.previewHint}</p>
+        <div className="review-source-range mono"><span>{c.source}</span><span>{shownRange ? `${time(shownRange.start_us)} → ${time(shownRange.end_us)}` : "—"}</span></div>
+        <div className="review-range-controls" hidden={mobile && view === "preview"}>
+          <label>{c.first}<select aria-label={c.first} value={draft.first} disabled={!canWrite} onChange={e => setDraft({ ...draft, first: Number(e.target.value) })}>
+            {!first && <option value={draft.first}>#{draft.first}</option>}
+            {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.start_us)} · {w.text}</option>)}
+          </select></label>
+          <label>{c.last}<select aria-label={c.last} value={draft.last} disabled={!canWrite} onChange={e => setDraft({ ...draft, last: Number(e.target.value) })}>
+            {!last && <option value={draft.last}>#{draft.last}</option>}
+            {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.end_us)} · {w.text}</option>)}
+          </select></label>
+        </div>
+      </div>
+      <div className="review-inspector" hidden={mobile && view !== "edit"}>
+        <div className="review-inspector__section">
+          <div className="review-section-title"><Scissors size={16} /><h3>{c.transcript}</h3><Badge tone={changed ? "warn" : "neutral"}>{changed ? c.unsaved : editData.persisted ? c.clean : c.seed}</Badge></div>
+          <p className="review-muted">{c.transcriptHint}</p>
+          <Transcript words={editData.words} first={draft.first} last={draft.last} selected={selectedWord} total={editData.word_count} onSelect={selectWord} c={c} />
+          <div className="review-inline review-word-tools">
+            <span className="review-muted">{c.selected}: {selectedWord === null ? "—" : editData.words.find(w => w.index === selectedWord)?.text ?? "—"}</span>
+            <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, first: selectedWord })}>{c.setStart}</Button>
+            <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, last: selectedWord })}>{c.setEnd}</Button>
+          </div>
+          {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
+          {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
+          <div className="review-cut-summary"><span>{c.duration}</span><strong className="mono">{changed ? approxDuration === null ? "—" : `≈ ${time(approxDuration)}` : time(editData.range.duration_us)}</strong></div>
+          <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
+          {changed && !conflict && <Button disabled={busy} onClick={() => void reload()}>{c.reload}</Button>}
+          <p className="review-muted">{c.captions}</p>
+        </div>
+      </div>
+    </div>
+    <div className="review-render-status" role="status"><p>{renderHelp}</p>
+      {render?.failure && <details><summary>{c.details}: {render.failure.code}</summary><p className="mono">{render.failure.reasons?.join(", ") || render.failure.code}</p><ButtonLink to={`/queue?account=${encodeURIComponent(slug)}`}>{c.queueLink}</ButtonLink></details>}
+      {!ready && <p className="review-muted">{c.approvalHint}</p>}
+    </div>
+    {item.decision && <div className="review-current-decision"><strong>{c.decision}: {c[item.review_state]}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
+      {item.decision.reason_code && <span>{selectReason(item.decision.reason_code)}</span>}{item.decision.note && <p>{item.decision.note}</p>}
+    </div>}
+    <div className="review-details" id={uiId + "-history"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-history" : undefined} hidden={mobile && view !== "history"}>
+      <Card title={c.why} icon={<Scissors />}>
+        {item.why.length ? <ul className="review-reasons">{item.why.map((r, i) => <li key={`${r.code}:${i}`}><span className={r.kind === "CAUTION" ? "review-caution" : "review-strength"}>{r.kind === "CAUTION" ? "!" : "+"}</span><span>{reasonText(r.code, r.kind, r.text, lang)}</span></li>)}</ul> : <p className="review-muted">—</p>}
+        <div className="review-quality"><span>{c.qa}</span><Badge tone={item.technical_check.state === "PASS" ? "ok" : "warn"}>{item.technical_check.state}</Badge>{item.technical_check.reasons.join(", ")}</div>
+        {item.rights.blocked && <p className="review-alert">{c.rights} · {item.rights.class}<br /><small>{c.rightsHint}</small></p>}
+        <details className="review-diagnostics"><summary>{c.details}</summary><p>{item.label}</p><p className="mono">{editData.range.time_derivation_algo}</p><ul>{item.why.map((r, i) => <li key={i}>{r.code}: {r.text}</li>)}</ul></details>
+      </Card>
+      <Card title={c.history} icon={<HistoryIcon />} meta={<span className="mono">{history.data.versions.length}</span>}>
+        <p className="review-muted">{c.historyHint}</p>
+        {!history.data.versions.length ? <p>{c.noHistory}</p> : <ol className="review-history">
+          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}</small>
+            {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}</div>
+            {!v.is_current && <Button disabled={!canWrite || changed} onClick={() => void save(v)}>{c.restore}</Button>}
+          </li>)}
+        </ol>}
+        {history.data.versions.some(v => v.reviews.length > 0) && <p className="review-muted">{c.noteUnavailable}</p>}
+      </Card>
+    </div>
+  </section>;
+}

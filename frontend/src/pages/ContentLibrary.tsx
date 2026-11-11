@@ -7,6 +7,9 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Callout, Card, DemoBadge, PlatformMark, Segmented } from "../components/primitives";
 import { EmptyState, QueryView } from "../components/states";
 import { DEMO_CLIPS, type DemoClip } from "../demo/content";
+import { ReviewLibraryBridge } from "../review/LibraryBridge";
+import { reviewCopy } from "../review/messages";
+import "../styles/review.css";
 import { useI18n } from "../i18n";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { type Tone, useFmt } from "../lib/format";
@@ -156,6 +159,8 @@ function ClipTable({ clips }: { clips: DemoClip[] }) {
 export function ContentLibrary() {
   const { t, f } = useI18n();
   const x = t.content;
+  const { lang } = useI18n();
+  const review = reviewCopy(lang);
   const content = useContent();
   const { account } = useCurrentAccount();
   const [demo, setDemo] = useDemoMode();
@@ -186,6 +191,7 @@ export function ContentLibrary() {
           )
         }
       />
+      <ReviewLibraryBridge />
       <QueryView query={content}>
         {(real) => (
           <div className="stack">
@@ -203,8 +209,8 @@ export function ContentLibrary() {
               </Callout>
             )}
             {real.items.length === 0 && clips.length === 0 ? (
-              <EmptyState icon={<Library />} title={x.none} action={demo ? undefined : <Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
-                {x.noneText}
+              <EmptyState icon={<Library />} title={review.libraryEmpty} action={demo ? undefined : <Button icon={<Eye />} onClick={() => setDemo(true)}>{x.preview}</Button>}>
+                {review.libraryEmptyText}
               </EmptyState>
             ) : view === "grid" ? (
               <div className="content-grid">

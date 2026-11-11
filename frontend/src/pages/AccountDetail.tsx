@@ -10,6 +10,7 @@ import { Badge, Button, ButtonLink, Callout, Card, PlatformMark, SkeletonRows } 
 import { ErrorState } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
+import { StartRun } from "../ingest/StartRun";
 import { accountPath } from "../layout/AccountContext";
 import { CONTENT_LANGUAGE, usd } from "../lib/format";
 import { NotFound } from "./NotFound";
@@ -37,6 +38,7 @@ function Overview({ a }: { a: Account }) {
   const x = t.account;
   return (
     <div className="grid grid-2">
+      <StartRun key={a.slug} slug={a.slug} />
       <Card title={x.identity}>
         <Kv
           rows={[

@@ -1,5 +1,6 @@
 import {
   Bot,
+  Clapperboard,
   CalendarDays,
   ChartColumn,
   CircleUser,
@@ -58,6 +59,7 @@ export const UPCOMING: (NavItem & { key: UpcomingKey; soon: number })[] = [
 export const ACCOUNT_NAV: NavItem[] = [
   { to: "overview", key: "overview", icon: CircleUser },
   { to: "discovery", key: "discovery", icon: Compass },
+  { to: "review", key: "review", icon: Clapperboard },
   { to: "content", key: "content", icon: Library },
   { to: "branding", key: "branding", icon: Palette },
   ...UPCOMING,

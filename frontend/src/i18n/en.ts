@@ -4,6 +4,42 @@
  * VRAM, API, model IDs, job IDs, stage IDs, enum values) are not in here.
  */
 export const en = {
+  ingest: {
+    "newSource": "New source",
+    "chooseFile": "Choose a video file",
+    "upload": "Upload video",
+    "uploading": "Uploading video…",
+    "rights": "Source rights",
+    "selectRights": "Choose a rights class",
+    "basis": "Basis for use",
+    "evidence": "Evidence or licence note",
+    "duplicate": "This account already has these source bytes. Confirm its recorded rights.",
+    "confirmRights": "I confirm these rights for this run.",
+    "start": "Start S1 processing",
+    "starting": "Requesting S1 start…",
+    "discard": "Discard upload",
+    "discarding": "Discarding upload…",
+    "startUncertain": "The start was not confirmed. Repeating this request checks the same upload without creating a second run.",
+    "repeatStart": "Repeat the same start request",
+    "processing": "S1 processing",
+    "notConfirmed": "Completion is not confirmed. Only observed jobs are listed below.",
+    "waitPaused": "Status checks have paused. Completion has not been confirmed.",
+    "statusUnavailable": "Could not verify the latest status.",
+    "observedJobs": "Observed jobs for this run",
+    "completed": "S1 completed. Clips are ready for review.",
+    "noReviewable": "S1 completed. This run has no clips eligible for review.",
+    "openReview": "Open this run in Review",
+    "openQueue": "Open account queue",
+    "checkAgain": "Check status again",
+    "rightsClasses": {
+      "OWN": "Owned",
+      "LICENSED": "Licensed",
+      "PUBLIC_DOMAIN": "Public domain",
+      "CREATIVE_COMMONS": "Creative Commons",
+      "PARTNER": "Partner",
+      "UNKNOWN": "Unknown"
+    }
+  },
   meta: { languageName: "English" },
   common: {
     loading: "Loading…",
@@ -183,6 +219,7 @@ export const en = {
   nav: {
     groups: { account: "This account", factory: "Whole factory" },
     items: {
+      review: "Review studio",
       overview: "Overview",
       dashboard: "Dashboard",
       accounts: "Accounts",
@@ -261,7 +298,7 @@ export const en = {
   },
   states: {
     offlineTitle: "Factory API is offline",
-    offlineText: "Start it with {cmd} and this page reconnects on its own.",
+    offlineText: "Start the local Factory API with your installation’s startup script. This page reconnects automatically.",
     errorTitle: "Could not load this",
     genericError: "Something went wrong",
     apiUnreachable: "The factory API is not reachable. Is `factory serve` running?",
@@ -799,7 +836,7 @@ export const en = {
   },
   content: {
     title: "Content Library",
-    description: "Every clip the factory produces: where it came from, its status on each platform, and how it performs.",
+    description: "Finished assets are separate from candidate clips and working masters in Review.",
     none: "No clips yet",
     noneText: "Clips are created by the rendering pipeline (Phases 8–10). Nothing has been produced yet.",
     preview: "Preview the layout with demo clips",
