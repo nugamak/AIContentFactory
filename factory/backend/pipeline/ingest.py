@@ -493,6 +493,12 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
                   now: datetime, config_snapshot: dict[str, Any]) -> dict[str, Any]:
     account_id, upload_id = manifest.account_id, manifest.upload_id
     rel_path = paths.source_rel_path(upload_id, manifest.ext)
+    # Resolve/create the confined source directory before resolving a missing child.
+    # Concurrent mkdir can otherwise make Windows realpath retain an extended prefix.
+    try:
+        paths.resolve_rel(account_id, "src").mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        raise IngestError("FILE_LOCKED", "The file is locked by another program; try again.", 503) from None
     dst = paths.resolve_rel(account_id, rel_path)
     staged = paths.staged(account_id, upload_id)
     # 1. The file first (outside any transaction): staged -> src, never over an existing file.

@@ -626,7 +626,7 @@ def test_a_large_upload_streams_through_the_middleware_without_buffering(app_set
 
     try:
         base = f"http://127.0.0.1:{port}/api/accounts/gaming/pipeline-runs/uploads"
-        with httpx.Client(timeout=120) as http:
+        with httpx.Client(timeout=120, trust_env=False) as http:
             upload_id = http.post(base, headers=UI, json={"size": size, "name": "big.mp4"}).json()["upload_id"]
             start = proc.memory_info().rss
             sampler = threading.Thread(target=sample, daemon=True)

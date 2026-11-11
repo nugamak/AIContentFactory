@@ -154,7 +154,8 @@ _FINGERPRINTS_LOCK = threading.Lock()
 # strings (UTF-16 in a .NET image); ``--shimgen-noop`` reports the target without running it:
 #   [shim]: Set up Shim to run with the following parameters:
 #     path to executable: <target>
-SHIM_MARKER = "--shimgen-"
+# Compiled ShimGen strings omit CLI leading dashes; both bare and --prefixed forms must be detected.
+SHIM_MARKER = "shimgen-"
 SHIM_MAX_BYTES = 16 * 1024**2
 _SHIM_TARGET = re.compile(r"^\s*path to executable:\s*(.+?)\s*$", re.MULTILINE)
 
