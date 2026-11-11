@@ -1,11 +1,14 @@
-# S2 вЂ” Review (S2.0 ADR accepted; S2.1 merged; S2.2A in progress; S2.2B / S2.3 planned)
+# S2 — Review (S2.0 ADR accepted, S2.1 and S2.2A merged, S2.2B / S2.3 planned)
 
 The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24), the S2.2A design in S2.2-*.
 S2 works over COMPLETED S1 runs and never reopens them.
 
-## S2.2A вЂ” Approval master backend (IN PROGRESS, branch `feat/s2-2a-approval-master` from main `9e69a40`)
+## S2.2A — Approval master backend (DONE)
 Scope (DECISIONS S2.2-*): backend only. No Review UI (S2.2B), no captions (S2.3), no publication, no S1 run mutation,
 no new dependency.
+
+**Closed 2026-11-11.** [PR #26](https://github.com/nugamak/AIContentFactory/pull/26) merged into `main` as [9bd6d8a](https://github.com/nugamak/AIContentFactory/commit/9bd6d8aecc042c1ac756ae5f621de56272e48ea9). [CI #84](https://github.com/nugamak/AIContentFactory/actions/runs/43001855487) passed on that checkout
+in all three jobs. See the [final acceptance](DECISIONS.md#2026-11-11--s22a-final-acceptance).
 
 - [x] A: decisions recorded first (S2.2-ARCH .. S2.2-REVIEW, then S2.2-PROFILE-BENCH and S2.2-TESTS)
 - [x] A: migration 0008 (APPROVAL_RENDER in the class CHECK) and the model; orphan-sweep fix (a held job protects a
@@ -35,10 +38,13 @@ no new dependency.
 - [x] Focused sanitized OPUS/ARGON/KIMI requests/manifests prepared outside the repository; exact source/evidence
       identities and offline results recorded in the verification report. ARGON/KIMI native JSON_SCHEMA routes remain
       STRUCTURED_OUTPUT_ROUTE_UNVERIFIED in the accepted Council; no fallback or Council change.
-- [ ] Council gate: PENDING_VALIDATION (separate live JSON_SCHEMA/COMPACT_V1.1 acceptance required).
-- [ ] Subsequently authorized independent Council reviews and explicit findings/improvement adjudication.
-- [ ] Windows + Ubuntu CI (after the push, with the PR)
-- [ ] **Your review** before commit / push / PR
+- [x] G10. The separate live OPUS `COMPACT_V1.1 / JSON_SCHEMA` contract acceptance passed.
+- [x] G11. `SATISFIED_WITH_OWNER_ACCEPTED_LIMITATION`. OPUS and ARGON reviews and adjudication apply to their
+      reviewed scope. The owner accepted skipping KIMI after the A/A1 timeouts. KIMI supplied no independent
+      adversarial review. Owner approval and regression tests cover the CI82 follow-up delta.
+- [x] G12. On `main`, Windows passed 2184 tests with 7 skips, Ubuntu passed 2183 with 8 skips, and web E2E
+      passed 31. All jobs had zero failures. FFmpeg/ffprobe discovery and migration → seed → config passed on both Backend platforms.
+- [x] G13. The owner accepted the original Backend snapshot and the CI82 delta before their respective publications.
 
 ## S2.1 вЂ” Edit / Review foundation (DONE, PR #25, merged as `9e69a40`)
 - [x] Migration 0007 (S2-EDITDOC-22): `content_items` rebuild (pointers, composite FKs, `review_state` CHECK,
@@ -694,9 +700,8 @@ costs have no data until their phases; nothing is invented to fill them.
       remain skipped for privilege. No external/provider requests, no weakened tests or new suppressions.
 - [x] R1/T1/T2/T3/A1/late-winner regressions passed. AST/diff and bounded OpenAPI/request-schema checks passed.
       No formal spec-validator/typecheck tooling installed; no Linux/CI or natural-media E2E claim. UI untouched.
-- [ ] Overall remains PENDING_VALIDATION / BLOCKED: separate live Council contract acceptance and valid focused
-      independent reviews/adjudication unconfirmed; Windows/Ubuntu CI pending for authorized push/PR;
-      owner review required before commit. No new Council, commit, push, merge or deployment performed.
+- At this checkpoint, Council acceptance, focused reviews, hosted CI and owner review were still pending.
+  The [final acceptance](DECISIONS.md#2026-11-11--s22a-final-acceptance) records their disposition.
 - Evidence: external engineering run S22A-20261107T162921Z, S22A_ENGINEERING_ACCEPTANCE.md and manifests.
 
 ### S1 Activation F1 — 2026-11-07
@@ -713,7 +718,7 @@ costs have no data until their phases; nothing is invented to fill them.
       Backend original 32 dirty entries preserved; current 44 entries contain the bounded F1 changes.
 - [ ] Next: S1 Activation F2 — controlled natural-speech OWN/LICENSED media acceptance through the deterministic chain,
       local model readiness and failure/restart checks, before separately authorized Backend/Review UI reconciliation.
-- [ ] S2.2A remains PENDING_VALIDATION / BLOCKED under its existing independent gates; F1 does not close them.
+- S2.2A acceptance was still pending at the F1 checkpoint.
 
 Recovery checkpoint and execution evidence: C:/Users/agai2/.codex/engineering_runs/F1-20261107T173225Z/.
 No UI edits, package installation, Council/API calls, commit, push, merge or deployment are part of F1.
@@ -733,7 +738,7 @@ No UI edits, package installation, Council/API calls, commit, push, merge or dep
 - [ ] Full GPU ASR pending: pinned Turbo model is absent. Existing CPU route remains usable; ASR policy unchanged.
 - [ ] Audible/perceptual acceptance pending, including UNCOVERED_VAD_SPAN at SOURCE 984.540–986.096 s.
       Selected clips do not overlap the warning; speech-duration coverage 0.962079 is not transcription accuracy.
-- [ ] S2.2A remains PENDING_VALIDATION / BLOCKED under its separate gates. No approval/render/publish bypass.
+- S2.2A acceptance was still pending at the F2 checkpoint. Approval, render and publication remained subject to their own gates.
 
 Evidence: C:/Users/agai2/.codex/engineering_runs/F2-20261107T182103Z/F2_ENGINEERING_ACCEPTANCE.md.
 Fresh recovery preserves 301 Backend files and the index/diffs; all pre-existing dirty work is retained.
