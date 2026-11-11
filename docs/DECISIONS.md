@@ -484,7 +484,7 @@ the S1 PipelineRun. These rows amend S2-EDITDOC-09 .. 15 where they say so; ever
 | S2.2-SAFETY-GATES | Which execution checks are authoritative? | R1/T2: S2 runtime resolves ffmpeg and ffprobe targets once, hashes executable bytes uncached before and after the version query, and invokes those resolved targets directly. Each media invocation freshly rechecks that tool against the queued runtime identity. The stat-key cache remains an S1 discovery optimization only. A mismatch fails closed with EXECUTION_IDENTITY_CHANGED. This is a pre-execution content check, not an OS-atomic protection against a hostile concurrent replacement between the check and process creation; dynamic libraries remain outside the existing binary identity. Stronger OS-specific executable pinning would need separate adjudication. |
 | S2.2-TRANSCRIPT-SAFETY | Which transcript checks does each operation perform? | A1: NEW render and every REUSE path (request, worker retry, late winner) fully verify the bound transcript bytes against its recorded SHA outside a write transaction. APPROVAL performs fresh uncached G2 of the exact master; captions disabled means no additional transcript byte rehash. Row/input identity and account isolation remain enforced. This correction changes input validation, not output bytes, recipe, QA profile or producer-key semantics: s2.approval.render/1 remains unchanged. |
 | S2.2-LATE-WINNER-SAFETY | May a commit-time winner be accepted from its row alone? | No. Commit retains the lease-token fence and account/item/class scope. After its short transaction, verify the winner through the normal G2/reuse path and recheck transcript integrity. Missing/corrupted winner cannot produce success; demote only the exact master proved broken under the fence and return a transient job failure. Approval never migrates to a replacement artifact. |
-| S2.2-COUNCIL-GATE | Is offline implementation verification independent Council approval? | No. OPUS (architecture/correctness/maintainability), ARGON (cross-module consistency/invariants/performance), KIMI (adversarial/races/corruption) remain independent read-only reviewers. All may propose justified improvements. No paid call is authorized here. Gate is PENDING_VALIDATION until separate live COMPACT_V1.1/JSON_SCHEMA acceptance, then separately authorized valid reviews. Writer remains local gpt-6.1-sol; Astra is not an API reviewer. Findings: REAL_BLOCKER / REAL_WARNING / FALSE_POSITIVE / ALREADY_COVERED. Improvements: ACCEPT / MODIFY / REJECT / DEFER, with no automatic scope expansion. |
+| S2.2-COUNCIL-GATE | Is offline implementation verification independent Council approval? | No. OPUS (architecture/correctness/maintainability), ARGON (cross-module consistency/invariants/performance), KIMI (adversarial/races/corruption) remain independent read-only reviewers. All may propose justified improvements. No paid call is authorized here. Acceptance requires a separate live COMPACT_V1.1/JSON_SCHEMA check followed by valid, separately authorized reviews. The 2026-11-11 entry records the final disposition for S2.2A. Writer remains local gpt-6.1-sol; Astra is not an API reviewer. Findings: REAL_BLOCKER / REAL_WARNING / FALSE_POSITIVE / ALREADY_COVERED. Improvements: ACCEPT / MODIFY / REJECT / DEFER, with no automatic scope expansion. |
 
 ## 2026-11-07 — S1 Activation F1 (owner-authorized implementation)
 
@@ -497,4 +497,20 @@ the S1 PipelineRun. These rows amend S2-EDITDOC-09 .. 15 where they say so; ever
 | S1-ACTIVATION-RECOVERY | What survives an interrupted finalize? | Existing source-file-first protocol and API per-upload lock remain. Before commit, SQLite rolls back run/job/pointer/rights/audits together; an intact moved source can be recovered on retry. Rollback staging restoration copies bytes atomically and never removes the source that another attempt could own; any unowned source/restore temporary remains under the existing TTL sweep. After commit, the DB is authoritative even if FINALIZED manifest update fails or the process exits. Maintenance reconciles terminal jobs; it does not create entry jobs. |
 | S1-ACTIVATION-LEGACY | Are old dormant runs activated? | No. A schema-1 QUEUED development run with no current job is preserved; replay returns LEGACY_RUN_NOT_ACTIVATED and asks for a new upload. Do not bulk enqueue legacy rows. Terminal/fan-out runs with NULL current_job_id are not classified as legacy solely by that NULL. |
 
-F1 is a bounded engineering slice, not natural-speech E2E acceptance, UI integration, S2.2A Council approval or a change to S1 → S2 → S3 → S4. S2.2A remains PENDING_VALIDATION / BLOCKED under its separate gates.
+F1 is a bounded engineering slice, not natural-speech E2E acceptance, UI integration, S2.2A Council approval or a change to S1 → S2 → S3 → S4. S2.2A acceptance was still pending when F1 was recorded.
+
+## 2026-11-11 — S2.2A final acceptance
+
+**S2.2A is closed.** [PR #26](https://github.com/nugamak/AIContentFactory/pull/26) merged the approval master Backend into `main` as [9bd6d8a](https://github.com/nugamak/AIContentFactory/commit/9bd6d8aecc042c1ac756ae5f621de56272e48ea9).
+[CI #84](https://github.com/nugamak/AIContentFactory/actions/runs/43001855487) passed on `main`. The actual checkout in all three job logs was
+`9bd6d8aecc042c1ac756ae5f621de56272e48ea9`, whose Git tree matches the owner-accepted PR head `0a9da0f`.
+
+G12 passed on Windows (2184 passed, 7 skipped), Ubuntu (2183 passed, 8 skipped) and web E2E (31 passed).
+Both Backend jobs passed FFmpeg/ffprobe discovery and migration → seed → config. G13 records the owner's
+acceptance of the original Backend snapshot and the CI82 follow-up delta.
+
+**G11 — `SATISFIED_WITH_OWNER_ACCEPTED_LIMITATION`.** The live OPUS `COMPACT_V1.1 / JSON_SCHEMA`
+contract passed under G10. The focused OPUS/ARGON reviews and adjudication apply to the scope they reviewed.
+The owner accepted skipping KIMI after the A/A1 timeouts, leaving no independent KIMI adversarial review.
+This exception applies to S2.2A acceptance. The owner approved the CI82 delta under G13, and regression tests
+covered it on both Backend platforms.
