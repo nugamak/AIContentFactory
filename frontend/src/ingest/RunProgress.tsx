@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../api/client";
 import { Button, ButtonLink } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -19,6 +19,15 @@ export function RunProgress({ slug, runId }: { slug: string; runId: string }) {
   const [review, setReview] = useState<ReviewRun | null>(null);
   const [jobs, setJobs] = useState<RunJob[]>([]);
   const [issue, setIssue] = useState("");
+  const statusNode = useRef<HTMLDivElement>(null);
+  const focusAfterResume = useRef(false);
+
+  useEffect(() => {
+    if (focusAfterResume.current) {
+      focusAfterResume.current = false;
+      statusNode.current?.focus({ preventScroll: true });
+    }
+  }, [cycle]);
 
   useEffect(() => {
     const scope = new AbortController();
@@ -55,7 +64,7 @@ export function RunProgress({ slug, runId }: { slug: string; runId: string }) {
 
   return <section className="stack-sm" aria-label={c.processing}>
     <h3>{c.processing}</h3>
-    <div role="status">
+    <div ref={statusNode} role="status" aria-label={c.processing} aria-live="polite" aria-atomic="true" tabIndex={-1}>
       <p>{review ? (review.counts.reviewable > 0 ? c.completed : c.noReviewable)
         : paused ? c.waitPaused : c.notConfirmed}</p>
     </div>
@@ -66,9 +75,9 @@ export function RunProgress({ slug, runId }: { slug: string; runId: string }) {
     </div>}
     <div className="row wrap">
       {review
-        ? <ButtonLink variant="primary" to={`${accountPath(slug, "review")}?run=${encodeURIComponent(runId)}`}>{c.openReview}</ButtonLink>
+        ? <ButtonLink variant="primary" to={`${accountPath(slug, "review")}?run=${encodeURIComponent(runId)}`}>{review.counts.reviewable > 0 ? c.openReview : c.openResult}</ButtonLink>
         : <ButtonLink variant="ghost" to={`/queue?account=${encodeURIComponent(slug)}`}>{c.openQueue}</ButtonLink>}
-      {paused && !review && <Button onClick={() => { setPaused(false); setIssue(""); setCycle(x => x + 1); }}>{c.checkAgain}</Button>}
+      {paused && !review && <Button onClick={() => { focusAfterResume.current = true; setPaused(false); setIssue(""); setCycle(x => x + 1); }}>{c.checkAgain}</Button>}
     </div>
   </section>;
 }

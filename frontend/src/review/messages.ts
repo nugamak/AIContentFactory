@@ -1,4 +1,11 @@
 const en = {
+  runResult: "Run result", runStatus: "Run status", runCompleted: "S1 completed.",
+  runNoClips: "No clips were created in this run.",
+  runNoReviewable: "None of the clips in this run are currently available for review.",
+  createdClips: "Clips created", runId: "Run ID", chooseSource: "Choose another source",
+  accountQueue: "Open account queue", queueScope: "The queue shows jobs for the account, not only this run.",
+  previewAvailable: "Preview available", previewUnavailable: "Preview unavailable",
+  noDiagnostic: "No further diagnostic details were provided.",
   wordHelp: "Arrow keys move focus. Home/End jump. Enter or Space selects and seeks; then set a boundary.",
   findWord: "Find a word",
   findWordHint: "Type a word and press Enter to focus its first match.",
@@ -75,6 +82,13 @@ const en = {
 };
 type Copy = { [K in keyof typeof en]: string };
 const ru: Copy = {
+  runResult: "Результат прогона", runStatus: "Статус прогона", runCompleted: "S1 завершён.",
+  runNoClips: "В этом прогоне не создано клипов.",
+  runNoReviewable: "Сейчас ни один клип этого прогона не доступен для проверки.",
+  createdClips: "Создано клипов", runId: "ID прогона", chooseSource: "Выбрать другой исходник",
+  accountQueue: "Открыть очередь аккаунта", queueScope: "Очередь показывает задания аккаунта, а не только этого прогона.",
+  previewAvailable: "Превью доступно", previewUnavailable: "Превью недоступно",
+  noDiagnostic: "Дополнительные диагностические сведения не предоставлены.",
   wordHelp: "Стрелки перемещают фокус. Home/End переходят к краям. Enter или пробел выбирает слово и перематывает видео; затем задайте границу.",
   findWord: "Найти слово",
   findWordHint: "Введите слово и нажмите Enter, чтобы перейти к первому совпадению.",

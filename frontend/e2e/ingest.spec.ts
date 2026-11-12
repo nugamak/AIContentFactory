@@ -113,7 +113,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
   expect(await page.evaluate(() => sessionStorage.getItem("aicf.s1-run:gaming"))).toBe("run-1");
   complete = true;
   await expect(page.getByText("S1 completed. This run has no clips eligible for review.")).toBeVisible({ timeout: 14_000 });
-  await expect(page.getByRole("link", { name: "Open this run in Review" })).toHaveAttribute("href", "/a/gaming/review?run=run-1");
+  await expect(page.getByRole("link", { name: "View run result" })).toHaveAttribute("href", "/a/gaming/review?run=run-1");
 });
 
 test("FIXTURE stale duplicate rights require fresh confirmation and a different operation key", async ({ page }) => {
