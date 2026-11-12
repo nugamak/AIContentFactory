@@ -29,6 +29,7 @@ export const en = {
     "completed": "S1 completed. Clips are ready for review.",
     "noReviewable": "S1 completed. This run has no clips eligible for review.",
     "openReview": "Open this run in Review",
+    "openResult": "View run result",
     "openQueue": "Open account queue",
     "checkAgain": "Check status again",
     "rightsClasses": {

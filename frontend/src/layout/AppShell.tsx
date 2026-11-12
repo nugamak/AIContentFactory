@@ -8,14 +8,12 @@ export function AppShell() {
   const { t } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
-  const first = useRef(true);
+  const previousPath = useRef(location.pathname);
 
   useEffect(() => {
     setNavOpen(false);
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
     // Move focus to the new page for keyboard and screen-reader users.
     document.getElementById("main")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);

@@ -11,6 +11,7 @@ import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
+import { RunResult } from "../review/RunResult";
 import { draftOf, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
 import "../styles/review.css";
 
@@ -39,6 +40,9 @@ function ReviewAccount() {
   const items = run?.items.filter(i => filter === "ALL" || i.review_state === filter) ?? [];
   const selected = params.has("clip") ? run?.items.find(i => i.id === params.get("clip")) : items[0];
   const missing = (params.has("run") && !run) || (params.has("clip") && !selected);
+  const zeroResult = run?.state === "COMPLETED" && run.counts.reviewable === 0;
+  const resultAnnouncement = inbox.isPending || inbox.isError ? "" : missing ? c.missing : zeroResult && run
+    ? `${run.title || run.id}. ${c.runCompleted} ${run.counts.items === 0 ? c.runNoClips : c.runNoReviewable}` : "";
   function choose(runId: string, itemId?: string) {
     if (locked) { setNotice(c.saveFirst); return; }
     setNotice(""); setShowClips(false);
@@ -47,23 +51,27 @@ function ReviewAccount() {
   return <div className="review-page">
     <PageHeader title={c.title} description={c.subtitle} actions={<Button icon={<RefreshCw />} onClick={() => void inbox.refetch()}>{c.refresh}</Button>} />
     <div className="review-context"><span className="review-eyebrow">{account?.name} / {c.inbox}</span><ButtonLink size="sm" to={"/a/" + slug + "/content"}>{lang === "ru" ? "Библиотека" : "Library"}</ButtonLink></div>
+    <div className="visually-hidden" role="status" aria-label={c.runStatus} aria-live="polite" aria-atomic="true">{resultAnnouncement}</div>
     {inbox.isPending ? <Card><SkeletonRows rows={8} /></Card> : inbox.isError ? <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} /> :
-      !runs.length ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
-        <div className="review-toolbar">
-          <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter(e.target.value as typeof filter); if (run) choose(run.id); }}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>
+      !runs.length && !missing ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
+        {runs.length > 0 && <div className="review-toolbar">
+          {!zeroResult && <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter(e.target.value as typeof filter); if (run) choose(run.id); }}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>}
           <label className="review-run">{c.run}<select aria-label={c.run} value={run?.id ?? ""} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter("ALL"); choose(e.target.value); }}>
             {missing && !run && <option value="">—</option>}
             {runs.map(r => <option key={r.id} value={r.id}>{r.title || r.id} · {r.counts.items}</option>)}
           </select></label>
-          <div className="review-filters" role="group" aria-label={c.clips}>
+          {!zeroResult && <div className="review-filters" role="group" aria-label={c.clips}>
             {(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => {
               if (locked) { setNotice(c.saveFirst); return; }
               setFilter(f); if (run) choose(run.id);
             }}>{f === "ALL" ? c.all : c[f]} <span>{f === "ALL" ? run?.items.length ?? 0 : run?.items.filter(i => i.review_state === f).length ?? 0}</span></button>)}
-          </div>
-        </div>
+          </div>}
+        </div>}
         {notice && locked && <p className="review-alert" role="status">{notice}</p>}
-        {missing ? <EmptyState icon={<Film />} title={c.missing} /> :
+        {missing ? <EmptyState icon={<Film />} title={c.missing}>
+          {params.has("run") && <p className="mono">{c.runId}: {params.get("run")}</p>}
+          <ButtonLink to={"/a/" + encodeURIComponent(slug!) + "/review"}>{c.openReview}</ButtonLink>
+        </EmptyState> : zeroResult && run && slug ? <RunResult run={run} slug={slug} c={c} /> :
         <div className="review-workspace">
           <div className="review-clip-picker" data-open={showClips}><Button className="review-clips-toggle" aria-expanded={showClips} aria-controls="review-clip-list" onClick={() => setShowClips(v => !v)}>{showClips ? c.hideClips : c.showClips} · {items.length}</Button>
           <aside id="review-clip-list" className="review-clips" aria-label={c.clips}>
@@ -188,13 +196,13 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const invalidRange = !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
   useEffect(() => { setMediaFailed(false); setWatched(null); }, [src, playbackIdentity]);
-  async function reload() {
+  async function reload({ resetDraft = false } = {}) {
     setError(""); setMessage("");
     const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: [...prefix, "inbox"] })]);
     const fresh = results[0];
     const failed = results.slice(0, 3).find(result => result && "isError" in result && result.isError);
     if (failed && "error" in failed) { setError(errorMessage(failed.error)); return false; }
-    if (fresh.data && !fresh.isError) { setDraft(draftOf(fresh.data)); setForceConflict(false); saveAttempt.current = null; }
+    if (resetDraft && fresh.data && !fresh.isError) { setDraft(draftOf(fresh.data)); setForceConflict(false); saveAttempt.current = null; }
     return true;
   }
   async function action(fn: () => Promise<void>) {
@@ -219,7 +227,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     await action(async () => {
       const saved = await api<{ version: Version }>(`${path}/edit/versions`, "POST", body, { idempotencyKey: key });
       messageVersion.current = saved.version.id;
-      const refreshed = await reload(); setMessage(refreshed ? c.saved : c.appliedRefresh);
+      const refreshed = await reload({ resetDraft: true }); setMessage(refreshed ? c.saved : c.appliedRefresh);
     });
   }
   async function decide(decision: "APPROVED" | "REJECTED" | "CLEARED") {
@@ -232,7 +240,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         ...(decision === "REJECTED" ? { reason_code: reason, note: note.trim() || null } : {}),
       });
       messageVersion.current = decisionResult.item.current_edit_version_id;
-      setRejecting(false); await reload();
+      setRejecting(false); await reload({ resetDraft: true });
       setMessage(decision === "APPROVED" ? c.approved : decision === "REJECTED" ? c.rejected : c.cleared);
     });
   }
@@ -265,7 +273,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <div className="review-actionbar__edit" role="group" aria-label={c.editView}>
         <Button aria-label={c.save} variant="primary" icon={<Save />} disabled={!canWrite || invalidRange || (!changed && editData.persisted)} onClick={() => void save()}><span className="review-long-label">{busy ? c.busy : c.save}</span><span className="review-short-label">{c.saveShort}</span></Button>
         <Button aria-label={c.render} icon={<Film />} disabled={!canWrite || changed || activeRender || !!ready} onClick={() => void action(async () => {
-          await api(`${path}/approval-render`, "POST", { edit_version_id: currentId }); await reload();
+          await api(`${path}/approval-render`, "POST", { edit_version_id: currentId }); await reload({ resetDraft: true });
         })}><span className="review-long-label">{c.render}</span><span className="review-short-label">{c.renderShort}</span></Button>
       </div>
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
@@ -291,7 +299,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
-    {conflict && <div className="review-alert" role="alert">{c.conflict} <Button disabled={busy} onClick={() => void reload()}>{c.reload}</Button></div>}
+    {conflict && <div className="review-alert" role="alert">{c.conflict} <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button></div>}
     {queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
     {error && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">{error}</div>}
     {message && <p className="review-message" role="status">{message === c.saved && ready ? c.savedMasterReady : message}</p>}
@@ -342,7 +350,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
           <div className="review-cut-summary"><span>{c.duration}</span><strong className="mono">{changed ? approxDuration === null ? "—" : `≈ ${time(approxDuration)}` : time(editData.range.duration_us)}</strong></div>
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
-          {changed && !conflict && <Button disabled={busy} onClick={() => void reload()}>{c.reload}</Button>}
+          {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
           <p className="review-muted">{c.captions}</p>
         </div>
       </div>

@@ -10,6 +10,7 @@ const save = (page: Page) => page.getByRole("button", { name: "Save new version"
 
 async function setup(page: Page, outcome: { code?: string; success?: boolean; detail?: unknown } = {}) {
   const data = fixtureResponses();
+  const failedReads = new Set<string>();
   const requests: { method: string; path: string; body?: unknown; key?: string }[] = [];
   const unexpected: string[] = [];
   const errors: string[] = [];
@@ -26,6 +27,7 @@ async function setup(page: Page, outcome: { code?: string; success?: boolean; de
     requests.push({ method, path: url.pathname, ...(method === "POST" ? {
       body: request.postDataJSON(), key: request.headers()["idempotency-key"] } : {}) });
     const reply = (status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (method === "GET" && failedReads.has(url.pathname)) return reply(503, { detail: { message: "FIXTURE: temporary read failure." } });
     if (method === "GET" && url.pathname in data) return reply(200, data[url.pathname]);
     if (method === "POST" && [fixture.path + "/edit/versions", fixture.path + "/approval-render", fixture.path + "/review"].includes(url.pathname)) {
       if (!outcome.success) return reply(409, { detail: outcome.detail ?? { ...(outcome.code ? { code: outcome.code } : {}),
@@ -57,7 +59,7 @@ async function setup(page: Page, outcome: { code?: string; success?: boolean; de
   await expect(page.getByRole("button", { name: "Render master", exact: true })).toBeEnabled();
   // Freeze polling after initial load; any extra read caused by the mutation is now observable.
   await page.clock.pauseAt(new Date(Date.now() + 100));
-  return { requests, unexpected, errors, data };
+  return { requests, unexpected, errors, data, failedReads };
 }
 
 async function draft(page: Page) {
@@ -66,6 +68,54 @@ async function draft(page: Page) {
   await page.getByLabel("Framing", { exact: true }).selectOption("FIT_BLUR");
   await expect(save(page)).toBeEnabled();
   await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), draftKey)).toContain('"first":1');
+}
+
+for (const code of [undefined, "STALE_VERSION", "RENDER_UNAVAILABLE"]) {
+  test("FIXTURE read retry preserves draft and save identity: " + (code ?? "unsaved"), async ({ page }, testInfo) => {
+    const audit = await setup(page, { code });
+    await draft(page);
+    if (code) {
+      await save(page).click();
+      await expect(page.locator(".review-alert--error")).toBeVisible();
+    }
+    const stored = await page.evaluate(key => sessionStorage.getItem(key), draftKey);
+    const mutationsBefore = audit.requests.filter(r => r.method !== "GET");
+    audit.failedReads.add(fixture.path + "/approval-render");
+    const failed = page.waitForResponse(response => new URL(response.url()).pathname === fixture.path + "/approval-render" && response.status() === 503);
+    await page.clock.runFor(2500);
+    await (await failed).finished();
+    await page.clock.runFor(100);
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(save(page)).toBeDisabled();
+    audit.failedReads.clear();
+    const recovered = page.waitForResponse(response => new URL(response.url()).pathname === fixture.path + "/approval-render" && response.status() === 200);
+    await retry.click();
+    await (await recovered).finished();
+    // React Query batches read notifications via timers, including under the paused fixture clock.
+    await page.clock.runFor(100);
+    await expect(retry).toHaveCount(0);
+    // Include later polling: a successful read must never silently discard a draft.
+    await page.clock.runFor(6500);
+    await expect(page.getByLabel("First word", { exact: true })).toHaveValue("1");
+    await expect(page.getByLabel("Last word", { exact: true })).toHaveValue("6");
+    await expect(page.getByLabel("Framing", { exact: true })).toHaveValue("FIT_BLUR");
+    expect(await page.evaluate(key => sessionStorage.getItem(key), draftKey)).toBe(stored);
+    await expect(conflict(page)).toHaveCount(code === "STALE_VERSION" ? 1 : 0);
+    await expect(save(page)).toBeEnabled({ enabled: code !== "STALE_VERSION" });
+    expect(audit.requests.filter(r => r.method !== "GET")).toEqual(mutationsBefore);
+    if (code === "RENDER_UNAVAILABLE") {
+      // A separate user click repeating the same body retains its idempotency key.
+      await save(page).click();
+      await expect(page.locator(".review-alert--error")).toBeVisible();
+      const mutations = audit.requests.filter(r => r.method !== "GET");
+      expect(mutations).toHaveLength(2);
+      expect(mutations[1]).toEqual(mutations[0]);
+    }
+    expect(audit.errors).toEqual([]); expect(audit.unexpected).toEqual([]);
+    await testInfo.attach("fixture-requests", { body: JSON.stringify(audit.requests), contentType: "application/json" });
+    if (!code) await page.screenshot({ path: testInfo.outputPath("draft-after-read-retry.png"), fullPage: true });
+  });
 }
 
 const cases = [
