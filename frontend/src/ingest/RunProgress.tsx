@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../api/client";
 import { Button, ButtonLink } from "../components/primitives";
+import { useRunAnnouncement } from "../components/RunAnnouncement";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 import type { ReviewRun } from "../review/types";
@@ -62,13 +63,24 @@ export function RunProgress({ slug, runId }: { slug: string; runId: string }) {
     return () => { scope.abort(); window.clearTimeout(timer); };
   }, [slug, runId, cycle]);
 
-  return <section className="stack-sm" aria-label={c.processing}>
+  const summary = review ? (review.counts.reviewable > 0 ? c.completed : c.noReviewable)
+    : paused ? c.waitPaused : c.notConfirmed;
+  const problem = issue && !review ? `${c.statusUnavailable} ${issue}` : "";
+  // Pausing and its cause are one announcement. Identical polls leave the message untouched.
+  // On explicit resume the visible summary receives focus; it must not also be live.
+  useRunAnnouncement(review ? summary : paused ? `${summary} ${problem}`.trim() : "");
+
+  return <section className="stack-sm">
     <h3>{c.processing}</h3>
-    <div ref={statusNode} role="status" aria-label={c.processing} aria-live="polite" aria-atomic="true" tabIndex={-1}>
-      <p>{review ? (review.counts.reviewable > 0 ? c.completed : c.noReviewable)
-        : paused ? c.waitPaused : c.notConfirmed}</p>
+    <div ref={statusNode} data-run-progress tabIndex={-1}>
+      <p>{summary}</p>
     </div>
-    {issue && !review && <p role="alert">{c.statusUnavailable} {issue}</p>}
+    {/* Keep one error surface mounted before a response arrives. Errors must not
+        also queue in the polite announcer after Narrator finishes page reading. */}
+    <div data-run-error role="alert" aria-atomic="true">
+      {!paused && problem && <p data-run-problem>{problem}</p>}
+    </div>
+    {paused && problem && <p data-run-problem>{problem}</p>}
     {!review && jobs.length > 0 && <div>
       <p>{c.observedJobs}</p>
       <ul>{jobs.slice(0, 6).map(job => <li key={job.id}>{job.stage} · {job.state}</li>)}</ul>
