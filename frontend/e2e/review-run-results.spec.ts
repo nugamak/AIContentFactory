@@ -89,7 +89,7 @@ for (const blocked of [false, true]) {
     const audit = await fixture(page, [resultRun("another-run"), run]);
     await page.goto(reviewUrl(run.id));
     const result = page.getByRole("region", { name: "Run result", exact: true });
-    const status = page.getByRole("status", { name: "Run status", exact: true });
+    const status = page.locator("[data-run-announcement]");
     await expect(result).toBeVisible();
     await expect(result).toContainText(run.title);
     await expect(result).toContainText(run.id);
@@ -117,7 +117,7 @@ for (const nonempty of [false, true]) {
     const audit = await fixture(page, nonempty ? [resultRun("another-run")] : []);
     await page.goto(reviewUrl("absent-run"));
     await expect(page.locator(".state__title").filter({ hasText: missingText })).toBeVisible();
-    await expect(page.getByRole("status", { name: "Run status", exact: true })).toHaveText(missingText);
+    await expect(page.locator("[data-run-announcement]")).toHaveText(missingText);
     await expect(page.getByText("Run ID: absent-run", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open Review", exact: true })).toHaveAttribute("href", "/a/gaming/review");
     await expect(page.getByText("Your next great clip starts here", { exact: true })).toHaveCount(0);
@@ -144,16 +144,16 @@ test("FIXTURE zero-result SPA transition preserves account/run and focuses main"
   const run = resultRun("run-empty");
   const audit = await fixture(page, [resultRun("another-run"), run], run.id);
   await page.goto("/a/gaming/overview");
-  const progress = page.getByRole("status", { name: "S1 processing", exact: true });
+  const progress = page.locator("[data-run-progress]");
   await expect(progress).toContainText("S1 completed.");
-  await expect(progress).toHaveAttribute("aria-live", "polite");
-  await expect(progress).toHaveAttribute("aria-atomic", "true");
+  await expect(page.locator("[data-run-announcement]")).toHaveAttribute("aria-live", "polite");
+  await expect(page.locator("[data-run-announcement]")).toHaveAttribute("aria-atomic", "true");
   const link = page.getByRole("link", { name: "View run result", exact: true });
   await expect(link).toHaveAttribute("href", reviewUrl(run.id));
   await link.focus(); await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp("/a/gaming/review\\?run=" + run.id + "$"));
   await expect(page.locator("main")).toBeFocused();
-  await expect(page.getByRole("status", { name: "Run status", exact: true })).toHaveText(`${run.title}. ${emptySummary}`);
+  await expect(page.locator("[data-run-announcement]")).toHaveText(`${run.title}. ${emptySummary}`);
   await expect(page.getByLabel("Source run", { exact: true })).toHaveValue(run.id);
   readOnly(audit);
 });
@@ -164,11 +164,12 @@ test("FIXTURE query-only run selection keeps focus; unchanged polling does not r
   const audit = await fixture(page, [empty, blocked]);
   await page.clock.install();
   await page.goto(reviewUrl(empty.id));
-  const status = page.getByRole("status", { name: "Run status", exact: true });
+  const status = page.locator("[data-run-announcement]");
   await expect(status).toHaveText(`${empty.title}. ${emptySummary}`);
   await page.clock.pauseAt(new Date(Date.now() + 100));
   const select = page.getByLabel("Source run", { exact: true });
   await select.focus(); await select.selectOption(blocked.id);
+  await page.clock.runFor(200);
   await expect(status).toHaveText(`${blocked.title}. ${blockedSummary}`);
   await expect(select).toBeFocused();
   expect(new URL(page.url()).searchParams.get("run")).toBe(blocked.id);
@@ -183,7 +184,7 @@ test("FIXTURE query-only run selection keeps focus; unchanged polling does not r
   const polled = page.waitForResponse(response => new URL(response.url()).pathname === inboxPath && response.status() === 200);
   await page.clock.runFor(3500);
   await (await polled).finished();
-  await page.clock.runFor(100);
+  await page.clock.runFor(200);
   await expect(status).toHaveText(`${blocked.title}. ${blockedSummary}`);
   await expect(status).toHaveAttribute("data-fixture-text-changes", "0");
   await expect(select).toBeFocused();
@@ -215,13 +216,38 @@ for (const ready of [false, true]) {
     audit.control.runBody = { detail: "FIXTURE status read failed" };
     await page.clock.install();
     await page.goto("/a/gaming/overview");
-    const status = page.getByRole("status", { name: "S1 processing", exact: true });
+    const status = page.locator("[data-run-progress]");
     await expect(status).toContainText("Completion is not confirmed.");
-    await expect(status).toHaveAttribute("aria-live", "polite");
-    await expect(status).toHaveAttribute("aria-atomic", "true");
-    await expect(page.getByRole("alert").filter({ hasText: "FIXTURE status read failed" })).toBeVisible();
-    await page.clock.fastForward(20 * 60_000 + 8_000);
+    const announcement = page.locator("[data-run-announcement]");
+    await expect(announcement).toHaveAttribute("aria-live", "polite");
+    await expect(announcement).toHaveAttribute("aria-atomic", "true");
+    await expect(status).not.toHaveAttribute("aria-live");
+    await expect(status).not.toHaveAttribute("aria-label");
+    await expect(page.locator("[data-run-problem]")).toContainText("FIXTURE status read failed");
+    // Start the final read before the deadline, then deliver its exact fixture
+    // cause after it. Jumping first would start a 1 ms read and race body parsing
+    // against the real AbortSignal timeout, which Playwright's clock does not fake.
+    let readStarted!: () => void;
+    let releaseRead!: () => void;
+    const pendingRead = new Promise<void>(resolve => { readStarted = resolve; });
+    const heldReply = new Promise<void>(resolve => { releaseRead = resolve; });
+    await page.route("**" + runPath(run.id), async route => {
+      readStarted();
+      await heldReply;
+      await route.fallback();
+    }, { times: 1 });
+    const lastRead = page.waitForResponse(response => new URL(response.url()).pathname === runPath(run.id) && response.status() === 504);
+    await page.clock.runFor(8100);
+    await pendingRead;
+    try {
+      const now = await page.evaluate(() => Date.now());
+      await page.clock.setSystemTime(now + 20 * 60_000 + 8_000);
+    } finally { releaseRead(); }
+    await (await lastRead).finished();
     await expect(status).toHaveText("Status checks have paused. Completion has not been confirmed.");
+    await page.clock.runFor(200);
+    await expect(announcement).toHaveText("Status checks have paused. Completion has not been confirmed. Could not verify the latest status. FIXTURE status read failed");
+    await expect(page.locator("[data-run-problem][role=alert]")).toHaveCount(0);
     const settled = audit.requests.filter(request => request.path === runPath(run.id)).length;
     await page.clock.fastForward(60_000);
     expect(audit.requests.filter(request => request.path === runPath(run.id))).toHaveLength(settled);
@@ -230,18 +256,96 @@ for (const ready of [false, true]) {
     const checked = page.waitForResponse(response => new URL(response.url()).pathname === runPath(run.id) && response.status() === 409);
     const again = page.getByRole("button", { name: "Check status again", exact: true });
     await again.focus(); await page.keyboard.press("Enter");
-    await (await checked).finished(); await page.clock.runFor(100);
+    await (await checked).finished(); await page.clock.runFor(200);
     await expect(status).toBeFocused();
     await expect(status).toContainText("Completion is not confirmed.");
-    await expect(page.getByRole("alert").filter({ hasText: "FIXTURE status read failed" })).toHaveCount(0);
+    await expect(announcement).toHaveText("");
+    await expect(page.locator("[data-run-problem]")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "View run result", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open this run in Review", exact: true })).toHaveCount(0);
     audit.control.runStatus = 200; audit.control.runBody = run;
     const complete = page.waitForResponse(response => new URL(response.url()).pathname === runPath(run.id) && response.status() === 200);
-    await page.clock.runFor(8100); await (await complete).finished(); await page.clock.runFor(100);
+    await page.clock.runFor(8100); await (await complete).finished(); await page.clock.runFor(200);
     await expect(status).toHaveText(ready ? "S1 completed. Clips are ready for review." : "S1 completed. This run has no clips eligible for review.");
     await expect(status).toBeFocused();
     await expect(page.getByRole("link", { name: ready ? "Open this run in Review" : "View run result", exact: true })).toHaveAttribute("href", reviewUrl(run.id));
     readOnly(audit);
   });
 }
+
+test("FIXTURE one pause announcement includes its cause, stays stable, and cancels on navigation", async ({ page }) => {
+  const run = resultRun("run-paused");
+  const audit = await fixture(page, [run], run.id);
+  audit.control.runStatus = 404;
+  audit.control.runBody = { detail: "FIXTURE run unavailable" };
+  await page.goto("/a/gaming/overview");
+  const announcement = page.locator("[data-run-announcement]");
+  await expect(announcement).toHaveText("Status checks have paused. Completion has not been confirmed. Could not verify the latest status. FIXTURE run unavailable");
+  await expect(announcement).not.toHaveAttribute("aria-label");
+  await expect(page.locator("[data-run-problem][role=alert]")).toHaveCount(0);
+  await announcement.evaluate(node => {
+    node.setAttribute("data-changes", "0");
+    new MutationObserver(records => {
+      if (records.some(record => record.type === "characterData" || record.type === "childList")) {
+        node.setAttribute("data-changes", String(Number(node.getAttribute("data-changes")) + 1));
+      }
+    }).observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  await page.clock.install();
+  await page.clock.runFor(9000);
+  await expect(announcement).toHaveAttribute("data-changes", "0");
+  const link = page.locator('a[href="/a/gaming/review"]').first();
+  await link.focus(); await link.press("Enter");
+  await page.clock.runFor(300);
+  await expect(announcement).toHaveText(`${run.title}. ${emptySummary}`);
+  await expect(page.locator("main")).toBeFocused();
+  readOnly(audit);
+});
+
+
+test("FIXTURE status error has one alert, no polite echo, no poll repeats and no focus theft", async ({ page }) => {
+  const run = resultRun("run-error");
+  const audit = await fixture(page, [run], run.id);
+  audit.control.runStatus = 409;
+  audit.control.runBody = { detail: { code: "RUN_NOT_REVIEWABLE", message: "FIXTURE running" } };
+  await page.clock.install();
+  await page.goto("/a/gaming/overview");
+  const error = page.locator("[data-run-error]");
+  const announcement = page.locator("[data-run-announcement]");
+  await expect(error).toHaveText("");
+  await expect(error).toHaveAttribute("role", "alert");
+  await expect(error).toHaveAttribute("aria-atomic", "true");
+  await error.evaluate(node => {
+    node.setAttribute("data-fixture-changes", "0");
+    new MutationObserver(records => {
+      if (records.some(r => r.type === "characterData" || r.type === "childList")) {
+        node.setAttribute("data-fixture-changes", String(Number(node.getAttribute("data-fixture-changes")) + 1));
+      }
+    }).observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  const queue = page.getByRole("link", { name: "Open account queue", exact: true });
+  await queue.focus();
+  audit.control.runStatus = 500;
+  audit.control.runBody = { detail: "FIXTURE status unavailable" };
+  const fail = page.waitForResponse(r => new URL(r.url()).pathname === runPath(run.id) && r.status() === 500);
+  await page.clock.runFor(8200); await (await fail).finished(); await page.clock.runFor(250);
+  await expect(error).toHaveText("Could not verify the latest status. FIXTURE status unavailable");
+  await expect(announcement).toHaveText("");
+  await expect(queue).toBeFocused();
+  const originalChanges = await error.getAttribute("data-fixture-changes");
+  expect(Number(originalChanges)).toBeGreaterThan(0);
+  for (let i = 0; i < 3; i++) {
+    const next = page.waitForResponse(r => new URL(r.url()).pathname === runPath(run.id) && r.status() === 500);
+    await page.clock.runFor(8200); await (await next).finished(); await page.clock.runFor(250);
+  }
+  await expect(error).toHaveAttribute("data-fixture-changes", originalChanges!);
+  await expect(announcement).toHaveText("");
+  await expect(queue).toBeFocused();
+  await expect(page.getByRole("link", { name: "View run result", exact: true })).toHaveCount(0);
+  audit.control.runStatus = 200; audit.control.runBody = run;
+  const done = page.waitForResponse(r => new URL(r.url()).pathname === runPath(run.id) && r.status() === 200);
+  await page.clock.runFor(8200); await (await done).finished(); await page.clock.runFor(250);
+  await expect(error).toHaveText("");
+  await expect(announcement).toContainText("S1 completed.");
+  readOnly(audit);
+});

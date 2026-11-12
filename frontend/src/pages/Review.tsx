@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon,
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError, errorMessage } from "../api/client";
+import { useRunAnnouncement } from "../components/RunAnnouncement";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
 import { EmptyState, ErrorState } from "../components/states";
@@ -43,6 +44,7 @@ function ReviewAccount() {
   const zeroResult = run?.state === "COMPLETED" && run.counts.reviewable === 0;
   const resultAnnouncement = inbox.isPending || inbox.isError ? "" : missing ? c.missing : zeroResult && run
     ? `${run.title || run.id}. ${c.runCompleted} ${run.counts.items === 0 ? c.runNoClips : c.runNoReviewable}` : "";
+  useRunAnnouncement(resultAnnouncement);
   function choose(runId: string, itemId?: string) {
     if (locked) { setNotice(c.saveFirst); return; }
     setNotice(""); setShowClips(false);
@@ -51,7 +53,6 @@ function ReviewAccount() {
   return <div className="review-page">
     <PageHeader title={c.title} description={c.subtitle} actions={<Button icon={<RefreshCw />} onClick={() => void inbox.refetch()}>{c.refresh}</Button>} />
     <div className="review-context"><span className="review-eyebrow">{account?.name} / {c.inbox}</span><ButtonLink size="sm" to={"/a/" + slug + "/content"}>{lang === "ru" ? "Библиотека" : "Library"}</ButtonLink></div>
-    <div className="visually-hidden" role="status" aria-label={c.runStatus} aria-live="polite" aria-atomic="true">{resultAnnouncement}</div>
     {inbox.isPending ? <Card><SkeletonRows rows={8} /></Card> : inbox.isError ? <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} /> :
       !runs.length && !missing ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
         {runs.length > 0 && <div className="review-toolbar">

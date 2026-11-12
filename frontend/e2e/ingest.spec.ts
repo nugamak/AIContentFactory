@@ -47,7 +47,7 @@ test("FIXTURE a network timeout remains unconfirmed and automatic observation is
   await expect(page.getByRole("alert").filter({ hasText: "Could not verify the latest status." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open this run in Review" })).toHaveCount(0);
   await page.clock.fastForward(20 * 60_000 + 8_000);
-  await expect(page.getByText("Status checks have paused. Completion has not been confirmed.")).toBeVisible();
+  await expect(page.locator("[data-run-progress]").getByText("Status checks have paused. Completion has not been confirmed.", { exact: true })).toBeVisible();
   const settled = checks;
   await page.clock.fastForward(60_000);
   expect(checks).toBe(settled);
@@ -112,7 +112,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
   expect(attempts[1]).toEqual(attempts[0]);
   expect(await page.evaluate(() => sessionStorage.getItem("aicf.s1-run:gaming"))).toBe("run-1");
   complete = true;
-  await expect(page.getByText("S1 completed. This run has no clips eligible for review.")).toBeVisible({ timeout: 14_000 });
+  await expect(page.locator("[data-run-progress]").getByText("S1 completed. This run has no clips eligible for review.", { exact: true })).toBeVisible({ timeout: 14_000 });
   await expect(page.getByRole("link", { name: "View run result" })).toHaveAttribute("href", "/a/gaming/review?run=run-1");
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
+import { RunAnnouncementProvider } from "../components/RunAnnouncement";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -27,7 +28,7 @@ export function AppShell() {
   }, [navOpen]);
 
   return (
-    <div className="shell">
+    <RunAnnouncementProvider><div className="shell">
       <a href="#main" className="skip-link">
         {t.nav.skip}
       </a>
@@ -39,6 +40,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
+    </div></RunAnnouncementProvider>
   );
 }
