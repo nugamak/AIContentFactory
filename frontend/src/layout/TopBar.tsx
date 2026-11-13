@@ -1,5 +1,5 @@
 import { Activity, Bell, Cpu, Gauge, HardDrive, Menu, MemoryStick, MonitorCog, OctagonX, Play } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useKillSwitch, useSystemStatus, useTelemetry } from "../api/hooks";
@@ -209,7 +209,7 @@ export function useNoticeText() {
   };
 }
 
-export function TopBar({ onMenu }: { onMenu: () => void }) {
+export function TopBar({ onMenu, menuOpen, menuRef }: { onMenu: () => void; menuOpen: boolean; menuRef: Ref<HTMLButtonElement> }) {
   const { t, f, plural } = useI18n();
   const fmt = useFmt();
   const noticeText = useNoticeText();
@@ -225,7 +225,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="topbar">
-      <Button variant="ghost" iconOnly icon={<Menu />} className="topbar__menu" onClick={onMenu}>
+      <Button ref={menuRef} variant="ghost" iconOnly icon={<Menu />} className="topbar__menu" onClick={onMenu}
+        aria-expanded={menuOpen} aria-controls="studio-navigation">
         {t.nav.open}
       </Button>
 

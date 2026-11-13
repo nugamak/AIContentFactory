@@ -1,0 +1,67 @@
+/* UI-VISUAL-1: shell/navigation. Routes, business states and API contracts
+   remain unchanged. Studio tokens are scoped to the shell, not global overlays. */
+.studio-shell {
+  --bg: oklch(18% 0.007 170);
+  --surface-0: oklch(16% 0.007 170);
+  --surface-1: oklch(21% 0.007 170);
+  --surface-2: oklch(25% 0.007 170);
+  --surface-3: oklch(29% 0.007 170);
+  --text: oklch(94% 0.006 155);
+  --text-2: oklch(77% 0.008 155);
+  --text-3: oklch(66% 0.009 155);
+  --accent: oklch(85% 0.1 155);
+  --accent-2: oklch(90% 0.08 155);
+  --accent-dim: oklch(85% 0.1 155 / 13%);
+  --accent-line: oklch(85% 0.1 155 / 42%);
+  --text-on-accent: oklch(19% 0.02 155);
+  --sidebar-w: 256px;
+  --topbar-h: 64px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.studio-shell .sidebar { background: var(--surface-0); }
+.studio-shell .sidebar__brand { gap: 10px; padding: 0 20px; }
+.studio-shell .brand-mark { color: var(--accent); font-size: 25px; font-weight: 750; letter-spacing: -1.5px; }
+.studio-shell .sidebar__product { font-size: 14px; letter-spacing: -0.025em; }
+.studio-shell .sidebar__brand-text { min-width: 0; gap: 4px; }
+.studio-shell .sidebar__version { font-size: 10px; }
+.studio-shell .sidebar__nav { padding: 8px 12px 24px; scrollbar-gutter: stable; }
+.studio-shell .sidebar__group { margin-top: 20px; }
+.studio-shell .sidebar__group + .sidebar__group { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line-3); }
+.studio-shell .sidebar__group-label { padding: 0 12px 10px; color: var(--text-3); font-size: 10px; letter-spacing: 0.1em; }
+.studio-shell .sidebar__scope { margin-top: 6px; font-size: 12px; color: var(--text); }
+.studio-shell .sidebar__group ul { gap: 3px; }
+.studio-shell .nav-link { min-height: 40px; height: auto; padding: 9px 12px; font-size: 13px; gap: 12px; border: 1px solid transparent; border-radius: 8px; }
+.studio-shell .nav-link .truncate { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.studio-shell .nav-link svg { width: 18px; height: 18px; color: currentColor; }
+.studio-shell .nav-link.is-active { color: var(--accent-2); background: var(--accent-dim); border-color: var(--accent-line); box-shadow: none; }
+.studio-shell .nav-link.is-active::before { content: none; }
+.studio-shell .nav-link:hover { background: var(--surface-3); color: var(--text); }
+.studio-shell .nav-link.is-active:hover { background: var(--accent-dim); color: var(--accent-2); }
+.studio-shell .nav-link__soon { color: var(--text-3); }
+.studio-shell :is(.nav-link, .topbar button, .topbar select, .sidebar__close):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; box-shadow: none; }
+.studio-shell .topbar { background: var(--surface-0); backdrop-filter: none; padding-inline: 24px; gap: 12px; }
+.studio-shell .acct-select { background: var(--surface-1); border-radius: 8px; }
+.studio-shell .content { padding-top: 28px; }
+.studio-shell .sidebar__close { display: none; margin-left: auto; flex: none; }
+
+@media (max-width: 1100px) {
+  .studio-shell { --sidebar-w: 232px; }
+  .studio-shell .topbar { padding-inline: 16px; gap: 8px; }
+}
+
+@media (max-width: 960px) {
+  .studio-shell .sidebar { width: min(300px, 88vw); visibility: hidden; }
+  .studio-shell .sidebar.is-open { visibility: visible; }
+  .studio-shell .sidebar__brand { padding-inline: 16px; }
+  .studio-shell .sidebar__close { display: inline-flex; }
+  .studio-shell .nav-link { min-height: 44px; }
+  .studio-shell :is(.sidebar__close, .topbar__menu) { width: 44px; height: 44px; }
+  .studio-shell .topbar { padding-inline: 12px; }
+  .studio-shell .content { padding-top: 20px; }
+}
+
+@media (max-width: 400px) {
+  .studio-shell .topbar { gap: 4px; padding-inline: 8px; }
+}

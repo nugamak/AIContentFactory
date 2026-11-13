@@ -1,6 +1,9 @@
+import { X } from "lucide-react";
+import { forwardRef } from "react";
 import { NavLink } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
 import { useI18n } from "../i18n";
+import { Button } from "../components/primitives";
 import { useShowUpcoming } from "../lib/useUpcoming";
 import { accountPath, useCurrentAccount } from "./AccountContext";
 import { ACCOUNT_NAV, FACTORY_NAV, type NavItem } from "./nav";
@@ -37,7 +40,7 @@ function Items({ items, href, onNavigate }: { items: NavItem[]; href: (item: Nav
   );
 }
 
-export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
+export const Sidebar = forwardRef<HTMLElement, { open: boolean; onNavigate: () => void; onClose: () => void }>(function Sidebar({ open, onNavigate, onClose }, ref) {
   const status = useSystemStatus();
   const { t } = useI18n();
   const { accounts, target } = useCurrentAccount();
@@ -47,18 +50,16 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const accountItems = upcoming ? ACCOUNT_NAV : ACCOUNT_NAV.filter((i) => i.soon === undefined);
 
   return (
-    <aside className={`sidebar${open ? " is-open" : ""}`} aria-label={t.nav.main}>
+    <aside ref={ref} id="studio-navigation" className={`sidebar${open ? " is-open" : ""}`} aria-label={t.nav.main}>
       <div className="sidebar__brand">
         <span className="brand-mark" aria-hidden>
-          <svg viewBox="0 0 32 32" width="22" height="22">
-            <rect width="32" height="32" rx="8" fill="#1a1c24" />
-            <path d="M9 21.5V10.5h3.2l3.8 6.3 3.8-6.3H23v11h-2.8v-6.6l-3.3 5.3h-1.8l-3.3-5.3v6.6z" fill="#9aa2ff" />
-          </svg>
+          CF
         </span>
         <div className="sidebar__brand-text">
           <span className="sidebar__product">{t.nav.product}</span>
           <span className="sidebar__version mono">{version ? `v${version}` : t.nav.controlCenter}</span>
         </div>
+        <Button variant="ghost" iconOnly icon={<X />} className="sidebar__close" onClick={onClose}>{t.nav.close}</Button>
       </div>
       <nav className="sidebar__nav">
         {target && (
@@ -77,4 +78,4 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       </nav>
     </aside>
   );
-}
+});
