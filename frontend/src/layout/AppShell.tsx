@@ -71,14 +71,34 @@ export function AppShell() {
   useEffect(() => {
     // Keep the CSS breakpoint and focus lifecycle in sync on resize/zoom.
     const narrow = window.matchMedia("(max-width: 960px)");
+    let desktopNavFocused = !narrow.matches && sidebarRef.current?.contains(document.activeElement) === true;
+    const onFocusIn = (event: FocusEvent) => {
+      desktopNavFocused = !narrow.matches && event.target instanceof Node && sidebarRef.current?.contains(event.target) === true;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      // CSS can blur the desktop link before matchMedia's change event. Keep
+      // ownership only for that narrow-layout blur, not an explicit focus move.
+      if (!narrow.matches || event.relatedTarget) desktopNavFocused = false;
+    };
+    const onWindowBlur = () => { desktopNavFocused = false; };
     const onChange = () => {
       if (!narrow.matches && navOpen) closeNav();
-      else if (narrow.matches && !navOpen && sidebarRef.current?.contains(document.activeElement)) {
+      else if (narrow.matches && !navOpen && desktopNavFocused && document.hasFocus()
+        && (document.activeElement === document.body || sidebarRef.current?.contains(document.activeElement))) {
         menuRef.current?.focus({ preventScroll: true });
       }
+      desktopNavFocused = false;
     };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    window.addEventListener("blur", onWindowBlur);
     narrow.addEventListener("change", onChange);
-    return () => narrow.removeEventListener("change", onChange);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      window.removeEventListener("blur", onWindowBlur);
+      narrow.removeEventListener("change", onChange);
+    };
   }, [closeNav, navOpen]);
 
   return (

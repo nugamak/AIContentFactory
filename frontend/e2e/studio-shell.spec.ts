@@ -145,6 +145,122 @@ test("FIXTURE open drawer releases background and focus when resized to desktop"
   readOnly(audit);
 });
 
+test("FIXTURE desktop sidebar keyboard focus survives repeated breakpoints without announcements", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const announcement = page.locator("[data-run-announcement]");
+  await expect(announcement).toContainText("FIXTURE studio-empty");
+  await announcement.evaluate(node => {
+    node.setAttribute("data-focus-fixture", "same-node");
+    node.setAttribute("data-focus-mutations", "0");
+    new MutationObserver(records => {
+      node.setAttribute("data-focus-mutations", String(Number(node.getAttribute("data-focus-mutations")) + records.length));
+    }).observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  const menu = page.locator(".topbar__menu");
+  const settings = page.locator('#studio-navigation a[href="/settings"]');
+  for (const width of [390, 820, 360, 960]) {
+    // Arrive in the desktop navigation by keyboard, not just locator.focus().
+    await page.getByRole("combobox", { name: "Current account", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(settings).toBeFocused();
+    await page.setViewportSize({ width, height: 844 });
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#studio-navigation")).toBeHidden();
+    await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeFocused();
+    await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(15);
+    await page.keyboard.press("Shift+Tab");
+    await expect(settings).toBeFocused();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator("main")).toBeFocused();
+    await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+    await expect(page.locator(".scrim")).toHaveCount(0);
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(announcement).toHaveAttribute("data-focus-fixture", "same-node");
+    await expect(announcement).toHaveAttribute("data-focus-mutations", "0");
+    expect(await announcement.evaluate(node => node.closest("main, [inert]") === null)).toBe(true);
+    await expect(page).toHaveURL(/\/a\/gaming\/review\?run=studio-empty$/);
+    await expect(page.getByLabel("Source run", { exact: true })).toHaveValue("studio-empty");
+  }
+  await settings.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("restored-menu-focus-390.png") });
+  readOnly(audit);
+});
+
+test("FIXTURE resize never takes editor focus or changes its draft account run and live region", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  const original = fixtureResponses();
+  await page.route("**/api/accounts/gaming/review/inbox", route =>
+    route.fulfill({ json: original["/api/accounts/gaming/review/inbox"] }));
+  await page.goto("/a/gaming/review?run=fixture-run");
+  const first = page.getByLabel("First word", { exact: true });
+  await expect(first).toHaveValue("0");
+  await first.selectOption("1");
+  await expect(page.getByRole("button", { name: "Save new version", exact: true })).toBeEnabled();
+  const search = page.getByRole("searchbox", { name: "Find a word", exact: true });
+  await search.fill("fixture-word-2");
+  const announcement = page.locator("[data-run-announcement]");
+  // Populated Review does not emit a run-result announcement.
+  await expect(announcement).toBeEmpty();
+  const announcementText = await announcement.textContent();
+  await announcement.evaluate(node => node.setAttribute("data-focus-fixture", "same-editor-node"));
+  const draft = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage).sort()));
+  const storedDraft = await page.evaluate(() => sessionStorage.getItem("aicf.review-draft:gaming:fixture-clip-0"));
+  expect(JSON.parse(storedDraft ?? "null")).toMatchObject({ first: 1, last: 9 });
+  for (const control of [first, search, page.getByRole("combobox", { name: "Current account", exact: true })]) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('#studio-navigation a[href="/settings"]').focus();
+    await control.focus(); // clear any previous sidebar ownership
+    await expect(control).toBeFocused();
+    for (const width of [390, 820, 360, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(control).toBeFocused();
+      await expect(control).toBeVisible();
+      await expect(first).toHaveValue("1");
+      await expect(search).toHaveValue("fixture-word-2");
+      await expect(page.getByRole("combobox", { name: "Current account", exact: true })).toHaveValue("gaming");
+      await expect(page.getByLabel("Source run", { exact: true })).toHaveValue("fixture-run");
+      await expect(page).toHaveURL(/\/a\/gaming\/review\?run=fixture-run$/);
+      expect(await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage).sort()))).toBe(draft);
+      await expect(announcement).toHaveAttribute("data-focus-fixture", "same-editor-node");
+      await expect(announcement).toHaveAttribute("role", "status");
+      await expect(announcement).toHaveAttribute("aria-live", "polite");
+      await expect(announcement).toHaveAttribute("aria-atomic", "true");
+      await expect(announcement).toHaveText(announcementText!);
+      await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+      await expect(page.locator(".topbar__menu")).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator(".review-approval-guidance")).toContainText("unsaved");
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await search.focus();
+  await page.screenshot({ path: testInfo.outputPath("preserved-editor-draft-focus-390.png"), fullPage: true });
+  readOnly(audit);
+});
+
+test("FIXTURE deliberately blurred desktop navigation does not restore stale focus on resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const settings = page.locator('#studio-navigation a[href="/settings"]');
+  await settings.focus();
+  await expect(settings).toBeFocused();
+  await settings.evaluate(node => (node as HTMLElement).blur());
+  await expect(page.locator("body")).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".topbar__menu")).toBeVisible();
+  await expect(page.locator("body")).toBeFocused();
+  readOnly(audit);
+});
+
 test("FIXTURE browser Back and Forward close the drawer and focus main after inert is removed", async ({ page }) => {
   const audit = await shellFixture(page);
   await page.goto(reviewUrl);
