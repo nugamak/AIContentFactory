@@ -250,6 +250,7 @@ export const en = {
     controlCenter: "control center",
     main: "Main navigation",
     open: "Open navigation",
+    close: "Close navigation",
     skip: "Skip to content",
   },
   topbar: {

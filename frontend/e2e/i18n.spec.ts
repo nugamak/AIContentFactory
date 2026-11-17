@@ -21,7 +21,7 @@ test("Russian is the interface language and the page says so", async ({ page }) 
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   const nav = page.getByRole("complementary", { name: "Главное меню" });
-  await expect(nav.getByRole("link", { name: "Главная", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Обзор фабрики", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Очередь", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Прямо сейчас" })).toBeVisible();
 });

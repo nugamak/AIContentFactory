@@ -1,0 +1,390 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+import type { ReviewRun } from "../src/review/types";
+
+// Shell regression fixtures only: no Factory server, media, workers or providers.
+test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+
+const reviewUrl = "/a/gaming/review?run=studio-empty";
+const accountPaths = ["overview", "discovery", "review", "content", "branding"];
+const factoryPaths = ["/", "/accounts", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security", "/settings"];
+const expectedPaths = (slug = "gaming") => [...accountPaths.map(path => `/a/${slug}/${path}`), ...factoryPaths];
+
+async function shellFixture(page: Page, language: "en" | "ru" = "en") {
+  const data = fixtureResponses();
+  const runs: ReviewRun[] = ["studio-empty", "studio-second"].map(id => ({
+    id, title: `FIXTURE ${id}`, state: "COMPLETED", finished_at: "2026-11-13T00:00:00Z",
+    counts: { items: 0, reviewable: 0, new: 0, approved: 0, rejected: 0 }, items: [],
+  }));
+  data["/api/ui/preferences"] = { language };
+  data["/api/accounts"] = [
+    { id: "studio-gaming", slug: "gaming", name: "FIXTURE Gaming", status: "ACTIVE" },
+    { id: "studio-food", slug: "food", name: "FIXTURE Food", status: "ACTIVE" },
+  ];
+  data["/api/accounts/gaming/review/inbox"] = { runs };
+  data["/api/accounts/food/review/inbox"] = { runs };
+  data["/api/queue/jobs"] = { jobs: [], pipeline: [] };
+  const audit = { mutations: [] as string[], unexpected: [] as string[], errors: [] as string[] };
+  page.on("pageerror", error => audit.errors.push(error.message));
+  await page.addInitScript(lang => {
+    localStorage.setItem("aicf.lang", lang);
+    localStorage.setItem("aicf.upcoming", "0");
+  }, language);
+  await page.route("**/*", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== new URL(test.info().project.use.baseURL!).origin) {
+      audit.unexpected.push("Non-fixture origin");
+      return route.abort();
+    }
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (request.method() !== "GET") {
+      audit.mutations.push(request.method() + " " + url.pathname);
+      return route.fulfill({ status: 418, json: { detail: "Unexpected fixture mutation" } });
+    }
+    if (url.pathname in data) return route.fulfill({ json: data[url.pathname] });
+    audit.unexpected.push(request.method() + " " + url.pathname);
+    return route.fulfill({ status: 418, json: { detail: "Unexpected fixture request" } });
+  });
+  return audit;
+}
+
+function readOnly(audit: Awaited<ReturnType<typeof shellFixture>>) {
+  expect(audit.mutations).toEqual([]);
+  expect(audit.unexpected).toEqual([]);
+  expect(audit.errors).toEqual([]);
+}
+
+for (const language of ["en", "ru"] as const) {
+  test(`FIXTURE studio preserves 15 account/factory routes and labels (${language})`, async ({ page }) => {
+    const audit = await shellFixture(page, language);
+    await page.goto(reviewUrl);
+    const nav = page.locator("#studio-navigation");
+    await expect(nav.getByRole("link")).toHaveCount(15);
+    expect(await nav.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(expectedPaths());
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", "/a/gaming/review");
+    await expect(nav.locator(".sidebar__group-label").first()).toContainText(language === "en" ? "This account" : "Текущий аккаунт");
+    await expect(nav.locator(".sidebar__group-label").last()).toContainText(language === "en" ? "Whole factory" : "Вся фабрика");
+    await expect(nav.getByRole("link", { name: language === "en" ? "Review studio" : "Студия клипов", exact: true })).toBeVisible();
+    await expect(nav.locator(".is-soon")).toHaveCount(0);
+
+    await page.getByRole("combobox", { name: language === "en" ? "Current account" : "Текущий аккаунт", exact: true }).selectOption("food");
+    await expect(page).toHaveURL(/\/a\/food\/review$/);
+    expect(await nav.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(expectedPaths("food"));
+    await expect(page.locator("main")).toBeFocused();
+    readOnly(audit);
+  });
+}
+
+test("FIXTURE mobile drawer contains keyboard focus and restores it on dismissal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const nav = page.locator("#studio-navigation");
+  const menu = page.locator(".topbar__menu");
+  const close = page.getByRole("button", { name: "Close navigation", exact: true });
+  await expect(nav).toBeHidden();
+  await expect(nav.getByRole("link")).toHaveCount(0);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toHaveAttribute("aria-controls", "studio-navigation");
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link")).toHaveCount(15);
+  await expect(close).toBeFocused();
+  await expect(page.locator(".shell__main")).toHaveAttribute("inert", "");
+  await page.keyboard.press("Shift+Tab");
+  await expect(nav.locator('a[href="/settings"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(menu).toBeFocused();
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+
+  await menu.click();
+  await close.click();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.locator(".scrim").click({ position: { x: 380, y: 400 } });
+  await expect(menu).toBeFocused();
+  await expect(nav).toBeHidden();
+
+  await menu.click();
+  await nav.locator('a[href="/queue"]').click();
+  await expect(page).toHaveURL(/\/queue$/);
+  await expect(page.locator("main")).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toBeHidden();
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+  readOnly(audit);
+});
+
+test("FIXTURE open drawer releases background and focus when resized to desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+  await expect(page.locator("main")).toBeFocused();
+  await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(15);
+  await expect(page.locator(".topbar__menu")).toBeHidden();
+  await page.locator('#studio-navigation a[href="/settings"]').focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Current account", exact: true })).toBeFocused();
+  await page.locator('#studio-navigation a[href="/settings"]').focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#studio-navigation")).toBeHidden();
+  await expect(page.locator(".topbar__menu")).toBeFocused();
+  readOnly(audit);
+});
+
+test("FIXTURE desktop sidebar keyboard focus survives repeated breakpoints without announcements", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const announcement = page.locator("[data-run-announcement]");
+  await expect(announcement).toContainText("FIXTURE studio-empty");
+  await announcement.evaluate(node => {
+    node.setAttribute("data-focus-fixture", "same-node");
+    node.setAttribute("data-focus-mutations", "0");
+    new MutationObserver(records => {
+      node.setAttribute("data-focus-mutations", String(Number(node.getAttribute("data-focus-mutations")) + records.length));
+    }).observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  const menu = page.locator(".topbar__menu");
+  const settings = page.locator('#studio-navigation a[href="/settings"]');
+  for (const width of [390, 820, 360, 960]) {
+    // Arrive in the desktop navigation by keyboard, not just locator.focus().
+    await page.getByRole("combobox", { name: "Current account", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(settings).toBeFocused();
+    await page.setViewportSize({ width, height: 844 });
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#studio-navigation")).toBeHidden();
+    await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeFocused();
+    await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(15);
+    await page.keyboard.press("Shift+Tab");
+    await expect(settings).toBeFocused();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator("main")).toBeFocused();
+    await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+    await expect(page.locator(".scrim")).toHaveCount(0);
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(announcement).toHaveAttribute("data-focus-fixture", "same-node");
+    await expect(announcement).toHaveAttribute("data-focus-mutations", "0");
+    expect(await announcement.evaluate(node => node.closest("main, [inert]") === null)).toBe(true);
+    await expect(page).toHaveURL(/\/a\/gaming\/review\?run=studio-empty$/);
+    await expect(page.getByLabel("Source run", { exact: true })).toHaveValue("studio-empty");
+  }
+  await settings.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("restored-menu-focus-390.png") });
+  readOnly(audit);
+});
+
+test("FIXTURE resize never takes editor focus or changes its draft account run and live region", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  const original = fixtureResponses();
+  await page.route("**/api/accounts/gaming/review/inbox", route =>
+    route.fulfill({ json: original["/api/accounts/gaming/review/inbox"] }));
+  await page.goto("/a/gaming/review?run=fixture-run");
+  const first = page.getByLabel("First word", { exact: true });
+  await expect(first).toHaveValue("0");
+  await first.selectOption("1");
+  await expect(page.getByRole("button", { name: "Save new version", exact: true })).toBeEnabled();
+  const search = page.getByRole("searchbox", { name: "Find a word", exact: true });
+  await search.fill("fixture-word-2");
+  const announcement = page.locator("[data-run-announcement]");
+  // Populated Review does not emit a run-result announcement.
+  await expect(announcement).toBeEmpty();
+  const announcementText = await announcement.textContent();
+  await announcement.evaluate(node => node.setAttribute("data-focus-fixture", "same-editor-node"));
+  const draft = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage).sort()));
+  const storedDraft = await page.evaluate(() => sessionStorage.getItem("aicf.review-draft:gaming:fixture-clip-0"));
+  expect(JSON.parse(storedDraft ?? "null")).toMatchObject({ first: 1, last: 9 });
+  for (const control of [first, search, page.getByRole("combobox", { name: "Current account", exact: true })]) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('#studio-navigation a[href="/settings"]').focus();
+    await control.focus(); // clear any previous sidebar ownership
+    await expect(control).toBeFocused();
+    for (const width of [390, 820, 360, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(control).toBeFocused();
+      await expect(control).toBeVisible();
+      await expect(first).toHaveValue("1");
+      await expect(search).toHaveValue("fixture-word-2");
+      await expect(page.getByRole("combobox", { name: "Current account", exact: true })).toHaveValue("gaming");
+      await expect(page.getByLabel("Source run", { exact: true })).toHaveValue("fixture-run");
+      await expect(page).toHaveURL(/\/a\/gaming\/review\?run=fixture-run$/);
+      expect(await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage).sort()))).toBe(draft);
+      await expect(announcement).toHaveAttribute("data-focus-fixture", "same-editor-node");
+      await expect(announcement).toHaveAttribute("role", "status");
+      await expect(announcement).toHaveAttribute("aria-live", "polite");
+      await expect(announcement).toHaveAttribute("aria-atomic", "true");
+      await expect(announcement).toHaveText(announcementText!);
+      await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+      await expect(page.locator(".topbar__menu")).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator(".review-approval-guidance")).toContainText("unsaved");
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await search.focus();
+  await page.screenshot({ path: testInfo.outputPath("preserved-editor-draft-focus-390.png"), fullPage: true });
+  readOnly(audit);
+});
+
+test("FIXTURE deliberately blurred desktop navigation does not restore stale focus on resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const settings = page.locator('#studio-navigation a[href="/settings"]');
+  await settings.focus();
+  await expect(settings).toBeFocused();
+  await settings.evaluate(node => (node as HTMLElement).blur());
+  await expect(page.locator("body")).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".topbar__menu")).toBeVisible();
+  await expect(page.locator("body")).toBeFocused();
+  readOnly(audit);
+});
+
+test("FIXTURE browser Back and Forward close the drawer and focus main after inert is removed", async ({ page }) => {
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  await page.locator('#studio-navigation a[href="/queue"]').click();
+  await expect(page).toHaveURL(/\/queue$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const menu = page.locator(".topbar__menu");
+  await menu.click();
+  await expect(page.locator(".shell__main")).toHaveAttribute("inert", "");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/a\/gaming\/review\?run=studio-empty$/);
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+  await expect(page.locator("#studio-navigation")).toBeHidden();
+  await expect(page.locator("main")).toBeFocused();
+  await menu.click();
+  await expect(page.locator(".shell__main")).toHaveAttribute("inert", "");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/queue$/);
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+  await expect(page.locator("#studio-navigation")).toBeHidden();
+  await expect(page.locator("main")).toBeFocused();
+  readOnly(audit);
+});
+
+test("FIXTURE announcer DOM survives drawer and SPA transitions; query selection retains focus", async ({ page }) => {
+  const audit = await shellFixture(page);
+  await page.goto(reviewUrl);
+  const announcement = page.locator("[data-run-announcement]");
+  await expect(announcement).toContainText("FIXTURE studio-empty");
+  await announcement.evaluate(node => node.setAttribute("data-fixture-same-node", "original"));
+  await expect(announcement).toHaveAttribute("role", "status");
+  await expect(announcement).toHaveAttribute("aria-live", "polite");
+  await expect(announcement).toHaveAttribute("aria-atomic", "true");
+  expect(await announcement.evaluate(node => node.closest("main, [inert]") === null)).toBe(true);
+  const run = page.getByLabel("Source run", { exact: true });
+  await run.focus();
+  await run.selectOption("studio-second");
+  await expect(run).toBeFocused();
+  await expect(announcement).toContainText("FIXTURE studio-second");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  expect(await announcement.evaluate(node => node.closest("main, [inert]") === null)).toBe(true);
+  await page.locator('#studio-navigation a[href="/queue"]').click();
+  await expect(page.locator("main")).toBeFocused();
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await page.locator('#studio-navigation a[href="/a/gaming/review"]').click();
+  await expect(page.locator("main")).toBeFocused();
+  await expect(announcement).toHaveCount(1);
+  await expect(announcement).toHaveAttribute("data-fixture-same-node", "original");
+  readOnly(audit);
+});
+
+test("FIXTURE studio geometry keeps navigation and controls reachable at desktop and narrow widths", async ({ page }, testInfo) => {
+  const audit = await shellFixture(page, "ru");
+  await page.goto(reviewUrl);
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 800], [960, 640], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    const nav = page.locator("#studio-navigation");
+    if (width <= 960) await page.locator(".topbar__menu").click();
+    await expect(nav.getByRole("link")).toHaveCount(15);
+    const last = nav.locator('a[href="/settings"]');
+    await last.scrollIntoViewIfNeeded();
+    await last.focus();
+    await expect(last).toBeInViewport();
+    const bounds = await last.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(2);
+    expect(bounds!.x + bounds!.width + 2).toBeLessThanOrEqual(width);
+    if (width <= 960) {
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".topbar__menu")).toBeFocused();
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${width}px document overflow`).toBeLessThanOrEqual(0);
+    for (const selector of [".acct-select", ".stop-btn"]) {
+      const control = page.locator(selector);
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box!.x, `${width}px ${selector} left edge`).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, `${width}px ${selector} right edge`).toBeLessThanOrEqual(width);
+    }
+    if (width === 1440 || width === 390) await page.screenshot({ path: testInfo.outputPath(`studio-shell-${width}.png`), fullPage: true });
+  }
+  readOnly(audit);
+});
+
+test("FIXTURE graphite navigation contrast and Review screenshots", async ({ page }, testInfo) => {
+  const audit = await shellFixture(page, "ru");
+  const original = fixtureResponses();
+  await page.route("**/api/accounts/gaming/review/inbox", route => route.fulfill({ json: original["/api/accounts/gaming/review/inbox"] }));
+  await page.goto("/a/gaming/review?run=fixture-run");
+  await expect(page.getByRole("heading", { name: "FIXTURE: isolated Review conflict 0", exact: true })).toBeVisible();
+  const contrast = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d")!;
+    const luminance = (pixel: Uint8ClampedArray) => {
+      const rgb = Array.from(pixel).slice(0, 3).map(v => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+    };
+    const base = getComputedStyle(document.querySelector(".sidebar")!).backgroundColor;
+    return [".nav-link:not(.is-active)", ".nav-link.is-active", ".sidebar__group-label"].map(selector => {
+      const style = getComputedStyle(document.querySelector(selector)!);
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = style.backgroundColor; ctx.fillRect(0, 0, 1, 1);
+      const bg = luminance(ctx.getImageData(0, 0, 1, 1).data);
+      ctx.fillStyle = style.color; ctx.fillRect(0, 0, 1, 1);
+      const fg = luminance(ctx.getImageData(0, 0, 1, 1).data);
+      return { selector, ratio: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) };
+    });
+  });
+  for (const sample of contrast) expect(sample.ratio, sample.selector).toBeGreaterThanOrEqual(4.5);
+  await testInfo.attach("navigation-contrast", { body: JSON.stringify(contrast, null, 2), contentType: "application/json" });
+  await page.screenshot({ path: testInfo.outputPath("review-desktop.png"), fullPage: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Открыть меню", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Закрыть меню", exact: true })).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("review-mobile-menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".topbar__menu")).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("review-mobile.png") });
+  readOnly(audit);
+});
