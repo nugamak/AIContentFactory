@@ -1,4 +1,8 @@
 const en = {
+  cutBoundaries: "Cut boundaries", savedCut: "Saved cut", initialCut: "Initial cut",
+  draftCut: "Draft · not saved", playbackContext: "Playback source",
+  draftCutHint: "Word-based estimate. Exact cut boundaries are determined when you save.",
+  boundaryHelp: "First and last words define the draft. Selecting a transcript word only selects and seeks.",
   savedVersion: "Saved version", viewing: "Viewing", noSavedVersion: "Not saved yet", noSelectedMaster: "No current master selected",
   approvalBusy: "An action is in progress. Wait for its result before approving.",
   approvalConflict: "This clip changed elsewhere; your draft is preserved. Review your draft before choosing Discard draft & reload.",
@@ -99,6 +103,10 @@ const en = {
 };
 type Copy = { [K in keyof typeof en]: string };
 const ru: Copy = {
+  cutBoundaries: "Границы клипа", savedCut: "Сохранённый диапазон", initialCut: "Исходный диапазон",
+  draftCut: "Черновик · не сохранён", playbackContext: "Источник воспроизведения",
+  draftCutHint: "Предварительный интервал по словам. Точные границы определяются при сохранении.",
+  boundaryHelp: "Первое и последнее слово задают черновик. Выбор слова в тексте только выделяет его и перематывает видео.",
   savedVersion: "Сохранённая версия", viewing: "Сейчас открыт", noSavedVersion: "Ещё не сохранена", noSelectedMaster: "Актуальный master не выбран",
   approvalBusy: "Выполняется действие. Дождитесь результата перед одобрением.",
   approvalConflict: "Клип изменился в другом окне; черновик сохранён. Проверьте свои правки перед выбором «Сбросить черновик и обновить».",

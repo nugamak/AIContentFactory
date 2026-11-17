@@ -1,0 +1,166 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses, reviewFixture } from "./fixtures/review-r409";
+import type { ReviewRun } from "../src/review/types";
+
+// Synthetic DTO acceptance only. No Factory server, private media or worker is used.
+test.use({ serviceWorkers: "block" });
+async function setup(page: Page, language: "en" | "ru" = "en", seed = false) {
+  const f = reviewFixture();
+  const data = fixtureResponses();
+  const currentRange = { ...f.edit.range, first_word: 3, last_word: 8,
+    start_us: 1_250_000, end_us: 4_750_000, duration_us: 3_500_000 };
+  const version = { ...f.edit.version!, id: "fixture-v2", version_no: 2, range: currentRange };
+  const edit = { ...f.edit, item_version: 2, range: currentRange, version,
+    based_on_version_id: version.id };
+  data[f.path + "/edit"] = seed ? { ...f.edit, persisted: false, version: null, based_on_version_id: null } : edit;
+  data[f.path + "/edit/versions"] = seed ? { ...f.history, versions: [] } : { ...f.history, item_version: 2,
+    versions: [{ ...f.history.versions[0]!, is_current: false }, { ...version, reviews: [] }] };
+  const item = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0]!.items[0]!;
+  Object.assign(item, { item_version: seed ? 1 : 2, current_edit_version_id: seed ? null : version.id,
+    edit: seed ? { ...f.item.edit, persisted: false, version_no: null } : { ...f.item.edit, range: currentRange, version_no: 2 } });
+  data["/api/ui/preferences"] = { language };
+  let artifact = "fixture-master-v2";
+  data[f.path + "/approval-render"] = { item_version: seed ? 1 : 2, approval_render: seed
+    ? { state: "NOT_STARTED", edit_version_id: null }
+    : { state: "READY", edit_version_id: version.id, artifact_id: artifact } };
+  const audit = { mutations: [] as string[], unexpected: [] as string[], errors: [] as string[] };
+  page.on("pageerror", error => audit.errors.push(error.message));
+  await page.addInitScript(lang => { localStorage.setItem("aicf.lang", lang); localStorage.setItem("aicf.upcoming", "0"); }, language);
+  await page.route("**/*", async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.origin !== new URL(test.info().project.use.baseURL!).origin) { audit.unexpected.push("external"); return route.abort(); }
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (request.method() !== "GET") {
+      audit.mutations.push(request.method() + " " + url.pathname);
+      return route.fulfill({ status: 409, json: { detail: { code: "STALE_VERSION", message: "FIXTURE conflict" } } });
+    }
+    if (url.pathname.startsWith(f.path + "/approval-renders/")) return route.fulfill({ status: 204 });
+    if (url.pathname in data) return route.fulfill({ json: data[url.pathname] });
+    audit.unexpected.push(url.pathname); return route.fulfill({ status: 418 });
+  });
+  await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
+  await expect(page.getByLabel(language === "ru" ? "Первое слово" : "First word", { exact: true })).toHaveValue(seed ? "0" : "3");
+  return { audit, data, f, replaceMaster() {
+    artifact = "fixture-replacement";
+    data[f.path + "/approval-render"] = { item_version: 2, approval_render: { state: "READY", edit_version_id: version.id, artifact_id: artifact } };
+  } };
+}
+function readOnly(audit: Awaited<ReturnType<typeof setup>>["audit"]) {
+  expect(audit.mutations).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
+}
+for (const language of ["en", "ru"] as const) for (const width of [1280, 820, 390, 360]) {
+  test(`FIXTURE boundary context preserves saved cut, draft, focus and source at ${width} (${language})`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { audit, f } = await setup(page, language);
+    const first = page.getByLabel(language === "ru" ? "Первое слово" : "First word", { exact: true });
+    const last = page.getByLabel(language === "ru" ? "Последнее слово" : "Last word", { exact: true });
+    const context = page.getByRole("region", { name: language === "ru" ? "Границы клипа" : "Cut boundaries", exact: true });
+    const saved = context.locator(".review-saved-cut");
+    const draft = context.locator(".review-draft-cut");
+    const playback = page.getByRole("region", { name: language === "ru" ? "Источник воспроизведения" : "Playback source", exact: true });
+    await expect(saved).toContainText("v2");
+    await expect(saved).toContainText("00:01.250");
+    await expect(saved).toContainText("00:04.750");
+    await expect(saved).toContainText("00:03.500");
+    await expect(playback).toContainText("00:00.000 → 00:05.000");
+    await expect(draft).toHaveCount(0);
+    await first.focus();
+    await first.selectOption("4"); await last.selectOption("7"); await last.focus();
+    await expect(last).toBeFocused();
+    await expect(draft).toContainText("00:02.000");
+    await expect(draft).toContainText("00:04.000");
+    await expect(draft).toContainText("≈ 00:02.000");
+    await expect(saved).toContainText("00:01.250");
+    await expect(playback).toContainText("00:00.000 → 00:05.000");
+    const draftKey = "aicf.review-draft:gaming:" + f.item.id;
+    await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), draftKey)).toContain('"first":4');
+    const stored = await page.evaluate(key => sessionStorage.getItem(key), draftKey);
+    await page.setViewportSize({ width: width === 1280 ? 390 : 1280, height: 900 });
+    await expect(last).toBeFocused();
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(key => sessionStorage.getItem(key), draftKey)).toBe(stored);
+    await expect(page).toHaveURL(/a\/gaming\/review\?run=fixture-run&clip=fixture-clip-0$/);
+    await expect(first).toHaveAttribute("aria-describedby", /boundary-help/);
+    expect(await context.evaluate(el => !!el.closest('[aria-live], [role="status"], [role="alert"]'))).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const size = await first.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(size).toBeGreaterThanOrEqual(13);
+    await context.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`boundaries-${language}-${width}.png`), fullPage: true });
+    readOnly(audit);
+  });
+}
+test("FIXTURE invalid draft and version conflict never present an authoritative new cut", async ({ page }) => {
+  const { audit, f } = await setup(page);
+  const first = page.getByLabel("First word", { exact: true });
+  await first.selectOption("10");
+  await expect(page.locator(".review-draft-cut")).toContainText("—");
+  await expect(page.getByRole("button", { name: "Save new version", exact: true })).toBeDisabled();
+  await first.selectOption("4");
+  const key = "aicf.review-draft:gaming:" + f.item.id;
+  await expect.poll(() => page.evaluate(k => sessionStorage.getItem(k), key)).toContain('"first":4');
+  const stored = await page.evaluate(k => sessionStorage.getItem(k), key);
+  await page.getByRole("button", { name: "Save new version", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This clip changed elsewhere." })).toBeVisible();
+  await expect(first).toHaveValue("4");
+  await expect(page.locator(".review-saved-cut")).toContainText("00:01.250");
+  expect(await page.evaluate(k => sessionStorage.getItem(k), key)).toBe(stored);
+  expect(audit.mutations).toEqual(["POST " + f.path + "/edit/versions"]);
+  expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
+});
+test("FIXTURE virtual seed is not labelled as a saved version", async ({ page }) => {
+  const { audit } = await setup(page, "en", true);
+  const saved = page.locator(".review-saved-cut");
+  await expect(saved).toContainText("Initial cut");
+  await expect(saved).not.toContainText("Saved cut");
+  await expect(saved).not.toContainText("v1");
+  readOnly(audit);
+});
+test("FIXTURE playback range requires explicitly selected current master", async ({ page }) => {
+  const control = await setup(page);
+  const playback = page.getByRole("region", { name: "Playback source", exact: true });
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await expect(playback).toContainText("Current master · v2");
+  await expect(playback).toContainText("00:01.250 → 00:04.750");
+  control.replaceMaster();
+  await expect(playback).toContainText("No current master selected");
+  await expect(playback).not.toContainText("00:01.250");
+  await expect(page.getByRole("button", { name: "Approve master", exact: true })).toBeDisabled();
+  readOnly(control.audit);
+});
+
+
+test("FIXTURE successful save replaces the estimate with API boundaries and keeps the S1 preview", async ({ page }) => {
+  const { audit, data, f } = await setup(page);
+  let saves = 0;
+  await page.route("**" + f.path + "/edit/versions", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    saves++;
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ expected_item_version: 2, based_on_version_id: "fixture-v2", first_word: 4, last_word: 7 });
+    const range = { ...f.edit.range, first_word: 4, last_word: 7, start_us: 1_750_000, end_us: 4_250_000, duration_us: 2_500_000 };
+    const version = { ...f.edit.version!, id: "fixture-v3", version_no: 3, range, based_on_version_id: "fixture-v2" };
+    data[f.path + "/edit"] = { ...f.edit, item_version: 3, range, version, based_on_version_id: version.id };
+    const history = data[f.path + "/edit/versions"] as typeof f.history;
+    data[f.path + "/edit/versions"] = { ...history, item_version: 3,
+      versions: [...history.versions.map(v => ({ ...v, is_current: false })), { ...version, reviews: [] }] };
+    data[f.path + "/approval-render"] = { item_version: 3, approval_render: { state: "NOT_STARTED", edit_version_id: version.id } };
+    const item = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0]!.items[0]!;
+    Object.assign(item, { item_version: 3, current_edit_version_id: version.id,
+      edit: { ...item.edit, range, version_no: 3 } });
+    return route.fulfill({ json: { version } });
+  });
+  await page.getByLabel("First word", { exact: true }).selectOption("4");
+  await page.getByLabel("Last word", { exact: true }).selectOption("7");
+  await expect(page.locator(".review-draft-cut")).toContainText("≈ 00:02.000");
+  await page.getByRole("button", { name: "Save new version", exact: true }).click();
+  await expect(page.locator(".review-saved-cut")).toContainText("v3");
+  await expect(page.locator(".review-saved-cut")).toContainText("00:01.750");
+  await expect(page.locator(".review-saved-cut")).toContainText("00:04.250");
+  await expect(page.locator(".review-saved-cut")).toContainText("00:02.500");
+  await expect(page.locator(".review-draft-cut")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Playback source", exact: true })).toContainText("00:00.000 → 00:05.000");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("aicf.review-draft:gaming:fixture-clip-0"))).toBeNull();
+  expect(saves).toBe(1);
+  readOnly(audit); // The one explicitly handled save above is the only permitted mutation.
+});
