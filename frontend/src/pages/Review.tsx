@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
+import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
 import { RunResult } from "../review/RunResult";
@@ -255,6 +256,12 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
   if (!edit.data || !history.data || !draft) return <ErrorState error={edit.error ?? history.error ?? new Error(c.loadFailed)} onRetry={() => void reload()} />;
   const editData = edit.data;
+  const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
+    changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
+    masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed })];
+  const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
+  const viewing = videoMode === "suggestion" ? c.suggestion : masterSelected
+    ? `${c.master} · ${savedVersion}` : c.noSelectedMaster;
   const first = editData.words.find(w => w.index === draft.first);
   const last = editData.words.find(w => w.index === draft.last);
   const approxDuration = first && last ? last.end_us - first.start_us : null;
@@ -280,7 +287,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
         {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
         <Button aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
-        <Button aria-label={c.approve} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
+        <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
       </div>
       {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
         {views.map((tab, index) => <button type="button" role="tab" id={uiId + "-tab-" + tab.id} key={tab.id}
@@ -297,6 +304,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             document.getElementById(uiId + "-tab-" + target.id)?.focus();
           }}>{tab.label}</button>)}
       </div>}
+    </div>
+    <div className="review-approval-guidance">
+      <div className="review-approval-guidance__context"><span>{c.savedVersion}: <strong>{savedVersion}</strong></span><span>{c.viewing}: <strong>{viewing}</strong></span></div>
+      <p id={uiId + "-approval-help"}>{approvalHelp}</p>
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}

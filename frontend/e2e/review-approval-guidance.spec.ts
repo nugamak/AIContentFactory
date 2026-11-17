@@ -1,0 +1,173 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses, reviewFixture } from "./fixtures/review-r409";
+
+// Synthetic DTO/media acceptance, not a real Factory pipeline or Narrator acceptance.
+// Valid silent PCM supplies a deterministic media resource; no private video is used.
+const media = Buffer.alloc(44 + 16000 * 2 * 10);
+media.write("RIFF", 0); media.writeUInt32LE(media.length - 8, 4); media.write("WAVEfmt ", 8);
+media.writeUInt32LE(16, 16); media.writeUInt16LE(1, 20); media.writeUInt16LE(1, 22);
+media.writeUInt32LE(16000, 24); media.writeUInt32LE(32000, 28);
+media.writeUInt16LE(2, 32); media.writeUInt16LE(16, 34);
+media.write("data", 36); media.writeUInt32LE(media.length - 44, 40);
+const f = reviewFixture();
+const approve = (page: Page) => page.getByRole("button", { name: "Approve master", exact: true });
+const hint = (page: Page) => page.locator(".review-approval-guidance");
+async function setup(page: Page, state = "READY", mismatch = false) {
+  const data = fixtureResponses();
+  let artifact = "fixture-master";
+  let failRead = false;
+  const writes: { path: string; body: unknown }[] = [];
+  const unexpected: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  await page.route("**/*", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== "http://127.0.0.1:4191" && url.origin !== new URL(test.info().project.use.baseURL!).origin) {
+      unexpected.push("external"); return route.abort();
+    }
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (request.method() !== "GET") {
+      writes.push({ path: url.pathname, body: request.postDataJSON() });
+      return route.fulfill({ status: 409, json: { detail: { code: "STALE_VERSION", message: "FIXTURE stale version" } } });
+    }
+    if (url.pathname === f.path + "/approval-render") return route.fulfill({ status: failRead ? 503 : 200, json: failRead
+      ? { detail: { message: "FIXTURE read failure" } }
+      : { item_version: mismatch ? 2 : 1, approval_render: { state, edit_version_id: f.edit.version!.id, artifact_id: state === "READY" ? artifact : null } } });
+    if (url.pathname.startsWith(f.path + "/approval-renders/")) return route.fulfill({ contentType: "audio/wav", body: media });
+    if (url.pathname in data) return route.fulfill({ json: data[url.pathname] });
+    unexpected.push(request.method() + " " + url.pathname); return route.fulfill({ status: 418 });
+  });
+  await page.clock.install();
+  await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
+  await expect(page.getByLabel("First word", { exact: true })).toHaveValue("0");
+  // The browser clock may run ahead of the runner while virtual timers execute.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  return { writes, unexpected, errors, data, replaceMaster() { artifact = "replacement-master"; }, failRead() { failRead = true; } };
+}
+
+test("FIXTURE explains the next step next to Approve", async ({ page }, info) => {
+  const audit = await setup(page);
+  await page.screenshot({ path: info.outputPath("approval-before-or-after.png"), fullPage: true });
+  await expect(hint(page)).toContainText("Select Current master");
+  await expect(approve(page)).toBeDisabled();
+  await expect(approve(page)).toHaveAccessibleDescription(/Select Current master/);
+  await expect(hint(page)).toContainText("Saved version: v1");
+  await expect(hint(page)).toContainText("Viewing: S1 preview");
+  expect(audit.writes).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
+});
+
+for (const [state, expected] of [
+  ["NOT_STARTED", "Render master"], ["QUEUED", "Wait"], ["RUNNING", "Wait"], ["RETRYING", "Wait"],
+  ["FAILED", "diagnostic"], ["CANCELLED", "diagnostic"], ["UNAVAILABLE", "diagnostic"],
+] as const) test("FIXTURE explains render " + state, async ({ page }) => {
+  const audit = await setup(page, state);
+  await expect(hint(page)).toContainText(expected);
+  await expect(approve(page)).toBeDisabled();
+  await page.clock.runFor(6500);
+  expect(audit.writes).toEqual([]); expect(audit.unexpected).toEqual([]);
+});
+
+test("FIXTURE never claims a mismatched READY artifact can be viewed or approved", async ({ page }) => {
+  const audit = await setup(page, "READY", true);
+  await expect(hint(page)).toContainText("cannot be confirmed");
+  await expect(approve(page)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Current master", exact: true })).toBeDisabled();
+  expect(audit.writes).toEqual([]);
+});
+
+test("FIXTURE preserves draft and focus, prioritizes invalid range and conflict, no automatic writes", async ({ page }) => {
+  const audit = await setup(page);
+  const first = page.getByLabel("First word", { exact: true });
+  await first.focus(); await first.selectOption("1");
+  await expect(hint(page)).toContainText("Save new version");
+  await expect(first).toBeFocused();
+  await first.selectOption("12");
+  await expect(hint(page)).toContainText("Adjust the first and last words");
+  await first.selectOption("1");
+  await page.getByRole("button", { name: "Save new version", exact: true }).click();
+  await expect(hint(page)).toContainText("draft is preserved");
+  await expect(page.locator(".review-alert--error")).toBeFocused();
+  await expect(first).toHaveValue("1");
+  await page.clock.runFor(6500);
+  expect(audit.writes).toHaveLength(1);
+  expect(audit.writes[0]!.path).toBe(f.path + "/edit/versions");
+  await expect(hint(page)).not.toHaveAttribute("role", "alert");
+  expect(audit.errors).toEqual([]);
+});
+
+test("FIXTURE playback identity remains exact; read/media errors and replacement stay blocked", async ({ page }) => {
+  const audit = await setup(page);
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  // Actual playback of the in-memory silent fixture exercises the existing onPlaying gate.
+  await expect(hint(page)).toContainText("Play the selected master");
+  await page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
+  await expect(approve(page)).toBeEnabled();
+  await expect(hint(page)).toContainText("ready for your decision");
+  await expect(hint(page)).toContainText("Viewing: Current master · v1");
+  await page.getByRole("button", { name: "S1 preview", exact: true }).click();
+  await expect(approve(page)).toBeDisabled();
+  await expect(hint(page)).toContainText("Select Current master");
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await page.locator("video").dispatchEvent("error");
+  await expect(hint(page)).toContainText("could not be loaded");
+  await expect(approve(page)).toBeDisabled();
+  audit.replaceMaster(); await page.clock.runFor(2200);
+  await expect(hint(page)).toContainText("Select Current master");
+  await expect(hint(page)).toContainText("No current master selected");
+  audit.failRead();
+  const failed = page.waitForResponse(response => new URL(response.url()).pathname === f.path + "/approval-render" && response.status() === 503);
+  await page.clock.runFor(4500);
+  await (await failed).finished();
+  // Let React Query publish the completed failed response under the paused clock.
+  await page.clock.runFor(100);
+  await expect(hint(page)).toContainText("Try again");
+  await expect(approve(page)).toBeDisabled();
+  expect(audit.writes).toEqual([]); expect(audit.errors).toEqual([]); expect(audit.unexpected).toEqual([]);
+});
+
+test("FIXTURE explicit approval submits only the selected version and artifact once", async ({ page }) => {
+  const audit = await setup(page);
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await expect(hint(page)).toContainText("Play the selected master");
+  await page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
+  await expect(approve(page)).toBeEnabled();
+  await approve(page).click();
+  await expect(hint(page)).toContainText("draft is preserved");
+  await expect(approve(page)).toBeDisabled();
+  await page.clock.runFor(6500);
+  expect(audit.writes).toEqual([{ path: f.path + "/review", body: {
+    decision: "APPROVED", expected_item_version: 1, edit_version_id: f.edit.version!.id,
+    subject_artifact_id: "fixture-master",
+  } }]);
+  expect(audit.errors).toEqual([]); expect(audit.unexpected).toEqual([]);
+});
+
+test("FIXTURE an existing decision does not invite repeat approval", async ({ page }) => {
+  const audit = await setup(page);
+  const inbox = audit.data["/api/accounts/gaming/review/inbox"] as { runs: { items: typeof f.item[] }[] };
+  inbox.runs[0]!.items[0]!.review_state = "APPROVED";
+  await page.clock.runFor(3500);
+  await expect(hint(page)).toContainText("already has an approval");
+  await expect(approve(page)).toBeDisabled();
+  expect(audit.writes).toEqual([]);
+});
+
+for (const width of [1280, 820, 390, 360]) test("FIXTURE guidance layout and keyboard at " + width, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const audit = await setup(page);
+  await expect(hint(page)).toBeVisible();
+  await expect(approve(page)).toBeDisabled();
+  const save = page.getByRole("button", { name: "Render master", exact: true });
+  // Disabled actions retain native semantics; the visible explanation is separately readable.
+  await page.getByRole("button", { name: "Reject clip", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(approve(page)).not.toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await hint(page).evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.screenshot({ path: info.outputPath(`approval-${width}.png`), fullPage: true });
+  await expect(save).toBeDisabled();
+  expect(audit.writes).toEqual([]); expect(audit.errors).toEqual([]);
+});

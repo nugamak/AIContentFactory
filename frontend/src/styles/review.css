@@ -104,6 +104,10 @@
 .review-actionbar { position:sticky; top:var(--topbar-h); z-index:5; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:10px; background:var(--surface-1); border:1px solid var(--line-3); border-radius:8px; margin-bottom:12px; }
 .review-actionbar__edit,.review-actionbar__decisions { display:flex; gap:6px; flex-wrap:wrap; }
 .review-actionbar .btn { min-height:40px; }
+.review-approval-guidance { margin:0 0 12px; padding:12px 14px; border:1px solid var(--line-2); border-left:2px solid var(--accent); border-radius:6px; background:var(--surface-1); color:var(--text); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.review-approval-guidance__context { display:flex; flex-wrap:wrap; gap:4px 20px; color:var(--text-2); font-size:11px; }
+.review-approval-guidance__context strong { color:var(--text); font-weight:550; }
+.review-approval-guidance p { margin:6px 0 0; }
 .review-live-state { display:flex; align-items:center; gap:10px; margin:8px 0 12px; color:var(--text-2); font-size:12px; }
 .review-live-state .badge { margin:0; }
 .review-video { width:min(100%,calc(52svh * 9 / 16),292.5px); height:auto; max-height:none; aspect-ratio:9/16; margin-inline:auto; }
