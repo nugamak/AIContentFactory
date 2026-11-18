@@ -265,6 +265,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const first = editData.words.find(w => w.index === draft.first);
   const last = editData.words.find(w => w.index === draft.last);
   const approxDuration = first && last ? last.end_us - first.start_us : null;
+  const draftRange = !invalidRange && first && last ? { start_us: first.start_us, end_us: last.end_us } : null;
+  const playbackRange = videoMode === "master" && !masterSelected ? null : shownRange;
   const selectReason = (code: string | null) => code && REASONS.includes(code as typeof REASONS[number]) ? c[code as typeof REASONS[number]] : code;
   const renderHelp = !render ? c.renderWaiting : render.state === "READY" ? c.renderReady : render.state === "QUEUED" || render.state === "RETRYING" ? c.renderQueued : render.state === "RUNNING" ? c.renderRunning : render.state === "NOT_STARTED" ? c.renderIdle : c.renderFailed;
   const switchView = (next: typeof view) => { viewRequested.current = true; setView(next); if (next === "history") video.current?.pause(); };
@@ -336,13 +338,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : "S1 · PREVIEW"}</span>
         </div>
         <p className="review-muted review-player-hint">{videoMode === "master" ? c.masterHint : c.previewHint}</p>
-        <div className="review-source-range mono"><span>{c.source}</span><span>{shownRange ? `${time(shownRange.start_us)} → ${time(shownRange.end_us)}` : "—"}</span></div>
+        <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
+          <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
+          <dl><dt>{c.sourceTime}</dt><dd className="mono">{playbackRange ? `${time(playbackRange.start_us)} → ${time(playbackRange.end_us)}` : "—"}</dd></dl>
+        </section>
         <div className="review-range-controls" hidden={mobile && view === "preview"}>
-          <label>{c.first}<select aria-label={c.first} value={draft.first} disabled={!canWrite} onChange={e => setDraft({ ...draft, first: Number(e.target.value) })}>
+          <p className="review-boundary-help" id={uiId + "-boundary-help"}>{c.boundaryHelp}</p>
+          <label>{c.first}<select aria-label={c.first} aria-describedby={uiId + "-boundary-help"} value={draft.first} disabled={!canWrite} onChange={e => setDraft({ ...draft, first: Number(e.target.value) })}>
             {!first && <option value={draft.first}>#{draft.first}</option>}
             {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.start_us)} · {w.text}</option>)}
           </select></label>
-          <label>{c.last}<select aria-label={c.last} value={draft.last} disabled={!canWrite} onChange={e => setDraft({ ...draft, last: Number(e.target.value) })}>
+          <label>{c.last}<select aria-label={c.last} aria-describedby={uiId + "-boundary-help"} value={draft.last} disabled={!canWrite} onChange={e => setDraft({ ...draft, last: Number(e.target.value) })}>
             {!last && <option value={draft.last}>#{draft.last}</option>}
             {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.end_us)} · {w.text}</option>)}
           </select></label>
@@ -350,6 +356,26 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       </div>
       <div className="review-inspector" hidden={mobile && view !== "edit"}>
         <div className="review-inspector__section">
+          <section className="review-cut-context" aria-label={c.cutBoundaries}>
+            <h3>{c.cutBoundaries}</h3>
+            <div className="review-saved-cut">
+              <h4>{editData.persisted ? c.savedCut : c.initialCut}{editData.persisted && editData.version ? ` · v${editData.version.version_no}` : ""}</h4>
+              <dl className="review-cut-metrics">
+                <div><dt>{c.boundaryStart}</dt><dd>{time(editData.range.start_us)}</dd></div>
+                <div><dt>{c.boundaryEnd}</dt><dd>{time(editData.range.end_us)}</dd></div>
+                <div><dt>{c.duration}</dt><dd>{time(editData.range.duration_us)}</dd></div>
+              </dl>
+            </div>
+            {changed && <div className="review-draft-cut">
+              <h4>{c.draftCut}</h4>
+              <dl className="review-cut-metrics">
+                <div><dt>{c.boundaryStart}</dt><dd>{draftRange ? time(draftRange.start_us) : "—"}</dd></div>
+                <div><dt>{c.boundaryEnd}</dt><dd>{draftRange ? time(draftRange.end_us) : "—"}</dd></div>
+                <div><dt>{c.duration}</dt><dd>{draftRange && approxDuration !== null ? `≈ ${time(approxDuration)}` : "—"}</dd></div>
+              </dl>
+              <p>{c.draftCutHint}</p>
+            </div>}
+          </section>
           <div className="review-section-title"><Scissors size={16} /><h3>{c.transcript}</h3><Badge tone={changed ? "warn" : "neutral"}>{changed ? c.unsaved : editData.persisted ? c.clean : c.seed}</Badge></div>
           <p className="review-muted">{c.transcriptHint}</p>
           <Transcript words={editData.words} first={draft.first} last={draft.last} selected={selectedWord} total={editData.word_count} onSelect={selectWord} c={c} />
@@ -360,7 +386,6 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           </div>
           {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
-          <div className="review-cut-summary"><span>{c.duration}</span><strong className="mono">{changed ? approxDuration === null ? "—" : `≈ ${time(approxDuration)}` : time(editData.range.duration_us)}</strong></div>
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
           <p className="review-muted">{c.captions}</p>

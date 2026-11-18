@@ -213,3 +213,37 @@
   .review-actionbar .btn { padding-inline:7px; font-size:11px; }
   .review-actionbar__edit .btn svg,.review-actionbar__decisions .btn svg { display:none; }
 }
+
+/* UI-VISUAL-2A: saved cut, word-based draft and playback have distinct context.
+   Passive text: these panels deliberately do not introduce new live regions. */
+.review-clip__time { font-size:.925rem; line-height:1.5; }
+.review-range-controls select,
+.review-stage[data-mode=edit] .review-range-controls select { font-size:1rem; min-block-size:44px; }
+.review-boundary-help { grid-column:1/-1; margin:0; font-size:.925rem; line-height:1.5; color:var(--text-2); }
+.review-playback-context { display:grid; gap:8px; font-size:1rem; line-height:1.5; }
+.review-playback-context p { display:flex; flex-wrap:wrap; gap:4px 10px; margin:0; }
+.review-playback-context p > span { color:var(--text-2); }
+.review-playback-context strong { font-weight:600; color:var(--text); }
+.review-playback-context dl { margin:0; display:grid; gap:4px; }
+.review-playback-context dt { color:var(--text-2); font-size:.925rem; }
+.review-playback-context dd { margin:0; color:var(--text); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.review-cut-context { display:grid; gap:10px; margin-block-end:20px; }
+.review-cut-context > h3 { margin:0; font-size:1rem; font-weight:600; }
+.review-saved-cut,.review-draft-cut { padding:12px; border:1px solid var(--line-2); border-radius:var(--r-sm); background:var(--surface-0); min-width:0; }
+.review-saved-cut h4,.review-draft-cut h4 { margin:0 0 10px; font-size:1rem; line-height:1.5; font-weight:600; overflow-wrap:anywhere; }
+.review-draft-cut { border-inline-start:3px solid var(--warn); }
+.review-draft-cut h4 { color:var(--warn); }
+.review-draft-cut p { margin:10px 0 0; font-size:.925rem; line-height:1.5; color:var(--text-2); }
+.review-cut-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
+.review-cut-metrics > div { min-width:0; }
+.review-cut-metrics dt { font-size:.925rem; line-height:1.5; color:var(--text-2); overflow-wrap:anywhere; }
+.review-cut-metrics dd { font:1rem/1.6 var(--font-mono); font-variant-numeric:tabular-nums; color:var(--text); margin:3px 0 0; overflow-wrap:anywhere; }
+@media(max-width:440px) {
+  .review-cut-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .review-cut-metrics > div:last-child { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+  .review-cut-metrics > div:last-child dd { margin:0; }
+}
+@media(forced-colors:active) {
+  .review-saved-cut,.review-draft-cut { border-color:CanvasText; }
+  .review-draft-cut h4 { color:CanvasText; }
+}
