@@ -128,11 +128,15 @@ def _prepare(role: str, pin: ModelPin, models_dir: Path, source: Callable[[], Ab
              kind: str) -> PrepareResult:
     expected = check_pin(role, pin)
     models_dir = Path(models_dir)
+    # check_pin has validated role as a single component. Establish the parent
+    # before resolving the missing revision during concurrent Windows imports.
+    role_dir = models_dir / role
+    if not os.path.lexists(role_dir):
+        role_dir.mkdir(parents=True, exist_ok=True)
     target = model_dir(models_dir, role, pin)
     existing = _existing(role, pin, models_dir, target)
     if existing is not None:
         return PrepareResult(ALREADY_PREPARED, existing)         # idempotent: the source is not even opened
-    target.parent.mkdir(parents=True, exist_ok=True)
     staging = target.parent / f".{target.name}{PARTIAL_MARK}{secrets.token_hex(4)}"
     staging.mkdir()
     try:

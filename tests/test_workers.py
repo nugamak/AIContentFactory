@@ -9,7 +9,9 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import text
@@ -123,6 +125,58 @@ def test_killed_worker_mid_job_is_retried(fast, fast_engine, queue):
     row = queue.get(job)
     assert row["attempts"] == 2 and row["result"]["attempt"] == 2
     assert row["result"]["pid"] != first["pid"]
+
+
+@pytest.mark.parametrize("kind", [CPU, GPU], ids=["cpu", "gpu"])
+def test_worker_exit_between_reap_and_spawn_preserves_container_and_backoff(fast, fast_engine, monkeypatch, kind):
+    fast.cpu_workers = int(kind == CPU)
+    fast.gpu_enabled = kind == GPU
+    sup = Supervisor(fast, fast_engine)
+    slot, = sup._all_slots()
+    monkeypatch.setattr(sup.probe, "maybe_start", lambda: False)
+    monkeypatch.setattr(sup, "_gpu_work_ready", lambda: True)  # keep demand across the GPU worker's death
+    sup.start()
+    with ExitStack() as cleanup:
+        try:
+            sup.tick()
+            old, container = slot.proc, slot.container
+            assert old is not None and container is not None and old.stdin is not None and slot.stderr is not None
+            # Keep the original handles recoverable even when the buggy code overwrites the slot.
+            cleanup.callback(container.close)
+            cleanup.callback(old.stdin.close)
+            cleanup.callback(slot.stderr.close)
+            close = Mock(wraps=container.close)
+            monkeypatch.setattr(container, "close", close)
+
+            def crash_after_reap():
+                old.kill()
+                assert old.wait(timeout=10) != 0
+
+            now = 100.0
+            with monkeypatch.context() as clock:
+                clock.setattr(supervisor_module, "time", SimpleNamespace(monotonic=lambda: now))
+                with monkeypatch.context() as fault:
+                    fault.setattr(sup.watchdog, "tick", crash_after_reap)
+                    sup.tick()
+                assert slot.proc is old and slot.container is container
+                close.assert_not_called()
+
+                sup.tick()
+                close.assert_called_once_with()
+                assert slot.proc is None and slot.container is None
+                assert slot.failures == 1 and slot.next_spawn_at == now + 2
+
+                now = 101.99
+                sup.tick()
+                assert slot.proc is None
+
+                now = 102.0
+                sup.tick()
+                assert slot.proc is not None and slot.proc is not old and slot.running
+                assert slot.container is not None and slot.container is not container
+                close.assert_called_once_with()
+        finally:
+            sup.shutdown(grace_s=0)
 
 
 def test_killed_worker_does_not_leave_its_child_running(fast, fast_engine, queue):
