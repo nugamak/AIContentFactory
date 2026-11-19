@@ -514,3 +514,20 @@ contract passed under G10. The focused OPUS/ARGON reviews and adjudication apply
 The owner accepted skipping KIMI after the A/A1 timeouts, leaving no independent KIMI adversarial review.
 This exception applies to S2.2A acceptance. The owner approved the CI82 delta under G13, and regression tests
 covered it on both Backend platforms.
+
+## 2026-11-19 — S2.2B final acceptance
+
+**The owner accepted and closed S2.2B Review UI** on `main` at `c152f12f600dd3672bb3f750755a24d5bcf05b3b`.
+The real-media acceptance covered ingest through S1, editing clip boundaries, saving a version, rendering,
+playing and approving the selected master, and rejecting and undoing a decision. A stale version preserved the
+draft, and replaying a decision preserved its history. The final keyboard-focus fix landed in
+[PR #34](https://github.com/nugamak/AIContentFactory/pull/34).
+
+All three jobs in [post-merge CI #106](https://github.com/nugamak/AIContentFactory/actions/runs/44570948425)
+checked out the accepted commit. Windows passed 2187 backend tests with 7 skips. Ubuntu passed 2185 with 9 skips.
+The web build and all 111 Playwright tests passed, including the five Reject focus regressions.
+
+**Narrator coverage.** In the manual Windows Narrator pass in Edge, the owner heard all four Russian messages
+in full, once each. They covered a pause with a reason, a status error, no clips created, and clips present with none available
+for review. Independent audio corroboration was partial. English speech and app-wide screen-reader coverage
+were outside this acceptance.
