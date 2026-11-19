@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -207,6 +208,53 @@ def test_two_concurrent_preparations_end_with_one_valid_model_and_no_leftovers(t
         t.join(60)
     assert errors == [] and pm.PREPARED in results and set(results) <= {pm.PREPARED, pm.ALREADY_PREPARED}
     assert validate_local_model("small", pin, models).hashes_verified and leftovers(models) == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="requires Windows final-path lookup for a missing revision")
+def test_prepare_small_while_another_import_creates_the_role_directory(tmp_path, models, monkeypatch):
+    import ntpath
+
+    pin, src = make_pin(), source_dir(tmp_path)
+    target = models / "small" / pin.revision[:12]
+    lookup_started, peer_staged, release_peer = threading.Event(), threading.Event(), threading.Event()
+    caller = threading.current_thread()
+    lookup, publish = ntpath._getfinalpathname, pm._publish
+
+    def lookup_with_peer(name):
+        try:
+            return lookup(name)
+        except FileNotFoundError:
+            # Let the peer prepare its staging directory between the first Win32
+            # miss and realpath's next lookup. Propagate the actual OS error.
+            if threading.current_thread() is caller and Path(name) == target and not lookup_started.is_set():
+                lookup_started.set()
+                assert peer_staged.wait(15), "peer did not reach publication"
+            raise
+
+    def pause_peer_before_publish(staging, destination):
+        if threading.current_thread() is not caller:
+            peer_staged.set()
+            assert release_peer.wait(15), "first importer did not finish"
+        return publish(staging, destination)
+
+    def prepare_peer():
+        assert lookup_started.wait(15), "first importer did not look up the missing revision"
+        return pm.prepare_from_dir("small", pin, models, src)
+
+    monkeypatch.setattr(ntpath, "_getfinalpathname", lookup_with_peer)
+    monkeypatch.setattr(pm, "_publish", pause_peer_before_publish)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        peer = pool.submit(prepare_peer)
+        try:
+            first = pm.prepare_from_dir("small", pin, models, src)
+        finally:
+            release_peer.set()
+        assert first.status == pm.PREPARED
+        assert peer.result(timeout=15).status == pm.ALREADY_PREPARED
+
+    assert list(target.parent.iterdir()) == [target]
+    assert validate_local_model("small", pin, models).hashes_verified
+    assert leftovers(models) == []
 
 
 # -- confinement: roles, links and junctions ------------------------------------------------------------------------
