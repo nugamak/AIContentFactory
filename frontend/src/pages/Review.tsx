@@ -112,6 +112,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }, [view, mobile, uiId]);
   const errorNode = useRef<HTMLDivElement>(null);
   const rejectForm = useRef<HTMLFormElement>(null);
+  const rejectButton = useRef<HTMLButtonElement>(null);
+  const returnDecisionFocus = useRef(false);
   const rail = useRef<HTMLDivElement>(null);
   const editorNode = useRef<HTMLElement>(null);
   const prefix = ["review", slug] as const;
@@ -167,6 +169,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [changed]);
+  function closeRejection() {
+    returnDecisionFocus.current = !!rejectForm.current?.contains(document.activeElement);
+    setRejecting(false);
+  }
+  useEffect(() => {
+    if (rejecting || busy || !returnDecisionFocus.current) return;
+    returnDecisionFocus.current = false;
+    // Only restore focus lost by removing/disabling a decision control.
+    // A user who moved elsewhere while the request was pending keeps focus.
+    if (document.activeElement === document.body) rejectButton.current?.focus();
+  }, [rejecting, busy]);
   const render = status.data?.approval_render;
   const currentId = edit.data?.version?.id ?? null;
   useEffect(() => { if (!busyRef.current && messageVersion.current !== currentId) { setMessage(""); setSeekNotice(""); } }, [currentId]);
@@ -235,6 +248,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   async function decide(decision: "APPROVED" | "REJECTED" | "CLEARED") {
     if (!draft || !canWrite || changed) return;
     if (decision === "APPROVED" && (!ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed)) return;
+    const trigger = document.activeElement;
+    const restoreFocus = decision === "REJECTED" ? !!rejectForm.current?.contains(trigger)
+      : decision === "CLEARED" && !!rail.current?.contains(trigger);
     await action(async () => {
       const decisionResult = await api<{ item: { current_edit_version_id: string | null } }>(`${path}/review`, "POST", {
         decision, expected_item_version: draft.expected, edit_version_id: currentId,
@@ -242,6 +258,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         ...(decision === "REJECTED" ? { reason_code: reason, note: note.trim() || null } : {}),
       });
       messageVersion.current = decisionResult.item.current_edit_version_id;
+      returnDecisionFocus.current = restoreFocus;
       setRejecting(false); await reload({ resetDraft: true });
       setMessage(decision === "APPROVED" ? c.approved : decision === "REJECTED" ? c.rejected : c.cleared);
     });
@@ -288,7 +305,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       </div>
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
         {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
-        <Button aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
+        <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
         <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
       </div>
       {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
@@ -321,7 +338,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <label>{c.reason}<select aria-label={c.reason} value={reason} onChange={e => setReason(e.target.value as typeof reason)}>{REASONS.map(r => <option key={r} value={r}>{c[r]}</option>)}</select></label>
       <label>{c.note}<textarea aria-label={c.note} aria-describedby={reason === "OTHER" ? uiId + "-required" : undefined} maxLength={500} value={note} required={reason === "OTHER"} onChange={e => setNote(e.target.value)} /></label>
       {reason === "OTHER" && <p id={uiId + "-required"} className="review-required" aria-live="polite">{c.noteRequired}</p>}
-      <div className="review-inline"><Button type="submit" variant="solid-danger" disabled={!canWrite || changed || (reason === "OTHER" && !note.trim())}>{c.confirmReject}</Button><Button onClick={() => setRejecting(false)}>{c.cancel}</Button></div>
+      <div className="review-inline"><Button type="submit" variant="solid-danger" disabled={!canWrite || changed || (reason === "OTHER" && !note.trim())}>{c.confirmReject}</Button><Button onClick={closeRejection}>{c.cancel}</Button></div>
     </form>}
     <div className="review-stage" id={uiId + "-stage"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-" + (view === "preview" ? "preview" : "edit") : undefined} hidden={mobile && view === "history"} data-mode={view}>
       <div className="review-player-panel">
