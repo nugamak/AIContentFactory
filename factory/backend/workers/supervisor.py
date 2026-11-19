@@ -126,10 +126,11 @@ class Supervisor:
                 self._killed_for_switch = True
             return
         self._killed_for_switch = False
+        # Reuse only slots cleared by _reap, which closes the previous worker's container.
         for slot in self.slots:
-            if not slot.running:
+            if slot.proc is None:
                 self._spawn(slot)
-        if self.gpu_slot is not None and not self.gpu_slot.running and self._gpu_work_ready():
+        if self.gpu_slot is not None and self.gpu_slot.proc is None and self._gpu_work_ready():
             self._spawn(self.gpu_slot, "--idle-exit", str(GPU_IDLE_EXIT_S))
         self.probe.maybe_start()
         self.maintenance.tick()      # housekeeping: Discovery retention / scheduled runs, S1 N3 + sweeps
