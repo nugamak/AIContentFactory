@@ -210,7 +210,7 @@ test("FIXTURE polled item-version change still preserves and locks the draft", a
   const audit = await setup(page);
   await draft(page);
   audit.data[fixture.path + "/edit"] = { ...fixture.edit, item_version: 2 };
-  await page.clock.runFor(3500);
+  await page.clock.resume();
   await expect(conflict(page)).toHaveCount(1);
   await expect(save(page)).toBeDisabled();
   await expect(page.getByLabel("First word", { exact: true })).toHaveValue("1");
