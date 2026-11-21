@@ -1,4 +1,4 @@
-# S2 — Review (S2.0 ADR accepted, S2.1 and S2.2A merged, S2.2B / S2.3 planned)
+# S2 — Review (S2.0 ADR accepted, S2.1–S2.2B complete, S2.3 planned)
 
 The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24), the S2.2A design in S2.2-*.
 S2 works over COMPLETED S1 runs and never reopens them.
@@ -67,9 +67,15 @@ in all three jobs. See the [final acceptance](DECISIONS.md#2026-11-11--s22a-fina
 - [x] **Your review**: final review passed; approved to commit locally
 - [x] Push / PR: PR #25 merged
 
-## S2.2B вЂ” Review UI (planned, after S1 activation: F1, the ASR freeze, run creation from the UI)
-- [ ] Inbox, grid and focus, player, transcript boundary editing, render / approve / reject / undo, keyboard; designed
+## S2.2B — Review UI (DONE)
+
+- [x] Inbox, grid and focus, player, transcript boundary editing, render / approve / reject / undo, keyboard; designed
       through the visual-reference process
+
+The owner accepted S2.2B on 2026-11-19 at `main` commit `c152f12`.
+[PR #34](https://github.com/nugamak/AIContentFactory/pull/34) fixed keyboard focus after closing Reject.
+[Post-merge CI #106](https://github.com/nugamak/AIContentFactory/actions/runs/44570948425) passed.
+See the [final acceptance and Narrator coverage](DECISIONS.md#2026-11-19--s22b-final-acceptance).
 
 ## S2.3 вЂ” Captions (planned)
 - [ ] Immutable / versioned caption styles frozen by value, font identity, libass, overrides; enabling captions = new
