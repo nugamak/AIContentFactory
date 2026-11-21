@@ -7,7 +7,7 @@ export function reviewFixture(index = 0) {
     duration_us: 5_000_000, time_derivation_algo: "s2.editdoc/1" };
   const version: Version = { id: "fixture-v1-" + index, version_no: 1,
     created_at: "2026-11-08T00:00:00Z", created_by: "ui", payload_sha256: "a".repeat(64),
-    based_on_version_id: null, is_current: true, range, framing: "CENTER" };
+    based_on_version_id: null, is_current: true, range, framing: "CENTER", captions: { enabled: false } };
   const edit: EditView = { item_id: itemId, item_version: 1, persisted: true, version,
     based_on_version_id: version.id, range, framing: "CENTER", captions: { enabled: false },
     words: Array.from({ length: 256 }, (_, index) => ({ index, text: "fixture-word-" + index,

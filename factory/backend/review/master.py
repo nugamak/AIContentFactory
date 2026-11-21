@@ -2,7 +2,7 @@
 
 This module is pure (no job, no file write): the render job (``review/render.py``), the review service and the tests
 share it. The master is the canonical content master of one CLIP_EDIT payload (S2-EDITDOC-10): 1080x1920, 30 fps CFR,
-H.264 + AAC, faststart, the version's framing, no captions.
+H.264 + AAC, faststart, the version's framing. Enabled captions use the separate /2 burn-in recipe.
 
 * Identity (S2.2-KEY): ``producer_key("APPROVAL_RENDER", [source_sha256], {algo, edit_payload_sha256, profile,
   video_stream_index, audio_stream_index, ffmpeg_fingerprint_sha256, qa_identity}, slot="item:<id>")``, an
@@ -27,6 +27,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.jobs.queue import JobSpec
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline import artifacts, framing
+from factory.backend.review import captions
 
 ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
@@ -152,7 +153,17 @@ def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info:
     """(params, producer key) of the master of ``payload`` on this runtime."""
     params = render_params(edit_payload_sha256=payload_sha256, facts=source_facts(source_media_info),
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
+    params.update(caption_identity(payload))
     return params, master_key(payload["source"]["sha256"], params, content_item_id)
+
+
+def caption_identity(payload: Mapping[str, Any]) -> dict:
+    frozen = payload["captions"]
+    if frozen == {"enabled": False} and frozen["enabled"] is False:
+        return {}
+    if not captions.valid(frozen):
+        raise MasterFailed(RENDER_INPUT_INVALID, "invalid frozen caption style")
+    return {"algo": captions.RENDER_ALGO, "font_sha256": frozen["style"]["font_sha256"]}
 
 
 def job_spec(idempotency_key: str, *, account_id: str, run_id: str, content_item_id: str, edit_version_id: str,
@@ -177,7 +188,12 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
     qa = media_info.get("qa")
     if params.get("edit_payload_sha256") != version["payload_sha256"]:
         return "the master was rendered for another edit"
-    if params.get("algo") != RENDER_ALGO or params.get("profile") != PROFILE:
+    try:
+        caption = caption_identity(version["payload"])
+    except MasterFailed:
+        return "the edit contains an invalid caption style"
+    if (params.get("algo") != caption.get("algo", RENDER_ALGO) or params.get("profile") != PROFILE
+            or params.get("font_sha256") != caption.get("font_sha256")):
         return "the master was rendered by another render algorithm"
     if row.get("producer_key") != master_key(version["payload"]["source"]["sha256"], params, row["content_item_id"]):
         return "the master's identity does not match its recorded parameters"
@@ -231,13 +247,15 @@ def seconds(us: int) -> str:
 
 
 def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_policy: str, video_index: int,
-                audio_index: int, color: SourceColor) -> list[str]:
+                audio_index: int, color: SourceColor, burn_captions: bool = False) -> list[str]:
     """The exact FFmpeg argv: an explicit list, never a shell string; only numbers and fixed names."""
     if framing_policy not in framing.POLICIES:
         raise MasterFailed(RENDER_INPUT_INVALID, "the edit's framing policy has no graph")
     p = PROFILE
     graph = framing.graphs(WIDTH, HEIGHT, FPS, BLUR, convert=convert_options(color), tag=TAG)[framing_policy]
-    return ["-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+    if burn_captions:
+        graph += ",ass=filename=captions.ass:fontsdir=fonts"
+    return ["-hide_banner", "-nostdin", "-y", "-loglevel", "info" if burn_captions else "error",
             "-ss", seconds(start_us), "-t", seconds(end_us - start_us), "-i", str(src),
             "-filter_complex", f"[0:{video_index}]{graph}[v]", "-map", "[v]", "-map", f"0:{audio_index}",
             "-af", AUDIO_FILTER,

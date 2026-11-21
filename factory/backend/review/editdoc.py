@@ -17,7 +17,7 @@ Times are SOURCE-domain integer microseconds. Word indexes count the TRANSCRIPT'
   the S1 selection pads a window, with the padding frozen here (no configuration is read). The length must lie in
   [MIN_US, MAX_US].
 
-Captions stay disabled in S2.1 / S2.2 and carry no style (S2-EDITDOC-16).
+Disabled captions carry no style. S2.3-A stores the enabled style and font digest by value (S2-EDITDOC-16).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import hashlib
 from collections.abc import Mapping
 from typing import Any
 
+from factory.backend.review import captions as subtitles
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.transcript_view import TranscriptView
 
@@ -81,12 +82,13 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     if not (isinstance(framing, Mapping) and set(framing) == {"policy"} and framing["policy"] in FRAMING_POLICIES):
         raise EditInvalid("framing")
     captions = payload["captions"]
-    if not (isinstance(captions, Mapping) and set(captions) == {"enabled"} and captions["enabled"] is False):
-        raise EditInvalid("captions are not enabled before S2.3")
+    off = isinstance(captions, Mapping) and set(captions) == {"enabled"} and captions["enabled"] is False
+    if not off and not subtitles.valid(captions):
+        raise EditInvalid("unknown or incomplete frozen caption style")
     return {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
             "transcript": _ref(payload["transcript"], "transcript"),
             "range": {k: rng[k] for k in sorted(_RANGE_KEYS)}, "framing": {"policy": payload["framing"]["policy"]},
-            "captions": {"enabled": False}}
+            "captions": dict(captions)}
 
 
 def payload_sha256(payload: Mapping[str, Any]) -> str:
@@ -95,12 +97,12 @@ def payload_sha256(payload: Mapping[str, Any]) -> str:
 
 
 def build(*, source: Mapping[str, str], transcript: Mapping[str, str], first_word: int, last_word: int, start_us: int,
-          end_us: int, algo: str, framing_policy: str) -> dict[str, Any]:
+          end_us: int, algo: str, framing_policy: str, captions: dict | None = None) -> dict[str, Any]:
     return validate_payload({
         "schema": SCHEMA, "kind": KIND, "source": dict(source), "transcript": dict(transcript),
         "range": {"first_word": first_word, "last_word": last_word, "start_us": start_us, "end_us": end_us,
                   "time_derivation_algo": algo},
-        "framing": {"policy": framing_policy}, "captions": {"enabled": False}})
+        "framing": {"policy": framing_policy}, "captions": captions if captions is not None else {"enabled": False}})
 
 
 def derive_range(view: TranscriptView, first_word: int, last_word: int) -> tuple[int, int]:
