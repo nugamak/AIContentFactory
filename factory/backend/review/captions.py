@@ -1,0 +1,120 @@
+"""S2.3-A. One immutable, plain burn-in style. No machine fonts or live account configuration as inputs."""
+from __future__ import annotations
+
+import hashlib
+import re
+from pathlib import Path
+
+from factory.backend.core.ids import canonical_json, hash_payload
+from factory.backend.selection.transcript_view import TranscriptView, sanitize_label
+
+# https://github.com/rsms/inter/releases/tag/v4.1 — extras/ttf/Inter-Regular.ttf, SIL OFL 1.1.
+FONT_FILE = Path(__file__).parent / "fonts" / "inter-4.1" / "Inter-Regular.ttf"
+FONT_SHA256 = "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+PRESET = "captions/default@1"
+RENDER_ALGO = "s2.approval.render/2"
+STYLE = {"id": PRESET, "family": "Inter", "face": "Inter-Regular", "font_sha256": FONT_SHA256,
+         "size": 68, "primary": "&H00FFFFFF", "outline_color": "&H00000000", "outline": 3,
+         "alignment": 2, "margin_x": 80, "margin_y": 180}
+
+
+def enabled(words: int) -> dict:
+    return {"enabled": True, "style": {**STYLE, "max_words_per_line": words}}
+
+
+def resolve(ref: str, snapshot: dict) -> dict:
+    """A known legacy preset or an integrity-bound F1 preference snapshot; called only on off -> on."""
+    if ref == PRESET and snapshot.get("caption_preset_ref") == ref:
+        return enabled(4)
+    prefs = snapshot.get("caption_preferences")
+    if isinstance(prefs, dict) and type(prefs.get("schema")) is int and prefs["schema"] == 1:
+        data = prefs.get("payload")
+        if (isinstance(data, dict) and ref == snapshot.get("caption_preset_ref") == prefs.get("sha256")
+                == hash_payload(data) and data.get("font") == "Inter"):
+            subs = data.get("subtitles")
+            if isinstance(subs, dict) and subs.get("style") == "default":
+                count = subs.get("max_words_per_line")
+                if type(count) is int and 1 <= count <= 12:
+                    return enabled(count)
+    raise ValueError("The run does not name a supported caption preset.")
+
+
+def valid(value: object) -> bool:
+    if not isinstance(value, dict) or not isinstance(value.get("style"), dict):
+        return False
+    count = value["style"].get("max_words_per_line")
+    return type(count) is int and 1 <= count <= 12 and canonical_json(value) == canonical_json(enabled(count))
+
+
+def _time(cs: int) -> str:
+    return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
+
+
+def _literal(text: str) -> str:
+    # ASS interprets backslash-N/n/h and brace override blocks. A word joiner keeps a literal
+    # backslash visible without starting an escape. Escape braces only after treating backslashes.
+    return sanitize_label(text, len(text)).replace("\\", "\\\u2060").replace("{", "\\{").replace("}", "\\}")
+
+
+def document(style: dict, view: TranscriptView, rng: dict) -> str:
+    """Restrict to the edit's word indices and source interval; timestamps in the ASS file are clip-relative."""
+    if not 0 <= rng["first_word"] <= rng["last_word"] < len(view.words):
+        raise ValueError("caption word range outside the bound transcript")
+    start, end = rng["start_us"], rng["end_us"]
+    header = (
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n"
+        "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,"
+        "Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,"
+        "MarginL,MarginR,MarginV,Encoding\n"
+        f"Style: Default,{style['family']},{style['size']},{style['primary']},{style['primary']},"
+        f"{style['outline_color']},{style['outline_color']},0,0,0,0,100,100,0,0,1,{style['outline']},0,"
+        f"{style['alignment']},{style['margin_x']},{style['margin_x']},{style['margin_y']},1\n"
+        "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
+    )
+    cues = []
+    group = []
+    for word in view.words[rng["first_word"]:rng["last_word"] + 1]:
+        if word.end_us <= start or word.start_us >= end or not word.text.strip():
+            continue
+        if group and (len(group) == style["max_words_per_line"] or word.seg != group[-1].seg
+                      or word.start_us - group[-1].end_us >= 500_000):
+            cues.append(group)
+            group = []
+        group.append(word)
+    if group:
+        cues.append(group)
+    lines = []
+    for i, words in enumerate(cues):
+        begin = max(0, words[0].start_us - start) // 10_000
+        stop = min(end, max(word.end_us for word in words))
+        finish = (stop - start + 9_999) // 10_000
+        if i + 1 < len(cues):
+            finish = min(finish, (cues[i + 1][0].start_us - start) // 10_000)
+        if finish > begin:
+            text = " ".join(_literal(word.text) for word in words)
+            lines.append(f"Dialogue: 0,{_time(begin)},{_time(finish)},Default,,0,0,0,,{text}\n")
+    if not lines:
+        raise ValueError("no timed caption text inside the clip")
+    return header + "".join(lines)
+
+
+def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict) -> None:
+    # Hash and pass the very same bytes into this attempt's private fontsdir.
+    data = FONT_FILE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != style["font_sha256"]:
+        raise ValueError("the bundled caption font failed its SHA-256 check")
+    script = document(style, view, rng)
+    fonts = directory / "fonts"
+    fonts.mkdir()
+    (fonts / "Inter-Regular.ttf").write_bytes(data)
+    (directory / "captions.ass").write_text(script, encoding="utf-8-sig", newline="\n")
+
+
+def selected_face(stderr: str) -> bool:
+    """A fallback, unreadable font, absent selection or different face must not produce an approvable master."""
+    events = re.findall(r"^\[Parsed_ass_\d+ @ (?:0x)?[0-9a-fA-F]+\] (.*)$", stderr, re.MULTILINE)
+    loaded = any(event.strip().replace("\\", "/") == "Loading font file 'fonts/Inter-Regular.ttf'" for event in events)
+    selections = [event.rsplit(", ", 1)[-1].strip() for event in events if event.startswith("fontselect:")]
+    return (loaded and bool(selections) and all(face == "Inter-Regular" for face in selections)
+            and not re.search(r"glyph 0x|failed to find|selecting one more font|error opening memory font",
+                              stderr, re.IGNORECASE))

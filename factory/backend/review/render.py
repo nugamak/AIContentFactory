@@ -24,6 +24,7 @@ The job never writes a PipelineRun, an S1 artifact, a ContentItem or the S1 QA f
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import time
@@ -34,6 +35,7 @@ from typing import Any
 
 from sqlalchemy import Engine, insert, select
 
+from factory.backend.asr.transcript import validate_document
 from factory.backend.core import ffmpeg as ff
 from factory.backend.core.atomic import move_no_overwrite
 from factory.backend.core.ids import new_ulid, utcnow
@@ -45,7 +47,9 @@ from factory.backend.jobs.retry import PermanentJobError, TransientJobError
 from factory.backend.pipeline import artifacts
 from factory.backend.pipeline import quality as s1qa
 from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.review import captions, editdoc
 from factory.backend.review import master as m
+from factory.backend.selection.transcript_view import TranscriptView, view_of
 from factory.backend.workers.context import JobCancelled, JobContext
 from factory.backend.workers.handlers import register
 
@@ -164,7 +168,7 @@ class _Attempt:
         params, key = m.identity(version["payload"], version["payload_sha256"], source["media_info"], item["id"], rt)
         if (key, rt.ffmpeg.sha256, rt.ffprobe.sha256) != (p.producer_key, p.ffmpeg_fingerprint, p.ffprobe_fingerprint):
             raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, "the tools or the recipe changed since the request")
-        self._transcript(p, version)
+        caption_view = self._transcript(p, version)
         reused = self._reusable(p, key)
         if reused is not None:
             self.ctx.check_cancelled()
@@ -179,6 +183,12 @@ class _Attempt:
             raise DiskFull("not enough free disk space for the master")
         out = self.workdir / f"master{m.EXT}"
         self.ctx.check_cancelled()                                              # before FFmpeg
+        if caption_view is not None:
+            try:
+                captions.stage_files(self.workdir, version["payload"]["captions"]["style"], caption_view,
+                                     version["payload"]["range"])
+            except (ValueError, FileNotFoundError) as exc:
+                raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
         self._render(rt, src, out, version, facts, color, start, end, need)
         media_info = self._checked(rt, out, params, end - start)
         self.ctx.check_cancelled()                                              # after FFmpeg and QA, before the commit
@@ -204,8 +214,11 @@ class _Attempt:
                 select(_versions).where(_versions.c.id == item["current_edit_version_id"])).mappings().first()
         if item is None or run is None or version is None or version["payload_sha256"] != p.payload_sha256:
             raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the payload's item, run or version is not in its account")
-        if version["payload"].get("captions") != {"enabled": False}:
-            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "captions are not rendered before S2.3")
+        try:
+            if editdoc.payload_sha256(version["payload"]) != p.payload_sha256:
+                raise editdoc.EditInvalid("payload hash mismatch")
+        except editdoc.EditInvalid as exc:
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, str(exc)) from None
         return dict(item), dict(run), dict(version), None if current is None else dict(current)
 
     def _source_row(self, p: _Payload, run: dict[str, Any], version: dict[str, Any]) -> dict[str, Any]:
@@ -236,7 +249,7 @@ class _Attempt:
             raise m.MasterFailed(m.SOURCE_CORRUPTED, "the source file content differs from its record")
         return src
 
-    def _transcript(self, p: _Payload, version: dict[str, Any]) -> None:
+    def _transcript(self, p: _Payload, version: dict[str, Any]) -> TranscriptView | None:
         """Full bound-transcript G2 for NEW and every worker REUSE; no DB transaction while hashing."""
         ref = version["payload"]["transcript"]
         with self.engine.connect() as conn:
@@ -246,6 +259,19 @@ class _Attempt:
                 "COMPLETE", ref["sha256"], "TRANSCRIPT", p.run_id):
             raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "the clip's transcript binding changed")
         try:
+            if version["payload"]["captions"]["enabled"]:
+                path = self.paths.resolve_rel(p.account_id, row["rel_path"])
+                if not artifacts.file_ok(path, row["size_bytes"]):
+                    raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "bound caption transcript missing")
+                data = path.read_bytes()
+                if hashlib.sha256(data).hexdigest() != ref["sha256"]:
+                    raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "bound caption transcript changed")
+                try:
+                    doc = json.loads(data.decode("utf-8"))
+                    validate_document(doc)
+                    return view_of(doc, transcript_sha256=ref["sha256"])
+                except ValueError:
+                    raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "invalid caption transcript") from None
             intact = artifacts.verify_complete(self.paths, p.account_id, dict(row), self.ctx.check_cancelled)
         except OSError:
             raise TransientJobError("the bound transcript could not be read") from None
@@ -300,7 +326,7 @@ class _Attempt:
         raise TransientJobError("the committed master changed while it was checked")
 
     # -- FFmpeg ---------------------------------------------------------------------------------------------------
-    def _tool(self, exe: Path, args: list[str], timeout: float) -> ff.RunResult:
+    def _tool(self, exe: Path, args: list[str], timeout: float, *, cwd: Path | None = None) -> ff.RunResult:
         rt = self.runtime
         if exe == rt.tools.ffmpeg:
             tool = "ffmpeg"
@@ -312,7 +338,7 @@ class _Attempt:
         # Invoke the pinned target itself, never re-enter a configured shim after checking its target.
         if ff.encoding_binary(exe, tool) != exe or ff.fingerprint(rt.tools, tool, fresh=True) != expected:
             raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, f"{tool} changed before execution")
-        result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel)
+        result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel, cwd=cwd)
         if result.returncode == ff.CANCELLED_RC:
             self.ctx.check_cancelled()
             raise TransientJobError(f"{exe.stem} was stopped")
@@ -326,15 +352,20 @@ class _Attempt:
 
     def _render(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
                 color: m.SourceColor, start: int, end: int, need: int) -> None:
-        args = m.render_args(src, out, start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
-                             video_index=facts.video_index, audio_index=facts.audio_index, color=color)
+        burn = version["payload"]["captions"]["enabled"]
+        args = m.render_args(src.resolve(), out.resolve(), start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
+                             video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn)
         started = self.deps.clock()
-        result = self._tool(rt.tools.ffmpeg, args, m.render_timeout_s(end - start))
+        result = self._tool(rt.tools.ffmpeg, args, m.render_timeout_s(end - start), cwd=self.workdir if burn else None)
         if not result.ok:
             stderr = result.stderr.lower()
             if "no space left" in stderr or "disk full" in stderr or self._disk_low(need):
                 raise DiskFull("no room for the master")
+            if burn:
+                raise m.MasterFailed(m.RENDER_FAILED, f"caption render failed (FFmpeg exit {result.returncode})")
             raise m.MasterFailed(m.RENDER_FAILED, f"FFmpeg exit {result.returncode}: {result.stderr.strip()[-300:]}")
+        if burn and not captions.selected_face(result.stderr):
+            raise m.MasterFailed(m.RENDER_FAILED, "libass did not use the pinned Inter font for all caption glyphs")
         if not out.is_file():
             raise m.MasterFailed(m.RENDER_FAILED, "FFmpeg wrote no master")
         self.render_s = round(self.deps.clock() - started, 3)
@@ -392,7 +423,7 @@ class _Attempt:
                "time_domain": "FINAL", "derived_from_id": source["id"],
                "producer": {"tool": "ffmpeg", "version": rt.ffmpeg.version_line, "ffprobe_version": rt.ffprobe.version_line,
                             "ffmpeg_fingerprint_sha256": rt.ffmpeg.sha256,
-                            "ffprobe_fingerprint_sha256": rt.ffprobe.sha256, "algo": m.RENDER_ALGO, "params": params,
+                            "ffprobe_fingerprint_sha256": rt.ffprobe.sha256, "algo": params["algo"], "params": params,
                             "rendered_for_edit_version_id": p.version_id, "content_item_id": p.item_id,
                             "job_id": self.job_id, "attempt": self.ctx.lease.attempt, "source_color": color.tags,
                             "color_conversion": m.convert_options(color), "render_s": self.render_s,

@@ -148,12 +148,13 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       if (stored && typeof stored === "object") {
         const d = stored as Partial<Draft>;
         if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
-          (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string")) initial = d as Draft;
+          (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string") &&
+          (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d } as Draft;
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
   }, [edit.data, draft, storageKey]);
-  const changed = !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing);
+  const changed = !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled);
   const conflict = forceConflict || (!!draft && !!edit.data && draft.expected !== edit.data.item_version);
   useEffect(() => {
     onLock(changed || busy || conflict);
@@ -226,12 +227,15 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     try { await fn(); }
     catch (e) {
       if (e instanceof ApiError && e.status === 409 && (e.code === "STALE_VERSION" || e.code === "VERSION_SUPERSEDED")) setForceConflict(true);
-      setError(`${errorMessage(e)}${e instanceof ApiError && e.status === 0 ? " " + c.uncertain : ""}`);
+      setError(e instanceof ApiError && e.code === "CAPTION_PRESET_UNKNOWN" ? c.captionPresetUnknown :
+        `${errorMessage(e)}${e instanceof ApiError && e.status === 0 ? " " + c.uncertain : ""}`);
     } finally { busyRef.current = false; setBusy(false); }
   }
   async function save(version?: Version) {
     if (!draft || !canWrite) return;
+    const enabled = version ? version.captions.enabled : draft.captions;
     const body = {
+      ...(enabled === edit.data?.captions.enabled ? {} : { captions_enabled: enabled }),
       expected_item_version: draft.expected, based_on_version_id: draft.based,
       first_word: version?.range.first_word ?? draft.first, last_word: version?.range.last_word ?? draft.last,
       framing_policy: version?.framing ?? draft.framing,
@@ -405,7 +409,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
-          <p className="review-muted">{c.captions}</p>
+          <label><input type="checkbox" checked={draft.captions} disabled={!canWrite} aria-describedby={uiId + "-captions-help"}
+            onChange={e => setDraft({ ...draft, captions: e.target.checked })} /> {c.captions}</label>
+          <p id={uiId + "-captions-help"} className="review-muted">{c.captionsHelp}</p>
         </div>
       </div>
     </div>
@@ -426,7 +432,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <Card title={c.history} icon={<HistoryIcon />} meta={<span className="mono">{history.data.versions.length}</span>}>
         <p className="review-muted">{c.historyHint}</p>
         {!history.data.versions.length ? <p>{c.noHistory}</p> : <ol className="review-history">
-          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}</small>
+          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}{v.captions?.enabled && ` · ${c.captions}`}</small>
             {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}</div>
             {!v.is_current && <Button disabled={!canWrite || changed} onClick={() => void save(v)}>{c.restore}</Button>}
           </li>)}

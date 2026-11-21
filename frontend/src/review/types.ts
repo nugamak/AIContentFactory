@@ -26,7 +26,9 @@ export interface ReviewRun {
   counts: { items: number; reviewable: number; new: number; approved: number; rejected: number };
   items: ReviewItem[];
 }
+export type Captions = { enabled: false } | { enabled: true; style: { id: string; family: string; font_sha256: string } };
 export interface Version {
+  captions: Captions;
   id: string; version_no: number; created_at: string; created_by: string; payload_sha256: string;
   based_on_version_id: string | null; is_current: boolean; range: Range; framing: Framing;
 }
@@ -36,14 +38,14 @@ export interface HistoryVersion extends Version {
 export interface EditView {
   item_id: string; item_version: number; persisted: boolean; version: Version | null;
   based_on_version_id: string | null; range: Range; framing: Framing;
-  captions: { enabled: false }; words: { index: number; text: string; start_us: number; end_us: number }[];
+  captions: Captions; words: { index: number; text: string; start_us: number; end_us: number }[];
   word_count: number; media_duration_us: number;
 }
 export interface History { item_id: string; item_version: number; versions: HistoryVersion[] }
-export interface Draft { first: number; last: number; framing: Framing; expected: number; based: string | null }
+export interface Draft { captions: boolean; first: number; last: number; framing: Framing; expected: number; based: string | null }
 export const draftOf = (edit: EditView): Draft => ({
   first: edit.range.first_word, last: edit.range.last_word, framing: edit.framing,
-  expected: edit.item_version, based: edit.based_on_version_id,
+  captions: edit.captions.enabled, expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {
   const ms = Math.max(0, Math.round(us / 1000));

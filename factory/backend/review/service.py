@@ -51,7 +51,7 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import editdoc, family, master
+from factory.backend.review import captions, editdoc, family, master
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
@@ -278,9 +278,11 @@ def _replayed_version(conn: Connection, item: Mapping[str, Any], key: str, diges
 
 def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, client_request_id: str,
                    expected_item_version: int, based_on_version_id: str | None, first_word: int, last_word: int,
-                   framing_policy: str, actor: str = "ui") -> dict[str, Any]:
+                   framing_policy: str, captions_enabled: bool | None = None, actor: str = "ui") -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
+    if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
+        body["captions_enabled"] = captions_enabled
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
@@ -298,12 +300,25 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
     if framing_policy not in editdoc.FRAMING_POLICIES:
         raise ReviewError("INVALID_EDIT_RANGE", "Unknown framing.", 422)
     view = _transcript_view(paths, account, inputs.transcript)
-    try:
-        start, end = editdoc.derive_range(view, first_word, last_word)
-    except editdoc.EditInvalid as exc:
-        raise ReviewError("INVALID_EDIT_RANGE", str(exc), 422) from None
+    frozen = base["captions"]
+    if captions_enabled is True and not frozen["enabled"]:
+        try:
+            frozen = captions.resolve(item["caption_preset_ref"], run["config_snapshot"])
+        except ValueError as exc:
+            raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
+    elif captions_enabled is False:
+        frozen = {"enabled": False}
+    rng = base["range"]
+    if frozen != base["captions"] and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
+        start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]
+    else:
+        try:
+            start, end = editdoc.derive_range(view, first_word, last_word)
+        except editdoc.EditInvalid as exc:
+            raise ReviewError("INVALID_EDIT_RANGE", str(exc), 422) from None
+        algo = editdoc.EDIT_ALGO
     payload = editdoc.build(source=source_ref, transcript=transcript_ref, first_word=first_word, last_word=last_word,
-                            start_us=start, end_us=end, algo=editdoc.EDIT_ALGO, framing_policy=framing_policy)
+                            start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
         replay = _replayed_version(conn, item, client_request_id, digest)      # authoritative, before the stale check
@@ -495,10 +510,18 @@ def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, e
         if _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
             return {"item": item_state(conn, item), "replayed": True}
         row = _artifact(conn, account, subject_artifact_id)
+        version = _version(conn, item, edit_version_id)
+        bound = None
+        if version and version["payload"]["captions"]["enabled"]:
+            bound = _inputs(conn, account, item, _run(conn, account, item["pipeline_run_id"]))
+            if bound.refs() != (version["payload"]["source"], version["payload"]["transcript"]):
+                raise ReviewError("TRANSCRIPT_CHANGED", "The caption transcript binding changed.")
     if row is None or row["artifact_class"] != master.ARTIFACT_CLASS or row["content_item_id"] != item["id"]:
         raise ReviewError("INVALID_SUBJECT", "The approved master is not this clip's master.", 422)
     if row["state"] != "COMPLETE":
         raise ReviewError("RENDER_UNAVAILABLE", "This master is no longer available; prepare it again.", 409)
+    if bound is not None:
+        _transcript_view(paths, account, bound.transcript)
     checked = _g2(paths, account, row)                     # immediately before the short transaction
     if not checked.intact:
         with write_transaction(engine) as conn:
@@ -519,6 +542,8 @@ def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, e
         if version is None or subject is None or subject["state"] != "COMPLETE" \
                 or subject["sha256"] != checked.sha256 or subject["content_item_id"] != item["id"]:
             raise ReviewError("RENDER_UNAVAILABLE", "This master changed while it was checked; prepare it again.", 409)
+        if bound is not None:
+            _inputs_unchanged(conn, account, bound)
         mismatch = master.approval_mismatch(subject, version)
         if mismatch is not None:
             raise ReviewError("RENDER_MISMATCH", f"This master cannot be approved: {mismatch}.", 409)
@@ -711,7 +736,8 @@ def version_dto(row: Mapping[str, Any], *, current_id: str | None) -> dict[str, 
     return {"id": row["id"], "version_no": row["version_no"], "created_at": row["created_at"].isoformat(),
             "created_by": row["created_by"], "payload_sha256": row["payload_sha256"],
             "based_on_version_id": row["based_on_version_id"], "is_current": row["id"] == current_id,
-            "range": _range_dto(rng), "framing": row["payload"]["framing"]["policy"]}
+            "range": _range_dto(rng), "framing": row["payload"]["framing"]["policy"],
+            "captions": row["payload"]["captions"]}
 
 
 def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:
@@ -806,7 +832,7 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
             "version": version_dto(current, current_id=current["id"]) if current is not None else None,
             "based_on_version_id": current["id"] if current is not None else None,
             "range": _range_dto(rng), "framing": payload["framing"]["policy"],
-            "captions": {"enabled": False},
+            "captions": payload["captions"],
             "words": [{"index": i, "text": view.words[i].text, "start_us": view.words[i].start_us,
                        "end_us": view.words[i].end_us} for i in range(low, high)],
             "word_count": len(view.words), "media_duration_us": view.duration_us}
