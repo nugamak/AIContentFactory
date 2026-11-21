@@ -338,7 +338,10 @@ class _Attempt:
         # Invoke the pinned target itself, never re-enter a configured shim after checking its target.
         if ff.encoding_binary(exe, tool) != exe or ff.fingerprint(rt.tools, tool, fresh=True) != expected:
             raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, f"{tool} changed before execution")
-        result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel, cwd=cwd)
+        if cwd is None:
+            result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel)
+        else:
+            result = self.deps.run(exe, args, timeout=timeout, cancel=self.ctx.cancel, cwd=cwd)
         if result.returncode == ff.CANCELLED_RC:
             self.ctx.check_cancelled()
             raise TransientJobError(f"{exe.stem} was stopped")
