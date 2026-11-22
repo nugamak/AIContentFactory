@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable
 from typing import Annotated, Any, Literal, TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, Path, Request
+from fastapi import APIRouter, Header, HTTPException, Path, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
@@ -142,6 +142,24 @@ def master_stream(slug: str, item_id: ID, artifact_id: ID, request: Request) -> 
     engine, paths, account = _ctx(request, slug)
     path, sha = _call(lambda: service.master_file(engine, paths, account, item_id, artifact_id))
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-cache", "ETag": f'"{sha}"'})
+
+
+class PublicationReadinessBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    edit_version_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    artifact_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+
+
+@router.post("/content-items/{item_id}/publication-readiness")
+def publication_readiness(slug: str, item_id: ID, body: PublicationReadinessBody,
+                          request: Request, response: Response) -> dict[str, Any]:
+    """Check the selected master and current source rights locally. A success applies only to this check."""
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: service.publication_readiness(engine, paths, account, item_id,
+                                                       edit_version_id=body.edit_version_id,
+                                                       artifact_id=body.artifact_id))
 
 
 @router.post("/content-items/{item_id}/review")
