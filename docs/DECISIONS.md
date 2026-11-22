@@ -531,3 +531,18 @@ The web build and all 111 Playwright tests passed, including the five Reject foc
 in full, once each. They covered a pause with a reason, a status error, no clips created, and clips present with none available
 for review. Independent audio corroboration was partial. English speech and app-wide screen-reader coverage
 were outside this acceptance.
+
+## 2026-11-22 — S2.3 Captions final acceptance
+
+**The owner accepted and closed S2.3 Captions** on `main` at `353727168f691b5377d2b221bb551ad87e7f706e` under S2-EDITDOC-16.
+
+[PR #38](https://github.com/nugamak/AIContentFactory/pull/38) delivered S2.3-A. Enabling captions creates a new edit
+version with the style frozen by value and the Inter v4.1 font pinned by SHA-256. An unknown or missing preset blocks
+that transition with `CAPTION_PRESET_UNKNOWN`. The reviewer requests a new master, plays it and approves that exact artifact.
+
+[PR #39](https://github.com/nugamak/AIContentFactory/pull/39) delivered S2.3-B. A selected-word correction is stored
+as an override in the new edit version. The bound transcript and its timestamps stay intact. A stale save preserves
+the draft. Approval of an earlier master stays in history and a master rendered for the corrected version needs its own approval.
+
+[Post-merge CI #114](https://github.com/nugamak/AIContentFactory/actions/runs/45025129336) passed on Windows and Ubuntu
+and passed the Web UI build and end-to-end tests. Starting S3 requires a separate owner decision.
