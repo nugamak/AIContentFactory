@@ -58,6 +58,24 @@ class Account(TimestampMixin, Base):
         return value
 
 
+class PlatformConnection(Base):
+    """Locally declared channel identity. Registration alone conveys no OAuth authority."""
+
+    __tablename__ = "platform_connections"
+    __table_args__ = (
+        UniqueConstraint("account_id", "platform", "channel_id"),
+        CheckConstraint("platform = 'YOUTUBE'", name="youtube_only"),
+        Index("uq_platform_connections_selected", "account_id", "platform", unique=True,
+              sqlite_where=text("selected = 1"), postgresql_where=text("selected")),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False)
+    platform: Mapped[str] = mapped_column(String(16), nullable=False)
+    channel_id: Mapped[str] = mapped_column(String(24), nullable=False)
+    selected: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
 class Category(TimestampMixin, Base):
     """Optional grouping inside an account (spec §20). Never required."""
 

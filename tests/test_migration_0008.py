@@ -19,7 +19,7 @@ from test_pipeline_prepare import env as _prepare_env
 
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import Base, write_transaction
-from factory.backend.database.migrate import alembic_config, current_revision, head_revision
+from factory.backend.database.migrate import alembic_config, current_revision
 from factory.backend.database.models import ARTIFACT_CLASSES_SQL, Artifact, EditDocumentVersion, ReviewDecision
 
 prepare_env = _prepare_env
@@ -92,14 +92,14 @@ def insert_row(engine, table, row):
         conn.execute(insert(table).values(**row))
 
 
-def test_the_head_is_0008_and_only_the_class_check_changed(settings):
+def test_0008_only_changes_the_class_check(settings):
     settings.ensure_dirs()
     cfg = alembic_config(settings.db_url)
     command.upgrade(cfg, "0007")
     before = schema(settings)
     command.upgrade(cfg, "0008")
     after = schema(settings)
-    assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0008"
+    assert current_revision(settings.db_url) == "0008"
     assert set(after) == set(before)                                         # no object added or removed
     changed = {k for k in before if before[k] != after[k]}
     assert changed == {("table", "artifacts")}                              # review_decisions, content_items untouched
@@ -200,7 +200,7 @@ def test_a_round_trip_without_masters_keeps_every_row_and_the_0007_schema(db):
     assert OLD_CHECK in items_of_ddl(schema(settings)[("table", "artifacts")])
     assert fk_check(settings) == []
     command.upgrade(alembic_config(settings.db_url), "0008")
-    assert current_revision(settings.db_url) == head_revision(settings.db_url)
+    assert current_revision(settings.db_url) == "0008"
     with engine.connect() as c:
         assert {t.name: c.execute(select(t).order_by(t.c.id)).all() for t in (ART, EDV, RD)} == rows
     assert fk_check(settings) == []

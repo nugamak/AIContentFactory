@@ -14,6 +14,7 @@ import { StartRun } from "../ingest/StartRun";
 import { accountPath } from "../layout/AccountContext";
 import { CONTENT_LANGUAGE, usd } from "../lib/format";
 import { NotFound } from "./NotFound";
+import { YouTubeChannels } from "./YouTubeChannels";
 
 /** The sections this page renders itself; Discovery, Content and Branding are pages of their own. */
 const TABS = ["overview", "platforms", "schedule", "budget", "settings"] as const;
@@ -85,22 +86,28 @@ function Overview({ a }: { a: Account }) {
 function Platforms({ a }: { a: Account }) {
   const { t, f } = useI18n();
   const connections = useConnections();
+  const otherPlatforms = a.platforms.filter((platform) => platform !== "YOUTUBE");
   return (
-    <Card flush title={t.account.publishingPlatforms}>
-      {a.platforms.map((p) => {
-        const c = connections.data?.find((x) => x.id === p);
-        return (
-          <div key={p} className="list-row">
-            <PlatformMark platform={p} withLabel />
-            <span className="grow" />
-            <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>
-              {c?.phase ? f(t.account.oauthIn, { n: c.phase }) : ""}
-            </span>
-            <Badge tone="neutral">{t.enums.connState[c?.state ?? "NOT_CONNECTED"]}</Badge>
-          </div>
-        );
-      })}
-    </Card>
+    <div className="stack">
+      <YouTubeChannels key={a.slug} slug={a.slug} />
+      {otherPlatforms.length > 0 && (
+        <Card flush title={t.account.publishingPlatforms}>
+          {otherPlatforms.map((p) => {
+            const c = connections.data?.find((x) => x.id === p);
+            return (
+              <div key={p} className="list-row">
+                <PlatformMark platform={p} withLabel />
+                <span className="grow" />
+                <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>
+                  {c?.phase ? f(t.account.oauthIn, { n: c.phase }) : ""}
+                </span>
+                <Badge tone="neutral">{t.enums.connState[c?.state ?? "NOT_CONNECTED"]}</Badge>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+    </div>
   );
 }
 

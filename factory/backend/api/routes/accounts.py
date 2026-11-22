@@ -6,11 +6,13 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from factory.backend.api import deps
 from factory.backend.config.enums import DiscoveryMode, EntityStatus, OverrideScope, SourceType
 from factory.backend.services import account_service as svc
+from factory.backend.services import youtube_channels as channels
 from factory.backend.services.config_service import ConfigServiceError
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
@@ -59,7 +61,7 @@ class StatusRequest(BaseModel):
 def _call(fn, *args: Any, **kwargs: Any) -> dict[str, Any]:
     try:
         return fn(*args, **kwargs)
-    except svc.AccountNotFound as exc:
+    except (svc.AccountNotFound, channels.ChannelNotFound) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ConfigServiceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -115,3 +117,32 @@ def disable_override(slug: str, override_id: str, session: WriteSession) -> dict
 @router.post("/{slug}/status")
 def set_status(slug: str, body: StatusRequest, session: WriteSession) -> dict[str, Any]:
     return _call(svc.set_status, session, slug, EntityStatus(body.status))
+
+
+class YouTubeChannelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    channel_id: str = Field(min_length=24, max_length=24, pattern=r"^UC[A-Za-z0-9_-]{22}$")
+
+
+DbEngine = Annotated[Engine, Depends(deps.engine)]
+
+
+@router.get("/{slug}/youtube-channels")
+def youtube_channels(slug: str, engine: DbEngine) -> dict[str, Any]:
+    return _call(channels.list_channels, engine, slug)
+
+
+@router.post("/{slug}/youtube-channels")
+def save_youtube_channel(slug: str, body: YouTubeChannelRequest, engine: DbEngine) -> dict[str, Any]:
+    return _call(channels.save_channel, engine, slug, body.channel_id)
+
+
+@router.get("/{slug}/youtube-channels/{connection_id}")
+def read_youtube_channel(slug: str, connection_id: str, engine: DbEngine) -> dict[str, Any]:
+    return _call(channels.read_channel, engine, slug, connection_id)
+
+
+@router.put("/{slug}/youtube-channels/{connection_id}/selection")
+def select_youtube_channel(slug: str, connection_id: str, engine: DbEngine) -> dict[str, Any]:
+    return _call(channels.select_channel, engine, slug, connection_id)
