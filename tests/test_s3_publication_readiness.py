@@ -173,3 +173,28 @@ def test_master_must_match_decision_digest_and_pass_qa(s2, approved):
         conn.execute(update(Artifact).where(Artifact.id == subject["id"]).values(
             sha256=subject["sha256"], media_info={**subject["media_info"], "qa": {}}))
     refused("RENDER_MISMATCH", check, s2, approved)
+
+
+def test_local_channel_binding_preserves_approved_master_and_creates_no_publication_work(s2, approved, tmp_path):
+    from sqlalchemy import func, inspect, select
+
+    from factory.backend.database.models import Job, QuotaLedgerEntry
+
+    item = approved[0]
+
+    def snapshot():
+        with s2.engine.connect() as conn:
+            assert "publications" not in inspect(conn).get_table_names()
+            counts = tuple(conn.scalar(select(func.count()).select_from(table)) for table in (Job, QuotaLedgerEntry))
+        return counts, item_row(s2, item["id"]), decisions_of(s2, item["id"]), check(s2, approved)
+
+    before = snapshot()
+    with TestClient(create_app(s2.settings, ui_dir=tmp_path / "no-ui")) as client:
+        path = "/api/accounts/gaming/youtube-channels"
+        for letter in ("a", "b"):
+            response = client.post(path, headers=UI, json={"channel_id": "UC" + letter * 22})
+            assert response.status_code == 200
+        connection_id = response.json()["id"]
+        assert client.put(f"{path}/{connection_id}/selection", headers=UI).status_code == 200
+        assert client.get(path).status_code == 200
+    assert snapshot() == before
