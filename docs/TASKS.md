@@ -1,4 +1,4 @@
-# S2 — Review (S2.0 ADR accepted, S2.1–S2.2B complete, S2.3 planned)
+# S2 — Review (S2.0 ADR accepted, S2.1–S2.3 complete)
 
 The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24), the S2.2A design in S2.2-*.
 S2 works over COMPLETED S1 runs and never reopens them.
@@ -77,9 +77,15 @@ The owner accepted S2.2B on 2026-11-19 at `main` commit `c152f12`.
 [Post-merge CI #106](https://github.com/nugamak/AIContentFactory/actions/runs/44570948425) passed.
 See the [final acceptance and Narrator coverage](DECISIONS.md#2026-11-19--s22b-final-acceptance).
 
-## S2.3 вЂ” Captions (planned)
-- [ ] Immutable / versioned caption styles frozen by value, font identity, libass, overrides; enabling captions = new
-      version -> new master -> re-approval; CAPTION_PRESET_UNKNOWN on that transition (S2-EDITDOC-16)
+## S2.3 — Captions (DONE)
+
+- [x] [S2.3-A, PR #38](https://github.com/nugamak/AIContentFactory/pull/38). Enabling captions creates a new version
+      with the style frozen by value and Inter v4.1 pinned by SHA-256. The libass-rendered master requires fresh approval.
+- [x] [S2.3-B, PR #39](https://github.com/nugamak/AIContentFactory/pull/39). A selected-word correction is saved in a
+      new version and preserves the source transcript and timestamps. A version conflict preserves the draft.
+
+The owner accepted S2.3 on 2026-11-22 at `main` commit `3537271` after [post-merge CI #114](https://github.com/nugamak/AIContentFactory/actions/runs/45025129336) passed.
+See the [S2.3 acceptance decision](DECISIONS.md#2026-11-22--s23-captions-final-acceptance).
 
 # S1.5 вЂ” QUALITY_CHECKS, the technical QA gate (DONE, PR #24, merged as `5efbbc4`)
 
