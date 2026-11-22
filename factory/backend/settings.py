@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     # A fixture file makes the YouTube provider read a local JSON dataset
     # instead of the API (tests, CI, demos); runs record data_origin FIXTURE.
     youtube_fixture_file: Path | None = None
+    # Public Google Desktop OAuth client ID. Client credentials and refresh tokens live in WinVault.
+    youtube_oauth_client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]{1,200}$")
     maintenance_interval_s: float = Field(default=60.0, ge=5.0, le=3600.0)
 
     # GPU lock (report sections S, T).
