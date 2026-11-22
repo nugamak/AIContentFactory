@@ -14,7 +14,7 @@ import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
 import { RunResult } from "../review/RunResult";
-import { draftOf, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
+import { captionWords, draftOf, isCaptionDraft, sameCaptionWords, validCaptionWord, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
 import "../styles/review.css";
 
 type Copy = ReturnType<typeof reviewCopy>;
@@ -149,12 +149,14 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         const d = stored as Partial<Draft>;
         if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
           (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string") &&
-          (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d } as Draft;
+          (d.overrides === undefined || isCaptionDraft(d.overrides)) &&
+          (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d, overrides: d.overrides ?? {} } as Draft;
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
   }, [edit.data, draft, storageKey]);
-  const changed = !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled);
+  const changed = !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
+    (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
   const conflict = forceConflict || (!!draft && !!edit.data && draft.expected !== edit.data.item_version);
   useEffect(() => {
     onLock(changed || busy || conflict);
@@ -210,6 +212,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const queryError = edit.isError || history.isError || status.isError;
   const canWrite = !!draft && !busy && !conflict && !queryError && item.reviewable;
   const invalidRange = !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
+  const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
   useEffect(() => { setMediaFailed(false); setWatched(null); }, [src, playbackIdentity]);
   async function reload({ resetDraft = false } = {}) {
@@ -232,9 +235,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     } finally { busyRef.current = false; setBusy(false); }
   }
   async function save(version?: Version) {
-    if (!draft || !canWrite) return;
+    if (!draft || !canWrite || invalidCaption || !edit.data) return;
     const enabled = version ? version.captions.enabled : draft.captions;
+    const overrides = version ? captionWords(version.captions) : draft.overrides;
     const body = {
+      ...(enabled && !sameCaptionWords(overrides, captionWords(edit.data.captions)) ? { caption_overrides: overrides } : {}),
       ...(enabled === edit.data?.captions.enabled ? {} : { captions_enabled: enabled }),
       expected_item_version: draft.expected, based_on_version_id: draft.based,
       first_word: version?.range.first_word ?? draft.first, last_word: version?.range.last_word ?? draft.last,
@@ -283,6 +288,18 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
   const viewing = videoMode === "suggestion" ? c.suggestion : masterSelected
     ? `${c.master} · ${savedVersion}` : c.noSelectedMaster;
+  const selected = editData.words.find(w => w.index === selectedWord);
+  const selectedInCut = selected && selected.index >= draft.first && selected.index <= draft.last;
+  function changeCaption(index: number, original: string, text: string) {
+    setDraft(current => {
+      if (!current) return current;
+      const overrides = { ...current.overrides };
+      const normalized = text.normalize("NFC");
+      if (normalized === original) delete overrides[index];
+      else overrides[index] = normalized;
+      return { ...current, overrides };
+    });
+  }
   const first = editData.words.find(w => w.index === draft.first);
   const last = editData.words.find(w => w.index === draft.last);
   const approxDuration = first && last ? last.end_us - first.start_us : null;
@@ -302,7 +319,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div ref={rail} className="review-actionbar">
       <div className="review-actionbar__edit" role="group" aria-label={c.editView}>
-        <Button aria-label={c.save} variant="primary" icon={<Save />} disabled={!canWrite || invalidRange || (!changed && editData.persisted)} onClick={() => void save()}><span className="review-long-label">{busy ? c.busy : c.save}</span><span className="review-short-label">{c.saveShort}</span></Button>
+        <Button aria-label={c.save} variant="primary" icon={<Save />} disabled={!canWrite || invalidRange || invalidCaption || (!changed && editData.persisted)} onClick={() => void save()}><span className="review-long-label">{busy ? c.busy : c.save}</span><span className="review-short-label">{c.saveShort}</span></Button>
         <Button aria-label={c.render} icon={<Film />} disabled={!canWrite || changed || activeRender || !!ready} onClick={() => void action(async () => {
           await api(`${path}/approval-render`, "POST", { edit_version_id: currentId }); await reload({ resetDraft: true });
         })}><span className="review-long-label">{c.render}</span><span className="review-short-label">{c.renderShort}</span></Button>
@@ -401,7 +418,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <p className="review-muted">{c.transcriptHint}</p>
           <Transcript words={editData.words} first={draft.first} last={draft.last} selected={selectedWord} total={editData.word_count} onSelect={selectWord} c={c} />
           <div className="review-inline review-word-tools">
-            <span className="review-muted">{c.selected}: {selectedWord === null ? "—" : editData.words.find(w => w.index === selectedWord)?.text ?? "—"}</span>
+            <span className="review-muted">{c.selected}: {selected?.text ?? "—"}</span>
             <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, first: selectedWord })}>{c.setStart}</Button>
             <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, last: selectedWord })}>{c.setEnd}</Button>
           </div>
@@ -412,6 +429,20 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <label><input type="checkbox" checked={draft.captions} disabled={!canWrite} aria-describedby={uiId + "-captions-help"}
             onChange={e => setDraft({ ...draft, captions: e.target.checked })} /> {c.captions}</label>
           <p id={uiId + "-captions-help"} className="review-muted">{c.captionsHelp}</p>
+          {draft.captions && <>
+            {selectedInCut ? <>
+              <label className="review-field review-word-search">{c.captionWord}
+                <input type="text" disabled={!canWrite} aria-describedby={[uiId + "-original-word", invalidCaption && uiId + "-word-error"].filter(Boolean).join(" ")}
+                  aria-invalid={draft.overrides[selected.index] !== undefined && !validCaptionWord(draft.overrides[selected.index]!)}
+                  value={draft.overrides[selected.index] ?? selected.text}
+                  onChange={e => changeCaption(selected.index, selected.text, e.target.value)} />
+              </label>
+              <p id={uiId + "-original-word"} className="review-muted">{c.originalWord}: {selected.text}</p>
+              <Button disabled={!canWrite || draft.overrides[selected.index] === undefined}
+                onClick={() => changeCaption(selected.index, selected.text, selected.text)}>{c.resetCaptionWord}</Button>
+            </> : <p className="review-muted">{c.selectCaptionWord}</p>}
+            {invalidCaption && <p id={uiId + "-word-error"} className="review-alert">{c.invalidCaptionWord}</p>}
+          </>}
         </div>
       </div>
     </div>

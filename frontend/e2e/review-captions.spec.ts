@@ -71,3 +71,79 @@ test("Saved caption version requests its own master only on an explicit render",
   await expect(approve).toBeDisabled();
   expect(writes).toEqual([f.path + "/edit/versions", f.path + "/approval-render"]);
 });
+
+
+for (const lang of ["ru", "en"] as const) test("Word correction survives a stale version and reload · " + lang, async ({ page }) => {
+  const f = reviewFixture();
+  const data = fixtureResponses();
+  const ru = lang === "ru";
+  const text = ru ? "Фабрика" : "Factory";
+  const writes: { path: string; body: Record<string, unknown> }[] = [];
+  const checkboxName = ru ? "Обычные субтитры · Inter" : "Plain captions · Inter";
+  const wordLabel = ru ? "Текст выбранного слова в субтитрах" : "Caption text for selected word";
+  await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), lang);
+  await page.route("**/api/**", route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "GET") return route.fulfill({ json: path === "/api/ui/preferences" ? { language: lang } : data[path] });
+    writes.push({ path, body: req.postDataJSON() });
+    data[f.path + "/edit"] = { ...f.edit, item_version: 2 };
+    return route.fulfill({ status: 409, json: { detail: { code: "STALE_VERSION", message: "Fixture stale version" } } });
+  });
+  await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
+  await page.getByRole("checkbox", { name: checkboxName }).check();
+  const source = page.getByRole("option", { name: "fixture-word-2", exact: true });
+  await source.focus();
+  await page.keyboard.press("Enter");
+  const input = page.getByRole("textbox", { name: wordLabel });
+  const save = page.getByRole("button", { name: ru ? "Сохранить новую версию" : "Save new version", exact: true });
+  await expect(input).toHaveValue("fixture-word-2");
+  await input.fill("");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(save).toBeDisabled();
+  await input.fill(text);
+  await page.getByRole("button", { name: ru ? "Вернуть исходное слово" : "Use original word" }).click();
+  await expect(input).toHaveValue("fixture-word-2");
+  await input.fill(text);
+  await expect(source).toHaveText("fixture-word-2");
+  expect(writes).toHaveLength(0);
+  await save.click();
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue(text);
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await source.click();
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue(text);
+  expect(writes).toEqual([{ path: f.path + "/edit/versions", body: {
+    captions_enabled: true, caption_overrides: { "2": text }, expected_item_version: 1,
+    based_on_version_id: f.edit.version!.id, first_word: 0, last_word: 9, framing_policy: "CENTER",
+  } }]);
+});
+
+test("Restoring an earlier caption version sends its own word corrections", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const f = reviewFixture();
+  const data = fixtureResponses();
+  const style = { id: "captions/default@1", family: "Inter", font_sha256: "b".repeat(64) };
+  const earlier = { ...f.history.versions[0], captions: { enabled: true, style, overrides: { "2": "earlier" } }, is_current: false };
+  const current = { ...earlier, id: "fixture-current", version_no: 2, is_current: true,
+    captions: { enabled: true, style, overrides: { "2": "later" } } };
+  data[f.path + "/edit"] = { ...f.edit, item_version: 2, version: current, based_on_version_id: current.id, captions: current.captions };
+  data[f.path + "/edit/versions"] = { item_version: 2, versions: [earlier, current] };
+  const writes: unknown[] = [];
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  await page.route("**/api/**", route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "GET") return route.fulfill({ json: data[path] });
+    expect(path).toBe(f.path + "/edit/versions");
+    writes.push(req.postDataJSON());
+    return route.fulfill({ json: { version: { ...earlier, id: "fixture-restored" }, item_version: 3 } });
+  });
+  await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
+  await page.getByRole("tab", { name: /History/i }).click();
+  await page.getByRole("button", { name: "Restore as new version" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({ based_on_version_id: current.id, caption_overrides: { "2": "earlier" } });
+});

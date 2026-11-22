@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 from master_helpers import UI, artifact_row, file_of, item_row, render_ctx, rendered, request, run, status
-from master_helpers import media, s2
+from master_helpers import media, s2, short_version, version_row
 from selection_helpers import build_doc, make_view
 from sqlalchemy import update
 from test_pipeline_prepare import env as prepare_env
@@ -151,3 +151,116 @@ def test_unknown_preset_refuses_only_enable_without_writing_a_seed(s2):
     assert service.versions(s2.engine, s2.account, row["id"])["versions"] == []
     assert service.create_version(s2.engine, s2.paths, s2.account, row["id"], **args)["version"]["captions"] == {
         "enabled": False}
+
+
+@pytest.mark.parametrize("replacement", ["ёжик", "factory", r"{\b1}\N"])
+def test_word_override_burns_only_text_at_the_original_time(tmp_path, replacement):
+    from test_pipeline_prepare import tools_or_skip
+    tools = tools_or_skip(Settings())
+    view = make_view(build_doc([(0.4, "before"), (0.4, "original"), (0.4, "after")]))
+    rng = {"first_word": 1, "last_word": 1, "start_us": view.words[1].start_us-200_000,
+           "end_us": view.words[1].end_us+200_000}
+    def sample(name, edits):
+        work = tmp_path / name
+        work.mkdir()
+        captions.stage_files(work, captions.enabled(4)["style"], view, rng, edits)
+        ass = (work/"captions.ass").read_text(encoding="utf-8-sig").splitlines()[-1].split(",", 9)
+        args = ["-nostdin", "-hide_banner", "-f", "lavfi", "-i", "color=black:s=540x960:r=10:d=0.8",
+                "-vf", "ass=filename=captions.ass:fontsdir=fonts", "-f", "framemd5", "-"]
+        result = ff.run(tools.ffmpeg, args, cwd=work, timeout=30)
+        assert result.ok and captions.selected_face(result.stderr), result.stderr
+        return ass, [line.rsplit(",", 1)[1] for line in result.stdout.splitlines() if not line.startswith("#")]
+
+    before, plain_frames = sample("original", None)
+    after, corrected_frames = sample("corrected", {"1": replacement})
+    assert before[:-1] == after[:-1] and before[-1] == view.words[1].text == "original"
+    expected = "\\{\\\u2060b1\\}\\\u2060N" if replacement.startswith("{") else replacement
+    assert after[-1] == expected
+    assert len(plain_frames) == len(corrected_frames) == 8
+    assert plain_frames[:2] == corrected_frames[:2] and plain_frames[6:] == corrected_frames[6:]
+    assert plain_frames[2:6] != corrected_frames[2:6]
+
+
+def test_word_edit_replay_restore_and_exact_master_approval(s2, tmp_path):
+    from fastapi.testclient import TestClient
+    from factory.backend.api.app import create_app
+
+    item = s2.items[0]
+    base = short_version(s2, item)
+    path = "/api/accounts/gaming/content-items/" + item["id"] + "/edit"
+    transcript = file_of(s2, artifact_row(s2, base["payload"]["transcript"]["artifact_id"]))
+    digest = hashlib.sha256(transcript.read_bytes()).hexdigest()
+    assert digest == base["payload"]["transcript"]["sha256"]
+
+    def render_current(version):
+        assert request(s2, item, version["id"])["approval_render"]["state"] == "QUEUED"
+        ctx = render_ctx(s2)
+        result = run(ctx)
+        JobQueue(s2.engine).complete(ctx.lease, result)
+        return artifact_row(s2, result["artifact_id"])
+
+    with TestClient(create_app(s2.settings, ui_dir=tmp_path/"no-ui")) as client:
+        view = client.get(path).json()
+        words = view["words"]
+        key = str(view["range"]["first_word"])
+        def body(v):
+            return dict(expected_item_version=v["item_version"], based_on_version_id=v["based_on_version_id"],
+                        first_word=v["range"]["first_word"], last_word=v["range"]["last_word"], framing_policy=v["framing"])
+        def post(key, data):
+            return client.post(path+"/versions", headers={**UI, "Idempotency-Key": key}, json=data)
+
+        enabled = post("enable-style", {**body(view), "captions_enabled": True}).json()["version"]
+        old = render_current(enabled)
+        approve(s2, item, enabled["id"], old["id"])
+        before = decisions_of(s2, item["id"])
+        edit = body(client.get(path).json())
+        for invalid in ({"01": "word"}, {key: ""}, {key: "two words"}, {key: "\n"}, {str(view["word_count"]): "word"}):
+            assert post("invalid-word", {**edit, "caption_overrides": invalid}).status_code == 422
+        corrected = {**edit, "caption_overrides": {key: "Фабрика"}}
+        response = post("correct-word", corrected)
+        assert response.status_code == 200, response.text
+        new = response.json()["version"]
+        assert post("correct-word", corrected).json()["replayed"]
+        assert post("wrong-base", corrected).json()["detail"]["code"] == "STALE_VERSION"
+        changed = post("correct-word", {**edit, "caption_overrides": {key: "Factory"}})
+        assert changed.json()["detail"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+        assert new["captions"] == {**enabled["captions"], "overrides": {key: "Фабрика"}}
+        assert new["range"] == enabled["range"] and new["payload_sha256"] != enabled["payload_sha256"]
+        assert client.get(path).json()["words"] == words
+        assert item_row(s2, item["id"])["review_state"] == "NEW" and decisions_of(s2, item["id"]) == before
+        refused("RENDER_MISMATCH", approve, s2, item, new["id"], old["id"])
+        current = render_current(new)
+        assert current["id"] != old["id"] and current["sha256"] != old["sha256"]
+        refused("RENDER_MISMATCH", approve, s2, item, new["id"], old["id"])
+        approve(s2, item, new["id"], current["id"])
+        decision = decisions_of(s2, item["id"])[-1]
+        assert (decision["edit_version_id"], decision["subject_artifact_id"], decision["subject_artifact_sha256"]) == (
+            new["id"], current["id"], current["sha256"])
+        restored = post("restore-word", {**body(client.get(path).json()), "caption_overrides": {}}).json()["version"]
+        assert restored["payload_sha256"] == enabled["payload_sha256"] and restored["id"] != enabled["id"]
+        assert status(s2, item)["artifact_id"] == old["id"] and item_row(s2, item["id"])["review_state"] == "NEW"
+        assert version_row(s2, new["id"])["payload"]["captions"] == new["captions"]
+        assert client.get(path).json()["words"] == words
+        assert hashlib.sha256(transcript.read_bytes()).hexdigest() == digest
+
+
+def test_font_selection_after_ffmpeg_progress_still_checks_every_face():
+    prefix = "[Parsed_ass_0 @ 0000019286427b00] "
+    loaded = prefix + r"Loading font file 'fonts\Inter-Regular.ttf'"
+    inter = prefix + "fontselect: (Inter, 400, 0) -> Inter-Regular, 0, Inter-Regular"
+    fallback = prefix + "fontselect: (Inter, 400, 0) -> ArialMT, 0, ArialMT"
+    progress = "frame=100 fps=35 time=00:00:03.33\r"
+    log = loaded + "\r\n" + progress + inter + "\r\n"
+    assert captions.selected_face(log)
+    assert not captions.selected_face(log + progress + fallback + "\r\n")
+    assert not captions.selected_face(progress + inter)
+
+
+def test_correction_follows_the_index_of_a_repeated_word_across_clip_boundaries():
+    view = make_view(build_doc([(1.0, "again again again")]))
+    rng = {"first_word": 0, "last_word": 2, "start_us": 0, "end_us": view.words[-1].end_us}
+    style = captions.enabled(4)["style"]
+    edits = {"1": "снова"}
+    assert captions.document(style, view, rng, edits).splitlines()[-1].endswith(",again снова again")
+    trimmed = {**rng, "first_word": 2, "start_us": view.words[2].start_us}
+    assert captions.document(style, view, trimmed, edits) == captions.document(style, view, trimmed)

@@ -186,7 +186,7 @@ class _Attempt:
         if caption_view is not None:
             try:
                 captions.stage_files(self.workdir, version["payload"]["captions"]["style"], caption_view,
-                                     version["payload"]["range"])
+                                     version["payload"]["range"], version["payload"]["captions"].get("overrides"))
             except (ValueError, FileNotFoundError) as exc:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
         self._render(rt, src, out, version, facts, color, start, end, need)

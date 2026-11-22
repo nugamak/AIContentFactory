@@ -278,11 +278,16 @@ def _replayed_version(conn: Connection, item: Mapping[str, Any], key: str, diges
 
 def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, client_request_id: str,
                    expected_item_version: int, based_on_version_id: str | None, first_word: int, last_word: int,
-                   framing_policy: str, captions_enabled: bool | None = None, actor: str = "ui") -> dict[str, Any]:
+                   framing_policy: str, captions_enabled: bool | None = None,
+                   caption_overrides: dict[str, str] | None = None, actor: str = "ui") -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
     if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
         body["captions_enabled"] = captions_enabled
+    if caption_overrides is not None:
+        if not captions.valid_overrides(caption_overrides):
+            raise ReviewError("INVALID_CAPTION_WORD", "Use one printable word per transcript index.", 422)
+        body["caption_overrides"] = caption_overrides
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
@@ -308,6 +313,16 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
             raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
     elif captions_enabled is False:
         frozen = {"enabled": False}
+    if caption_overrides is not None:
+        if caption_overrides and not frozen["enabled"]:
+            raise ReviewError("INVALID_CAPTION_WORD", "Enable captions before correcting a word.", 422)
+        if any(int(key) >= len(view.words) for key in caption_overrides):
+            raise ReviewError("INVALID_CAPTION_WORD", "The word is outside the bound transcript.", 422)
+        frozen = dict(frozen)
+        frozen.pop("overrides", None)
+        edits = {key: text for key, text in caption_overrides.items() if text != view.words[int(key)].text}
+        if edits:
+            frozen["overrides"] = edits
     rng = base["range"]
     if frozen != base["captions"] and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
         start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]

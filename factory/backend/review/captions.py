@@ -1,8 +1,9 @@
-"""S2.3-A. One immutable, plain burn-in style. No machine fonts or live account configuration as inputs."""
+"""Versioned plain captions: one pinned font and optional word corrections on the bound transcript."""
 from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from factory.backend.core.ids import canonical_json, hash_payload
@@ -39,11 +40,29 @@ def resolve(ref: str, snapshot: dict) -> dict:
     raise ValueError("The run does not name a supported caption preset.")
 
 
+def valid_overrides(value: object) -> bool:
+    """Canonical decimal keys are absolute word indices in this version's bound transcript."""
+    return isinstance(value, dict) and all(
+        isinstance(key, str) and re.fullmatch(r"0|[1-9][0-9]{0,9}", key)
+        and isinstance(text, str) and 1 <= len(text) <= 128
+        and not any(ch.isspace() for ch in text) and sanitize_label(text, 128) == text
+        for key, text in value.items()
+    )
+
+
 def valid(value: object) -> bool:
     if not isinstance(value, dict) or not isinstance(value.get("style"), dict):
         return False
     count = value["style"].get("max_words_per_line")
-    return type(count) is int and 1 <= count <= 12 and canonical_json(value) == canonical_json(enabled(count))
+    if type(count) is not int or not 1 <= count <= 12:
+        return False
+    canonical = enabled(count)
+    if "overrides" in value:
+        edits = value["overrides"]
+        if not edits or not valid_overrides(edits):
+            return False
+        canonical["overrides"] = edits
+    return canonical_json(value) == canonical_json(canonical)
 
 
 def _time(cs: int) -> str:
@@ -56,7 +75,7 @@ def _literal(text: str) -> str:
     return sanitize_label(text, len(text)).replace("\\", "\\\u2060").replace("{", "\\{").replace("}", "\\}")
 
 
-def document(style: dict, view: TranscriptView, rng: dict) -> str:
+def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, str] | None = None) -> str:
     """Restrict to the edit's word indices and source interval; timestamps in the ASS file are clip-relative."""
     if not 0 <= rng["first_word"] <= rng["last_word"] < len(view.words):
         raise ValueError("caption word range outside the bound transcript")
@@ -73,13 +92,16 @@ def document(style: dict, view: TranscriptView, rng: dict) -> str:
     )
     cues = []
     group = []
-    for word in view.words[rng["first_word"]:rng["last_word"] + 1]:
+    for index in range(rng["first_word"], rng["last_word"] + 1):
+        word = view.words[index]
         if word.end_us <= start or word.start_us >= end or not word.text.strip():
             continue
         if group and (len(group) == style["max_words_per_line"] or word.seg != group[-1].seg
                       or word.start_us - group[-1].end_us >= 500_000):
             cues.append(group)
             group = []
+        if overrides and str(index) in overrides:
+            word = replace(word, text=overrides[str(index)])
         group.append(word)
     if group:
         cues.append(group)
@@ -98,12 +120,13 @@ def document(style: dict, view: TranscriptView, rng: dict) -> str:
     return header + "".join(lines)
 
 
-def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict) -> None:
+def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict,
+                overrides: dict[str, str] | None = None) -> None:
     # Hash and pass the very same bytes into this attempt's private fontsdir.
     data = FONT_FILE.read_bytes()
     if hashlib.sha256(data).hexdigest() != style["font_sha256"]:
         raise ValueError("the bundled caption font failed its SHA-256 check")
-    script = document(style, view, rng)
+    script = document(style, view, rng, overrides)
     fonts = directory / "fonts"
     fonts.mkdir()
     (fonts / "Inter-Regular.ttf").write_bytes(data)
@@ -112,6 +135,8 @@ def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict) -
 
 def selected_face(stderr: str) -> bool:
     """A fallback, unreadable font, absent selection or different face must not produce an approvable master."""
+    # FFmpeg progress ends with CR; a libass record can start immediately after it.
+    stderr = stderr.replace("\r", "\n")
     events = re.findall(r"^\[Parsed_ass_\d+ @ (?:0x)?[0-9a-fA-F]+\] (.*)$", stderr, re.MULTILINE)
     loaded = any(event.strip().replace("\\", "/") == "Loading font file 'fonts/Inter-Regular.ttf'" for event in events)
     selections = [event.rsplit(", ", 1)[-1].strip() for event in events if event.startswith("fontselect:")]
