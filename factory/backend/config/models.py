@@ -100,9 +100,9 @@ class RightsSection(Strict):
     @field_validator("auto_publish_statuses")
     @classmethod
     def _never_auto_publish_unknown(cls, value: tuple[RightsStatus, ...]) -> tuple[RightsStatus, ...]:
-        # Spec §32 and decision AN-5: UNKNOWN rights always require manual approval.
+        # PD-RIGHTSREVIEW: approval of the edit cannot resolve the source's rights.
         if RightsStatus.UNKNOWN in value:
-            raise ValueError("UNKNOWN rights can never be auto-published; approve such clips manually in REVIEW")
+            raise ValueError("UNKNOWN rights block publication until the source rights are confirmed.")
         return value
 
 

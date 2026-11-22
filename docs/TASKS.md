@@ -1,3 +1,16 @@
+# S3 — YouTube
+
+## S3-A — Local publication readiness (owner review pending)
+
+- [x] Check the current human approval, exact edit and master, fresh master bytes and current source attestation.
+- [x] Clarify the difference between source rights and creative approval in the English and Russian UI.
+- [ ] Owner acceptance of S3-A.
+
+Call `POST /api/accounts/{slug}/content-items/{item_id}/publication-readiness` explicitly with the UI request header,
+`edit_version_id` and `artifact_id`. A successful response identifies the decision, master SHA-256 and source rights
+version checked. A blocked check returns a reason in `detail.code`. This local check has no side effects or reusable
+grant. A future upload must recheck readiness before using the master (PD-RIGHTSREVIEW, S2.2-ARTIFACT-STATE).
+
 # S2 — Review (S2.0 ADR accepted, S2.1–S2.3 complete)
 
 The S2.0 EditDocument v1 ADR is recorded in `docs/DECISIONS.md` (S2-EDITDOC-01 .. 24), the S2.2A design in S2.2-*.

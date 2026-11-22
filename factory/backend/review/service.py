@@ -49,7 +49,7 @@ from factory.backend.database.models import (
     ReviewDecision,
 )
 from factory.backend.jobs.queue import cancel_in
-from factory.backend.pipeline import artifacts
+from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import captions, editdoc, family, master
 from factory.backend.review.reasons import why
@@ -508,6 +508,68 @@ def _g2(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> _Checked:
     except OSError:
         raise ReviewError("STORAGE_UNAVAILABLE", "A file could not be read; try again.", 503) from None
     return _Checked(row["id"], row["sha256"], intact)
+
+
+def _publication_inputs(conn: Connection, account: str, item_id: str, edit_version_id: str,
+                        artifact_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Resolve the exact human decision and current source attestation in one database snapshot."""
+    item = _item(conn, account, item_id)
+    if item["current_edit_version_id"] != edit_version_id:
+        raise ReviewError("VERSION_SUPERSEDED", "The requested edit is not current.")
+    decision = _decision(conn, item, item["current_review_decision_id"])
+    if item["review_state"] != "APPROVED" or decision is None or decision["decision"] != "APPROVED":
+        raise ReviewError("APPROVAL_REQUIRED", "The current edit needs approval.")
+    if decision["edit_version_id"] != edit_version_id or decision["subject_artifact_id"] != artifact_id:
+        raise ReviewError("APPROVAL_MISMATCH", "The approval does not cover this edit and master.")
+
+    run = _require_reviewable(conn, account, item)
+    version = _version(conn, item, edit_version_id)
+    subject = _artifact(conn, account, artifact_id)
+    if (subject is None or subject["artifact_class"] != master.ARTIFACT_CLASS or subject["state"] != "COMPLETE"
+            or subject["content_item_id"] != item_id or subject["pipeline_run_id"] != run["id"]):
+        raise ReviewError("RENDER_UNAVAILABLE", "The approved master is unavailable.")
+    if (version is None or version["payload_sha256"] != decision["edit_payload_sha256"]
+            or subject["sha256"] != decision["subject_artifact_sha256"]):
+        raise ReviewError("APPROVAL_MISMATCH", "The edit or master no longer matches its approval.")
+    try:
+        payload_sha = editdoc.payload_sha256(version["payload"])
+    except editdoc.EditInvalid as exc:
+        raise ReviewError("RENDER_MISMATCH", "The approved edit is invalid.") from exc
+    if payload_sha != version["payload_sha256"] or master.approval_mismatch(subject, version) is not None:
+        raise ReviewError("RENDER_MISMATCH", "The master does not match this edit or its technical check.")
+
+    source = _artifact(conn, account, run["source_artifact_id"])
+    if (source is None or source["artifact_class"] != "SOURCE_LOCAL" or source["state"] != "COMPLETE"
+            or version["source_artifact_id"] != source["id"]
+            or version["payload"]["source"] != {"artifact_id": source["id"], "sha256": source["sha256"]}):
+        raise ReviewError("SOURCE_MISMATCH", "The current source does not match the approved edit.")
+    if source["rights_class"] == "UNKNOWN":
+        raise ReviewError("RIGHTS_UNKNOWN", "Publishing is blocked until rights to the source are confirmed.")
+    if not (source["rights_attested_by"] or "").strip() or source["rights_attested_at"] is None:
+        raise ReviewError("RIGHTS_ATTESTATION_INCOMPLETE", "The source rights attestation needs an actor and date.")
+    try:
+        ingest.check_attestation(source["rights_class"], source["rights_basis"], source["rights_evidence_note"])
+    except ingest.IngestError as exc:
+        raise ReviewError(exc.code, exc.message) from exc
+
+    return subject, {"content_item_id": item_id, "edit_version_id": edit_version_id, "decision_id": decision["id"],
+                     "artifact_id": artifact_id, "sha256": subject["sha256"], "source_artifact_id": source["id"],
+                     "rights_class": source["rights_class"], "rights_version": source["rights_version"]}
+
+
+def publication_readiness(engine: Engine, paths: MediaPaths, account: str, item_id: str, *,
+                          edit_version_id: str, artifact_id: str) -> dict[str, Any]:
+    """Point-in-time local check. No decision, publication, job or reusable grant is produced."""
+    with engine.connect() as conn:
+        subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
+    if not _g2(paths, account, subject).intact:
+        raise ReviewError("RENDER_UNAVAILABLE", "The approved master is missing or its bytes changed.")
+    with engine.connect() as conn:
+        current, latest = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
+        if (latest != binding or current["rel_path"] != subject["rel_path"]
+                or current["size_bytes"] != subject["size_bytes"]):
+            raise ReviewError("READINESS_CHANGED", "The approval, master or source rights changed during the check.")
+    return {"ready": True, **binding}
 
 
 def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, expected_item_version: int,
