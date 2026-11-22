@@ -26,7 +26,8 @@ export interface ReviewRun {
   counts: { items: number; reviewable: number; new: number; approved: number; rejected: number };
   items: ReviewItem[];
 }
-export type Captions = { enabled: false } | { enabled: true; style: { id: string; family: string; font_sha256: string } };
+export type CaptionWords = Record<string, string>;
+export type Captions = { enabled: false } | { enabled: true; style: { id: string; family: string; font_sha256: string }; overrides?: CaptionWords };
 export interface Version {
   captions: Captions;
   id: string; version_no: number; created_at: string; created_by: string; payload_sha256: string;
@@ -42,10 +43,27 @@ export interface EditView {
   word_count: number; media_duration_us: number;
 }
 export interface History { item_id: string; item_version: number; versions: HistoryVersion[] }
-export interface Draft { captions: boolean; first: number; last: number; framing: Framing; expected: number; based: string | null }
+export function captionWords(captions: Captions): CaptionWords {
+  return (captions.enabled && captions.overrides) || {};
+}
+
+export function isCaptionDraft(value: unknown): value is CaptionWords {
+  return !!value && typeof value === "object" && !Array.isArray(value) &&
+    Object.entries(value).every(([key, text]) => /^(0|[1-9][0-9]{0,9})$/.test(key) && typeof text === "string");
+}
+
+export function sameCaptionWords(a: CaptionWords, b: CaptionWords): boolean {
+  return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, text]) => b[key] === text);
+}
+
+export function validCaptionWord(text: string): boolean {
+  return text.length > 0 && [...text].length <= 128 && !/[\s\p{C}]/u.test(text);
+}
+
+export interface Draft { captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
 export const draftOf = (edit: EditView): Draft => ({
   first: edit.range.first_word, last: edit.range.last_word, framing: edit.framing,
-  captions: edit.captions.enabled, expected: edit.item_version, based: edit.based_on_version_id,
+  captions: edit.captions.enabled, overrides: captionWords(edit.captions), expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {
   const ms = Math.max(0, Math.round(us / 1000));

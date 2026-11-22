@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Path, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
@@ -37,6 +37,7 @@ class NewVersionBody(BaseModel):
     last_word: int = Field(ge=0)
     framing_policy: Literal["FIT_BLUR", "CENTER"]
     captions_enabled: StrictBool | None = None
+    caption_overrides: dict[str, StrictStr] | None = None
 
 
 class ReviewBody(BaseModel):
@@ -120,7 +121,7 @@ def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Reques
         engine, paths, account, item_id, client_request_id=idempotency_key,
         expected_item_version=body.expected_item_version, based_on_version_id=body.based_on_version_id,
         first_word=body.first_word, last_word=body.last_word, framing_policy=body.framing_policy,
-        captions_enabled=body.captions_enabled))
+        captions_enabled=body.captions_enabled, caption_overrides=body.caption_overrides))
 
 
 @router.post("/content-items/{item_id}/approval-render")
