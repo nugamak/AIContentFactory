@@ -176,15 +176,15 @@ def test_master_must_match_decision_digest_and_pass_qa(s2, approved):
 
 
 def test_local_channel_binding_preserves_approved_master_and_creates_no_publication_work(s2, approved, tmp_path):
-    from sqlalchemy import func, inspect, select
+    from sqlalchemy import func, select
 
-    from factory.backend.database.models import Job, QuotaLedgerEntry
+    from factory.backend.database.models import Job, Publication, QuotaLedgerEntry
 
     item = approved[0]
 
     def snapshot():
         with s2.engine.connect() as conn:
-            assert "publications" not in inspect(conn).get_table_names()
+            assert conn.execute(select(Publication.id)).all() == []
             counts = tuple(conn.scalar(select(func.count()).select_from(table)) for table in (Job, QuotaLedgerEntry))
         return counts, item_row(s2, item["id"]), decisions_of(s2, item["id"]), check(s2, approved)
 
