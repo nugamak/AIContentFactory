@@ -41,6 +41,7 @@ from factory.backend.core.atomic import move_no_overwrite, sha256_file
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Account, Artifact, AuditLog, PipelineRun
+from factory.backend.pipeline.rights_history import retain_current
 from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.pipeline.activation import ActivationError, snapshot_for_new_run
 from factory.backend.pipeline.stages import ENTRY, run_resource_class
@@ -635,6 +636,7 @@ def _finalize_existing(engine: Engine, paths: MediaPaths, manifest: Manifest, so
         replayed = _replay(conn, account_id, client_request_id, body_sha, upload_id)
         if replayed is not None:
             return replayed
+        retain_current(conn, account_id, source["id"], confirm.expected_rights_version)
         changed = conn.execute(
             update(_art).where(_art.c.id == source["id"], _art.c.state == "COMPLETE",
                                _art.c.rights_version == confirm.expected_rights_version)

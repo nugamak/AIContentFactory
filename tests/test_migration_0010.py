@@ -13,7 +13,7 @@ from factory.backend.services.youtube_channels import save_channel
 def existing_rows(path):
     with closing(sqlite3.connect(path)) as db:
         tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                  if name not in {"alembic_version", "publications"}]
+                  if name not in {"alembic_version", "publications", "source_rights_history"}]
         return {table: db.execute(f'SELECT * FROM "{table}" ORDER BY rowid').fetchall() for table in tables}
 
 
@@ -32,12 +32,13 @@ def test_populated_upgrade_backup_and_empty_downgrade(settings):
     before = existing_rows(settings.db_path)
     assert len(before["platform_connections"]) == 2
     backup = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
-    assert current_revision(settings.db_url) == "0010"
+    assert current_revision(settings.db_url) == "0011"
     assert backup and existing_rows(backup) == before == existing_rows(settings.db_path)
     with closing(sqlite3.connect(backup)) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
     with closing(sqlite3.connect(settings.db_path)) as db:
         assert db.execute("SELECT * FROM publications").fetchall() == []
+        assert db.execute("SELECT * FROM source_rights_history").fetchall() == []
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     command.downgrade(config, "0009")

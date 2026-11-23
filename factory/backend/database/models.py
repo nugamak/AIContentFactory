@@ -803,6 +803,24 @@ class Artifact(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+class SourceRightsHistory(Base):
+    """Superseded human attestations for a local artifact. Free-text evidence stays in domain storage."""
+
+    __tablename__ = "source_rights_history"
+    __table_args__ = (
+        CheckConstraint("rights_version >= 1", name="positive_version"),
+        CheckConstraint(f"rights_class IN ({RIGHTS_CLASSES_SQL})", name="known_class"),
+    )
+
+    source_artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"), primary_key=True)
+    rights_version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rights_class: Mapped[str] = mapped_column(String(20))
+    rights_basis: Mapped[str | None] = mapped_column(Text)
+    rights_evidence_note: Mapped[str | None] = mapped_column(Text)
+    rights_attested_by: Mapped[str] = mapped_column(String(40))
+    rights_attested_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 REVIEW_STATES_SQL = "'NEW', 'APPROVED', 'REJECTED'"
 EDIT_KINDS_SQL = "'CLIP_EDIT'"
 REVIEW_DECISIONS_SQL = "'APPROVED', 'REJECTED', 'CLEARED'"
