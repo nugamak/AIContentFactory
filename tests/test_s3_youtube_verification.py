@@ -13,10 +13,11 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_session_factory
+from factory.backend.database.models import Account, QuotaLedgerEntry
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.services.youtube_google import CHANNELS, CONSENT, SCOPE, TOKEN, GoogleReadOnly, desktop_consent
 from factory.backend.services.youtube_google import VerificationError
@@ -86,6 +87,12 @@ class FakeGoogle:
             assert self.resume.wait(timeout=8)
         if self.mode == "down":
             return httpx.Response(503)
+        if self.mode == "quota" and "pageToken" in request.url.params:
+            return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
+        if self.mode == "no_connection":
+            raise httpx.ConnectError("synthetic connect failure")
+        if self.mode == "read_timeout":
+            raise httpx.ReadTimeout("synthetic read timeout")
         if self.mode in {"other", "empty"}:
             return httpx.Response(200, json={"items": [] if self.mode == "empty" else [{"id": B}]})
         if "pageToken" not in request.url.params:
@@ -150,6 +157,56 @@ def test_verified_exact_identity_is_scoped_persistent_and_secret_free(setup, cap
     assert "test-secret-" not in response.text + caplog.text
     for file in settings.db_path.parent.glob(settings.db_path.name + "*"):
         assert b"test-secret-" not in file.read_bytes()
+
+
+def test_each_channel_page_is_reserved_before_transport_and_charged_to_the_account(setup, monkeypatch):
+    api, url, _, google, _ = setup
+    engine = api.app.state.engine
+    ledger = QuotaLedgerEntry.__table__
+    observed = []
+    handle = google.handle
+
+    def observe(request):
+        if str(request.url).split("?")[0] == CHANNELS:
+            with engine.connect() as conn:
+                observed.append(list(conn.scalars(select(ledger.c.outcome).order_by(ledger.c.created_at))))
+        return handle(request)
+
+    monkeypatch.setattr(google, "handle", observe)
+    assert api.post(url + "/verification", headers=UI).is_success
+    assert observed == [["RESERVED"], ["OK", "RESERVED"]]
+    with engine.connect() as conn:
+        account_id = conn.scalar(select(Account.id).where(Account.slug == "gaming"))
+        rows = conn.execute(select(ledger.c.operation, ledger.c.account_id, ledger.c.credential, ledger.c.bucket,
+                                   ledger.c.units, ledger.c.outcome, ledger.c.http_status)).all()
+    assert rows == [("channels.list", account_id, "OAUTH", "DEFAULT", 1, "OK", 200)] * 2
+
+
+def test_provider_quota_refusal_stops_further_page_requests_and_keeps_credential(setup):
+    api, url, vault, google, _ = setup
+    assert api.post(url + "/verification", headers=UI).is_success
+    original = dict(vault.secrets)
+    google.mode = "quota"
+    for _ in range(2):
+        response = api.post(url + "/verification", headers=UI)
+        assert response.status_code == 429 and response.json()["detail"]["code"] == "CHANNEL_QUOTA_EXHAUSTED"
+    assert google.calls.count(("GET", CHANNELS)) == 4
+    assert google.calls.count(("POST", TOKEN)) == 2
+    assert vault.secrets == original
+    with api.app.state.engine.connect() as conn:
+        rows = conn.execute(select(QuotaLedgerEntry.outcome, QuotaLedgerEntry.units)
+                            .where(QuotaLedgerEntry.http_status == 403)).all()
+    assert rows == [("QUOTA_EXCEEDED", 1)]
+
+
+@pytest.mark.parametrize("mode,outcome,units", [("no_connection", "NOT_SENT", 0),
+                                                ("read_timeout", "ERROR", 1), ("down", "ERROR", 1)])
+def test_only_provably_unsent_channel_requests_release_the_quota(setup, mode, outcome, units):
+    api, url, _, google, _ = setup
+    google.mode = mode
+    assert api.post(url + "/verification", headers=UI).json()["detail"]["code"] == "GOOGLE_UNAVAILABLE"
+    with api.app.state.engine.connect() as conn:
+        assert conn.execute(select(QuotaLedgerEntry.outcome, QuotaLedgerEntry.units)).all() == [(outcome, units)]
 
 
 @pytest.mark.parametrize(("mode", "expected"), [
