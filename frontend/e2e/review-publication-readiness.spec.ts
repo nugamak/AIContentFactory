@@ -8,6 +8,7 @@ async function setup(page: Page, respond: (route: Route) => Promise<void>, langu
   const f = reviewFixture();
   const run = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0];
   const item = run.items[0];
+  data[f.path + "/edit"] = { ...f.edit, source: { id: "source-A", name: "demo.mp4" } };
   const editId = f.edit.version!.id;
   item.review_state = "APPROVED";
   item.decision = { decision: "APPROVED", edit_version_id: editId, decided_at: "2026-11-01T00:00:00Z", reason_code: null, note: null };
@@ -47,7 +48,7 @@ for (const language of ["ru", "en"]) {
     const gate = new Promise<void>(resolve => { respond = resolve; });
     const { check, posts } = await setup(page, async route => {
       await gate;
-      await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A" } });
+      await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A", ...binding } });
     }, language);
     await check.focus();
     await page.keyboard.press("Enter");
@@ -68,7 +69,7 @@ test("FIXTURE rights failure, wrong master and connection failure never grant re
   const { check, posts } = await setup(page, async route => {
     switch (++attempt) {
       case 1: return route.fulfill({ status: 409, json: { detail: { code: "RIGHTS_UNKNOWN", message: "fixture" } } });
-      case 2: return route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "other" } });
+      case 2: return route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "other", ...binding } });
       default: return route.abort("failed");
     }
   });
@@ -88,7 +89,7 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
   const gate = new Promise<void>(resolve => { release = resolve; });
   const { check, render, posts } = await setup(page, async route => {
     await gate;
-    await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A" } });
+    await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A", ...binding } });
   });
   await check.click();
   await expect.poll(() => posts.length).toBe(1);
@@ -103,7 +104,34 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
 
 const channel = { id: "connection-A", channel_id: "UC" + "a".repeat(22), selected: true };
 const sha256 = "c".repeat(64);
-const binding = { decision_id: "decision-A", rights_version: 3, sha256 };
+const binding = { decision_id: "decision-A", rights_version: 3, rights_class: "LICENSED", source_artifact_id: "source-A", sha256 };
+
+for (const [reason, override] of Object.entries({
+  "missing approval": { decision_id: undefined },
+  "invalid digest": { sha256: "invalid" },
+  "unknown rights": { rights_class: "UNKNOWN" },
+  "missing rights version": { rights_version: undefined },
+  "missing source": { source_artifact_id: undefined },
+  "another source": { source_artifact_id: "source-B" },
+})) {
+  test("FIXTURE incomplete publication evidence cannot announce readiness: " + reason, async ({ page }) => {
+    const f = reviewFixture();
+    let destinations = 0;
+    const { check, posts } = await setup(page, route => route.fulfill({ json: {
+      ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A",
+      ...binding, ...override,
+    } }), "en", route => {
+      destinations++;
+      return route.fulfill({ json: { channels: [channel] } });
+    });
+    await check.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: "Could not check publication readiness" })).toBeVisible();
+    await expect(page.getByText("At the time of this check", { exact: false })).toHaveCount(0);
+    await expect(check).toBeFocused();
+    expect(posts).toHaveLength(1);
+    expect(destinations).toBe(0);
+  });
+}
 
 async function prepareFixture(page: Page, respond: (route: Route) => Promise<void>, language = "en") {
   const f = reviewFixture();
@@ -241,4 +269,117 @@ test("FIXTURE a pending preparation cannot confirm a replacement master", async 
   await expect(page.getByRole("button", { name: "Prepare for this channel" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Prepared locally" })).toHaveCount(0);
   expect(writes).toBe(1);
+});
+
+
+async function openPackage(page: Page, respond: (route: Route, receipt: Record<string, unknown>) => Promise<void>, language = "en") {
+  const f = reviewFixture();
+  const ready = { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id,
+    artifact_id: "master-A", ...binding };
+  const receipt = { ...ready, state: "PREPARED", id: "preparation-A", connection_id: channel.id, generation: 2 };
+  const path = f.path + "/versions/" + ready.edit_version_id + "/publication-preparations/" + channel.id;
+  const context = await setup(page, route => route.fulfill({ json: ready }), language, async (route, url) => {
+    if (url.endsWith("/youtube-channels")) return route.fulfill({ json: { channels: [channel] } });
+    if (url === path) {
+      expect(route.request().method()).toBe("GET");
+      return route.fulfill({ json: receipt });
+    }
+    expect(url).toBe(path + "/youtube-package-preview");
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-factory-request"]).toBe("1");
+    return respond(route, receipt);
+  });
+  await context.check.click();
+  const toggle = page.getByText(language === "ru" ? "Предпросмотр метаданных YouTube" : "YouTube metadata preview", { exact: true });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  return context;
+}
+
+for (const language of ["ru", "en"]) {
+  test("FIXTURE private package previews explicit declarations by keyboard " + language, async ({ page }) => {
+    const ru = language === "ru";
+    await page.setViewportSize({ width: ru ? 390 : 360, height: 900 });
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const context = await openPackage(page, async (route, receipt) => {
+      const body = route.request().postDataJSON();
+      expect(body).toEqual({ title: "Клип 🎬", description: "English", expected_generation: 2, made_for_kids: false });
+      await hold;
+      return route.fulfill({ json: { local_preview: true, receipt, video: {
+        snippet: { title: body.title, description: body.description },
+        status: { privacyStatus: "private", selfDeclaredMadeForKids: false },
+      } } });
+    }, language);
+    const title = page.getByRole("textbox", { name: ru ? "Название видео" : "Video title", exact: true });
+    await title.fill("Клип 🎬");
+    await page.getByRole("textbox", { name: ru ? "Описание" : "Description", exact: true }).fill("English");
+    await page.getByRole("combobox", { name: ru ? "Видео для детей" : "Made for kids" }).selectOption("no");
+    const check = page.getByRole("button", { name: ru ? "Проверить закрытый предпросмотр" : "Check private preview" });
+    await check.focus();
+    await page.keyboard.press("Enter");
+    await expect(check).toBeDisabled();
+    await page.keyboard.press("Space");
+    await expect.poll(() => context.posts.length).toBe(2);
+    release();
+    const ready = page.getByRole("status").filter({ hasText: ru ? "Доступ: закрытый" : "Visibility: Private" });
+    await expect(ready).toBeVisible();
+    await expect(check).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await title.fill("Другая версия");
+    await expect(ready).toHaveCount(0);
+    expect(context.posts).toHaveLength(2);
+  });
+}
+
+test("FIXTURE rejects a stale or mismatched package and keeps operator text", async ({ page }) => {
+  let replies = 0;
+  const context = await openPackage(page, async (route, receipt) => {
+    replies++;
+    if (replies === 1) return route.fulfill({ status: 409, json: { detail: { code: "PREPARATION_CHANGED", message: "fixture" } } });
+    return route.fulfill({ json: { local_preview: true, receipt: { ...receipt, sha256: "d".repeat(64) },
+      video: { snippet: { title: "Draft", description: "" }, status: { privacyStatus: "private" } } } });
+  });
+  const title = page.getByRole("textbox", { name: "Video title", exact: true });
+  await title.fill("Draft");
+  const check = page.getByRole("button", { name: "Check private preview" });
+  await check.click();
+  await expect(page.getByRole("status").filter({ hasText: "approval, rights or destination changed" })).toBeVisible();
+  await expect(title).toHaveValue("Draft");
+  await check.click();
+  await expect(page.getByRole("status").filter({ hasText: "Could not verify this preview" })).toBeVisible();
+  await expect(title).toHaveValue("Draft");
+  await expect(page.getByRole("status").filter({ hasText: "Visibility: Private" })).toHaveCount(0);
+  await title.fill("Wrong<title");
+  await check.click();
+  await expect(page.getByRole("status").filter({ hasText: "Neither field allows" })).toBeVisible();
+  expect(replies).toBe(2);
+  expect(context.posts).toHaveLength(3);
+});
+
+test("FIXTURE editing metadata during a check discards the late preview", async ({ page }) => {
+  let finish!: () => void;
+  const hold = new Promise<void>(resolve => { finish = resolve; });
+  let delivered!: () => void;
+  const delivery = new Promise<void>(resolve => { delivered = resolve; });
+  const context = await openPackage(page, async (route, receipt) => {
+    await hold;
+    try {
+      await route.fulfill({ json: { local_preview: true, receipt, video: {
+        snippet: { title: "Earlier", description: "" }, status: { privacyStatus: "private" },
+      } } });
+    } finally { delivered(); }
+  });
+  const title = page.getByRole("textbox", { name: "Video title", exact: true });
+  const check = page.getByRole("button", { name: "Check private preview" });
+  await title.fill("Earlier");
+  await check.click();
+  await expect(check).toBeDisabled();
+  await title.fill("Updated");
+  await expect(check).toBeEnabled();
+  finish();
+  await delivery;
+  await expect(title).toHaveValue("Updated");
+  await expect(page.getByRole("status").filter({ hasText: "Visibility: Private" })).toHaveCount(0);
+  expect(context.posts).toHaveLength(2);
 });

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../api/client";
+import { YouTubePackagePreview } from "./YouTubePackagePreview";
 import { Button } from "../components/primitives";
 import type { reviewCopy } from "./messages";
 
 export type PreparationBinding = { decision_id: string; rights_version: number; sha256: string };
 type Copy = ReturnType<typeof reviewCopy>;
 type Channel = { id: string; channel_id: string; selected: boolean };
-type Receipt = PreparationBinding & {
+export type PreparationReceipt = PreparationBinding & {
   id: string; state: string; content_item_id: string; edit_version_id: string; artifact_id: string;
   connection_id: string; generation: number;
 };
@@ -32,7 +33,7 @@ export function PublicationPreparation(props: Props) {
   return <Destination key={channel.id} {...props} channel={channel} />;
 }
 
-function belongsTo(row: Receipt, itemId: string, editId: string, connectionId: string) {
+function belongsTo(row: PreparationReceipt, itemId: string, editId: string, connectionId: string) {
   return row?.state === "PREPARED" && row.content_item_id === itemId && row.edit_version_id === editId &&
     row.connection_id === connectionId && Number.isSafeInteger(row.generation) && row.generation > 0 &&
     typeof row.id === "string" && !!row.id && typeof row.artifact_id === "string" && !!row.artifact_id &&
@@ -43,17 +44,17 @@ function belongsTo(row: Receipt, itemId: string, editId: string, connectionId: s
 function Destination({ path, itemId, editId, artifactId, binding, channel, c }: Props & { channel: Channel }) {
   const url = path + "/versions/" + encodeURIComponent(editId) + "/publication-preparations/" + encodeURIComponent(channel.id);
   const [attempt, setAttempt] = useState(0);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receipt, setReceipt] = useState<PreparationReceipt | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "saving" | "changed" | "uncertain" | "failed">("loading");
   const pending = useRef<AbortController | null>(null);
-  const matches = (r: Receipt) => r.artifact_id === artifactId && r.sha256 === binding.sha256 &&
+  const matches = (r: PreparationReceipt) => r.artifact_id === artifactId && r.sha256 === binding.sha256 &&
     r.decision_id === binding.decision_id && r.rights_version === binding.rights_version;
 
   useEffect(() => {
     const controller = new AbortController();
     setPhase("loading");
     setReceipt(null);
-    api<Receipt>(url, "GET", undefined, { signal: controller.signal }).then(row => {
+    api<PreparationReceipt>(url, "GET", undefined, { signal: controller.signal }).then(row => {
       if (controller.signal.aborted) return;
       if (!belongsTo(row, itemId, editId, channel.id)) { setPhase("failed"); return; }
       setReceipt(row);
@@ -72,7 +73,7 @@ function Destination({ path, itemId, editId, artifactId, binding, channel, c }: 
     pending.current = controller;
     setPhase("saving");
     try {
-      const row = await api<Receipt>(url, "PUT", {
+      const row = await api<PreparationReceipt>(url, "PUT", {
         artifact_id: artifactId, decision_id: binding.decision_id, rights_version: binding.rights_version,
         expected_generation: receipt?.generation ?? 0,
       }, { signal: controller.signal });
@@ -100,5 +101,7 @@ function Destination({ path, itemId, editId, artifactId, binding, channel, c }: 
         else void prepare();
       }}>{readAgain ? c.prepareRefresh : receipt && !saved ? c.prepareReplace : c.prepareLocal}</Button>
     </div>
+    {phase === "ready" && receipt && saved && <YouTubePackagePreview key={url + "/" + receipt.generation}
+      url={url} receipt={receipt} c={c} />}
   </div>;
 }
