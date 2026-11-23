@@ -108,6 +108,36 @@ class Publication(TimestampMixin, Base):
     state: Mapped[str] = mapped_column(String(24))
 
 
+class PublicationAttempt(Base):
+    """The durable boundary after which an upload may have reached YouTube."""
+
+    __tablename__ = "publication_attempts"
+    __table_args__ = (
+        CheckConstraint("state IN ('SUBMITTING','PUBLISH_STATUS_UNKNOWN','UPLOAD_ACCEPTED')", name="known_state"),
+        CheckConstraint("(state = 'UPLOAD_ACCEPTED' AND video_id IS NOT NULL AND length(video_id) = 11) OR "
+                        "(state <> 'UPLOAD_ACCEPTED' AND video_id IS NULL)", name="accepted_video"),
+        CheckConstraint("generation > 0 AND rights_version > 0 AND size_bytes > 0", name="positive_binding"),
+    )
+
+    publication_id: Mapped[str] = mapped_column(ForeignKey("publications.id", ondelete="RESTRICT"), primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="RESTRICT"), unique=True)
+    quota_id: Mapped[str] = mapped_column(ForeignKey("quota_ledger.id", ondelete="RESTRICT"), unique=True)
+    decision_id: Mapped[str] = mapped_column(ForeignKey("review_decisions.id", ondelete="RESTRICT"))
+    generation: Mapped[int] = mapped_column(Integer)
+    rights_version: Mapped[int] = mapped_column(Integer)
+    source_artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    rights_class: Mapped[str] = mapped_column(String(24))
+    channel_id: Mapped[str] = mapped_column(String(24))
+    package_sha256: Mapped[str] = mapped_column(String(64))
+    lease_digest: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(24))
+    video_id: Mapped[str | None] = mapped_column(String(11))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Category(TimestampMixin, Base):
     """Optional grouping inside an account (spec §20). Never required."""
 
