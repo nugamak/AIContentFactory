@@ -28,7 +28,7 @@ from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job, PublicationAttempt
 from factory.backend.jobs.control import kill_switch_engaged
-from factory.backend.jobs.retry import backoff_delay, classify
+from factory.backend.jobs.retry import PermanentJobError, backoff_delay, classify
 from factory.backend.jobs.states import (
     ACTIVE,
     LEASABLE,
@@ -193,15 +193,21 @@ class JobQueue:
             raise LeaseLost(f"job {lease.job_id}: lease {lease.token} is no longer valid")
         return expires
 
-    def complete(self, lease: Lease, result: dict[str, Any] | None = None, *, now: datetime | None = None) -> None:
+    def complete(self, lease: Lease, result: dict[str, Any] | None = None, *, now: datetime | None = None) -> JobState:
         now = now or utcnow()
         with write_transaction(self.engine) as conn:
-            self._fenced(conn, lease, S.COMPLETED)
+            current = self._fenced(conn, lease, S.COMPLETED)
+            if current["stage"] == YOUTUBE_UPLOAD_STAGE:
+                recorded = _finish_claimed_upload(conn, lease.job_id, current["stage"], current["state"], now)
+                if recorded is None:
+                    raise PermanentJobError("Cannot complete an upload without a recorded submission attempt.")
+                return recorded
             conn.execute(
                 update(_jobs).where(_jobs.c.id == lease.job_id)
                 .values(state=S.COMPLETED.value, result=result, finished_at=now, error_class=None,
                         last_error=None, **_cleared_lease(now))
             )
+        return S.COMPLETED
 
     def fail(
         self,
@@ -222,10 +228,9 @@ class JobQueue:
         message = _describe(error)
         with write_transaction(self.engine) as conn:
             current = self._fenced(conn, lease, None)
-            if current["stage"] == YOUTUBE_UPLOAD_STAGE and current["state"] == S.RUNNING:
-                recorded = _finish_interrupted_upload(conn, lease.job_id, now)
-                if recorded is not None:
-                    return recorded
+            recorded = _finish_claimed_upload(conn, lease.job_id, current["stage"], current["state"], now)
+            if recorded is not None:
+                return recorded
             target, next_at = self._after_failure(error_class, current["attempts"], current["max_attempts"], now)
             check_transition(current["state"], target)
             conn.execute(
@@ -244,22 +249,26 @@ class JobQueue:
         reason: str,
         state: JobState = S.WAITING_RESOURCE,
         now: datetime | None = None,
-    ) -> None:
+    ) -> JobState:
         """Hand the job back without counting an attempt (e.g. GPU busy, not enough VRAM)."""
         now = now or utcnow()
         with write_transaction(self.engine) as conn:
-            self._fenced(conn, lease, state)
+            current = self._fenced(conn, lease, state)
+            recorded = _finish_claimed_upload(conn, lease.job_id, current["stage"], current["state"], now)
+            if recorded is not None:
+                return recorded
             conn.execute(
                 update(_jobs).where(_jobs.c.id == lease.job_id)
                 .values(state=state.value, attempts=_jobs.c.attempts - 1, last_error=reason,
                         next_attempt_at=now + timedelta(seconds=delay_s), **_cleared_lease(now))
             )
+        return state
 
     # -- control side ----------------------------------------------------
     def cancel(self, job_id: str, *, reason: str = "cancelled", now: datetime | None = None) -> bool:
         """Cancel a job. A worker holding its lease sees LeaseLost on its next heartbeat.
 
-        Returns False if the job had already finished.
+        Returns True only if the job entered CANCELLED. A claimed upload retains its recorded outcome.
         """
         with write_transaction(self.engine) as conn:
             return cancel_in(conn, job_id, reason=reason, now=now)
@@ -347,10 +356,9 @@ class JobQueue:
                 .where(_jobs.c.state.in_([s.value for s in ACTIVE]), *conditions)
             ).all()
             for row in rows:
-                if row.stage == YOUTUBE_UPLOAD_STAGE and row.state == S.RUNNING:
-                    if _finish_interrupted_upload(conn, row.id, now) is not None:
-                        reclaimed.append(row.id)
-                        continue
+                if _finish_claimed_upload(conn, row.id, row.stage, row.state, now) is not None:
+                    reclaimed.append(row.id)
+                    continue
                 if count_attempt:
                     target, next_at = self._after_failure(ErrorClass.TRANSIENT, row.attempts, row.max_attempts, now)
                     attempts = row.attempts
@@ -368,7 +376,10 @@ class JobQueue:
         return reclaimed
 
 
-def _finish_interrupted_upload(conn: Connection, job_id: str, now: datetime) -> JobState | None:
+def _finish_claimed_upload(conn: Connection, job_id: str, stage: str, state: str, now: datetime) -> JobState | None:
+    """Once a submission may have crossed the network, only its durable receipt can confirm success."""
+    if stage != YOUTUBE_UPLOAD_STAGE or state != S.RUNNING:
+        return None
     row = conn.execute(select(PublicationAttempt.state, PublicationAttempt.publication_id, PublicationAttempt.video_id)
                        .where(PublicationAttempt.job_id == job_id)).one_or_none()
     if row is None:
@@ -434,12 +445,14 @@ def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) 
 
 
 def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: datetime | None = None) -> bool:
-    """``JobQueue.cancel`` on the caller's open write transaction (DECISIONS S2.2-QUEUE): False if already finished."""
+    """Cancel in the caller's transaction. Return True only when cancellation was recorded."""
     now = now or utcnow()
-    state = _state_in(conn, job_id)
-    if state in TERMINAL:
+    row = conn.execute(select(_jobs.c.stage, _jobs.c.state).where(_jobs.c.id == job_id)).one_or_none()
+    if row is None:
+        raise JobNotFound(job_id)
+    if row.state in TERMINAL or _finish_claimed_upload(conn, job_id, row.stage, row.state, now) is not None:
         return False
-    check_transition(state, S.CANCELLED)
+    check_transition(row.state, S.CANCELLED)
     conn.execute(
         update(_jobs).where(_jobs.c.id == job_id)
         .values(state=S.CANCELLED.value, last_error=reason, finished_at=now, **_cleared_lease(now))

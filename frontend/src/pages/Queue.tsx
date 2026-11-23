@@ -179,7 +179,14 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
     action.mutate(
       { id: job.id, action: kind },
       {
-        onSuccess: () => toast("ok", kind === "cancel" ? x.cancelled : x.requeued, shortId(job.id)),
+        onSuccess: (response) => {
+          if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
+          if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
+            return toast("ok", x.cancelled, shortId(job.id));
+          }
+          const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
+          toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
+        },
         onError: (e) => toast("error", kind === "cancel" ? x.notCancelled : x.notRetried, errorMessage(e)),
       },
     );
