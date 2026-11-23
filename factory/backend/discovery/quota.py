@@ -31,7 +31,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from factory.backend.core.ids import new_ulid, utcnow
-from factory.backend.database.base import write_transaction
+from factory.backend.database.base import SQLITE_BEGIN_OPTION, write_transaction
 from factory.backend.database.models import QuotaLedgerEntry
 from factory.backend.discovery.config import YouTubeConfig
 from factory.backend.jobs import fence
@@ -148,39 +148,64 @@ class QuotaGuard:
 
     @contextmanager
     def request(self, operation: str) -> Iterator[Ticket]:
+        with write_transaction(self.engine) as conn:
+            ticket = self.reserve_in(conn, operation)
+        try:
+            yield ticket
+        finally:
+            with write_transaction(self.engine) as conn:
+                self.settle_in(conn, ticket)
+
+    def _require_writer(self, conn: Connection) -> None:
+        if conn.engine is not self.engine or not conn.in_transaction():
+            raise ValueError("Quota must use a write transaction from this guard's engine")
+        if conn.dialect.name == "sqlite" and conn.get_execution_options().get(SQLITE_BEGIN_OPTION) not in ("IMMEDIATE", "EXCLUSIVE"):
+            raise ValueError("Quota requires a SQLite writer transaction")
+
+    def reserve_in(self, conn: Connection, operation: str) -> Ticket:
+        """Reserve before dispatch, in the same writer transaction as the caller's durable intent."""
+        self._require_writer(conn)
         op = self.cfg.operations.get(operation)
         if op is None:
             raise ValueError(f"no quota cost configured for {operation!r}")
         ticket = Ticket(new_ulid(), operation)
-        self._book(ticket, op.bucket, op.units)
-        try:
-            yield ticket
-        finally:
-            # Not fenced: this records the outcome of a request that was already booked (and maybe sent).
-            with write_transaction(self.engine) as conn:
-                conn.execute(update(_ledger).where(_ledger.c.id == ticket.id).values(
-                    outcome=ticket.outcome, http_status=ticket.http_status, reason=ticket.reason,
-                    units=0 if ticket.outcome == "NOT_SENT" else op.units, settled_at=self.clock()))
-
-    def _book(self, ticket: Ticket, bucket: str, units: int) -> None:
+        bucket, units = op.bucket, op.units
         now = self.clock()
         day = quota_day(self.cfg, now)
         allowance = self.cfg.buckets[bucket].factory_allowance_per_day
-        with write_transaction(self.engine) as conn:
-            if self.run_id is not None and not fence.is_owner(conn, self.run_id, self.lease_token or ""):
-                raise RunStopped(self.run_id)
-            if provider_exhausted(conn, bucket, day):
-                raise QuotaRefused("PROVIDER_QUOTA_EXHAUSTED", bucket,
-                                   "YouTube reported the daily quota as used up; requests wait for the next quota day.")
-            if used(conn, bucket, day) + units > allowance:
-                raise QuotaRefused("FACTORY_ALLOWANCE_EXHAUSTED", bucket,
-                                   f"The Factory's daily {bucket.lower()} allowance is used up.")
-            if bucket == SEARCH_BUCKET and self.profile_id is not None and self.search_allocation is not None:
-                if used(conn, bucket, day, profile_id=self.profile_id) + units > self.search_allocation:
-                    raise QuotaRefused("PROFILE_ALLOCATION_EXHAUSTED", bucket,
-                                       "This profile's daily search allocation is used up.")
-            conn.execute(insert(_ledger).values(
-                id=ticket.id, provider=PROVIDER, bucket=bucket, operation=ticket.operation, units=units,
-                quota_day=day, run_id=self.run_id, profile_id=self.profile_id, account_id=self.account_id,
-                credential=self.credential, cost_source=self.cfg.api.facts_version, outcome="RESERVED",
-                created_at=now))
+        if self.run_id is not None and not fence.is_owner(conn, self.run_id, self.lease_token or ""):
+            raise RunStopped(self.run_id)
+        if provider_exhausted(conn, bucket, day):
+            raise QuotaRefused("PROVIDER_QUOTA_EXHAUSTED", bucket,
+                               "YouTube reported the daily quota as used up; requests wait for the next quota day.")
+        if used(conn, bucket, day) + units > allowance:
+            raise QuotaRefused("FACTORY_ALLOWANCE_EXHAUSTED", bucket,
+                               f"The Factory's daily {bucket.lower()} allowance is used up.")
+        if bucket == SEARCH_BUCKET and self.profile_id is not None and self.search_allocation is not None:
+            if used(conn, bucket, day, profile_id=self.profile_id) + units > self.search_allocation:
+                raise QuotaRefused("PROFILE_ALLOCATION_EXHAUSTED", bucket,
+                                   "This profile's daily search allocation is used up.")
+        conn.execute(insert(_ledger).values(
+            id=ticket.id, provider=PROVIDER, bucket=bucket, operation=ticket.operation, units=units,
+            quota_day=day, run_id=self.run_id, profile_id=self.profile_id, account_id=self.account_id,
+            credential=self.credential, cost_source=self.cfg.api.facts_version, outcome="RESERVED",
+            created_at=now))
+        return ticket
+
+    def settle_in(self, conn: Connection, ticket: Ticket) -> None:
+        """Record the original booked cost with the caller's outcome. Identical replay preserves its timestamp."""
+        self._require_writer(conn)
+        if ticket.outcome not in ("OK", "ERROR", "QUOTA_EXCEEDED", "NOT_SENT"):
+            raise ValueError("Invalid final quota outcome")
+        scope = (_ledger.c.id == ticket.id, _ledger.c.provider == PROVIDER, _ledger.c.operation == ticket.operation,
+                 _ledger.c.account_id == self.account_id, _ledger.c.credential == self.credential,
+                 _ledger.c.profile_id == self.profile_id, _ledger.c.run_id == self.run_id)
+        # Recording a request already sent must remain possible after its initiating lease was lost.
+        result = conn.execute(update(_ledger).where(*scope, _ledger.c.outcome == "RESERVED").values(
+            outcome=ticket.outcome, http_status=ticket.http_status, reason=ticket.reason,
+            units=0 if ticket.outcome == "NOT_SENT" else _ledger.c.units, settled_at=self.clock()))
+        if result.rowcount == 1:
+            return
+        prior = conn.execute(select(_ledger.c.outcome, _ledger.c.http_status, _ledger.c.reason).where(*scope)).one_or_none()
+        if prior != (ticket.outcome, ticket.http_status, ticket.reason):
+            raise ValueError("Quota reservation does not match this settlement")
