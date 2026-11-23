@@ -11,12 +11,20 @@ interface Channel {
   authorization: "AUTH_REQUIRED" | "IDENTITY_VERIFIED" | "STORE_UNAVAILABLE";
 }
 
-function VerifyChannel({ slug, path, channel }: { slug: string; path: string; channel: Channel }) {
+function VerifyChannel({ slug, path, channel, listAvailable }: {
+  slug: string; path: string; channel: Channel; listAvailable: boolean;
+}) {
   const x = useI18n().t.account.youtubeChannels;
   const client = useQueryClient();
   const busy = useRef(false);
   const check = useMutation({
-    mutationFn: () => api<Channel>(`${path}/${encodeURIComponent(channel.id)}/verification`, "POST"),
+    mutationFn: async () => {
+      const result = await api<Channel>(`${path}/${encodeURIComponent(channel.id)}/verification`, "POST");
+      if (result?.id !== channel.id || result.channel_id !== channel.channel_id ||
+          result.selected !== true || result.authorization !== "IDENTITY_VERIFIED") {
+        throw new Error("Channel verification response did not match the selection");
+      }
+    },
     retry: false,
     onSettled: async () => {
       try {
@@ -27,6 +35,7 @@ function VerifyChannel({ slug, path, channel }: { slug: string; path: string; ch
   const code = check.error instanceof ApiError ? check.error.code : null;
   const problem = code && Object.prototype.hasOwnProperty.call(x.problems, code)
     ? x.problems[code as keyof typeof x.problems] : x.checkFailed;
+  const confirmed = check.isSuccess && listAvailable && channel.authorization === "IDENTITY_VERIFIED";
   return <>
     <Button size="sm" aria-disabled={check.isPending} aria-describedby="yt-verify-help"
       onClick={() => {
@@ -35,8 +44,8 @@ function VerifyChannel({ slug, path, channel }: { slug: string; path: string; ch
         check.mutate();
       }}>{channel.authorization === "IDENTITY_VERIFIED" ? x.recheck : x.verify}</Button>
     <small id="yt-verify-help">{x.verifyHelp}</small>
-    <span role="status">{check.isPending ? x.checking : check.isSuccess ? x.checked : ""}</span>
-    {check.isError && <span role="alert">{problem}</span>}
+    <span role="status">{check.isPending ? x.checking : confirmed ? x.checked : ""}</span>
+    {(check.isError || (check.isSuccess && !confirmed)) && <span role="alert">{problem}</span>}
   </>;
 }
 
@@ -101,7 +110,7 @@ export function YouTubeChannels({ slug }: { slug: string }) {
                 aria-disabled={change.isPending} onClick={() => {
                   if (!change.isPending && !ch.selected) change.mutate({ select: ch.id });
                 }}>{ch.selected ? x.selected : x.choose}</Button>
-              {ch.selected && <VerifyChannel slug={slug} path={path} channel={ch} />}
+              {ch.selected && <VerifyChannel slug={slug} path={path} channel={ch} listAvailable={query.isSuccess} />}
             </li>)}
           </ul>)}
         {change.isError && <span role="alert">{x.failed}</span>}
