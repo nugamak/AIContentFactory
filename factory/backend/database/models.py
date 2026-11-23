@@ -65,6 +65,7 @@ class PlatformConnection(Base):
     __table_args__ = (
         UniqueConstraint("account_id", "platform", "channel_id"),
         CheckConstraint("platform = 'YOUTUBE'", name="youtube_only"),
+        Index("uq_platform_connections_id_account", "id", "account_id", unique=True),
         Index("uq_platform_connections_selected", "account_id", "platform", unique=True,
               sqlite_where=text("selected = 1"), postgresql_where=text("selected")),
     )
@@ -74,6 +75,37 @@ class PlatformConnection(Base):
     platform: Mapped[str] = mapped_column(String(16), nullable=False)
     channel_id: Mapped[str] = mapped_column(String(24), nullable=False)
     selected: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class Publication(TimestampMixin, Base):
+    """One local intent per destination and edit. The immutable decision pins its exact master and SHA."""
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "edit_version_id", name="uq_publications_destination_edit"),
+        ForeignKeyConstraint(["connection_id", "account_id"], ["platform_connections.id", "platform_connections.account_id"],
+                             name="fk_publications_destination", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
+                             name="fk_publications_item", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["decision_id", "content_item_id", "edit_version_id"],
+                             ["review_decisions.id", "review_decisions.content_item_id", "review_decisions.edit_version_id"],
+                             name="fk_publications_decision", ondelete="RESTRICT"),
+        CheckConstraint("state = 'PREPARED'", name="state_known"),
+        CheckConstraint("generation >= 1 AND rights_version >= 1", name="positive_versions"),
+        CheckConstraint("rights_class IN ('OWN','LICENSED','CREATIVE_COMMONS','PARTNER','PUBLIC_DOMAIN')",
+                        name="resolved_rights"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(String(26))
+    connection_id: Mapped[str] = mapped_column(String(26))
+    content_item_id: Mapped[str] = mapped_column(String(26))
+    edit_version_id: Mapped[str] = mapped_column(String(26))
+    decision_id: Mapped[str] = mapped_column(String(26))
+    rights_class: Mapped[str] = mapped_column(String(24))
+    rights_version: Mapped[int] = mapped_column(Integer)
+    generation: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(24))
 
 
 class Category(TimestampMixin, Base):
@@ -890,6 +922,7 @@ class ReviewDecision(Base):
     __tablename__ = "review_decisions"
     __table_args__ = (
         UniqueConstraint("id", "content_item_id", name="uq_review_decisions_id_item"),
+        Index("uq_review_decisions_id_item_edit", "id", "content_item_id", "edit_version_id", unique=True),
         Index("ix_review_decisions_item_decided", "content_item_id", "decided_at"),
         CheckConstraint(f"decision IN ({REVIEW_DECISIONS_SQL})", name="decision_known"),
         CheckConstraint("(decision = 'REJECTED') = (reason_code IS NOT NULL)", name="reason_iff_rejected"),
