@@ -16,7 +16,7 @@ from factory.backend.api import deps
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.process import is_alive
 from factory.backend.database.models import Account, Job, Worker
-from factory.backend.jobs.queue import JobNotFound, JobQueue, JobSpec
+from factory.backend.jobs.queue import YOUTUBE_UPLOAD_STAGE, JobNotFound, JobQueue, JobSpec
 from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
 from factory.backend.settings import Settings
 from factory.backend.workers.gpu_lock import gpu_lock_status
@@ -42,7 +42,7 @@ class DiagnosticRequest(BaseModel):
 
 def job_view(row: Any) -> dict[str, Any]:
     stage = row["stage"]
-    family = stage.split(".", 1)[0]
+    family = "publish" if stage == YOUTUBE_UPLOAD_STAGE else stage.split(".", 1)[0]
     return {
         "id": row["id"],
         "stage": stage,

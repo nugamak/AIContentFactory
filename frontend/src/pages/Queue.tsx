@@ -112,6 +112,12 @@ function JobDetails({ job }: { job: Job }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const x = t.queue;
+  const upload = job.stage === "s3.youtube.upload" && job.resource_class === "PUB";
+  const result = job.result;
+  const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
+    && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
+    && typeof result.video_id === "string" && /^[A-Za-z0-9_-]{11}$/.test(result.video_id) ? result.video_id : null;
+  const showUploadOutcome = upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED");
   return (
     <div className="grid grid-2" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
       <dl className="kv">
@@ -131,7 +137,13 @@ function JobDetails({ job }: { job: Job }) {
         <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
       </dl>
       <div className="stack-sm">
-        {job.last_error && (
+        {upload && (
+          <div role="status" aria-atomic="true">
+            {showUploadOutcome && <p>{job.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : acceptedVideo ? x.uploadAccepted : x.uploadUnconfirmed}</p>}
+            {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
+          </div>
+        )}
+        {!showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">
               {x.lastError} {job.error_class && `· ${job.error_class}`}
@@ -141,7 +153,7 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {job.result && (
+        {!showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -149,7 +161,7 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {!job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+        {!showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
