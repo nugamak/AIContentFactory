@@ -9,6 +9,25 @@ const copy = {
 };
 
 for (const lang of ["ru", "en"] as const) {
+  test(`daily channel quota preserves the verified destination (${lang}, API fixture)`, async ({ page }) => {
+    let checks = 0;
+    await page.route("**/api/accounts/gaming/youtube-channels", route => route.fulfill({ json: {
+      channels: [{ id: "one", channel_id: "UC" + "a".repeat(22), selected: true, authorization: "IDENTITY_VERIFIED" }],
+    } }));
+    await page.route("**/youtube-channels/one/verification", route => {
+      checks++;
+      return route.fulfill({ status: 429, json: { detail: { code: "CHANNEL_QUOTA_EXHAUSTED" } } });
+    });
+    await useLanguage(page, lang);
+    await page.goto("/a/gaming/platforms");
+    const recheck = page.getByRole("button", { name: copy[lang].recheck });
+    await recheck.press("Enter");
+    await expect(page.getByRole("alert")).toContainText(lang === "ru" ? "Дневной лимит" : "daily YouTube allowance");
+    await expect(recheck).toBeFocused();
+    await expect(recheck).toBeEnabled();
+    expect(checks).toBe(1);
+  });
+
   test(`selected channel verification and late replies stay scoped (${lang}, API fixture)`, async ({ page }) => {
     const x = copy[lang];
     const external: string[] = [];

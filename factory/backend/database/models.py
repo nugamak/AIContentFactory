@@ -605,7 +605,7 @@ class QuotaLedgerEntry(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="SET NULL"))
     profile_id: Mapped[str | None] = mapped_column(String(26))
     account_id: Mapped[str | None] = mapped_column(String(26))
-    credential: Mapped[str] = mapped_column(String(16), nullable=False)       # KEYRING | ENVIRONMENT | FIXTURE
+    credential: Mapped[str] = mapped_column(String(16), nullable=False)       # KEYRING | ENVIRONMENT | FIXTURE | OAUTH
     cost_source: Mapped[str] = mapped_column(String(60), nullable=False)      # which facts version priced it
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)
     http_status: Mapped[int | None] = mapped_column(Integer)

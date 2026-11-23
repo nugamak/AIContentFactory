@@ -161,5 +161,7 @@ def verify_youtube_channel(slug: str, connection_id: str, verification: Verifica
     try:
         return _call(verification.verify, slug, connection_id)
     except VerificationError as exc:
+        if exc.code == "CHANNEL_QUOTA_EXHAUSTED":
+            raise HTTPException(status_code=429, detail={"code": exc.code}) from None
         status = 503 if exc.code in {"GOOGLE_UNAVAILABLE", "STORE_UNAVAILABLE", "CLIENT_NOT_CONFIGURED"} else 409
         raise HTTPException(status_code=status, detail={"code": exc.code}) from None

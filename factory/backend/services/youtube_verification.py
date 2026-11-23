@@ -7,6 +7,8 @@ import keyring
 from sqlalchemy import Engine
 
 from factory.backend.database.base import write_transaction
+from factory.backend.discovery.config import youtube_config
+from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, bucket_status
 from factory.backend.services import youtube_channels as channels
 from factory.backend.services.youtube_google import GoogleReadOnly, VerificationError
 from factory.backend.settings import Settings
@@ -68,7 +70,9 @@ class ChannelVerification:
         return {**row, "authorization": "IDENTITY_VERIFIED" if token else "AUTH_REQUIRED"}
 
     def verify(self, slug: str, connection_id: str) -> dict:
-        row = channels.read_channel(self.engine, slug, connection_id)
+        with self.engine.connect() as conn:
+            account_id = channels._account_id(conn, slug)
+            row = channels._view(channels._channel(conn, channels._scope(account_id), connection_id))
         if not row["selected"]:
             raise VerificationError("SELECTION_CHANGED")
         if not self.client_id:
@@ -78,21 +82,31 @@ class ChannelVerification:
             if mutex.acquire(0) is MutexResult.TIMEOUT:
                 raise VerificationError("ALREADY_CHECKING")
             try:
-                return self._verify_locked(slug, row)
+                return self._verify_locked(account_id, row)
             finally:
                 mutex.release()
         finally:
             mutex.close()
 
-    def _verify_locked(self, slug: str, row: dict) -> dict:
+    def _verify_locked(self, account_id: str, row: dict) -> dict:
         locator = self.locator(row["id"])
         refresh = self.vault.read(locator, "refresh")
         secret = self.vault.read(f"AIContentFactory/YouTube/{self.client_id}", "desktop-client")
         try:
+            quota = QuotaGuard(self.engine, youtube_config(self.settings.configs_dir), "OAUTH", account_id=account_id)
+            operation = quota.cfg.operations["channels.list"]
+            with self.engine.connect() as conn:
+                bucket = bucket_status(conn, quota.cfg, quota.clock())["buckets"][operation.bucket]
+            # Avoid prompting for consent when the allowance is already exhausted.
+            # Each actual page still reserves quota transactionally before transport.
+            if bucket["provider_exhausted"] or bucket["left"] < operation.units:
+                raise VerificationError("CHANNEL_QUOTA_EXHAUSTED")
             with self.provider(self.client_id, secret) as google:
                 access, renewed = google.tokens(refresh)
-                if not google.owns(access, row["channel_id"]):
+                if not google.owns(access, row["channel_id"], quota):
                     raise VerificationError("CHANNEL_MISMATCH")
+        except QuotaRefused:
+            raise VerificationError("CHANNEL_QUOTA_EXHAUSTED") from None
         except VerificationError as exc:
             if refresh and exc.code in {"REAUTH_REQUIRED", "CHANNEL_MISMATCH", "SCOPE_MISMATCH"}:
                 self.vault.write(locator, "refresh", None)
@@ -103,7 +117,7 @@ class ChannelVerification:
         # No transaction during consent, exchange or channel lookup. Fence the local selection
         # and vault write together so another request cannot switch the destination between them.
         with write_transaction(self.engine) as conn:
-            scope = channels._scope(channels._account_id(conn, slug))
+            scope = channels._scope(account_id)
             if not channels._channel(conn, scope, row["id"])["selected"]:
                 raise VerificationError("SELECTION_CHANGED")
             if renewed != refresh:
