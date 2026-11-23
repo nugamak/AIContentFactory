@@ -2,11 +2,13 @@
 
 import base64
 import hashlib
+import logging
 import socket
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from http.client import HTTPConnection
 from threading import Event
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import pytest
@@ -202,7 +204,8 @@ def test_parallel_refresh_and_changed_selection_are_fenced(setup):
     assert api.get(second_url).json()["authorization"] == "AUTH_REQUIRED"
 
 
-def test_real_loopback_one_use_state_pkce_and_deadline(caplog):
+def test_real_loopback_one_use_state_pkce_and_deadline(caplog, capfd):
+    caplog.set_level(logging.INFO)
     verifier = "a" * 64
     results = []
 
@@ -212,13 +215,20 @@ def test_real_loopback_one_use_state_pkce_and_deadline(caplog):
         assert url.startswith(CONSENT + "?") and q["scope"] == [SCOPE]
         expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         assert q["code_challenge"] == [expected] and q["code_challenge_method"] == ["S256"]
-        redirect = q["redirect_uri"][0]
-        assert urlsplit(redirect).hostname == "127.0.0.1"
+        redirect = urlsplit(q["redirect_uri"][0])
+        assert redirect.scheme == "http" and redirect.hostname == "127.0.0.1"
+
         def simulate_browser():
-            with httpx.Client(trust_env=False, timeout=3) as local:
-                for state in ["incorrect", q["state"][0]]:
-                    r = local.get(redirect, params={"state": state, "code": "test-secret-code"})
-                    results.append(r.status_code)
+            # The browser is outside Factory's logging boundary. Send real loopback
+            # requests without adding a client-side access log to this process.
+            for state in ["incorrect", q["state"][0]]:
+                query = urlencode({"state": state, "code": "test-secret-code"})
+                with closing(HTTPConnection("127.0.0.1", redirect.port, timeout=3)) as local:
+                    local.request("GET", f"{redirect.path}?{query}")
+                    with local.getresponse() as response:
+                        response.read()
+                        results.append(response.status)
+
         futures.append(pool.submit(simulate_browser))
         return True
 
@@ -227,8 +237,12 @@ def test_real_loopback_one_use_state_pkce_and_deadline(caplog):
         code, redirect = desktop_consent("fixture", verifier, opener=browser, timeout=4)
         futures[0].result(timeout=5)
     assert code == "test-secret-code" and results == [400, 200]
-    with httpx.Client(trust_env=False, timeout=1) as client, pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
-        client.get(redirect)  # No TCP connection; Windows can time out instead of refusing immediately.
+    with closing(HTTPConnection("127.0.0.1", urlsplit(redirect).port, timeout=1)) as client:
+        with pytest.raises((ConnectionRefusedError, TimeoutError)):
+            client.connect()  # Windows can time out instead of refusing immediately.
     with pytest.raises(VerificationError, match="ATTEMPT_EXPIRED"):
         desktop_consent("fixture", verifier, opener=lambda _: True, timeout=0.05)
-    assert "test-secret-code" not in caplog.text and verifier not in caplog.text
+    stderr = capfd.readouterr().err
+    for secret in (code, verifier):
+        assert secret not in caplog.text
+        assert secret not in stderr
