@@ -1,4 +1,11 @@
 const en = {
+  readinessSelect: "To check publication readiness, select Current master in the player.",
+  readinessCheck: "Check publication readiness",
+  readinessPending: "Checking the selected master and current source rights…",
+  readinessPassed: "At the time of this check, the selected master matched its approval and source rights were confirmed. Nothing was uploaded.",
+  readinessRights: "Source rights could not be confirmed. Check the current rights record for the source.",
+  readinessChanged: "The approval, version or master could not be confirmed. Refresh the clip and check the current master.",
+  readinessFailed: "Could not check publication readiness. You can try again.",
   cutBoundaries: "Cut boundaries", savedCut: "Saved cut", initialCut: "Initial cut",
   draftCut: "Draft · not saved", playbackContext: "Playback source",
   draftCutHint: "Word-based estimate. Exact cut boundaries are determined when you save.",
@@ -108,6 +115,13 @@ const en = {
 };
 type Copy = { [K in keyof typeof en]: string };
 const ru: Copy = {
+  readinessSelect: "Для проверки готовности к публикации выберите «Текущий master» в плеере.",
+  readinessCheck: "Проверить готовность к публикации",
+  readinessPending: "Проверяем выбранный master и текущие права на исходник…",
+  readinessPassed: "На момент проверки выбранный master соответствовал одобрению, права на исходник подтверждены. Ничего не загружено.",
+  readinessRights: "Не удалось подтвердить права на исходник. Проверьте текущую запись о правах на этот файл.",
+  readinessChanged: "Не удалось подтвердить одобрение, версию или master. Обновите клип и проверьте текущий master.",
+  readinessFailed: "Не удалось проверить готовность к публикации. Можно повторить проверку.",
   cutBoundaries: "Границы клипа", savedCut: "Сохранённый диапазон", initialCut: "Исходный диапазон",
   draftCut: "Черновик · не сохранён", playbackContext: "Источник воспроизведения",
   draftCutHint: "Предварительный интервал по словам. Точные границы определяются при сохранении.",
