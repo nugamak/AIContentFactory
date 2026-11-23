@@ -76,3 +76,33 @@ def prepare(engine: Engine, paths: MediaPaths, account: str, item_id: str, edit_
         return {**values, "id": publication_id, "account_id": account, "connection_id": connection_id,
                 "content_item_id": item_id, "edit_version_id": edit_id, "artifact_id": artifact_id,
                 "sha256": binding["sha256"], "state": "PREPARED"}
+
+
+def youtube_package_preview(engine: Engine, paths: MediaPaths, account: str, item_id: str, edit_id: str,
+                           connection_id: str, *, expected_generation: int, title: str, description: str,
+                           made_for_kids: bool | None, contains_synthetic_media: bool | None) -> dict[str, Any]:
+    """Preview the operator's metadata and exact prepared binding under PD-YOUTUBE and section 100A."""
+    if not title.strip() or len(title) > 100 or "<" in title or ">" in title:
+        raise review.ReviewError("INVALID_VIDEO_TITLE", "Use a nonblank title of at most 100 characters without < or >.", 422)
+    if len(description.encode("utf-8")) > 5000 or "<" in description or ">" in description:
+        raise review.ReviewError("INVALID_VIDEO_DESCRIPTION", "Use at most 5000 UTF-8 bytes without < or >.", 422)
+
+    receipt = read(engine, account, item_id, edit_id, connection_id)
+    if receipt["state"] != "PREPARED" or receipt["generation"] != expected_generation:
+        raise review.ReviewError("PREPARATION_CHANGED", "Read the current local preparation.")
+    checked = review.check_publication_master(engine, paths, account, item_id, edit_id, receipt["artifact_id"])
+    with engine.connect() as conn:
+        _selected_channel(conn, account, connection_id)
+        if _receipt(conn, account, item_id, edit_id, connection_id) != receipt:
+            raise review.ReviewError("PREPARATION_CHANGED", "The local preparation changed during the check.")
+        binding = review.confirm_publication_master(conn, account, checked)
+        if any(binding[key] != receipt[key] for key in ("decision_id", "artifact_id", "sha256", "rights_version", "rights_class")):
+            raise review.ReviewError("READINESS_CHANGED", "Refresh the local preparation for the current approval and rights.")
+
+    status: dict[str, Any] = {"privacyStatus": "private"}
+    if made_for_kids is not None:
+        status["selfDeclaredMadeForKids"] = made_for_kids
+    if contains_synthetic_media is not None:
+        status["containsSyntheticMedia"] = contains_synthetic_media
+    return {"local_preview": True, "receipt": receipt,
+            "video": {"snippet": {"title": title, "description": description}, "status": status}}
