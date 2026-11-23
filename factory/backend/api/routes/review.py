@@ -194,6 +194,25 @@ def prepare_publication(slug: str, item_id: ID, edit_id: ID, connection_id: ID, 
                                               **body.model_dump()))
 
 
+class YouTubePackagePreviewBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expected_generation: int = Field(ge=1)
+    title: str
+    description: str = ""
+    made_for_kids: bool | None = None
+    contains_synthetic_media: bool | None = None
+
+
+@router.post(_PREPARATION + "/youtube-package-preview")
+def youtube_package_preview(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: YouTubePackagePreviewBody,
+                           request: Request, response: Response) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.youtube_package_preview(engine, paths, account, item_id, edit_id,
+                                                              connection_id, **body.model_dump()))
+
+
 @router.post("/content-items/{item_id}/review")
 def review(slug: str, item_id: ID, body: ReviewBody, request: Request) -> dict[str, Any]:
     engine, paths, account = _ctx(request, slug)
