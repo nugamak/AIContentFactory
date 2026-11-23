@@ -8,6 +8,7 @@ async function setup(page: Page, respond: (route: Route) => Promise<void>, langu
   const f = reviewFixture();
   const run = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0];
   const item = run.items[0];
+  data[f.path + "/edit"] = { ...f.edit, source: { id: "source-A", name: "demo.mp4" } };
   const editId = f.edit.version!.id;
   item.review_state = "APPROVED";
   item.decision = { decision: "APPROVED", edit_version_id: editId, decided_at: "2026-11-01T00:00:00Z", reason_code: null, note: null };
@@ -47,7 +48,7 @@ for (const language of ["ru", "en"]) {
     const gate = new Promise<void>(resolve => { respond = resolve; });
     const { check, posts } = await setup(page, async route => {
       await gate;
-      await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A" } });
+      await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A", ...binding } });
     }, language);
     await check.focus();
     await page.keyboard.press("Enter");
@@ -68,7 +69,7 @@ test("FIXTURE rights failure, wrong master and connection failure never grant re
   const { check, posts } = await setup(page, async route => {
     switch (++attempt) {
       case 1: return route.fulfill({ status: 409, json: { detail: { code: "RIGHTS_UNKNOWN", message: "fixture" } } });
-      case 2: return route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "other" } });
+      case 2: return route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "other", ...binding } });
       default: return route.abort("failed");
     }
   });
@@ -88,7 +89,7 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
   const gate = new Promise<void>(resolve => { release = resolve; });
   const { check, render, posts } = await setup(page, async route => {
     await gate;
-    await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A" } });
+    await route.fulfill({ json: { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A", ...binding } });
   });
   await check.click();
   await expect.poll(() => posts.length).toBe(1);
@@ -103,7 +104,34 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
 
 const channel = { id: "connection-A", channel_id: "UC" + "a".repeat(22), selected: true };
 const sha256 = "c".repeat(64);
-const binding = { decision_id: "decision-A", rights_version: 3, sha256 };
+const binding = { decision_id: "decision-A", rights_version: 3, rights_class: "LICENSED", source_artifact_id: "source-A", sha256 };
+
+for (const [reason, override] of Object.entries({
+  "missing approval": { decision_id: undefined },
+  "invalid digest": { sha256: "invalid" },
+  "unknown rights": { rights_class: "UNKNOWN" },
+  "missing rights version": { rights_version: undefined },
+  "missing source": { source_artifact_id: undefined },
+  "another source": { source_artifact_id: "source-B" },
+})) {
+  test("FIXTURE incomplete publication evidence cannot announce readiness: " + reason, async ({ page }) => {
+    const f = reviewFixture();
+    let destinations = 0;
+    const { check, posts } = await setup(page, route => route.fulfill({ json: {
+      ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id, artifact_id: "master-A",
+      ...binding, ...override,
+    } }), "en", route => {
+      destinations++;
+      return route.fulfill({ json: { channels: [channel] } });
+    });
+    await check.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: "Could not check publication readiness" })).toBeVisible();
+    await expect(page.getByText("At the time of this check", { exact: false })).toHaveCount(0);
+    await expect(check).toBeFocused();
+    expect(posts).toHaveLength(1);
+    expect(destinations).toBe(0);
+  });
+}
 
 async function prepareFixture(page: Page, respond: (route: Route) => Promise<void>, language = "en") {
   const f = reviewFixture();
