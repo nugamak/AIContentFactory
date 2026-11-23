@@ -1,15 +1,27 @@
 # S3 — YouTube
 
-## S3-A — Local publication readiness (owner review pending)
+## S3-A — Local publication readiness (accepted)
 
 - [x] Check the current human approval, exact edit and master, fresh master bytes and current source attestation.
 - [x] Clarify the difference between source rights and creative approval in the English and Russian UI.
-- [ ] Owner acceptance of S3-A.
+- [x] Owner accepted the local readiness check on `main` at `def6856`. Hosted CI was `CI_NOT_VERIFIED`. [PR #41](https://github.com/nugamak/AIContentFactory/pull/41)
 
 Call `POST /api/accounts/{slug}/content-items/{item_id}/publication-readiness` explicitly with the UI request header,
 `edit_version_id` and `artifact_id`. A successful response identifies the decision, master SHA-256 and source rights
 version checked. A blocked check returns a reason in `detail.code`. This local check has no side effects or reusable
 grant. A future upload must recheck readiness before using the master (PD-RIGHTSREVIEW, S2.2-ARTIFACT-STATE).
+
+## S3-B — Local YouTube channel selection (accepted)
+
+- [x] Save YouTube channel IDs per account, select a destination, and preserve the selection on repeated requests.
+- [x] Owner accepted the local channel binding on `main` at `75f8ff4`. Hosted CI was `CI_NOT_VERIFIED`. [PR #42](https://github.com/nugamak/AIContentFactory/pull/42)
+
+The local binding reports `AUTH_REQUIRED`. S3-C separately verifies control of the selected channel with read-only OAuth.
+
+## S3-C — Verify the selected channel (acceptance open)
+
+- [ ] Observe consent for the chosen channel and verify credential storage and retrieval through Windows Credential Manager.
+- [ ] Complete the required hosted checks and human acceptance. The synthetic provider tests cover the offline paths. [PR #43](https://github.com/nugamak/AIContentFactory/pull/43)
 
 # S2 — Review (S2.0 ADR accepted, S2.1–S2.3 complete)
 
