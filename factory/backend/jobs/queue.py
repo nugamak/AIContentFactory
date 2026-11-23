@@ -34,6 +34,7 @@ from factory.backend.jobs.states import (
     LEASABLE,
     TERMINAL,
     ErrorClass,
+    InvalidTransition,
     JobState,
     ResourceClass,
     check_transition,
@@ -405,7 +406,11 @@ def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: 
 def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, now: datetime | None = None) -> None:
     """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
     now = now or utcnow()
-    check_transition(_state_in(conn, job_id), S.QUEUED)
+    state = _state_in(conn, job_id)
+    if state is S.PUBLISH_STATUS_UNKNOWN:
+        # Section 102 reserves this transition for reconciliation after the remote outcome is known.
+        raise InvalidTransition(state, S.QUEUED)
+    check_transition(state, S.QUEUED)
     values: dict[str, Any] = {"state": S.QUEUED.value, "next_attempt_at": now, "finished_at": None, "updated_at": now}
     if reset_attempts:
         values["attempts"] = 0
