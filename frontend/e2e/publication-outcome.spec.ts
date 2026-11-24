@@ -43,7 +43,7 @@ test("FIXTURE cancelling a running submission reports the actual queue outcome",
 
 for (const language of ["en", "ru"] as const) {
   for (const width of [1280, 820, 390, 360]) {
-    test("FIXTURE " + language + " queue preserves focus and reports upload evidence at " + width, async ({ page }) => {
+    test("FIXTURE " + language + " queue preserves focus and reports upload evidence at " + width, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
       const data = fixtureResponses();
@@ -56,6 +56,12 @@ for (const language of ["en", "ru"] as const) {
         created_at: "2026-11-20T00:00:00Z", updated_at: "2026-11-20T00:00:00Z", next_attempt_at: "2026-11-20T00:00:00Z",
       };
       const unexpected: string[] = [];
+      const studioVisits: { url: string; referrer?: string }[] = [];
+      await context.route("https://studio.youtube.com/**", route => {
+        const request = route.request();
+        studioVisits.push({ url: request.url(), referrer: request.headers()["referer"] });
+        return route.fulfill({ contentType: "text/html", body: "<title>Fixture Studio</title>" });
+      });
       await page.route("**/api/**", route => {
         const request = route.request();
         const path = new URL(request.url()).pathname;
@@ -72,16 +78,37 @@ for (const language of ["en", "ru"] as const) {
       await page.keyboard.press("Enter");
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       const status = page.getByRole("row").getByRole("status").filter({ has: page.locator("p") });
+      const studio = page.getByRole("link", { name: language === "en"
+        ? "Open video in YouTube Studio (new tab)" : "Открыть видео в YouTube Studio (в новой вкладке)" });
       await expect(status).toContainText(language === "en" ? "Another upload is blocked" : "Повторная отправка остановлена");
+      await expect(studio).toHaveCount(0);
       await expect(page.getByText("FIXTURE raw technical detail")).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^(Retry|Повторить)$/ })).toHaveCount(0);
       job.state = "COMPLETED";
       job.result = { state: "UPLOAD_ACCEPTED", publication_id: "01K00000000000000000000002", video_id: "invalid" };
       await expect(status).toContainText(language === "en" ? "without a confirmed YouTube video ID" : "нет подтверждённого идентификатора", {timeout: 15000});
+      await expect(studio).toHaveCount(0);
       job.result.video_id = "abcdefghijk";
       await expect(status).toContainText(language === "en" ? "Public visibility has yet to be verified" : "Публичная видимость ещё не проверена", {timeout: 15000});
       await expect(status.getByText("abcdefghijk")).toBeVisible();
       await expect(toggle).toBeFocused();
+      const expectedUrl = "https://studio.youtube.com/video/abcdefghijk/edit";
+      await expect(studio).toHaveAttribute("href", expectedUrl);
+      await expect(studio).toBeVisible();
+      expect(studioVisits).toEqual([]);
+      if (language === "ru" && width === 390) {
+        await studio.focus();
+        const opened = page.waitForEvent("popup");
+        await studio.press("Enter");
+        const tab = await opened;
+        await expect(tab).toHaveTitle("Fixture Studio");
+        expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+        expect(studioVisits).toEqual([{ url: expectedUrl, referrer: undefined }]);
+        await tab.close();
+        await expect(page).toHaveURL(/\/queue$/);
+        await expect(status.getByText("abcdefghijk")).toBeVisible();
+        await toggle.focus();
+      }
       await page.keyboard.press("Space");
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       expect(unexpected).toEqual([]);

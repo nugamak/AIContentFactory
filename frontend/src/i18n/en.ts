@@ -840,6 +840,7 @@ export const en = {
     uploadAccepted: "YouTube confirmed receipt of the video. Public visibility has yet to be verified.",
     uploadUnconfirmed: "The job finished without a confirmed YouTube video ID in its result.",
     youtubeVideoId: "YouTube video ID",
+    openVideoInStudio: "Open video in YouTube Studio (new tab)",
     demoPipeline: "How a pipeline job will look",
     demoPipelineLabel: "Demo pipeline",
     demoNote: "Sample only. Real pipeline jobs use the same component with their live state.",

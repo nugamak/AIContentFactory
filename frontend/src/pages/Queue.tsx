@@ -143,6 +143,11 @@ function JobDetails({ job }: { job: Job }) {
             {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
           </div>
         )}
+        {acceptedVideo && (
+          <a href={`https://studio.youtube.com/video/${acceptedVideo}/edit`} target="_blank" rel="noopener noreferrer">
+            {x.openVideoInStudio}
+          </a>
+        )}
         {!showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">

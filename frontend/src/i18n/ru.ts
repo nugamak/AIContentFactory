@@ -842,6 +842,7 @@ export const ru: Messages = {
     uploadAccepted: "YouTube подтвердил приём видео. Публичная видимость ещё не проверена.",
     uploadUnconfirmed: "Задание завершено. В результате нет подтверждённого идентификатора видео YouTube.",
     youtubeVideoId: "ID видео YouTube",
+    openVideoInStudio: "Открыть видео в YouTube Studio (в новой вкладке)",
     demoPipeline: "Как будет выглядеть задача конвейера",
     demoPipelineLabel: "Демо-конвейер",
     demoNote: "Только пример. Настоящие задачи конвейера используют тот же компонент со своим живым состоянием.",
