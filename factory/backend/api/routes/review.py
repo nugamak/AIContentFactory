@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
-from factory.backend.services import publications
+from factory.backend.services import publication_attempts, publications
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
 
@@ -182,6 +182,15 @@ def get_preparation(slug: str, item_id: ID, edit_id: ID, connection_id: ID, requ
     engine, _, account = _ctx(request, slug)
     response.headers["Cache-Control"] = "no-store"
     return _call(lambda: publications.read(engine, account, item_id, edit_id, connection_id))
+
+
+@router.get(_PREPARATION + "/submission")
+def get_submission(slug: str, item_id: ID, edit_id: ID, connection_id: ID, request: Request,
+                   response: Response) -> dict[str, Any]:
+    """Read the original attempt, including when the local preparation has since changed."""
+    engine, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publication_attempts.read_status(engine, account, item_id, edit_id, connection_id))
 
 
 @router.put(_PREPARATION)

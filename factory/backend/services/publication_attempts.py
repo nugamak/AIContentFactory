@@ -46,6 +46,25 @@ class ClaimedSubmission:
     size_bytes: int
 
 
+def read_status(engine: Engine, account: str, item_id: str, edit_id: str, connection_id: str) -> dict:
+    """An account-scoped snapshot of local submission evidence, independent of today's readiness."""
+    query = select(Publication.id, Publication.generation.label("prepared_generation"), PublicationAttempt.state,
+                   PublicationAttempt.generation, PublicationAttempt.channel_id, PublicationAttempt.artifact_id,
+                   PublicationAttempt.sha256, PublicationAttempt.video_id).outerjoin(
+                       PublicationAttempt, PublicationAttempt.publication_id == Publication.id).where(
+                       Publication.account_id == account, Publication.content_item_id == item_id,
+                       Publication.edit_version_id == edit_id, Publication.connection_id == connection_id)
+    with engine.connect() as conn:
+        row = conn.execute(query).one_or_none()
+    if row is None:
+        raise review.ReviewError("PUBLICATION_NOT_FOUND", "Unknown local preparation for this edit and destination.", 404)
+    attempt = None
+    if row.state is not None:
+        attempt = {"state": row.state, "generation": row.generation, "channel_id": row.channel_id,
+                   "artifact_id": row.artifact_id, "sha256": row.sha256, "video_id": row.video_id}
+    return {"publication_id": row.id, "prepared_generation": row.prepared_generation, "attempt": attempt}
+
+
 def _bound_job(conn: Connection, job_id: str, token: str, grant: UploadGrant) -> dict:
     job = conn.execute(select(Job.payload).where(
         Job.id == job_id, Job.account_id == grant.account_id, Job.stage == STAGE, Job.resource_class == "PUB",

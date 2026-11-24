@@ -207,7 +207,8 @@ def test_new_preparation_generation_and_different_job_cannot_repeat_original_att
     first = leased(queue, receipt, grant)
     claim = attempts.claim_submission(s2.engine, s2.paths, first.job_id, first.token, grant,
                                       reserve_in=book_fixture(s2.account))
-    assert queue.cancel(first.job_id)
+    assert queue.cancel(first.job_id) is False
+    assert queue.get(first.job_id)["state"] == "PUBLISH_STATUS_UNKNOWN"
     api, path, args = scenario
     set_rights(s2, "LICENSED", "Fixture grant", "Fixture record")
     updated = api.put(path, headers=UI, json={**args, "rights_version": 2, "expected_generation": 1})
