@@ -14,6 +14,7 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
+import { PublicationVisibility } from "./PublicationVisibility";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
 const FILTERS: Record<FilterKey, readonly JobState[] | null> = {
@@ -108,7 +109,7 @@ function SelfTest() {
   );
 }
 
-function JobDetails({ job }: { job: Job }) {
+function JobDetails({ job, accountSlug }: { job: Job; accountSlug?: string }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const x = t.queue;
@@ -148,6 +149,10 @@ function JobDetails({ job }: { job: Job }) {
             {x.openVideoInStudio}
           </a>
         )}
+        {acceptedVideo && accountSlug && typeof result?.publication_id === "string" && (
+          <PublicationVisibility key={`${accountSlug}/${result.publication_id}/${acceptedVideo}`}
+            account={accountSlug} publication={result.publication_id} video={acceptedVideo} />
+        )}
         {!showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">
@@ -172,8 +177,8 @@ function JobDetails({ job }: { job: Job }) {
   );
 }
 
-function JobRow({ job, pipeline, accountName, expanded, onToggle }:
-  { job: Job; pipeline: string[]; accountName: string; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
@@ -249,7 +254,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
       {expanded && (
         <tr>
           <td colSpan={7} style={{ padding: 0 }}>
-            <JobDetails job={job} />
+            <JobDetails job={job} accountSlug={accountSlug} />
           </td>
         </tr>
       )}
@@ -366,6 +371,7 @@ export function Queue() {
                         job={job}
                         pipeline={pipeline}
                         accountName={accountName(job)}
+                        accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
                         expanded={open === job.id}
                         onToggle={() => setOpen(open === job.id ? null : job.id)}
                       />
