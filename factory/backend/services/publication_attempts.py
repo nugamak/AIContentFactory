@@ -65,6 +65,20 @@ def read_status(engine: Engine, account: str, item_id: str, edit_id: str, connec
     return {"publication_id": row.id, "prepared_generation": row.prepared_generation, "attempt": attempt}
 
 
+def confirmed_destination(conn: Connection, account: str, publication_id: str, expected_video_id: str) -> tuple[str, str]:
+    row = conn.execute(select(Publication.connection_id, PublicationAttempt.state, PublicationAttempt.channel_id,
+                              PublicationAttempt.video_id).outerjoin(
+        PublicationAttempt, PublicationAttempt.publication_id == Publication.id).where(
+            Publication.id == publication_id, Publication.account_id == account)).one_or_none()
+    if row is None:
+        raise review.ReviewError("PUBLICATION_NOT_FOUND", "Unknown publication for this account.", 404)
+    if row.state != "UPLOAD_ACCEPTED" or row.video_id != expected_video_id:
+        raise review.ReviewError("RECEIPT_CHANGED", "This video has no matching upload receipt.")
+    if publications._selected_channel(conn, account, row.connection_id) != row.channel_id:
+        raise review.ReviewError("CHANNEL_SELECTION_CHANGED", "Select the original upload destination.")
+    return row.connection_id, row.channel_id
+
+
 def _bound_job(conn: Connection, job_id: str, token: str, grant: UploadGrant) -> dict:
     job = conn.execute(select(Job.payload).where(
         Job.id == job_id, Job.account_id == grant.account_id, Job.stage == STAGE, Job.resource_class == "PUB",

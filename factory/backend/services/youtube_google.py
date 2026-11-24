@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+import json
 import secrets
 import time
 import webbrowser
@@ -18,6 +19,7 @@ SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 CONSENT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
+VIDEOS = "https://www.googleapis.com/youtube/v3/videos"
 
 
 class VerificationError(Exception):
@@ -85,11 +87,13 @@ def desktop_consent(client_id: str, verifier: str, *, opener=webbrowser.open, ti
 
 
 class GoogleReadOnly:
-    def __init__(self, client_id: str, client_secret: str | None, http: httpx.Client, consent=desktop_consent):
+    def __init__(self, client_id: str, client_secret: str | None, http: httpx.Client, consent=desktop_consent,
+                 *, video_transport: httpx.BaseTransport | None = None):
         self.client_id = client_id
         self.client_secret = client_secret
         self.http = http
         self.consent = consent
+        self.video_transport = video_transport
 
     def tokens(self, refresh: str | None) -> tuple[str, str]:
         if refresh:
@@ -152,3 +156,55 @@ class GoogleReadOnly:
             seen.add(page)
             params["pageToken"] = page
         raise VerificationError("GOOGLE_UNAVAILABLE")
+
+    def video_visibility(self, access: str, video_id: str, channel_id: str, quota: QuotaGuard) -> dict:
+        if self.video_transport is None:
+            raise VerificationError("GOOGLE_UNAVAILABLE")
+        params = {"part": "snippet,status", "id": video_id,
+                  "fields": "nextPageToken,items(kind,id,snippet/channelId,status(privacyStatus,uploadStatus))"}
+        # Client.send logs the URL (including a potentially unlisted video ID) at INFO.
+        request = httpx.Request("GET", VIDEOS, params=params,
+                                headers={"Authorization": f"Bearer {access}", "Accept-Encoding": "identity"},
+                                extensions={"timeout": self.http.timeout.as_dict()})
+        with quota.request("videos.list") as ticket:
+            try:
+                response = self.video_transport.handle_request(request)
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                ticket.settle("NOT_SENT")
+                raise
+            status = response.status_code
+            ticket.settle("ERROR", http_status=status)
+            try:
+                if status == 401:
+                    raise VerificationError("REAUTH_REQUIRED")
+                if status not in (200, 403):
+                    raise VerificationError("GOOGLE_UNAVAILABLE")
+                payload = bytearray()
+                for chunk in response.iter_bytes():
+                    if len(payload) + len(chunk) > 65536:
+                        raise VerificationError("GOOGLE_UNAVAILABLE")
+                    payload.extend(chunk)
+                data = json.loads(payload)
+            finally:
+                response.close()
+            if status == 403:
+                if classify_error(403, error_reason(data)).code == "PROVIDER_QUOTA_EXHAUSTED":
+                    ticket.settle("QUOTA_EXCEEDED", http_status=403)
+                    raise VerificationError("CHANNEL_QUOTA_EXHAUSTED")
+                raise VerificationError("GOOGLE_UNAVAILABLE")
+            if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+                raise VerificationError("GOOGLE_UNAVAILABLE")
+            ticket.settle("OK", http_status=status)
+        unknown = {"state": "UNKNOWN", "privacy": None, "upload_status": None}
+        if len(data["items"]) != 1 or data.get("nextPageToken"):
+            return unknown
+        video = data["items"][0]
+        if (not isinstance(video, dict) or video.get("kind") != "youtube#video" or video.get("id") != video_id
+                or not isinstance(video.get("snippet"), dict) or video["snippet"].get("channelId") != channel_id
+                or not isinstance(video.get("status"), dict)):
+            return unknown
+        privacy = video["status"].get("privacyStatus")
+        upload = video["status"].get("uploadStatus")
+        if privacy not in ("private", "unlisted", "public") or upload not in ("uploaded", "processed", "failed", "rejected", "deleted"):
+            return unknown
+        return {"state": "OBSERVED", "privacy": privacy, "upload_status": upload}
