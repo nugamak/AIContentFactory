@@ -22,6 +22,7 @@ from sqlalchemy import Connection
 from factory.backend.creative import models as creative_models  # noqa: F401 (registers creative tables)
 from factory.backend.database import models  # noqa: F401  (registers tables)
 from factory.backend.services import social_tables  # noqa: F401 (registers Social Hub tables)
+from factory.backend.services import social_daily_tables  # noqa: F401 (registers daily creative profiles and briefs)
 from factory.backend.database.base import Base, make_engine
 
 config = context.config

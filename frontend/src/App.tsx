@@ -14,7 +14,6 @@ import { lazy, Suspense } from "react";
 import { Branding } from "./pages/Branding";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { Connections } from "./pages/Connections";
-import { SocialHub } from "./pages/SocialHub";
 import { ContentInspector } from "./pages/ContentInspector";
 import { ContentLibrary } from "./pages/ContentLibrary";
 import { Costs } from "./pages/Costs";
@@ -30,6 +29,8 @@ import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
 
 const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
+const SocialBatch = lazy(() => import("./pages/SocialBatch"));
+const SocialHub = lazy(() => import("./pages/SocialHub").then(m=>({default:m.SocialHub})));
 
 /**
  * Every /a/<slug>/ page: the account must be one the factory lists, so an
@@ -76,6 +77,7 @@ export function App() {
         <Route path="queue" element={<Queue />} />
         <Route path="providers" element={<Providers />} />
         <Route path="connections" element={<Connections />} />
+        <Route path="connections/batch" element={<Suspense fallback={<SkeletonRows rows={2} />}><SocialBatch /></Suspense>} />
         <Route path="workers" element={<Workers />} />
         <Route path="costs" element={<Costs />} />
         <Route path="logs" element={<Logs />} />
@@ -87,7 +89,7 @@ export function App() {
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="discovery" element={<Discovery />} />
           <Route path="review" element={<Review />} />
-          <Route path="social" element={<SocialHub />} />
+          <Route path="social" element={<Suspense fallback={<SkeletonRows rows={3} />}><SocialHub /></Suspense>} />
           <Route path="content" element={<ContentLibrary />} />
           <Route path="creative-library" element={<Suspense fallback={<SkeletonRows rows={3} />}><CreativeLibrary /></Suspense>} />
           <Route path="content/:id" element={<ContentInspector />} />

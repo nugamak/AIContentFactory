@@ -9,10 +9,16 @@ from typing import BinaryIO
 import httpx
 
 from factory.backend.discovery.youtube import CHANNEL_ID_RE
+from factory.backend.core.ids import canonical_json
+from factory.backend.services import social_mock_api
+from factory.backend.services.social_capabilities import MAX_BYTES, MAX_CAPTION, policy, validate_media_profile, validate_settings
+from factory.backend.services.social_mock_api import ProviderError, ProviderUnknown
 from factory.backend.services.publication_attempts import UPLOAD_SCOPE
 from factory.backend.services.x_wire import XClient, XWireError
 from factory.backend.services.youtube_google import SCOPE as YOUTUBE_READ
 from factory.backend.services.youtube_reconciliation import uploaded_video_id
+from factory.backend.services.youtube_recovery_reader import validate_session_uri
+from factory.backend.services.youtube_upload_initiation import private_upload_request
 from factory.backend.services.youtube_upload_chunks import ChunkOutcomeUnknown, read_chunk, send_chunk
 
 CATALOG = {
@@ -33,17 +39,25 @@ CATALOG = {
                 "live_gate": "Verify end-user record/blob/relay grants for this PDS, PAR, PKCE, DPoP and video service."},
 }
 
-MAX_BYTES = 16 * 1024 * 1024
+for _platform, _spec in CATALOG.items():
+    _spec["policy"] = policy(_platform)
+
 _HASH = re.compile(r"[0-9a-f]{64}")
 _NUMERIC = re.compile(r"[1-9][0-9]{0,18}")
 
 
-class ProviderError(ValueError):
-    """Definite local validation or simulated provider rejection."""
-
-
-class ProviderUnknown(Exception):
-    """Insufficient evidence of a remote outcome. The operation must not be blindly repeated."""
+def diagnose_grant(platform: str, auth_state: str, scopes) -> dict:
+    """Report permissions in the local grant. Live credential validity requires a separate flow."""
+    required = CATALOG.get(platform, {}).get("required_scopes", ())
+    valid_scopes = isinstance(scopes, (list, tuple)) and all(isinstance(s, str) for s in scopes)
+    missing = sorted(set(required).difference(scopes if valid_scopes else ()))
+    state = "UNKNOWN"
+    if platform in CATALOG:
+        if auth_state == "MOCK_REVOKED":
+            state = "MOCK_REVOKED"
+        elif auth_state == "MOCK_GRANTED" and valid_scopes:
+            state = "MISSING_SCOPES" if missing else "MOCK_READY"
+    return {"state": state, "missing_scopes": missing, "live_verified": False}
 
 
 def validate_external_id(platform: str, value: object) -> bool:
@@ -63,7 +77,8 @@ def validate_external_id(platform: str, value: object) -> bool:
 
 def validate_text(platform: str, text: object) -> bool:
     # An intentionally short fixture caption across platforms; these are not provider maxima.
-    return (platform in CATALOG and isinstance(text, str) and bool(text.strip()) and len(text) <= 120
+    return (platform in CATALOG and isinstance(text, str) and bool(text.strip()) and len(text) <= MAX_CAPTION
+            and (platform != "YOUTUBE" or ("<" not in text and ">" not in text))
             and all(ch.isprintable() or ch == "\n" for ch in text))
 
 
@@ -120,13 +135,14 @@ def _verified_media(package: dict, media: BinaryIO | bytes) -> BinaryIO:
     return stream
 
 
-def _x(package: dict, media: BinaryIO, native: str, outcome: str) -> str:
+def _x(package: dict, media: BinaryIO, native: str, outcome: str, transport=None) -> str:
     session = _numeric(hashlib.sha256(("media/" + native).encode()).digest())
 
     def mock(request):
         path = request.url.path
         if request.method == "GET" and path == "/2/users/me":
-            return httpx.Response(200, json={"data": {"id": package["external_id"]}})
+            return httpx.Response(social_mock_api.preflight_fixture_status(outcome),
+                                  json={"data": {"id": package["external_id"]}})
         if request.method == "POST" and path == "/2/media/upload/initialize":
             return httpx.Response(200, json={"data": {"id": session}})
         if request.method == "POST" and path == f"/2/media/upload/{session}/append":
@@ -136,54 +152,89 @@ def _x(package: dict, media: BinaryIO, native: str, outcome: str) -> str:
         if request.method == "GET" and path == "/2/media/upload" and request.url.params.get("media_id") == session:
             return httpx.Response(200, json={"data": {"id": session, "processing_info": {"state": "succeeded"}}})
         if request.method == "POST" and path == "/2/tweets":
-            if outcome == "unknown":
+            if outcome == "timeout":
                 raise httpx.ReadTimeout("synthetic lost acknowledgement")
+            if outcome == "unknown":
+                return httpx.Response(201, json={"data": {}})
             if outcome == "error":
                 return httpx.Response(403)
             return httpx.Response(201, json={"data": {"id": native}})
         raise ProviderError("UNEXPECTED_MOCK_ROUTE")
 
-    with XClient("fixture-x-only", httpx.MockTransport(mock)) as client:
-        if client.me() != package["external_id"]:
-            raise ProviderError("DESTINATION_CHANGED")
-        media_id = client.initialize(package["size_bytes"])
-        index = 0
-        while block := media.read(4 * 1024 * 1024):
-            client.append(media_id, index, block)
-            index += 1
-        if client.finalize(media_id).state != "pending" or client.status(media_id).state != "succeeded":
-            raise ProviderUnknown("PROCESSING_UNCONFIRMED")
+    with XClient("fixture-x-only", transport or httpx.MockTransport(mock)) as client:
         try:
-            return client.create_post(package["text"], media_id)
+            if client.me() != package["external_id"]:
+                raise ProviderError("MOCK_AUTH_REQUIRED")
         except XWireError as exc:
-            if exc.status == 403:
+            raise social_mock_api.refused_preflight(exc.status) from None
+        try:
+            media_id = client.initialize(package["size_bytes"])
+            index = 0
+            while block := media.read(4 * 1024 * 1024):
+                client.append(media_id, index, block)
+                index += 1
+            final = client.finalize(media_id)
+            if final.state == "pending" or final.state == "in_progress":
+                final = client.status(media_id)
+            if final.state != "succeeded":
+                raise ProviderUnknown("PROCESSING_UNCONFIRMED")
+            return client.create_post(package["text"], media_id,
+                                      reply_settings=package.get("settings", {}).get("reply_settings"))
+        except XWireError as exc:
+            if outcome == "error" and transport is None and exc.status == 403:
                 raise ProviderError("MOCK_PROVIDER_REJECTED") from None
             raise ProviderUnknown("POST_OUTCOME_UNKNOWN") from None
 
 
-def _youtube(package: dict, media: BinaryIO, native: str, outcome: str) -> str:
+def _youtube(package: dict, media: BinaryIO, native: str, outcome: str, transport=None) -> str:
     channel, total = package["external_id"], package["size_bytes"]
-    uri = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=local-fixture"
+    fixture_uri = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=local-fixture"
 
     def mock(request):
+        if request.method == "GET" and request.url.path == "/youtube/v3/channels":
+            return httpx.Response(social_mock_api.preflight_fixture_status(outcome),
+                                  json={"items": [{"kind": "youtube#channel", "id": channel}]})
+        if request.method == "POST" and request.url.path == "/upload/youtube/v3/videos":
+            return httpx.Response(200, headers={"Location": fixture_uri})
         last = int(request.headers["Content-Range"].split("-")[1].split("/")[0])
         if last + 1 < total:
             return httpx.Response(308, headers={"Range": f"bytes=0-{last}"})
         if outcome == "error":
             return httpx.Response(403, json={"error": {"errors": [{"reason": "forbidden"}]}})
-        if outcome == "unknown":
+        if outcome == "timeout":
             raise httpx.ReadTimeout("synthetic lost acknowledgement")
+        if outcome == "unknown":
+            return httpx.Response(201, json={"kind": "youtube#video"})
         return httpx.Response(201, json={"id": native, "kind": "youtube#video", "snippet": {"channelId": channel},
                                         "status": {"uploadStatus": "uploaded", "privacyStatus": "private"}})
 
     start = 0
-    with httpx.MockTransport(mock) as transport:
+    built_in = transport is None
+    with (transport or httpx.MockTransport(mock)) as transport:
+        identity = social_mock_api._request(transport, "GET", "/youtube/v3/channels?part=id&mine=true", preflight=True)
+        items = identity.get("items")
+        if not isinstance(items, list) or not any(isinstance(item, dict) and item.get("id") == channel
+                                                  and item.get("kind") == "youtube#channel" for item in items):
+            raise ProviderError("MOCK_AUTH_REQUIRED")
+        metadata = {"snippet": {"title": "Factory offline fixture", "description": package["text"]},
+                    "status": {"privacyStatus": package.get("settings", {}).get("privacyStatus", "private")}}
+        init_request = private_upload_request(canonical_json(metadata).encode("utf-8"), total, "fixture-only")
+        try:
+            init = transport.handle_request(init_request)
+            try:
+                if init.status_code != 200:
+                    raise ProviderUnknown("SESSION_UNCONFIRMED")
+                uri = validate_session_uri(init.headers.get("Location", ""))
+            finally:
+                init.close()
+        except (ValueError, httpx.TransportError):
+            raise ProviderUnknown("SESSION_UNCONFIRMED") from None
         while start < total:
             try:
                 reply = send_chunk(transport, uri, "fixture-only", start=start, total=total,
                                    content=read_chunk(media, start, total), channel_id=channel)
             except ChunkOutcomeUnknown as exc:
-                if exc.http_status == 403:
+                if built_in and outcome == "error" and exc.http_status == 403:
                     raise ProviderError("MOCK_PROVIDER_REJECTED") from None
                 raise ProviderUnknown("POST_OUTCOME_UNKNOWN") from None
             if reply.status == 308:
@@ -221,40 +272,33 @@ def _read_native_receipt(platform: str, owner: str, result: dict, *, container: 
     raise ProviderUnknown("POST_OUTCOME_UNKNOWN")
 
 
-def _social_result(platform: str, package: dict, native: str, outcome: str) -> str:
-    # Native-shaped local response fixtures only. No remote media URL, upload or live grants are created.
-    if outcome == "error":
-        raise ProviderError("MOCK_PROVIDER_REJECTED")
-    owner = package["external_id"]
-    if platform in ("INSTAGRAM", "THREADS"):
-        container = _numeric(hashlib.sha256(("container/" + native).encode()).digest())
-        state_name = "status_code" if platform == "INSTAGRAM" else "status"
-        return _read_native_receipt(platform, owner, {} if outcome == "unknown" else {"id": native},
-                                    container=container, processing={"id": container, state_name: "FINISHED"})
-    if platform == "TIKTOK":
-        result = {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": [] if outcome == "unknown" else [int(native)]}
-    else:
-        cid = "b" + base64.b32encode(b"\x01\x71\x12\x20" + _seed(platform, package)).decode().lower().rstrip("=")
-        result = {"uri": native} if outcome == "unknown" else {"uri": native, "cid": cid}
-    return _read_native_receipt(platform, owner, result)
-
-
-def simulate(platform: str, *, package: dict, media: BinaryIO | bytes, outcome: str = "ok") -> dict:
+def simulate(platform: str, *, package: dict, media: BinaryIO | bytes, outcome: str = "ok",
+             transport: httpx.MockTransport | None = None) -> dict:
+    if transport is not None and not isinstance(transport, httpx.MockTransport):
+        raise TypeError("Only an in-process MockTransport can be used for Social Hub simulation")
+    mock_refusals = {"expired": "MOCK_TOKEN_EXPIRED", "quota": "MOCK_QUOTA_EXHAUSTED"}
     if (package.get("mode") != "MOCK" or package.get("platform") != platform or
             not validate_external_id(platform, package.get("external_id")) or
-            not validate_text(platform, package.get("text")) or outcome not in ("ok", "error", "unknown")):
+            not validate_text(platform, package.get("text")) or not validate_settings(platform, package.get("settings", {}))
+            or outcome not in ("ok", "error", "unknown", "timeout", "auth", "rate_limited", *mock_refusals)):
         raise ProviderError("INVALID_MOCK_PACKAGE")
     digest = package.get("manifest_sha256")
     if not isinstance(digest, str) or not _HASH.fullmatch(digest):
         raise ProviderError("INVALID_MANIFEST")
     stream = _verified_media(package, media)
+    if outcome in mock_refusals:
+        # Explicit read-only fixture gate before media or post submission; never infer refusal from a lost ACK.
+        raise ProviderError(mock_refusals[outcome])
     native = _native_id(platform, package)
     if platform == "X":
-        result_id = _x(package, stream, native, outcome)
+        result_id = _x(package, stream, native, outcome, transport)
     elif platform == "YOUTUBE":
-        result_id = _youtube(package, stream, native, outcome)
+        result_id = _youtube(package, stream, native, outcome, transport)
     else:
-        result_id = _social_result(platform, package, native, outcome)
+        if outcome == "error":
+            raise ProviderError("MOCK_PROVIDER_REFUSED")
+        result_id = social_mock_api.publish(platform, package, stream, native, outcome, _read_native_receipt,
+                                           transport=transport)
     receipt = {"mode": "MOCK", "post_id": f"mock:{platform}:{result_id}", "external_id": package["external_id"],
                "manifest_sha256": digest}
     if not validate_receipt(platform, package, receipt):

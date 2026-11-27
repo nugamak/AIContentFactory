@@ -12,6 +12,19 @@ from factory.backend.services import publication_attempts as submissions
 from factory.backend.services.youtube_upload_sessions import UploadSessions
 
 
+def private_upload_request(metadata: bytes, size: int, access_token: str) -> httpx.Request:
+    """Build the single resumable request shared by the operator path and offline protocol fixture."""
+    return httpx.Request(
+        "POST", "https://www.googleapis.com/upload/youtube/v3/videos",
+        params={"uploadType": "resumable", "part": "snippet,status"},
+        headers={"Authorization": f"Bearer {access_token}", "Accept-Encoding": "identity",
+                 "Content-Type": "application/json; charset=UTF-8",
+                 "Content-Length": str(len(metadata)), "X-Upload-Content-Type": "video/mp4",
+                 "X-Upload-Content-Length": str(size)},
+        content=metadata, extensions={"timeout": {"connect": 5.0, "read": 10.0, "write": 10.0, "pool": 5.0}},
+    )
+
+
 def initiate_private_upload(sessions: UploadSessions, paths: MediaPaths, job_id: str, lease_token: str,
                             grant: submissions.UploadGrant, *, access_token: str, transport: httpx.BaseTransport,
                             reserve_in: Callable[[Connection, str], Ticket]) -> submissions.ClaimedSubmission:
@@ -22,15 +35,7 @@ def initiate_private_upload(sessions: UploadSessions, paths: MediaPaths, job_id:
         raise ValueError("Invalid upload authorization")
 
     def initiate(metadata: bytes, size: int) -> httpx.Response:
-        request = httpx.Request(
-            "POST", "https://www.googleapis.com/upload/youtube/v3/videos",
-            params={"uploadType": "resumable", "part": "snippet,status"},
-            headers={"Authorization": f"Bearer {access_token}", "Accept-Encoding": "identity",
-                     "Content-Type": "application/json; charset=UTF-8",
-                     "Content-Length": str(len(metadata)), "X-Upload-Content-Type": "video/mp4",
-                     "X-Upload-Content-Length": str(size)},
-            content=metadata, extensions={"timeout": {"connect": 5.0, "read": 10.0, "write": 10.0, "pool": 5.0}},
-        )
+        request = private_upload_request(metadata, size, access_token)
         return transport.handle_request(request)
 
     return sessions.begin(paths, job_id, lease_token, grant, reserve_in=reserve_in, initiate=initiate,

@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+
+// Run only against the temporary, offline ten-account acceptance database.
+test.use({serviceWorkers:"block"});
+test("Ten separately reviewed account plans survive preview, commit, reschedule and reload", async ({page,context,baseURL})=>{
+  test.setTimeout(240_000);
+  test.skip(process.env.SOCIAL_PORTFOLIO_UAT!=="1" || !baseURL || new URL(baseURL).hostname!=="127.0.0.1",
+    "Requires the offline portfolio of ten owned synthetic masters.");
+  const blocked:string[]=[];
+  await context.route(url=>url.origin!==new URL(baseURL!).origin,route=>{blocked.push(route.request().url());return route.abort();});
+  await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  expect((await page.request.put("/api/ui/preferences",{headers:{"X-Factory-Request":"1"},data:{language:"en"}})).ok()).toBeTruthy();
+  const accts:{slug:string;name:string}[]=await (await page.request.get("/api/accounts")).json();
+  expect(accts).toHaveLength(10);
+  const future=new Date(Date.now()+86400_000);
+  const wall=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,dateStyle:"short",timeStyle:"short"}).format(future).replace(" ","T");
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto("/connections");
+  await page.getByRole("link",{name:"Plan across accounts"}).click();
+  const verified=page.getByRole("button",{name:"Confirm local schedule"});
+  await expect(verified).toBeDisabled();
+  for(const acct of accts){
+    const hub=await (await page.request.get("/api/accounts/"+acct.slug+"/social")).json();
+    const master=hub.masters[0];
+    expect(master.duration_us).toBe(15_000_000);
+    expect(master.rights_class).toBe("OWN");
+    await page.getByLabel("Content account",{exact:true}).selectOption(acct.slug);
+    const form=page.getByRole("region",{name:"Prepare a publication"});
+    await form.getByLabel("Approved master",{exact:true}).selectOption(master.artifact_id);
+    await expect(form.getByText(master.sha256,{exact:true})).toBeVisible();
+    await form.getByRole("checkbox",{name:"X · UAT "+acct.slug,exact:true}).check();
+    await form.getByLabel("Post text · UAT "+acct.slug,{exact:true}).fill("Owned local draft "+acct.slug);
+    await form.getByLabel("Who can reply").selectOption("mentionedUsers");
+    await form.getByLabel("Delivery time",{exact:false}).fill(wall(hub.timezone));
+    await form.getByRole("button",{name:"Stage account plan"}).press("Enter");
+  }
+  const review=page.getByRole("region",{name:"Batch review"});
+  await expect(review.getByRole("button",{name:"Remove from batch"})).toHaveCount(10);
+  const preview=page.waitForResponse(r=>r.url().endsWith("/api/social/batches/preview")&&r.request().method()==="POST");
+  await review.getByRole("button",{name:"Preview batch"}).press("Enter");
+  expect((await preview).ok()).toBeTruthy(); await expect(verified).toBeEnabled();
+  await page.screenshot({path:test.info().outputPath("verified-batch.png")});
+  for(const acct of accts)expect((await (await page.request.get("/api/accounts/"+acct.slug+"/social")).json()).jobs).toHaveLength(0);
+  const scheduled=page.waitForResponse(r=>r.url().endsWith("/api/social/batches")&&r.request().method()==="POST");
+  await verified.press("Enter");expect((await scheduled).ok()).toBeTruthy();
+  await expect(review.getByRole("status")).toContainText("10");
+  await page.getByRole("button",{name:"All-account calendar"}).click();
+  const calendar=page.getByRole("region",{name:"Publishing calendar"});
+  await expect(calendar.getByText(/^Owned local draft /)).toHaveCount(10);
+  await page.screenshot({path:test.info().outputPath("multi-account-calendar.png")});
+  await calendar.getByLabel("Show accounts").selectOption("gaming");
+  await expect(calendar.getByText(/^Owned local draft /)).toHaveCount(1);
+  await calendar.getByRole("link",{name:"History and actions"}).click();
+  const agenda=page.getByRole("region",{name:"Publishing calendar"});
+  const gaming=await (await page.request.get("/api/accounts/gaming/social")).json();
+  expect(gaming.jobs).toHaveLength(1);
+  const diagnosis=page.waitForResponse(r=>r.url().endsWith("/diagnosis")&&r.request().method()==="GET");
+  await page.getByRole("button",{name:"Check cached access",exact:true}).press("Enter");
+  const grant=await diagnosis;expect(grant.ok()).toBeTruthy();
+  expect(await grant.json()).toMatchObject({live_verified:false,revision:gaming.connections[0].version});
+  const form=page.getByRole("region",{name:"Prepare a publication"});
+  await form.getByRole("checkbox",{name:"X · UAT gaming",exact:true}).check();
+  const caption=form.getByLabel("Post text · UAT gaming",{exact:true});
+  await caption.fill("Reusable operator copy");
+  await form.getByText("Text and settings templates",{exact:true}).click();
+  await form.getByLabel("Template name",{exact:true}).fill("Weekend");
+  await form.getByRole("button",{name:"Save template",exact:true}).click();
+  await form.getByLabel("Account template",{exact:true}).selectOption({label:"Weekend · v1"});
+  await caption.fill("temporary");
+  await form.getByRole("button",{name:"Apply text and settings",exact:true}).click();
+  await expect(caption).toHaveValue("Reusable operator copy");
+  await agenda.getByText("Reschedule",{exact:true}).click();
+  const next=wall(gaming.timezone).replace(/T\d+:\d+$/,wall(gaming.timezone).endsWith("T12:10")?"T13:10":"T12:10");
+  await agenda.getByLabel("New time").fill(next);
+  const change=page.waitForResponse(r=>r.url().endsWith("/reschedule")&&r.request().method()==="POST");
+  await agenda.getByRole("button",{name:"Confirm new time"}).press("Enter");
+  const changed=await change;expect(changed.ok(),await changed.text()).toBeTruthy();
+  await page.reload();
+  const updated=await (await page.request.get("/api/accounts/gaming/social")).json();
+  expect(updated.jobs).toHaveLength(2);
+  expect(updated.jobs.find((r:{id:string})=>r.id===gaming.jobs[0].id).state).toBe("CANCELLED");
+  expect(updated.jobs.filter((j:{state:string})=>j.state==="QUEUED")).toHaveLength(1);
+  expect(updated.jobs.every((j:{settings:{reply_settings:string}})=>j.settings.reply_settings==="mentionedUsers")).toBeTruthy();
+  await expect(agenda.getByText("Owned local draft gaming",{exact:true})).toHaveCount(2);
+  const original=agenda.locator("#social-job-"+gaming.jobs[0].id);
+  await original.locator("summary").first().click();
+  const replacement=updated.jobs.find((r:{id:string})=>r.id!==gaming.jobs[0].id);
+  await expect(original.getByRole("link",{name:/Replacement job/})).toHaveAttribute("href","#social-job-"+replacement.id);
+  for(const a of accts.filter(a=>a.slug!=="gaming")){
+    const hub=await(await page.request.get("/api/accounts/"+a.slug+"/social")).json();
+    expect(hub.jobs).toHaveLength(1);expect(hub.jobs[0].text).toBe("Owned local draft "+a.slug);
+    expect(hub.templates).toHaveLength(0);
+  }
+  expect(blocked).toEqual([]);
+});

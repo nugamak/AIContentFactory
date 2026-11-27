@@ -14,3 +14,7 @@
 .social-list > li { padding: var(--s-3) 0; border-top: 1px solid var(--border); }
 .social-list > li > * + * { margin-top: var(--s-2); }
 .social-list summary { cursor: pointer; }
+.social-options, .social-daily { margin-block-start: var(--s-2); }
+.social-options[open] > summary, .social-hub details[open] > summary { margin-block-end: var(--s-2); }
+.social-hub summary { cursor: pointer; color: var(--text-2); }
+.social-hub video { max-width: 100%; }

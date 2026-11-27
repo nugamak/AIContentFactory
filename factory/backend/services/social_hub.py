@@ -1,10 +1,12 @@
 """Account-scoped, offline publishing plans; the existing PUB queue owns scheduling and recovery."""
 import re
-from datetime import UTC, datetime, timedelta
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.database.base import write_transaction
@@ -18,9 +20,12 @@ from factory.backend.jobs.queue import X_UPLOAD_STAGE, JobQueue, JobSpec, LeaseL
 from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.jobs.states import ErrorClass, JobState as S, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review.service import ReviewError, check_publication_master, confirm_publication_master
+from factory.backend.review.service import CheckedPublicationMaster, ReviewError, check_publication_master, confirm_publication_master
+from factory.backend.services.config_service import resolve_for_account
+from factory.backend.services.social_daily import confirm_daily_for_publication
+from factory.backend.services.social_time import scheduled_utc
 from factory.backend.services import social_providers as providers
-from factory.backend.services.social_tables import events, links, requests, reservations
+from factory.backend.services.social_tables import batch_previews, events, links, requests, reservations, templates
 from factory.backend.services.youtube_upload_chunks import verified_master
 from factory.backend.workers.handlers import register
 
@@ -32,6 +37,9 @@ PUBLIC_ERRORS = frozenset({
     "SOCIAL_DESTINATION_CHANGED", "SOCIAL_FACTORY_STOPPED", "SOCIAL_GRANT_CHANGED",
     "SOCIAL_MANIFEST_CHANGED", "SOCIAL_MOCK_QUOTA_EXHAUSTED", "SOCIAL_PILOT_MEDIA_LIMIT",
     "SOURCE_MISMATCH", "VERSION_SUPERSEDED",
+    "MOCK_AUTH_REQUIRED", "MOCK_TOKEN_EXPIRED", "MOCK_RATE_LIMITED", "MOCK_QUOTA_EXHAUSTED",
+    "SOCIAL_UNSUPPORTED_MEDIA", "SOCIAL_INVALID_PLATFORM_SETTINGS",
+    "DAILY_MASTER_HANDOFF_REQUIRED", "LOCAL_CONSENT_REQUIRED", "LOCAL_CONSENT_EXPIRED",
 })
 
 
@@ -104,22 +112,11 @@ def revoke(engine, account, connection_id, expected_version):
         return dict(_link(conn, account, connection_id))
 
 
-def scheduled_utc(local, timezone):
-    try:
-        wall = datetime.strptime(local, "%Y-%m-%dT%H:%M")
-        zone = ZoneInfo(timezone)
-        choices = {wall.replace(tzinfo=zone, fold=f).astimezone(UTC) for f in (0, 1)}
-    except (ValueError, TypeError, ZoneInfoNotFoundError):
-        refuse("SOCIAL_INVALID_TIME", 422)
-    valid = [d for d in choices if d.astimezone(zone).replace(tzinfo=None) == wall]
-    if len(valid) != 1:
-        refuse("SOCIAL_DST_TIME_AMBIGUOUS_OR_MISSING", 422)
-    return valid[0]
-
-
 def _active(conn, account):
-    if conn.scalar(select(Account.status).where(Account.id == account)) != "ACTIVE":
+    row = conn.execute(select(Account.status, Account.slug).where(Account.id == account)).one_or_none()
+    if row is None or row.status != "ACTIVE":
         refuse("SOCIAL_ACCOUNT_INACTIVE")
+    return row.slug
 
 
 def _grant(conn, account, key, version):
@@ -147,14 +144,23 @@ def _replay(conn, account, key, digest):
     return {"jobs": row.job_ids} if row else None
 
 
-def schedule(engine, paths, account, body, timezone):
+@dataclass(frozen=True)
+class PreparedPlan:
+    account: str
+    body: dict
+    key: str
+    digest: str
+    instant: datetime | None
+    checked: CheckedPublicationMaster | None
+
+
+def _prepare(engine, paths, account, body, timezone, *, operation=None):
     key = str(UUID(str(body["request_id"])))
-    digest = hash_payload(body)
+    digest = hash_payload(operation if operation is not None else body)
     with engine.connect() as conn:
-        prior = _replay(conn, account, key, digest)
-    if prior:
-        return prior
-    chosen, targets = body["master"], body["targets"]
+        if _replay(conn, account, key, digest):
+            return PreparedPlan(account, body, key, digest, None, None)
+    targets = body["targets"]
     if not 1 <= len(targets) <= 12 or len({t["connection_id"] for t in targets}) != len(targets):
         refuse("SOCIAL_INVALID_TARGETS", 422)
     if body["timezone"] != timezone:
@@ -162,42 +168,153 @@ def schedule(engine, paths, account, body, timezone):
     instant = scheduled_utc(body["local_time"], timezone)
     if instant < utcnow().replace(second=0, microsecond=0):
         refuse("SOCIAL_SCHEDULE_IN_PAST", 422)
-    checked = _bound(engine, paths, account, chosen)
+    master = _bound(engine, paths, account, body["master"])
+    return PreparedPlan(account, body, key, digest, instant, master)
+
+
+def _plan_in(conn, plan, *, preview=False):
+    account, chosen = plan.account, plan.body["master"]
+    prior = _replay(conn, account, plan.key, plan.digest)
+    if prior:
+        return prior
+    slug = _active(conn, account)
+    with Session(bind=conn) as session:
+        zone = resolve_for_account(session, slug)[1].config.account.timezone
+    if zone != plan.body["timezone"]:
+        refuse("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
+    if plan.instant < utcnow().replace(second=0, microsecond=0):
+        refuse("SOCIAL_SCHEDULE_IN_PAST", 422)
+    binding = confirm_publication_master(conn, account, plan.checked)
+    run_id = conn.scalar(select(ContentItem.pipeline_run_id).where(
+        ContentItem.id == chosen["item_id"], ContentItem.account_id == account))
+    confirm_daily_for_publication(conn, account, run_id, chosen)
+    info = conn.scalar(select(Artifact.media_info).where(
+        Artifact.account_id == account, Artifact.id == chosen["artifact_id"]))
+    ids = []
+    for target in plan.body["targets"]:
+        dest = _grant(conn, account, target["connection_id"], target["version"])
+        platform = dest["platform"]
+        if not providers.validate_text(platform, target["text"]):
+            refuse("SOCIAL_INVALID_TEXT", 422)
+        settings = target.get("settings", {})
+        if not providers.validate_settings(platform, settings):
+            refuse("SOCIAL_INVALID_PLATFORM_SETTINGS", 422)
+        if not providers.validate_media_profile(platform, info, plan.checked.size_bytes):
+            refuse("SOCIAL_UNSUPPORTED_MEDIA", 422)
+        scope = (reservations.c.account_id == account, reservations.c.connection_id == dest["id"],
+                 reservations.c.item_id == chosen["item_id"])
+        previous = conn.scalar(select(reservations.c.job_id).where(*scope))
+        if previous and _job(conn, account, previous)["state"] not in (S.CANCELLED, S.FAILED):
+            refuse("SOCIAL_DESTINATION_ALREADY_RESERVED")
+        if preview:
+            continue
+        package = {
+            **chosen, "source_artifact_id": binding["source_artifact_id"], "rights_class": binding["rights_class"],
+            "mode": "MOCK", "account_id": account, "run_id": run_id, "connection_id": dest["id"],
+            "external_id": dest["external_id"], "platform": platform, "version": dest["version"],
+            "text": target["text"], "settings": settings, "scheduled_at": plan.instant.isoformat(),
+            "timezone": plan.body["timezone"], "size_bytes": plan.checked.size_bytes, "cost_usd": "0",
+            "request_id": plan.key,
+        }
+        package["manifest_sha256"] = hash_payload(package)
+        job = enqueue_in(conn, JobSpec(
+            journal.STAGE, ResourceClass.PUB, package, not_before=plan.instant,
+            account_id=account, pipeline_id=run_id, max_attempts=3))
+        if previous:
+            conn.execute(reservations.update().where(*scope).values(job_id=job.job_id))
+        else:
+            conn.execute(reservations.insert().values(
+                account_id=account, connection_id=dest["id"], item_id=chosen["item_id"], job_id=job.job_id))
+        journal.append(conn, job.job_id, "SCHEDULED")
+        ids.append(job.job_id)
+    if not preview:
+        conn.execute(requests.insert().values(account_id=account, request_id=plan.key, digest=plan.digest, job_ids=ids))
+    return {"jobs": ids}
+
+
+def schedule(engine, paths, account, body, timezone):
+    prepared = _prepare(engine, paths, account, body, timezone)
     with write_transaction(engine) as conn:
-        prior = _replay(conn, account, key, digest)
+        return _plan_in(conn, prepared)
+
+
+def reschedule(engine, paths, account, job_id, change, timezone):
+    operation = {"reschedule": job_id, **change}
+    digest = hash_payload(operation)
+    with engine.connect() as conn:
+        row = _job(conn, account, job_id)
+        prior = _replay(conn, account, change["request_id"], digest)
         if prior:
             return prior
-        _active(conn, account)
-        binding = confirm_publication_master(conn, account, checked)
-        run_id = conn.scalar(select(ContentItem.pipeline_run_id).where(ContentItem.id == chosen["item_id"],
-                                                                      ContentItem.account_id == account))
-        ids = []
-        for target in targets:
-            dest = _grant(conn, account, target["connection_id"], target["version"])
-            if not providers.validate_text(dest["platform"], target["text"]):
-                refuse("SOCIAL_INVALID_TEXT", 422)
-            scope = (reservations.c.account_id == account, reservations.c.connection_id == dest["id"],
-                     reservations.c.item_id == chosen["item_id"])
-            previous = conn.scalar(select(reservations.c.job_id).where(*scope))
-            if previous and _job(conn, account, previous)["state"] not in (S.CANCELLED, S.FAILED):
-                refuse("SOCIAL_DESTINATION_ALREADY_RESERVED")
-            package = {**chosen, "source_artifact_id":binding["source_artifact_id"], "rights_class":binding["rights_class"],
-                       "mode":"MOCK", "account_id":account, "run_id":run_id, "connection_id":dest["id"],
-                       "external_id":dest["external_id"], "platform":dest["platform"], "version":dest["version"],
-                       "text":target["text"], "scheduled_at":instant.isoformat(), "timezone":timezone,
-                       "size_bytes":checked.size_bytes, "cost_usd":"0", "request_id":key}
-            package["manifest_sha256"] = hash_payload(package)
-            job = enqueue_in(conn, JobSpec(journal.STAGE, ResourceClass.PUB, package, not_before=instant,
-                             account_id=account, pipeline_id=run_id, max_attempts=3))
-            if previous:
-                conn.execute(reservations.update().where(*scope).values(job_id=job.job_id))
+    original = row["payload"]
+    if original["manifest_sha256"] != change["expected_manifest_sha256"]:
+        refuse("SOCIAL_MANIFEST_CHANGED")
+    master_keys = ("item_id", "edit_id", "artifact_id", "decision_id", "rights_version", "sha256")
+    body = {
+        "request_id": change["request_id"], "timezone": change["timezone"], "local_time": change["local_time"],
+        "master": {key: original[key] for key in master_keys},
+        "targets": [{"connection_id": original["connection_id"], "version": original["version"],
+                     "text": original["text"], "settings": original.get("settings", {})}],
+    }
+    plan = _prepare(engine, paths, account, body, timezone, operation=operation)
+    with write_transaction(engine) as conn:
+        prior = _replay(conn, account, plan.key, plan.digest)
+        if prior:
+            return prior
+        current = _job(conn, account, job_id)
+        if (current["state"] != S.QUEUED or current["attempts"] != 0 or current["payload"] != original
+                or current["next_attempt_at"] <= utcnow() or journal.history(conn, job_id).keys() != {"SCHEDULED"}):
+            refuse("SOCIAL_RESCHEDULE_UNAVAILABLE")
+        cancel_in(conn, job_id, social_account=account, reason="Replaced by a new local schedule.")
+        result = _plan_in(conn, plan)
+        journal.append(conn, job_id, "RESCHEDULED", replacement_job_id=result["jobs"][0])
+        return result
+
+
+def batch(engine, paths, entries, *, preview_sha256=None):
+    slugs = [entry["slug"] for entry in entries]
+    if not 1 <= len(slugs) <= 50 or len(set(slugs)) != len(slugs):
+        refuse("SOCIAL_INVALID_BATCH", 422)
+    digest = hash_payload({"mode": "MOCK_BATCH_V1", "entries": entries})
+    preview = preview_sha256 is None
+    if not preview and digest != preview_sha256:
+        refuse("SOCIAL_BATCH_CHANGED")
+    accounts = []
+    with Session(engine) as session:
+        for entry in entries:
+            slug = entry["slug"]
+            if not session.scalar(select(Account.id).where(Account.slug == slug)):
+                refuse("SOCIAL_ACCOUNT_NOT_FOUND", 404)
+            owner, resolved = resolve_for_account(session, slug)
+            accounts.append((owner.id, resolved.config.account.timezone))
+    # Master hashing can take time. Release the read snapshot before touching the media.
+    prepared = [
+        _prepare(engine, paths, account, entry["plan"], zone)
+        for entry, (account, zone) in zip(entries, accounts, strict=True)
+    ]
+    # A single local write transaction prevents partial multi-account schedules even on a late failure.
+    results = []
+    with write_transaction(engine) as conn:
+        now = utcnow()
+        record = conn.execute(select(batch_previews).where(batch_previews.c.digest == digest)).mappings().one_or_none()
+        if not preview and (record is None or (record["submitted_at"] is None and record["expires_at"] <= now)):
+            refuse("SOCIAL_BATCH_PREVIEW_REQUIRED")
+        for slug, plan in zip(slugs, prepared, strict=True):
+            if conn.scalar(select(Account.id).where(Account.slug == slug)) != plan.account:
+                refuse("SOCIAL_BATCH_CHANGED")
+            jobs = _plan_in(conn, plan, preview=preview)
+            result = {"targets": len(plan.body["targets"])} if preview else jobs
+            results.append({"slug": slug, **result})
+        if preview and (record is None or record["submitted_at"] is None):
+            expires_at = now + timedelta(minutes=15)
+            if record is None:
+                conn.execute(batch_previews.insert().values(digest=digest, expires_at=expires_at))
             else:
-                conn.execute(reservations.insert().values(account_id=account, connection_id=dest["id"],
-                                                          item_id=chosen["item_id"], job_id=job.job_id))
-            journal.append(conn, job.job_id, "SCHEDULED")
-            ids.append(job.job_id)
-        conn.execute(requests.insert().values(account_id=account, request_id=key, digest=digest, job_ids=ids))
-        return {"jobs":ids}
+                conn.execute(batch_previews.update().where(batch_previews.c.digest == digest).values(expires_at=expires_at))
+            conn.execute(batch_previews.delete().where(batch_previews.c.submitted_at.is_(None), batch_previews.c.expires_at <= now))
+        elif not preview and record["submitted_at"] is None:
+            conn.execute(batch_previews.update().where(batch_previews.c.digest == digest).values(submitted_at=now))
+    return {"preview_sha256": digest, "entries": results}
 
 
 def _fence(conn, lease):
@@ -223,6 +340,13 @@ def _submit(engine, paths, lease, adapter):
             if (dest["platform"], dest["external_id"]) != (p["platform"], p["external_id"]):
                 refuse("SOCIAL_DESTINATION_CHANGED")
             confirm_publication_master(conn, account, checked)
+            confirm_daily_for_publication(conn, account, p["run_id"], p)
+            info = conn.scalar(select(Artifact.media_info).where(
+                Artifact.account_id == account, Artifact.id == p["artifact_id"]))
+            if not providers.validate_media_profile(p["platform"], info, checked.size_bytes):
+                refuse("SOCIAL_UNSUPPORTED_MEDIA")
+            if not providers.validate_settings(p["platform"], p.get("settings", {})):
+                refuse("SOCIAL_INVALID_PLATFORM_SETTINGS")
             if "SUBMITTING" in journal.history(conn, job_id):
                 refuse("SOCIAL_SUBMISSION_ALREADY_ATTEMPTED")
             if _quota(conn, account, utcnow())[dest["platform"]]["remaining"] == 0:
@@ -233,8 +357,8 @@ def _submit(engine, paths, lease, adapter):
             valid = providers.validate_receipt(p["platform"], p, receipt)
             kind = "CONFIRMED" if valid else "UNKNOWN"
             data = {"post_id":receipt["post_id"]} if valid else {}
-        except providers.ProviderError:
-            kind, data = "REFUSED", {"code":"MOCK_PROVIDER_REFUSED"}
+        except providers.ProviderError as exc:
+            kind, data = "REFUSED", {"code": exc.public_code}
         except (providers.ProviderUnknown, OSError):
             kind, data = "UNKNOWN", {}
     with write_transaction(engine) as conn:
@@ -287,10 +411,11 @@ def cancel(engine, account, job_id):
         return _job_view(conn, _job(conn, account, job_id))
 
 
-def _job_view(conn, row):
+def _job_view(conn, row, timeline=None):
     p = row["payload"]
-    timeline = conn.execute(select(events.c.kind, events.c.at).where(events.c.job_id == row["id"])
-                            .order_by(events.c.id))
+    if timeline is None:
+        timeline = conn.execute(select(events.c.kind, events.c.at, events.c.data)
+                                .where(events.c.job_id == row["id"]).order_by(events.c.id))
     info = {k:p[k] for k in ("mode","platform","item_id","external_id","connection_id","text","scheduled_at","cost_usd")}
     # The worker stores exception descriptions for diagnostics. Expose only stable public codes.
     error = None
@@ -298,8 +423,11 @@ def _job_view(conn, row):
         code = row["last_error"].removeprefix("PermanentJobError: ")
         error = code if code in PUBLIC_ERRORS else "SOCIAL_MOCK_FAILED"
     return {**info, "id":row["id"], "state":row["state"], "error":error,
+            "settings":p.get("settings", {}), "manifest_sha256":p["manifest_sha256"],
             "post_id":(row["result"] or {}).get("post_id") if row["state"] == S.COMPLETED else None,
-            "events":[{"kind":r.kind,"at":r.at.isoformat()} for r in timeline]}
+            "events":[{"kind":r.kind,"at":r.at.isoformat(), **(
+                {"replacement_job_id": r.data["replacement_job_id"]} if r.kind == "RESCHEDULED" else {}
+            )} for r in timeline]}
 
 
 def overview(engine, account, timezone):
@@ -307,7 +435,7 @@ def overview(engine, account, timezone):
         destinations = conn.execute(select(links).where(links.c.account_id == account).order_by(links.c.id)).mappings()
         masters = conn.execute(select(ContentItem.id, ContentItem.label, EditDocumentVersion.id.label("edit_id"),
             EditDocumentVersion.payload, ReviewDecision.id.label("decision"), ReviewDecision.subject_artifact_id,
-            ReviewDecision.subject_artifact_sha256, Artifact.rights_version)
+            ReviewDecision.subject_artifact_sha256, Artifact.rights_version, Artifact.rights_class, PipelineRun.id.label("run_id"))
             .join(ReviewDecision, ContentItem.current_review_decision_id == ReviewDecision.id)
             .join(EditDocumentVersion, ContentItem.current_edit_version_id == EditDocumentVersion.id)
             .join(PipelineRun, ContentItem.pipeline_run_id == PipelineRun.id)
@@ -317,9 +445,17 @@ def overview(engine, account, timezone):
                    ReviewDecision.subject_artifact_id.is_not(None)).order_by(ContentItem.id.desc()))
         choices = [{"item_id":r.id,"edit_id":r.edit_id,"label":r.label,"artifact_id":r.subject_artifact_id,
                     "decision_id":r.decision,"sha256":r.subject_artifact_sha256,"rights_version":r.rights_version,
+                    "rights_class":r.rights_class, "run_id":r.run_id,
                     "duration_us":r.payload["range"]["end_us"]-r.payload["range"]["start_us"]} for r in masters]
         jobs = conn.execute(select(Job.__table__).where(Job.account_id == account, Job.stage == journal.STAGE)
                             .order_by(Job.created_at.desc(), Job.id.desc())).mappings()
+        timelines = defaultdict(list)
+        history = (select(events.c.job_id, events.c.kind, events.c.at, events.c.data)
+                   .join(Job, Job.id == events.c.job_id)
+                   .where(Job.account_id == account, Job.stage == journal.STAGE)
+                   .order_by(events.c.id))
+        for event in conn.execute(history):
+            timelines[event.job_id].append(event)
         existing = [{"platform":"YOUTUBE","external_id":r.channel_id,"job_id":None,
                      "state":"CHANNEL_DECLARED","post_id":None,"mode":"OPERATOR","provenance":"DECLARED"} for r in conn.execute(
                          select(PlatformConnection.channel_id).where(PlatformConnection.account_id == account))]
@@ -329,7 +465,11 @@ def overview(engine, account, timezone):
                               .join(PlatformConnection, PlatformConnection.id == Publication.connection_id)
                               .join(QuotaLedgerEntry, QuotaLedgerEntry.id == PublicationAttempt.quota_id)
                               .where(Publication.account_id == account, PlatformConnection.account_id == account)):
-            existing.append(dict(platform="YOUTUBE",external_id=r.channel_id,job_id=r.job_id,state=r.state,
+            video_url = None
+            if (r.credential == "OAUTH" and r.state == "UPLOAD_ACCEPTED"
+                    and isinstance(r.video_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", r.video_id)):
+                video_url = "https://www.youtube.com/watch?v=" + r.video_id
+            existing.append(dict(platform="YOUTUBE",external_id=r.channel_id,job_id=r.job_id,state=r.state, post_url=video_url,
                                  post_id=r.video_id if r.state=="UPLOAD_ACCEPTED" else None,
                                  mode="OPERATOR" if r.credential=="OAUTH" else "FIXTURE", provenance=r.credential))
         for r in conn.execute(select(Job.id, Job.payload, Job.state, Job.result)
@@ -342,5 +482,8 @@ def overview(engine, account, timezone):
                                  post_id=post if confirmed else None, mode="OPERATOR", provenance="LOCAL_RECORD"))
         quotas = _quota(conn, account, utcnow())
         return {"mode":"MOCK","timezone":timezone,"providers":[{"platform":k,**v,"mock_quota":quotas[k]} for k,v in providers.CATALOG.items()],
-                "connections":[dict(r) for r in destinations],"masters":choices,"existing":existing,
-                "jobs":[_job_view(conn,r) for r in jobs]}
+                "connections":[{**r, "diagnosis": providers.diagnose_grant(r["platform"], r["auth_state"], r["scopes"])}
+                               for r in destinations],"masters":choices,"existing":existing,
+                "templates":[dict(r) for r in conn.execute(select(templates).where(
+                    templates.c.account_id == account, templates.c.archived == 0).order_by(templates.c.name)).mappings()],
+                "jobs":[_job_view(conn, r, timelines[r["id"]]) for r in jobs]}
