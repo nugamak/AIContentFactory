@@ -16,9 +16,22 @@ FRAMES = 17
 FPS = 8
 
 
+def local_path(value):
+    """Reject explicit shares before any filesystem lookup and mapped Windows network drives."""
+    raw = os.fspath(value)
+    if raw.replace("\\", "/").startswith("//") or "://" in raw:
+        raise ValueError("VACE_LOCAL_PATH_REQUIRED")
+    path = Path(raw).absolute()
+    if os.name == "nt":
+        import ctypes
+        if ctypes.windll.kernel32.GetDriveTypeW(str(path.anchor)) == 4:  # DRIVE_REMOTE
+            raise ValueError("VACE_LOCAL_PATH_REQUIRED")
+    return path
+
+
 def verify_store(root):
     """Accept only regular files in the exact offline model payload. Never download."""
-    root = Path(root)
+    root = local_path(root)
     if (not root.is_dir() or root.is_symlink()
             or bool(getattr(root.stat(follow_symlinks=False), "st_file_attributes", 0) & 1024)):
         raise ValueError("VACE_PINNED_STORE_MISSING")

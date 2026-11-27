@@ -8,6 +8,7 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly
 from factory.backend.services import social_daily as daily
 
@@ -109,7 +110,13 @@ def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, reques
 
 @router.get(ROOT)
 def workspace(slug: str, request: Request, before: date | None = None):
-    return _call(daily.get_daily, request.app.state.engine, slug, before)
+    view = _call(daily.get_daily, request.app.state.engine, slug, before)
+    try:
+        profile = load_selection_config(request.app.state.settings.configs_dir / "selection.toml")
+        minimum = profile.duration.min_ms
+    except (OSError, SelectionConfigError, UnicodeError):
+        minimum = None
+    return {**view, "current_clip_min_ms": minimum}
 
 
 @router.put(ROOT + "/profile")

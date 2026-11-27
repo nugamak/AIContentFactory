@@ -76,10 +76,10 @@ def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, 
     shot = next(r for r in packet["shots"] if r["number"] == shot_number)
     size = {"9:16":[256,448], "16:9":[448,256], "1:1":[256,256]}[packet["ratio"]]
     request = {"prompt":generation_prompt(packet, shot), "reference":digest, "seed":seed, "size":size}
-    runtime, store = Path(runtime).resolve(), Path(store).absolute()
+    runtime, store = vace_worker.local_path(runtime), vace_worker.local_path(store)
     if not runtime.is_file() or runtime.name.lower() not in ("python", "python.exe", "python3", "python3.11"):
         raise ValueError("VACE_LOCAL_PYTHON_REQUIRED")
-    output = Path(output).absolute()
+    output = vace_worker.local_path(output)
     if output.exists() or not output.parent.is_dir():
         raise ValueError("VACE_NEW_OUTPUT_DIRECTORY_REQUIRED")
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".factory-vace-") as tmp:
@@ -125,7 +125,7 @@ def main(argv=None):
         return 1
     engine = make_engine(settings.db_url)
     try:
-        with Path(args.packet).open("rb") as stream:
+        with vace_worker.local_path(args.packet).open("rb") as stream:
             raw = stream.read(2*1024*1024+1)
         if len(raw) > 2*1024*1024:
             raise ValueError("VACE_PACKET_TOO_LARGE")
