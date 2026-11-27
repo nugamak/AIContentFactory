@@ -81,16 +81,19 @@ for (const language of ["en", "ru"] as const) {
       const studio = page.getByRole("link", { name: language === "en"
         ? "Open video in YouTube Studio (new tab)" : "Открыть видео в YouTube Studio (в новой вкладке)" });
       await expect(status).toContainText(language === "en" ? "Another upload is blocked" : "Повторная отправка остановлена");
+      await expect(status).toContainText(language === "en" ? "No check result is recorded" : "нет сохранённого результата сверки");
       await expect(studio).toHaveCount(0);
       await expect(page.getByText("FIXTURE raw technical detail")).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^(Retry|Повторить)$/ })).toHaveCount(0);
       job.state = "COMPLETED";
+      job.upload_observation = { outcome: "VIDEO_CONFIRMED", video_id: "oldVideo_ID" };
       job.result = { state: "UPLOAD_ACCEPTED", publication_id: "01K00000000000000000000002", video_id: "invalid" };
       await expect(status).toContainText(language === "en" ? "without a confirmed YouTube video ID" : "нет подтверждённого идентификатора", {timeout: 15000});
       await expect(studio).toHaveCount(0);
       job.result.video_id = "abcdefghijk";
       await expect(status).toContainText(language === "en" ? "does not confirm public visibility" : "не подтверждает публичную видимость", {timeout: 15000});
       await expect(status.getByText("abcdefghijk")).toBeVisible();
+      await expect(status.getByText("oldVideo_ID")).toHaveCount(0);
       await expect(toggle).toBeFocused();
       const expectedUrl = "https://studio.youtube.com/video/abcdefghijk/edit";
       await expect(studio).toHaveAttribute("href", expectedUrl);
@@ -117,6 +120,89 @@ for (const language of ["en", "ru"] as const) {
 }
 
 for (const language of ["en", "ru"] as const) {
+  test("FIXTURE shows the reconciliation beside its original upload attempt · " + language, async ({ page, context }) => {
+    await page.setViewportSize({ width: language === "ru" ? 390 : 1280, height: 900 });
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
+    const data = fixtureResponses();
+    data["/api/ui/preferences"] = { language };
+    const video = "foundVid_01";
+    const cases = [
+      { observation: { outcome: "VIDEO_CONFIRMED", video_id: video }, en: "found this attempt’s video", ru: "видео из этой попытки есть на YouTube" },
+      { observation: { outcome: "NO_EVIDENCE" }, en: "without finding a matching video", ru: "Совпадений не найдено" },
+      { observation: { outcome: "INDETERMINATE" }, en: "could not determine", ru: "не удалось установить" },
+      { observation: { outcome: "VIDEO_CONFIRMED", video_id: "../invalid/id" }, en: "could not determine", ru: "не удалось установить" },
+      { observation: null, en: "No check result is recorded", ru: "нет сохранённого результата сверки" },
+    ] as const;
+    const jobs: Job[] = cases.map((entry, index) => ({
+      id: "01K0000000000000000000000" + index, stage: "s3.youtube.upload", pipeline_step: "publish",
+      state: "PUBLISH_STATUS_UNKNOWN", resource_class: "PUB", attempts: 1, max_attempts: 4, priority: 0,
+      account_id: "fixture-account", pipeline_id: null, lease_owner: null, error_class: null, last_error: null,
+      result: null, upload_observation: entry.observation, started_at: null, finished_at: null, heartbeat_at: null,
+      created_at: "2026-11-20T00:00:00Z", updated_at: "2026-11-20T00:00:00Z", next_attempt_at: "2026-11-20T00:00:00Z",
+    }));
+    const unexpected: string[] = [];
+    await context.route(url => !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname), route => {
+      unexpected.push("external " + new URL(route.request().url()).hostname);
+      return route.abort();
+    });
+    await page.route("**/api/**", route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (req.method() === "GET" && path === "/api/queue/jobs") return route.fulfill({ json: { jobs, pipeline: ["publish"] } });
+      if (req.method() === "GET" && path in data) return route.fulfill({ json: data[path] });
+      unexpected.push(req.method() + " " + path);
+      return route.fulfill({ status: 418, json: {} });
+    });
+    await page.goto("/queue");
+    const summaries = language === "en"
+      ? ["Video found", "No match found", "Check inconclusive", "Check inconclusive"]
+      : ["Видео найдено", "Совпадений не найдено", "Результат неясен", "Результат неясен"];
+    for (const [index, entry] of cases.entries()) {
+      const toggle = page.getByRole("button", { name: new RegExp(jobs[index].id) });
+      const row = page.getByRole("row").filter({ has: toggle });
+      if (index < summaries.length) await expect(row.getByText(summaries[index], { exact: true })).toBeVisible();
+      else for (const summary of summaries) await expect(row.getByText(summary, { exact: true })).toHaveCount(0);
+      await toggle.focus();
+      await toggle.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const details = page.getByRole("row").filter({ has: page.getByText(jobs[index].id, { exact: true }) });
+      const status = details.getByRole("status");
+      await expect(status).toContainText(entry[language]);
+      await expect(status).toContainText(language === "en" ? "Another upload is blocked" : "Повторная отправка остановлена");
+      await expect(status.getByText(video, { exact: true })).toHaveCount(index === 0 ? 1 : 0);
+      await expect(status.getByText("../invalid/id", { exact: true })).toHaveCount(0);
+      if (index === 0) {
+        for (const width of [360, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          // A block can be "visible" while its actual text is clipped by a scrolling table.
+          const bounds = await status.evaluate(element => {
+            const pane = element.closest(".table-wrap") as HTMLElement;
+            const clip = pane.getBoundingClientRect();
+            const range = document.createRange();
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            const rects: DOMRect[] = [];
+            while (walker.nextNode()) {
+              range.selectNodeContents(walker.currentNode);
+              rects.push(...range.getClientRects());
+            }
+            return { scroll: pane.scrollLeft, left: Math.min(...rects.map(r => r.left)),
+              right: Math.max(...rects.map(r => r.right)), clipLeft: Math.max(0, clip.left),
+              clipRight: Math.min(document.documentElement.clientWidth, clip.right) };
+          });
+          expect(bounds.scroll).toBe(0);
+          expect(bounds.left).toBeGreaterThanOrEqual(bounds.clipLeft - 1);
+          expect(bounds.right).toBeLessThanOrEqual(bounds.clipRight + 1);
+          await expect(toggle).toBeFocused();
+        }
+      }
+      await expect(details.getByRole("link")).toHaveCount(0);
+      await expect(details.getByRole("button")).toHaveCount(0);
+      await expect(toggle).toBeFocused();
+    }
+    await expect(page.getByRole("button", { name: /^(Retry|Повторить)$/ })).toHaveCount(0);
+    expect(unexpected).toEqual([]);
+  });
+
   test("FIXTURE explicitly checks the receipt's video once and clears stale visibility · " + language, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);

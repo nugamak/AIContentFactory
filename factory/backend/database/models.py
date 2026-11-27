@@ -108,6 +108,25 @@ class Publication(TimestampMixin, Base):
     state: Mapped[str] = mapped_column(String(24))
 
 
+class YouTubePackageMarker(Base):
+    """An operator-visible marker issued for one exact package within a preparation generation."""
+
+    __tablename__ = "youtube_package_markers"
+    __table_args__ = (
+        UniqueConstraint("publication_id", "generation", "draft_sha256"),
+        Index("uq_youtube_confirmed_package", "publication_id", "generation", unique=True,
+              sqlite_where=text("confirmed = 1"), postgresql_where=text("confirmed")),
+    )
+
+    marker: Mapped[str] = mapped_column(String(37), primary_key=True)
+    publication_id: Mapped[str] = mapped_column(ForeignKey("publications.id", ondelete="CASCADE"))
+    generation: Mapped[int] = mapped_column(Integer)
+    draft_sha256: Mapped[str] = mapped_column(String(64))
+    package_sha256: Mapped[str] = mapped_column(String(64))
+    description_sha256: Mapped[str] = mapped_column(String(64))
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
 class PublicationAttempt(Base):
     """The durable boundary after which an upload may have reached YouTube."""
 
@@ -133,9 +152,46 @@ class PublicationAttempt(Base):
     channel_id: Mapped[str] = mapped_column(String(24))
     package_sha256: Mapped[str] = mapped_column(String(64))
     lease_digest: Mapped[str] = mapped_column(String(64))
+    session_uri_sha256: Mapped[str | None] = mapped_column(String(64))
     state: Mapped[str] = mapped_column(String(24))
     video_id: Mapped[str | None] = mapped_column(String(11))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class YouTubeTransfer(Base):
+    """The acknowledged prefix and the only range that might have been sent for this job."""
+
+    __tablename__ = "youtube_transfers"
+    __table_args__ = (
+        CheckConstraint("acknowledged >= 0 AND dispatched_end >= acknowledged", name="ordered_prefix"),
+    )
+    job_id: Mapped[str] = mapped_column(ForeignKey("publication_attempts.job_id", ondelete="RESTRICT"), primary_key=True)
+    acknowledged: Mapped[int] = mapped_column(BigInteger)
+    dispatched_end: Mapped[int] = mapped_column(BigInteger)
+    stopped: Mapped[bool] = mapped_column(Boolean)
+
+
+class YouTubeUploadObservation(Base):
+    """One explicit read of an original attempt. The database assigns check order before I/O."""
+
+    __tablename__ = "youtube_upload_observations"
+    __table_args__ = (
+        CheckConstraint("outcome IS NULL OR outcome IN ('VIDEO_CONFIRMED','NO_EVIDENCE','INDETERMINATE')",
+                        name="known_outcome"),
+        CheckConstraint("(coalesce(outcome, '') = 'VIDEO_CONFIRMED' AND video_id IS NOT NULL AND length(video_id) = 11) OR "
+                        "(video_id IS NULL AND (outcome IS NULL OR outcome <> 'VIDEO_CONFIRMED'))",
+                        name="observed_video"),
+        CheckConstraint("video_id IS NULL OR (typeof(video_id) = 'text' AND length(CAST(video_id AS BLOB)) = 11 "
+                        "AND video_id NOT GLOB '*[^A-Za-z0-9_-]*')",
+                        name="video_id_chars_sqlite").ddl_if(dialect="sqlite"),
+        CheckConstraint("video_id !~ '[^A-Za-z0-9_-]'", name="video_id_chars_postgresql").ddl_if(dialect="postgresql"),
+        Index("ix_youtube_upload_observation_job", "job_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("publication_attempts.job_id", ondelete="RESTRICT"))
+    outcome: Mapped[str | None] = mapped_column(String(20))
+    video_id: Mapped[str | None] = mapped_column(String(11))
 
 
 class Category(TimestampMixin, Base):

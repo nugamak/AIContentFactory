@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from factory.backend.core.ids import sha256_hex
 from factory.backend.services.youtube_reconciliation import (
     Attempt, PlaylistPage, SessionReply, reconcile_unknown,
 )
@@ -12,7 +13,8 @@ OTHER = "UC" + "b" * 22
 VIDEO = "AbC_def-123"
 MARKER = "aicf:f7ae63d4c7814c1b9a2aba6f900d9778"
 ATTEMPT = Attempt(account_id="account-a", connection_id="connection-a", publication_id="publication-a",
-                  generation=2, channel_id=CHANNEL, byte_size=512, uploads_playlist="UUfixture", marker=MARKER)
+                  generation=2, channel_id=CHANNEL, byte_size=512, uploads_playlist="UUfixture", marker=MARKER,
+                  description_sha256=sha256_hex("Fixture\n" + MARKER))
 
 
 def video(channel=CHANNEL):
@@ -100,3 +102,11 @@ def test_absent_session_can_match_recorded_marker():
     provider = Recorded(None, PlaylistPage([listed()]))
     evidence = reconcile_unknown(ATTEMPT, provider, page_budget=1)
     assert evidence.video_id == VIDEO and provider.probes == [ATTEMPT]
+
+
+@pytest.mark.parametrize("digest", [None, "", "invalid"])
+def test_marker_without_a_bound_description_never_starts_playlist_recovery(digest):
+    provider = Recorded(SessionReply(404), PlaylistPage([listed()]))
+    evidence = reconcile_unknown(replace(ATTEMPT, description_sha256=digest), provider, page_budget=1)
+    assert (evidence.state, evidence.reason, evidence.video_id) == ("UNKNOWN", "NO_MARKER_BINDING", None)
+    assert provider.reads == []

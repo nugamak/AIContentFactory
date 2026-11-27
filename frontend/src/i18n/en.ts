@@ -837,6 +837,16 @@ export const en = {
     result: "Result",
     noResult: "No result yet.",
     uploadUnknown: "YouTube may have received the video. Another upload is blocked until the original attempt is reconciled.",
+    uploadObservation: {
+      missing: "No check result is recorded for this upload attempt.",
+      blocked: "Another upload is blocked.",
+      summary: { VIDEO_CONFIRMED: "Video found", NO_EVIDENCE: "No match found", INDETERMINATE: "Check inconclusive" },
+      detail: {
+        VIDEO_CONFIRMED: "The check found this attempt’s video on YouTube. Its public visibility is unconfirmed.",
+        NO_EVIDENCE: "The search finished without finding a matching video. The upload may still have reached YouTube.",
+        INDETERMINATE: "The check could not determine whether YouTube received this video.",
+      },
+    },
     uploadAccepted: "YouTube confirmed receipt of the video. The receipt alone does not confirm public visibility.",
     uploadUnconfirmed: "The job finished without a confirmed YouTube video ID in its result.",
     youtubeVideoId: "YouTube video ID",

@@ -136,6 +136,10 @@ export type JobState =
   | "CANCELLED"
   | "DEAD_LETTER";
 
+export type UploadObservation =
+  | { outcome: "VIDEO_CONFIRMED"; video_id: string }
+  | { outcome: "NO_EVIDENCE" | "INDETERMINATE" };
+
 export interface Job {
   id: string;
   stage: string;
@@ -151,6 +155,7 @@ export interface Job {
   error_class: string | null;
   last_error: string | null;
   result: Record<string, unknown> | null;
+  upload_observation?: UploadObservation | null;
   created_at: string;
   updated_at: string;
   started_at: string | null;

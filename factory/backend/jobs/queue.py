@@ -26,7 +26,7 @@ from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Job, PublicationAttempt
+from factory.backend.database.models import Job, PublicationAttempt, YouTubeTransfer
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.retry import PermanentJobError, backoff_delay, classify
 from factory.backend.jobs.states import (
@@ -117,7 +117,8 @@ class JobQueue:
             return enqueue_in(conn, spec, now=now)
 
     # -- worker side -----------------------------------------------------
-    def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None) -> Lease | None:
+    def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None,
+              job_id: str | None = None, exclude_stage: str | None = None) -> Lease | None:
         """Atomically take the best ready job of this class, or None.
 
         Returns None while the kill switch is engaged.
@@ -129,17 +130,13 @@ class JobQueue:
         with write_transaction(self.engine) as conn:
             if kill_switch_engaged(conn):
                 return None
-            pick = (
-                select(_jobs.c.id)
-                .where(
-                    _jobs.c.resource_class == ResourceClass(resource_class).value,
-                    _jobs.c.state.in_(leasable),
-                    _jobs.c.next_attempt_at <= now,
-                )
-                .order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id)
-                .limit(1)
-                .scalar_subquery()
-            )
+            ready = select(_jobs.c.id).where(_jobs.c.resource_class == ResourceClass(resource_class).value,
+                                              _jobs.c.state.in_(leasable), _jobs.c.next_attempt_at <= now)
+            if job_id is not None:
+                ready = ready.where(_jobs.c.id == job_id)
+            if exclude_stage is not None:
+                ready = ready.where(_jobs.c.stage != exclude_stage)
+            pick = ready.order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id).limit(1).scalar_subquery()
             row = conn.execute(
                 update(_jobs)
                 .where(_jobs.c.id == pick, _jobs.c.state.in_(leasable))
@@ -450,6 +447,11 @@ def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: 
     row = conn.execute(select(_jobs.c.stage, _jobs.c.state).where(_jobs.c.id == job_id)).one_or_none()
     if row is None:
         raise JobNotFound(job_id)
+    if row.stage == YOUTUBE_UPLOAD_STAGE and row.state in (S.RUNNING, S.PUBLISH_STATUS_UNKNOWN):
+        stopped = conn.execute(update(YouTubeTransfer).where(YouTubeTransfer.job_id == job_id)
+                               .values(stopped=True)).rowcount
+        if stopped and row.state == S.PUBLISH_STATUS_UNKNOWN:
+            return False  # Remote outcome remains uncertain. No further media may be sent.
     if row.state in TERMINAL or _finish_claimed_upload(conn, job_id, row.stage, row.state, now) is not None:
         return False
     check_transition(row.state, S.CANCELLED)
