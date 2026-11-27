@@ -4,6 +4,7 @@ export type RightsClass = (typeof rightsClasses)[number];
 export interface CurrentRights { class: RightsClass; version: number }
 export interface StagedUpload {
   upload_id: string;
+  sha256: string;
   duplicate: { current_rights: CurrentRights } | null;
 }
 export type RunRights =
@@ -11,7 +12,7 @@ export type RunRights =
   | { confirm_current: true; expected_rights_version: number };
 
 export interface FinalizeBody { upload_id: string; rights: RunRights }
-export interface FinalizeAttempt { key: string; body: FinalizeBody }
+export interface FinalizeAttempt { key: string; body: FinalizeBody; sourceDigest?: string }
 export interface StartedRun { id: string; state: string; replayed?: boolean }
 export interface RunJob { id: string; pipeline_id: string | null; stage: string; state: string }
 

@@ -7,6 +7,8 @@ import { ErrorState } from "../components/states";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
 import { useLocalCopy } from "./socialTools";
+import { DailySourceImport } from "./DailySourceImport";
+import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[]};
 type Story={id:string;version:number;name:string;duration_s:number};
@@ -87,6 +89,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
 
 function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean}) {
   const t=useLocalCopy(), [choice,setChoice]=useState(""),[confirmed,setConfirmed]=useState(false),[selected,setSelected]=useState("");
+  const [prepared,setPrepared]=useState<PreparedSource>(), [occupied,setOccupied]=useState(false);
   const path="/entries/"+encodeURIComponent(e.id);
   const retryPreview=!!e.job_id&&["CANCELLED","FAILED","DEAD_LETTER"].includes(e.job_state??"");
   const matches=e.candidate_runs??[];
@@ -114,6 +117,12 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:s
       {Object.keys(cards).length>0 && <details><summary>{t("Закреплённые версии карточек","Pinned card versions")}</summary>
         <ul>{Object.entries(cards).map(([id,pin])=><li key={id}>{cardName(id)} · v{pin.version}
           <p><code>{id}</code></p><code>{pin.sha256}</code></li>)}</ul></details>}</details>}
+    <a download href={dailyPath(slug)+path+"/production.json"}>
+      {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
+    <DailyAssembly root={dailyPath(slug)+path} slug={slug} canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
+    {!e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
+      prepared={prepared} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}
+      bind={(runId,digest)=>send(path+"/bind-run","POST",{run_id:runId,confirmed_source_sha256:digest})}/>}
     {e.stage==="PLANNED"&&!e.preview_sha256 && <Button size="sm" disabled={busy||["QUEUED","LEASED","RUNNING"].includes(e.job_state??"")}
       onClick={()=>send(path+"/render","POST",retryPreview?{previous_job_id:e.job_id}:{})}>
       {retryPreview?t("Повторить подготовку тестового видео","Retry mock preview"):t("Подготовить тестовое видео","Render mock preview")}</Button>}
