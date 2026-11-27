@@ -51,7 +51,9 @@ test("local production directions and finished video reach the selected daily as
   const bound = page.waitForResponse(r => r.url().endsWith("/bind-run") && r.request().method() === "POST");
   await daily.getByRole("button", {name: "Use this source for the assignment"}).click();
   expect((await bound).ok()).toBeTruthy();
-  await expect(daily.getByRole("link", {name: "Open this run in Review"})).toHaveAttribute("href", "/a/gaming/review?run="+id);
+  await daily.getByText("S1 run result",{exact:true}).click();
+  await expect(daily.getByText(id,{exact:true})).toBeVisible();
+  await expect(daily.getByRole("link",{name:"Open this run in Review"})).toHaveCount(0);
   expect(await current()).toMatchObject({run_id: id, source_sha256: digest, source_mode: "OPERATOR", master: null});
   expect(forbidden).toEqual([]);
 });

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
+import { LocalScript } from "./LocalScript";
 import { exportFile, shot } from "./types";
 import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
 import "./creative.css";
@@ -37,6 +38,11 @@ const warnings:Record<string,[string,string]>={
 
 function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
+  const [params]=useSearchParams();
+  const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
+  const entry=params.get("entry")??"", job=params.get("job")??"";
+  const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
+    && [entry,job].every(id=>/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id));
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
@@ -51,9 +57,23 @@ function Studio({slug}:{slug:string}) {
   const [compiled,setCompiled]=useState<Compiled|null>(null);
   const [planId,setPlanId]=useState(()=>crypto.randomUUID() as string);
   const [version,setVersion]=useState(0);
+  const [saved,setSaved]=useState<{sha:string;plan:Plan}|null>(null);
   const initial=():Plan=>({name:"",goal:"",character:{id:"",version:1},second_character:null,workflow:null,ratio:"9:16",resolution:"720p",language:lang,
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
+  useEffect(()=>{
+    if(!linked)return;
+    const ctl=new AbortController();
+    setBusy(true);setTab("board");
+    api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
+      .then(row=>{
+        if(ctl.signal.aborted)return;
+        setPlan(row.payload.document.plan);setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+        setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
+      }).catch(e=>{if(!ctl.signal.aborted)setProblem(String(e));})
+      .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
+    return ()=>ctl.abort();
+  },[root,linked,linkedPlan,linkedVersion]);
   const [references,setReferences]=useState<{key:string;label:string}[]>([]);
   const first=plan.character, second=plan.second_character;
   useEffect(()=>{
@@ -115,12 +135,13 @@ function Studio({slug}:{slug:string}) {
   }
   async function compile(save:boolean){
     if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
-      setVersion(row.version);setCompiled(row.payload);await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+      setVersion(row.version);setCompiled(row.payload);setSaved({sha:row.payload.sha256,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
     else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
     const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
     setPlan(row.payload.document.plan);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+    setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
   })}
   const current=plan.shots[position]!;
   const cards=lib?.cards.filter(c=>c.kind===tab)??[];
@@ -151,6 +172,11 @@ function Studio({slug}:{slug:string}) {
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
       <button onClick={()=>{setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
+        <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.sha} plan={plan} t={t}
+          job={linked && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
+          apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
+            setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
       <div className="creative-grid"><label>{t("Название ролика","Video title")}<input value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
       <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
       {(["character","second_character"] as const).map(key => {
@@ -188,7 +214,9 @@ function Studio({slug}:{slug:string}) {
       {references.length>0&&<fieldset><legend>{t("Референсы выбранного кадра","References for this shot")}</legend>{current.bindings&&<button onClick={()=>editShot({bindings:null})}>{t("Использовать референсы выбранных персонажей","Use selected characters’ references")}</button>}{references.map(ref=><label key={ref.key}><input type="checkbox" checked={current.bindings?.includes(ref.key)??true} onChange={e=>{
         const keys=current.bindings??references.map(r=>r.key);editShot({bindings:e.target.checked?[...keys,ref.key]:keys.filter(k=>k!==ref.key)})
       }}/>{ref.label}</label>)}</fieldset>}
-      <p>{t("Доступна локальная подготовка промпта. Генератор не подключён.","Local prompt planning is available. No generator is connected.")}</p>
+      <p>{t("Здесь можно собрать промпт. Локальный сценарист доступен в ежедневном задании.",
+        "Compile the prompt here. Open a daily assignment to use the local script writer.")}{" "}
+        <Link to={accountPath(slug,"social")}>{t("Ежедневная подготовка","Daily production")}</Link></p>
       {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>

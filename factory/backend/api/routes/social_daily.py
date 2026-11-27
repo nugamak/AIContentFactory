@@ -9,7 +9,7 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
-from factory.backend.services import daily_assembly
+from factory.backend.services import daily_assembly, daily_script
 from factory.backend.services import social_daily as daily
 
 router = APIRouter(tags=["daily content"])
@@ -76,6 +76,32 @@ class Assembly(Body):
     confirmed: StrictBool
     narration: Narration | None = None
     previous_job_id: Identifier | None = None
+
+
+class ScriptRequest(Body):
+    packet_sha256: Digest
+    previous_job_id: Identifier | None = None
+
+
+@router.get(ROOT + "/entries/{entry_id}/script-proposal")
+def script_proposal(slug: str, entry_id: Identifier, request: Request, response: Response,
+                    job_id: Identifier | None = None):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.status, request.app.state.engine, slug, entry_id, job_id,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/entries/{entry_id}/script-proposal")
+def propose_script(slug: str, entry_id: Identifier, body: ScriptRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.enqueue, request.app.state.engine, slug, entry_id, body,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/entries/{entry_id}/script-proposal/validate")
+def validate_script_import(slug: str, entry_id: Identifier, body: dict, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.validate_import, request.app.state.engine, slug, entry_id, body)
 
 
 @router.get(ASSEMBLY + "-options")

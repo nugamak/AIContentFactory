@@ -1,4 +1,5 @@
 """Frozen daily briefs on the existing CPU queue, with an explicit handoff to Review."""
+from contextlib import nullcontext
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -371,9 +372,9 @@ def preview_bytes(engine, slug, key):
         return data
 
 
-def production_packet(engine, slug, key):
+def production_packet(engine, slug, key, *, connection=None):
     """Export locally authored directions from this entry and its exact frozen plan."""
-    with engine.connect() as conn:
+    with (nullcontext(connection) if connection is not None else engine.connect()) as conn:
         account = _account(conn, slug)
         row = _entry(conn, account, key)
         frozen = _plan(conn, account, row["plan_id"], row["plan_version"])
