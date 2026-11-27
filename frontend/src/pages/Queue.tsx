@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
-import type { Job, JobState } from "../api/types";
+import type { Job, JobState, UploadObservation } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { JobStepper, type StepState, stepsFor } from "../components/JobStepper";
 import { PageHeader } from "../components/PageHeader";
@@ -109,7 +109,20 @@ function SelfTest() {
   );
 }
 
-function JobDetails({ job, accountSlug }: { job: Job; accountSlug?: string }) {
+function isYouTubeVideoId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{11}$/.test(value);
+}
+
+function queueObservation(job: Job): UploadObservation | null {
+  if (job.stage !== "s3.youtube.upload" || job.resource_class !== "PUB" || job.state !== "PUBLISH_STATUS_UNKNOWN") return null;
+  const observation = job.upload_observation;
+  if (observation == null) return null;
+  if (observation.outcome === "VIDEO_CONFIRMED" && isYouTubeVideoId(observation.video_id)) return observation;
+  if (observation.outcome === "NO_EVIDENCE") return observation;
+  return { outcome: "INDETERMINATE" };
+}
+
+function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?: string; observation: UploadObservation | null }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const x = t.queue;
@@ -117,10 +130,10 @@ function JobDetails({ job, accountSlug }: { job: Job; accountSlug?: string }) {
   const result = job.result;
   const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
     && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
-    && typeof result.video_id === "string" && /^[A-Za-z0-9_-]{11}$/.test(result.video_id) ? result.video_id : null;
+    && isYouTubeVideoId(result.video_id) ? result.video_id : null;
   const showUploadOutcome = upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED");
   return (
-    <div className="grid grid-2" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
+    <div className="grid grid-2 queue-job-details" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
       <dl className="kv">
         <dt>{x.jobId}</dt>
         <dd className="mono" translate="no">{job.id}</dd>
@@ -140,7 +153,12 @@ function JobDetails({ job, accountSlug }: { job: Job; accountSlug?: string }) {
       <div className="stack-sm">
         {upload && (
           <div role="status" aria-atomic="true">
-            {showUploadOutcome && <p>{job.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : acceptedVideo ? x.uploadAccepted : x.uploadUnconfirmed}</p>}
+            {job.state === "PUBLISH_STATUS_UNKNOWN" && <>
+              <p>{observation ? x.uploadObservation.detail[observation.outcome] : x.uploadObservation.missing}</p>
+              {observation?.outcome === "VIDEO_CONFIRMED" && <p>{x.youtubeVideoId} <code translate="no">{observation.video_id}</code></p>}
+              <p>{x.uploadObservation.blocked}</p>
+            </>}
+            {job.state === "COMPLETED" && <p>{acceptedVideo ? x.uploadAccepted : x.uploadUnconfirmed}</p>}
             {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
           </div>
         )}
@@ -183,6 +201,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
   const fmt = useFmt();
   const stageLabel = useStageLabel();
   const x = t.queue;
+  const observation = queueObservation(job);
   const action = useJobAction();
   const toast = useToast();
   const run = (kind: "cancel" | "retry") =>
@@ -216,6 +235,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
             </span>
             <Chip>{accountName}</Chip>
           </div>
+          {observation && <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.uploadObservation.summary[observation.outcome]}</div>}
         </td>
         <td>
           {job.pipeline_step ? (
@@ -254,7 +274,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
       {expanded && (
         <tr>
           <td colSpan={7} style={{ padding: 0 }}>
-            <JobDetails job={job} accountSlug={accountSlug} />
+            <JobDetails job={job} accountSlug={accountSlug} observation={observation} />
           </td>
         </tr>
       )}
@@ -351,7 +371,7 @@ export function Queue() {
             }
           >
             {() => (
-              <div className="table-wrap">
+              <div className="table-wrap queue-job-table">
                 <table className="table">
                   <thead>
                     <tr>

@@ -1,10 +1,20 @@
 # YouTube submission and worker recovery
 
-An explicit local publication preparation identifies an approved edit, master and destination. A submission attempt records the later point at which a worker may send that private package (FA-SIDEFX and PD-YOUTUBE). No route, credential reader, network transport or scheduler starts an upload in this change.
+An explicit local publication preparation identifies an approved edit, master and destination. A submission attempt records the later point at which a worker may send that private package (FA-SIDEFX and PD-YOUTUBE). The application has no enabled route or scheduler for starting a YouTube upload.
 
 The worker-side service uses a running PUB job for the same account, publication, generation and selected channel. A trusted credential adapter must supply the actual account, connection, channel and upload scope. The S3-C read-only grant is insufficient. The job supplies the final private video metadata, including any operator-visible recovery marker already added to its description. Scheduled publication and additional fields are refused.
 
+The explicit worker entry point `initiate_private_upload` accepts a caller-supplied transport and bearer. Inside the original claim transaction it requires the exact operator-confirmed private package before reserving upload quota. It then issues one resumable initialization POST containing those metadata bytes and the approved master size. The existing session capture validates the response and binds its Location to the same attempt. No media bytes are read for transmission or included in the request. Queue polling and worker startup do not call this entry point. Live use requires an upload credential bound to the selected channel and a transport configured for zero retries. The local acceptance uses an in-memory transport. [YouTube resumable upload protocol](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)
+
 Before claiming, the service verifies the approved master's actual bytes. A short writer transaction rechecks the exact review decision, current source rights, preparation generation, selected channel, job payload, lease and stop switch. The transaction calls the upload quota guard's reservation method on the same connection and records the ticket together with the immutable attempt. Its caller receives the exact metadata bytes, master hash, size and relative path only after commit. A future sender must stream the verified file and use the returned metadata. The local relative path must remain private.
+
+## Restoring a database backup
+
+Keep publication workers stopped while inspecting a restored database. An online SQLite backup includes the job, attempt and quota ledger as of one point in time. If the backup contains a submission claim, recovery preserves the original reservation and parks the job. If it contains the accepted receipt, recovery completes that job with its original video ID.
+
+A backup taken before the claim can contain a runnable job and no upload receipt. The upload may have happened after that backup. Compare the restored records with newer receipts or the original channel's upload history before enabling publication workers. If the outcome is uncertain, keep the job stopped until the original attempt can be reconciled.
+
+## Recovering the worker
 
 | Interruption | Durable evidence | Recovery |
 |---|---|---|

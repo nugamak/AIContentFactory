@@ -542,6 +542,46 @@ def cmd_test(args: argparse.Namespace) -> int:
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
 
 
+def cmd_private_session(args: argparse.Namespace) -> int:
+    import webbrowser
+    from contextlib import nullcontext
+    from functools import partial
+
+    import httpx
+    from factory.backend.database.base import make_engine
+    from factory.backend.discovery.config import youtube_config
+    from factory.backend.discovery.quota import QuotaRefused
+    from factory.backend.review.service import ReviewError
+    from factory.backend.services.youtube_google import VerificationError
+    from factory.backend.services.youtube_private_session import private_session
+    from factory.backend.services.youtube_upload_credential import upload_desktop_consent
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        with args.confirmation.open("rb") as stream:
+            data = stream.read(65537)
+        if len(data) > 65536:
+            raise ValueError("Confirmation too large")
+        confirmation = json.loads(data)
+        action = args.action or "check"
+        connection = httpx.HTTPTransport(retries=0, trust_env=False) if action != "check" else nullcontext(None)
+        with connection as transport:
+            result = private_session(settings, engine, account=args.account, confirmation=confirmation,
+                                     master_sha256=args.master_sha256, action=action, quota_config=youtube_config(settings.configs_dir),
+                                     transport=transport, consent=partial(upload_desktop_consent, opener=webbrowser.open))
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if action == "check" or result["state"] in ("COMPLETED", "REMOTE_VIDEO_FOUND") else 2
+    except (ReviewError, VerificationError, QuotaRefused) as exc:
+        print(exc.code, file=sys.stderr)
+        return 2
+    except (ValueError, OSError):
+        print("PRIVATE_SESSION_INPUT_OR_STORAGE_UNAVAILABLE", file=sys.stderr)
+        return 2
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="factory", description="AI Content Factory")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -595,6 +635,16 @@ def build_parser() -> argparse.ArgumentParser:
         func=cmd_youtube_set_key)
     yt.add_parser("clear-key", help="remove the stored YouTube Data API key").set_defaults(func=cmd_youtube_clear_key)
     yt.add_parser("status", help="credential state and today's quota").set_defaults(func=cmd_youtube_status)
+    private = yt.add_parser("private-session", help="check one confirmed private package locally")
+    private.add_argument("--account", required=True)
+    private.add_argument("--confirmation", required=True, type=Path, help="JSON returned by Review package confirmation")
+    private.add_argument("--master-sha256", required=True)
+    actions = private.add_mutually_exclusive_group()
+    actions.add_argument("--send-one-private", dest="action", action="store_const", const="send",
+                         help="request Google consent and submit this exact private package once")
+    actions.add_argument("--resume-original", dest="action", action="store_const", const="resume",
+                         help="request consent and check the original uncertain session before continuing")
+    private.set_defaults(func=cmd_private_session)
     disc = sub.add_parser("discovery", help="Discovery maintenance").add_subparsers(dest="discovery_command",
                                                                                    required=True)
     p = disc.add_parser("retention", help="purge third-party YouTube data that is due (30 days)")

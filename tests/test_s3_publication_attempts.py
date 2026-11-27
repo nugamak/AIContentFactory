@@ -1,6 +1,7 @@
 """Real file hashes, database and queue leases; the booking and remote acceptance are synthetic."""
 import multiprocessing
 import os
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
@@ -12,7 +13,7 @@ from sqlalchemy import func, select, update
 
 from factory.backend.core.ids import canonical_json, hash_payload, new_ulid, sha256_hex, utcnow
 from factory.backend.database.base import make_engine
-from factory.backend.database.migrate import alembic_config, current_revision
+from factory.backend.database.migrate import alembic_config, backup_sqlite, current_revision
 from factory.backend.database.models import PublicationAttempt, QuotaLedgerEntry
 from factory.backend.discovery.quota import Ticket
 from factory.backend.jobs.control import set_kill_switch
@@ -112,6 +113,59 @@ def test_process_exit_preserves_exactly_the_committed_boundary(s2, prepared, whe
         assert attempts.claim_submission(s2.engine, s2.paths, next_lease.job_id, next_lease.token, grant,
                                          reserve_in=book_fixture(s2.account)).publication_id == receipt["id"]
     assert counts(s2.engine) == (before[0] + 1, before[1] + 1)
+
+
+def test_online_backup_recovers_only_the_submission_evidence_present_at_backup_time(s2, prepared, tmp_path):
+    receipt, grant = prepared
+    queue = JobQueue(s2.engine)
+    lease = leased(queue, receipt, grant)
+    backups = tmp_path / "backups"
+    before = backup_sqlite(s2.settings.db_path, backups, "before-claim")
+    claim = attempts.claim_submission(s2.engine, s2.paths, lease.job_id, lease.token, grant,
+                                      reserve_in=book_fixture(s2.account))
+    uncertain = backup_sqlite(s2.settings.db_path, backups, "after-claim")
+    video_id = "12345678901"
+    video = {"kind": "youtube#video", "id": video_id, "snippet": {"channelId": A},
+             "status": {"uploadStatus": "uploaded"}}
+
+    def settle(conn, ticket):
+        conn.execute(update(QuotaLedgerEntry).where(QuotaLedgerEntry.id == ticket.id)
+                     .values(outcome=ticket.outcome, http_status=ticket.http_status))
+
+    attempts.record_accepted_response(s2.engine, s2.account, receipt["id"], claim.quota_id,
+                                      http_status=201, video=video, settle_in=settle)
+    accepted = backup_sqlite(s2.settings.db_path, backups, "after-receipt")
+    live_job = queue.get(lease.job_id)
+    for backup, expected_attempt, expected_quota in (
+        (before, None, None),
+        (uncertain, ("PUBLISH_STATUS_UNKNOWN", None), "RESERVED"),
+        (accepted, ("UPLOAD_ACCEPTED", video_id), "OK"),
+    ):
+        restored = tmp_path / backup.name
+        shutil.copyfile(backup, restored)
+        engine = make_engine(f"sqlite:///{restored.as_posix()}")
+        try:
+            recovered_queue = JobQueue(engine)
+            recovered_queue.release_owned_by(lease.worker_uuid, reason="restored fixture")
+            with engine.connect() as conn:
+                assert conn.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+                assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+                row = conn.execute(select(PublicationAttempt.state, PublicationAttempt.video_id).where(
+                    PublicationAttempt.publication_id == receipt["id"],
+                    PublicationAttempt.sha256 == receipt["sha256"], PublicationAttempt.quota_id == claim.quota_id))
+                assert row.one_or_none() == expected_attempt
+                assert conn.scalar(select(QuotaLedgerEntry.outcome).where(
+                    QuotaLedgerEntry.id == claim.quota_id, QuotaLedgerEntry.account_id == s2.account)) == expected_quota
+            if expected_attempt is not None:
+                assert recovered_queue.lease("replacement", ResourceClass.PUB, now=utcnow() + timedelta(days=1)) is None
+                job = recovered_queue.get(lease.job_id)
+                if expected_quota == "OK":
+                    assert job["state"] == "COMPLETED" and job["result"]["video_id"] == video_id
+                else:
+                    assert job["state"] == "PUBLISH_STATUS_UNKNOWN"
+        finally:
+            engine.dispose()
+    assert queue.get(lease.job_id) == live_job
 
 
 @pytest.mark.parametrize("accepted_before_crash", [False, True])

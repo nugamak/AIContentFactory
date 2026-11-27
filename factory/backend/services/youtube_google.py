@@ -13,13 +13,15 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 
 from factory.backend.discovery.quota import QuotaGuard
-from factory.backend.discovery.youtube import classify_error, error_reason
+from factory.backend.discovery.youtube import CHANNEL_ID_RE, PLAYLIST_ID_RE, classify_error, error_reason
+from factory.backend.services.youtube_reconciliation import valid_page_token
 
 SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 CONSENT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 VIDEOS = "https://www.googleapis.com/youtube/v3/videos"
+OWNED_PLAYLIST_IDENTITY_PAGES = 4
 
 
 class VerificationError(Exception):
@@ -30,6 +32,10 @@ class VerificationError(Exception):
 
 
 def desktop_consent(client_id: str, verifier: str, *, opener=webbrowser.open, timeout=120) -> tuple[str, str]:
+    return _desktop_consent(client_id, verifier, scope=SCOPE, access_type="offline", opener=opener, timeout=timeout)
+
+
+def _desktop_consent(client_id: str, verifier: str, *, scope: str, access_type: str, opener, timeout) -> tuple[str, str]:
     state = secrets.token_urlsafe(32)
     result: dict[str, str] = {}
     deadline = time.monotonic() + timeout
@@ -72,7 +78,7 @@ def desktop_consent(client_id: str, verifier: str, *, opener=webbrowser.open, ti
         redirect = f"http://{host}/callback"
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         url = CONSENT + "?" + urlencode(dict(client_id=client_id, redirect_uri=redirect, response_type="code",
-                                            scope=SCOPE, access_type="offline", prompt="consent", state=state,
+                                            scope=scope, access_type=access_type, prompt="consent", state=state,
                                             code_challenge=challenge, code_challenge_method="S256"))
         if not opener(url):
             raise VerificationError("BROWSER_UNAVAILABLE")
@@ -157,16 +163,14 @@ class GoogleReadOnly:
             params["pageToken"] = page
         raise VerificationError("GOOGLE_UNAVAILABLE")
 
-    def video_visibility(self, access: str, video_id: str, channel_id: str, quota: QuotaGuard) -> dict:
+    def _items_page(self, access: str, url: str, params: dict, quota: QuotaGuard, operation: str) -> dict:
         if self.video_transport is None:
             raise VerificationError("GOOGLE_UNAVAILABLE")
-        params = {"part": "snippet,status", "id": video_id,
-                  "fields": "nextPageToken,items(kind,id,snippet/channelId,status(privacyStatus,uploadStatus))"}
-        # Client.send logs the URL (including a potentially unlisted video ID) at INFO.
-        request = httpx.Request("GET", VIDEOS, params=params,
+        # These URLs can contain unlisted video IDs or private pagination tokens.
+        request = httpx.Request("GET", url, params=params,
                                 headers={"Authorization": f"Bearer {access}", "Accept-Encoding": "identity"},
                                 extensions={"timeout": self.http.timeout.as_dict()})
-        with quota.request("videos.list") as ticket:
+        with quota.request(operation) as ticket:
             try:
                 response = self.video_transport.handle_request(request)
             except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
@@ -195,6 +199,47 @@ class GoogleReadOnly:
             if not isinstance(data, dict) or not isinstance(data.get("items"), list):
                 raise VerificationError("GOOGLE_UNAVAILABLE")
             ticket.settle("OK", http_status=status)
+        return data
+
+    def owned_uploads_playlist(self, access: str, channel_id: str, quota: QuotaGuard) -> str:
+        """Read up to four pages of the credential's own channels; accept one exact, unambiguous binding."""
+        params = {"part": "id,contentDetails", "mine": "true", "maxResults": "50",
+                  "fields": "nextPageToken,items(kind,id,contentDetails/relatedPlaylists/uploads)"}
+        seen_pages: set[str] = set()
+        seen_channels: set[str] = set()
+        uploads = None
+        for _ in range(OWNED_PLAYLIST_IDENTITY_PAGES):
+            page = self._items_page(access, CHANNELS, params, quota, "channels.list")
+            if len(page["items"]) > 50:
+                raise VerificationError("INVALID_CHANNEL_EVIDENCE")
+            for item in page["items"]:
+                if not isinstance(item, dict) or item.get("kind") != "youtube#channel":
+                    raise VerificationError("INVALID_CHANNEL_EVIDENCE")
+                identity = item.get("id")
+                if not isinstance(identity, str) or not CHANNEL_ID_RE.fullmatch(identity) or identity in seen_channels:
+                    raise VerificationError("INVALID_CHANNEL_EVIDENCE")
+                seen_channels.add(identity)
+                if identity == channel_id:
+                    details = item.get("contentDetails")
+                    related = details.get("relatedPlaylists") if isinstance(details, dict) else None
+                    uploads = related.get("uploads") if isinstance(related, dict) else None
+                    if not isinstance(uploads, str) or not PLAYLIST_ID_RE.fullmatch(uploads):
+                        raise VerificationError("UPLOADS_PLAYLIST_UNVERIFIED")
+            if "nextPageToken" not in page:
+                if uploads is None:
+                    raise VerificationError("CHANNEL_MISMATCH")
+                return uploads
+            token = page["nextPageToken"]
+            if not valid_page_token(token) or token in seen_pages:
+                raise VerificationError("INVALID_CHANNEL_EVIDENCE")
+            seen_pages.add(token)
+            params["pageToken"] = token
+        raise VerificationError("CHANNEL_PAGE_BUDGET")
+
+    def video_visibility(self, access: str, video_id: str, channel_id: str, quota: QuotaGuard) -> dict:
+        params = {"part": "snippet,status", "id": video_id,
+                  "fields": "nextPageToken,items(kind,id,snippet/channelId,status(privacyStatus,uploadStatus))"}
+        data = self._items_page(access, VIDEOS, params, quota, "videos.list")
         unknown = {"state": "UNKNOWN", "privacy": None, "upload_status": None}
         if len(data["items"]) != 1 or data.get("nextPageToken"):
             return unknown

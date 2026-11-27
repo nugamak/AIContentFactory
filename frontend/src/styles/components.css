@@ -881,6 +881,18 @@ button.card:hover {
   overflow-x: auto;
 }
 
+/* Expanded job details fit the visible table pane even when its columns overflow. */
+.queue-job-table {
+  container-type: inline-size;
+}
+
+.queue-job-details {
+  max-inline-size: 100cqi;
+  position: sticky;
+  inset-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;

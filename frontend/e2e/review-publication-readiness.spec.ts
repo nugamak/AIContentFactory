@@ -272,7 +272,8 @@ test("FIXTURE a pending preparation cannot confirm a replacement master", async 
 });
 
 
-async function openPackage(page: Page, respond: (route: Route, receipt: Record<string, unknown>) => Promise<void>, language = "en") {
+async function openPackage(page: Page, respond: (route: Route, receipt: Record<string, unknown>) => Promise<void>,
+                           language = "en", marked = false) {
   const f = reviewFixture();
   const ready = { ready: true, content_item_id: f.item.id, edit_version_id: f.edit.version!.id,
     artifact_id: "master-A", ...binding };
@@ -284,8 +285,14 @@ async function openPackage(page: Page, respond: (route: Route, receipt: Record<s
       expect(route.request().method()).toBe("GET");
       return route.fulfill({ json: receipt });
     }
-    expect(url).toBe(path + "/youtube-package-preview");
-    expect(route.request().method()).toBe("POST");
+    if (marked) {
+      const confirmation = url === path + "/youtube-marker-confirmation";
+      if (!confirmation) expect(url).toBe(path + "/youtube-marker-preview");
+      expect(route.request().method()).toBe(confirmation ? "PUT" : "POST");
+    } else {
+      expect(url).toBe(path + "/youtube-package-preview");
+      expect(route.request().method()).toBe("POST");
+    }
     expect(route.request().headers()["x-factory-request"]).toBe("1");
     return respond(route, receipt);
   });
@@ -294,6 +301,61 @@ async function openPackage(page: Page, respond: (route: Route, receipt: Record<s
   await toggle.focus();
   await page.keyboard.press("Enter");
   return context;
+}
+
+for (const lang of ["ru", "en"]) {
+  test("FIXTURE confirms only the displayed marked description by keyboard " + lang, async ({ page }) => {
+    const ru = lang === "ru";
+    await page.setViewportSize({ width: ru ? 390 : 360, height: 844 });
+    const marker = "aicf:f7ae63d4c7814c1b9a2aba6f900d9778";
+    const title = "Клип / Demo";
+    const text = "  Один 🎬\nTwo  ";
+    const description = text + "\n" + marker;
+    const video = { snippet: { title, description }, status: { privacyStatus: "private" } };
+    const methods: string[] = [];
+    let saved = false;
+    let finish!: () => void;
+    const release = new Promise<void>(r => { finish = r; });
+    await openPackage(page, async (route, receipt) => {
+      const req = route.request();
+      methods.push(req.method());
+      if (req.method() === "PUT") {
+        expect(req.postDataJSON()).toEqual({ title, description, expected_generation: 2, marker, expected_current: null });
+        await release;
+        saved = true;
+        return route.fulfill({ json: { confirmed: true, marker, receipt, video } });
+      }
+      expect(req.postDataJSON()).toEqual({ title, description: text, expected_generation: 2 });
+      return route.fulfill({ json: { local_preview: true, marker, current_marker: saved ? marker : null, receipt, video } });
+    }, lang, true);
+    await page.getByRole("textbox", { name: ru ? "Название видео" : "Video title", exact: true }).fill(title);
+    const draft = page.getByRole("textbox", { name: ru ? "Описание" : "Description", exact: true });
+    await draft.fill(text);
+    const option = page.getByRole("checkbox", {name: ru ? /видимый маркер/ : /visible recovery marker/});
+    await option.focus();
+    await page.keyboard.press("Space");
+    const check = page.getByRole("button", { name: ru ? "Проверить закрытый предпросмотр" : "Check private preview" });
+    await check.press("Enter");
+    const display = page.getByRole("textbox", {name: ru ? "Итоговое описание с маркером восстановления" : "Final description with recovery marker"});
+    await expect(display).toHaveValue(description);
+    await expect(display).toHaveAttribute("readonly", "");
+    const confirm = page.getByRole("button", {name: ru ? "Подтвердить именно это описание" : "Confirm this exact description"});
+    await confirm.press("Enter");
+    await expect(confirm).toBeDisabled();
+    await page.keyboard.press("Space");
+    finish();
+    const notice = page.getByRole("status").filter({hasText: ru ? "подтверждён локально" : "confirmed locally"});
+    await expect(notice).toBeVisible();
+    await expect(confirm).toBeFocused();
+    expect(methods).toEqual(["POST", "PUT"]);
+    await draft.fill(text + "!");
+    await expect(display).toHaveCount(0);
+    await expect(confirm).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+    await expect(draft).toHaveValue(text + "!");
+    expect(methods).toEqual(["POST", "PUT"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 }
 
 for (const language of ["ru", "en"]) {

@@ -20,7 +20,7 @@ def register(stage: str) -> Callable[[Handler], Handler]:
     return decorator
 
 
-def load_handlers() -> dict[str, Handler]:
+def load_handlers(*, private_upload: Handler | None = None) -> dict[str, Handler]:
     from factory.backend.discovery import jobs  # noqa: F401  (registers discovery.*)
     from factory.backend.pipeline import prepare  # noqa: F401  (registers s1.prepare; inert until activation)
     importlib.import_module("factory.backend.pipeline.transcribe")    # registers s1.transcribe; inert until activation
@@ -31,4 +31,7 @@ def load_handlers() -> dict[str, Handler]:
     importlib.import_module("factory.backend.review.render")          # registers s2.approval_render (S2.2A)
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
-    return HANDLERS
+    if private_upload is None:
+        return HANDLERS
+    from factory.backend.jobs.queue import YOUTUBE_UPLOAD_STAGE
+    return {**HANDLERS, YOUTUBE_UPLOAD_STAGE: private_upload}

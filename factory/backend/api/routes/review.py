@@ -20,7 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
-from factory.backend.services import publication_attempts, publications
+from factory.backend.services import publication_attempts, publications, youtube_markers
+from factory.backend.services.youtube_reconciliation import MARKER_PATTERN
 from factory.backend.services.youtube_google import VerificationError
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
@@ -232,6 +233,9 @@ class YouTubePackagePreviewBody(BaseModel):
     made_for_kids: bool | None = None
     contains_synthetic_media: bool | None = None
 
+    def private_video(self):
+        return publications.private_video(self.title, self.description, self.made_for_kids, self.contains_synthetic_media)
+
 
 @router.post(_PREPARATION + "/youtube-package-preview")
 def youtube_package_preview(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: YouTubePackagePreviewBody,
@@ -240,6 +244,39 @@ def youtube_package_preview(slug: str, item_id: ID, edit_id: ID, connection_id: 
     response.headers["Cache-Control"] = "no-store"
     return _call(lambda: publications.youtube_package_preview(engine, paths, account, item_id, edit_id,
                                                               connection_id, **body.model_dump()))
+
+
+class MarkedPackageConfirmation(YouTubePackagePreviewBody):
+    marker: str = Field(pattern="^" + MARKER_PATTERN + "$")
+    expected_current: Annotated[str, Field(pattern="^" + MARKER_PATTERN + "$")] | None
+
+
+@router.post(_PREPARATION + "/youtube-marker-preview")
+def youtube_marker_preview(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: YouTubePackagePreviewBody,
+                           request: Request, response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+
+    def propose():
+        video = body.private_video()
+        with publications.checked_preparation(engine, paths, account, item_id, edit_id, connection_id,
+                                              body.expected_generation, write=True) as (conn, receipt):
+            return youtube_markers.propose(conn, receipt, video)
+    return _call(propose)
+
+
+@router.put(_PREPARATION + "/youtube-marker-confirmation")
+def youtube_marker_confirmation(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: MarkedPackageConfirmation,
+                                request: Request, response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+
+    def confirm():
+        video = body.private_video()
+        with publications.checked_preparation(engine, paths, account, item_id, edit_id, connection_id,
+                                              body.expected_generation, write=True) as (conn, receipt):
+            return youtube_markers.confirm(conn, receipt, video, body.marker, body.expected_current)
+    return _call(confirm)
 
 
 @router.post("/content-items/{item_id}/review")
