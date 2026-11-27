@@ -28,7 +28,7 @@ import re
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from sqlalchemy import Connection, Engine, func, insert, select, update
@@ -557,19 +557,39 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
                      "rights_class": source["rights_class"], "rights_version": source["rights_version"]}
 
 
-def publication_readiness(engine: Engine, paths: MediaPaths, account: str, item_id: str, *,
-                          edit_version_id: str, artifact_id: str) -> dict[str, Any]:
-    """Point-in-time local check. No decision, publication, job or reusable grant is produced."""
+@dataclass(frozen=True)
+class CheckedPublicationMaster:
+    binding: dict[str, Any]
+    rel_path: str
+    size_bytes: int
+
+
+def check_publication_master(engine: Engine, paths: MediaPaths, account: str, item_id: str,
+                             edit_version_id: str, artifact_id: str) -> CheckedPublicationMaster:
+    """Hash the approved file without holding a database transaction."""
     with engine.connect() as conn:
         subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
     if not _g2(paths, account, subject).intact:
         raise ReviewError("RENDER_UNAVAILABLE", "The approved master is missing or its bytes changed.")
+    return CheckedPublicationMaster(binding, subject["rel_path"], subject["size_bytes"])
+
+
+def confirm_publication_master(conn: Connection, account: str, checked: CheckedPublicationMaster) -> dict[str, Any]:
+    """Repeat the DB checks in the snapshot that consumes the proof."""
+    binding = checked.binding
+    current, latest = _publication_inputs(conn, account, binding["content_item_id"], binding["edit_version_id"],
+                                          binding["artifact_id"])
+    if latest != binding or (current["rel_path"], current["size_bytes"]) != (checked.rel_path, checked.size_bytes):
+        raise ReviewError("READINESS_CHANGED", "The approval, master or source rights changed during the check.")
+    return latest
+
+
+def publication_readiness(engine: Engine, paths: MediaPaths, account: str, item_id: str, *,
+                          edit_version_id: str, artifact_id: str) -> dict[str, Any]:
+    """Point-in-time local check. No decision, publication, job or reusable grant is produced."""
+    checked = check_publication_master(engine, paths, account, item_id, edit_version_id, artifact_id)
     with engine.connect() as conn:
-        current, latest = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
-        if (latest != binding or current["rel_path"] != subject["rel_path"]
-                or current["size_bytes"] != subject["size_bytes"]):
-            raise ReviewError("READINESS_CHANGED", "The approval, master or source rights changed during the check.")
-    return {"ready": True, **binding}
+        return {"ready": True, **confirm_publication_master(conn, account, checked)}
 
 
 def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, expected_item_version: int,
@@ -906,6 +926,7 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
     rng = payload["range"]
     low, high = max(0, rng["first_word"] - CONTEXT_WORDS), min(len(view.words), rng["last_word"] + 1 + CONTEXT_WORDS)
     return {"item_id": item["id"], "item_version": item["version"], "persisted": current is not None,
+            "source": {"id": inputs.source["id"], "name": PureWindowsPath(inputs.source["original_name"] or "").name or None},
             "version": version_dto(current, current_id=current["id"]) if current is not None else None,
             "based_on_version_id": current["id"] if current is not None else None,
             "range": _range_dto(rng), "framing": payload["framing"]["policy"],

@@ -1,15 +1,23 @@
 # S3 — YouTube
 
-## S3-A — Local publication readiness (owner review pending)
+## S3-A — Local publication readiness (accepted)
 
 - [x] Check the current human approval, exact edit and master, fresh master bytes and current source attestation.
 - [x] Clarify the difference between source rights and creative approval in the English and Russian UI.
-- [ ] Owner acceptance of S3-A.
+- [x] Owner accepted the local checks on main `def6856` ([PR #41](https://github.com/nugamak/AIContentFactory/pull/41), CI_NOT_VERIFIED).
 
 Call `POST /api/accounts/{slug}/content-items/{item_id}/publication-readiness` explicitly with the UI request header,
 `edit_version_id` and `artifact_id`. A successful response identifies the decision, master SHA-256 and source rights
 version checked. A blocked check returns a reason in `detail.code`. This local check has no side effects or reusable
 grant. A future upload must recheck readiness before using the master (PD-RIGHTSREVIEW, S2.2-ARTIFACT-STATE).
+
+## S3 — Channel selection, verification and publishing
+
+- [x] Account-scoped local channel selection (S3-B). Owner accepted main `75f8ff4` with CI_NOT_VERIFIED ([PR #42](https://github.com/nugamak/AIContentFactory/pull/42)).
+- [ ] Read-only verification of the selected channel (S3-C, [PR #43](https://github.com/nugamak/AIContentFactory/pull/43)). Local tests use a simulated Google service. Live desktop consent and credential storage still require acceptance.
+- [ ] Review action for checking the selected approved master and current rights ([PR #44](https://github.com/nugamak/AIContentFactory/pull/44)).
+- [ ] Independent Video Uploads quota in the local ledger ([PR #45](https://github.com/nugamak/AIContentFactory/pull/45)).
+- [ ] Private upload and reconciliation of an uncertain outcome (PD-YOUTUBE). The future uploader must explicitly send `status.privacyStatus = "private"`. Since 2 November 2026, even unverified API projects may default to public when the field is omitted. [Google revision history](https://developers.google.com/youtube/data/revision_history#november-2-2026) · [videos.insert](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert).
 
 # S2 — Review (S2.0 ADR accepted, S2.1–S2.3 complete)
 

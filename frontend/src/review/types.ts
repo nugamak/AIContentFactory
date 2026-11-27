@@ -37,6 +37,7 @@ export interface HistoryVersion extends Version {
   reviews: { decision: string; reason_code: string | null; decided_at: string }[];
 }
 export interface EditView {
+  source?: { id: string; name: string | null };
   item_id: string; item_version: number; persisted: boolean; version: Version | null;
   based_on_version_id: string | null; range: Range; framing: Framing;
   captions: Captions; words: { index: number; text: string; start_us: number; end_us: number }[];

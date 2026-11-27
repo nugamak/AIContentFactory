@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
+from factory.backend.services import publication_attempts, publications
+from factory.backend.services.youtube_google import VerificationError
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
 
@@ -77,6 +79,25 @@ def _ctx(request: Request, slug: str) -> tuple[Any, MediaPaths, str]:
 
 def _tools(request: Request) -> ff.FFmpegTools | None:
     return ff.locate(request.app.state.settings.ffmpeg_candidates())
+
+
+class VisibilityBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_video_id: str = Field(min_length=11, max_length=11, pattern=r"^[A-Za-z0-9_-]{11}$")
+
+
+@router.post("/publications/{publication_id}/visibility")
+def observe_visibility(slug: str, publication_id: ID, body: VisibilityBody, request: Request, response: Response) -> dict:
+    """One explicit, quota-accounted read of the selected destination's confirmed video."""
+    _, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return _call(lambda: request.app.state.youtube_verification.observe_upload(account, publication_id, body.expected_video_id))
+    except VerificationError as exc:
+        status = 429 if exc.code == "CHANNEL_QUOTA_EXHAUSTED" else 409
+        if exc.code in {"GOOGLE_UNAVAILABLE", "STORE_UNAVAILABLE", "CLIENT_NOT_CONFIGURED"}:
+            status = 503
+        raise _error(exc.code, "Could not check this video's visibility.", status) from None
 
 
 @router.get("/review/inbox")
@@ -160,6 +181,65 @@ def publication_readiness(slug: str, item_id: ID, body: PublicationReadinessBody
     return _call(lambda: service.publication_readiness(engine, paths, account, item_id,
                                                        edit_version_id=body.edit_version_id,
                                                        artifact_id=body.artifact_id))
+
+
+class PublicationPreparationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    artifact_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    decision_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    rights_version: int = Field(ge=1)
+    expected_generation: int = Field(ge=0)
+
+
+_PREPARATION = "/content-items/{item_id}/versions/{edit_id}/publication-preparations/{connection_id}"
+
+
+@router.get(_PREPARATION)
+def get_preparation(slug: str, item_id: ID, edit_id: ID, connection_id: ID, request: Request,
+                    response: Response) -> dict[str, Any]:
+    """Read the last local preparation. Its receipt records a past check."""
+    engine, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.read(engine, account, item_id, edit_id, connection_id))
+
+
+@router.get(_PREPARATION + "/submission")
+def get_submission(slug: str, item_id: ID, edit_id: ID, connection_id: ID, request: Request,
+                   response: Response) -> dict[str, Any]:
+    """Read the original attempt, including when the local preparation has since changed."""
+    engine, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publication_attempts.read_status(engine, account, item_id, edit_id, connection_id))
+
+
+@router.put(_PREPARATION)
+def prepare_publication(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: PublicationPreparationBody,
+                        request: Request, response: Response) -> dict[str, Any]:
+    """Prepare exactly this destination and approved edit locally. No dispatch or credentials."""
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.prepare(engine, paths, account, item_id, edit_id, connection_id,
+                                              **body.model_dump()))
+
+
+class YouTubePackagePreviewBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expected_generation: int = Field(ge=1)
+    title: str
+    description: str = ""
+    made_for_kids: bool | None = None
+    contains_synthetic_media: bool | None = None
+
+
+@router.post(_PREPARATION + "/youtube-package-preview")
+def youtube_package_preview(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: YouTubePackagePreviewBody,
+                           request: Request, response: Response) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.youtube_package_preview(engine, paths, account, item_id, edit_id,
+                                                              connection_id, **body.model_dump()))
 
 
 @router.post("/content-items/{item_id}/review")

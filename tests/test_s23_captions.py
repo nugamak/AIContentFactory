@@ -1,5 +1,6 @@
 """S2.3-A: the actual packaged font, filter, immutable versions and approval subject."""
 import hashlib
+from types import SimpleNamespace
 
 import pytest
 from master_helpers import UI, artifact_row, file_of, item_row, render_ctx, rendered, request, run, status
@@ -40,6 +41,38 @@ def test_changed_font_fails_before_render(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="SHA-256"):
         captions.stage_files(tmp_path, captions.enabled(4)["style"], None, {})
     assert not (tmp_path / "fonts").exists()
+
+
+def test_libass_cwd_only_accepts_a_shorter_name_for_the_same_directory(tmp_path, monkeypatch):
+    # Spell an existing directory through long components without creating links or requiring Windows privileges.
+    padding = tmp_path
+    for _ in range(4):
+        padding = padding / ("caption-directory-" * 4)
+    padding.mkdir(parents=True)
+    directory = padding.joinpath("..", "..", "..", "..")
+    other = tmp_path / "other"
+    other.mkdir()
+    assert directory.samefile(tmp_path)
+    monkeypatch.setattr(captions, "os", SimpleNamespace(name="nt"))
+    for candidate in (other, None, directory, tmp_path / "missing"):
+        monkeypatch.setattr(captions, "_windows_short_name", lambda _, value=candidate: value)
+        assert captions.libass_workdir(directory) == directory
+    monkeypatch.setattr(captions, "_windows_short_name", lambda _: tmp_path)
+    assert captions.libass_workdir(directory) == tmp_path
+
+
+def test_libass_skips_native_lookup_for_short_paths_and_non_windows(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    def unexpected(_):
+        pytest.fail("a short or non-Windows path does not need a Windows alias")
+
+    monkeypatch.setattr(captions, "_windows_short_name", unexpected)
+    monkeypatch.setattr(captions, "os", SimpleNamespace(name="nt"))
+    assert captions.libass_workdir(Path("short")) == Path("short")
+    monkeypatch.setattr(captions, "os", SimpleNamespace(name="posix"))
+    long_path = tmp_path / ("directory" * 32)
+    assert captions.libass_workdir(long_path) == long_path
 
 
 @pytest.mark.parametrize("phrase", ["Съешь ещё этих булок", "The quick brown fox", r"{\fnArial} \N JSON"])

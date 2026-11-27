@@ -359,12 +359,22 @@ class _Attempt:
         args = m.render_args(src.resolve(), out.resolve(), start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
                              video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn)
         started = self.deps.clock()
-        result = self._tool(rt.tools.ffmpeg, args, m.render_timeout_s(end - start), cwd=self.workdir if burn else None)
+        cwd = captions.libass_workdir(self.workdir) if burn else None
+        try:
+            result = self._tool(rt.tools.ffmpeg, args, m.render_timeout_s(end - start), cwd=cwd)
+        except OSError as exc:
+            if burn and getattr(exc, "winerror", None) == 267:
+                raise m.MasterFailed(m.RENDER_FAILED, "Windows could not open the caption working directory. "
+                                     "Check the Factory data directory or choose a shorter path.") from exc
+            raise
         if not result.ok:
             stderr = result.stderr.lower()
             if "no space left" in stderr or "disk full" in stderr or self._disk_low(need):
                 raise DiskFull("no room for the master")
             if burn:
+                if "ass_read_file(" in stderr and "fopen failed" in stderr:
+                    raise m.MasterFailed(m.RENDER_FAILED, "FFmpeg could not open the staged caption files. "
+                                         "Check directory access and path length.")
                 raise m.MasterFailed(m.RENDER_FAILED, f"caption render failed (FFmpeg exit {result.returncode})")
             raise m.MasterFailed(m.RENDER_FAILED, f"FFmpeg exit {result.returncode}: {result.stderr.strip()[-300:]}")
         if burn and not captions.selected_face(result.stderr):

@@ -219,7 +219,7 @@ def test_every_request_is_booked_before_it_is_sent_and_settled_after(disc):
     assert {r["operation"] for r in ledger} == {"search.list", "videos.list", "channels.list", "playlistItems.list"}
     search = [r for r in ledger if r["operation"] == "search.list"]
     assert len(search) == 1 and search[0]["bucket"] == "SEARCH" and search[0]["units"] == 1
-    assert all(r["credential"] == "FIXTURE" and r["cost_source"] == "youtube-quota-2026-06-01" for r in ledger)
+    assert all(r["credential"] == "FIXTURE" and r["cost_source"] == "youtube-quota-2026-11-23" for r in ledger)
     assert all(r["account_id"] == gaming.id and r["profile_id"] == profile["id"] for r in ledger)
 
 
@@ -1381,16 +1381,41 @@ def test_an_unknown_outcome_with_a_new_attempt_marks_the_subject_not_repeated(di
     assert {s["reasons"][0]["code"] for s in ai} == {"AI_NOT_REPEATED"}
 
 
+@pytest.mark.parametrize("outcome,refusal", [("OK", "FACTORY_ALLOWANCE_EXHAUSTED"),
+                                             ("QUOTA_EXCEEDED", "PROVIDER_QUOTA_EXHAUSTED")])
+def test_upload_quota_is_enforced_without_blocking_discovery(disc, outcome, refusal):
+    settings, engine, gaming, _ = disc
+    c = cfg(settings)
+    upload = c.buckets["VIDEO_UPLOADS"].model_copy(update={"factory_allowance_per_day": 1})
+    c = c.model_copy(update={"buckets": {**c.buckets, "VIDEO_UPLOADS": upload}})
+    now = datetime.now(UTC)
+    guard = QuotaGuard(engine, c, "FIXTURE", account_id=gaming.id, clock=lambda: now)
+    with guard.request("videos.insert") as ticket:
+        ticket.settle(outcome, http_status=200 if outcome == "OK" else 403)
+    with pytest.raises(QuotaRefused) as exc, guard.request("videos.insert"):
+        pytest.fail("an exhausted upload bucket admitted a second request")
+    assert exc.value.code == refusal
+    with engine.connect() as conn:
+        buckets = bucket_status(conn, c, now)["buckets"]
+        assert buckets["VIDEO_UPLOADS"]["used"] == 1
+        assert buckets["DEFAULT"]["used"] == buckets["SEARCH"]["used"] == 0
+        assert search_calls_left(conn, c, now, "P" * 26, 3) == (3, None)
+    with guard.request("channels.list") as read:
+        read.settle("OK", http_status=200)
+
+
 def test_the_committed_quota_facts_match_the_verified_google_model():
-    """Re-verified against developers.google.com/youtube/v3 on 2026-10-12 (P5-QUOTA-VERIFIED)."""
+    """Quota schedule verified against the Google references in configs/youtube.toml."""
     c = youtube_config(PROJECT_ROOT / "configs")
     assert (c.buckets["SEARCH"].unit, c.buckets["SEARCH"].google_default_per_day) == ("calls", 100)
     assert (c.buckets["DEFAULT"].unit, c.buckets["DEFAULT"].google_default_per_day) == ("units", 10000)
+    assert (c.buckets["VIDEO_UPLOADS"].unit, c.buckets["VIDEO_UPLOADS"].google_default_per_day) == ("calls", 100)
     assert all(b.factory_allowance_per_day <= b.google_default_per_day for b in c.buckets.values())
     assert (c.operations["search.list"].bucket, c.operations["search.list"].units) == ("SEARCH", 1)
+    assert (c.operations["videos.insert"].bucket, c.operations["videos.insert"].units) == ("VIDEO_UPLOADS", 1)
     for name in ("videos.list", "channels.list", "playlistItems.list"):
         assert (c.operations[name].bucket, c.operations[name].units) == ("DEFAULT", 1)
-    assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-10-12" in c.api.facts_checked
+    assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-11-23" in c.api.facts_checked
 
 
 # -- P5-SCORE-UNIQ ------------------------------------------------------------------------------------

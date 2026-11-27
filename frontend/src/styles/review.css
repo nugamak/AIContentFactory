@@ -247,3 +247,6 @@
   .review-saved-cut,.review-draft-cut { border-color:CanvasText; }
   .review-draft-cut h4 { color:CanvasText; }
 }
+
+.review-source-rights { min-inline-size:0; overflow-wrap:anywhere; }
+.review-source-rights fieldset { min-inline-size:0; }
