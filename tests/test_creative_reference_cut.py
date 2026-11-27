@@ -219,3 +219,20 @@ def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated
     assert decoded.ok, decoded.stderr
     hashes = [row.rsplit(",",1)[-1].strip() for row in decoded.stdout.splitlines() if not row.startswith("#")]
     assert len(hashes) == 2 and hashes[0] != hashes[1]
+
+
+def test_restricted_ambience_cannot_be_relabelled_as_narration(story):
+    api, engine, packet, choices, actor, payload = story
+    raw = owned_wave(1)
+    uploaded = api.post(f"{ROOT}/references?media=audio&rights=LICENSED", headers=UI, content=raw)
+    assert uploaded.status_code == 200
+    digest = sha256(raw).hexdigest()
+    ambience = {"role":"ambience","media":"audio","digest":digest,"rights":"LICENSED",
+                "evidence":"Limited recording permission","exclusions":"Storyboard planning only"}
+    added = api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI,
+                    json={**payload, "references":[*payload["references"], ambience]})
+    assert added.status_code == 200, added.text
+    # Removing the reference from the character does not grant permission to reuse its bytes.
+    assert api.put(f"{ROOT}/characters/{actor}?expected=2", headers=UI, json=payload).status_code == 200
+    with engine.connect() as conn, pytest.raises(ReviewError, match="CUT_NARRATION_RESTRICTED"):
+        cuts.validate_selection(conn, "gaming", packet, choices, (digest, "OWN", "separate grant"))

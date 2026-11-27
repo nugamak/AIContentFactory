@@ -152,8 +152,13 @@ def _narration(conn, slug, grant, *, with_bytes):
     references = select(CreativeVersion.payload["references"]).where(
         CreativeVersion.account_id == account, CreativeVersion.kind == "character")
     for refs in conn.scalars(references):
-        if any(r["digest"] == digest and r["role"] == "voice" for r in refs):
-            refuse("CUT_PLANNING_VOICE_RESTRICTED")
+        for ref in refs:
+            if ref["digest"] != digest:
+                continue
+            if ref["role"] == "voice":
+                refuse("CUT_PLANNING_VOICE_RESTRICTED")
+            if ref.get("exclusions") or ref.get("depicts_real_person"):
+                refuse("CUT_NARRATION_RESTRICTED")
     query = select(CreativeReference.media_type, CreativeReference.data if with_bytes else CreativeReference.digest)
     row = conn.execute(query.where(CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
     if row is None or row[0] != "audio/wav":

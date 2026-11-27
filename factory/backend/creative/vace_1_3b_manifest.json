@@ -1,0 +1,128 @@
+{
+  "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+  "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+  "license": "apache-2.0",
+  "files": [
+    {
+      "path": "model_index.json",
+      "size_bytes": 408,
+      "git_blob_sha1": "f3d1c8ba9a419e17bdbe301508dd7417614089f3",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/model_index.json"
+    },
+    {
+      "path": "scheduler/scheduler_config.json",
+      "size_bytes": 751,
+      "git_blob_sha1": "9bf3f38c31c3621c45cf6f2b0dd57a80cd7052fb",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/scheduler/scheduler_config.json"
+    },
+    {
+      "path": "text_encoder/config.json",
+      "size_bytes": 850,
+      "git_blob_sha1": "6847b0fc2756dd0f1278fd1dde852fdeb1bb6622",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/config.json"
+    },
+    {
+      "path": "text_encoder/model-00001-of-00003.safetensors",
+      "size_bytes": 4935812536,
+      "git_blob_sha1": "3e671d382b9dd6c7fff4cb11756526032d5e6f6c",
+      "sha256_lfs": "a8e861969c7433e707cc5a74065d795d36cca07ec96eb6763eb4083df7248f58",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/model-00001-of-00003.safetensors"
+    },
+    {
+      "path": "text_encoder/model-00002-of-00003.safetensors",
+      "size_bytes": 4983103192,
+      "git_blob_sha1": "b35fc9ac361a2b8ee0289121cd045e00cfe57e49",
+      "sha256_lfs": "d57d948ece4837d850b7a859a4415121d57cacf8b9ee1d4db200c67f592902d7",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/model-00002-of-00003.safetensors"
+    },
+    {
+      "path": "text_encoder/model-00003-of-00003.safetensors",
+      "size_bytes": 1442935480,
+      "git_blob_sha1": "a76bb7245d7e1cb456132b1a8abe2b1e48a87481",
+      "sha256_lfs": "0da9ee284e21d1406df708788db1d502d95d75f69faa25cd26151bf8829b7c5f",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/model-00003-of-00003.safetensors"
+    },
+    {
+      "path": "text_encoder/model.safetensors.index.json",
+      "size_bytes": 22476,
+      "git_blob_sha1": "f3d3d4da90eb33e14c92d88ea346370fa3c0b5b2",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/model.safetensors.index.json"
+    },
+    {
+      "path": "tokenizer/special_tokens_map.json",
+      "size_bytes": 7079,
+      "git_blob_sha1": "2ed25bf989a28d20b5d4b5822fbc24666d12a6f7",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/special_tokens_map.json"
+    },
+    {
+      "path": "tokenizer/spiece.model",
+      "size_bytes": 4548313,
+      "git_blob_sha1": "2fe5f347e9f9367585589ae89e997dfbd5cf802c",
+      "sha256_lfs": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/spiece.model"
+    },
+    {
+      "path": "tokenizer/tokenizer.json",
+      "size_bytes": 16837459,
+      "git_blob_sha1": "9c6427ab2f801c942da4ee9740f1a750d3978a3b",
+      "sha256_lfs": "20a46ac256746594ed7e1e3ef733b83fbc5a6f0922aa7480eda961743de080ef",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/tokenizer.json"
+    },
+    {
+      "path": "tokenizer/tokenizer_config.json",
+      "size_bytes": 61786,
+      "git_blob_sha1": "847870cb2653176fbb3d4661b7ca971c1251ce55",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/tokenizer_config.json"
+    },
+    {
+      "path": "transformer/config.json",
+      "size_bytes": 662,
+      "git_blob_sha1": "02c41b34934400784826e4c4871a4f0bd4dc2380",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/transformer/config.json"
+    },
+    {
+      "path": "transformer/diffusion_pytorch_model-00001-of-00002.safetensors",
+      "size_bytes": 4999964504,
+      "git_blob_sha1": "703c2c9faf39eaf535c111d9cc62c21a9506f17c",
+      "sha256_lfs": "192804a4e10b5bb0a13f5c224bc4ec9707b3b8cc0def8eea005dbce7c9d6752a",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/transformer/diffusion_pytorch_model-00001-of-00002.safetensors"
+    },
+    {
+      "path": "transformer/diffusion_pytorch_model-00002-of-00002.safetensors",
+      "size_bytes": 2146103400,
+      "git_blob_sha1": "27c58e72c20357c2455e70820adadc04c2962abc",
+      "sha256_lfs": "dadaf1d5e9ccf826e2c497aa9fc2756a044f606d0aa919e5405a734a121bcf7e",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/transformer/diffusion_pytorch_model-00002-of-00002.safetensors"
+    },
+    {
+      "path": "transformer/diffusion_pytorch_model.safetensors.index.json",
+      "size_bytes": 114130,
+      "git_blob_sha1": "1a6ddd856b5f37550fab21400eaebbd0d2fa3495",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/transformer/diffusion_pytorch_model.safetensors.index.json"
+    },
+    {
+      "path": "vae/config.json",
+      "size_bytes": 724,
+      "git_blob_sha1": "a5be94e360479a8b513ced12e5d5032bcbd9e60d",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/vae/config.json"
+    },
+    {
+      "path": "vae/diffusion_pytorch_model.safetensors",
+      "size_bytes": 507591892,
+      "git_blob_sha1": "af13d1f7b1bc28a9f1e9cd85cac5da951aead1b3",
+      "sha256_lfs": "d6e524b3fffede1787a74e81b30976dce5400c4439ba64222168e607ed19e793",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/vae/diffusion_pytorch_model.safetensors"
+    }
+  ],
+  "total_bytes": 19037105642,
+  "status": "METADATA_ONLY"
+}
