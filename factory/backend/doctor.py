@@ -198,9 +198,15 @@ class Doctor:
         from sqlalchemy import text
 
         from factory.backend.database.base import make_engine
-        from factory.backend.database.migrate import current_revision, head_revision
+        from factory.backend.database.migrate import startup_schema
 
         url = self.settings.db_url
+        schema = startup_schema(self.settings.db_path, url)
+        detail = f"at {schema.current}, head {schema.head}"
+        self.add(g, "migrations", FAIL if schema.action else OK,
+                 f"{detail} — {schema.action}" if schema.action else detail)
+        if schema.action:
+            return
         engine = make_engine(url)
         try:
             with engine.connect() as conn:
@@ -213,9 +219,6 @@ class Doctor:
                      f"SQLite {version}, journal_mode={mode}, busy_timeout={timeout}, foreign_keys={fk}")
         finally:
             engine.dispose()
-        current, head = current_revision(url), head_revision(url)
-        self.add(g, "migrations", OK if current == head else FAIL,
-                 f"at {current or 'empty'}, head {head}" + ("" if current == head else " — run `factory db upgrade`"))
 
     # -- Queue and workers (Phase 3) -------------------------------------
     def check_queue(self) -> None:
@@ -224,12 +227,13 @@ class Doctor:
         from factory.backend.jobs.control import get_kill_switch
         from factory.backend.jobs.queue import JobQueue
         from factory.backend.workers.gpu_lock import gpu_lock_status
-        from factory.backend.database.migrate import current_revision, head_revision
+        from factory.backend.database.migrate import startup_schema
         from factory.backend.workers.registry import live_workers
 
         url = self.settings.db_url
-        if current_revision(url) != head_revision(url):
-            self.add(g, "queue", WARN, "skipped until the database is at head (`factory db upgrade`)")
+        schema = startup_schema(self.settings.db_path, url)
+        if schema.action:
+            self.add(g, "queue", WARN, f"skipped until the database is ready. {schema.action}")
             return
         engine = make_engine(url)
         try:

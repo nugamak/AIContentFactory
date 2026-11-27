@@ -2,17 +2,17 @@
 
 Local-first, Windows-first engine for discovering, producing and publishing short-form video, starting with the Shorts Autopilot module.
 
-Status: Phase 5 (Discovery Foundation) is closed and merged. Phase 6 is not started. See [`docs/TASKS.md`](docs/TASKS.md).
+The Control Center includes local ingest, clip Review and approval, captions, and publishing preparation. See [`docs/TASKS.md`](docs/TASKS.md) for accepted roadmap milestones and [the Social Hub guide](docs/S3_SOCIAL_HUB_MOCK.md) for the local publishing workflow.
 
 ## First run on the laptop
 
-Needs [uv](https://docs.astral.sh/uv/) (already installed) and Git. No administrator rights.
+Needs [uv](https://docs.astral.sh/uv/), Git and a trusted local FFmpeg distribution with both ffmpeg.exe and ffprobe.exe. In the example below, replace the FFmpeg path with the distribution's bin directory. No administrator rights.
 
 ```powershell
-cd C:\Users\agai2
+cd $HOME
 git clone https://github.com/nugamak/AIContentFactory.git
 cd AIContentFactory
-.\factory.cmd init --ffmpeg-from "C:\Users\agai2\Desktop\ffmpeg-9.0.2-essentials_build\ffmpeg-9.0.2-essentials_build\bin"
+.\factory.cmd init --ffmpeg-from "C:\Tools\ffmpeg\bin"
 .\factory.cmd doctor
 .\factory.cmd test
 ```
@@ -41,6 +41,8 @@ cd AIContentFactory
 | `factory test [pytest args]` | Test suite |
 
 On Windows run them as `.\factory.cmd <command>`.
+
+On first launch, `factory serve` and `factory supervise` check the configured database before starting. Run `factory db status` to see its path, schema revision and the required action. Use `factory init` for a new data directory and `factory db upgrade` for an older Factory schema. If the schema is unrecognized, check `FACTORY_DATA_DIR` and the Factory version before making any changes.
 
 The ASR runtime is optional and not installed by a plain `uv sync`: `uv sync --extra asr` for the CPU, or
 `uv sync --extra asr --extra asr-gpu` on Windows for the GPU (cuBLAS 12 from a pinned wheel; no CUDA Toolkit, no
