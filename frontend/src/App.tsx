@@ -10,6 +10,7 @@ import { accountPath, useCurrentAccount } from "./layout/AccountContext";
 import { UPCOMING } from "./layout/nav";
 import { AccountDetail } from "./pages/AccountDetail";
 import { Accounts } from "./pages/Accounts";
+import { lazy, Suspense } from "react";
 import { Branding } from "./pages/Branding";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { Connections } from "./pages/Connections";
@@ -26,6 +27,8 @@ import { Queue } from "./pages/Queue";
 import { Security } from "./pages/Security";
 import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
+
+const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
 
 /**
  * Every /a/<slug>/ page: the account must be one the factory lists, so an
@@ -84,6 +87,7 @@ export function App() {
           <Route path="discovery" element={<Discovery />} />
           <Route path="review" element={<Review />} />
           <Route path="content" element={<ContentLibrary />} />
+          <Route path="creative-library" element={<Suspense fallback={<SkeletonRows rows={3} />}><CreativeLibrary /></Suspense>} />
           <Route path="content/:id" element={<ContentInspector />} />
           <Route path="branding" element={<Branding />} />
           {UPCOMING.map(({ to, key }) => (

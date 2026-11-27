@@ -1,0 +1,132 @@
+"""A deterministic authoring compiler. All inputs are local data, including user text."""
+import json
+import re
+from importlib.resources import files
+
+from factory.backend.core.ids import hash_payload
+from .contracts import Plan
+from .provider import PROFILES as profiles, assess, export_bindings
+
+
+def load_asset(name):
+    return json.loads(files(__package__).joinpath(name).read_text(encoding="utf-8"))
+
+
+catalog = load_asset("catalog.json")
+groups = load_asset("identity_fields.json")
+cards = {c["id"]: c for c in catalog["cards"]}
+trait_ids = {f["id"] for g in groups for f in g["fields"]}
+slots = re.compile(r"\{\{([\w.]+)\}\}")
+
+
+def card_for(identifier, kind):
+    card = cards.get(identifier)
+    if not card or card["kind"] != kind:
+        raise ValueError(f"Unknown {kind} card")
+    return card
+
+
+def compile_plan(plan: Plan, account, character, consent, secondary=None):
+    identity = character["payload"]
+    locale = plan.language
+    unknown = "Не указано" if locale == "ru" else "Not specified"
+    labels = {field["id"]: field[locale] for group in groups for field in group["fields"]}
+    traits = ", ".join(f"{labels[key]}: {value}" for key, value in sorted(identity["traits"].items()) if value)
+    subject = identity["name"] + (" — " + traits if traits else "")
+    identities = [character] + ([secondary] if secondary else [])
+    available = [{"character_id":p["id"],"character_version":p["version"],**r}
+                for p in identities for r in p["payload"]["references"]]
+    compiled = []
+    provenance = {}
+    def select(identifier, kind):
+        c = card_for(identifier, kind)
+        provenance[identifier] = {"version":c["version"], "sha256":hash_payload(c), "origin":c["provenance"],
+                                  "origin_id":c["origin_id"], "source":catalog["origins"][c["provenance"]],"snapshot":c}
+        return c
+    if plan.workflow:
+        select(plan.workflow, "workflow")
+    position = 0
+    for index, shot in enumerate(plan.shots, 1):
+        lookup = {f"{r['character_id']}:{r['role']}:{r['digest']}":r for r in available}
+        if shot.bindings is not None and (len(set(shot.bindings))!=len(shot.bindings) or not set(shot.bindings)<=lookup.keys()):
+            raise ValueError("Invalid shot reference")
+        bindings = list(lookup.values()) if shot.bindings is None else [lookup[k] for k in shot.bindings]
+        provider_map = export_bindings(plan.profile, bindings)
+        names = {p["id"]:p["payload"]["name"] for p in identities}
+        ref_lines = []
+        for ref in provider_map:
+            label = ref["alias"] or ref["digest"]
+            line = f"{label} / {names[ref['character_id']]} (v{ref['character_version']}) / {ref['role']}"
+            if ref["exclusions"]:
+                prefix = "Исключить" if locale == "ru" else "Exclude"
+                line += f" [{prefix}: {ref['exclusions']}]"
+            ref_lines.append(line)
+        refs = "; ".join(ref_lines) or unknown
+        camera = select(shot.camera, "camera")
+        light = select(shot.light, "light")
+        style = select(shot.style, "style")
+        recipe = select(shot.recipe, "recipe")
+        direction = shot.camera_direction or camera["text"][locale]
+        lighting = shot.lighting_direction or light["text"][locale]
+        look = shot.style_direction or style["text"][locale]
+        fields = {"character.identity_summary":subject, "character.body_summary":identity["traits"].get("build") or unknown,
+                  "lighting.description":lighting, "style.description":look, "scene.outfit":shot.outfit or unknown,
+                  "aspect_ratio":plan.ratio, "duration_s":str(shot.duration), "references.roles":refs,
+                  "scene.action":shot.action, "scene.location":shot.scene, "shot.camera_description":direction,
+                  "scene.topic":plan.goal, "scene.product":plan.goal, "scene.shot_id":str(index),
+                  "scene.change_request":shot.note or unknown}
+        text = slots.sub(lambda match: fields[match[1]], recipe["text"][locale])
+        instruction = [plan.goal,subject,shot.scene,shot.action,lighting,look,shot.outfit,shot.emotion,shot.dialogue,shot.note,
+                       shot.start_pose,shot.end_state,shot.target,shot.preservation,shot.easing,shot.spatial_position]
+        if secondary:
+            actor = secondary["payload"]
+            instruction.append(actor["name"]+" — "+", ".join(f"{labels[k]}: {v}" for k,v in sorted(actor["traits"].items()) if v))
+        if bindings:
+            instruction.append(refs)
+        for setting in ("music","captions"):
+            value = getattr(plan,setting)
+            if value!="unspecified":
+                instruction.append(f"{setting}: {value}")
+        status = profiles[plan.profile]["numeric_camera"]
+        if status in ("SUPPORTED_FOR_EXPORT","APPROXIMATED"):
+            instruction.append(direction)
+            if shot.lens_mm is not None:
+                instruction.append(f"{shot.lens_mm} mm")
+        # A still-image brief exposes motion requests as unsupported, not as applied parameters.
+        if status in ("UNSUPPORTED","UNVERIFIED") and "shot.camera_description" in slots.findall(recipe["text"][locale]):
+            text = slots.sub(lambda m: (unknown if m[1]=="shot.camera_description" else fields[m[1]]), recipe["text"][locale])
+        row = {"number":index, "start_s":position, "end_s":position+shot.duration, "recipe_text":text,
+               "prompt":"\n".join([text,*filter(None,instruction),f"{shot.duration} s · {plan.ratio}"]),
+               "camera_status":status,"references":bindings,"identity_locked":True}
+        operation = recipe["details"]["operation"]
+        row["operation"] = operation
+        row["provider_bindings"] = provider_map
+        row["warnings"] = assess(plan, shot, operation, identities, row["prompt"], bindings)
+        for field in recipe["details"].get("requires", []):
+            if field in ("target", "preservation", "end_state", "start_pose", "spatial_position") and not getattr(shot, field):
+                row["warnings"].append(field.upper()+"_REQUIRED")
+        if operation == "image_to_video" and not any(ref["media"] == "image" for ref in bindings):
+            row["warnings"].append("IMAGE_REFERENCE_REQUIRED")
+        if operation == "multi_character" and not secondary:
+            row["warnings"].append("SECOND_CHARACTER_REQUIRED")
+        roles = {r["role"] for r in bindings}
+        if operation == "first_last" and not {"first_frame","last_frame"} <= roles:
+            row["warnings"].append("FRAME_BINDINGS_REQUIRED")
+        if operation == "first_last" and plan.profile in ("ark25","ark25flash") and bindings:
+            if len(bindings) != 2 or {ref["role"] for ref in bindings} != {"first_frame","last_frame"}:
+                row["warnings"].append("EXACT_FRAME_PAIR_REQUIRED")
+        if operation in ("extend","motion_reference","edit","transition") and not any(r["media"]=="video" for r in bindings):
+            row["warnings"].append("VIDEO_REFERENCE_REQUIRED")
+        if plan.profile == "structured_previs":
+            camera_plan = {**camera["details"], "direction":direction, "duration":shot.duration}
+            overrides = {"lens_mm":shot.lens_mm, "start_pose":shot.start_pose, "end_pose":shot.end_state,
+                         "easing":shot.easing, "target":shot.target}
+            camera_plan.update({key:value for key,value in overrides.items() if value})
+            row["camera_plan"] = camera_plan
+        compiled.append(row)
+        position += shot.duration
+    data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan.model_dump(mode="json"),
+          "character":character,"second_character":secondary,"consent":consent,"cards":provenance,"capabilities":profiles[plan.profile],
+          "local_inference_cost":0,"provider_estimate":None,
+          "duration_s":position,"shots":compiled,"external_calls":False,"publication_authorized":False}
+    return {"document":data,"sha256":hash_payload(data)}

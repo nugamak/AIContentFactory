@@ -1,0 +1,490 @@
+[
+  {
+    "en": "Identity and proportions",
+    "ru": "Облик и пропорции",
+    "fields": [
+      {
+        "id": "age_appearance",
+        "en": "Age appearance",
+        "ru": "Возрастной образ"
+      },
+      {
+        "id": "build",
+        "en": "Build",
+        "ru": "Телосложение"
+      },
+      {
+        "id": "height",
+        "en": "Height",
+        "ru": "Рост"
+      },
+      {
+        "id": "proportions",
+        "en": "Proportions",
+        "ru": "Пропорции"
+      },
+      {
+        "id": "silhouette",
+        "en": "Silhouette",
+        "ru": "Силуэт"
+      },
+      {
+        "id": "visual_style",
+        "en": "Visual style",
+        "ru": "Постоянный стиль"
+      }
+    ]
+  },
+  {
+    "en": "Head and face",
+    "ru": "Голова и лицо",
+    "fields": [
+      {
+        "id": "head_shape",
+        "en": "Head shape",
+        "ru": "Форма головы"
+      },
+      {
+        "id": "face_proportions",
+        "en": "Face proportions",
+        "ru": "Пропорции лица"
+      },
+      {
+        "id": "forehead",
+        "en": "Forehead",
+        "ru": "Лоб"
+      },
+      {
+        "id": "temples",
+        "en": "Temples",
+        "ru": "Виски"
+      },
+      {
+        "id": "cheekbones",
+        "en": "Cheekbones",
+        "ru": "Скулы"
+      },
+      {
+        "id": "jaw",
+        "en": "Jaw",
+        "ru": "Челюсть"
+      },
+      {
+        "id": "chin",
+        "en": "Chin",
+        "ru": "Подбородок"
+      },
+      {
+        "id": "ears",
+        "en": "Ears",
+        "ru": "Уши"
+      },
+      {
+        "id": "facial_asymmetry",
+        "en": "Facial asymmetry",
+        "ru": "Асимметрия лица"
+      }
+    ]
+  },
+  {
+    "en": "Eyes and eyelids",
+    "ru": "Глаза и веки",
+    "fields": [
+      {
+        "id": "eye_color",
+        "en": "Eye color",
+        "ru": "Цвет глаз"
+      },
+      {
+        "id": "iris_hues",
+        "en": "Iris hues",
+        "ru": "Оттенки радужки"
+      },
+      {
+        "id": "iris_pattern",
+        "en": "Iris pattern",
+        "ru": "Рисунок радужки"
+      },
+      {
+        "id": "limbal_ring",
+        "en": "Limbal ring",
+        "ru": "Внешнее кольцо"
+      },
+      {
+        "id": "eye_shape",
+        "en": "Eye shape",
+        "ru": "Форма глаз"
+      },
+      {
+        "id": "eye_size",
+        "en": "Eye size",
+        "ru": "Размер"
+      },
+      {
+        "id": "eye_depth",
+        "en": "Eye depth",
+        "ru": "Посадка"
+      },
+      {
+        "id": "eye_distance",
+        "en": "Eye distance",
+        "ru": "Расстояние"
+      },
+      {
+        "id": "eye_corners",
+        "en": "Eye corners",
+        "ru": "Уголки глаз"
+      },
+      {
+        "id": "upper_lid",
+        "en": "Upper lid",
+        "ru": "Верхнее веко"
+      },
+      {
+        "id": "lower_lid",
+        "en": "Lower lid",
+        "ru": "Нижнее веко"
+      },
+      {
+        "id": "lid_folds",
+        "en": "Lid folds",
+        "ru": "Складка века"
+      },
+      {
+        "id": "lashes",
+        "en": "Lashes",
+        "ru": "Ресницы"
+      },
+      {
+        "id": "eye_asymmetry",
+        "en": "Eye asymmetry",
+        "ru": "Различия слева и справа"
+      },
+      {
+        "id": "gaze",
+        "en": "Gaze",
+        "ru": "Характер взгляда"
+      }
+    ]
+  },
+  {
+    "en": "Brows",
+    "ru": "Брови",
+    "fields": [
+      {
+        "id": "brow_arch",
+        "en": "Brow arch",
+        "ru": "Изгиб"
+      },
+      {
+        "id": "brow_thickness",
+        "en": "Brow thickness",
+        "ru": "Толщина"
+      },
+      {
+        "id": "brow_density",
+        "en": "Brow density",
+        "ru": "Густота"
+      },
+      {
+        "id": "brow_color",
+        "en": "Brow color",
+        "ru": "Оттенок бровей"
+      },
+      {
+        "id": "brow_position",
+        "en": "Brow position",
+        "ru": "Положение"
+      },
+      {
+        "id": "brow_asymmetry",
+        "en": "Brow asymmetry",
+        "ru": "Асимметрия бровей"
+      }
+    ]
+  },
+  {
+    "en": "Nose and mouth",
+    "ru": "Нос и рот",
+    "fields": [
+      {
+        "id": "nose_bridge",
+        "en": "Nose bridge",
+        "ru": "Переносица"
+      },
+      {
+        "id": "nose_dorsum",
+        "en": "Nose dorsum",
+        "ru": "Спинка"
+      },
+      {
+        "id": "nose_width",
+        "en": "Nose width",
+        "ru": "Ширина носа"
+      },
+      {
+        "id": "nose_tip",
+        "en": "Nose tip",
+        "ru": "Кончик"
+      },
+      {
+        "id": "nostrils",
+        "en": "Nostrils",
+        "ru": "Крылья"
+      },
+      {
+        "id": "nose_asymmetry",
+        "en": "Nose asymmetry",
+        "ru": "Асимметрия носа"
+      },
+      {
+        "id": "lip_shape",
+        "en": "Lip shape",
+        "ru": "Форма губ"
+      },
+      {
+        "id": "upper_lip",
+        "en": "Upper lip",
+        "ru": "Верхняя губа"
+      },
+      {
+        "id": "lower_lip",
+        "en": "Lower lip",
+        "ru": "Нижняя губа"
+      },
+      {
+        "id": "lip_outline",
+        "en": "Lip outline",
+        "ru": "Контур"
+      },
+      {
+        "id": "lip_color",
+        "en": "Lip color",
+        "ru": "Цвет губ"
+      },
+      {
+        "id": "mouth_corners",
+        "en": "Mouth corners",
+        "ru": "Уголки рта"
+      },
+      {
+        "id": "smile",
+        "en": "Smile",
+        "ru": "Улыбка"
+      },
+      {
+        "id": "teeth",
+        "en": "Teeth",
+        "ru": "Подтверждённые особенности зубов"
+      }
+    ]
+  },
+  {
+    "en": "Skin and expression lines",
+    "ru": "Кожа и мимические линии",
+    "fields": [
+      {
+        "id": "skin_tone",
+        "en": "Skin tone",
+        "ru": "Тон кожи"
+      },
+      {
+        "id": "undertone",
+        "en": "Undertone",
+        "ru": "Подтон"
+      },
+      {
+        "id": "skin_texture",
+        "en": "Skin texture",
+        "ru": "Текстура"
+      },
+      {
+        "id": "pores",
+        "en": "Pores",
+        "ru": "Поры"
+      },
+      {
+        "id": "freckles",
+        "en": "Freckles",
+        "ru": "Веснушки"
+      },
+      {
+        "id": "moles",
+        "en": "Moles",
+        "ru": "Родинки и положение"
+      },
+      {
+        "id": "pigmentation",
+        "en": "Pigmentation",
+        "ru": "Пигментация"
+      },
+      {
+        "id": "scars",
+        "en": "Scars",
+        "ru": "Шрамы и сторона"
+      },
+      {
+        "id": "cheek_texture",
+        "en": "Cheek texture",
+        "ru": "Щёки"
+      },
+      {
+        "id": "nose_texture",
+        "en": "Nose texture",
+        "ru": "Текстура носа"
+      },
+      {
+        "id": "forehead_texture",
+        "en": "Forehead texture",
+        "ru": "Текстура лба"
+      },
+      {
+        "id": "forehead_lines",
+        "en": "Forehead lines",
+        "ru": "Линии лба"
+      },
+      {
+        "id": "glabellar_lines",
+        "en": "Glabellar lines",
+        "ru": "Межбровные складки"
+      },
+      {
+        "id": "crow_feet",
+        "en": "Crow feet",
+        "ru": "У внешних уголков глаз"
+      },
+      {
+        "id": "under_eye_lines",
+        "en": "Under eye lines",
+        "ru": "Под нижними веками"
+      },
+      {
+        "id": "nasolabial_folds",
+        "en": "Nasolabial folds",
+        "ru": "Носогубные складки"
+      },
+      {
+        "id": "mouth_lines",
+        "en": "Mouth lines",
+        "ru": "У рта"
+      },
+      {
+        "id": "line_depth",
+        "en": "Line depth",
+        "ru": "Выраженность и условия"
+      },
+      {
+        "id": "line_asymmetry",
+        "en": "Line asymmetry",
+        "ru": "Сторона и асимметрия"
+      }
+    ]
+  },
+  {
+    "en": "Hair",
+    "ru": "Волосы",
+    "fields": [
+      {
+        "id": "hair_color",
+        "en": "Hair color",
+        "ru": "Цвет волос"
+      },
+      {
+        "id": "hair_length",
+        "en": "Hair length",
+        "ru": "Длина"
+      },
+      {
+        "id": "hair_texture",
+        "en": "Hair texture",
+        "ru": "Текстура волос"
+      },
+      {
+        "id": "hair_density",
+        "en": "Hair density",
+        "ru": "Густота"
+      },
+      {
+        "id": "hairline",
+        "en": "Hairline",
+        "ru": "Линия роста"
+      },
+      {
+        "id": "parting",
+        "en": "Parting",
+        "ru": "Пробор"
+      },
+      {
+        "id": "hairstyle",
+        "en": "Hairstyle",
+        "ru": "Причёска"
+      },
+      {
+        "id": "facial_hair",
+        "en": "Facial hair",
+        "ru": "Борода и усы"
+      }
+    ]
+  },
+  {
+    "en": "Movement, voice and continuity",
+    "ru": "Поведение, голос и непрерывность",
+    "fields": [
+      {
+        "id": "posture",
+        "en": "Posture",
+        "ru": "Осанка"
+      },
+      {
+        "id": "gait",
+        "en": "Gait",
+        "ru": "Походка"
+      },
+      {
+        "id": "gestures",
+        "en": "Gestures",
+        "ru": "Характерные жесты"
+      },
+      {
+        "id": "expressions",
+        "en": "Expressions",
+        "ru": "Мимика"
+      },
+      {
+        "id": "speech",
+        "en": "Speech",
+        "ru": "Манера речи"
+      },
+      {
+        "id": "speech_rate",
+        "en": "Speech rate",
+        "ru": "Темп речи"
+      },
+      {
+        "id": "timbre",
+        "en": "Timbre",
+        "ru": "Тембр"
+      },
+      {
+        "id": "pronunciation",
+        "en": "Pronunciation",
+        "ru": "Произношение"
+      },
+      {
+        "id": "spoken_language",
+        "en": "Spoken language",
+        "ru": "Язык реплик"
+      },
+      {
+        "id": "identity_constraints",
+        "en": "Identity constraints",
+        "ru": "Неизменные признаки"
+      },
+      {
+        "id": "default_wardrobe",
+        "en": "Default wardrobe",
+        "ru": "Базовый костюм"
+      }
+    ]
+  }
+]
