@@ -34,8 +34,11 @@ def test_populated_upgrade_backup_and_empty_downgrade(settings):
     before = existing_rows(settings.db_path)
     assert len(before["platform_connections"]) == 2
     backup = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
-    assert current_revision(settings.db_url) == "0017"
-    assert backup and existing_rows(backup) == before == existing_rows(settings.db_path)
+    assert current_revision(settings.db_url) == "0018"
+    assert backup and existing_rows(backup) == before
+    # Upgrading declared YouTube destinations never seeds mock social grants or publication history.
+    empty_hub = {name: [] for name in ("social_links", "social_requests", "social_reservations", "social_events")}
+    assert existing_rows(settings.db_path) == {**before, **empty_hub}
     with closing(sqlite3.connect(backup)) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
         assert db.execute("SELECT name FROM sqlite_master WHERE name='youtube_package_markers'").fetchall() == []

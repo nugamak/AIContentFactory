@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
 import type { Job, JobState, UploadObservation } from "../api/types";
@@ -15,6 +15,7 @@ import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
 import { PublicationVisibility } from "./PublicationVisibility";
+import { socialCopy } from "./socialCopy";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
 const FILTERS: Record<FilterKey, readonly JobState[] | null> = {
@@ -123,18 +124,20 @@ function queueObservation(job: Job): UploadObservation | null {
 }
 
 function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?: string; observation: UploadObservation | null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const social = socialCopy[lang];
   const fmt = useFmt();
   const x = t.queue;
   const upload = job.stage === "s3.youtube.upload" && job.resource_class === "PUB";
   const xPost = job.stage === "s3.x.publish" && job.resource_class === "PUB";
+  const socialMock = job.stage === "s3.social.mock" && job.resource_class === "PUB";
   const result = job.result;
   const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
     && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
     && isYouTubeVideoId(result.video_id) ? result.video_id : null;
   const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
     && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
-  const showUploadOutcome = xPost || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
+  const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
   const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
     && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
   return (
@@ -156,6 +159,14 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
         <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
       </dl>
       <div className="stack-sm">
+        {socialMock && <div>
+          <strong>{social.local}</strong>
+          <p>{job.state === "PUBLISH_STATUS_UNKNOWN" ? social.reason :
+            job.state === "COMPLETED" && result?.mode === "MOCK" && result.phase === "COMPLETED"
+              && typeof result.post_id === "string" && /^mock:(X|YOUTUBE|INSTAGRAM|TIKTOK|THREADS|BLUESKY):\S+$/.test(result.post_id)
+              ? <>{social.receipt} <code>{result.post_id}</code></> : social.receiptMissing}</p>
+          {accountSlug && <Link to={"/a/" + encodeURIComponent(accountSlug) + "/social"}>{social.open}</Link>}
+        </div>}
         {xPost && <div role="status" aria-atomic="true">
           {postId ? <p>{x.xPostConfirmed} <code translate="no">{postId}</code></p>
             : <p>{mediaUnknown ? x.xMediaUnknown
@@ -263,7 +274,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
         <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {job.stage !== "s3.x.publish" && RETRYABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>
@@ -273,7 +284,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
                 {x.pause}
               </Button>
             </Tooltip>
-            {job.stage !== "s3.x.publish" && CANCELLABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && CANCELLABLE.includes(job.state) && (
               <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" onConfirm={() => run("cancel")}>
                 {x.cancel}
               </ConfirmButton>

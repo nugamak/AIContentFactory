@@ -28,6 +28,7 @@ from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job, PublicationAttempt, YouTubeTransfer
 from factory.backend.jobs.control import kill_switch_engaged
+from factory.backend.jobs import social_journal
 from factory.backend.jobs.retry import PermanentJobError, backoff_delay, classify
 from factory.backend.jobs.states import (
     ACTIVE,
@@ -199,7 +200,7 @@ class JobQueue:
         now = now or utcnow()
         with write_transaction(self.engine) as conn:
             current = self._fenced(conn, lease, S.COMPLETED)
-            if current["stage"] in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE):
+            if current["stage"] in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE, social_journal.STAGE):
                 recorded = _finish_claimed_upload(conn, lease.job_id, current["stage"], current["state"], now)
                 if recorded is None:
                     raise PermanentJobError("Cannot complete an upload without a recorded submission attempt.")
@@ -235,6 +236,8 @@ class JobQueue:
                 return recorded
             target, next_at = self._after_failure(error_class, current["attempts"], current["max_attempts"], now)
             check_transition(current["state"], target)
+            if current["stage"] == social_journal.STAGE and target in (S.FAILED, S.DEAD_LETTER):
+                social_journal.append(conn, lease.job_id, "BLOCKED")
             conn.execute(
                 update(_jobs).where(_jobs.c.id == lease.job_id)
                 .values(state=target.value, error_class=error_class.value, last_error=message,
@@ -386,6 +389,8 @@ class JobQueue:
 
 def _finish_claimed_upload(conn: Connection, job_id: str, stage: str, state: str, now: datetime) -> JobState | None:
     """Once a submission may have crossed the network, only its durable receipt can confirm success."""
+    if stage == social_journal.STAGE:
+        return social_journal.settle(conn, job_id, state, now)
     if stage == X_UPLOAD_STAGE and state == S.RUNNING:
         progress = conn.execute(select(_jobs.c.result).where(_jobs.c.id == job_id)).scalar()
         if progress and progress.get("inflight"):
@@ -461,12 +466,17 @@ def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) 
 
 
 def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: datetime | None = None,
-              x_account: str | None = None) -> bool:
+              x_account: str | None = None, social_account: str | None = None) -> bool:
     """Cancel in the caller's transaction. Return True only when cancellation was recorded."""
     now = now or utcnow()
     row = conn.execute(select(_jobs.c.stage, _jobs.c.state, _jobs.c.account_id).where(_jobs.c.id == job_id)).one_or_none()
     if row is None:
         raise JobNotFound(job_id)
+    if row.stage == social_journal.STAGE:
+        if not social_account or row.account_id != social_account:
+            raise InvalidTransition(row.state, S.CANCELLED)
+        if row.state == S.PUBLISH_STATUS_UNKNOWN:
+            return False
     if row.stage == X_UPLOAD_STAGE:
         if x_account is None or row.account_id != x_account:
             raise InvalidTransition(row.state, S.CANCELLED)
@@ -480,6 +490,8 @@ def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: 
     if row.state in TERMINAL or _finish_claimed_upload(conn, job_id, row.stage, row.state, now) is not None:
         return False
     check_transition(row.state, S.CANCELLED)
+    if row.stage == social_journal.STAGE:
+        social_journal.append(conn, job_id, "CANCELLED")
     conn.execute(
         update(_jobs).where(_jobs.c.id == job_id)
         .values(state=S.CANCELLED.value, last_error=reason, finished_at=now, **_cleared_lease(now))
@@ -491,7 +503,7 @@ def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, no
     """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
     now = now or utcnow()
     state = _state_in(conn, job_id)
-    if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() == X_UPLOAD_STAGE:
+    if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() in (X_UPLOAD_STAGE, social_journal.STAGE):
         raise InvalidTransition(state, S.QUEUED)
     if state is S.PUBLISH_STATUS_UNKNOWN:
         # Section 102 reserves this transition for reconciliation after the remote outcome is known.

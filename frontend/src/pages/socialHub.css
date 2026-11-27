@@ -1,0 +1,16 @@
+.social-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  align-items: start;
+  gap: var(--s-4);
+}
+.social-controls { display: flex; align-items: end; flex-wrap: wrap; gap: var(--s-3); }
+.social-controls .field { flex: 1 1 12rem; min-width: 0; }
+.social-hub .input { width: 100%; min-width: 0; max-width: 100%; }
+.social-hub code, .social-text { overflow-wrap: anywhere; }
+.social-text { white-space: pre-wrap; }
+.social-proof, .social-scope { color: var(--text-2); }
+.social-list { padding: 0; margin: 0; list-style: none; }
+.social-list > li { padding: var(--s-3) 0; border-top: 1px solid var(--border); }
+.social-list > li > * + * { margin-top: var(--s-2); }
+.social-list summary { cursor: pointer; }

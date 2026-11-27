@@ -1,0 +1,106 @@
+"""Account-scoped Social Hub. Every mutation here is local or uses an in-process mock."""
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from sqlalchemy.orm import Session
+
+from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.review.service import ReviewError, account_id
+from factory.backend.services import social_hub as hub
+from factory.backend.services.config_service import resolve_for_account
+
+router = APIRouter(prefix="/api/accounts/{slug}/social", tags=["social hub"])
+Identifier = Annotated[str, Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
+Version = Annotated[StrictInt, Field(ge=1)]
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Link(Body):
+    platform: str = Field(max_length=12)
+    external_id: str = Field(min_length=1, max_length=160)
+    label: str = Field(min_length=1, max_length=100)
+    scopes: list[Annotated[str, Field(min_length=1,max_length=200)]] = Field(max_length=12)
+    expected_version: Version | None = None
+
+
+class Revoke(Body):
+    expected_version: Version
+
+
+class Master(Body):
+    item_id: Identifier
+    edit_id: Identifier
+    artifact_id: Identifier
+    decision_id: Identifier
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    rights_version: Version
+
+
+class Destination(Body):
+    connection_id: Identifier
+    version: Version
+    text: str = Field(min_length=1,max_length=120)
+
+
+class Plan(Body):
+    request_id: UUID
+    master: Master
+    targets: list[Destination] = Field(min_length=1,max_length=12)
+    local_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    timezone: str = Field(min_length=1,max_length=80)
+
+
+def _scope(request, slug):
+    engine = request.app.state.engine
+    return engine, _call(account_id, engine, slug)
+
+
+def _zone(engine, slug):
+    with Session(engine) as session:
+        return str(resolve_for_account(session, slug)[1].config.account.timezone)
+
+
+def _call(fn, *args):
+    try:
+        return fn(*args)
+    except ReviewError as exc:
+        raise HTTPException(exc.status, detail={"code":exc.code, "message":exc.message}) from exc
+
+
+@router.get("")
+def overview(slug: str, request: Request):
+    engine, account = _scope(request, slug)
+    return _call(hub.overview, engine, account, _zone(engine, slug))
+
+
+@router.put("/connections")
+def link(slug: str, body: Link, request: Request):
+    return _call(hub.link, *_scope(request, slug), body.model_dump())
+
+
+@router.post("/connections/{connection_id}/revoke")
+def revoke(slug: str, connection_id: Identifier, body: Revoke, request: Request):
+    return _call(hub.revoke, *_scope(request, slug), connection_id, body.expected_version)
+
+
+@router.post("/plans")
+def plan(slug: str, body: Plan, request: Request):
+    engine, account = _scope(request, slug)
+    return _call(hub.schedule, engine, MediaPaths(request.app.state.settings.media_dir), account,
+                 body.model_dump(mode="json"), _zone(engine, slug))
+
+
+@router.post("/jobs/{job_id}/simulate")
+def simulate(slug: str, job_id: Identifier, request: Request, body: Body | None = None):
+    engine, account = _scope(request, slug)
+    return _call(hub.run_now, engine, MediaPaths(request.app.state.settings.media_dir), account, job_id)
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel(slug: str, job_id: Identifier, request: Request, body: Body | None = None):
+    return _call(hub.cancel, *_scope(request, slug), job_id)
