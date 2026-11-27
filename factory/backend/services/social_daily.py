@@ -355,6 +355,35 @@ def preview_bytes(engine, slug, key):
         return data
 
 
+def production_packet(engine, slug, key):
+    """Export locally authored directions from this entry and its exact frozen plan."""
+    with engine.connect() as conn:
+        account = _account(conn, slug)
+        row = _entry(conn, account, key)
+        frozen = _plan(conn, account, row["plan_id"], row["plan_version"])
+        if frozen["sha256"] != row["plan_sha256"]:
+            fail("DAILY_PLAN_CHANGED")
+        doc, brief = frozen["document"], row["brief"]
+        actors = [a for a in (doc["character"], doc.get("second_character")) if a]
+        cast = [{"id": a["id"], "version": a["version"], "sha256": a["sha256"],
+                 "name": a["payload"]["name"], "traits": a["payload"]["traits"]} for a in actors]
+        shots = []
+        for direction, compiled in zip(brief["shots"], doc["shots"], strict=True):
+            refs = [{k: ref[k] for k in ("digest", "role", "media", "character_id", "character_version")}
+                    for ref in compiled["references"]]
+            shots.append({**direction, "number": compiled["number"], "prompt": compiled["prompt"],
+                          "references": refs, "warnings": compiled["warnings"]})
+        packet = {
+            "schema": "factory.daily-production.v1", "account_slug": slug, "entry_id": key,
+            "plan_id": row["plan_id"], "plan_version": row["plan_version"],
+            "plan_sha256": row["plan_sha256"], "brief_key": brief["key"], "day": row["day"],
+            "duration_s": doc["duration_s"], "ratio": doc["plan"]["ratio"], "language": brief["language"],
+            "scenario": brief["scenario"], "cast": cast, "shots": shots,
+            "external_transfer_authorized": False, "publication_authorized": False,
+        }
+        return {**packet, "packet_sha256": hash_payload(packet)}
+
+
 def bind_run(engine, paths, slug, key, run_id, confirmed_source_sha256):
     query = (select(Artifact.id, Artifact.sha256, Artifact.rel_path, Artifact.size_bytes)
              .join(PipelineRun, PipelineRun.source_artifact_id == Artifact.id)

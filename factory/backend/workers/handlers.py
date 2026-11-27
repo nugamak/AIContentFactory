@@ -31,6 +31,7 @@ def load_handlers(*, private_upload: Handler | None = None) -> dict[str, Handler
     importlib.import_module("factory.backend.review.render")          # registers s2.approval_render (S2.2A)
     importlib.import_module("factory.backend.services.social_hub")   # offline social publication fixtures
     importlib.import_module("factory.backend.services.social_daily")  # local daily creative jobs
+    importlib.import_module("factory.backend.services.daily_assembly")
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     if private_upload is None:
