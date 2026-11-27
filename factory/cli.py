@@ -586,6 +586,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="factory", description="AI Content Factory")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    from factory.x_pilot_cli import register as register_x_pilot
+
+    register_x_pilot(sub)
 
     p = sub.add_parser("doctor", help="check the machine and the installation")
     p.add_argument("--quick", action="store_true", help="skip FFmpeg runtime tests")

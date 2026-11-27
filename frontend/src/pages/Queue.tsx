@@ -127,11 +127,16 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   const fmt = useFmt();
   const x = t.queue;
   const upload = job.stage === "s3.youtube.upload" && job.resource_class === "PUB";
+  const xPost = job.stage === "s3.x.publish" && job.resource_class === "PUB";
   const result = job.result;
   const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
     && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
     && isYouTubeVideoId(result.video_id) ? result.video_id : null;
-  const showUploadOutcome = upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED");
+  const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
+    && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
+  const showUploadOutcome = xPost || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
+  const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
+    && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
   return (
     <div className="grid grid-2 queue-job-details" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
       <dl className="kv">
@@ -151,6 +156,11 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
         <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
       </dl>
       <div className="stack-sm">
+        {xPost && <div role="status" aria-atomic="true">
+          {postId ? <p>{x.xPostConfirmed} <code translate="no">{postId}</code></p>
+            : <p>{mediaUnknown ? x.xMediaUnknown
+              : job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED" ? x.xPostUnknown : x.xPostNoReceipt}</p>}
+        </div>}
         {upload && (
           <div role="status" aria-atomic="true">
             {job.state === "PUBLISH_STATUS_UNKNOWN" && <>
@@ -253,7 +263,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
         <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {RETRYABLE.includes(job.state) && (
+            {job.stage !== "s3.x.publish" && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>
@@ -263,7 +273,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
                 {x.pause}
               </Button>
             </Tooltip>
-            {CANCELLABLE.includes(job.state) && (
+            {job.stage !== "s3.x.publish" && CANCELLABLE.includes(job.state) && (
               <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" onConfirm={() => run("cancel")}>
                 {x.cancel}
               </ConfirmButton>
