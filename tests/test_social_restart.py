@@ -57,6 +57,14 @@ assert result['state'] == 'PUBLISH_STATUS_UNKNOWN' and result['post_id'] is None
     assert [event["kind"] for event in saved["events"]] == ["SCHEDULED", "SUBMITTING", "UNKNOWN"]
 
 
+def _review_schema(db):
+    from test_migration_0008 import items_of_ddl
+
+    return {table: items_of_ddl(db.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone()[0]) for table in ("content_items", "edit_document_versions")}
+
+
 def test_completed_batch_history_survives_refused_downgrade(settings):
     settings.ensure_dirs()
     cfg = alembic_config(settings.db_url)
@@ -65,6 +73,9 @@ def test_completed_batch_history_survives_refused_downgrade(settings):
         db.execute("CREATE TABLE upgrade_fixture (original TEXT NOT NULL)")
         db.execute("INSERT INTO upgrade_fixture VALUES ('Wave A')")
         db.commit()
+    command.upgrade(cfg, "0021")
+    with closing(sqlite3.connect(settings.db_path)) as db:
+        schema_21 = _review_schema(db)
     command.upgrade(cfg, "head")
     with closing(sqlite3.connect(settings.db_path)) as db:
         db.execute("INSERT INTO social_batch_previews VALUES (?, '2026-11-27', '2026-11-26')", ("a" * 64,))
@@ -73,6 +84,11 @@ def test_completed_batch_history_survives_refused_downgrade(settings):
         command.downgrade(cfg, "0020")
     with closing(sqlite3.connect(settings.db_path)) as db:
         assert db.execute("SELECT * FROM upgrade_fixture").fetchone() == ("Wave A",)
-        assert db.execute("SELECT digest FROM social_batch_previews").fetchone() == ("a" * 64,)
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0022",)
+        assert db.execute("SELECT digest, expires_at, submitted_at FROM social_batch_previews").fetchall() == [
+            ("a" * 64, "2026-11-27", "2026-11-26")
+        ]
+        # SQLite commits each revision separately. 0021 refuses before its first DDL.
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0021",)
+        assert _review_schema(db) == schema_21
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
