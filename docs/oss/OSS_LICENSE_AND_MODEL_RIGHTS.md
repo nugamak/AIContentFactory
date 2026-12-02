@@ -14,3 +14,17 @@
 | Pose, example media and workflows | Repository code licenses do not establish media ownership, performer consent or terms of embedded assets. | Asset permission requires a source, hash, license, attribution and verification of restrictions. | Automatic redistribution of gallery imagery is blocked. [Pose gallery](https://github.com/anhao/ai-pose-gallery-zh) |
 
 The inventory preserves inherited code and asset notes. A GitHub SPDX label provides repository metadata. Transitive obligations, territories, generated output restrictions and notices remain open wherever the exact artifact has yet to be reviewed.
+
+## Piper voice artifacts
+
+The following are Hugging Face LFS SHA-256 values from the directory API at revision `670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05`. They identify the upstream ONNX bytes. This check read metadata, configuration file identities and model cards only. The GPL Piper runtime would need separate local provisioning. [Voice repository](https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05) · [Maintainer training-chain review](https://github.com/OHF-Voice/piper1-gpl/blob/0f5e822f4fa623e430ca61a059b9b42022c980bd/docs/COMMERCIAL_USE.md)
+
+| Candidate | ONNX bytes | LFS SHA-256 | Data, base and disposition |
+|---|---:|---|---|
+| ru_RU-denis-medium | 63,221,984 | `879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841` | Crowdsourced Russian TTS recordings under CC0, with a CC0 Flemish rdh base. TEST_FIRST for an external runtime. |
+| ru_RU-dmitri-medium | 63,221,984 | `9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a` | Russian CC0 recordings. The Hi-Fi TTS reader 92 base requires CC BY 4.0 attribution. TEST_FIRST. |
+| ru_RU-irina-medium | 63,201,294 | `8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa` | Card gives unknown recording terms and identifies a Lessac base. LICENSE_BLOCKED. |
+| ru_RU-ruslan-medium | 63,201,294 | `72a5f88e0b20928064eb45d88e1daa21f8af62d18613580d32cbb4aed48dcf7f` | RUSLAN corpus under CC BY-NC-SA 4.0 and a Lessac base. LICENSE_BLOCKED for the commercial pilot. |
+| en_US-ljspeech-high | 114,199,011 | `5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a` | Trainer lists public-domain model and recordings. The HF high card describes medium training settings. Match against the trainer release and establish the intended voice use before inference. TEST_FIRST. |
+
+Use the adjacent `.onnx.json` from the same revision. For Denis its Git blob ID is `59da8d82e1416c9b53095278419c410ad2ed324b`. For LJSpeech high it is `e4c9cbdf41a9c5fadd5eb7633513435342184918`. The reviewed Denis and Dmitri cards require Piper 1.5 or later. Upstream distinguishes commercial training-data licenses from permissions granted by model trainers. Preserve the voice card and review redistribution and use of an identifiable voice separately. [Recording project](https://github.com/OHF-Voice/voice-datasets) · [English trainer's model list](https://brycebeattie.com/files/tts/)
