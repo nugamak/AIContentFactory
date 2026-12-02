@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,9 +11,13 @@ from sqlalchemy import select
 
 from factory.backend.api.app import create_app
 from factory.backend.core import ffmpeg
-from factory.backend.database.models import Artifact, ContentItem, ReviewDecision
+from factory.backend.core.ids import utcnow
+from factory.backend.database.models import Artifact, ContentItem, Job, ReviewDecision
+from factory.backend.jobs import social_journal
 from factory.backend.jobs.states import ResourceClass
+from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import master, render
+from factory.backend.services import social_providers
 from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, studio
 from test_creative_reference_cut import story
@@ -64,10 +71,54 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
                 .where(ReviewDecision.content_item_id == link["item_id"])).one()
             assert approval[0] == approval[1]
             assert approval[2]["qa"]["audio_intent"] == "INTENTIONAL_SILENCE"
+        _check_mock_publication(api, engine, settings, assembly, path, link, master_id, approval[0])
         assert ok(api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI,
                           json={**character, "references": []}))["version"] == 2
         revoked = api.post(path + "/review", headers=UI, json=decision)
         assert revoked.status_code == 409 and revoked.json()["detail"]["code"] == "CUT_REFERENCE_PERMISSION_REQUIRED"
+
+
+def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest):
+    social = "/api/accounts/gaming/social"
+    hub = ok(api.get(social))
+    choice, = [candidate for candidate in hub["masters"] if candidate["artifact_id"] == master_id]
+    binding = {key: choice[key] for key in ("item_id", "edit_id", "artifact_id", "sha256", "rights_version", "decision_id")}
+    assert binding["sha256"] == digest and binding["edit_id"] == link["edit_version_id"]
+    live = api.post(path + "/publication-readiness", headers=UI,
+                    json={"edit_version_id": binding["edit_id"], "artifact_id": master_id})
+    assert live.status_code == 409 and live.json()["detail"]["code"] == "WHOLE_PUBLICATION_UNAVAILABLE"
+    api_path = social + "/connections"
+    destination = ok(api.put(api_path, headers=UI, json={"platform": "X", "external_id": "301",
+                     "label": "Offline fixture", "scopes": social_providers.CATALOG["X"]["required_scopes"]}))
+    plan = {"request_id": str(uuid4()), "master": binding, "timezone": hub["timezone"],
+            "local_time": utcnow().astimezone(ZoneInfo(hub["timezone"])).strftime("%Y-%m-%dT%H:%M"),
+            "targets": [{"connection_id": destination["id"], "version": destination["version"], "text": "Test cut"}]}
+    refused = api.post(social + "/plans", headers=UI, json=plan)
+    assert refused.json()["detail"]["code"] == "DAILY_MASTER_HANDOFF_REQUIRED"
+    assert ok(api.post(assembly.removesuffix("/assembly") + "/bind-master", headers=UI, json=binding))["master"] == binding
+    wrong = {**plan, "master": {**binding, "sha256": "0"*64}}
+    assert api.post(social + "/plans", headers=UI, json=wrong).json()["detail"]["code"] == "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
+    scheduled = ok(api.post(social + "/plans", headers=UI, json=plan))
+    assert ok(api.post(social + "/plans", headers=UI, json=plan)) == scheduled
+    job_id, = scheduled["jobs"]
+    with engine.connect() as conn:
+        job = conn.execute(select(Job.__table__).where(Job.stage == social_journal.STAGE)).mappings().one()
+        rel_path = conn.scalar(select(Artifact.rel_path).where(Artifact.id == master_id))
+        assert job["id"] == job_id and job["state"] == "QUEUED"
+        assert all(job["payload"][key] == value for key, value in binding.items())
+        assert job["payload"]["mode"] == "MOCK"
+    queued, = ok(api.get(social))["jobs"]
+    assert queued["master"] == {"edit_id": binding["edit_id"], "artifact_id": master_id, "sha256": digest}
+    video = MediaPaths(settings.media_dir).resolve_rel(job["account_id"], rel_path)
+    original = video.read_bytes()
+    assert sha256(original).hexdigest() == digest
+    try:
+        video.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        failed = ok(api.post(social + f"/jobs/{job_id}/simulate", headers=UI, json={}))
+        assert failed["state"] == "FAILED" and failed["error"] == "RENDER_UNAVAILABLE"
+        assert all(event["kind"] not in ("SUBMITTING", "CONFIRMED") for event in failed["events"])
+    finally:
+        video.write_bytes(original)
 
 
 def test_qa_distinguishes_silence_audible_and_absent_stream(migrated, tmp_path):

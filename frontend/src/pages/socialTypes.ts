@@ -27,6 +27,7 @@ export interface Attempt {
   id: string; platform: string; connection_id: string; external_id: string; item_id: string; text: string;
   scheduled_at: string; state: string; error?: string | null; post_id: string | null; mode: "MOCK"; cost_usd: string;
   events: { kind: string; at: string; replacement_job_id?: string }[];
+  master?: Pick<MasterBinding, "edit_id" | "artifact_id" | "sha256">;
   manifest_sha256?: string; settings?: Record<string,string>;
 }
 export interface Hub { mode: "MOCK"; timezone: string; providers: Provider[]; connections: Destination[]; masters: Master[]; jobs: Attempt[];

@@ -520,10 +520,11 @@ def _g2(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> _Checked:
 
 
 def _publication_inputs(conn: Connection, account: str, item_id: str, edit_version_id: str,
-                        artifact_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+                        artifact_id: str, *, social_mock: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
     """Resolve the exact human decision and current source attestation in one database snapshot."""
     item = _item(conn, account, item_id)
-    if item["selection_source"] == editdoc.WHOLE_SOURCE:
+    whole = item["selection_source"] == editdoc.WHOLE_SOURCE
+    if whole and not social_mock:
         raise ReviewError("WHOLE_PUBLICATION_UNAVAILABLE", "Whole compositions currently support local Review.")
     if item["current_edit_version_id"] != edit_version_id:
         raise ReviewError("VERSION_SUPERSEDED", "The requested edit is not current.")
@@ -548,6 +549,8 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
         raise ReviewError("RENDER_MISMATCH", "The approved edit is invalid.") from exc
     if payload_sha != version["payload_sha256"] or master.approval_mismatch(subject, version) is not None:
         raise ReviewError("RENDER_MISMATCH", "The master does not match this edit or its technical check.")
+    if whole and (version["kind"] != editdoc.WHOLE_KIND or version["payload"]["kind"] != editdoc.WHOLE_KIND):
+        raise ReviewError("RENDER_MISMATCH", "The master does not match a whole-composition edit.")
 
     source = _artifact(conn, account, run["source_artifact_id"])
     if (source is None or source["artifact_class"] != "SOURCE_LOCAL" or source["state"] != "COMPLETE"
@@ -562,6 +565,8 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
         ingest.check_attestation(source["rights_class"], source["rights_basis"], source["rights_evidence_note"])
     except ingest.IngestError as exc:
         raise ReviewError(exc.code, exc.message) from exc
+    if whole:
+        _check_whole(conn, account, run, version["payload"])
 
     return subject, {"content_item_id": item_id, "edit_version_id": edit_version_id, "decision_id": decision["id"],
                      "artifact_id": artifact_id, "sha256": subject["sha256"], "source_artifact_id": source["id"],
@@ -576,20 +581,23 @@ class CheckedPublicationMaster:
 
 
 def check_publication_master(engine: Engine, paths: MediaPaths, account: str, item_id: str,
-                             edit_version_id: str, artifact_id: str) -> CheckedPublicationMaster:
+                             edit_version_id: str, artifact_id: str, *,
+                             social_mock: bool = False) -> CheckedPublicationMaster:
     """Hash the approved file without holding a database transaction."""
     with engine.connect() as conn:
-        subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
+        subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id,
+                                               social_mock=social_mock)
     if not _g2(paths, account, subject).intact:
         raise ReviewError("RENDER_UNAVAILABLE", "The approved master is missing or its bytes changed.")
     return CheckedPublicationMaster(binding, subject["rel_path"], subject["size_bytes"])
 
 
-def confirm_publication_master(conn: Connection, account: str, checked: CheckedPublicationMaster) -> dict[str, Any]:
+def confirm_publication_master(conn: Connection, account: str, checked: CheckedPublicationMaster, *,
+                               social_mock: bool = False) -> dict[str, Any]:
     """Repeat the DB checks in the snapshot that consumes the proof."""
     binding = checked.binding
     current, latest = _publication_inputs(conn, account, binding["content_item_id"], binding["edit_version_id"],
-                                          binding["artifact_id"])
+                                          binding["artifact_id"], social_mock=social_mock)
     if latest != binding or (current["rel_path"], current["size_bytes"]) != (checked.rel_path, checked.size_bytes):
         raise ReviewError("READINESS_CHANGED", "The approval, master or source rights changed during the check.")
     return latest

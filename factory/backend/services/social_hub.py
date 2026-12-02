@@ -40,6 +40,7 @@ PUBLIC_ERRORS = frozenset({
     "MOCK_AUTH_REQUIRED", "MOCK_TOKEN_EXPIRED", "MOCK_RATE_LIMITED", "MOCK_QUOTA_EXHAUSTED",
     "SOCIAL_UNSUPPORTED_MEDIA", "SOCIAL_INVALID_PLATFORM_SETTINGS",
     "DAILY_MASTER_HANDOFF_REQUIRED", "LOCAL_CONSENT_REQUIRED", "LOCAL_CONSENT_EXPIRED",
+    "WHOLE_SOURCE_RIGHTS_CHANGED", "WHOLE_ASSEMBLY_MISMATCH", "CUT_REFERENCE_PERMISSION_REQUIRED",
 })
 
 
@@ -128,7 +129,8 @@ def _grant(conn, account, key, version):
 
 
 def _bound(engine, paths, account, chosen):
-    checked = check_publication_master(engine, paths, account, chosen["item_id"], chosen["edit_id"], chosen["artifact_id"])
+    checked = check_publication_master(engine, paths, account, chosen["item_id"], chosen["edit_id"],
+                                       chosen["artifact_id"], social_mock=True)
     if any(chosen[k] != checked.binding[k] for k in ("decision_id", "rights_version", "sha256")):
         refuse("SOCIAL_APPROVAL_OR_RIGHTS_CHANGED")
     if not 0 < checked.size_bytes <= 16 * 1024**2 or not checked.rel_path.lower().endswith(".mp4"):
@@ -184,7 +186,7 @@ def _plan_in(conn, plan, *, preview=False):
         refuse("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
     if plan.instant < utcnow().replace(second=0, microsecond=0):
         refuse("SOCIAL_SCHEDULE_IN_PAST", 422)
-    binding = confirm_publication_master(conn, account, plan.checked)
+    binding = confirm_publication_master(conn, account, plan.checked, social_mock=True)
     run_id = conn.scalar(select(ContentItem.pipeline_run_id).where(
         ContentItem.id == chosen["item_id"], ContentItem.account_id == account))
     confirm_daily_for_publication(conn, account, run_id, chosen)
@@ -339,7 +341,7 @@ def _submit(engine, paths, lease, adapter):
             dest = _grant(conn, account, p["connection_id"], p["version"])
             if (dest["platform"], dest["external_id"]) != (p["platform"], p["external_id"]):
                 refuse("SOCIAL_DESTINATION_CHANGED")
-            confirm_publication_master(conn, account, checked)
+            confirm_publication_master(conn, account, checked, social_mock=True)
             confirm_daily_for_publication(conn, account, p["run_id"], p)
             info = conn.scalar(select(Artifact.media_info).where(
                 Artifact.account_id == account, Artifact.id == p["artifact_id"]))
@@ -422,7 +424,8 @@ def _job_view(conn, row, timeline=None):
     if row["last_error"] and row["state"] != S.CANCELLED:
         code = row["last_error"].removeprefix("PermanentJobError: ")
         error = code if code in PUBLIC_ERRORS else "SOCIAL_MOCK_FAILED"
-    return {**info, "id":row["id"], "state":row["state"], "error":error,
+    master = {key: p[key] for key in ("edit_id", "artifact_id", "sha256")}
+    return {**info, "id":row["id"], "state":row["state"], "error":error, "master": master,
             "settings":p.get("settings", {}), "manifest_sha256":p["manifest_sha256"],
             "post_id":(row["result"] or {}).get("post_id") if row["state"] == S.COMPLETED else None,
             "events":[{"kind":r.kind,"at":r.at.isoformat(), **(
