@@ -34,7 +34,7 @@ def downgrade():
     with op.batch_alter_table("edit_document_versions") as batch:
         batch.drop_constraint(op.f("ck_edit_document_versions_whole_has_no_transcript"), type_="check")
         batch.drop_constraint(op.f("ck_edit_document_versions_kind_known"), type_="check")
-        batch.create_check_constraint("kind_known", "kind = 'CLIP_EDIT'")
+        batch.create_check_constraint("kind_known", "kind IN ('CLIP_EDIT')")
     with op.batch_alter_table("content_items") as batch:
         batch.drop_constraint(op.f("ck_content_items_producer_inputs"), type_="check")
         batch.drop_constraint(op.f("ck_content_items_selection_source_known"), type_="check")

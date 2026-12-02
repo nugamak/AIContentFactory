@@ -296,7 +296,7 @@ def test_existing_0017_upgrades_with_restorable_snapshot(settings):
         before.commit()
     backed = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
     assert backed is not None and backed.exists()
-    for path, revision, count in [(backed, "0017", 0), (settings.db_path, "0022", 1)]:
+    for path, revision, count in [(backed, "0017", 0), (settings.db_path, "0023", 1)]:
         with closing(sqlite3.connect(path)) as db:
             assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (revision,)
             assert db.execute("SELECT count(*) FROM sqlite_master WHERE name='social_events'").fetchone() == (count,)

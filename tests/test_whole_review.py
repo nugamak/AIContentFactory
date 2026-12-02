@@ -77,6 +77,21 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
         revoked = api.post(path + "/review", headers=UI, json=decision)
         assert revoked.status_code == 409 and revoked.json()["detail"]["code"] == "CUT_REFERENCE_PERMISSION_REQUIRED"
 
+    # An approved composition cannot be represented in 0021. Refuse before
+    # either Review table is rebuilt, even after the source grant was revoked.
+    from alembic import command
+    from factory.backend.database.migrate import alembic_config, current_revision
+
+    with pytest.raises(RuntimeError, match="containing whole compositions"):
+        command.downgrade(alembic_config(settings.db_url), "0021")
+    assert current_revision(settings.db_url) == "0022"
+    with engine.connect() as conn:
+        assert conn.scalar(select(ContentItem.current_edit_version_id).where(
+            ContentItem.id == link["item_id"])) == link["edit_version_id"]
+        assert conn.scalar(select(ReviewDecision.subject_artifact_sha256).where(
+            ReviewDecision.content_item_id == link["item_id"])) == approval[0]
+        assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
 
 def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest):
     social = "/api/accounts/gaming/social"
