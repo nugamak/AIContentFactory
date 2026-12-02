@@ -15,6 +15,7 @@ stay under the media root.
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
@@ -100,18 +101,44 @@ def source_extension(name: str | None) -> str:
     return suffix if suffix in SOURCE_EXTENSIONS else ".bin"
 
 
+def _canonical_media_path(path: Path) -> Path:
+    if os.name != "nt":
+        return path.resolve()
+    # Windows realpath(strict=False) can retain its extended prefix if a missing
+    # parent appears between native lookups (winerror 3 becomes 2). Resolve an
+    # existing ancestor strictly; append only components observed to be absent.
+    try:
+        return path.resolve(strict=True)
+    except FileNotFoundError:
+        if path == path.parent:
+            raise
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            return _canonical_media_path(path.parent) / path.name
+        # The entry appeared concurrently or is a dangling reparse point.
+        try:
+            return path.resolve(strict=True)
+        except FileNotFoundError as exc:
+            raise UnsafePath("unresolved media path entry") from exc
+
+
 class MediaPaths:
     def __init__(self, media_root: Path) -> None:
-        self.root = media_root.resolve()
+        self.root = _canonical_media_path(media_root.absolute())
 
     def _under_root(self, path: Path) -> Path:
-        resolved = path.resolve()
+        resolved = _canonical_media_path(path)
         if not resolved.is_relative_to(self.root):
             raise UnsafePath("path leaves the media root")
         return resolved
 
     def account_dir(self, account_id: str) -> Path:
-        return self._under_root(self.root / check_ulid(account_id, "account id"))
+        account = self.root / check_ulid(account_id, "account id")
+        resolved = self._under_root(account)
+        if resolved != account:
+            raise UnsafePath("account directory resolves to another location")
+        return resolved
 
     def staging_dir(self, account_id: str) -> Path:
         return self.account_dir(account_id) / "staging"
