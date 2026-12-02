@@ -1,12 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
 type Choice = {digest:string; role:string; media:string};
 interface Options { packet_sha256:string; shots:{number:number;options:Choice[]}[] }
-interface Receipt { sha256:string; size_bytes:number }
+interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration" }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
 interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean }
@@ -32,6 +33,8 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
   const [evidence,setEvidence]=useState(""), [confirmed,setConfirmed]=useState(false);
   const [importing,setImporting]=useState(false), [problem,setProblem]=useState("");
+  const [rightsForJob,setRightsForJob]=useState<string|null>(null);
+  const reviewLock=useRef(false);
   const transfer=useRef<AbortController|null>(null);
   const submitting=useRef<AbortController|null>(null);
   const mayUse=useRef(canUse);
@@ -62,6 +65,13 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
   const receipt=record?.receipt;
   const ready=record?.state==="COMPLETED" && !!record.job_id && !!receipt;
   const url=(kind:string)=>root+"/assembly/"+kind+"?job_id="+encodeURIComponent(record?.job_id??"");
+  const review = useMutation({retry:false,mutationFn:async()=>{
+    if(!ready || !receipt || !record.job_id || rightsForJob!==record.job_id) throw new Error(t("Подтвердите права.","Confirm your rights."));
+    return api<{run_id:string;item_id:string}>(root+"/assembly/review","POST",{
+      job_id:record.job_id,sha256:receipt.sha256,rights_confirmed:true,
+      audio_intent:receipt.audio==="silent_aac"?"INTENTIONAL_SILENCE":"AUDIBLE",
+    });
+  },onSettled:()=>{reviewLock.current=false;}});
   async function useCut() {
     if(transfer.current||!ready||!receipt)return;
     const control=new AbortController(); transfer.current=control; setImporting(true); setProblem("");
@@ -114,5 +124,20 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
+    {ready && canUse && !review.data && <div className="stack-sm">
+      <label><input type="checkbox" checked={rightsForJob===record.job_id} disabled={review.isPending}
+        onChange={event=>setRightsForJob(event.target.checked?record.job_id:null)}/>
+        {" "}{receipt.audio==="silent_aac"
+          ?t("Подтверждаю права на весь ролик и намеренную тишину.","I confirm rights to the whole video and that the silence is intentional.")
+          :t("Подтверждаю права на весь ролик, включая звуковую дорожку.","I confirm rights to the whole video, including its audio track.")}</label>
+      <div><Button disabled={review.isPending||rightsForJob!==record.job_id} onClick={()=>{
+        if(reviewLock.current)return;
+        reviewLock.current=true;
+        review.mutate();
+      }}>{t("Весь ролик в Review","Send whole video to Review")}</Button></div>
+    </div>}
+    {review.error && <p role="alert">{errorMessage(review.error)}</p>}
+    {review.data && <Link to={"/a/"+encodeURIComponent(slug)+"/review?run="+review.data.run_id+"&clip="+review.data.item_id}>
+      {t("Открыть весь ролик в Review","Open whole video in Review")}</Link>}
   </div>;
 }

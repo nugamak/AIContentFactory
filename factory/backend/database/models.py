@@ -908,7 +908,7 @@ class SourceRightsHistory(Base):
 
 
 REVIEW_STATES_SQL = "'NEW', 'APPROVED', 'REJECTED'"
-EDIT_KINDS_SQL = "'CLIP_EDIT'"
+EDIT_KINDS_SQL = "'CLIP_EDIT', 'WHOLE_COMPOSITION'"
 REVIEW_DECISIONS_SQL = "'APPROVED', 'REJECTED', 'CLEARED'"
 REJECT_REASONS_SQL = ("'NOT_INTERESTING', 'WEAK_HOOK', 'BAD_START', 'BAD_END', 'DUPLICATE', 'AUDIO_ISSUE', 'VIDEO_ISSUE',"
                       " 'CONTENT_MISMATCH', 'RIGHTS_CONCERN', 'OTHER'")
@@ -926,7 +926,13 @@ class ContentItem(Base):
     __table_args__ = (
         UniqueConstraint("pipeline_run_id", "rank", name="uq_content_items_run_rank"),
         UniqueConstraint("id", "account_id", name="uq_content_items_id_account"),
-        CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI')", name="selection_source_known"),
+        CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI', 'WHOLE')", name="selection_source_known"),
+        CheckConstraint(
+            "(selection_source = 'WHOLE' AND pool_candidate_id IS NULL AND transcript_artifact_id IS NULL "
+            "AND source_start_us = 0 AND source_end_us = 15000000 AND suggestion_preview_artifact_id IS NULL "
+            "AND suggestion_qa_state = 'NOT_RUN') OR (selection_source <> 'WHOLE' "
+            "AND pool_candidate_id IS NOT NULL AND transcript_artifact_id IS NOT NULL)",
+            name="producer_inputs"),
         CheckConstraint("framing_policy IN ('FIT_BLUR', 'CENTER')", name="framing_policy_known"),
         CheckConstraint("preview_state IN ('PENDING', 'RENDERING', 'READY', 'FAILED')", name="preview_state_known"),
         CheckConstraint(f"rights_class_snapshot IN ({RIGHTS_CLASSES_SQL})", name="rights_class_snapshot_known"),
@@ -945,11 +951,10 @@ class ContentItem(Base):
     account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
     pipeline_run_id: Mapped[str] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="RESTRICT"), nullable=False)
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
-    pool_candidate_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    pool_candidate_id: Mapped[str | None] = mapped_column(String(32))
     source_start_us: Mapped[int] = mapped_column(BigInteger, nullable=False)     # SOURCE time domain, immutable
     source_end_us: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    transcript_artifact_id: Mapped[str] = mapped_column(
-        ForeignKey("artifacts.id", ondelete="RESTRICT"), nullable=False)
+    transcript_artifact_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
     order_value: Mapped[float] = mapped_column(Float, nullable=False)           # hidden; never in a DTO
@@ -991,6 +996,7 @@ class EditDocumentVersion(Base):
         CheckConstraint("version_no >= 1", name="version_no_positive"),
         CheckConstraint(f"kind IN ({EDIT_KINDS_SQL})", name="kind_known"),
         CheckConstraint("kind <> 'CLIP_EDIT' OR transcript_artifact_id IS NOT NULL", name="clip_edit_has_transcript"),
+        CheckConstraint("kind <> 'WHOLE_COMPOSITION' OR transcript_artifact_id IS NULL", name="whole_has_no_transcript"),
         CheckConstraint("(client_request_id IS NULL) = (request_sha256 IS NULL)", name="request_identity_together"),
         ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
                              name="fk_edit_document_versions_item_account", ondelete="RESTRICT"),

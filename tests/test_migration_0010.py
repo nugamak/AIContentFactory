@@ -34,7 +34,7 @@ def test_populated_upgrade_backup_and_empty_downgrade(settings):
     before = existing_rows(settings.db_path)
     assert len(before["platform_connections"]) == 2
     backup = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
-    assert current_revision(settings.db_url) == "0021"
+    assert current_revision(settings.db_url) == "0022"
     assert backup and existing_rows(backup) == before
     # Upgrading declared YouTube destinations never seeds mock social grants or publication history.
     empty_hub = {name: [] for name in ("social_links", "social_requests", "social_reservations", "social_events",

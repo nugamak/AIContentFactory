@@ -74,5 +74,5 @@ def test_completed_batch_history_survives_refused_downgrade(settings):
     with closing(sqlite3.connect(settings.db_path)) as db:
         assert db.execute("SELECT * FROM upgrade_fixture").fetchone() == ("Wave A",)
         assert db.execute("SELECT digest FROM social_batch_previews").fetchone() == ("a" * 64,)
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0021",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0022",)
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)

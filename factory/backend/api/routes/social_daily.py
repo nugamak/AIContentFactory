@@ -9,7 +9,7 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
-from factory.backend.services import daily_assembly, daily_script
+from factory.backend.services import daily_assembly, daily_script, whole_review
 from factory.backend.services import social_daily as daily
 
 router = APIRouter(tags=["daily content"])
@@ -132,6 +132,19 @@ def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, reques
     response.headers["Content-Disposition"] = f'attachment; filename="reference-cut-{job_id}.json"'
     response.headers["Cache-Control"] = "private, no-store"
     return receipt
+
+
+class WholeReview(Body):
+    job_id: Identifier
+    sha256: Digest
+    audio_intent: Literal["INTENTIONAL_SILENCE", "AUDIBLE"]
+    rights_confirmed: StrictBool
+
+
+@router.post(ASSEMBLY + "/review")
+def review_whole(slug: str, entry_id: Identifier, body: WholeReview, request: Request):
+    return _call(whole_review.handoff, request.app.state.engine, request.app.state.settings, slug, entry_id,
+                 body.job_id, body.sha256, body.audio_intent, rights_confirmed=body.rights_confirmed)
 
 
 @router.get(ROOT)
