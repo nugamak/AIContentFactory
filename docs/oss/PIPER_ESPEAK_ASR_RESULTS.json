@@ -1,0 +1,244 @@
+{
+  "asr_model": {
+    "role": "small",
+    "repo": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "hashes_verified": true,
+    "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+    "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+  },
+  "piper_weights_revision": "670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05",
+  "protocol": "Five authored prompts per language. CPU int8, beam 5, temperature zero, explicit language, no VAD, no initial prompt. Each decoded waveform zero-padded to 240000 samples at 16 kHz. Unicode case-folded word Levenshtein distance, punctuation ignored.",
+  "results": [
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "prompt": "Привет! Это Тави. Сегодня мы покажем, как текст становится голосом.",
+      "recognized": "Примет! Это Таня! Сегодня мы покажем, как текст становится Голосом!",
+      "audio_sha256": "3aad8ccf7bf7220a3a48d61f5afde8f00a7bd5c12020f6e25154936b7e923157",
+      "words": 10,
+      "edits": 2,
+      "duration_s": 4.881375
+    },
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "prompt": "Слева за окном шумит дождь, а в комнате тихо.",
+      "recognized": "Слива на клумшу митлош, а флома тиха.",
+      "audio_sha256": "cb5b33534456200ac72c438d4969849bb4746048c54556efba5cc45e9a882eb6",
+      "words": 9,
+      "edits": 8,
+      "duration_s": 2.7638125
+    },
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "prompt": "Почему Ольга решила вернуться домой до заката?",
+      "recognized": "Посимургай, если лавинуться до моего заката.",
+      "audio_sha256": "7d0697e561a4ca971631c2b97b2b52372daa2666369733986d56b1258c41290a",
+      "words": 7,
+      "edits": 6,
+      "duration_s": 2.494375
+    },
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "prompt": "Сначала запиши реплику, затем проверь звук в наушниках.",
+      "recognized": "Саша напиши реплику, затем про ней висбук на ущниках.",
+      "audio_sha256": "2e02b5ccbf8b2c53bd825afabbf2211af7c609d0fb95e1bcf1a748926cdc4510",
+      "words": 8,
+      "edits": 7,
+      "duration_s": 3.5683125
+    },
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "prompt": "У реки растут берёзы. По узкой тропе идёт рыбак.",
+      "recognized": "Реки растут герозы. Польская терапия идет рыбак.",
+      "audio_sha256": "f465e626ae6665fc630051deaddd639b7af277b577a36c457efd423136a39351",
+      "words": 9,
+      "edits": 6,
+      "duration_s": 3.19575
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "prompt": "Привет! Это Тави. Сегодня мы покажем, как текст становится голосом.",
+      "recognized": "Привет, это тави. Сегодня мы покажем, как текст становится голосом.",
+      "audio_sha256": "f8509ec3671d87990d8cde5fd6dd0969165cd41991205994d18d5663e4cfdbf5",
+      "words": 10,
+      "edits": 0,
+      "duration_s": 5.41025
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "prompt": "Слева за окном шумит дождь, а в комнате тихо.",
+      "recognized": "Слева за окном шумить дождь, а в комнате тихо.",
+      "audio_sha256": "a7964ecdd147364e79d2c7f4a719caf047e7b1eaa5451e748b97337cba26c640",
+      "words": 9,
+      "edits": 1,
+      "duration_s": 3.0534375
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "prompt": "Почему Ольга решила вернуться домой до заката?",
+      "recognized": "Почему Вого решила вернуться домой до заката?",
+      "audio_sha256": "df743219a366454d0e60b69ff850573d2af8564cf66426d895960bf9ba06020c",
+      "words": 7,
+      "edits": 1,
+      "duration_s": 3.03025
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "prompt": "Сначала запиши реплику, затем проверь звук в наушниках.",
+      "recognized": "Сначала запиши реплику, затем проверь звук наушников.",
+      "audio_sha256": "60203009a22eb5f692fb6a71a15f70010b62b739301dc6b4f91fedc3db6e230b",
+      "words": 8,
+      "edits": 2,
+      "duration_s": 3.8429375
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "prompt": "У реки растут берёзы. По узкой тропе идёт рыбак.",
+      "recognized": "В реке растут биозы. По узкой тропе идёт рэпбак.",
+      "audio_sha256": "4a1a61ee7c780161c60b83008bd31c8471065a52bf43fe36e8cda80ad66e2ea7",
+      "words": 9,
+      "edits": 4,
+      "duration_s": 4.0286875
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "prompt": "Hello from Factory. Tavi is ready to turn this line into a talking avatar.",
+      "recognized": "Hello from Factory. Tavi is ready to turn this line into a talking avatar.",
+      "audio_sha256": "b268cf9be008aaf477e904d31700135831399fa88c73388928d0d5d5eb2048c9",
+      "words": 14,
+      "edits": 0,
+      "duration_s": 4.8625
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "prompt": "Rain taps on the window while the room stays quiet.",
+      "recognized": "Rain taps on the window while the room stays quiet.",
+      "audio_sha256": "3a14735f062eac75653ee8622273c53a3bceeb087aba4da7bbd32bca200c448a",
+      "words": 10,
+      "edits": 0,
+      "duration_s": 3.252125
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "prompt": "Why did Nora decide to return home before sunset?",
+      "recognized": "Why did Nora decide to return home before sunset?",
+      "audio_sha256": "69e5279f320adc656ff0337bb1e4de2ab0351521fbbbc1b93ecfaa6eac05c282",
+      "words": 9,
+      "edits": 0,
+      "duration_s": 3.2613125
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "prompt": "Record the line first, then check the sound through your headphones.",
+      "recognized": "Record the line first, then check the sound through your headphones.",
+      "audio_sha256": "ea13d4813bb045d609a46b2cab4ef49c55b0b470c35315d3f1c2525757158248",
+      "words": 11,
+      "edits": 0,
+      "duration_s": 3.95025
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "prompt": "Birch trees grow by the river. A fisherman follows the narrow path.",
+      "recognized": "Birch trees grow by the river. A fisherman follows the narrow path.",
+      "audio_sha256": "ce8a1706daf39175da47b839c2a6cdc55ae9c3b94b23b51ecda992b09be54b64",
+      "words": 12,
+      "edits": 0,
+      "duration_s": 4.036875
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "prompt": "Hello from Factory. Tavi is ready to turn this line into a talking avatar.",
+      "recognized": "Hello from Factory. Tabby is ready to turn this line into a talking avatar.",
+      "audio_sha256": "98b04afc343423be665c07e312e7c96f566450ce0ebcb59fbc079be8de0bf028",
+      "words": 14,
+      "edits": 1,
+      "duration_s": 4.8878125
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "prompt": "Rain taps on the window while the room stays quiet.",
+      "recognized": "Rain tats on the window while the room stays quiet.",
+      "audio_sha256": "aaa07b0f0de7fd04165b350c6d7d48d9bc00d6f2a35bcde67cc091b725a19ecd",
+      "words": 10,
+      "edits": 1,
+      "duration_s": 2.9838125
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "prompt": "Why did Nora decide to return home before sunset?",
+      "recognized": "Why did Nord decide to return home before sunset?",
+      "audio_sha256": "6458973a28484b847f22f5c72402629835c81ccf51f2f3e1f1950057e0d86b6a",
+      "words": 9,
+      "edits": 1,
+      "duration_s": 3.1695625
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "prompt": "Record the line first, then check the sound through your headphones.",
+      "recognized": "Record the line first, then check the sound through your headphones.",
+      "audio_sha256": "b705903af497cf7575176afa395da60cca2ad796bde4f569964fab140d998752",
+      "words": 11,
+      "edits": 0,
+      "duration_s": 3.5526875
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "prompt": "Birch trees grow by the river. A fisherman follows the narrow path.",
+      "recognized": "Birch trees grow by the river, and fishermen follow the narrow path.",
+      "audio_sha256": "40ca9907278559f7e4a2fa34e3483c79f44bb31768884a89afc9331f8763e5fa",
+      "words": 12,
+      "edits": 3,
+      "duration_s": 4.4815
+    }
+  ],
+  "summary": [
+    {
+      "language": "ru",
+      "engine": "espeak",
+      "edits": 29,
+      "words": 43,
+      "wer": 0.6744186046511628
+    },
+    {
+      "language": "ru",
+      "engine": "piper",
+      "edits": 8,
+      "words": 43,
+      "wer": 0.18604651162790697
+    },
+    {
+      "language": "en",
+      "engine": "espeak",
+      "edits": 0,
+      "words": 56,
+      "wer": 0.0
+    },
+    {
+      "language": "en",
+      "engine": "piper",
+      "edits": 6,
+      "words": 56,
+      "wer": 0.10714285714285714
+    }
+  ]
+}

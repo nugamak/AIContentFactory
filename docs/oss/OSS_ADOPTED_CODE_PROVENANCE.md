@@ -9,3 +9,9 @@ Factory authored the [speech adapter](../../factory/backend/avatar/speech.py), a
 - Profile IDs identify the Factory voice configuration revision. The executable hash is a provisioning pin. Maintain matching libraries and language data from the same package. Run RU/EN WAV, account, length and GPU/Review tests before updating provisioned runtimes.
 
 The base commit 80622d0e22206b3f90ac04d3b9e91208989e418d provides the Tavi rig. The new flow uses the existing Mark revision 5451728e07378df93b04523279e134a9993ae71b, original Factory rigs, OpenEdit CLI 0.11.2 under the existing runtime manifest, review master hashing and Social Hub's mock connector. [Factory base](https://github.com/nugamak/AIContentFactory/pull/78)
+
+## Isolated Piper trial
+
+The owner authorized the Denis and Joe models for a local comparison. Both model bytes and adjacent configs matched the [artifact pins](OSS_LICENSE_AND_MODEL_RIGHTS.md#piper-voice-artifacts). The model loader selects CPUExecutionProvider, opens the named ONNX and config, and uses the wheel's eSpeak phonemizer with RU and EN. The test unpacked the GPL wheel into a local experiment directory. Factory's application dependency set and its selectable profiles still use the previously documented provisioning. [Release source](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/voice.py)
+
+Piper 1.8.0 official wheel SHA-256 values were `5da9bfdb05dfe15da3536859d422e605483ffa6d2b3ec2c5b9593bae6b5aa6a4` on Windows and `25b4d3f31ff70c8fa7151908e00aaa5650cbdf16bca8fcf21299f3941b89a7d3` on Linux. REA examined the Windows wheel's PE32+ x64 phonemizer, SHA-256 `29631a68cf69727df76071561c9d839dfd05ae326e7f4ed01ae4a69d03f63429`, resource evidence `ev_378549cef474fb0d38c79df10605c9d0f033e5b851e43300b3b6f763b1f186ce`. This was a structural inspection of the shipped extension. [Release files](https://pypi.org/project/piper-tts/1.8.0/#files)
