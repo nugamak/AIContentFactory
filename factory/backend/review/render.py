@@ -47,7 +47,7 @@ from factory.backend.jobs.retry import PermanentJobError, TransientJobError
 from factory.backend.pipeline import artifacts
 from factory.backend.pipeline import quality as s1qa
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc
+from factory.backend.review import captions, editdoc, openedit
 from factory.backend.review import master as m
 from factory.backend.selection.transcript_view import TranscriptView, view_of
 from factory.backend.workers.context import JobCancelled, JobContext
@@ -112,9 +112,13 @@ def commit_master(engine: Engine, *, job_id: str, token: str, row: Mapping[str, 
     with write_transaction(engine) as conn:
         if not fence.holds(conn, job_id, token):
             return "LOST", None
-        now_source = conn.execute(select(_art.c.state, _art.c.sha256).where(_art.c.id == source["id"])).first()
-        if now_source is None or tuple(now_source) != ("COMPLETE", source["sha256"]):
+        now_source = conn.execute(select(_art.c.state, _art.c.sha256, _art.c.rights_class, _art.c.rights_version)
+                                  .where(_art.c.id == source["id"], _art.c.account_id == row["account_id"])).first()
+        if now_source is None or (now_source.state, now_source.sha256) != ("COMPLETE", source["sha256"]):
             raise TransientJobError("the source changed before the commit")
+        if finish := version["payload"].get("openedit"):
+            if now_source.rights_class not in {"OWN", "LICENSED"} or now_source.rights_version != finish["rights_version"]:
+                raise m.MasterFailed(m.RENDER_INPUT_INVALID, "OpenEdit source rights changed before commit")
         if version["kind"] == editdoc.WHOLE_KIND:
             _check_whole(conn, version, row["account_id"], row["pipeline_run_id"], source["id"])
         if conn.execute(select(_versions.c.id).where(
@@ -167,6 +171,9 @@ class _Attempt:
             raise m.MasterFailed(m.FFMPEG_MISSING, "ffmpeg / ffprobe not found or not fingerprinted")
         self.runtime = rt
         source = self._source_row(p, run, version)
+        finish = version["payload"].get("openedit")
+        if finish and (source["rights_class"] not in {"OWN", "LICENSED"} or source["rights_version"] != finish["rights_version"]):
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "OpenEdit source rights changed")
         if version["kind"] == editdoc.WHOLE_KIND:
             with self.engine.connect() as conn:
                 _check_whole(conn, version, p.account_id, p.run_id, source["id"])
@@ -187,17 +194,24 @@ class _Attempt:
         color = self._color(rt, src, facts.video_index, end - start)
         self.workdir.mkdir(parents=True, exist_ok=True)
         need = (end - start) * BYTES_PER_SECOND // 1_000_000 + 64 * 1024**2
+        if finish:
+            need *= 3
         if self._disk_low(need):
             raise DiskFull("not enough free disk space for the master")
         out = self.workdir / f"master{m.EXT}"
         self.ctx.check_cancelled()                                              # before FFmpeg
-        if caption_view is not None:
+        if caption_view is not None and not finish:
             try:
                 captions.stage_files(self.workdir, version["payload"]["captions"]["style"], caption_view,
                                      version["payload"]["range"], version["payload"]["captions"].get("overrides"))
             except (ValueError, FileNotFoundError) as exc:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
-        self._render(rt, src, out, version, facts, color, start, end, need)
+        if finish:
+            if caption_view is None:
+                raise m.MasterFailed(m.RENDER_INPUT_INVALID, "OpenEdit requires a verified transcript")
+            self._render_openedit(rt, src, out, version, facts, color, start, end, need, caption_view)
+        else:
+            self._render(rt, src, out, version, facts, color, start, end, need)
         intent = m.audio_intent(version["payload"])
         media_info = (self._checked(rt, out, params, end - start, audio_intent=intent) if intent
                       else self._checked(rt, out, params, end - start))
@@ -369,7 +383,7 @@ class _Attempt:
 
     def _render(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
                 color: m.SourceColor, start: int, end: int, need: int) -> None:
-        burn = version["payload"]["captions"]["enabled"]
+        burn = version["payload"]["captions"]["enabled"] and not version["payload"].get("openedit")
         args = m.render_args(src.resolve(), out.resolve(), start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
                              video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn)
         started = self.deps.clock()
@@ -395,6 +409,37 @@ class _Attempt:
             raise m.MasterFailed(m.RENDER_FAILED, "libass did not use the pinned Inter font for all caption glyphs")
         if not out.is_file():
             raise m.MasterFailed(m.RENDER_FAILED, "FFmpeg wrote no master")
+        self.render_s = round(self.deps.clock() - started, 3)
+
+    def _render_openedit(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
+                         color: m.SourceColor, start: int, end: int, need: int, view: TranscriptView) -> None:
+        started = self.deps.clock()
+        payload = version["payload"]
+        finish = payload["openedit"]
+        frozen = payload["captions"]
+        footage, silent = self.workdir / "footage.mp4", self.workdir / "silent.mp4"
+        try:
+            local = openedit.runtime(self.ctx.settings.openedit_manifest, finish["runtime_sha256"], self.ctx.check_cancelled)
+            words = openedit.timed_words(view, payload["range"], frozen.get("overrides", {}))
+            self._render(rt, src, footage, version, facts, color, start, end, need)
+            check_tools = self.runtime.tools
+            openedit.render(local, check_tools, self.workdir / "openedit", footage, silent,
+                            words, captions.FONT_FILE, frozen["style"]["font_sha256"],
+                            frozen["style"]["max_words_per_line"], finish["options"], end - start,
+                            self.ctx.cancel, self.ctx.check_cancelled)
+        except (openedit.OpenEditError, OSError) as exc:
+            self.ctx.check_cancelled()
+            if self._disk_low(need):
+                raise DiskFull("no room for the OpenEdit master") from exc
+            raise m.MasterFailed(m.RENDER_FAILED, "OpenEdit could not finish this clip: " + type(exc).__name__) from exc
+        # The finishing engine produces video only. Use the existing exact audio
+        # cut, then run the ordinary full approval QA on the combined master.
+        result = self._tool(rt.tools.ffmpeg, ["-hide_banner", "-nostdin", "-v", "error", "-i", str(silent),
+                            "-i", str(footage), "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
+                            "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart",
+                            "-t", m.seconds(end - start), str(out)], 30.0)
+        if not result.ok or not out.is_file():
+            raise m.MasterFailed(m.RENDER_FAILED, "OpenEdit audio assembly failed")
         self.render_s = round(self.deps.clock() - started, 3)
 
     def _checked(self, rt: m.Runtime, out: Path, params: dict[str, Any], length_us: int,
@@ -459,7 +504,8 @@ class _Attempt:
                "content_item_id": p.item_id, "artifact_class": m.ARTIFACT_CLASS, "state": "COMPLETE",
                "producer_key": key, "rel_path": rel, "sha256": digest, "size_bytes": size, "media_type": m.MEDIA_TYPE,
                "time_domain": "FINAL", "derived_from_id": source["id"],
-               "producer": {"tool": "ffmpeg", "version": rt.ffmpeg.version_line, "ffprobe_version": rt.ffprobe.version_line,
+               "producer": {"tool": "openedit+ffmpeg" if params.get("openedit") else "ffmpeg",
+                            "version": rt.ffmpeg.version_line, "ffprobe_version": rt.ffprobe.version_line,
                             "ffmpeg_fingerprint_sha256": rt.ffmpeg.sha256,
                             "ffprobe_fingerprint_sha256": rt.ffprobe.sha256, "algo": params["algo"], "params": params,
                             "rendered_for_edit_version_id": p.version_id, "content_item_id": p.item_id,

@@ -19,7 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
-from factory.backend.review import service
+from factory.backend.review import openedit, service
+from factory.backend.review.openedit import Options as OpenEditOptions
 from factory.backend.services import publication_attempts, publications, youtube_markers
 from factory.backend.services.youtube_reconciliation import MARKER_PATTERN
 from factory.backend.services.youtube_google import VerificationError
@@ -41,6 +42,7 @@ class NewVersionBody(BaseModel):
     framing_policy: Literal["FIT_BLUR", "CENTER"]
     captions_enabled: StrictBool | None = None
     caption_overrides: dict[str, StrictStr] | None = None
+    openedit: OpenEditOptions | Literal["OFF"] | None = None
 
 
 class ReviewBody(BaseModel):
@@ -123,7 +125,10 @@ def preview(slug: str, item_id: ID, request: Request) -> FileResponse:
 @router.get("/content-items/{item_id}/edit")
 def edit_view(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
     engine, paths, account = _ctx(request, slug)
-    return _call(lambda: service.edit_view(engine, paths, account, item_id))
+    view = _call(lambda: service.edit_view(engine, paths, account, item_id))
+    if openedit.runtime_sha(request.app.state.settings.openedit_manifest) is not None:
+        view["openedit_available"] = True
+    return view
 
 
 @router.get("/content-items/{item_id}/edit/versions")
@@ -143,7 +148,8 @@ def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Reques
         engine, paths, account, item_id, client_request_id=idempotency_key,
         expected_item_version=body.expected_item_version, based_on_version_id=body.based_on_version_id,
         first_word=body.first_word, last_word=body.last_word, framing_policy=body.framing_policy,
-        captions_enabled=body.captions_enabled, caption_overrides=body.caption_overrides))
+        captions_enabled=body.captions_enabled, caption_overrides=body.caption_overrides,
+        finish=body.openedit, finish_manifest=request.app.state.settings.openedit_manifest))
 
 
 @router.post("/content-items/{item_id}/approval-render")

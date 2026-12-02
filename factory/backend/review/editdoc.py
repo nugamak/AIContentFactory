@@ -27,7 +27,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from factory.backend.review import captions as subtitles
+from factory.backend.review import captions as subtitles, openedit
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.transcript_view import TranscriptView
 
@@ -71,7 +71,7 @@ def _ref(value: Any, where: str) -> dict[str, str]:
 def validate_payload(payload: Any) -> dict[str, Any]:
     """The exact schema-1 shape: no unknown key, integers only for times and indexes, a known algorithm and policy."""
     if not (isinstance(payload, Mapping)
-            and set(payload) == {"schema", "kind", "source", "transcript", "range", "framing", "captions"}):
+            and set(payload) - {"openedit"} == {"schema", "kind", "source", "transcript", "range", "framing", "captions"}):
         raise EditInvalid("the payload keys are not the CLIP_EDIT schema 1 keys")
     if isinstance(payload["schema"], bool) or payload["schema"] != SCHEMA or payload["kind"] != KIND:
         raise EditInvalid("not a CLIP_EDIT schema 1 payload")
@@ -91,10 +91,18 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     off = isinstance(captions, Mapping) and set(captions) == {"enabled"} and captions["enabled"] is False
     if not off and not subtitles.valid(captions):
         raise EditInvalid("unknown or incomplete frozen caption style")
-    return {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
-            "transcript": _ref(payload["transcript"], "transcript"),
-            "range": {k: rng[k] for k in sorted(_RANGE_KEYS)}, "framing": {"policy": payload["framing"]["policy"]},
-            "captions": dict(captions)}
+    normalized = {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
+                  "transcript": _ref(payload["transcript"], "transcript"),
+                  "range": {k: rng[k] for k in sorted(_RANGE_KEYS)}, "framing": {"policy": framing["policy"]},
+                  "captions": dict(captions)}
+    if "openedit" in payload:
+        if off or rng["end_us"] - rng["start_us"] > openedit.MAX_LENGTH_US:
+            raise EditInvalid("OpenEdit requires captions and a clip of at most 30 seconds")
+        try:
+            normalized["openedit"] = openedit.validate(payload["openedit"])
+        except ValueError as exc:
+            raise EditInvalid("invalid OpenEdit options") from exc
+    return normalized
 
 
 def payload_sha256(payload: Mapping[str, Any]) -> str:
@@ -124,12 +132,14 @@ def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def build(*, source: Mapping[str, str], transcript: Mapping[str, str], first_word: int, last_word: int, start_us: int,
-          end_us: int, algo: str, framing_policy: str, captions: dict | None = None) -> dict[str, Any]:
+          end_us: int, algo: str, framing_policy: str, captions: dict | None = None,
+          finish: dict | None = None) -> dict[str, Any]:
     return validate_payload({
         "schema": SCHEMA, "kind": KIND, "source": dict(source), "transcript": dict(transcript),
         "range": {"first_word": first_word, "last_word": last_word, "start_us": start_us, "end_us": end_us,
                   "time_derivation_algo": algo},
-        "framing": {"policy": framing_policy}, "captions": captions if captions is not None else {"enabled": False}})
+        "framing": {"policy": framing_policy}, "captions": captions if captions is not None else {"enabled": False},
+                             **({"openedit": finish} if finish is not None else {})})
 
 
 def derive_range(view: TranscriptView, first_word: int, last_word: int) -> tuple[int, int]:

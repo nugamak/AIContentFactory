@@ -51,7 +51,7 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, family, master
+from factory.backend.review import captions, editdoc, family, master, openedit
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
@@ -286,7 +286,8 @@ def _replayed_version(conn: Connection, item: Mapping[str, Any], key: str, diges
 def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, client_request_id: str,
                    expected_item_version: int, based_on_version_id: str | None, first_word: int, last_word: int,
                    framing_policy: str, captions_enabled: bool | None = None,
-                   caption_overrides: dict[str, str] | None = None, actor: str = "ui") -> dict[str, Any]:
+                   caption_overrides: dict[str, str] | None = None, actor: str = "ui",
+                   finish: openedit.Options | str | None = None, finish_manifest: Path | None = None) -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
     if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
@@ -295,6 +296,8 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         if not captions.valid_overrides(caption_overrides):
             raise ReviewError("INVALID_CAPTION_WORD", "Use one printable word per transcript index.", 422)
         body["caption_overrides"] = caption_overrides
+    if finish is not None:
+        body["openedit"] = finish.model_dump() if isinstance(finish, openedit.Options) else finish
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
@@ -332,8 +335,20 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         edits = {key: text for key, text in caption_overrides.items() if text != view.words[int(key)].text}
         if edits:
             frozen["overrides"] = edits
+    finishing = base.get("openedit") if frozen["enabled"] and finish != "OFF" else None
+    if isinstance(finish, openedit.Options):
+        if not frozen["enabled"]:
+            raise ReviewError("OPENEDIT_CAPTIONS_REQUIRED", "Enable captions to use OpenEdit.", 422)
+        manifest_sha = openedit.runtime_sha(finish_manifest)
+        if manifest_sha is None:
+            raise ReviewError("OPENEDIT_RUNTIME_UNAVAILABLE", "The local OpenEdit runtime is not configured.", 503)
+        finishing = {"options": finish.model_dump(), "runtime_sha256": manifest_sha,
+                     "rights_version": inputs.source["rights_version"]}
+    if finishing is not None and (inputs.source["rights_class"] not in {"OWN", "LICENSED"}
+                                  or inputs.source["rights_version"] != finishing["rights_version"]):
+        raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "Confirm the current source rights before saving OpenEdit.", 422)
     rng = base["range"]
-    if frozen != base["captions"] and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
+    if (frozen != base["captions"] or finishing != base.get("openedit")) and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
         start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]
     else:
         try:
@@ -341,8 +356,11 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         except editdoc.EditInvalid as exc:
             raise ReviewError("INVALID_EDIT_RANGE", str(exc), 422) from None
         algo = editdoc.EDIT_ALGO
+    if finishing is not None and end - start > openedit.MAX_LENGTH_US:
+        raise ReviewError("OPENEDIT_DURATION_UNSUPPORTED", "OpenEdit supports clips of up to 30 seconds.", 422)
     payload = editdoc.build(source=source_ref, transcript=transcript_ref, first_word=first_word, last_word=last_word,
-                            start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen)
+                            start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen,
+                            finish=finishing)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
         replay = _replayed_version(conn, item, client_request_id, digest)      # authoritative, before the stale check
@@ -355,6 +373,11 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
             raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
         _require_reviewable(conn, account, item)
         _inputs_unchanged(conn, account, inputs)
+        if finishing is not None:
+            now_source = _artifact(conn, account, inputs.source["id"])
+            if (not now_source or now_source["rights_class"] not in {"OWN", "LICENSED"}
+                    or now_source["rights_version"] != finishing["rights_version"]):
+                raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "The source rights changed while saving OpenEdit.")
         parent = item["current_edit_version_id"]
         if parent is None:                                                      # the lazy seed, same transaction
             parent = _insert_version(conn, item, base, based_on=None, actor=actor)["id"]
@@ -872,7 +895,8 @@ def version_dto(row: Mapping[str, Any], *, current_id: str | None) -> dict[str, 
             "created_by": row["created_by"], "payload_sha256": row["payload_sha256"],
             "based_on_version_id": row["based_on_version_id"], "is_current": row["id"] == current_id,
             "range": _range_dto(rng), "framing": row["payload"]["framing"]["policy"],
-            "captions": row["payload"]["captions"]}
+            "captions": row["payload"]["captions"],
+            **({"openedit": row["payload"]["openedit"]["options"]} if "openedit" in row["payload"] else {})}
 
 
 def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:

@@ -57,14 +57,14 @@ POLL_S = 0.2
 
 
 def run(exe: Path, args: list[str], *, timeout: float = 60.0, cwd: Path | None = None,
-        cancel: threading.Event | None = None) -> RunResult:
+        cancel: threading.Event | None = None, env: dict[str, str] | None = None) -> RunResult:
     """Run a tool with explicit decoding; never a shell, never an LLM-built string.
 
     A timeout returns ``TIMEOUT_RC`` and a set ``cancel`` event ``CANCELLED_RC`` (polled every ``POLL_S``); both kill
     the whole process tree first, because a package-manager shim may run the real binary as its child. The tree is
     the tool's descendants as last seen while polling (so one whose parent already exited is still killed) and, on
     POSIX, the tool's own process group; the worker's Job Object stays the last line (report section C)."""
-    env = dict(os.environ)
+    env = dict(os.environ if env is None else env)
     env.setdefault("PYTHONUTF8", "1")
     proc = subprocess.Popen([str(exe), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env,
                             stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW, start_new_session=os.name != "nt")
