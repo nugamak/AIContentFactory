@@ -175,6 +175,8 @@ def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info:
 def caption_identity(payload: Mapping[str, Any]) -> dict:
     frozen = payload["captions"]
     if frozen == {"enabled": False} and frozen["enabled"] is False:
+        if payload.get("kind") == editdoc.WHOLE_KIND and (finish := payload.get("openedit")):
+            return {"algo": openedit.WHOLE_ALGO, "openedit": openedit.validate(finish)}
         return {}
     if not captions.valid(frozen):
         raise MasterFailed(RENDER_INPUT_INVALID, "invalid frozen caption style")

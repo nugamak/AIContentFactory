@@ -112,8 +112,9 @@ def payload_sha256(payload: Mapping[str, Any]) -> str:
 
 
 def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
-    if (set(payload) != {"schema", "kind", "source", "range", "framing", "captions", "audio_intent", "origin"}
-            or type(payload["schema"]) is not int or payload["schema"] != SCHEMA or payload["kind"] != WHOLE_KIND
+    required = {"schema", "kind", "source", "range", "framing", "captions", "audio_intent", "origin"}
+    if (set(payload) - {"openedit"} != required or type(payload["schema"]) is not int
+            or payload["schema"] != SCHEMA or payload["kind"] != WHOLE_KIND
             or payload["range"] != {"start_us": 0, "end_us": WHOLE_DURATION_US, "time_derivation_algo": WHOLE_ALGO}
             or payload["framing"] != {"policy": "FIT_BLUR"} or payload["captions"] != {"enabled": False}
             or payload["captions"]["enabled"] is not False or payload["audio_intent"] not in AUDIO_INTENTS):
@@ -121,12 +122,25 @@ def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
     if not all(type(payload["range"][key]) is int for key in ("start_us", "end_us")):
         raise EditInvalid("the composition range uses integer microseconds")
     origin = payload["origin"]
-    if (not isinstance(origin, dict) or set(origin) != {"method", "entry_id", "assembly_job_id", "packet_sha256"}
-            or origin["method"] != "LOCAL_REFERENCE_EDIT"
-            or not all(isinstance(origin[k], str) and re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", origin[k])
-                       for k in ("entry_id", "assembly_job_id"))
-            or not isinstance(origin["packet_sha256"], str)
-            or not re.fullmatch(r"[a-f0-9]{64}", origin["packet_sha256"])):
+    if not isinstance(origin, dict):
+        raise EditInvalid("invalid whole-composition provenance")
+    if origin.get("method") == "AVATAR_MARK":
+        if (set(origin) != {"method", "job_id", "recipe_sha256"} or "openedit" not in payload
+                or payload["audio_intent"] != "AUDIBLE"):
+            raise EditInvalid("invalid Avatar Review recipe")
+        ids, digest = ("job_id",), origin["recipe_sha256"]
+        from factory.backend.review import openedit
+        try:
+            openedit.validate(payload["openedit"])
+        except ValueError as exc:
+            raise EditInvalid("invalid Avatar OpenEdit finish") from exc
+    else:
+        if (set(origin) != {"method", "entry_id", "assembly_job_id", "packet_sha256"}
+                or origin["method"] != "LOCAL_REFERENCE_EDIT" or "openedit" in payload):
+            raise EditInvalid("invalid whole-composition provenance")
+        ids, digest = ("entry_id", "assembly_job_id"), origin["packet_sha256"]
+    if (not all(isinstance(origin[k], str) and re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", origin[k]) for k in ids)
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)):
         raise EditInvalid("invalid whole-composition provenance")
     return {**payload, "source": _ref(payload["source"], "source")}
 

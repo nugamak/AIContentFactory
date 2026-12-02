@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     configs_dir: Path = PROJECT_ROOT / "configs"
     ffmpeg_dir: Path | None = None
     openedit_manifest: Path | None = None
+    avatar_model_dir: Path | None = None
+    avatar_python: Path | None = None
+    avatar_python_sha256: str | None = None
 
     host: str = "127.0.0.1"
     port: int = 8000

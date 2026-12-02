@@ -29,6 +29,7 @@ import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
 
 const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
+const AvatarStudio = lazy(() => import("./pages/AvatarStudio"));
 const SocialBatch = lazy(() => import("./pages/SocialBatch"));
 const SocialHub = lazy(() => import("./pages/SocialHub").then(m=>({default:m.SocialHub})));
 
@@ -91,6 +92,7 @@ export function App() {
           <Route path="review" element={<Review />} />
           <Route path="social" element={<Suspense fallback={<SkeletonRows rows={3} />}><SocialHub /></Suspense>} />
           <Route path="content" element={<ContentLibrary />} />
+          <Route path="avatar" element={<Suspense fallback={<SkeletonRows rows={3} />}><AvatarStudio /></Suspense>} />
           <Route path="creative-library" element={<Suspense fallback={<SkeletonRows rows={3} />}><CreativeLibrary /></Suspense>} />
           <Route path="content/:id" element={<ContentInspector />} />
           <Route path="branding" element={<Branding />} />

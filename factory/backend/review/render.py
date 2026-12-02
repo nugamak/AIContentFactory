@@ -207,7 +207,7 @@ class _Attempt:
             except (ValueError, FileNotFoundError) as exc:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
         if finish:
-            if caption_view is None:
+            if caption_view is None and version["kind"] != editdoc.WHOLE_KIND:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "OpenEdit requires a verified transcript")
             self._render_openedit(rt, src, out, version, facts, color, start, end, need, caption_view)
         else:
@@ -412,7 +412,7 @@ class _Attempt:
         self.render_s = round(self.deps.clock() - started, 3)
 
     def _render_openedit(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
-                         color: m.SourceColor, start: int, end: int, need: int, view: TranscriptView) -> None:
+                         color: m.SourceColor, start: int, end: int, need: int, view: TranscriptView | None) -> None:
         started = self.deps.clock()
         payload = version["payload"]
         finish = payload["openedit"]
@@ -420,12 +420,13 @@ class _Attempt:
         footage, silent = self.workdir / "footage.mp4", self.workdir / "silent.mp4"
         try:
             local = openedit.runtime(self.ctx.settings.openedit_manifest, finish["runtime_sha256"], self.ctx.check_cancelled)
-            words = openedit.timed_words(view, payload["range"], frozen.get("overrides", {}))
+            words = openedit.timed_words(view, payload["range"], frozen.get("overrides", {})) if view is not None else None
+            style = frozen["style"] if words is not None else {}
             self._render(rt, src, footage, version, facts, color, start, end, need)
             check_tools = self.runtime.tools
             openedit.render(local, check_tools, self.workdir / "openedit", footage, silent,
-                            words, captions.FONT_FILE, frozen["style"]["font_sha256"],
-                            frozen["style"]["max_words_per_line"], finish["options"], end - start,
+                            words, captions.FONT_FILE, style.get("font_sha256"),
+                            style.get("max_words_per_line", 0), finish["options"], end - start,
                             self.ctx.cancel, self.ctx.check_cancelled)
         except (openedit.OpenEditError, OSError) as exc:
             self.ctx.check_cancelled()
