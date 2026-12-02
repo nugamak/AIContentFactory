@@ -7,6 +7,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,79}$")]
+VoiceProfile = Literal["espeak-ru/1", "espeak-en-us/1"]
 
 
 class Document(BaseModel):
@@ -31,6 +32,7 @@ class Reference(Document):
 
 class Character(Document):
     avatar_rig: Literal["mira/1", "tavi/1"] | None = None
+    avatar_voice: VoiceProfile | None = None
     name: Name
     person: Literal["fictional", "real"]
     consent: UUID | None = None

@@ -22,6 +22,7 @@ export class ApiError extends Error {
 }
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
+type RequestOptions = { idempotencyKey?: string; signal?: AbortSignal; raw?: Blob };
 
 function detailText(detail: unknown): string {
   if (typeof detail === "string") return detail;
@@ -37,13 +38,13 @@ function detailText(detail: unknown): string {
   return "Request failed";
 }
 
-export async function api<T>(path: string, method: Method = "GET", body?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal; raw?: Blob } = {}): Promise<T> {
+async function request(path: string, method: Method, body: unknown, options: RequestOptions, accept: string): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       headers: {
-        Accept: "application/json",
+        Accept: accept,
         ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
         ...(method !== "GET" ? { "X-Factory-Request": "1" } : {}),
         ...(options.raw ? { "Content-Type": "application/octet-stream" } : body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -71,7 +72,17 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
     }
     throw new ApiError(response.status, message, code, detail);
   }
+  return response;
+}
+
+export async function api<T>(path: string, method: Method = "GET", body?: unknown, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, method, body, options, "application/json");
   return (await response.json()) as T;
+}
+
+export async function postWav(path: string, body: unknown, signal: AbortSignal): Promise<Blob> {
+  const response = await request(path, "POST", body, { signal }, "audio/wav");
+  return response.blob();
 }
 
 export function errorMessage(error: unknown): string {

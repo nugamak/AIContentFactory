@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, postWav } from "../api/client";
 import { PageHeader } from "../components/PageHeader";
 import { Button, ButtonLink, Card } from "../components/primitives";
+import type { VoiceProfile } from "../creative/types";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { useLocalCopy } from "./socialTools";
 import "./avatar.css";
@@ -13,9 +14,10 @@ type Profile = "standard" | "economy";
 type Rights = "OWN" | "LICENSED";
 type Job = { id: string; state: string; character: string; seconds: number; profile: Profile;
   sha256: string | null; error: string | null; metrics: { wall_s: number } | null };
-type Studio = { available: boolean; reason: string | null; openedit_configured: boolean;
+type Studio = { available: boolean; reason: string | null; openedit_configured: boolean; speech_configured: boolean;
   profiles: Record<Profile, [number, number, number]>; vram_admission_mb: number; jobs: Job[] };
-type Character = { id: string; name: string; versions: number[]; rigs?: Record<string, string> };
+type Character = { id: string; name: string; versions: number[]; rigs?: Record<string, string>;
+  voices?: Record<string, VoiceProfile> };
 type Review = { run_id: string; item_id: string };
 
 const running = (state: string) => ["QUEUED", "LEASED", "RUNNING", "WAITING_RESOURCE", "RETRY_SCHEDULED"].includes(state);
@@ -34,6 +36,12 @@ const explanations: Record<string, [string, string]> = {
   AVATAR_RIG_CHANGED: ["Файлы закреплённого рига изменились.", "The pinned rig files have changed."],
   AVATAR_CHARACTER_NOT_FOUND: ["Выбранная версия персонажа недоступна.", "The selected character version is unavailable."],
   AVATAR_WAV_INVALID: ["Проверьте формат WAV и длительность.", "Check the WAV format and duration."],
+  AVATAR_TTS_WAV_INVALID: ["Сократите текст или выберите более длинный дубль.", "Shorten the text or choose a longer take."],
+  AVATAR_TTS_TEXT_INVALID: ["Введите текст для озвучки.", "Enter text to synthesize."],
+  AVATAR_TTS_PROFILE_REQUIRED: ["Сохраните голос в версии персонажа.", "Save a voice on the character revision."],
+  AVATAR_TTS_UNCONFIGURED: ["Требуется настроить локальный eSpeak NG.", "Configure the local eSpeak NG executable."],
+  AVATAR_TTS_RUNTIME_CHANGED: ["Файл eSpeak NG отличается от закреплённого.", "The eSpeak NG executable differs from its pin."],
+  AVATAR_TTS_FAILED: ["Локальный синтез завершился ошибкой.", "Local speech synthesis failed."],
   AVATAR_AUDIO_SILENT: ["В записи недостаточно слышимого звука.", "The recording has too little audible sound."],
   AVATAR_ARTIFACT_CHANGED: ["Файл видео не совпадает с квитанцией.", "The video file differs from its receipt."],
   AVATAR_RIGHTS_CHANGED: ["Подтверждённые права изменились.", "The recorded rights have changed."],
@@ -71,7 +79,20 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
     queryFn: ({ signal }) => api<Character[]>(root + "/characters", "GET", undefined, { signal }) });
   const [character, setCharacter] = useState("");
   const [version, setVersion] = useState(1);
-  const [file, setFile] = useState<File | null>(null);
+  const [recording, setRecording] = useState<File | null>(null);
+  const [source, setSource] = useState<"recording" | "text">("recording");
+  const [text, setText] = useState("");
+  const [speech, setSpeech] = useState<Blob | null>(null);
+  const [speechUrl, setSpeechUrl] = useState("");
+  useEffect(() => {
+    if (!speech) {
+      setSpeechUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(speech);
+    setSpeechUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [speech]);
   const [rights, setRights] = useState<Rights>("OWN");
   const [basis, setBasis] = useState("");
   const [consent, setConsent] = useState(false);
@@ -88,6 +109,9 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
   const records = data?.jobs ?? [];
   const job = records.find(job => job.id === selected) ?? records[0];
   const chosen = characters.data?.find(row => row.id === character);
+  const voice = chosen?.voices?.[version];
+  const usingSpeech = source === "text" && Boolean(voice);
+  const file = usingSpeech ? speech : recording;
   const [width, height, cadence] = data?.profiles[profile] ?? [];
   const canStart = Boolean(data?.available && chosen && file && consent && basis.trim());
   const canOpen = job?.state === "COMPLETED" && job.seconds === 15 && !!job.sha256 && data?.openedit_configured;
@@ -111,7 +135,7 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
 
   return <>
     <PageHeader eyebrow={name} title={t("Студия аватаров", "Avatar Studio")}
-      description={t("Говорящий 3D-персонаж из вашей записи. Генерация на этом ПК.", "Turn your recording into a talking 3D character on this PC.")}
+      description={t("Создайте говорящего 3D-персонажа из записи или текста на этом ПК.", "Create a talking 3D character from a recording or text on this PC.")}
       actions={<ButtonLink to={accountPath(slug, "creative-library")}>{t("Библиотека персонажей", "Character Bible")}</ButtonLink>} />
     <div className="avatar-studio">
       <Card><form className="stack" onSubmit={event => {
@@ -136,7 +160,7 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
           <label className="field">{t("Персонаж", "Character")}
             <select className="input" value={character} onChange={event => {
               const next = characters.data?.find(row => row.id === event.target.value);
-              setCharacter(next?.id ?? ""); setVersion(next?.versions[0] ?? 1); setConsent(false);
+              setCharacter(next?.id ?? ""); setVersion(next?.versions[0] ?? 1); setSpeech(null); setConsent(false);
             }}>
               <option value="">{t("Выберите персонажа", "Choose a character")}</option>
               {characters.data?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -144,24 +168,53 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
           </label>
           <label className="field">{t("Версия", "Version")}
             <select className="input" value={chosen ? version : ""} disabled={!chosen} onChange={event => {
-              setVersion(Number(event.target.value)); setConsent(false);
+              setVersion(Number(event.target.value)); setSpeech(null); setConsent(false);
             }}>
               {chosen && chosen.versions.map(number => <option key={number} value={number}>v{number}</option>)}
             </select>
           </label>
-          <label className="field avatar-span">{t("Запись речи", "Speech recording")}
+          {voice && <label className="field avatar-span">{t("Источник речи", "Speech source")}
+            <select className="input" value={source} onChange={event => {
+              setSource(event.target.value === "text" ? "text" : "recording");
+              setRecording(null); setConsent(false);
+            }}>
+              <option value="recording">{t("Запись WAV", "WAV recording")}</option>
+              <option value="text">{voice === "espeak-ru/1" ? t("Текст · русский", "Text · Russian") : t("Текст · английский (США)", "Text · English (US)")}</option>
+            </select>
+          </label>}
+          {usingSpeech ? <div className="field avatar-span">
+            <label className="field">{t("Текст реплики", "Speech text")}
+              <textarea className="input" rows={3} maxLength={600} value={text} onChange={event => {
+                setText(event.target.value); setSpeech(null); setConsent(false);
+              }} />
+            </label>
+            {!data?.speech_configured && <p>{explain(t, "AVATAR_TTS_UNCONFIGURED")}</p>}
+            <div className="btn-row">
+              <Button type="button" disabled={!data?.speech_configured || !text.trim()} onClick={() => void act(async signal => {
+                const wav = await postWav(root + "/speech", {
+                  character_id: character, character_version: version, seconds, text: text.trim(),
+                }, signal);
+                if (!signal.aborted) { setSpeech(wav); setConsent(false); }
+              })}>{t("Создать WAV", "Generate WAV")}</Button>
+              {speech && speechUrl && <a href={speechUrl} download="speech.wav">{t("Скачать WAV", "Download WAV")}</a>}
+            </div>
+            {speech && speechUrl && <audio controls src={speechUrl} aria-label={t("Прослушать реплику", "Listen to speech")} />}
+          </div> : <label className="field avatar-span">{t("Запись речи", "Speech recording")}
             <input type="file" accept=".wav,audio/wav" aria-describedby="avatar-wav-help" onChange={event => {
               const next = event.target.files?.[0] ?? null;
               if (next && next.size > 4 * 1024 * 1024) {
-                event.target.value = ""; setFile(null);
+                event.target.value = ""; setRecording(null);
                 setMessage(t("Выберите WAV размером до 4 МиБ.", "Choose a WAV of 4 MiB or less."));
-              } else { setFile(next); setMessage(""); }
+              } else { setRecording(next); setMessage(""); }
               setConsent(false);
             }} />
             <span id="avatar-wav-help">{t("WAV PCM 16 бит, до 4 МиБ и не длиннее дубля.", "16-bit PCM WAV, up to 4 MiB and no longer than the take.")}</span>
-          </label>
+          </label>}
           <label className="field">{t("Длительность", "Duration")}
-            <select className="input" value={seconds} onChange={event => setSeconds(Number(event.target.value))}>
+            <select className="input" value={seconds} onChange={event => {
+              setSeconds(Number(event.target.value)); setSpeech(null);
+              if (usingSpeech) setConsent(false);
+            }}>
               <option value={15}>{t("15 секунд · для Review", "15 seconds · ready for Review")}</option>
               <option value={5}>{t("5 секунд · пробный дубль", "5 seconds · test take")}</option>
             </select>
