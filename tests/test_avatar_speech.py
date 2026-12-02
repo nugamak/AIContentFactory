@@ -1,11 +1,30 @@
+import os
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
 from factory.backend.avatar import service, speech
+from factory.backend.avatar.audio import pcm
 from factory.backend.core.atomic import sha256_file
 from test_avatar_studio import AVATAR, ROOT, UI, body, ready, start, studio, wav  # noqa: F401
+
+
+@pytest.mark.parametrize(("profile", "text"), [
+    ("espeak-ru/1", "Привет из студии."),
+    ("espeak-en-us/1", "Hello from the studio."),
+])
+def test_real_espeak_generates_repeatable_speech(settings, profile, text):
+    configured = os.environ.get("FACTORY_TEST_ESPEAK_BIN")
+    if configured is None:
+        pytest.skip("Set FACTORY_TEST_ESPEAK_BIN to run the external speech acceptance")
+    binary = Path(configured)
+    assert binary.is_absolute() and binary.is_file(), configured
+    settings = settings.model_copy(update={"avatar_espeak_bin": binary, "avatar_espeak_sha256": sha256_file(binary)})
+    first = speech.synthesize(settings, profile, text, 5)
+    samples, rate, channels = pcm(first, 5)
+    assert rate == 22_050 and channels == 1 and any(samples)
+    assert speech.synthesize(settings, profile, text, 5) == first
 
 
 def test_speech_uses_saved_profile_and_feeds_existing_avatar_job(ready, monkeypatch):
