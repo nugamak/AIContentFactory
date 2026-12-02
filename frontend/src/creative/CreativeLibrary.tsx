@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
+import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { LocalScript } from "./LocalScript";
 import { exportFile, shot } from "./types";
 import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
@@ -20,6 +21,7 @@ const shotFields: Record<string, [string,string]> = {
   style_direction:["Своя инструкция стиля","Custom art direction"],note:["Дополнительная правка","Additional change"]};
 const detailLabels:Record<string,string>={category:"Категория",direction:"Направление",duration:"Длительность",easing:"Ход движения",end_pose:"Финал",framing:"Композиция",lens_mm:"Объектив, мм",pace:"Темп",start_pose:"Начало",support:"Поддержка",target:"Объект",mode:"Режим",operation:"Операция",scope:"Область применения",contrast:"Контраст",shadows:"Тени",temperature:"Температура",lighting:"Освещение",motion:"Движение",palette:"Палитра",texture:"Фактура",type:"Тип",cameras:"Камеры",recipe:"Рецепт",style:"Стиль",input_schema:"Контракт ввода",requires:"Реквизиты сцены",output:"Результат",compatibility:"Совместимость"};
 const warnings:Record<string,[string,string]>={
+  ...directorWarnings,
   EXACT_FRAME_PAIR_REQUIRED:["Для режима крайних кадров оставьте два изображения — первое и последнее","For first/last mode select exactly the two frame images"],
   IMAGE_COUNT_EXCEEDED:["Превышено число изображений","Too many reference images"],AUDIO_COUNT_EXCEEDED:["Превышено число аудиофайлов","Too many audio references"],REFERENCE_COUNT_EXCEEDED:["Слишком много референсов","Too many references in total"],
   IMAGE_REFERENCE_REQUIRED:["Добавьте референс изображения","Add an image reference"],
@@ -211,6 +213,8 @@ function Studio({slug}:{slug:string}) {
       <label>{t("Фокусное расстояние, мм","Focal length, mm")}<input type="number" min={1} max={1000} value={current.lens_mm??""} onChange={e=>editShot({lens_mm:e.target.value?Number(e.target.value):null})}/></label>
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      <DirectorControls settings={plan.director} direction={current.director} shotNumber={position+1}
+        onSettings={director=>change({...plan,director})} onDirection={director=>editShot({director})} t={t}/>
       {references.length>0&&<fieldset><legend>{t("Референсы выбранного кадра","References for this shot")}</legend>{current.bindings&&<button onClick={()=>editShot({bindings:null})}>{t("Использовать референсы выбранных персонажей","Use selected characters’ references")}</button>}{references.map(ref=><label key={ref.key}><input type="checkbox" checked={current.bindings?.includes(ref.key)??true} onChange={e=>{
         const keys=current.bindings??references.map(r=>r.key);editShot({bindings:e.target.checked?[...keys,ref.key]:keys.filter(k=>k!==ref.key)})
       }}/>{ref.label}</label>)}</fieldset>}

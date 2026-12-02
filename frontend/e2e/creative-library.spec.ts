@@ -215,3 +215,53 @@ test("a delayed character save cannot fill the lead of a different storyboard", 
   await expect(lead.getByRole("option",{name:"Delayed save"})).toBeAttached();
   await expect(lead).toHaveValue("");
 });
+
+test("director cues are optional, keyboard-operable and saved with the storyboard", async ({page}) => {
+  const root = "/api/accounts/gaming/creative-library";
+  const headers = {"X-Factory-Request": "1"};
+  await page.request.put("/api/ui/preferences", {headers, data: {language: "en"}});
+  const id = randomUUID();
+  expect((await page.request.put(root + "/characters/" + id + "?expected=0", {
+    headers, data: {name: "Director rehearsal", person: "fictional", traits: {iris_pattern: "amber rings"}},
+  })).ok()).toBe(true);
+  await page.goto("/a/gaming/creative-library");
+  await page.getByRole("button", {name: "Storyboard", exact: true}).click();
+  await page.getByLabel("Video title").fill("Director rehearsal");
+  await page.getByLabel("Video goal").fill("Show the build in progress");
+  await page.getByLabel("Character and version").selectOption(id);
+  await page.getByLabel("Location", {exact: true}).fill("Workshop");
+  await page.getByLabel("Main action", {exact: true}).fill("Mira opens the case");
+  const summary = page.getByText("Director cues", {exact: true});
+  await summary.press("Enter");
+  const enable = page.getByRole("checkbox", {name: "Apply cues to storyboard"});
+  await expect(enable).not.toBeChecked();
+  await enable.press("Space");
+  await expect(enable).toBeFocused();
+  await page.getByLabel("Camera move trigger").fill("the latch releases");
+  await page.getByLabel("Cue strength").selectOption("strong");
+  await page.getByLabel("Key light source").fill("desk lamp");
+  await page.getByLabel("Key light side").selectOption("right");
+  const capture = process.env.CREATIVE_EVIDENCE_DIR;
+  if (capture) await mkdir(capture, {recursive: true});
+  for (const width of [1280, 820, 390, 360]) {
+    await page.setViewportSize({width, height: 900});
+    await page.getByLabel("Camera move trigger").focus();
+    await expect(page.getByLabel("Camera move trigger")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (capture) await page.screenshot({path: path.join(capture, "director-" + width + ".png")});
+  }
+  const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes(root + "/plans/"));
+  await page.getByRole("button", {name: "Freeze storyboard"}).click();
+  const frozen = await (await saved).json();
+  expect(frozen.payload.document.plan.character).toEqual({id, version: 1});
+  expect(frozen.payload.document.shots[0].director.mode).toBe("PLANNING_TEXT");
+  await expect(page.locator(".creative-studio pre")).toContainText("the latch releases");
+  await expect(page.locator(".creative-studio pre")).toContainText("desk lamp on the right");
+  await enable.press("Space");
+  await page.getByRole("button", {name: "Compile prompt"}).click();
+  await expect(page.locator(".creative-studio pre")).not.toContainText("the latch releases");
+  await expect(page.locator(".creative-studio pre")).not.toContainText("desk lamp on the right");
+  await enable.press("Space");
+  await expect(page.getByLabel("Camera move trigger")).toHaveValue("the latch releases");
+  await expect(page.getByLabel("Cue strength")).toHaveValue("strong");
+});
