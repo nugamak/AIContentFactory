@@ -161,7 +161,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }, [edit.data, draft, storageKey]);
   const changed = !whole && !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
-  const conflict = forceConflict || (!!draft && !!edit.data && draft.expected !== edit.data.item_version);
+  const conflict = forceConflict || ((!whole || !busy) && !!draft && !!edit.data && draft.expected !== edit.data.item_version);
   useEffect(() => {
     onLock(changed || busy || conflict);
   }, [changed, busy, conflict, onLock]);
@@ -357,7 +357,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
-    {conflict && <div className="review-alert" role="alert">{c.conflict} <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button></div>}
+    {conflict && <div className="review-alert" role="alert">{whole
+      ? lang === "ru" ? "Состояние композиции изменилось. Обновите Review и снова проверьте master."
+        : "The composition changed. Reload Review and check the master again."
+      : c.conflict} <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>
+        {whole ? c.refresh : c.reload}</Button></div>}
     {queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
     {error && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">{error}</div>}
     {message && <p className="review-message" role="status">{message === c.saved && ready ? c.savedMasterReady : message}</p>}
