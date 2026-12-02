@@ -1,11 +1,12 @@
 # Avatar Studio v1
 
-In the chosen ContentAccount, open **Content → Avatar Studio**. Select a saved
+In the chosen ContentAccount, open **Content в†’ Avatar Studio**. Select a saved
 fictional Character Bible version and provide a 16-bit PCM WAV you have the
-right to use. The built-in visual is the original stylised Mira rig. The
-Character Bible selection freezes identity and provenance for that take. A
-different fictional document does not regenerate the rig or apply its prose
-traits to the geometry. Voice comes from the recording. The controls select
+right to use. In Character Bible, choose **Local avatar rig** and save a version.
+Mira v1 and Tavi v1 are original stylised 3D characters. Earlier documents
+use Mira v1. The selected character version determines the rig on every take.
+Tavi uses amber lenses, a split fin silhouette and a ceramic faceplate.
+Its geometry and facial channel map have separate SHA-256 pins. Voice comes from the recording. The controls select
 duration, rendering quality and how strongly the rig follows the model's
 facial animation.
 
@@ -33,13 +34,13 @@ gates remain in place.
 - The model is NVIDIA Audio2Face-3D v2.3 Mark, revision
   `5451728e07378df93b04523279e134a9993ae71b`.
   [Pinned model card](https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/blob/5451728e07378df93b04523279e134a9993ae71b/README.md)
-  · [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
-  · [OpenEdit license](https://github.com/veedstudio/open-edit/blob/main/LICENSE).
+  В· [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
+  В· [OpenEdit license](https://github.com/veedstudio/open-edit/blob/main/LICENSE).
 
 The adapter uses the existing Factory GPU admission check, lock and worker
 leases. The 1,000 MB free-VRAM setting is admission headroom. It is not a
 per-process memory forecast. Economy samples the model at 15 Hz and produces
-360×640 video. Standard samples at 30 Hz and produces 540×960. Both output 30
+360Г—640 video. Standard samples at 30 Hz and produces 540Г—960. Both output 30
 fps. Auxiliary operators and the rig renderer can use the CPU. The model's
 heavy operators must run on CUDA. A CUDA failure does not produce a CPU-only
 take. On Windows, the driver may withhold the process VRAM counter even when
@@ -47,9 +48,8 @@ device metrics are available.
 
 ## Limits and next layer
 
-The output is audio-driven facial animation on a stylised 3D rig. A future
-authored-rig adapter can use the timestamped face coefficients with a pinned
-retarget map and an immutable rig reference per Character Bible version.
+The output is audio-driven facial animation on a stylised 3D rig. Mark supplies temporal facial coefficients. Each built-in rig controls the surfaces
+and their response to those channels. Text traits remain part of the Character Bible.
 Imported likenesses and custom voices each need their own validated consent
 and provenance. Body performance, multi-shot cinematic video, text-to-speech
 and photoreal digital doubles need separate engines and evidence.
@@ -66,3 +66,4 @@ Factory with the configured model and OpenEdit worker on loopback. Set
 `playwright test -c playwright.review.config.ts avatar-to-approval` against
 that isolated database. The test creates a fictional Character Bible version
 and a mock destination in the seeded gaming account.
+Set `AVATAR_ACCEPTANCE_RIG=tavi/1` to exercise Tavi from Character Bible to exact master approval.

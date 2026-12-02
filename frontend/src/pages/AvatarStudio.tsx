@@ -15,7 +15,7 @@ type Job = { id: string; state: string; character: string; seconds: number; prof
   sha256: string | null; error: string | null; metrics: { wall_s: number } | null };
 type Studio = { available: boolean; reason: string | null; openedit_configured: boolean;
   profiles: Record<Profile, [number, number, number]>; vram_admission_mb: number; jobs: Job[] };
-type Character = { id: string; name: string; versions: number[] };
+type Character = { id: string; name: string; versions: number[]; rigs?: Record<string, string> };
 type Review = { run_id: string; item_id: string };
 
 const running = (state: string) => ["QUEUED", "LEASED", "RUNNING", "WAITING_RESOURCE", "RETRY_SCHEDULED"].includes(state);
@@ -31,6 +31,7 @@ const explanations: Record<string, [string, string]> = {
   AVATAR_MODEL_CHANGED: ["Файлы Mark не совпадают с проверенной версией.", "The Mark files differ from the verified release."],
   AVATAR_RUNTIME_REQUIRED: ["Требуется настроенное окружение Mark.", "The Mark runtime needs to be configured."],
   AVATAR_RUNTIME_CHANGED: ["Окружение Mark изменилось.", "The Mark runtime has changed."],
+  AVATAR_RIG_CHANGED: ["Файлы закреплённого рига изменились.", "The pinned rig files have changed."],
   AVATAR_CHARACTER_NOT_FOUND: ["Выбранная версия персонажа недоступна.", "The selected character version is unavailable."],
   AVATAR_WAV_INVALID: ["Проверьте формат WAV и длительность.", "Check the WAV format and duration."],
   AVATAR_AUDIO_SILENT: ["В записи недостаточно слышимого звука.", "The recording has too little audible sound."],
@@ -128,8 +129,9 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
         });
       }}>
         <h2>{t("Новый дубль", "New take")}</h2>
-        <p>{t("Встроенный риг: Мира. Выбранная версия вымышленного персонажа сохраняется в задании.",
-          "Built-in rig: Mira. The job records the version of the fictional character you select.")}</p>
+        {chosen && <p>{t("Риг этой версии персонажа", "Rig for this character version")} · {
+          chosen.rigs?.[version] === "tavi/1" ? t("Тави · v1", "Tavi · v1") : t("Мира · v1", "Mira · v1")
+        }</p>}
         <fieldset className="avatar-fields" disabled={busy}>
           <label className="field">{t("Персонаж", "Character")}
             <select className="input" value={character} onChange={event => {

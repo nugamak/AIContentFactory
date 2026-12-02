@@ -111,6 +111,10 @@ def consent_for(session,aid,body,subject):
 def save_character(slug: str,key: UUID,body: Character,session: Write,expected: int=Query(ge=0)):
     aid=owner(session,slug)
     payload=body.model_dump(mode="json")
+    if body.avatar_rig is None:
+        payload.pop("avatar_rig")  # Keep the canonical digest of existing character documents.
+    elif body.person != "fictional":
+        fail(422, "AVATAR_FICTIONAL_CHARACTER_REQUIRED")
     consent_for(session,aid,payload,key)
     for ref in body.references:
         resource=session.get(CreativeReference,(aid,ref.digest))

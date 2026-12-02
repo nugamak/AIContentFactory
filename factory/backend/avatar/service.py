@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from factory.backend.avatar import authored_rigs
 from factory.backend.avatar.audio import pcm
 from factory.backend.avatar.runtime import PROFILES, REVISION, RIG, STAGE, VRAM_MB, code_digest, verify_model, verify_python
 from factory.backend.core import ffmpeg
@@ -74,6 +75,7 @@ def characters(conn, account):
         if eligible_character(payload) and row["digest"] == hash_payload(payload):
             choice = result.setdefault(row["document_id"], {"id": row["document_id"], "name": payload["name"], "versions": []})
             choice["versions"].append(row["version"])
+            choice.setdefault("rigs", {})[row["version"]] = payload.get("avatar_rig", RIG)
     return list(result.values())
 
 
@@ -104,6 +106,21 @@ def _audio(conn, account, sha, seconds):
     return row["data"]
 
 
+def _rig_recipe(character):
+    rig = character["payload"].get("avatar_rig", RIG)
+    if rig == RIG:
+        return {"rig": RIG, "worker_sha256": code_digest()}
+    if rig != authored_rigs.TAVI:
+        raise AvatarError("AVATAR_RIG_CHANGED")
+    try:
+        authored_rigs.tavi_assets()
+    except (ValueError, OSError) as exc:
+        raise AvatarError("AVATAR_RIG_CHANGED") from exc
+    return {"rig": rig, "rig_sha256": authored_rigs.GEOMETRY_SHA,
+            "map_sha256": authored_rigs.MAPPING_SHA,
+            "worker_sha256": authored_rigs.tavi_worker_digest(code_digest())}
+
+
 def enqueue(engine, settings, account, request: Generation):
     try:
         readiness(settings, hashes=True)
@@ -118,7 +135,7 @@ def enqueue(engine, settings, account, request: Generation):
         _audio(conn, account, body["audio_sha256"], body["seconds"])
         recipe = {
             **body, "character_sha256": character["digest"], "character_name": character["payload"]["name"],
-            "account": account, "rig": RIG, "model": REVISION, "worker_sha256": code_digest(),
+            "account": account, "model": REVISION, **_rig_recipe(character),
             "python_sha256": settings.avatar_python_sha256,
         }
         receipt = enqueue_in(conn, JobSpec(stage=STAGE, resource_class=ResourceClass.GPU,
@@ -173,7 +190,7 @@ def summary(conn, account, row):
         "AVATAR_MODEL_MISSING", "AVATAR_MODEL_CHANGED", "AVATAR_RUNTIME_REQUIRED", "AVATAR_RUNTIME_CHANGED",
         "AVATAR_ARTIFACT_CHANGED", "AVATAR_CUDA_UNAVAILABLE", "AVATAR_CUDA_PARTITION_CHANGED",
         "AVATAR_WAV_INVALID", "AVATAR_AUDIO_SILENT", "AVATAR_RENDER_FAILED", "AVATAR_OUTPUT_INVALID",
-        "AVATAR_EXECUTION_CHANGED", "AVATAR_NO_MOTION", "VRAM_LOW") if code in error), None)
+        "AVATAR_EXECUTION_CHANGED", "AVATAR_RIG_CHANGED", "AVATAR_NO_MOTION", "VRAM_LOW") if code in error), None)
     return {"id":row["id"],"state":row["state"],"attempt":row["attempts"],"character":data["character_name"],
             "seconds":data["seconds"],"profile":data["profile"],"sha256":result.get("sha256") if existing else None,
             "metrics":result.get("metrics") if existing else None,"error":public_error}
@@ -190,10 +207,11 @@ def _fence(conn, ctx):
 
 
 def _validate_recipe(conn, recipe, account):
-    if (recipe["account"] != account or recipe["model"] != REVISION or recipe["rig"] != RIG
-            or recipe["worker_sha256"] != code_digest() or recipe["rights_confirmed"] is not True):
+    if (recipe["account"] != account or recipe["model"] != REVISION or recipe["rights_confirmed"] is not True):
         raise AvatarError("AVATAR_EXECUTION_CHANGED")
     character = _character(conn, account, recipe["character_id"], recipe["character_version"])
+    if any(recipe.get(key) != value for key, value in _rig_recipe(character).items()):
+        raise AvatarError("AVATAR_EXECUTION_CHANGED")
     if character["digest"] != recipe["character_sha256"] or character["payload"]["name"] != recipe["character_name"]:
         raise AvatarError("AVATAR_CHARACTER_CHANGED")
     return _audio(conn, account, recipe["audio_sha256"], recipe["seconds"])
@@ -228,7 +246,8 @@ def _render(ctx, directory, source, recipe):
     directory.mkdir(parents=True, exist_ok=False)
     wav = directory/"input.wav"
     wav.write_bytes(source)
-    argv = ["-I", "-B", str(Path(__file__).with_name("execute.py")), "--model", str(settings.avatar_model_dir),
+    script = "execute_tavi.py" if recipe["rig"] == authored_rigs.TAVI else "execute.py"
+    argv = ["-I", "-B", str(Path(__file__).with_name(script)), "--model", str(settings.avatar_model_dir),
             "--input", str(wav), "--ffmpeg", str(tools.ffmpeg), "--seconds", str(recipe["seconds"]),
             "--profile", recipe["profile"], "--expression", recipe["expression"], "--recipe-sha256", hash_payload(recipe)]
     keys = ("SystemRoot","WINDIR","COMSPEC","PATH","PATHEXT","LOCALAPPDATA","TEMP","TMP","HOME","USERPROFILE","LD_LIBRARY_PATH")
@@ -248,6 +267,9 @@ def _render(ctx, directory, source, recipe):
         metrics = json.loads(result.stdout.splitlines()[-1])
         if metrics["cuda_heavy"] is not True or metrics["output_frames"] != recipe["seconds"] * 30:
             raise ValueError("Incomplete avatar receipt")
+        if recipe["rig"] == authored_rigs.TAVI and any(metrics.get(key) != recipe[key]
+                                                       for key in ("rig", "rig_sha256", "map_sha256")):
+            raise ValueError("Wrong authored rig receipt")
     except (ValueError, KeyError, TypeError, IndexError) as exc:
         raise AvatarError("AVATAR_OUTPUT_INVALID") from exc
     path = directory/"avatar.mp4"
@@ -295,7 +317,7 @@ def worker(ctx):
                 producer_key=f"avatar:{job_id}", producer={"method":"AVATAR_MARK","recipe_sha256":hash_payload(recipe),
                                                           "metrics":metrics},
                 rel_path=rel, sha256=digest, size_bytes=size, media_type="video/mp4", time_domain="SOURCE",
-                original_name="mira-avatar.mp4", media_info=media, retention_class="KEEP_WITH_RUN",
+                original_name=recipe["rig"].split("/")[0] + "-avatar.mp4", media_info=media, retention_class="KEEP_WITH_RUN",
                 rights_class=recipe["rights"], rights_version=1, rights_basis=recipe["rights_basis"],
                 rights_evidence_note=f"Local speech {recipe['audio_sha256']}; character {recipe['character_sha256']}",
                 rights_attested_by="ui", rights_attested_at=now))
