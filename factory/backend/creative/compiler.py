@@ -28,6 +28,28 @@ def card_for(identifier, kind):
     return card
 
 
+def stage_direction(stage, plan, primary, secondary):
+    cast = {"primary": plan.character.model_dump(mode="json")}
+    names = {"primary": primary["payload"]["name"], "prop": stage.prop_name,
+             "camera": "Камера" if plan.language == "ru" else "Camera"}
+    if stage.secondary:
+        if not secondary:
+            raise ValueError("Stage placement requires a secondary character")
+        cast["secondary"] = plan.second_character.model_dump(mode="json")
+        names["secondary"] = secondary["payload"]["name"]
+    target = getattr(stage, stage.focus)
+    if target is None or target == stage.camera:
+        raise ValueError("Place the camera and its focus at different points")
+    # open-story aimAt, horizontal plane. Zero points towards negative Z.
+    yaw = math.atan2(target.x - stage.camera.x, stage.camera.z - target.z)
+    layout = stage.model_dump(mode="json", exclude_none=True)
+    direction = {"units": "m", "layout": layout, "cast": cast, "yaw_deg": round(math.degrees(yaw), 4)}
+    points = [f"{name} ({layout[key]['x']:g}, {layout[key]['z']:g})" for key, name in names.items()]
+    heading, focus = ("Расстановка (X, Z в м)", "Цель камеры") if plan.language == "ru" else (
+        "Stage placement (X, Z in metres)", "Camera target")
+    return direction, f"{heading}: {', '.join(points)}. {focus}: {names[stage.focus]}."
+
+
 def compile_plan(plan: Plan, account, character, consent, secondary=None):
     identity = character["payload"]
     locale = plan.language
@@ -109,6 +131,9 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
         if cues:
             row["director"] = {"schema": 1, "mode": "PLANNING_TEXT", "cues": cues}
             row["prompt"] = "\n".join([row["prompt"], *(value for group, value in cues.items() if group != "light")])
+        if shot.stage:
+            row["stage_plan"], line = stage_direction(shot.stage, plan, character, secondary)
+            row["prompt"] += "\n" + line
         row["warnings"] = assess(plan, shot, operation, identities, row["prompt"], bindings) + director_warnings
         for field in recipe["details"].get("requires", []):
             if field in ("target", "preservation", "end_state", "start_pose", "spatial_position") and not getattr(shot, field):
@@ -146,7 +171,7 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
     else:
         plan_data = plan.model_dump(mode="json")
     for saved in plan_data["shots"]:
-        for field in ("scene_id", "sensor"):
+        for field in ("scene_id", "sensor", "stage"):
             if saved[field] is None:
                 del saved[field]
     data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan_data,

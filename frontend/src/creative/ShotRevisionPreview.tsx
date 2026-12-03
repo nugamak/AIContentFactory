@@ -9,6 +9,7 @@ function comparable(value: unknown): string | undefined {
 }
 
 const reasons: Record<string, Pair> = {
+  stage_plan:{ru:"расстановка",en:"stage placement"},
   prompt: {ru:"промпт", en:"prompt"}, recipe_text: {ru:"рецепт", en:"recipe"},
   dialogue: {ru:"реплика", en:"dialogue"}, operation: {ru:"операция", en:"operation"},
   start_s: {ru:"тайминг", en:"timing"}, end_s: {ru:"тайминг", en:"timing"},

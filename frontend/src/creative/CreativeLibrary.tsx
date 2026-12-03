@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
+import { StageEditor } from "./StageEditor";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
@@ -120,6 +121,8 @@ function Studio({slug}:{slug:string}) {
           });
         }
       }
+      if(key==="second_character" && !next)shots=shots.map(s=>s.stage?{...s,stage:{...s.stage,secondary:null,
+        focus:s.stage.focus==="secondary"?"primary":s.stage.focus}}:s);
       change({...plan, shots, [key]: next ?? (key === "character" ? {id:"", version:1} : null)});
       if (removed) setMessage(t("Недоступные референсы персонажа сняты с кадров. Проверьте выбор.", "Unavailable character references were removed from the shots. Review the selection."));
     });
@@ -225,6 +228,8 @@ function Studio({slug}:{slug:string}) {
         {t("Рассчитать угол обзора для сенсора 36 × 24 мм и сферического объектива","Calculate field of view for a 36 × 24 mm sensor and spherical lens")}</label>}
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      <StageEditor key={current.scene_id??position} shot={current} ratio={plan.ratio} second={!!plan.second_character}
+        t={t} onChange={stage=>editShot({stage})}/>
       <DirectorControls settings={plan.director} direction={current.director} shotNumber={position+1}
         onSettings={director=>change({...plan,director})} onDirection={director=>editShot({director})} t={t}/>
       {references.length>0&&<fieldset><legend>{t("Референсы выбранного кадра","References for this shot")}</legend>{current.bindings&&<button onClick={()=>editShot({bindings:null})}>{t("Использовать референсы выбранных персонажей","Use selected characters’ references")}</button>}{references.map(ref=><label key={ref.key}><input type="checkbox" checked={current.bindings?.includes(ref.key)??true} onChange={e=>{
