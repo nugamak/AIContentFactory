@@ -559,3 +559,9 @@ and select its local connection. Verification of channel control requires separa
 
 The owner accepted local Windows, Ubuntu and Web UI verification for these two merges with the explicit
 `CI_NOT_VERIFIED` limitation. Later S3 changes require their own mandatory checks and human acceptance.
+
+## 2026-12-04 — Integration ownership
+
+The owner assigned main application development and sole authority to merge into `main` to the primary Codex chat. The OSS chat owns the portfolio audit and feature branches and submits pull requests. The primary chat monitors GitHub for handoff, checks architecture, dependencies, component provenance, tests and the user workflow, and leaves specific findings in the PR when changes are needed.
+
+For each merge verify the live base, expected head, actual diff, applicable reviews and hosted checks. Preserve history and concurrent work. The primary chat may integrate eligible changes without further owner confirmation. Existing requirements for credentials, expenditure, external publication and exact-master approval continue to apply. This assigns the integration responsibility described in [PR #93](https://github.com/nugamak/AIContentFactory/pull/93).
