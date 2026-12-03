@@ -1,0 +1,793 @@
+{
+  "original": {
+    "job_id": "01M8YT3HYH0E1YX246BTXVXS65",
+    "assembly_wall_ms": 2777,
+    "calls": {
+      "artwork_generation": 4,
+      "speech_synthesis": 2,
+      "segment_encoder": 3,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT3HYH0E1YX246BTXVXS65",
+        "elapsed_ms": 382.7
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "e8675fdad056d7bb9fa4b1260d86173b107153363eea35922f865cc9b62d350c",
+        "sha256": "1ce23b2e410ca99b6940a1a6508e840bf1fc32e5df346a78f6fe638bee34e909",
+        "source_sha256": "48388acf550e6c1db7f8e4fe86165043e3e323f373c16fd1dd389fce94636d00",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT3HYH0E1YX246BTXVXS65",
+        "elapsed_ms": 407.23
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT3HYH0E1YX246BTXVXS65",
+        "elapsed_ms": 383.33
+      }
+    ],
+    "source_master_sha256": "f817ceaace7d0c2f68160c507bbd59413e1d189ab06b0e24aaade99500fd100f",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "48388acf550e6c1db7f8e4fe86165043e3e323f373c16fd1dd389fce94636d00",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "profile",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "5bf895fdb6acb49607ffbf552adba83d0627eb3801857fb8dbe1d4170940644b",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27025,
+        "channels": 1,
+        "caption": "Look over here."
+      }
+    },
+    "review": {
+      "run_id": "01M8YT3MVT7E0ZG7MTGAXETN6G",
+      "item_id": "01M8YT3MVT7E0ZG7MTGAXETN6H",
+      "edit_version_id": "01M8YT3MVT7E0ZG7MTGAXETN6J",
+      "master_id": "01M8YT4CH7NGVTX88QKAJNVJ49",
+      "sha256": "98404f9078754a17e933eb9d7f85f9db4a84a9471c498ca502d321746e2b26ae",
+      "qa": "PASS"
+    }
+  },
+  "audition": {
+    "job_id": "01M8YT4EYKFM738XMAK88A1TMR",
+    "assembly_wall_ms": 1369,
+    "calls": {
+      "segment_encoder": 1,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT4EYKFM738XMAK88A1TMR",
+        "elapsed_ms": 103.97
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "ca447ae4b63209639867a24a8145c6d8c5456e810bf5f4cbd4b2a6e83cc5578c",
+        "sha256": "2585dcf72d82648c5deaf70458ac5e38211029a183960609e0580e2d260ec426",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT4EYKFM738XMAK88A1TMR",
+        "elapsed_ms": 399.27
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT4EYKFM738XMAK88A1TMR",
+        "elapsed_ms": 101.23
+      }
+    ],
+    "source_master_sha256": "d7787980ea3f7363f03901b927773a46e7dd2902256433ab2d0f16f74139ca52",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": null,
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "5bf895fdb6acb49607ffbf552adba83d0627eb3801857fb8dbe1d4170940644b",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27025,
+        "channels": 1,
+        "caption": "Look over here."
+      }
+    }
+  },
+  "saved-alternative": {
+    "job_id": "01M8YT4GC97EY0G3SZ7C68309S",
+    "assembly_wall_ms": 1221,
+    "calls": {
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT4GC97EY0G3SZ7C68309S",
+        "elapsed_ms": 103.48
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "ca447ae4b63209639867a24a8145c6d8c5456e810bf5f4cbd4b2a6e83cc5578c",
+        "sha256": "2585dcf72d82648c5deaf70458ac5e38211029a183960609e0580e2d260ec426",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "reuse",
+        "read_from_job": "01M8YT4EYKFM738XMAK88A1TMR",
+        "job_id": "01M8YT4GC97EY0G3SZ7C68309S",
+        "elapsed_ms": 102.48
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT4GC97EY0G3SZ7C68309S",
+        "elapsed_ms": 106.29
+      }
+    ],
+    "source_master_sha256": "5a9f6773dd0e28798d1131049df002c50f08d81a68f01bcfe8b8c7b237fd61e0",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "5bf895fdb6acb49607ffbf552adba83d0627eb3801857fb8dbe1d4170940644b",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27025,
+        "channels": 1,
+        "caption": "Look over here."
+      }
+    },
+    "review": {
+      "run_id": "01M8YT4HRGVYSNZCXARA0A4182",
+      "item_id": "01M8YT4HRGVYSNZCXARA0A4183",
+      "edit_version_id": "01M8YT4HRGVYSNZCXARA0A4184",
+      "master_id": "01M8YT59KCJY0B0WBZH9PAFFXN",
+      "sha256": "12dddd8a0f9a76bee1884d978affa3a45830a7f1ec9b07359e25d489e7bdd5e6",
+      "qa": "PASS"
+    }
+  },
+  "new-take": {
+    "job_id": "01M8YT5CBFRV9ZXM670XG6832C",
+    "assembly_wall_ms": 1664,
+    "calls": {
+      "speech_synthesis": 1,
+      "segment_encoder": 1,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT5CBFRV9ZXM670XG6832C",
+        "elapsed_ms": 108.54
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "898e190b970b140238f77910af5d446b14b78bd1a277cfba2d1cf763b9fce8e7",
+        "sha256": "857b3bf73542d8695345205c20de08a9663477200298f6bf32a2e238077779da",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT5CBFRV9ZXM670XG6832C",
+        "elapsed_ms": 565.32
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT5CBFRV9ZXM670XG6832C",
+        "elapsed_ms": 103.38
+      }
+    ],
+    "source_master_sha256": "2f11cfbac8451df71513d7a64fe2f6d6966612f0dad8c26068d43580d1da5e41",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85",
+        "camera_effect": "push_in_2d"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "f6ad7e4938d57bda334a403d3075306512d1741a6d6a043882fc084099d35e37",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27696,
+        "channels": 1,
+        "caption": "The light is on."
+      }
+    },
+    "review": {
+      "run_id": "01M8YT5E5N0V32TDFW8A3TYQ4H",
+      "item_id": "01M8YT5E5N0V32TDFW8A3TYQ4J",
+      "edit_version_id": "01M8YT5E5N0V32TDFW8A3TYQ4K",
+      "master_id": "01M8YT6C2N6P56FNNYNNJNVV6K",
+      "sha256": "42b633275ce22170e05647f7830286188b9694cf951b245969a688111c9ac607",
+      "qa": "PASS"
+    }
+  },
+  "cold-alternative": {
+    "job_id": "01M8YT6EJKB6P7VKFT8TDDNHPN",
+    "assembly_wall_ms": 2237,
+    "calls": {
+      "segment_encoder": 3,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6EJKB6P7VKFT8TDDNHPN",
+        "elapsed_ms": 391.37
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "ca447ae4b63209639867a24a8145c6d8c5456e810bf5f4cbd4b2a6e83cc5578c",
+        "sha256": "2585dcf72d82648c5deaf70458ac5e38211029a183960609e0580e2d260ec426",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6EJKB6P7VKFT8TDDNHPN",
+        "elapsed_ms": 411.36
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6EJKB6P7VKFT8TDDNHPN",
+        "elapsed_ms": 486.83
+      }
+    ],
+    "source_master_sha256": "5a9f6773dd0e28798d1131049df002c50f08d81a68f01bcfe8b8c7b237fd61e0",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "5bf895fdb6acb49607ffbf552adba83d0627eb3801857fb8dbe1d4170940644b",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27025,
+        "channels": 1,
+        "caption": "Look over here."
+      }
+    }
+  },
+  "cold-new": {
+    "job_id": "01M8YT6GX362R1ZM2ZHMSBG9ZH",
+    "assembly_wall_ms": 2149,
+    "calls": {
+      "segment_encoder": 3,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6GX362R1ZM2ZHMSBG9ZH",
+        "elapsed_ms": 372.61
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "898e190b970b140238f77910af5d446b14b78bd1a277cfba2d1cf763b9fce8e7",
+        "sha256": "857b3bf73542d8695345205c20de08a9663477200298f6bf32a2e238077779da",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6GX362R1ZM2ZHMSBG9ZH",
+        "elapsed_ms": 528.18
+      },
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "11f132447ca61e544993489887f0a88b02c8ebab2179bf3a2f63cf444a75d6b7",
+        "sha256": "459178e61241cff45e79e2d6fb412323c7ef31327d37887edc982f4dd6c88022",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6GX362R1ZM2ZHMSBG9ZH",
+        "elapsed_ms": 358.51
+      }
+    ],
+    "source_master_sha256": "2f11cfbac8451df71513d7a64fe2f6d6966612f0dad8c26068d43580d1da5e41",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "66cbe2e0-559c-4a51-9751-f990b643c8bf",
+        "start_s": 0,
+        "end_s": 5,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 5,
+        "end_s": 10,
+        "direction_sha256": "32da97cda586209c81148b8de584b7b17c4d4005e6f91effc1ca1a2f0363d637",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85",
+        "camera_effect": "push_in_2d"
+      },
+      {
+        "shot": 3,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "e656924d87dfcefbc52ec8f3e724c04d4576ca84e95a5311a9641ea397e2324a",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "f6ad7e4938d57bda334a403d3075306512d1741a6d6a043882fc084099d35e37",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27696,
+        "channels": 1,
+        "caption": "The light is on."
+      }
+    }
+  },
+  "reordered": {
+    "job_id": "01M8YT6K61TEJXAF8FJZ0MEVV8",
+    "assembly_wall_ms": 2003,
+    "calls": {
+      "segment_encoder": 2,
+      "final_mux_and_audio": 1
+    },
+    "segments": [
+      {
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "key": "e5e3c5f83d86c786ea4a8c6b9613206345310469bf61dc765533f4933fc92325",
+        "sha256": "bb0ee582d2cdb5d19e1b000711d74d7f16cf0ca4c3351c1fcdfe9500736c5d2a",
+        "source_sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6K61TEJXAF8FJZ0MEVV8",
+        "elapsed_ms": 308.41
+      },
+      {
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "key": "3edf6f38cc211254c67720424eadd3706b881a49813edb16053adeb6182a7e33",
+        "sha256": "bdbdc0470ecab434d6004ae294b2dfe94b1b85d95a164721ed2f0815adc13453",
+        "source_sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "action": "encode",
+        "read_from_job": null,
+        "job_id": "01M8YT6K61TEJXAF8FJZ0MEVV8",
+        "elapsed_ms": 700.55
+      },
+      {
+        "scene_id": "9c90ee3d-2214-4215-9520-8b728be1a46b",
+        "key": "540443f2d553060dcd7e3cd920e6bcb0f6f2c23df55aa5408e263b15863e8398",
+        "sha256": "ee29ee8595779acc979216eeb739e2f5cde87802a17de771ea4ca9295b9855a6",
+        "source_sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "action": "reuse",
+        "read_from_job": "01M8YT3HYH0E1YX246BTXVXS65",
+        "job_id": "01M8YT6K61TEJXAF8FJZ0MEVV8",
+        "elapsed_ms": 105.71
+      }
+    ],
+    "source_master_sha256": "716d52a5a00539b965d773f7f8eb68e5b61cb247413a6fec80f7f366f0d251c3",
+    "frames": [
+      {
+        "shot": 1,
+        "scene_id": "b5b7f1e8-a2e8-4026-ae7b-668ff970790e",
+        "start_s": 0,
+        "end_s": 2,
+        "direction_sha256": "e42539ee3670b138e6b80c37e5beac19c57859590c0c4dae1ee18ef503794f44",
+        "sha256": "ae42acd09f42f7f7a44466e316af52530d64864ac6f149af57107703b3fc3be0",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "expression",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      },
+      {
+        "shot": 2,
+        "scene_id": "39380648-077d-41fe-b9f7-f57ebdd64e0f",
+        "start_s": 2,
+        "end_s": 10,
+        "direction_sha256": "fcbaba57991b7549ae0c1055173c256e04d983ed280aa50cac656af01fb4b446",
+        "sha256": "ffa7f6c7686ae6344ca2c63708b168b24130a689dd5717ee07cb67798e5eaf59",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "three_quarter",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85",
+        "camera_effect": "push_in_2d"
+      },
+      {
+        "shot": 3,
+        "scene_id": "9c90ee3d-2214-4215-9520-8b728be1a46b",
+        "start_s": 10,
+        "end_s": 15,
+        "direction_sha256": "0726fd3c990caa1427d4be47f9e66976df338b1d6a97119b788a6e70ee06ed86",
+        "sha256": "9d6d2803374b03a76abb0f8bed27ead4c450fb25fbb298f3d7cffab6b6475800",
+        "character_id": "380ce4c8-70b1-4973-a55a-75c583b1364b",
+        "character_version": 1,
+        "role": "front",
+        "rights": "OWN",
+        "rights_evidence_sha256": "7cc78eb3dfcb7d285e941500d7a7af77e89d4da08a9f2b4b1aca20ed1d8e3e85"
+      }
+    ],
+    "global_voice": {
+      "sha256": "d4c3e8718abc7cf304c0a0aaf144cfd572a2a6e451e89a6f7f25bca4f23018e5",
+      "rights": "OWN",
+      "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+      "sample_rate": 22050,
+      "sample_count": 38663,
+      "channels": 1
+    },
+    "dialogue": {
+      "39380648-077d-41fe-b9f7-f57ebdd64e0f": {
+        "sha256": "f6ad7e4938d57bda334a403d3075306512d1741a6d6a043882fc084099d35e37",
+        "rights": "OWN",
+        "permission_evidence_sha256": "cadd3ed604b2e0d2e7a5ddf69b7189fbd3facbb3ae0a516d8307aef46a5114db",
+        "sample_rate": 22050,
+        "sample_count": 27696,
+        "channels": 1,
+        "caption": "The light is on."
+      }
+    }
+  },
+  "jobs": [
+    [
+      "01M8YT3DGTEDETEKRDFBQ7A81S",
+      "s3.daily.plan",
+      "CANCELLED"
+    ],
+    [
+      "01M8YT3HYH0E1YX246BTXVXS65",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT3QAYRKDYFQ3PB9X2YBG7",
+      "s2.approval_render",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT4EYKFM738XMAK88A1TMR",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT4GC97EY0G3SZ7C68309S",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT4M84WGD16Y7GECNJPGGM",
+      "s2.approval_render",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT5CBFRV9ZXM670XG6832C",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT5GGAF04AYBYJ105MRGHF",
+      "s2.approval_render",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT6EJKB6P7VKFT8TDDNHPN",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT6GX362R1ZM2ZHMSBG9ZH",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ],
+    [
+      "01M8YT6K2D1P2F9PWGX5HYFTJ5",
+      "s3.daily.plan",
+      "QUEUED"
+    ],
+    [
+      "01M8YT6K61TEJXAF8FJZ0MEVV8",
+      "creative.daily.assembly",
+      "COMPLETED"
+    ]
+  ]
+}

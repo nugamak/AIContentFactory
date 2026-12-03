@@ -1,5 +1,7 @@
 # Autonomous continuation state
 
+December 4 checkpoint on `codex/oss-selective-takes`: the exact supplied open-story is pinned separately, nine optics cases run against structured previs, and three whole Review masters exist for the original, saved alternate and new take. [Source decisions, queue measurements and reproducible checks](OPEN_STORY_AND_TAKES.md). Next evaluate stage-to-world placement and camera frustum using Factory cast/props, and qualify the packaged timeline in a desktop editor. The portfolio now includes 287 GitHub repositories. The entries below record earlier checkpoints.
+
 The Russian Creative Library now identifies the single changed shot after revising a line on the original camera plan. English browser acceptance covers a three-shot storyboard and a global resolution change. This comparison is available before freezing the revision. [Implementation and evidence](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
 
 The [product portfolio](PRODUCT_PRIORITIES.md) now covers the original 285 repositories plus OpenStory. The [OTIOZ export](EDITABLE_TIMELINE.md) delivered a portable spoken edit and a second master with the shots reversed. The next product milestone is showing which shots need new renders after a related input changes. Portrait checkpoint `0bd5346` is published in [draft #88](https://github.com/nugamak/AIContentFactory/pull/88).

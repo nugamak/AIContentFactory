@@ -70,6 +70,13 @@ class Narration(Body):
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
+class TakeLine(Narration):
+    scene_id: Annotated[str, Field(min_length=1, max_length=100)]
+    visual_sha256: Digest
+    push_in: StrictBool = False
+    caption: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+
+
 class Assembly(Body):
     packet_sha256: Digest
     choices: list[Digest] = Field(min_length=1, max_length=15)
@@ -77,6 +84,7 @@ class Assembly(Body):
     confirmed: StrictBool
     narration: Narration | None = None
     previous_job_id: Identifier | None = None
+    lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 
 
 class ScriptRequest(Body):

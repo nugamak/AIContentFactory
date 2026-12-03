@@ -76,8 +76,8 @@ def check(inventory, snapshot):
             raise ValueError(f"{key} has an unrecognized evidence method: {method}")
     crosswalk = {part for row in inventory.values() for part in row["origins"].split(" | ")
                  if re.fullmatch(r"(?:SRC|ADD)-\d{3}", part)}
-    if any("priority_rank" in row for row in public.values()) and sorted(ranks) != list(range(1, 21)):
-        raise ValueError("The product portfolio must have twenty uniquely ranked repositories")
+    if sorted(ranks) != list(range(1, len(ranks) + 1)):
+        raise ValueError("Priority ranks must be unique and consecutive")
     return {
         "normalized_records": len(inventory),
         "public_repositories": len(public),

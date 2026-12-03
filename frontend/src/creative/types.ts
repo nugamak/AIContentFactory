@@ -22,18 +22,22 @@ export interface ShotDirection {
   hold_after_line?: boolean;
   world_anchor?: string | null;
 }
-export interface Shot {director?:ShotDirection|null;scene:string;action:string;camera:string;light:string;style:string;recipe:string;duration:number;lens_mm?:number|null;
+export interface Shot {scene_id?:string;sensor?:"full_frame_spherical"|null;director?:ShotDirection|null;scene:string;action:string;camera:string;light:string;style:string;recipe:string;duration:number;lens_mm?:number|null;
   outfit:string;emotion:string;dialogue:string;note:string;camera_direction:string;lighting_direction:string;style_direction:string;
   start_pose:string;end_state:string;target:string;preservation:string;easing:string;spatial_position:string;bindings?:string[]|null}
 export interface Pointer {id:string;version:number}
 export interface Plan {director?:DirectorSettings|null;name:string;goal:string;character:Pointer;second_character:Pointer|null;workflow:string|null;
   ratio:string;resolution:string;language:Language;profile:string;music:string;captions:string;shots:Shot[]}
-export interface Compiled {sha256:string;document:{plan:Plan;duration_s:number;shots:{number:number;start_s:number;end_s:number;prompt:string;camera_status:string;warnings:string[]}[]}}
+export interface Compiled {sha256:string;document:{plan:Plan;duration_s:number;shots:{number:number;start_s:number;end_s:number;prompt:string;camera_status:string;warnings:string[];
+  camera_plan?:{optics?:{horizontal_fov_deg:number;vertical_fov_deg:number}}}[]}}
 export type Message = (ru:string,en:string)=>string;
 export function shot(scene="",action=""):Shot {
-  return {scene,action,camera:"camera.dolly_in",light:"light.soft_window",style:"style.natural_documentary",recipe:"recipe.video_shot",duration:5,
+  return {scene_id:crypto.randomUUID(),scene,action,camera:"camera.dolly_in",light:"light.soft_window",style:"style.natural_documentary",recipe:"recipe.video_shot",duration:5,
     outfit:"",emotion:"",dialogue:"",note:"",camera_direction:"",lighting_direction:"",style_direction:"",start_pose:"",end_state:"",
     target:"",preservation:"",easing:"",spatial_position:""};
+}
+export function identifiedPlan(plan:Plan, id:string, version:number):Plan {
+  return {...plan,shots:plan.shots.map((s,i)=>({...s,scene_id:s.scene_id??`legacy:${id}:${version}:${i+1}`}))};
 }
 export function exportFile(name:string,value:unknown) {
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));

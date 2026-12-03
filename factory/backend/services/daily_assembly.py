@@ -15,6 +15,7 @@ from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
+from factory.backend.services.take_cache import TakeCache
 from factory.backend.workers.handlers import register
 
 STAGE = "creative.daily.assembly"
@@ -42,10 +43,16 @@ def _validate(conn, packet, payload):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
     cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
-                            push_in_shots=payload.get("push_in_shots", ()))
+                            push_in_shots=payload.get("push_in_shots", ()), lines=payload.get("lines", ()))
 
 
 def _verify_binding(receipt, packet, payload):
+    expected_lines = {line["scene_id"]: (line["digest"], line["caption"], line["rights"], sha256_hex(line["evidence"].strip()))
+                      for line in payload.get("lines", ())}
+    actual_lines = {key: (line["sha256"], line["caption"], line["rights"], line["permission_evidence_sha256"])
+                    for key, line in receipt.get("lines", {}).items()}
+    if expected_lines != actual_lines:
+        daily.fail("CUT_OUTPUT_CHANGED")
     if (receipt.get("schema") != "factory.reference-cut.v1" or receipt.get("method") != "LOCAL_REFERENCE_EDIT"
             or any(receipt.get(k) != packet[k] for k in ("account_slug", "entry_id", "plan_sha256", "packet_sha256"))
             or [frame.get("sha256") for frame in receipt.get("frames", [])] != payload["choices"]
@@ -69,8 +76,33 @@ def options(engine, slug, entry_id):
     packet = daily.production_packet(engine, slug, entry_id)
     with engine.connect() as conn:
         shots = cuts.selection_options(conn, slug, packet)
-    # Narration is always explicitly uploaded and attested by the operator.
-    return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": []}
+        account = daily._account(conn, slug)
+        current = {shot["scene_id"]: shot for shot in shots}
+        history = []
+        rows = conn.execute(select(Job.id, Job.result, Job.payload).join(daily.entries,
+            daily.entries.c.id == Job.payload["entry_id"].as_string()).where(
+            Job.account_id == account, daily.entries.c.account_id == account, daily.entries.c.plan_id == packet["plan_id"],
+            Job.stage == STAGE, Job.state == JobState.COMPLETED).order_by(Job.created_at.desc(), Job.id.desc()).limit(30))
+        for row in rows:
+            if not row.result or not row.result.get("segments"):
+                continue
+            try:
+                original = daily.production_packet(engine, slug, row.payload["entry_id"], connection=conn)
+                _validate(conn, original, row.payload)
+                _verify_binding(row.result, original, row.payload)
+            except ReviewError:
+                continue
+            lines = {line["scene_id"]: line for line in row.payload.get("lines", [])}
+            restored = {}
+            for frame in row.result["frames"]:
+                shot = current.get(frame["scene_id"])
+                if (not shot or shot["direction_sha256"] != frame["direction_sha256"]
+                        or not any(o["digest"] == frame["sha256"] for o in shot["options"])):
+                    continue
+                line = lines.get(shot["scene_id"])
+                restored[shot["scene_id"]] = {"digest": frame["sha256"], "push_in": bool(frame.get("camera_effect")), "line": line}
+            history.append({"job_id": row.id, "takes": restored, "narration": row.payload.get("narration")})
+    return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
 
 
 def status(engine, slug, entry_id, job_id=None):
@@ -100,6 +132,8 @@ def enqueue(engine, slug, entry_id, body):
                    "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
         if body.get("push_in_shots"):
             payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
+        if body.get("lines"):
+            payload["lines"] = sorted(body["lines"], key=lambda line: line["scene_id"])
         previous = body.get("previous_job_id")
         if previous:
             payload["previous_job_id"] = previous
@@ -140,8 +174,10 @@ def render(ctx):
     _space(ctx.settings, ctx.settings.db_path.parent)
     with tempfile.TemporaryDirectory(dir=ctx.temp_dir) as directory:
         out = Path(directory) / "output"
+        cache = TakeCache(ctx.engine, p["account_id"], ctx.lease.job_id, STAGE)
         receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
-                                  narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()))
+                                  narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
+                                  lines=p.get("lines", ()), cache=cache)
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"
         if not 0 < receipt["size_bytes"] == path.stat().st_size <= MAX_RESULT:
@@ -153,6 +189,7 @@ def render(ctx):
     with write_transaction(ctx.engine) as conn:
         daily._fenced(conn, ctx.lease)
         _validate(conn, packet, p)
+        cache.persist(conn)
         blob = CreativeReference.__table__
         where = (blob.c.account_id == p["account_id"], blob.c.digest == receipt["sha256"])
         if not conn.scalar(select(blob.c.digest).where(*where)):

@@ -90,6 +90,8 @@ class ShotDirection(Document):
 
 
 class Shot(Document):
+    scene_id: Annotated[str, StringConstraints(pattern=r"^(?:[a-f0-9-]{36}|legacy:[a-f0-9-]{36}:[1-9][0-9]*:[1-9][0-9]*)$")] | None = None
+    sensor: Literal["full_frame_spherical"] | None = None
     director: ShotDirection | None = None
     scene: Name
     action: Name
@@ -130,3 +132,11 @@ class Plan(Document):
     language: Literal["en", "ru"]
     profile: Literal["structured_previs", "text_brief", "image_brief","ark20","ark25","ark25flash","dreamina_ui","gateway_unknown"]
     workflow: Key | None = None
+
+    @field_validator("shots")
+    @classmethod
+    def unique_scene_ids(cls, shots):
+        ids = [shot.scene_id for shot in shots if shot.scene_id]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Repeated scene ID")
+        return shots
