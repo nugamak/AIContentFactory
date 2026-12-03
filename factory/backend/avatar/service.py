@@ -76,10 +76,12 @@ def characters(conn, account):
             choice = result.setdefault(row["document_id"], {"id": row["document_id"], "name": payload["name"], "versions": []})
             choice["versions"].append(row["version"])
             choice.setdefault("rigs", {})[row["version"]] = payload.get("avatar_rig", RIG)
+            if payload.get("avatar_voice"):
+                choice.setdefault("voices", {})[row["version"]] = payload["avatar_voice"]
     return list(result.values())
 
 
-def _character(conn, account, identity, version):
+def character_revision(conn, account, identity, version):
     row = conn.execute(select(_characters).where(
         _characters.c.account_id == account, _characters.c.kind == "character",
         _characters.c.document_id == identity, _characters.c.version == version)).mappings().one_or_none()
@@ -131,7 +133,7 @@ def enqueue(engine, settings, account, request: Generation):
     if not body["rights_basis"]:
         raise AvatarError("AVATAR_RIGHTS_REQUIRED", 422)
     with write_transaction(engine) as conn:
-        character = _character(conn, account, body["character_id"], body["character_version"])
+        character = character_revision(conn, account, body["character_id"], body["character_version"])
         _audio(conn, account, body["audio_sha256"], body["seconds"])
         recipe = {
             **body, "character_sha256": character["digest"], "character_name": character["payload"]["name"],
@@ -209,7 +211,7 @@ def _fence(conn, ctx):
 def _validate_recipe(conn, recipe, account):
     if (recipe["account"] != account or recipe["model"] != REVISION or recipe["rights_confirmed"] is not True):
         raise AvatarError("AVATAR_EXECUTION_CHANGED")
-    character = _character(conn, account, recipe["character_id"], recipe["character_version"])
+    character = character_revision(conn, account, recipe["character_id"], recipe["character_version"])
     if any(recipe.get(key) != value for key, value in _rig_recipe(character).items()):
         raise AvatarError("AVATAR_EXECUTION_CHANGED")
     if character["digest"] != recipe["character_sha256"] or character["payload"]["name"] != recipe["character_name"]:

@@ -24,12 +24,13 @@ jobs:
         run: uv sync --locked
       # FFmpeg for the S1 media tests, from the runner's package manager. The Factory never looks
       # FFmpeg up on PATH: FACTORY_FFMPEG_DIR points it at the installed tools, as in production.
-      - name: Install FFmpeg (Ubuntu)
+      - name: Install FFmpeg and the local speech test runtime (Ubuntu)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
           echo "FACTORY_FFMPEG_DIR=$(dirname "$(command -v ffmpeg)")" >> "$GITHUB_ENV"
+          echo "FACTORY_TEST_ESPEAK_BIN=$(command -v espeak-ng)" >> "$GITHUB_ENV"
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

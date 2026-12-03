@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     avatar_model_dir: Path | None = None
     avatar_python: Path | None = None
     avatar_python_sha256: str | None = None
+    avatar_espeak_bin: Path | None = None
+    avatar_espeak_sha256: str | None = None
+    avatar_espeak_data_root: Path | None = None
 
     host: str = "127.0.0.1"
     port: int = 8000

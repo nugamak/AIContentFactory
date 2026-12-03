@@ -59,7 +59,7 @@ def check_origin(conn, account, payload, source, run_id):
     try:
         row, expected = avatar.completed(conn, account, origin["job_id"])
         recipe = row["payload"]
-        character = avatar._character(conn, account, recipe["character_id"], recipe["character_version"])
+        character = avatar.character_revision(conn, account, recipe["character_id"], recipe["character_version"])
         avatar._audio(conn, account, recipe["audio_sha256"], recipe["seconds"])
         if character["digest"] != recipe["character_sha256"] or recipe["rights_confirmed"] is not True:
             raise avatar.AvatarError("AVATAR_ORIGIN_CHANGED")

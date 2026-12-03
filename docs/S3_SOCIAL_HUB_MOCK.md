@@ -24,6 +24,8 @@ Open the portfolio planner from Connections. Choose each account's master, desti
 
 A future job can be rescheduled while it is queued and unclaimed. Its history identifies the cancelled job and its replacement. If permissions or approval have changed, the original schedule stays intact. Check the attempt history before responding to an unknown outcome. Mock receipts carry a local ID. Provider links require separately recorded evidence.
 
+To exercise the full portfolio locally, point `FACTORY_FFMPEG_DIR` at a directory with FFmpeg and ffprobe and set `FACTORY_REQUIRE_FFMPEG=1`. Run `python -m pytest -q tests/acceptance_social_portfolio.py --junitxml=portfolio.xml`. This explicit scenario renders ten 15-second approved synthetic masters in disposable storage. It schedules them together, runs the regular PUB worker, reopens the API, and checks receipt uniqueness, account isolation, quota and replay. The JUnit suite properties hold each account's mock receipt and manifest digest.
+
 ### Daily production
 
 Select a pinned Creative Library shot plan for each account, set its local daily time and enter its topics. The existing CPU queue prepares dated briefs and rotates topics. A local FFmpeg preview shows the 15-second shot timing. Generating character performances and voice would require a separate provider. A recurring time skipped by a clock change is handled by the daily scheduler's local-time rules.
