@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The OpenFilm chip selector successfully qualified NVENC on both Windows and WSL. Keep x264 for the measured 480-square pilot. The next encoder trial needs representative high-resolution footage and matched-bitrate presets. Linux video encoding used the existing WSL GPU bridge. The inspected Linux environments and local wheel caches lacked a native PyTorch/Diffusers inference runtime. [Encoder and source results](UPSTREAM_IDENTITY_CHECK.md#historic-file-evidence)
+
 The authored Beacon [head and mouth renderer](../../tools/pose-motion/fixtures/README.md) now supports a controlled tilt while speaking. Native Piper timing drove real 5-second English and 15-second Russian takes on Windows and Ubuntu. Both 15-second masters passed frame-by-frame mouth classification and a decoded audio lag check. The separate Wan tests covered two original identities. Tavi's first-frame-conditioned take preserved recognizable fins and visor but missed the commanded wink. The open neural gate is predictable independent action across identities. [Motion and speech evidence](VACE_MOTION_RESULTS.json)
 
 The FFmpeg camera move is now available in the daily assembly form and in `factory creative-cut`. Use it for a centered zoom on an owned still. Independent modeled movement remains a separate video-quality gate. [Operator instructions](../CREATIVE_REFERENCE_CUT.md) · [Measured CPU/GPU comparison](STILL_CAMERA_RESULTS.json)

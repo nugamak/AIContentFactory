@@ -1,0 +1,203 @@
+{
+  "date": "2026-12-03",
+  "repository": "openfilm/openfilm",
+  "commit": "a097e440f3c1b34f89f63887a2bdb095526eca80",
+  "module": "packages/openfilm/src/encoders.mjs",
+  "module_git_blob": "aa28d524231ce103636031d7a11e1e988b3babee",
+  "package_license": "MIT",
+  "package_license_blob": "084981bef79a4e43e883db9964220e717f6de9c3",
+  "method": "Third-party module copied to isolated scratch with its MIT notice and verified by Git blob before import. Each runtime queried FFmpeg and exercised ten frames to confirm the encoder and quality mode. Each setting then encoded the same original 15 s, 480 square, 24 fps master twice. The second pass reversed order. All 360 re-encoded frames were scored by SSIM against the decoded master, excluding audio. Compared actual Factory veryfast x264 settings with OpenFilm high-quality NVENC at a nominal 2 Mbps. Output bitrates, quality targets and installed FFmpeg builds differ.",
+  "windows": {
+    "platform": "win32",
+    "node": "v24.14.1",
+    "source_git_blob": "aa28d524231ce103636031d7a11e1e988b3babee",
+    "input_sha256": "d3b71beea8cd0d8bd287dc5df6ddea7335f4ce8250fae869f2ed81bc339c3403",
+    "selected": "h264_nvenc",
+    "quality_mode_verified": true,
+    "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+    "encoder_discovery_s": 1.0744,
+    "records": [
+      {
+        "name": "x264",
+        "run": 1,
+        "args": [
+          "-c:v",
+          "libx264",
+          "-threads",
+          "2",
+          "-preset",
+          "veryfast"
+        ],
+        "seconds": 0.6439,
+        "bytes": 143378,
+        "sha256": "234f59e4159a37d6a544cdb5c448eec6d69a26f7f7068e08a6d938f447873d6d",
+        "min_ssim": 0.995383,
+        "mean_ssim": 0.997029
+      },
+      {
+        "name": "h264_nvenc",
+        "run": 1,
+        "args": [
+          "-c:v",
+          "h264_nvenc",
+          "-preset",
+          "p5",
+          "-rc",
+          "vbr",
+          "-cq",
+          "18",
+          "-b:v",
+          "0",
+          "-maxrate",
+          "3000k",
+          "-bufsize",
+          "4000k"
+        ],
+        "seconds": 0.7477,
+        "bytes": 637151,
+        "sha256": "c014a7873d6d3e0371b6ed4fe816942a27c05b64dc54e1b1d080f2784f1dffc4",
+        "min_ssim": 0.998555,
+        "mean_ssim": 0.998825
+      },
+      {
+        "name": "h264_nvenc",
+        "run": 2,
+        "args": [
+          "-c:v",
+          "h264_nvenc",
+          "-preset",
+          "p5",
+          "-rc",
+          "vbr",
+          "-cq",
+          "18",
+          "-b:v",
+          "0",
+          "-maxrate",
+          "3000k",
+          "-bufsize",
+          "4000k"
+        ],
+        "seconds": 0.7888,
+        "bytes": 637151,
+        "sha256": "c014a7873d6d3e0371b6ed4fe816942a27c05b64dc54e1b1d080f2784f1dffc4",
+        "min_ssim": 0.998555,
+        "mean_ssim": 0.998825
+      },
+      {
+        "name": "x264",
+        "run": 2,
+        "args": [
+          "-c:v",
+          "libx264",
+          "-threads",
+          "2",
+          "-preset",
+          "veryfast"
+        ],
+        "seconds": 0.6345,
+        "bytes": 143378,
+        "sha256": "234f59e4159a37d6a544cdb5c448eec6d69a26f7f7068e08a6d938f447873d6d",
+        "min_ssim": 0.995383,
+        "mean_ssim": 0.997029
+      }
+    ]
+  },
+  "ubuntu_wsl": {
+    "platform": "linux",
+    "node": "v24.14.1",
+    "source_git_blob": "aa28d524231ce103636031d7a11e1e988b3babee",
+    "input_sha256": "d3b71beea8cd0d8bd287dc5df6ddea7335f4ce8250fae869f2ed81bc339c3403",
+    "selected": "h264_nvenc",
+    "quality_mode_verified": true,
+    "ffmpeg_sha256": "bdf6aabffdba7411edff8d36c389d695257fcdf823d196020176e117612862f6",
+    "encoder_discovery_s": 2.9127,
+    "records": [
+      {
+        "name": "x264",
+        "run": 1,
+        "args": [
+          "-c:v",
+          "libx264",
+          "-threads",
+          "2",
+          "-preset",
+          "veryfast"
+        ],
+        "seconds": 0.6821,
+        "bytes": 143364,
+        "sha256": "f04133050c8c29c589d1844bcb73ed9384d90930dd61b3769d4610f9c4d94752",
+        "min_ssim": 0.995383,
+        "mean_ssim": 0.997029
+      },
+      {
+        "name": "h264_nvenc",
+        "run": 1,
+        "args": [
+          "-c:v",
+          "h264_nvenc",
+          "-preset",
+          "p5",
+          "-rc",
+          "vbr",
+          "-cq",
+          "18",
+          "-b:v",
+          "0",
+          "-maxrate",
+          "3000k",
+          "-bufsize",
+          "4000k"
+        ],
+        "seconds": 1.9639,
+        "bytes": 650655,
+        "sha256": "da56a583da92834dd3063cfda81f7b4282c7d41c5df0a31457fd10ff4a1c7717",
+        "min_ssim": 0.998527,
+        "mean_ssim": 0.998826
+      },
+      {
+        "name": "h264_nvenc",
+        "run": 2,
+        "args": [
+          "-c:v",
+          "h264_nvenc",
+          "-preset",
+          "p5",
+          "-rc",
+          "vbr",
+          "-cq",
+          "18",
+          "-b:v",
+          "0",
+          "-maxrate",
+          "3000k",
+          "-bufsize",
+          "4000k"
+        ],
+        "seconds": 2.0094,
+        "bytes": 650655,
+        "sha256": "da56a583da92834dd3063cfda81f7b4282c7d41c5df0a31457fd10ff4a1c7717",
+        "min_ssim": 0.998527,
+        "mean_ssim": 0.998826
+      },
+      {
+        "name": "x264",
+        "run": 2,
+        "args": [
+          "-c:v",
+          "libx264",
+          "-threads",
+          "2",
+          "-preset",
+          "veryfast"
+        ],
+        "seconds": 0.6852,
+        "bytes": 143364,
+        "sha256": "f04133050c8c29c589d1844bcb73ed9384d90930dd61b3769d4610f9c4d94752",
+        "min_ssim": 0.995383,
+        "mean_ssim": 0.997029
+      }
+    ]
+  },
+  "decision": "DEFER enabling hardware export by default for this small pilot. The NVENC high preset scored a higher SSIM but took longer and produced over four times as many bytes on both platforms. This single stylized shot does not establish a general CPU versus GPU ranking or the result at equal bitrates."
+}
