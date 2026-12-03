@@ -34,17 +34,36 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
   }
   await useLanguage(page, "en");
   await page.setViewportSize({ width: 1280, height: 900 });
-  const character = randomUUID();
-  await json(await page.request.put(account + "/creative-library/characters/" + character + "?expected=0", {
-    headers, data: { name: "Mira acceptance", person: "fictional", traits: { iris_pattern: "green" } },
-  }));
+  const tavi = process.env.AVATAR_ACCEPTANCE_RIG === "tavi/1";
+  const label = tavi ? "Tavi" : "Mira";
+  let character: string;
+  if (tavi) {
+    await page.goto("/a/gaming/creative-library");
+    await page.getByRole("navigation", { name: "Library sections" }).getByRole("button", { name: "Characters" }).click();
+    await page.getByLabel("Character name").fill("Tavi acceptance");
+    await page.getByLabel("Local avatar rig").selectOption("tavi/1");
+    await page.getByText("Eyes and eyelids", { exact: true }).click();
+    await page.getByLabel("Iris pattern").fill("Amber lenses, narrow vertical pupils");
+    const saveBible = page.waitForResponse(r => r.url().includes("/creative-library/characters/") && r.request().method() === "PUT");
+    await page.getByRole("button", { name: "Save character version" }).click();
+    const saved = await saveBible;
+    expect(saved.ok(), await saved.text()).toBe(true);
+    character = new URL(saved.url()).pathname.split("/").at(-1)!;
+    await expect(page.getByText("v1 · Identity Locked")).toBeVisible();
+    record.character = { id: character, version: 1, rig: "tavi/1", traits: saved.request().postDataJSON().traits };
+  } else {
+    character = randomUUID();
+    await json(await page.request.put(account + "/creative-library/characters/" + character + "?expected=0", {
+      headers, data: { name: "Mira acceptance", person: "fictional", traits: { iris_pattern: "green" } },
+    }));
+  }
   try {
     await page.goto("/a/gaming/content");
     await page.getByRole("link", { name: "Avatar Studio", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Avatar Studio", exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Character", exact: true }).selectOption(character);
     await page.getByLabel("Speech recording").setInputFiles(wav!);
-    await page.getByRole("textbox", { name: "Basis for use" }).fill("Operator-authorised original synthetic Mira test speech");
+    await page.getByRole("textbox", { name: "Basis for use" }).fill("Owner-authorised original synthetic Factory test speech");
     const generate = page.getByRole("button", { name: "Generate video" });
     await expect(generate).toBeDisabled();
     await page.getByRole("checkbox", { name: /I have permission/ }).check();
@@ -65,6 +84,10 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     const data = await json(await page.request.get(avatar));
     const take = data.jobs.find((entry: { id: string }) => entry.id === start.job_id);
     expect(take).toMatchObject({ state: "COMPLETED", seconds: 15, profile: "standard", metrics: { cuda_heavy: true, output_frames: 450 } });
+    if (tavi) {
+      expect(take.metrics).toMatchObject({ rig: "tavi/1", rig_sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+        map_sha256: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    }
     const source = await page.request.get(job + "/video", { headers: { Range: "bytes=0-1023" } });
     expect(source.status()).toBe(206);
     expect(source.headers().etag).toBe('"' + take.sha256 + '"');
@@ -72,7 +95,7 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     record.generation = { take, duplicate };
     const sourceBytes = await (await page.request.get(job + "/video")).body();
     expect(createHash("sha256").update(sourceBytes).digest("hex")).toBe(take.sha256);
-    await writeFile(join(evidence!, "mira-avatar-source.mp4"), sourceBytes);
+    await writeFile(join(evidence!, label.toLowerCase() + "-avatar-source.mp4"), sourceBytes);
     await page.screenshot({ path: join(evidence!, "avatar-generated-en-1280.png"), fullPage: true });
     await save();
 
@@ -105,7 +128,7 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     const hash = createHash("sha256").update(bytes).digest("hex");
     expect(media.headers().etag).toBe('"' + hash + '"');
     expect(hash).not.toBe(take.sha256);
-    await writeFile(join(evidence!, "mira-avatar-master-15s.mp4"), bytes);
+    await writeFile(join(evidence!, label.toLowerCase() + "-avatar-master-15s.mp4"), bytes);
     const approve = page.getByRole("button", { name: "Approve master", exact: true });
     await expect(approve).toBeDisabled();
     await master.click();
@@ -137,7 +160,7 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     await page.goto("/a/gaming/social");
     await page.getByLabel("Approved master").selectOption(ready.artifact_id);
     await page.getByRole("checkbox", { name: "X · Avatar offline destination" }).check();
-    await page.getByLabel("Post text · Avatar offline destination").fill("Synthetic Mira mock acceptance");
+    await page.getByLabel("Post text · Avatar offline destination").fill("Synthetic " + label + " mock acceptance");
     const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: hub.timezone, year: "numeric", month: "2-digit",
       day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).replace(" ", "T");
     await page.locator("#social-time").fill(parts);

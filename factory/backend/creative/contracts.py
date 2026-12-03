@@ -30,6 +30,7 @@ class Reference(Document):
 
 
 class Character(Document):
+    avatar_rig: Literal["mira/1", "tavi/1"] | None = None
     name: Name
     person: Literal["fictional", "real"]
     consent: UUID | None = None
