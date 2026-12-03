@@ -48,7 +48,7 @@ def ellipse(draw, center, radius, fill):
     draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=fill)
 
 
-def body():
+def body_layers():
     image = Image.new("RGBA", SIZE)
     draw = ImageDraw.Draw(image)
     for x in (132, 180):
@@ -62,6 +62,10 @@ def body():
     for x in (167, 174, 181):
         ellipse(draw, (x, 186), 2, CREAM)
     draw.rectangle((144, 136, 168, 150), fill=INK)
+    for point in ((114, 227), (197, 226)):
+        ellipse(draw, point, 2, INK)
+    head = Image.new("RGBA", SIZE)
+    draw = ImageDraw.Draw(head)
     draw.line((176, 76, 182, 59), fill=CREAM, width=3)
     ellipse(draw, (183, 56), 5, AMBER)
     draw.rounded_rectangle((102, 76, 210, 143), radius=24, fill=INK)
@@ -70,9 +74,14 @@ def body():
     for x in (133, 178):
         ellipse(draw, (x, 109), 7, (132, 217, 207))
         ellipse(draw, (x+2, 107), 2, (242, 247, 224))
-    for x, y in ((114, 84), (198, 129), (114, 227), (197, 226)):
+    for x, y in ((114, 84), (198, 129)):
         ellipse(draw, (x, y), 2, INK)
-    return image
+    return image, head
+
+
+def body():
+    torso, head = body_layers()
+    return Image.alpha_composite(torso, head)
 
 
 def arm(draw, chain, color):

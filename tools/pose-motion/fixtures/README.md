@@ -1,5 +1,21 @@
 # Beacon gesture qualification
 
+For an independently moving head in the approved portrait framing, render a tilt from the layered character and the saved front crop:
+
+```text
+python tools/pose-motion/fixtures/render_beacon_tilt.py PORTRAIT_DIRECTORY NEW_TAKE --frames 121 --degrees -18 --ffmpeg PATH_TO_FFMPEG
+```
+
+The torso stays fixed. The head and antenna rotate around the neck, hold the requested angle and return. Both unencoded endpoints must match the original portrait pixels. The silent video and receipt appear together in the output directory. Windows and Ubuntu produced identical decoded frames with Pillow 11.3.0 and OpenCV 5.0.0. See the [decoded angles and comparison with Wan](../../../docs/oss/VACE_MOTION_RESULTS.json).
+
+Use the native timing packet from the [Piper generator](../../voice-listening/README.md#export-phoneme-timing-with-the-audio) to make the character speak while turning its head:
+
+```text
+python tools/pose-motion/fixtures/render_beacon_tilt.py PORTRAIT_DIRECTORY NEW_TAKE --frames 360 --audio joined.wav --piper-alignment joined.alignment.json --ffmpeg PATH_TO_FFMPEG
+```
+
+Speech takes run at 24 fps. Choose 120 frames for five seconds or 360 for fifteen. The tool verifies the WAV and timing record and places the matching mouth shape on the head before rotation. It decodes the result, reverses the crop and neck rotation, and checks every mouth against the seven rig drawings. Bind the resulting silent clip as an Action reference in Creative Library and select the same separately granted WAV as narration. The finished Russian masters retained all 360 expected mouth shapes and aligned with the source audio at sample zero on both systems.
+
 Beacon is a second Factory-authored character with a fixed chassis, textured face and two articulated arms. Four authored poses put each glove across the body separately and both gloves at the same location. The original fixture uses fixed layers. The optional depth track and Mark model add authored layer changes and speech-driven jaw opening.
 
 With the [locked Three.js tool](../README.md) installed, generate landmarks from the repository root. Run the command once per duration with a fresh destination. Render a layered take using a separate Python environment with Pillow 11.3.0 and local FFmpeg. Supply a WAV with `--audio` to include narration.
