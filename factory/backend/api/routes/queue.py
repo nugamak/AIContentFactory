@@ -6,6 +6,7 @@ every action goes through JobQueue, which enforces the transition table.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -16,7 +17,7 @@ from factory.backend.api import deps
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.process import is_alive
 from factory.backend.database.models import Account, Job, Publication, PublicationAttempt, Worker, YouTubeUploadObservation
-from factory.backend.jobs.queue import YOUTUBE_UPLOAD_STAGE, JobNotFound, JobQueue, JobSpec
+from factory.backend.jobs.queue import X_UPLOAD_STAGE, YOUTUBE_UPLOAD_STAGE, JobNotFound, JobQueue, JobSpec
 from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
 from factory.backend.settings import Settings
 from factory.backend.workers.gpu_lock import gpu_lock_status
@@ -42,7 +43,7 @@ class DiagnosticRequest(BaseModel):
 
 def job_view(row: Any) -> dict[str, Any]:
     stage = row["stage"]
-    family = "publish" if stage == YOUTUBE_UPLOAD_STAGE else stage.split(".", 1)[0]
+    family = "publish" if stage in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE) else stage.split(".", 1)[0]
     result = {
         "id": row["id"],
         "stage": stage,
@@ -71,6 +72,17 @@ def job_view(row: Any) -> dict[str, Any]:
         if outcome == "VIDEO_CONFIRMED":
             observation["video_id"] = row["observed_video"]
         result["upload_observation"] = observation
+    if stage == X_UPLOAD_STAGE:
+        # The operator CLI owns the detailed ledger. Expose only receipt fields used by Queue.
+        receipt = row["result"] if isinstance(row["result"], dict) else {}
+        post_id = receipt.get("post_id")
+        result["result"] = {}
+        if (row["state"] == JobState.COMPLETED and receipt.get("phase") == "POST_CONFIRMED"
+                and isinstance(post_id, str) and re.fullmatch(r"[1-9][0-9]{0,18}", post_id)):
+            result["result"] = {"phase": "POST_CONFIRMED", "post_id": post_id}
+        if receipt.get("inflight") in ("INITIALIZE", "APPEND", "FINALIZE", "POST"):
+            result["result"]["inflight"] = receipt["inflight"]
+        result["last_error"] = None
     return result
 
 

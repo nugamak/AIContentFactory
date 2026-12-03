@@ -45,6 +45,7 @@ _jobs = Job.__table__
 
 MAX_ERROR_CHARS = 4000
 YOUTUBE_UPLOAD_STAGE = "s3.youtube.upload"
+X_UPLOAD_STAGE = "s3.x.publish"
 
 
 class LeaseLost(Exception):
@@ -118,7 +119,7 @@ class JobQueue:
 
     # -- worker side -----------------------------------------------------
     def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None,
-              job_id: str | None = None, exclude_stage: str | None = None) -> Lease | None:
+              job_id: str | None = None, exclude_stage: str | None = None, x_account: str | None = None) -> Lease | None:
         """Atomically take the best ready job of this class, or None.
 
         Returns None while the kill switch is engaged.
@@ -134,6 +135,10 @@ class JobQueue:
                                               _jobs.c.state.in_(leasable), _jobs.c.next_attempt_at <= now)
             if job_id is not None:
                 ready = ready.where(_jobs.c.id == job_id)
+            if job_id is None or x_account is None:
+                ready = ready.where(_jobs.c.stage != X_UPLOAD_STAGE)
+            else:
+                ready = ready.where(_jobs.c.stage == X_UPLOAD_STAGE, _jobs.c.account_id == x_account)
             if exclude_stage is not None:
                 ready = ready.where(_jobs.c.stage != exclude_stage)
             pick = ready.order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id).limit(1).scalar_subquery()
@@ -194,7 +199,7 @@ class JobQueue:
         now = now or utcnow()
         with write_transaction(self.engine) as conn:
             current = self._fenced(conn, lease, S.COMPLETED)
-            if current["stage"] == YOUTUBE_UPLOAD_STAGE:
+            if current["stage"] in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE):
                 recorded = _finish_claimed_upload(conn, lease.job_id, current["stage"], current["state"], now)
                 if recorded is None:
                     raise PermanentJobError("Cannot complete an upload without a recorded submission attempt.")
@@ -287,6 +292,12 @@ class JobQueue:
             now=now, stage_prefixes=stage_prefixes,
         )
 
+    def reclaim_expired_x(self, job_id: str) -> None:
+        now = utcnow()
+        self._reclaim([_jobs.c.id == job_id, _jobs.c.stage == X_UPLOAD_STAGE,
+                       _jobs.c.lease_expires_at <= now], reason="X operator lease expired", now=now,
+                      count_attempt=False)
+
     def reclaim_owned_by(self, worker_uuid: str, *, reason: str, now: datetime | None = None,
                          stage_prefixes: Mapping[str, str] | None = None) -> list[str]:
         """Take back every lease of a worker known to be dead, without waiting for expiry."""
@@ -375,6 +386,14 @@ class JobQueue:
 
 def _finish_claimed_upload(conn: Connection, job_id: str, stage: str, state: str, now: datetime) -> JobState | None:
     """Once a submission may have crossed the network, only its durable receipt can confirm success."""
+    if stage == X_UPLOAD_STAGE and state == S.RUNNING:
+        progress = conn.execute(select(_jobs.c.result).where(_jobs.c.id == job_id)).scalar()
+        if progress and progress.get("inflight"):
+            check_transition(state, S.PUBLISH_STATUS_UNKNOWN)
+            conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(
+                state=S.PUBLISH_STATUS_UNKNOWN.value, last_error="X acknowledgement unknown; do not resend.",
+                **_cleared_lease(now)))
+            return S.PUBLISH_STATUS_UNKNOWN
     if stage != YOUTUBE_UPLOAD_STAGE or state != S.RUNNING:
         return None
     row = conn.execute(select(PublicationAttempt.state, PublicationAttempt.publication_id, PublicationAttempt.video_id)
@@ -441,12 +460,18 @@ def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) 
     return EnqueueResult(job_id, created=True)
 
 
-def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: datetime | None = None) -> bool:
+def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: datetime | None = None,
+              x_account: str | None = None) -> bool:
     """Cancel in the caller's transaction. Return True only when cancellation was recorded."""
     now = now or utcnow()
-    row = conn.execute(select(_jobs.c.stage, _jobs.c.state).where(_jobs.c.id == job_id)).one_or_none()
+    row = conn.execute(select(_jobs.c.stage, _jobs.c.state, _jobs.c.account_id).where(_jobs.c.id == job_id)).one_or_none()
     if row is None:
         raise JobNotFound(job_id)
+    if row.stage == X_UPLOAD_STAGE:
+        if x_account is None or row.account_id != x_account:
+            raise InvalidTransition(row.state, S.CANCELLED)
+        if row.state == S.PUBLISH_STATUS_UNKNOWN:
+            return False
     if row.stage == YOUTUBE_UPLOAD_STAGE and row.state in (S.RUNNING, S.PUBLISH_STATUS_UNKNOWN):
         stopped = conn.execute(update(YouTubeTransfer).where(YouTubeTransfer.job_id == job_id)
                                .values(stopped=True)).rowcount
@@ -466,6 +491,8 @@ def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, no
     """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
     now = now or utcnow()
     state = _state_in(conn, job_id)
+    if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() == X_UPLOAD_STAGE:
+        raise InvalidTransition(state, S.QUEUED)
     if state is S.PUBLISH_STATUS_UNKNOWN:
         # Section 102 reserves this transition for reconciliation after the remote outcome is known.
         raise InvalidTransition(state, S.QUEUED)

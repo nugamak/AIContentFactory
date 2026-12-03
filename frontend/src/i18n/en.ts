@@ -850,6 +850,10 @@ export const en = {
     uploadAccepted: "YouTube confirmed receipt of the video. The receipt alone does not confirm public visibility.",
     uploadUnconfirmed: "The job finished without a confirmed YouTube video ID in its result.",
     youtubeVideoId: "YouTube video ID",
+    xPostConfirmed: "X confirmed this post. Post ID:",
+    xPostUnknown: "The result is uncertain. Check the selected X account before taking any further action. Automatic posting is blocked.",
+    xPostNoReceipt: "No confirmed X post ID is recorded for this attempt.",
+    xMediaUnknown: "X did not confirm a media transfer step. This attempt stopped before sending a post. Automatic upload is blocked.",
     openVideoInStudio: "Open video in YouTube Studio (new tab)",
     visibility: {
       check: "Check visibility on YouTube", checking: "Checking visibility…", unknown: "YouTube did not confirm this video’s status.",
