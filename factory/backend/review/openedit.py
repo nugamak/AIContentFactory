@@ -17,6 +17,7 @@ from factory.backend.core.ids import hash_payload
 from factory.backend.selection.transcript_view import TranscriptView, sanitize_label
 
 ALGO = "s2.approval.openedit/1"
+WHOLE_ALGO = "s2.approval.openedit.whole-edl/1"
 VERSION = "0.11.2"
 MAX_LENGTH_US = 30_000_000
 DIGEST = re.compile(r"[a-f0-9]{64}")
@@ -168,20 +169,36 @@ html, body {{ margin: 0; background: transparent; }}
 
 
 def render(rt: Runtime, tools: ffmpeg.FFmpegTools, directory: Path, footage: Path, silent: Path,
-           word_data: dict, font: Path, font_sha: str, words_per_line: int, options: dict,
+           word_data: dict | None, font: Path, font_sha: str | None, words_per_line: int, options: dict,
            duration_us: int, cancel, check_cancelled) -> None:
     if tools.ffprobe is None or not 1_000_000 <= duration_us <= MAX_LENGTH_US:
         raise OpenEditError("OpenEdit supports clips up to 30 seconds with a local FFmpeg pair")
     directory.mkdir()
     page, state = directory / "page", directory / "state"
-    page.mkdir()
     state.mkdir()
-    font_bytes = font.read_bytes()
-    if hashlib.sha256(font_bytes).hexdigest() != font_sha:
-        raise OpenEditError("The pinned caption font failed its SHA-256 check")
-    (page / "Inter-Regular.ttf").write_bytes(font_bytes)
-    (page / "stage.html").write_text(_page(options, words_per_line), encoding="utf-8")
-    (directory / "words.json").write_text(json.dumps(word_data, ensure_ascii=False), encoding="utf-8")
+    if word_data is None:
+        # The caption renderer rejects transparent pages. Use OpenEdit's EDL
+        # compositor for the complete uncropped speech take, without adding text.
+        edl = {"sources": {"take": str(footage.resolve())}, "ranges": [
+            {"source": "take", "start": 0, "end": duration_us / 1_000_000, "mute": True},
+        ]}
+        (directory / "whole.json").write_text(json.dumps(edl), encoding="utf-8")
+        commands = [(["apply-edl", "--edl", "whole.json", "--out", str(silent.resolve()),
+                      "--fit", "letterbox", "--crf", CRF[options["quality"]], "--keep-levels"], 120.0)]
+    else:
+        page.mkdir()
+        font_bytes = font.read_bytes()
+        if hashlib.sha256(font_bytes).hexdigest() != font_sha:
+            raise OpenEditError("The pinned caption font failed its SHA-256 check")
+        (page / "Inter-Regular.ttf").write_bytes(font_bytes)
+        (directory / "words.json").write_text(json.dumps(word_data, ensure_ascii=False), encoding="utf-8")
+        (page / "stage.html").write_text(_page(options, words_per_line), encoding="utf-8")
+        commands = [
+            (["captions", "words.json", "--out", "page/captions.js"], 20.0),
+            (["render", "page/stage.html", "--footage", str(footage.resolve()), "--out", str(silent.resolve()),
+              "--duration", f"{duration_us / 1_000_000:.6f}", "--fps", "30", "--workers", "1",
+              "--width", "1080", "--height", "1920", "--crf", CRF[options["quality"]]], 210.0),
+        ]
     # Keep browser-required system paths, without inheriting credentials, cloud
     # options or package hooks. OpenEdit gets a new profile and private state.
     system = ("SystemRoot", "WINDIR", "COMSPEC", "PATHEXT", "PATH", "USERPROFILE", "APPDATA",
@@ -193,12 +210,6 @@ def render(rt: Runtime, tools: ffmpeg.FFmpegTools, directory: Path, footage: Pat
                NO_PROXY="127.0.0.1,localhost")
     if rt.libraries is not None:
         env["LD_LIBRARY_PATH"] = str(rt.libraries)
-    commands = [
-        (["captions", "words.json", "--out", "page/captions.js"], 20.0),
-        (["render", "page/stage.html", "--footage", str(footage.resolve()), "--out", str(silent.resolve()),
-          "--duration", f"{duration_us / 1_000_000:.6f}", "--fps", "30", "--workers", "1",
-          "--width", "1080", "--height", "1920", "--crf", CRF[options["quality"]]], 210.0),
-    ]
     for args, deadline in commands:
         check_cancelled()
         result = ffmpeg.run(rt.node, [str(rt.cli), *args], cwd=directory, timeout=deadline, cancel=cancel, env=env)

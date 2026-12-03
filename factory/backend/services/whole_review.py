@@ -143,7 +143,6 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
         if source["rights_class"] != classification or source["media_info"] != media:
             daily.fail("WHOLE_EXISTING_SOURCE_NEEDS_REVIEW")
         source_id, rights_version = source["id"], source["rights_version"]
-    run_id, item_id, edit_id = new_ulid(), new_ulid(), new_ulid()
     origin = {"method": receipt["method"], "entry_id": entry["id"], "assembly_job_id": job_id,
               "packet_sha256": receipt["packet_sha256"]}
     payload = editdoc.validate_whole({
@@ -152,6 +151,17 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
         "range": {"start_us": 0, "end_us": editdoc.WHOLE_DURATION_US, "time_derivation_algo": editdoc.WHOLE_ALGO},
         "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
     title = entry["brief"]["scenario"][:200]
+    result = create_whole(conn, account, job_id, title, payload, classification, rights_version)
+    conn.execute(daily.entries.update().where(daily.entries.c.id == entry["id"]).values(
+        run_id=result["run_id"], source_mode="WHOLE", source_sha256=digest))
+    return result
+
+
+def create_whole(conn, account, job_id, title, payload, classification, rights_version):
+    """Create the immutable whole-composition Review seed for an admitted source."""
+    now = utcnow()
+    run_id, item_id, edit_id = new_ulid(), new_ulid(), new_ulid()
+    origin, source_id = payload["origin"], payload["source"]["artifact_id"]
     conn.execute(_runs.insert().values(
         id=run_id, account_id=account, producer="GENERATIVE", template="CHARACTER_SERIES", state="COMPLETED",
         title=title, source_artifact_id=source_id, config_snapshot={"whole": origin},
@@ -169,8 +179,6 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
         schema=editdoc.SCHEMA, payload=payload, payload_sha256=editdoc.payload_sha256(payload),
         source_artifact_id=source_id, created_by="ui"))
     conn.execute(_items.update().where(_items.c.id == item_id).values(current_edit_version_id=edit_id))
-    conn.execute(daily.entries.update().where(daily.entries.c.id == entry["id"]).values(
-        run_id=run_id, source_mode="WHOLE", source_sha256=digest))
     audit.record(conn, actor="ui", action="pipeline_run.created", entity_type="pipeline_run", entity_id=run_id,
                  detail=origin)
     return {"run_id": run_id, "item_id": item_id, "edit_version_id": edit_id}
@@ -187,6 +195,9 @@ def check_current(conn, account, payload, source, run_id):
                        .where(_runs.c.id == run_id, _runs.c.account_id == account)).one()
     if (run.source_artifact_id, run.rights_version_snapshot) != (source["id"], source["rights_version"]):
         daily.fail("WHOLE_SOURCE_RIGHTS_CHANGED")
+    if origin["method"] == "AVATAR_MARK":
+        from factory.backend.avatar.handoff import check_origin
+        return check_origin(conn, account, payload, source, run_id)
     slug = conn.scalar(select(Account.slug).where(Account.id == account))
     entry = daily._entry(conn, account, origin["entry_id"])
     packet = daily.production_packet(conn.engine, slug, entry["id"], connection=conn)

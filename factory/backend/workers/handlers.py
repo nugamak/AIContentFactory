@@ -28,6 +28,7 @@ def load_handlers(*, private_upload: Handler | None = None) -> dict[str, Handler
     importlib.import_module("factory.backend.pipeline.rank")          # registers s1.rank; inert until activation
     importlib.import_module("factory.backend.pipeline.preview")       # registers s1.preview; inert until activation
     importlib.import_module("factory.backend.pipeline.quality")       # registers s1.quality; inert until activation
+    importlib.import_module("factory.backend.avatar.service")
     importlib.import_module("factory.backend.review.render")          # registers s2.approval_render (S2.2A)
     importlib.import_module("factory.backend.services.social_hub")   # offline social publication fixtures
     importlib.import_module("factory.backend.services.social_daily")  # local daily creative jobs
