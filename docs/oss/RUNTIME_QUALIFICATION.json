@@ -1,0 +1,559 @@
+{
+  "tested_product_commit": "5d1cb46e2332da7d6a0eb3af4f280856d6ba3b1e",
+  "pr": 80,
+  "hosted_run": "https://github.com/nugamak/AIContentFactory/actions/runs/47059665146",
+  "voice_avatar": {
+    "ru": {
+      "voice": "Denis",
+      "input_wav_sha256": "f8509ec3671d87990d8cde5fd6dd0969165cd41991205994d18d5663e4cfdbf5",
+      "rights_basis_type": "LICENSED",
+      "master_sha256": "229a1625a46947ce37e8e2be8f721ef8a5dd654d5eb99cc811a81ca5af6d5599",
+      "source_sha256": "75411fcdb6fc788ef63178aaae4cb16bbb0917b9aca8f12a4740cd4c8b950090",
+      "duration_s": 15,
+      "resolution": [
+        1080,
+        1920
+      ],
+      "video_frames": 450,
+      "rig": "tavi/1",
+      "gpu": "NVIDIA RTX 3060 Laptop",
+      "gpu_inference_s": 8.266000000061467,
+      "observed_gpu_inference_fps": 54.439874182997066,
+      "peak_process_tree_rss_bytes": 1181364224,
+      "peak_total_device_memory_bytes": 467898368,
+      "runtime_wall_s": 16.5,
+      "off_origin_requests": 0,
+      "played_to_end": true,
+      "publication": "mock:X",
+      "pcm_alignment": {
+        "lag_samples_16k": 0,
+        "lag_ms": 0.0,
+        "pearson": 0.9978701757814605,
+        "relative_gain": 0.6977759121692965
+      },
+      "word_edits": 1,
+      "reference_words": 10,
+      "mouth_activity_source_to_master_r": 0.9966694426006072,
+      "mouth_activity_source_to_master_lag_frames": 0,
+      "speech_energy_mouth_area_r_within_utterance": 0.6289604365611927
+    },
+    "en": {
+      "voice": "Joe",
+      "input_wav_sha256": "98b04afc343423be665c07e312e7c96f566450ce0ebcb59fbc079be8de0bf028",
+      "rights_basis_type": "LICENSED",
+      "master_sha256": "6ea717ea930ff1b577e757aa2cb94eb6cfaaadf1d0f03b17e24207a05c6ee243",
+      "source_sha256": "7747d497016a06cce9c3a1af6d1260bbd2d3891c18426acb4cf242b443dd03ff",
+      "duration_s": 15,
+      "resolution": [
+        1080,
+        1920
+      ],
+      "video_frames": 450,
+      "rig": "tavi/1",
+      "gpu": "NVIDIA RTX 3060 Laptop",
+      "gpu_inference_s": 8,
+      "observed_gpu_inference_fps": 56.25,
+      "peak_process_tree_rss_bytes": 1206800384,
+      "peak_total_device_memory_bytes": 474189824,
+      "runtime_wall_s": 16.391000000061467,
+      "off_origin_requests": 0,
+      "played_to_end": true,
+      "publication": "mock:X",
+      "pcm_alignment": {
+        "lag_samples_16k": 0,
+        "lag_ms": 0.0,
+        "pearson": 0.9994638332379087,
+        "relative_gain": 0.6955691097284148
+      },
+      "word_edits": 1,
+      "reference_words": 14,
+      "mouth_activity_source_to_master_r": 0.9968933856515362,
+      "mouth_activity_source_to_master_lag_frames": 0,
+      "speech_energy_mouth_area_r_within_utterance": 0.46932910110275977
+    }
+  },
+  "deformation": {
+    "Windows": {
+      "opencv": "5.0.0",
+      "clip": {
+        "frames": 120,
+        "fps": 24,
+        "duration_s": 5,
+        "render_seconds": 6.172,
+        "peak_python_rss_bytes": 56406016,
+        "sha256": "9b4e5b0467b9f4390015978c0184dfcae277bb5cf5afec26186285913f0d5faf"
+      },
+      "poses": {
+        "wave": {
+          "rigid": {
+            "changed_region_iou": 0.6745762711864407,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "7b8454c4c22ff31a3f0ccc44fb193694863459e50d54ceedf1ca95cc592683eb"
+          },
+          "endpoint_fit": {
+            "changed_region_iou": 0.9488613663603676,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "ea853d4c9842f711152cd2257ecaa1c0fc91c2aaf7b5ce26f3f85390c765e4ea",
+            "decoded_rgb_sha256": "f7612ddf35dce8cb845f924d1dadae0c1607838ceaace5aba2d9591d2a370790"
+          }
+        },
+        "present": {
+          "rigid": {
+            "changed_region_iou": 0.6613070539419087,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "15b469ad7a78cd5729e7831a9473add94018bde4dd494073094f8da116914a06"
+          },
+          "endpoint_fit": {
+            "changed_region_iou": 0.9466203411244473,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "e88ec4783f72ec68c2ecfd774cf950a51adb1f2ce9f8e4a64596bd7f3ac05016",
+            "decoded_rgb_sha256": "1ab4d034013e503c5c2f334890aaa112b213b5fffed0fa7f08759800edbe9cab"
+          }
+        }
+      }
+    },
+    "Ubuntu": {
+      "opencv": "5.0.0",
+      "clip": {
+        "frames": 120,
+        "fps": 24,
+        "duration_s": 5,
+        "render_seconds": 4.172,
+        "peak_python_rss_bytes": 88375296,
+        "sha256": "eec8591eeeda4e7c36a2aec5d6372d1deeb66ac61e483aa1e70f500bd85ffca4"
+      },
+      "poses": {
+        "wave": {
+          "rigid": {
+            "changed_region_iou": 0.6745762711864407,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "09075e69684f9895b9fd9f9b401e3e764f4eeb44cbdc91e325955f956939df4a"
+          },
+          "endpoint_fit": {
+            "changed_region_iou": 0.9488613663603676,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "f86bd1184d084653f87d9863c76eb7d7430861db42f18dba211e701a7b60cc2b",
+            "decoded_rgb_sha256": "f7612ddf35dce8cb845f924d1dadae0c1607838ceaace5aba2d9591d2a370790"
+          }
+        },
+        "present": {
+          "rigid": {
+            "changed_region_iou": 0.6613070539419087,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "6d3612599c43b64d196a6e20ece8c89a2bd653ebc469e21ed9887c5a7c17821e"
+          },
+          "endpoint_fit": {
+            "changed_region_iou": 0.9466203411244473,
+            "head_torso_changed_pixels": 0,
+            "pose_png_sha256": "89f0b189237bfb9df250193c98a7c6df518af2f6e31da557e3adae1b2018dd6e",
+            "decoded_rgb_sha256": "1ab4d034013e503c5c2f334890aaa112b213b5fffed0fa7f08759800edbe9cab"
+          }
+        }
+      }
+    },
+    "windows_repeat_same_mp4": true,
+    "fixture": "One original flat-color actor, two separately authored target gestures."
+  },
+  "narrated_reference_cuts": {
+    "ru": {
+      "master_sha256": "6a7e129498b3651200cd5fd3b9faa7985aeae68a74d3890ee19369dff240ff9d",
+      "voice_wav_sha256": "f8509ec3671d87990d8cde5fd6dd0969165cd41991205994d18d5663e4cfdbf5",
+      "on_disk_replay": true,
+      "width_height": [
+        480,
+        480
+      ],
+      "fps": 24,
+      "duration_s": 15,
+      "foreign_character_status": 404,
+      "withdrawn_export": "CUT_REFERENCE_PERMISSION_REQUIRED",
+      "method": "Factory creative-cut, three shots",
+      "voice_correlation": 0.9970631781881332,
+      "voice_lag_ms": 0.0,
+      "padded_tail_rms": 0.0,
+      "sampled_frame_indices": [
+        0,
+        119,
+        120,
+        160,
+        199,
+        239,
+        240,
+        359
+      ],
+      "decoded_pose_change_iou": {
+        "wave": {
+          "relative_to_decoded_neutral": 0.8212661769849597,
+          "relative_to_original_neutral": 0.6544138123085491
+        },
+        "present": {
+          "relative_to_decoded_neutral": 0.8694895591647331,
+          "relative_to_original_neutral": 0.749000999000999
+        }
+      }
+    },
+    "en": {
+      "master_sha256": "37e2648febb0dbccdd76e259ee4316a07a714a7ef4bbfba0ddba86e39986d612",
+      "voice_wav_sha256": "98b04afc343423be665c07e312e7c96f566450ce0ebcb59fbc079be8de0bf028",
+      "on_disk_replay": true,
+      "width_height": [
+        480,
+        480
+      ],
+      "fps": 24,
+      "duration_s": 15,
+      "foreign_character_status": 404,
+      "withdrawn_export": "CUT_REFERENCE_PERMISSION_REQUIRED",
+      "method": "Factory creative-cut, three shots",
+      "voice_correlation": 0.9963571129497562,
+      "voice_lag_ms": 0.0,
+      "padded_tail_rms": 0.0,
+      "sampled_frame_indices": [
+        0,
+        119,
+        120,
+        160,
+        199,
+        239,
+        240,
+        359
+      ],
+      "decoded_pose_change_iou": {
+        "wave": {
+          "relative_to_decoded_neutral": 0.8212661769849597,
+          "relative_to_original_neutral": 0.6544138123085491
+        },
+        "present": {
+          "relative_to_decoded_neutral": 0.8694895591647331,
+          "relative_to_original_neutral": 0.749000999000999
+        }
+      }
+    }
+  },
+  "keyboard_reference_import": [
+    {
+      "lang": "ru",
+      "sha256": "1b2c34e438537b90cd54651f1879fbc4b0d55b26dbea2436527f420e9934d0b0",
+      "role": "action",
+      "rights": "OWN",
+      "duration_s": 5,
+      "version": 1,
+      "foreign": 404,
+      "binding_status": "- status: Референс добавлен в черновик. Сохраните версию.",
+      "save_status": "- status: Сохранена версия 1",
+      "off_origin": []
+    },
+    {
+      "lang": "en",
+      "sha256": "1b2c34e438537b90cd54651f1879fbc4b0d55b26dbea2436527f420e9934d0b0",
+      "role": "action",
+      "rights": "OWN",
+      "duration_s": 5,
+      "version": 1,
+      "foreign": 404,
+      "binding_status": "- status: Reference added to draft. Save the version.",
+      "save_status": "- status: Saved version 1",
+      "off_origin": []
+    }
+  ],
+  "caption_hotword": {
+    "scope": "Twenty cached waveforms, ten distinct scripts. Local Whisper small, CPU int8, fixed language, beam 5, temperature zero, no VAD, padded to 15 seconds. Only the fictional character name was supplied as a hotword. One in five scripts per language contains the name. Scores assess recognition, not speech naturalness.",
+    "summary": {
+      "ru-espeak": {
+        "words": 43,
+        "baseline_edits": 29,
+        "hinted_edits": 30,
+        "name_target_clips": 1,
+        "baseline_name_hits": 0,
+        "hinted_name_hits": 1,
+        "control_clips": 4,
+        "baseline_false_names": 0,
+        "hinted_false_names": 0
+      },
+      "ru-piper": {
+        "words": 43,
+        "baseline_edits": 8,
+        "hinted_edits": 8,
+        "name_target_clips": 1,
+        "baseline_name_hits": 1,
+        "hinted_name_hits": 1,
+        "control_clips": 4,
+        "baseline_false_names": 0,
+        "hinted_false_names": 0
+      },
+      "en-espeak": {
+        "words": 56,
+        "baseline_edits": 0,
+        "hinted_edits": 0,
+        "name_target_clips": 1,
+        "baseline_name_hits": 1,
+        "hinted_name_hits": 1,
+        "control_clips": 4,
+        "baseline_false_names": 0,
+        "hinted_false_names": 0
+      },
+      "en-piper": {
+        "words": 56,
+        "baseline_edits": 6,
+        "hinted_edits": 2,
+        "name_target_clips": 1,
+        "baseline_name_hits": 0,
+        "hinted_name_hits": 1,
+        "control_clips": 4,
+        "baseline_false_names": 0,
+        "hinted_false_names": 0
+      }
+    },
+    "asr_model_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+    "baseline_replay": {
+      "identical_transcripts": 20,
+      "model_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+    },
+    "decision": "TEST_FIRST for a specific character dictionary. The existing decoder defaults remain in use."
+  },
+  "export_retry": {
+    "head": "5d1cb46e2332da7d6a0eb3af4f280856d6ba3b1e",
+    "encoder_failure_exit": 1,
+    "retry_exit": 0,
+    "concurrent_exit_codes": [
+      0,
+      1
+    ],
+    "existing_output_exit": 1,
+    "existing_output_unchanged": true,
+    "leftover_staging": [],
+    "recovered_sha256": "1b2c34e438537b90cd54651f1879fbc4b0d55b26dbea2436527f420e9934d0b0",
+    "landmarks_sha256": "a66ecbcbae842d9152d7f53ff96cb918196935a71b4ae3b1aa526cb21507ff2a"
+  },
+  "vace": {
+    "directory_probes": [
+      {
+        "repo": "Teriks/Wan2.1-VACE-1.3B-quants",
+        "revision": "b0832edbf98f138c5f3cbb05bd05fde8cbd6b404",
+        "file": "transformer-Q4_K-comfy.gguf",
+        "total_bytes": 1220689952,
+        "requested_prefix_bytes": 245760,
+        "header_through_alignment": 181024,
+        "directory_sha256": "17cfd3bcac59dda5bc41be4537cc631a622932dd8e0398d3fdcb3049128f8698",
+        "tensor_count": 1264,
+        "data_types": {
+          "F32": 792,
+          "Q4_K": 472
+        },
+        "architecture": "wan",
+        "max_tensor_end": 1220689952
+      },
+      {
+        "repo": "city96/umt5-xxl-encoder-gguf",
+        "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7",
+        "file": "umt5-xxl-encoder-Q4_K_S.gguf",
+        "total_bytes": 3497596768,
+        "requested_prefix_bytes": 8388608,
+        "header_through_alignment": 6367072,
+        "directory_sha256": "387c2a4d0357907ec0431b9138dc531121d6e806878c6de9c44197b2b85d6a96",
+        "tensor_count": 242,
+        "data_types": {
+          "Q4_K": 161,
+          "F32": 73,
+          "Q5_K": 7,
+          "Q6_K": 1
+        },
+        "architecture": "t5encoder",
+        "max_tensor_end": 3497596768
+      }
+    ],
+    "shape_and_q4_check": {
+      "scope": "Offline structural comparison and small real-parameter decode on the installed runtime. No full payload, complete loader, inference, memory or output-quality claim.",
+      "versions": {
+        "torch": "2.10.0+cu130",
+        "gguf": "0.17.1",
+        "transformers": "4.54.0",
+        "diffusers": "0.36.0"
+      },
+      "models": {
+        "transformer-Q4_K-comfy.gguf": {
+          "expected_unique_params": 1264,
+          "artifact_tensors": 1264,
+          "missing": [],
+          "unexpected": [],
+          "physical_shape_mismatches": {},
+          "logical_shape_mismatches": {},
+          "numerical_probe": {
+            "name": "blocks.0.self_attn.k.weight",
+            "type": "Q4_K",
+            "logical_sample": [
+              16,
+              1536
+            ],
+            "bytes": 13824,
+            "sample_sha256": "49bb24a376d7327c03432252d5c3891e5eb08e8fb702f0dc5e00d6f82bf3e600",
+            "devices": {
+              "cpu": {
+                "name": "CPU",
+                "max_abs_decode_error": 0.00019979476928710938,
+                "relative_l2_decode_error": 0.0007994286133907735,
+                "max_abs_matvec_error": 0.0047623515129089355,
+                "relative_l2_matvec_error": 0.0037896845024079084
+              },
+              "cuda": {
+                "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+                "max_abs_decode_error": 0.00019979476928710938,
+                "relative_l2_decode_error": 0.0007994286133907735,
+                "max_abs_matvec_error": 0.004762470722198486,
+                "relative_l2_matvec_error": 0.0037897510919719934
+              }
+            }
+          }
+        },
+        "umt5-xxl-encoder-Q4_K_S.gguf": {
+          "expected_unique_params": 242,
+          "artifact_tensors": 242,
+          "missing": [],
+          "unexpected": [],
+          "physical_shape_mismatches": {},
+          "logical_shape_mismatches": {},
+          "shared_embedding_same_parameter": true,
+          "numerical_probe": {
+            "name": "enc.blk.0.attn_k.weight",
+            "type": "Q4_K",
+            "logical_sample": [
+              16,
+              4096
+            ],
+            "bytes": 36864,
+            "sample_sha256": "b27671e63886a127b43731acf0f33cc6abd84fddb2f78736c32f2eda857955bb",
+            "devices": {
+              "cpu": {
+                "name": "CPU",
+                "max_abs_decode_error": 0.00028228759765625,
+                "relative_l2_decode_error": 0.0008312079589813948,
+                "max_abs_matvec_error": 0.03730487823486328,
+                "relative_l2_matvec_error": 0.00629632081836462
+              },
+              "cuda": {
+                "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+                "max_abs_decode_error": 0.00028228759765625,
+                "relative_l2_decode_error": 0.0008312079589813948,
+                "max_abs_matvec_error": 0.03730607032775879,
+                "relative_l2_matvec_error": 0.006296542473137379
+              }
+            }
+          },
+          "default_dense_input_embedding": {
+            "shape": [
+              256384,
+              4096
+            ],
+            "stored_type": "Q6_K",
+            "packed_bytes": 861450240,
+            "bfloat16_bytes": 2100297728,
+            "scope": "Byte accounting for one table. Measured tensor shape; overall peak memory is unmeasured. The reviewed dgenerate loader dequantizes non-Linear modules on CPU, with bf16 as its default.",
+            "loader_source": "https://github.com/Teriks/dgenerate/blob/198da770c171eb6c47e66e8d6817cb3fc580cbef/dgenerate/pipelinewrapper/uris/textencoderuri.py#L1595-L1643"
+          }
+        }
+      }
+    },
+    "q6_sparse_embedding_check": {
+      "scope": "Eight actual Q6_K token rows, locally mapped. The encoder has one synthetic block with the real input width. A complete UMT5/VACE load, production integration, disk performance, visual quality and peak 6 GiB device use remain open.",
+      "sample_sha256": "47efe25cddb2ff3abc1db394a9bf629d5d63583aa9fe50a09ac3b25ab7078813",
+      "sample_bytes": 26880,
+      "real_shape": [
+        256384,
+        4096
+      ],
+      "sample_shape": [
+        8,
+        4096
+      ],
+      "devices": {
+        "cpu": {
+          "device": "CPU",
+          "tokens": 10,
+          "unique_tokens": 4,
+          "packed_row_bytes_accessed": 13440,
+          "unique_decoded_bytes_fp32": 65536,
+          "encoder_output_shape": [
+            2,
+            5,
+            4096
+          ],
+          "max_abs_encoder_output_error": 0.0,
+          "max_abs_independent_decoder_error": 0.0546875,
+          "relative_l2_independent_decoder_error": 0.00025819867732934654
+        },
+        "cuda": {
+          "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+          "tokens": 10,
+          "unique_tokens": 4,
+          "packed_row_bytes_accessed": 13440,
+          "unique_decoded_bytes_fp32": 65536,
+          "encoder_output_shape": [
+            2,
+            5,
+            4096
+          ],
+          "max_abs_encoder_output_error": 0.0,
+          "max_abs_independent_decoder_error": 0.0546875,
+          "relative_l2_independent_decoder_error": 0.00025819867732934654
+        }
+      }
+    },
+    "q5_decode": {
+      "filename": "umt5-xxl-encoder-Q4_K_S.gguf",
+      "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7",
+      "name": "enc.blk.0.attn_v.weight",
+      "type": "Q5_K",
+      "first_byte": 34703200,
+      "last_byte": 34725727,
+      "packed_bytes": 22528,
+      "sample_shape": [
+        8,
+        4096
+      ],
+      "sha256": "1b6b026de498628fbd563f73a82f93c74390dfbc8acd8ef44a7229d434b0d67b",
+      "devices": {
+        "cpu": {
+          "name": "CPU",
+          "max_abs_error": 0.0008211135864257812,
+          "relative_l2_error": 0.0008128435001708567
+        },
+        "cuda": {
+          "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+          "max_abs_error": 0.0008211135864257812,
+          "relative_l2_error": 0.0008128435001708567
+        }
+      }
+    },
+    "full_download": false,
+    "full_model_inference": false
+  },
+  "method_sources": {
+    "opencv": "https://github.com/opencv/opencv/tree/40738fb16ceddb5fb3fea747585f7ce6abb0605b",
+    "gguf_probe": "https://github.com/Teriks/dgenerate/blob/198da770c171eb6c47e66e8d6817cb3fc580cbef/dgenerate/pipelinewrapper/ggufcompat.py",
+    "gguf_default_encoder": "https://github.com/Teriks/dgenerate/blob/198da770c171eb6c47e66e8d6817cb3fc580cbef/dgenerate/pipelinewrapper/uris/textencoderuri.py#L1595-L1643",
+    "voice_revision": "https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05",
+    "offline_asr": {
+      "role": "small",
+      "repo": "Systran/faster-whisper-small",
+      "revision": "536b0662742c02347bc0e980a01041f333bce120",
+      "hashes_verified": true,
+      "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+      "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+    }
+  },
+  "local_evidence_sha256": {
+    "piper-avatar-quality.json": "043c3fe801f5f4aedf14b2eacb27a2f3d1a4ec3a510fc4c7d318ccbf41398482",
+    "piper-avatar-mouth.json": "0695100755046cab9d0af682c7461e191538bb70737b3bcd06d2abffd63c5ece",
+    "keyboard-action.json": "f61bf8f570e91edf5a309357c43af69f6eb2247cca516cc5618043d01eab5252",
+    "export-retry.json": "805f55e05279fcbdc0cf1174c5c614205610dd9375e79f0e2f8640df1e38feef",
+    "deformation/results.json": "103ecb6507128070515c989b90e000403d108d271b8e99e08c63a414e9342b02",
+    "deform-linux/results.json": "c408010e310413dd7349a1e4d2c6a0394fc27ed93191db0f5f52f55afd437aa2",
+    "narrated-gestures/decoded-qa.json": "df81f28698c236213a8ecb94337be34bccbb08bf67e6bdda133389a33949a49f",
+    "vace-headers/results.json": "6b36196479e184e07f051f7d579532b476998e4b2ea0a26909ce0dc0c36f9a2d",
+    "vace-headers/shape-compatibility.json": "8a54da5aafa92b20a90fcf816cc7579936187a9ecd8e34876f1dc611af8765c0",
+    "vace-headers/embedding-lookup.json": "821274743f09f86a19b245ee6fbba24c57276ba4dd9d987f78f288d0383075f7",
+    "vace-headers/q5-numeric.json": "e7b878b3c572f8547a262ba08f96b7740dd7de9847afa8b707ad9c47123ddf55",
+    "character-hotword.json": "0da3cbb5e1ea2d0d1dda4e32c99bf8f3784ecedd0d8177bfa93aa084f0088eff",
+    "character-hotword-baseline.json": "d1f8cd15e9e2bd4ee54a835d1ef4b7ea91867f61af31eea5835e54bacb882817"
+  }
+}
