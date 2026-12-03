@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ButtonLink, Callout, Card, SkeletonRows } from "../components/primitives";
 import { QueryView } from "../components/states";
 import { useI18n } from "../i18n";
+import { SocialAccountPicker } from "./SocialHub";
 
 export function Connections() {
   const { t } = useI18n();
@@ -13,6 +14,7 @@ export function Connections() {
   return (
     <>
       <PageHeader title={x.title} description={x.description} />
+      <SocialAccountPicker />
       <QueryView query={connections} loading={<Card><SkeletonRows rows={6} /></Card>}>
         {(items) => (
           <div className="stack-lg">

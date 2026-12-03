@@ -14,6 +14,7 @@ import { lazy, Suspense } from "react";
 import { Branding } from "./pages/Branding";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { Connections } from "./pages/Connections";
+import { SocialHub } from "./pages/SocialHub";
 import { ContentInspector } from "./pages/ContentInspector";
 import { ContentLibrary } from "./pages/ContentLibrary";
 import { Costs } from "./pages/Costs";
@@ -86,6 +87,7 @@ export function App() {
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="discovery" element={<Discovery />} />
           <Route path="review" element={<Review />} />
+          <Route path="social" element={<SocialHub />} />
           <Route path="content" element={<ContentLibrary />} />
           <Route path="creative-library" element={<Suspense fallback={<SkeletonRows rows={3} />}><CreativeLibrary /></Suspense>} />
           <Route path="content/:id" element={<ContentInspector />} />

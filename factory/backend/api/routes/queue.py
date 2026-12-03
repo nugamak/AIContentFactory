@@ -43,7 +43,7 @@ class DiagnosticRequest(BaseModel):
 
 def job_view(row: Any) -> dict[str, Any]:
     stage = row["stage"]
-    family = "publish" if stage in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE) else stage.split(".", 1)[0]
+    family = "publish" if stage in (YOUTUBE_UPLOAD_STAGE, X_UPLOAD_STAGE, "s3.social.mock") else stage.split(".", 1)[0]
     result = {
         "id": row["id"],
         "stage": stage,
