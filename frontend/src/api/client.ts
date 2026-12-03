@@ -85,6 +85,16 @@ export async function postWav(path: string, body: unknown, signal: AbortSignal):
   return response.blob();
 }
 
+export async function downloadSrt(path: string, filename: string): Promise<void> {
+  const response = await request(path, "GET", undefined, {}, "application/x-subrip");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;

@@ -137,6 +137,16 @@ def versions(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
     return _call(lambda: service.versions(engine, account, item_id))
 
 
+@router.get("/content-items/{item_id}/edit/versions/{version_id}/captions.srt", response_class=Response)
+def version_subtitles(slug: str, item_id: ID, version_id: ID, request: Request) -> Response:
+    engine, paths, account = _ctx(request, slug)
+    text = _call(lambda: service.version_subtitles(engine, paths, account, item_id, version_id))
+    return Response(text, media_type="application/x-subrip; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="captions-{version_id}.srt"',
+        "Cache-Control": "private, no-store",
+    })
+
+
 @router.post("/content-items/{item_id}/edit/versions")
 def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Request,
                    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None) -> dict[str, Any]:

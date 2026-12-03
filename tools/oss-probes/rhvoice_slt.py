@@ -3,7 +3,6 @@ import argparse
 import ast
 import ctypes
 import hashlib
-from html import escape
 import json
 from pathlib import Path
 import sys
@@ -13,7 +12,9 @@ from types import SimpleNamespace
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "voice-listening"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from generate import PROMPTS
+from factory.backend.review.sidecar import serialize
 
 
 def load_binding(directory, linux_library):
@@ -54,13 +55,6 @@ def captions(prompt, starts, ends, rate, count, *, format="vtt"):
     """Combine native word events into single-line WebVTT or SubRip cues."""
     if format not in ("vtt", "srt"):
         raise ValueError("Choose WebVTT or SubRip")
-    separator = "," if format == "srt" else "."
-
-    def timestamp(sample):
-        seconds, ms = divmod(round(sample * 1000 / rate), 1000)
-        minutes, seconds = divmod(seconds, 60)
-        hours, minutes = divmod(minutes, 60)
-        return f"{hours:02}:{minutes:02}:{seconds:02}{separator}{ms:03}"
 
     cues = []
     phrase = []
@@ -84,14 +78,7 @@ def captions(prompt, starts, ends, rate, count, *, format="vtt"):
         cues.append((first, previous_end, " ".join(phrase)))
     if " ".join(line for _, _, line in cues) != prompt or any(a >= b for a,b,_ in cues):
         raise ValueError("Caption cues do not cover the original prompt")
-    # SubRip serialization adapted from OpenScene under its MIT license.
-    # See licenses/OpenScene-MIT.txt. Escape literal markup in both formats.
-    blocks = []
-    for index, (a, b, line) in enumerate(cues, 1):
-        prefix = f"{index}\n" if format == "srt" else ""
-        blocks.append(f"{prefix}{timestamp(a)} --> {timestamp(b)}\n{escape(line, quote=False)}")
-    header = "WEBVTT\n\n" if format == "vtt" else ""
-    return header + "\n\n".join(blocks) + "\n"
+    return serialize(((round(a * 1000 / rate), round(b * 1000 / rate), line) for a, b, line in cues), format)
 
 
 def run(binding, data, config, output, prompts):

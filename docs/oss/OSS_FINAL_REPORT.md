@@ -2,6 +2,8 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
+Review can deliver an SRT that keeps a saved version's selected words, corrections and clip-relative timing. On the original Tavi performance, Windows and Ubuntu produced identical caption files, and Edge retrieved both versions. Local recognition of the actual master matched all ten words of the corrected version. [Procedure, hashes and scope](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt)
+
 Operators can extract an English phrase from a timed SLT take within an explicit duration range. The standalone command returns new audio, captions and word events. The [2.85-second Tavi demonstration](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) retained the directed wink and matched the selected source audio. The [five-pair SLT/Joe sheet](../../tools/voice-listening/README.md#compare-english-slt-and-joe) is ready for independent listening.
 
 Across the 282 confirmed public repositories, current evidence covers 19 tested components, 14 additional source reviews and 36 documentation-only reviews. For the other 213 repositories the refreshed record carries historical evidence. Forty additional historical identities remain unresolved. The latest review includes Freefield, Silero VAD, Cutawan, AutoClip and a two-platform test of MoneyPrinterTurbo's subtitle transform. [Source findings and test](SPEECH_EDIT_SOURCE_REFRESH.md) · [Inventory](OSS_COMPLETE_INVENTORY.csv)

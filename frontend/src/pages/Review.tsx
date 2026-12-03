@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api, ApiError, errorMessage } from "../api/client";
+import { api, ApiError, downloadSrt, errorMessage } from "../api/client";
 import { useRunAnnouncement } from "../components/RunAnnouncement";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
@@ -501,7 +501,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         <p className="review-muted">{c.historyHint}</p>
         {!history.data.versions.length ? <p>{c.noHistory}</p> : <ol className="review-history">
           {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}{v.captions?.enabled && ` · ${c.captions}`}{v.openedit && " · OpenEdit"}</small>
-            {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}</div>
+            {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}
+            {v.captions?.enabled && <Button disabled={busy} aria-label={`${c.downloadSrt} · v${v.version_no}`}
+              onClick={() => void action(() => downloadSrt(`${path}/edit/versions/${v.id}/captions.srt`, `captions-v${v.version_no}-${v.id}.srt`))}>{c.downloadSrt}</Button>}</div>
             {!whole && !v.is_current && <Button disabled={!canWrite || changed} onClick={() => void save(v)}>{c.restore}</Button>}
           </li>)}
         </ol>}
