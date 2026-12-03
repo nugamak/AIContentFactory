@@ -8,6 +8,29 @@ const point = p => Array.isArray(p) && p.length === 2 &&
 const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 
+export function layerTimeline(track, sequence, frameCount) {
+  if (!Array.isArray(track?.sequence) || track.sequence.length !== sequence.length ||
+      !sequence.every((pose, i) => pose === track.sequence[i])) {
+    throw Error('Layer track must name the same pose sequence as the motion');
+  }
+  if (!Array.isArray(track.changes) || track.changes[0]?.key !== 0) {
+    throw Error('Layer track must start at key 0');
+  }
+  let previous = -1;
+  return track.changes.map(change => {
+    const { key, order } = change ?? {};
+    if (!Number.isInteger(key) || key <= previous || key >= sequence.length) {
+      throw Error('Layer keys must increase within the pose sequence');
+    }
+    if (!Array.isArray(order) || order.length !== 3 ||
+        !['left', 'torso', 'right'].every(part => order.includes(part))) {
+      throw Error('Specify left, torso and right once each in back-to-front order');
+    }
+    previous = key;
+    return { frame: Math.ceil(key * (frameCount - 1) / (sequence.length - 1)), order };
+  });
+}
+
 function bone(parent, name, x, y) {
   const b = new Bone();
   b.name = name;

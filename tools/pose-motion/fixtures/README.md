@@ -1,6 +1,6 @@
 # Beacon gesture qualification
 
-Beacon is a second Factory-authored character with a fixed chassis, textured face, rear arm and front arm. Four authored poses put each glove across the body separately and both gloves at the same location. The renderer composites the rear arm, the opaque chassis, then the front arm. This fixture measures motion transfer and layer ordering. The narrated take has a static face.
+Beacon is a second Factory-authored character with a fixed chassis, textured face and two articulated arms. Four authored poses put each glove across the body separately and both gloves at the same location. The original fixture uses fixed layers. The optional depth track and Mark model add authored layer changes and speech-driven jaw opening.
 
 With the [locked Three.js tool](../README.md) installed, generate landmarks from the repository root. Run the command once per duration with a fresh destination. Render a layered take using a separate Python environment with Pillow 11.3.0 and local FFmpeg. Supply a WAV with `--audio` to include narration.
 
@@ -14,3 +14,14 @@ For the 15-second example use `--seconds 15` and a fresh destination. The measur
 Each render checks the authored joints against the retargeted landmarks, then decodes eight keyframes from the encoded video and checks the colors at both glove centers. An unoccluded face patch is compared against the uncompressed original. Both durations passed on Windows and Ubuntu, with a maximum keyframe joint difference of 0.864 px at 320×320. The encoded files differ across FFmpeg builds. The [receipts](../../../docs/oss/BEACON_GESTURE_RESULTS.json) record the shared landmarks and separate media hashes.
 
 Set `FACTORY_BEACON_CLIP` to the five-second silent MP4, configure `FACTORY_FFMPEG_DIR` and run `python -m pytest -q tests/acceptance_beacon.py` against disposable storage. The Windows Creative Library trial uploaded the silent five-second take as an owned Action, bound it to three shots, then rendered a fifteen-second reference cut. All 24 inspected frames retained the expected glove ordering. Reopening Factory reproduced the same cut digest. Another account received HTTP 404 when reading the character, and the original account's export was refused after reference withdrawal.
+
+## Render a speaking gesture
+
+Use the licensed local [Avatar Studio Mark runtime](../../../docs/AVATAR_STUDIO.md) for the second command. It needs the five pinned local model files, a CUDA-capable ONNX Runtime and the dependencies used by Avatar Studio, including SciPy, plus Pillow. The normalized input PCM drives both Mark and the encoded audio track. The fixture samples the existing 30 fps jaw coefficient at each 24 fps output timestamp. It checks the mouth opening against decoded pixels on every frame.
+
+```text
+node tools/pose-motion/render.mjs --poses tools/pose-motion/fixtures/beacon-poses.json --rig tools/pose-motion/fixtures/beacon-rig.json --sequence rest,back,back,both,both,front,front,rest --layers tools/pose-motion/fixtures/beacon-depth.json --seconds 15 --ffmpeg PATH_TO_FFMPEG --out motion-depth-15
+python tools/pose-motion/fixtures/render_beacon.py motion-depth-15/motion/landmarks.json beacon-speaking.mp4 --ffmpeg PATH_TO_FFMPEG --audio narration.wav --mark-model LOCAL_MARK_DIRECTORY
+```
+
+In the Creative Library trial, a single 15-second shot used this clip and a separately granted WAV. For a repeat of all cases set `FACTORY_BEACON_DEPTH_CLIP` to the silent layered five-second take, `FACTORY_BEACON_MARK_CLIP` to the Russian speaking take, and `FACTORY_BEACON_NARRATION` to its original licensed trial WAV, in addition to the base fixture above. GPU inference was measured on Windows. The same generated take was edited, decoded and replayed separately on Windows and Ubuntu. [Measurements and output hashes](../../../docs/oss/BEACON_DEPTH_RESULTS.json)

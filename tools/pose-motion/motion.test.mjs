@@ -1,12 +1,26 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { transfer } from './motion.mjs';
+import { layerTimeline, transfer } from './motion.mjs';
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const poses = json('../../docs/oss/OWNED_POSE_REFERENCE_RESULTS.json').authoring;
 const rig = json('./demo-rig.json');
 const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+
+test('layer changes start on the first frame at or after their authored key', () => {
+  const track = json('./fixtures/beacon-depth.json');
+  for (const [count, expected] of [[120,[0,34,68]], [360,[0,103,206]]]) {
+    const spans = layerTimeline(track, track.sequence, count);
+    assert.deepEqual(spans.map(span => span.frame), expected);
+    assert.deepEqual(spans.map(span => span.order), track.changes.map(change => change.order));
+  }
+  assert.throws(() => layerTimeline(track, track.sequence.toReversed(), 120), /same pose sequence/);
+  for (const changes of [[], [track.changes[1]], [...track.changes, track.changes[1]],
+    [...track.changes, {key: 8, order: track.changes[0].order}], [{key: 0, order: ['left','right','left']}]]) {
+    assert.throws(() => layerTimeline({...track, changes}, track.sequence, 120), /Layer|order/);
+  }
+});
 
 test('preserves target shoulders and bone lengths while transferring source directions', () => {
   const frames = transfer(poses, ['rest','wave'], rig, 5);
