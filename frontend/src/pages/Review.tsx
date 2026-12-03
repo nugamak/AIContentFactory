@@ -10,6 +10,8 @@ import { EmptyState, ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
+import { SourceRights } from "../review/SourceRights";
+import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
@@ -134,6 +136,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [mediaFailed, setMediaFailed] = useState(false);
   const [watched, setWatched] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<number | null>(null);
+  const [rightsCheck, setRightsCheck] = useState(0);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState<typeof REASONS[number]>("NOT_INTERESTING");
   const [note, setNote] = useState("");
@@ -453,6 +456,15 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     {item.decision && <div className="review-current-decision"><strong>{c.decision}: {c[item.review_state]}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
       {item.decision.reason_code && <span>{selectReason(item.decision.reason_code)}</span>}{item.decision.note && <p>{item.decision.note}</p>}
     </div>}
+    {canWrite && !changed && item.review_state === "APPROVED" && item.decision?.decision === "APPROVED" &&
+      item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
+      (videoMode === "master" && masterSelected
+        ? <PublicationReadiness key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
+            accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact}
+            sourceId={editData.source?.id} c={c} />
+        : <p className="review-muted">{c.readinessSelect}</p>)}
+    {editData.source?.id && <SourceRights key={editData.source.id} accountPath={base(slug)}
+      source={editData.source} c={c} invalidateReadiness={() => setRightsCheck(n => n + 1)} />}
     <div className="review-details" id={uiId + "-history"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-history" : undefined} hidden={mobile && view !== "history"}>
       <Card title={c.why} icon={<Scissors />}>
         {item.why.length ? <ul className="review-reasons">{item.why.map((r, i) => <li key={`${r.code}:${i}`}><span className={r.kind === "CAUTION" ? "review-caution" : "review-strength"}>{r.kind === "CAUTION" ? "!" : "+"}</span><span>{reasonText(r.code, r.kind, r.text, lang)}</span></li>)}</ul> : <p className="review-muted">—</p>}

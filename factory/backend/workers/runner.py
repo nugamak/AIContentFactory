@@ -39,7 +39,7 @@ from factory.backend.core.process import ProcessIdentity, current_identity
 from factory.backend.database.base import make_engine
 from factory.backend.jobs.queue import JobQueue, Lease, LeaseLost
 from factory.backend.jobs.retry import PermanentJobError
-from factory.backend.jobs.states import ResourceClass
+from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.settings import Settings, get_settings
 from factory.backend.workers import registry
 from factory.backend.workers.asr_runtime import ONE_SHOT_STAGES, WATCHED_STAGES
@@ -136,11 +136,14 @@ class Worker:
                         self._open_progress(ctx, bound)
                     result = handler(ctx)
                 ctx.check_cancelled()
-                self.queue.complete(lease, result)
-                bound.info("job.completed")
+                state = self.queue.complete(lease, result)
+                bound.info("job.completed" if state == JobState.COMPLETED else "job.publish_status_unknown")
             except ResourceUnavailable as exc:
-                self.queue.defer(lease, exc.retry_after_s, reason=exc.reason)
-                bound.info("job.deferred", reason=exc.reason)
+                state = self.queue.defer(lease, exc.retry_after_s, reason=exc.reason)
+                if state == JobState.WAITING_RESOURCE:
+                    bound.info("job.deferred", reason=exc.reason)
+                else:
+                    bound.info("job.publication_outcome", new_state=state.value)
             except (JobCancelled, LeaseLost):
                 bound.warning("job.cancelled_or_lease_lost")
             except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job

@@ -14,6 +14,7 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
+import { PublicationVisibility } from "./PublicationVisibility";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
 const FILTERS: Record<FilterKey, readonly JobState[] | null> = {
@@ -108,10 +109,16 @@ function SelfTest() {
   );
 }
 
-function JobDetails({ job }: { job: Job }) {
+function JobDetails({ job, accountSlug }: { job: Job; accountSlug?: string }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const x = t.queue;
+  const upload = job.stage === "s3.youtube.upload" && job.resource_class === "PUB";
+  const result = job.result;
+  const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
+    && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
+    && typeof result.video_id === "string" && /^[A-Za-z0-9_-]{11}$/.test(result.video_id) ? result.video_id : null;
+  const showUploadOutcome = upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED");
   return (
     <div className="grid grid-2" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
       <dl className="kv">
@@ -131,7 +138,22 @@ function JobDetails({ job }: { job: Job }) {
         <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
       </dl>
       <div className="stack-sm">
-        {job.last_error && (
+        {upload && (
+          <div role="status" aria-atomic="true">
+            {showUploadOutcome && <p>{job.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : acceptedVideo ? x.uploadAccepted : x.uploadUnconfirmed}</p>}
+            {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
+          </div>
+        )}
+        {acceptedVideo && (
+          <a href={`https://studio.youtube.com/video/${acceptedVideo}/edit`} target="_blank" rel="noopener noreferrer">
+            {x.openVideoInStudio}
+          </a>
+        )}
+        {acceptedVideo && accountSlug && typeof result?.publication_id === "string" && (
+          <PublicationVisibility key={`${accountSlug}/${result.publication_id}/${acceptedVideo}`}
+            account={accountSlug} publication={result.publication_id} video={acceptedVideo} />
+        )}
+        {!showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">
               {x.lastError} {job.error_class && `· ${job.error_class}`}
@@ -141,7 +163,7 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {job.result && (
+        {!showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -149,14 +171,14 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {!job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+        {!showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
 }
 
-function JobRow({ job, pipeline, accountName, expanded, onToggle }:
-  { job: Job; pipeline: string[]; accountName: string; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
@@ -167,7 +189,14 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
     action.mutate(
       { id: job.id, action: kind },
       {
-        onSuccess: () => toast("ok", kind === "cancel" ? x.cancelled : x.requeued, shortId(job.id)),
+        onSuccess: (response) => {
+          if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
+          if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
+            return toast("ok", x.cancelled, shortId(job.id));
+          }
+          const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
+          toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
+        },
         onError: (e) => toast("error", kind === "cancel" ? x.notCancelled : x.notRetried, errorMessage(e)),
       },
     );
@@ -225,7 +254,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
       {expanded && (
         <tr>
           <td colSpan={7} style={{ padding: 0 }}>
-            <JobDetails job={job} />
+            <JobDetails job={job} accountSlug={accountSlug} />
           </td>
         </tr>
       )}
@@ -342,6 +371,7 @@ export function Queue() {
                         job={job}
                         pipeline={pipeline}
                         accountName={accountName(job)}
+                        accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
                         expanded={open === job.id}
                         onToggle={() => setOpen(open === job.id ? null : job.id)}
                       />

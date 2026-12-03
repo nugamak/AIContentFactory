@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -14,6 +14,8 @@ from factory.backend.config.enums import DiscoveryMode, EntityStatus, OverrideSc
 from factory.backend.services import account_service as svc
 from factory.backend.services import youtube_channels as channels
 from factory.backend.services.config_service import ConfigServiceError
+from factory.backend.services.youtube_google import VerificationError
+from factory.backend.services.youtube_verification import ChannelVerification
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
@@ -125,24 +127,41 @@ class YouTubeChannelRequest(BaseModel):
     channel_id: str = Field(min_length=24, max_length=24, pattern=r"^UC[A-Za-z0-9_-]{22}$")
 
 
+def _verification(request: Request) -> ChannelVerification:
+    return request.app.state.youtube_verification
+
+
+Verification = Annotated[ChannelVerification, Depends(_verification)]
 DbEngine = Annotated[Engine, Depends(deps.engine)]
 
 
 @router.get("/{slug}/youtube-channels")
-def youtube_channels(slug: str, engine: DbEngine) -> dict[str, Any]:
-    return _call(channels.list_channels, engine, slug)
+def youtube_channels(slug: str, engine: DbEngine, verification: Verification) -> dict[str, Any]:
+    rows = _call(channels.list_channels, engine, slug)["channels"]
+    return {"channels": [verification.status(row) for row in rows]}
 
 
 @router.post("/{slug}/youtube-channels")
-def save_youtube_channel(slug: str, body: YouTubeChannelRequest, engine: DbEngine) -> dict[str, Any]:
-    return _call(channels.save_channel, engine, slug, body.channel_id)
+def save_youtube_channel(slug: str, body: YouTubeChannelRequest, engine: DbEngine, verification: Verification) -> dict[str, Any]:
+    return verification.status(_call(channels.save_channel, engine, slug, body.channel_id))
 
 
 @router.get("/{slug}/youtube-channels/{connection_id}")
-def read_youtube_channel(slug: str, connection_id: str, engine: DbEngine) -> dict[str, Any]:
-    return _call(channels.read_channel, engine, slug, connection_id)
+def read_youtube_channel(slug: str, connection_id: str, engine: DbEngine, verification: Verification) -> dict[str, Any]:
+    return verification.status(_call(channels.read_channel, engine, slug, connection_id))
 
 
 @router.put("/{slug}/youtube-channels/{connection_id}/selection")
-def select_youtube_channel(slug: str, connection_id: str, engine: DbEngine) -> dict[str, Any]:
-    return _call(channels.select_channel, engine, slug, connection_id)
+def select_youtube_channel(slug: str, connection_id: str, engine: DbEngine, verification: Verification) -> dict[str, Any]:
+    return verification.status(_call(channels.select_channel, engine, slug, connection_id))
+
+
+@router.post("/{slug}/youtube-channels/{connection_id}/verification")
+def verify_youtube_channel(slug: str, connection_id: str, verification: Verification) -> dict[str, Any]:
+    try:
+        return _call(verification.verify, slug, connection_id)
+    except VerificationError as exc:
+        if exc.code == "CHANNEL_QUOTA_EXHAUSTED":
+            raise HTTPException(status_code=429, detail={"code": exc.code}) from None
+        status = 503 if exc.code in {"GOOGLE_UNAVAILABLE", "STORE_UNAVAILABLE", "CLIENT_NOT_CONFIGURED"} else 409
+        raise HTTPException(status_code=status, detail={"code": exc.code}) from None

@@ -176,15 +176,15 @@ def test_master_must_match_decision_digest_and_pass_qa(s2, approved):
 
 
 def test_local_channel_binding_preserves_approved_master_and_creates_no_publication_work(s2, approved, tmp_path):
-    from sqlalchemy import func, inspect, select
+    from sqlalchemy import func, select
 
-    from factory.backend.database.models import Job, QuotaLedgerEntry
+    from factory.backend.database.models import Job, Publication, QuotaLedgerEntry
 
     item = approved[0]
 
     def snapshot():
         with s2.engine.connect() as conn:
-            assert "publications" not in inspect(conn).get_table_names()
+            assert conn.execute(select(Publication.id)).all() == []
             counts = tuple(conn.scalar(select(func.count()).select_from(table)) for table in (Job, QuotaLedgerEntry))
         return counts, item_row(s2, item["id"]), decisions_of(s2, item["id"]), check(s2, approved)
 
@@ -198,3 +198,32 @@ def test_local_channel_binding_preserves_approved_master_and_creates_no_publicat
         assert client.put(f"{path}/{connection_id}/selection", headers=UI).status_code == 200
         assert client.get(path).status_code == 200
     assert snapshot() == before
+
+
+def test_person_revokes_and_resolves_rights_for_same_approved_master(s2, approved, tmp_path):
+    item, version, master = approved
+    before = (item_row(s2, item["id"]), decisions_of(s2, item["id"]), render_jobs(s2))
+    prepared = check(s2, approved)
+    path = f"/api/accounts/gaming/source-artifacts/{s2.source_id}/rights"
+    with TestClient(create_app(s2.settings, ui_dir=tmp_path / "empty")) as api:
+        edit_path = f"/api/accounts/gaming/content-items/{item['id']}/edit"
+        # Older callers could put a Windows or POSIX path into the display-name field.
+        with write_transaction(s2.engine) as conn:
+            conn.execute(update(Artifact).where(Artifact.id == s2.source_id).values(
+                original_name=r"C:\fixture/private\studio.mp4"))
+        assert api.get(edit_path).json()["source"] == {"id": s2.source_id, "name": "studio.mp4"}
+        assert api.get(edit_path.replace("/gaming/", "/food/")).status_code == 404
+        initial = api.get(path).json()
+        assert initial["version"] == prepared["rights_version"] == 1
+        revoked = api.put(path, headers=UI, json={"class": "UNKNOWN", "expected_rights_version": 1})
+        assert revoked.status_code == 200 and revoked.json()["version"] == 2
+        refused("RIGHTS_UNKNOWN", check, s2, approved)
+        grant = {"class": "LICENSED", "basis": "Synthetic grant", "evidence_note": "Synthetic reference",
+                 "expected_rights_version": 2}
+        assert api.put(path, headers=UI, json=grant).status_code == 200
+        assert api.get(path, params={"version": 1}).json() == initial
+        assert api.get(path, params={"version": 2}).json() == revoked.json()
+    current = check(s2, approved)
+    assert current == {**prepared, "rights_class": "LICENSED", "rights_version": 3}
+    assert current["edit_version_id"] == version["id"] and current["artifact_id"] == master["id"]
+    assert before == (item_row(s2, item["id"]), decisions_of(s2, item["id"]), render_jobs(s2))

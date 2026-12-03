@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.jobs.queue import JobQueue, JobSpec
-from factory.backend.jobs.states import ResourceClass
+from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.services.config_service import seed_from_files
 
 UI = {"X-Factory-Request": "1"}
@@ -188,6 +188,21 @@ def test_queue_reflects_backend_state_and_actions(client):
     assert client.post(f"/api/queue/jobs/{job_id}/retry", headers=UI).status_code == 409   # CANCELLED is final
     assert client.post("/api/queue/jobs/nope/cancel", headers=UI).status_code == 404
     assert client.get("/api/system/status").json()["jobs"]["by_state"] == {"CANCELLED": 1}
+
+
+def test_retry_preserves_uncertain_publication_until_reconciliation(client):
+    queue = JobQueue(client.app.state.engine)
+    job_id = queue.enqueue(JobSpec(stage="publish.fixture", resource_class=ResourceClass.PUB, payload={})).job_id
+    lease = queue.lease("test-publisher", ResourceClass.PUB)
+    queue.start(lease)
+    queue.defer(lease, 0, reason="waiting for reconciliation", state=JobState.PUBLISH_STATUS_UNKNOWN)
+    before = queue.get(job_id)
+
+    response = client.post(f"/api/queue/jobs/{job_id}/retry", headers=UI)
+    assert response.status_code == 409
+    assert "PUBLISH_STATUS_UNKNOWN" in response.json()["detail"]
+    assert queue.get(job_id) == before
+    assert queue.lease("other-publisher", ResourceClass.PUB) is None
 
 
 def test_queue_jobs_are_filtered_by_the_account_the_caller_names(client, migrated):
