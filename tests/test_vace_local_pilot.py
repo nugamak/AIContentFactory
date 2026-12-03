@@ -11,6 +11,12 @@ from test_creative_reference_cut import story
 from test_pipeline_prepare import media_settings, tools_or_skip
 
 
+@pytest.mark.parametrize("value", ["//example.invalid/share", r"\\example.invalid\share", "https://example.invalid"])
+def test_explicit_network_paths_refused_before_lookup(value):
+    with pytest.raises(ValueError, match="VACE_LOCAL_PATH_REQUIRED"):
+        worker.local_path(value)
+
+
 def test_daily_topic_and_eligible_identity_view_are_used(story, monkeypatch):
     _, engine, packet, choices, _, _ = story
     shot = packet["shots"][0]

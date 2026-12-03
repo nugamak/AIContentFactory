@@ -15,10 +15,11 @@ type Story={id:string;version:number;name:string;duration_s:number};
 type SourceRun={id:string; title:string; state:string;source_sha256?:string};
 type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
 type Entry={id:string;day:string;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
+  run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
   candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|null;plan_version:number;
   brief?:{cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
-interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[]}
+interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
 const dateInput=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -54,7 +55,7 @@ function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
     <div role="status">{notice}</div>
     {!data.entries.length && <p>{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
     <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
-      sources={data.source_runs ?? []} masters={masters} send={send} busy={busy}/></li>)}</ul></div>;
+      sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul></div>;
 }
 
 function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;busy:boolean}) {
@@ -87,7 +88,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   </form>;
 }
 
-function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean}) {
+function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean;clipMinimum?:number|null}) {
   const t=useLocalCopy(), [choice,setChoice]=useState(""),[confirmed,setConfirmed]=useState(false),[selected,setSelected]=useState("");
   const [prepared,setPrepared]=useState<PreparedSource>(), [occupied,setOccupied]=useState(false);
   const path="/entries/"+encodeURIComponent(e.id);
@@ -96,13 +97,17 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:s
   const candidates=[...matches,...sources.filter(s=>!matches.some(m=>m.id===s.id))];
   const source=candidates.find(v=>v.id+"@"+(v.source_sha256??e.preview_sha256)===choice);
   const exact=!!source&&matches.some(v=>v.id===source.id);
+  const run = e.run_result?.id === e.run_id ? e.run_result : null;
+  const failed = run?.state === "FAILED";
+  const noCandidates = failed && run.outcome_code === "NO_ELIGIBLE_CANDIDATES";
+  const canOpenReview = !!e.run_id && (!run || run.state === "COMPLETED");
   const inRun=masters.filter(m=>e.run_id&&m.run_id===e.run_id);
   const previous=e.master?JSON.stringify(binding(e.master)):"";
   const masterChoices=inRun.filter(m=>JSON.stringify(binding(m))!==previous);
   const selection=(m:Master)=>previous+"|"+JSON.stringify(binding(m));
   const master=masterChoices.find(m=>selection(m)===selected);
   const names:Record<string,string>={PLANNED:t("Подготовлено","Planned"),PREVIEW_READY:t("Тестовое видео готово","Mock preview ready"),
-    IN_REVIEW:t("На проверке","In Review"),MASTER_BOUND:t("Сохранено решение Review","Review decision pinned")};
+    IN_REVIEW:t("Прогон привязан","Run linked"),MASTER_BOUND:t("Сохранено решение Review","Review decision pinned")};
   const cards=e.brief?.cards??{};
   function cardName(id:string) {
     const label=cards[id]?.name;
@@ -121,7 +126,7 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:s
       {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
     <DailyAssembly root={dailyPath(slug)+path} slug={slug} canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
     {!e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
-      prepared={prepared} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}
+      prepared={prepared} clipMinimum={clipMinimum} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}
       bind={(runId,digest)=>send(path+"/bind-run","POST",{run_id:runId,confirmed_source_sha256:digest})}/>}
     {e.stage==="PLANNED"&&!e.preview_sha256 && <Button size="sm" disabled={busy||["QUEUED","LEASED","RUNNING"].includes(e.job_state??"")}
       onClick={()=>send(path+"/render","POST",retryPreview?{previous_job_id:e.job_id}:{})}>
@@ -139,8 +144,19 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:s
         {" "}{t("Подтверждаю другой исходник","I confirm this separate source")} <code>{source.source_sha256}</code></label>}
       <Button size="sm" disabled={busy||!source||(!exact && (!confirmed||!source.source_sha256))} onClick={()=>source && send(path+"/bind-run","POST",
         {run_id:source.id,...(exact?{}:{confirmed_source_sha256:source.source_sha256})})}>{t("Привязать прогон","Bind run")}</Button></div>}
-    {e.run_id && <Link to={accountPath(slug,"review")+"?run="+encodeURIComponent(e.run_id)}>{t("Открыть этот прогон в Review","Open this run in Review")}</Link>}
-    {e.run_id && !inRun.length && <p>{t("Текущего одобренного мастера нет. Проверьте этот прогон в Review.",
+    {run && run.state !== "COMPLETED" && <details><summary>{t("Результат прогона S1","S1 run result")}</summary>
+      <p><code>{run.id}</code> · {run.state}{run.outcome_code && <> · <code>{run.outcome_code}</code></>}</p>
+      {noCandidates && <p>{t("S1 не нашёл фрагментов, которые соответствуют правилам отбора.",
+        "S1 found no clips that meet the selection rules.")} {run.clip_min_ms != null &&
+        t(`Для этого прогона минимальная длительность фрагмента — ${run.clip_min_ms/1000} с.`,
+          `This run required clips of at least ${run.clip_min_ms/1000} s.`)}</p>}
+      {failed && run.outcome_code === "NO_SPEECH_DETECTED" && <p>{t("S1 не распознал речь в исходнике.","S1 detected no speech in the source.")}</p>}
+      {(noCandidates || (failed && run.outcome_code === "NO_SPEECH_DETECTED")) && <p>{t(
+        "Готовый монтаж можно сохранить в разделе «Собрать ролик из референсов». Для нарезки используйте более длинный исходник с речью.",
+        "You can download a completed edit from “Edit a video from references”. For clipping, choose a longer source with speech.")}</p>}
+    </details>}
+    {canOpenReview && e.run_id && <Link to={accountPath(slug,"review")+"?run="+encodeURIComponent(e.run_id)}>{t("Открыть этот прогон в Review","Open this run in Review")}</Link>}
+    {canOpenReview && !inRun.length && <p>{t("Текущего одобренного мастера нет. Проверьте этот прогон в Review.",
       "There is no current approved master. Check this run in Review.")}</p>}
     {e.run_id && masterChoices.length>0 && <><Field htmlFor={"master-"+e.id} label={t("Одобренный мастер этого прогона","Approved master for this run")}>
       <select className="input" id={"master-"+e.id} value={master?selected:""} onChange={ev=>setSelected(ev.target.value)}>

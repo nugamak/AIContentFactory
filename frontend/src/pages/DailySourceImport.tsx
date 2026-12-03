@@ -14,9 +14,10 @@ function remembered(key: string): Source | null {
   return null;
 }
 
-export function DailySourceImport({slug, entry, busy, bind, prepared, onOccupied, onClearPrepared}: {
+export function DailySourceImport({slug, entry, busy, bind, prepared, clipMinimum, onOccupied, onClearPrepared}: {
   slug: string; entry: string; busy: boolean; bind: (runId: string, digest: string) => void;
   prepared?: {file: File; sha256: string};
+  clipMinimum?: number | null;
   onOccupied: (occupied: boolean) => void;
   onClearPrepared: () => void;
 }) {
@@ -44,8 +45,12 @@ export function DailySourceImport({slug, entry, busy, bind, prepared, onOccupied
       <Button disabled={busy} onClick={() => bind(source.runId, source.digest)}>
         {t("Привязать этот исходник к заданию", "Use this source for the assignment")}</Button>
     </div> : <>
-      <p>{t("Выберите готовый файл и укажите права. S1 ищет клипы по речи. Для видео без речи список может быть пуст.",
-        "Choose the finished file and confirm its rights. S1 finds clips from speech. A silent video may yield an empty list.")}</p>
+      <p>{t("S1 ищет фрагменты с речью. Для короткого видео или видео без речи клипов может не быть.",
+        "S1 selects clips from speech. A short video or one without speech may produce no clips.")} {clipMinimum != null &&
+        t(`Сейчас минимальная длительность фрагмента — ${clipMinimum/1000} с.`, `The current minimum clip length is ${clipMinimum/1000} s.`)}
+        {prepared && clipMinimum != null && clipMinimum > 15000 && t(
+          " Этот 15-секундный монтаж короче указанного порога. Сохраните его целиком через «Скачать видео».",
+          " This 15-second edit is shorter than that limit. Use “Download video” to keep it whole.")}</p>
       <StartRun key={key} slug={slug} assignment={{id: entry, prepared, onStarted, onClearPrepared, onFileSelected:setHasFile}}/>
     </>)}
   </details>;

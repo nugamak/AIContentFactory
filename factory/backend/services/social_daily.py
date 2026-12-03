@@ -16,6 +16,7 @@ from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.queue import JobSpec, LeaseLost, cancel_in, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.artifacts import verify_complete
+from factory.backend.pipeline.select import SelectionSnapshotInvalid, frozen_selection
 from factory.backend.pipeline.storage import UnsafePath
 from factory.backend.review.service import ReviewError, check_publication_master, confirm_publication_master
 from factory.backend.services.config_service import resolve_for_account
@@ -240,6 +241,20 @@ def _brief_for_display(conn, row):
 def _dto(conn, row):
     brief = _brief_for_display(conn, row)
     state = conn.scalar(select(Job.state).where(Job.id == row["job_id"])) if row["job_id"] else None
+    run_result = None
+    if row["run_id"]:
+        run = conn.execute(select(PipelineRun.id, PipelineRun.state, PipelineRun.outcome_code,
+                                  PipelineRun.config_snapshot).where(
+            PipelineRun.id == row["run_id"], PipelineRun.account_id == row["account_id"])).one_or_none()
+        if run:
+            minimum = None
+            if run.state == "FAILED" and run.outcome_code == "NO_ELIGIBLE_CANDIDATES":
+                try:
+                    minimum = frozen_selection(run.config_snapshot).duration.min_ms
+                except SelectionSnapshotInvalid:
+                    pass  # A legacy or inconsistent snapshot gives no verified duration limit.
+            run_result = {"id": run.id, "state": run.state, "outcome_code": run.outcome_code,
+                          "clip_min_ms": minimum}
     stage = ("MASTER_BOUND" if row["master"] else "IN_REVIEW" if row["run_id"] else
              "PREVIEW_READY" if row["preview_sha256"] else "PLANNED")
     return {"id": row["id"], "day": row["day"], "scheduled_at": row["scheduled_at"].isoformat(),
@@ -247,6 +262,7 @@ def _dto(conn, row):
             "scenario": brief["scenario"], "brief": brief, "stage": stage, "job_state": state,
             **{k: row[k] for k in ("job_id", "preview_sha256", "run_id", "master", "source_mode",
                                     "source_sha256", "plan_id", "plan_version", "plan_sha256")},
+            "run_result": run_result,
             "candidate_runs": _source_runs(conn, row["account_id"], row["preview_sha256"]) if row["preview_sha256"] else []}
 
 
