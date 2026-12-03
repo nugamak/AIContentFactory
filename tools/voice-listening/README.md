@@ -33,3 +33,20 @@ To reproduce the Russian 15-second gesture, concatenate the PCM of takes 1, 2 an
 python tools/voice-listening/join_alignments.py joined.wav ru-1-piper.wav ru-2-piper.wav ru-4-piper.wav --pause-ms 200 --output joined.alignment.json
 python tools/pose-motion/fixtures/render_beacon.py motion-depth-15/motion/landmarks.json beacon-aligned.mp4 --ffmpeg PATH_TO_FFMPEG --audio joined.wav --piper-alignment joined.alignment.json
 ```
+
+## Assemble several lines for a Daily video
+
+From the repository root, pass the takes in speaking order. Each WAV needs its matching `.alignment.json` beside it. The tool checks the original PCM, voice and sample clocks. It writes the narration and its verified timing to a new directory. Pauses include a final pause and count toward the 15-second maximum. The operation uses the Python standard library.
+
+```text
+python tools/voice-listening/join_alignments.py english en-1-piper.wav en-2-piper.wav en-4-piper.wav --pause-ms 200 --create
+python tools/pose-motion/fixtures/render_beacon_tilt.py PORTRAIT_DIRECTORY english-take --audio english/narration.wav --piper-alignment english/narration.alignment.json --ffmpeg PATH_TO_FFMPEG
+```
+
+Bind `english-take/scene.mp4` as the character's Action for a 15-second square 480p shot. In Daily production choose that shot, upload `english/narration.wav`, record the permission for local editing, and render. For the Russian take, use RU files 1, 2 and 4 with the same pause. In the separate media environment with SciPy, NumPy, OpenCV and Pillow, check the downloaded MP4 against its source.
+
+```text
+python tools/pose-motion/fixtures/verify_spoken_cut.py daily.mp4 english english-take/receipt.json PORTRAIT_DIRECTORY/receipt.json --ffmpeg PATH_TO_FFMPEG --ffprobe PATH_TO_FFPROBE
+```
+
+The checker verifies both presentation timelines, classifies every mouth and compares each utterance between authored pauses with the decoded soundtrack. [Results for both languages](../../docs/oss/DAILY_SPOKEN_RESULTS.json)

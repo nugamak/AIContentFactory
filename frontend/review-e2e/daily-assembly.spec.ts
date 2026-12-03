@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test("render selected shots locally and transfer only the verified result to Ingest", async ({page,baseURL}) => {
@@ -52,7 +52,12 @@ test("render selected shots locally and transfer only the verified result to Ing
   const videoLink = (await daily.getByRole("link",{name:"Download video"}).getAttribute("href"))!;
   const video = await page.request.get(videoLink);
   expect(video.ok()).toBeTruthy();
-  expect(createHash("sha256").update(await video.body()).digest("hex")).toBe(receipt.sha256);
+  const master = await video.body();
+  expect(createHash("sha256").update(master).digest("hex")).toBe(receipt.sha256);
+  expect(receipt.frames.map((frame:{sha256:string}) => frame.sha256)).toEqual(fixture.choices);
+  expect(receipt.narration.sha256).toBe(createHash("sha256").update(await readFile(fixture.wav)).digest("hex"));
+  await writeFile(test.info().outputPath("daily.mp4"), master);
+  await writeFile(test.info().outputPath("receipt.json"), JSON.stringify(receipt));
   // A slow download must leave a file selected meanwhile in Ingest intact.
   const transfer = daily.getByRole("button",{name:"Use in Ingest"});
   const uploadSummary = daily.getByText("Import a finished video for this assignment",{exact:true});
