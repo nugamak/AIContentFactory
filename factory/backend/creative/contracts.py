@@ -65,7 +65,29 @@ class Consent(Document):
     scope: Literal["LOCAL_PLANNING"] = "LOCAL_PLANNING"
 
 
+DirectorGroup = Literal["camera", "frame", "light", "performance", "edit", "world"]
+
+
+class DirectorSettings(Document):
+    enabled: bool = True
+    strength: Literal["subtle", "standard", "strong"] = "standard"
+    disabled: list[DirectorGroup] = Field(default_factory=list, max_length=6)
+
+
+class ShotDirection(Document):
+    continues_scene: bool = False
+    axis: Literal["left", "right", "reestablish_left", "reestablish_right"] | None = None
+    move_cue: Name | None = None
+    focal_subject: Name | None = None
+    light_source: Name | None = None
+    light_side: Literal["left", "right", "front", "back"] | None = None
+    animate_performance: bool = False
+    hold_after_line: bool = False
+    world_anchor: Name | None = None
+
+
 class Shot(Document):
+    director: ShotDirection | None = None
     scene: Name
     action: Name
     camera: Key
@@ -92,6 +114,7 @@ class Shot(Document):
 
 
 class Plan(Document):
+    director: DirectorSettings | None = None
     name: Name
     goal: Name
     character: Pointer

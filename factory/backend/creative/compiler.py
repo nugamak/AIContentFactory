@@ -5,6 +5,7 @@ from importlib.resources import files
 
 from factory.backend.core.ids import hash_payload
 from .contracts import Plan
+from .director import direct_shots
 from .provider import PROFILES as profiles, assess, export_bindings
 
 
@@ -46,6 +47,8 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
     if plan.workflow:
         select(plan.workflow, "workflow")
     position = 0
+    operations = [card_for(shot.recipe, "recipe")["details"]["operation"] for shot in plan.shots]
+    directions = iter(direct_shots(plan, operations, profiles[plan.profile]["numeric_camera"]))
     for index, shot in enumerate(plan.shots, 1):
         lookup = {f"{r['character_id']}:{r['role']}:{r['digest']}":r for r in available}
         if shot.bindings is not None and (len(set(shot.bindings))!=len(shot.bindings) or not set(shot.bindings)<=lookup.keys()):
@@ -67,7 +70,8 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
         style = select(shot.style, "style")
         recipe = select(shot.recipe, "recipe")
         direction = shot.camera_direction or camera["text"][locale]
-        lighting = shot.lighting_direction or light["text"][locale]
+        cues, director_warnings = next(directions, ({}, []))
+        lighting = cues.get("light") or shot.lighting_direction or light["text"][locale]
         look = shot.style_direction or style["text"][locale]
         fields = {"character.identity_summary":subject, "character.body_summary":identity["traits"].get("build") or unknown,
                   "lighting.description":lighting, "style.description":look, "scene.outfit":shot.outfit or unknown,
@@ -101,7 +105,10 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
         operation = recipe["details"]["operation"]
         row["operation"] = operation
         row["provider_bindings"] = provider_map
-        row["warnings"] = assess(plan, shot, operation, identities, row["prompt"], bindings)
+        if cues:
+            row["director"] = {"schema": 1, "mode": "PLANNING_TEXT", "cues": cues}
+            row["prompt"] = "\n".join([row["prompt"], *(value for group, value in cues.items() if group != "light")])
+        row["warnings"] = assess(plan, shot, operation, identities, row["prompt"], bindings) + director_warnings
         for field in recipe["details"].get("requires", []):
             if field in ("target", "preservation", "end_state", "start_pose", "spatial_position") and not getattr(shot, field):
                 row["warnings"].append(field.upper()+"_REQUIRED")
@@ -125,7 +132,12 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
             row["camera_plan"] = camera_plan
         compiled.append(row)
         position += shot.duration
-    data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan.model_dump(mode="json"),
+    # Keep the canonical representation and SHA of plans saved before Director.
+    if plan.director is None:
+        plan_data = plan.model_dump(mode="json", exclude={"director": True, "shots": {"__all__": {"director"}}})
+    else:
+        plan_data = plan.model_dump(mode="json")
+    data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan_data,
           "character":character,"second_character":secondary,"consent":consent,"cards":provenance,"capabilities":profiles[plan.profile],
           "local_inference_cost":0,"provider_estimate":None,
           "duration_s":position,"shots":compiled,"external_calls":False,"publication_authorized":False}

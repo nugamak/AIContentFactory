@@ -152,3 +152,105 @@ def test_expired_portrait_consent_blocks_fictional_character_and_preview(studio)
     assert (camera["lens_mm"],camera["start_pose"],camera["end_pose"],camera["easing"])==(85,"Seated","Standing","Ease out")
     grant(2,-1)
     assert client.post(ROOT+"/preview",json=draft,headers=UI).json()["detail"]["code"]=="LOCAL_CONSENT_EXPIRED"
+
+def test_director_opt_in_preserves_legacy_document_and_digest(studio):
+    api, _ = studio
+    key, _ = character(api)
+    body = plan(key)
+    legacy = api.post(ROOT + "/preview", headers=UI, json=body).json()
+    assert "director" not in legacy["document"]["plan"]
+    assert all("director" not in shot for shot in legacy["document"]["plan"]["shots"])
+    body["director"] = None
+    body["shots"][0]["director"] = {"move_cue": "Mira turns"}
+    assert api.post(ROOT + "/preview", headers=UI, json=body).json() == legacy
+    body["director"] = {"enabled": False, "strength": "strong"}
+    suspended = api.post(ROOT + "/preview", headers=UI, json=body).json()["document"]
+    assert suspended["plan"]["shots"][0]["director"]["move_cue"] == "Mira turns"
+    assert suspended["plan"]["director"]["strength"] == "strong"
+    assert suspended["shots"] == legacy["document"]["shots"]
+
+
+def test_director_resolves_continuity_without_changing_pins_or_shot_times(studio):
+    api, _ = studio
+    key, _ = character(api)
+    body = plan(key)
+    body.update(profile="structured_previs", director={"strength": "strong"})
+    body["shots"][0].update(dialogue="Look at this", director={
+        "axis": "left", "light_source": "desk lamp", "light_side": "right",
+        "world_anchor": "window", "move_cue": "Mira opens the case", "focal_subject": "case",
+        "animate_performance": True, "hold_after_line": True,
+    })
+    body["shots"][1]["director"] = {
+        "continues_scene": True, "axis": "right",
+        "light_source": "ceiling light", "light_side": "left", "world_anchor": "door",
+    }
+    body["shots"][2]["director"] = {"continues_scene": True, "axis": "reestablish_right"}
+    result = api.post(ROOT + "/preview", headers=UI, json=body)
+    assert result.status_code == 200, result.text
+    data = result.json()["document"]
+    first, second, third = data["shots"]
+    assert set(first["director"]["cues"]) == {"camera", "frame", "light", "performance", "edit", "world"}
+    assert all(cue.startswith("Prioritize in this shot") for cue in first["director"]["cues"].values())
+    assert set(second["warnings"]) >= {"DIRECTOR_AXIS_CONFLICT", "DIRECTOR_LIGHT_CONFLICT", "DIRECTOR_WORLD_CONFLICT"}
+    assert "left of the action axis" in second["prompt"] and "right of the action axis" not in second["prompt"]
+    assert "desk lamp on the right" in second["prompt"] and "ceiling light" not in second["prompt"]
+    assert "Use window" in second["prompt"] and "Use door" not in second["prompt"]
+    assert "neutral angle" in third["prompt"] and "right of the action axis" in third["prompt"]
+    assert data["plan"]["character"] == {"id": key, "version": 1}
+    assert data["character"]["payload"]["traits"]["scars"] == "left temple"
+    assert [(shot["start_s"], shot["end_s"]) for shot in data["shots"]] == [(0, 5), (5, 10), (10, 15)]
+    assert not data["external_calls"] and not data["publication_authorized"]
+    assert result.content == api.post(ROOT + "/preview", headers=UI, json=body).content
+    plan_id = str(uuid4())
+    frozen = api.put(f"{ROOT}/plans/{plan_id}?expected=0", headers=UI, json=body)
+    assert frozen.status_code == 200, frozen.text
+    assert frozen.json()["payload"] == result.json()
+    assert api.get(f"{ROOT}/documents/plan/{plan_id}?version=1").json() == frozen.json()
+
+
+def test_director_profiles_and_explicit_scene_boundaries(studio):
+    api, _ = studio
+    key, _ = character(api)
+    body = plan(key)
+    body.update(language="ru", director={"disabled": ["frame"]})
+    body["shots"][0].update(
+        camera="camera.static", director={
+            "axis": "left", "focal_subject": "книга", "move_cue": "взмах",
+            "world_anchor": "шкаф", "animate_performance": True,
+        },
+    )
+    body["shots"][1].update(scene="Hall", director={"continues_scene": True, "axis": "right"})
+    body["shots"][2].update(dialogue="Тест", duration=2, director={"hold_after_line": True})
+    for profile in ("ark25", "gateway_unknown"):
+        body["profile"] = profile
+        rows = api.post(ROOT + "/preview", headers=UI, json=body).json()["document"]["shots"]
+        assert all("DIRECTOR_PROFILE_UNVERIFIED" in row["warnings"] for row in rows)
+        assert all("director" not in row for row in rows)
+    body["profile"] = "image_brief"
+    first, second, third = api.post(ROOT + "/preview", headers=UI, json=body).json()["document"]["shots"]
+    assert set(first["director"]["cues"]) == {"camera", "world"}
+    assert "справа от оси" in second["prompt"] and "шкаф" not in second["prompt"]
+    assert "DIRECTOR_SCENE_LINK_UNAVAILABLE" in second["warnings"]
+    assert "director" not in third
+    body["profile"] = "text_brief"
+    first, _, third = api.post(ROOT + "/preview", headers=UI, json=body).json()["document"]["shots"]
+    assert "DIRECTOR_CAMERA_CUE_CONFLICT" in first["warnings"]
+    assert "взмах" not in first["prompt"] and "книга" not in first["prompt"]
+    assert "моргание" in first["prompt"]
+    assert "DIRECTOR_EDIT_HOLD_TOO_SHORT" in third["warnings"]
+
+
+def test_director_respects_explicit_lighting_and_requires_named_source(studio):
+    api, _ = studio
+    key, _ = character(api)
+    body = plan(key)
+    body.update(profile="text_brief", director={})
+    body["shots"][0]["director"] = {"light_side": "right"}
+    body["shots"][1].update(lighting_direction="Ceiling spill", director={
+        "continues_scene": True, "light_source": "desk lamp", "light_side": "left",
+    })
+    body["shots"][2]["director"] = {"continues_scene": True}
+    first, second, third = api.post(ROOT + "/preview", headers=UI, json=body).json()["document"]["shots"]
+    assert "DIRECTOR_LIGHT_SOURCE_REQUIRED" in first["warnings"]
+    assert "DIRECTOR_LIGHT_OVERRIDE" in second["warnings"] and "Ceiling spill" in second["prompt"]
+    assert all("director" not in row and "desk lamp" not in row["prompt"] for row in (first, second, third))
