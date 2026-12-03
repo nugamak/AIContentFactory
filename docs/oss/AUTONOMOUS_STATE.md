@@ -36,4 +36,4 @@ Resume on `codex/oss-avatar-qualification`, based on `4fe8a1c9d63d3f1125ef69b96d
 
 1. Score human RU and EN ballots against the matching key. Keep the earlier Windows recognition metrics attached to their own recordings.
 2. Use the [LiveTalking evidence](LIVETALKING_QUALIFICATION.md) for WAV preparation. Identify a commercially qualified offline model and consented identity before visual acceptance.
-3. Exercise the authored gesture renderer on a second layered character with a front/back overlap and independently verifiable landmarks. The separate VACE whole-model download remains an owner decision.
+3. Beacon now passes the second layered-character check on Windows and Ubuntu, with a successful Creative Library cut and withdrawal on Windows. Reproduce the [fixture](../../tools/pose-motion/fixtures/README.md) and [compare the hashes](BEACON_GESTURE_RESULTS.json). The next motion test is a sequence where the same arm changes depth midway through a gesture. The separate VACE whole-model download remains an owner decision.
