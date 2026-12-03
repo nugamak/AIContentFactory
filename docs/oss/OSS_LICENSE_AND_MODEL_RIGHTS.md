@@ -15,6 +15,10 @@
 
 The inventory preserves inherited code and asset notes. A GitHub SPDX label provides repository metadata. Transitive obligations, territories, generated output restrictions and notices remain open wherever the exact artifact has yet to be reviewed.
 
+## Three.js gesture reference
+
+The optional gesture tool imports the published MIT package under its existing copyright notice. Its demonstration uses authored joint coordinates on an original armature. It uses no trained weights or external motion assets. A user-supplied pose or rig needs its own rights evidence when the resulting clip is bound to a character revision. FFmpeg and its codecs follow the existing separately provisioned media path. [Pinned Three.js license](https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/LICENSE) · [Demo and handoff](../../tools/pose-motion/README.md)
+
 ## Piper voice artifacts
 
 The following are Hugging Face LFS SHA-256 values from the directory API at revision `670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05`. They identify the upstream ONNX bytes. This check read metadata, configuration file identities and model cards only. The GPL Piper runtime would need separate local provisioning. [Voice repository](https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05) · [Maintainer training-chain review](https://github.com/OHF-Voice/piper1-gpl/blob/0f5e822f4fa623e430ca61a059b9b42022c980bd/docs/COMMERCIAL_USE.md)

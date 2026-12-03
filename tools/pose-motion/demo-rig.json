@@ -1,0 +1,8 @@
+{
+  "name": "Studio armature",
+  "canvas": [320, 320],
+  "arms": [
+    { "shoulder": [116, 145], "upper": 44, "lower": 53 },
+    { "shoulder": [204, 145], "upper": 39, "lower": 50 }
+  ]
+}

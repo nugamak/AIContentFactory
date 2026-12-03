@@ -11,6 +11,7 @@
 | Neural TTS preflight | TEST_FIRST | Vosk local loader and exact model archive metadata reviewed. Current larger Chatterbox files pinned as metadata. Voice/data rights and qualified local weights remain open. |
 | Cinematic preflight | LOCAL_TASK_BLOCKED on the presently pinned VACE store | The native 19.04 GB manifest and offline worker were reviewed. The [GGUF set](VACE_GGUF_PREFLIGHT.json) totals 4.89 GiB and requires a separate compatible loader. |
 | Independent editor proof | DEFER PySceneDetect integration | [Ten-fixture comparison](PYSCENEDETECT_COMPARISON.json) favors Factory FFmpeg with 10/12 known cuts and zero false positives. |
+| Authored gesture transfer | INTEGRATED as an optional CPU tool | Three.js transfers two arms to different bone lengths. The resulting action reference passed export, decoded-frame checks, replay, withdrawal and isolation on both OSes. [Runs](POSE_MOTION_RESULTS.json) |
 | Owned pose references | RUNTIME_VERIFIED on Windows and Ubuntu | [Three authored poses](OWNED_POSE_REFERENCE_RESULTS.json) reached a real 15-second cut with verified character, rights, repeat export and account isolation. |
 
 The original checkout still has its original changes in docs/DECISIONS.md and docs/TASKS.md. Work ran in an independent clone under the original checkout's ignored data directory, based on the verified Tavi stack. No changes were made to platform billing, model weights or the live database.

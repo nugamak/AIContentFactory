@@ -40,6 +40,17 @@ jobs:
       - name: Check that the Factory finds ffmpeg and ffprobe
         run: |
           uv run python -c "from factory.backend.core import ffmpeg as ff; from factory.backend.settings import Settings; t = ff.locate(Settings().ffmpeg_candidates()); assert t is not None and t.ffprobe is not None, t; print(t); print(ff.version(t)[0])"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the locked pose-motion tool
+        run: npm ci --prefix tools/pose-motion --ignore-scripts --no-audit --no-fund
+      - name: Verify retargeted bone geometry
+        run: node --test tools/pose-motion/motion.test.mjs
+      - name: Verify the pose-motion Creative Library handoff
+        env:
+          FACTORY_REQUIRE_FFMPEG: "1"
+        run: uv run python -m pytest -q tests/acceptance_pose_motion.py
       - name: Run tests
         env:
           # The FFmpeg media tests must run here, not skip.
