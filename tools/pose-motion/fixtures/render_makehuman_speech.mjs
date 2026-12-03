@@ -45,7 +45,7 @@ try {
     return route.fulfill({ contentType: "text/javascript", body: await readFile(join(three, file)) });
   });
   await page.goto("http://127.0.0.1");
-  const { images, frameKeys, visibility } = await page.evaluate(async ({ fps, shapes, frames, articulation, mouth_assets }) => {
+  const { images, frameKeys, visibility } = await page.evaluate(async ({ fps, shapes, frames, articulation, mouth_assets, consonants = "legacy" }) => {
     const T = await import("three");
     const { GLTFLoader } = await import("/loaders/GLTFLoader.js");
     const gltf = await new GLTFLoader().loadAsync("/portrait.gltf");
@@ -66,6 +66,9 @@ try {
     const mixer = new T.AnimationMixer(gltf.scene);
     mixer.clipAction(gltf.animations[0]).play();
     const face = gltf.scene.getObjectByName("Portrait");
+    const codes = {legacy: "ABCDEF", ff: "ABCDEFG", "ff-th": "ABCDEFGH"}[consonants];
+    if (!codes || Array.from(shapes).some(s => s !== "X" && !codes.includes(s)))
+      throw new Error("Unrecognized portrait consonant profile or pose");
     const oral = mouth_assets ? ["Teeth", "Tongue"].map(name => gltf.scene.getObjectByName(name)) : [];
     if (oral.some(mesh => !mesh?.isMesh)) throw new Error("Missing oral mesh in the supplied glTF");
     const readback = document.createElement("canvas");
@@ -82,11 +85,11 @@ try {
     for (let frame = 0; frame < frames; frame++) {
       mixer.setTime((frame + .5)/fps);
       const current = shapes[frame];
-      let quarterWeights = Array.from("ABCDEF", code => 4 * Number(code === current));
+      let quarterWeights = Array.from(codes, code => 4 * Number(code === current));
       if (articulation === "blend" && current !== "A" && current !== "X") {
         const previous = shapes[Math.max(0, frame - 1)];
         const next = shapes[Math.min(frames - 1, frame + 1)];
-        quarterWeights = Array.from("ABCDEF", c => Number(c === previous) + 2*Number(c === current) + Number(c === next));
+        quarterWeights = Array.from(codes, c => Number(c === previous) + 2*Number(c === current) + Number(c === next));
       }
       if (![face, ...oral].every(mesh => mesh.morphTargetInfluences.length === quarterWeights.length &&
           mesh.morphTargetInfluences.every((w, i) => Math.abs(w - quarterWeights[i]/4) <= .00005)))

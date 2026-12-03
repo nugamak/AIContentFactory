@@ -2,6 +2,8 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
+Terracotta uses a dedicated labiodental pose in all 15 /f v/ events in the Denis and Joe screenings. The optional English TH shape passed seven event comparisons and produces limited visible tongue exposure. [Matched master results](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts)
+
 Terracotta now includes the textured CC0 MakeHuman teeth and tongue. All eight Russian and English held/blended Daily masters passed the original 360-frame pose and three-utterance timing checks on Windows and Ubuntu. The offline A/B sheet is ready for human motion ratings. The inventory includes both original system assets as graphics records. [Trial and per-master evidence](MAKEHUMAN_SPEECH_TRIAL.md#teeth-and-tongue)
 
 A reusable 3D portrait now speaks with Russian or English Piper timing and exports an editable glTF. It supports held poses and continuous transitions. Each mode passed two fifteen-second Daily exports on each platform. The final blended versions retained the expected mouth weights in the glTF player, the corresponding pose on all 1,440 decoded master frames, and the original audio timing. The screening folder includes a matched side-by-side comparison for each language. [Assets, scope, measurements and reproduction](MAKEHUMAN_SPEECH_TRIAL.md)

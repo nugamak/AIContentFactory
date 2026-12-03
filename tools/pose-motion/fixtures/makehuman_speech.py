@@ -24,6 +24,12 @@ TARGETS = {
     "F": ("U", "3843ab2349c0f02f57ede246d709a5dcfe5819f8"),
 }
 ORIGIN = np.array([0, 7.0, 1.0], dtype=np.float32)
+CONSONANTS = {
+    "G": ("FF", "e60a906d48eb2cbe817b5ba6c0f4310e9f23a992"),
+    "H": ("TH", "3105ce6bf0e3f76820934955567ade24d3a117c8"),
+}
+PHONE_SHAPES = {"legacy": {}, "ff": {"f": "G", "v": "G"},
+               "ff-th": {"f": "G", "v": "G", "θ": "H", "ð": "H"}}
 
 
 def pinned_text(path, blob):
@@ -33,7 +39,7 @@ def pinned_text(path, blob):
     return data.decode("utf-8").splitlines()
 
 
-def portrait_geometry(directory):
+def portrait_geometry(directory, targets=TARGETS):
     positions, body = [], []
     eye_joints = {"joint-l-eye": set(), "joint-r-eye": set()}
     group = ""
@@ -55,8 +61,9 @@ def portrait_geometry(directory):
     points[:, 1] = np.maximum(points[:, 1], (4.40 - ORIGIN[1]) / 10)
     eyes = [(vertices[sorted(joint)].mean(axis=0) - ORIGIN) / 10 for joint in eye_joints.values()]
     displacements = []
-    for name, blob in TARGETS.values():
-        rows = np.loadtxt(pinned_text(directory / f"viseme_{name}.target", blob))
+    for code, (name, blob) in targets.items():
+        source = Path(__file__).with_name("assets") / "makehuman-visemes" if code in CONSONANTS else directory
+        rows = np.loadtxt(pinned_text(source / f"viseme_{name}.target", blob))
         delta = np.zeros(vertices.shape, dtype=np.float64)
         delta[rows[:, 0].astype(int)] = rows[:, 1:]
         displacements.append(delta)
@@ -117,9 +124,9 @@ class GltfBuffer:
         return len(self.accessors)-1
 
 
-def speech_keyframes(shapes, blend):
+def speech_keyframes(shapes, blend, targets=TARGETS):
     def pose(code):
-        return [float(code == target) for target in TARGETS]
+        return [float(code == target) for target in targets]
 
     if not blend:
         keys = [0] + [i for i in range(1, len(shapes)) if shapes[i] != shapes[i-1]] + [len(shapes)]
@@ -137,8 +144,9 @@ def speech_keyframes(shapes, blend):
     return times, np.vstack((mixed[0], mixed, pose("X"))), "LINEAR"
 
 
-def animated_portrait(directory, shapes, blend=False, mouth=True):
-    points, triangles, eyes, keep, base, displacements = portrait_geometry(directory)
+def animated_portrait(directory, shapes, blend=False, mouth=True, *, consonants="legacy"):
+    targets = {**TARGETS, **{c: CONSONANTS[c] for c in dict.fromkeys(PHONE_SHAPES[consonants].values())}}
+    points, triangles, eyes, keep, base, displacements = portrait_geometry(directory, targets)
     base_normals = normals(points, triangles)
     buf = GltfBuffer()
     face = {"attributes": {"POSITION": buf.add(points, "VEC3", bounds=True),
@@ -152,15 +160,15 @@ def animated_portrait(directory, shapes, blend=False, mouth=True):
     eye = {"attributes": {"POSITION": buf.add(sphere*.0162, "VEC3", bounds=True),
                           "NORMAL": buf.add(sphere, "VEC3"), "COLOR_0": buf.add(colors, "VEC3")},
            "indices": buf.add(eye_triangles, "SCALAR", indices=True), "material": 1}
-    clock, poses, interpolation = speech_keyframes(shapes, blend)
+    clock, poses, interpolation = speech_keyframes(shapes, blend, targets)
     times = buf.add(clock, "SCALAR", bounds=True)
     weights = buf.add(poses, "SCALAR")
     asset = {"version": "2.0", "generator": "AI Content Factory",
              "copyright": "MakeHuman Community CC0 basemesh and extra-targets visemes"}
     doc = {"asset": asset, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
             "nodes": [{"mesh": 0, "name": "Portrait"}] + [{"mesh": 1, "translation": eye.tolist()} for eye in eyes],
-            "meshes": [{"primitives": [face], "weights": [0]*len(TARGETS),
-                        "extras": {"targetNames": [name for name, _ in TARGETS.values()]}}, {"primitives": [eye]}],
+            "meshes": [{"primitives": [face], "weights": [0]*len(targets),
+                        "extras": {"targetNames": [name for name, _ in targets.values()]}}, {"primitives": [eye]}],
             "materials": [{"name": "Terracotta", "pbrMetallicRoughness": {"baseColorFactor": [.60, .30, .18, 1],
                            "metallicFactor": 0, "roughnessFactor": .74}},
                           {"name": "Eyes", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .38}}],
@@ -183,6 +191,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--blend", action="store_true", help="Blend adjacent speech poses while preserving closures")
     parser.add_argument("--skin-only", action="store_true", help="Reproduce the earlier portrait without oral meshes")
+    parser.add_argument("--consonants", choices=PHONE_SHAPES,
+                        help="Use FF for f/v (default), add experimental TH, or replay the legacy six shapes")
     parser.add_argument("--seconds", type=int, choices=range(1, 61), metavar="1..60",
                         help="Hold the resting pose after the spoken line to fill the requested shot")
     args = parser.parse_args()
@@ -197,8 +207,9 @@ def main():
         if args.seconds*24 < frames:
             parser.error("The requested shot would truncate speech")
         frames = args.seconds*24
-    shapes, timing = read_track(args.alignment, args.audio, digest, frames)
-    gltf = animated_portrait(args.assets, shapes, args.blend, not args.skin_only)
+    profile = args.consonants or ("legacy" if args.skin_only else "ff")
+    shapes, timing = read_track(args.alignment, args.audio, digest, frames, phone_shapes=PHONE_SHAPES[profile])
+    gltf = animated_portrait(args.assets, shapes, args.blend, not args.skin_only, consonants=profile)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         stage = Path(tmp) / "take"
         stage.mkdir()
@@ -208,6 +219,8 @@ def main():
                    "gltf_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), **timing}
         if args.blend:
             receipt["articulation"] = "blend"
+        if profile != "legacy":
+            receipt["consonants"] = profile
         if not args.skin_only:
             receipt["mouth_assets"] = ["teeth_base", "tongue01"]
         (stage/"receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")

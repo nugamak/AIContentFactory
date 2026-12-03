@@ -8,13 +8,13 @@ from pathlib import Path
 import numpy as np
 
 from makehuman_mouth import oral_geometry, read_asset
-from makehuman_speech import ORIGIN, TARGETS, pinned_text, portrait_geometry
+from makehuman_speech import CONSONANTS, ORIGIN, TARGETS, pinned_text, portrait_geometry
 from piper_cues import read_track
 
 
 CANDIDATES = {
-    "FF": ("e60a906d48eb2cbe817b5ba6c0f4310e9f23a992", ("f", "v")),
-    "TH": ("3105ce6bf0e3f76820934955567ade24d3a117c8", ("θ", "ð")),
+    "FF": (CONSONANTS["G"][1], ("f", "v")),
+    "TH": (CONSONANTS["H"][1], ("θ", "ð")),
     "DD": ("83dfb01e2679a4977c34ed461583bda46239f192", ("t", "d")),
     "nn": ("8646edc27fd0ba89ca4b9a13810617d8676454c2", ("n",)),
 }

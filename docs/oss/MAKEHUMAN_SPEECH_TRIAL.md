@@ -1,6 +1,6 @@
 # A 3D speaking portrait for Daily
 
-The standalone exporter takes a Piper WAV and its native phoneme timings and writes an animated glTF 2.0 bust. Six mouth shapes and a resting pose are driven at 24 fps. The matching MP4 can be used as a character action in Daily. The user can also open the glTF in a 3D editor. It contains the meshes, six speech targets per animated mesh and the speech animation. Audio is supplied separately. [Exporter](../../tools/pose-motion/fixtures/makehuman_speech.py) · [Offline viewer and encoder](../../tools/pose-motion/fixtures/render_makehuman_speech.mjs)
+The standalone exporter takes a Piper WAV and its native phoneme timings and writes an animated glTF 2.0 bust. Seven mouth shapes and a resting pose are driven at 24 fps, including a dedicated /f v/ contact. The matching MP4 can be used as a character action in Daily. The glTF contains the meshes, speech targets and animation for use in a 3D editor. Audio is supplied separately. [Exporter](../../tools/pose-motion/fixtures/makehuman_speech.py) · [Offline viewer and encoder](../../tools/pose-motion/fixtures/render_makehuman_speech.mjs)
 
 ## Asset provenance and scope
 
@@ -89,3 +89,25 @@ To reproduce, place the four original `viseme_FF.target`, `viseme_TH.target`, `v
 ```text
 python tools/pose-motion/fixtures/measure_makehuman_consonants.py ASSETS RU_VOICE EN_VOICE
 ```
+
+## Compare the consonant contacts
+
+The fitted portrait uses the pinned CC0 FF target for /f/ and /v/ by default. Use `--consonants legacy` to reproduce the six-shape fitted recordings above. Both original blended glTF hashes reproduced byte for byte. The original frame-start clock selects contacts. When a phone begins and ends between samples, the frame with the greatest overlap receives the contact. This restored two Russian contacts beginning at 7.421 s and 11.128 s. The neighbouring frames still follow the existing blend. [Target files and CC0 notice](../../tools/pose-motion/fixtures/assets/makehuman-visemes/README.md)
+
+The trial compares the same voice, alignment, framing, original six shapes, lighting, blend and master CRF 18. Each event has a native sample range and the zero-based frame numbers in the actual 480 × 854 Daily master. For a representative frame of each event, count the pixels that differ by at least 16 levels in any RGB channel in **both** the intermediate and final comparisons. The control is the largest final pixel count on any unassigned frame outside the one-frame blend on either side. The source pair had zero above-threshold changes on those control frames.
+
+| Comparison | Target events | Range of supported pixels per event | Maximum on control frames |
+|---|---:|---:|---:|
+| Denis, legacy to FF | 9 (1 /f/, 8 /v/) | 1,633–3,697 | 245 |
+| Joe, legacy to FF | 6 (4 /f/, 2 /v/) | 1,677–2,883 | 148 |
+| Joe, FF to experimental FF+TH | 7 (1 /θ/, 6 /ð/) | 917–1,008 | 151 |
+
+Across Windows and Ubuntu, six new Daily masters each passed all 360 pose checks and showed zero samples of lag in each of their three utterances. Each matched pair had identical compressed AAC on that platform. For TH, the fitted tongue contributed 6–20 source pixels at the selected frames, measured by hiding the tongue mesh. Most of the visible change occurs elsewhere in the mouth. The TH shape remains opt-in. The measurements establish visibility and timing. A human preference for either treatment is still open. [Per-event measurements, checksums and frame indices](MAKEHUMAN_CONSONANT_RESULTS.json)
+
+To reproduce, use the same export, offline rendering and Daily steps above with `--blend --seconds 15` for all profiles. Produce a legacy and an FF take per language. For the English TH comparison use `--consonants ff-th` and compare against FF. The following command generates a synchronized side-by-side video, a mouth close-up and clickable timecodes. Supply fresh output directories.
+
+```text
+python tools/pose-motion/fixtures/compare_makehuman_contacts.py --before BASE_RENDER BASE_DAILY --after NEW_RENDER NEW_DAILY VOICE FFMPEG FFPROBE --review SCREENING
+```
+
+Open `SCREENING/review.html` beside its `compare.mp4`. Both sides of the comparison share one copy of the final AAC stream. Each seek button opens a frame inside the specified display interval. Windows Edge decoded all three movies with networking disabled and reached every selected frame (9, 6 and 7 respectively).

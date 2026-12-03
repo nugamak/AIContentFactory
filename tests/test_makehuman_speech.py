@@ -58,6 +58,34 @@ def test_makehuman_proxy_binding_scales_offsets_on_each_axis(exporter):
     assert weighted.tolist() == [[4, 8, -2]]
 
 
+def test_short_contacts_keep_a_display_frame_and_the_legacy_track(exporter, tmp_path):
+    import json
+    import wave
+    from piper_cues import read_track
+
+    wav = tmp_path / "voice.wav"
+    with wave.open(str(wav), "wb") as out:
+        out.setparams((1, 2, 2400, 0, "NONE", "not compressed"))
+        out.writeframes(bytes(800))
+    digest = hashlib.sha256(wav.read_bytes()).hexdigest()
+    timing = tmp_path / "timing.json"
+    # Each frame contains 100 samples. Both short contacts start after a frame boundary.
+    timing.write_text(json.dumps({"version": 1, "voice": "test", "wav_sha256": digest,
+        "sample_rate": 2400, "sample_count": 400,
+        "phonemes": [["a", 115], ["f", 70], ["a", 31], ["ð", 50], ["a", 34], ["v", 100]]}))
+    expected = {"legacy": "DDDB", "ff": "DGDG", "ff-th": "DGHG"}
+    for mode, track in expected.items():
+        shapes, _ = read_track(timing, wav, digest, 4, phone_shapes=exporter.PHONE_SHAPES[mode])
+        assert "".join(shapes) == track
+    for code, (name, blob) in exporter.CONSONANTS.items():
+        directory = Path(exporter.__file__).parent / "assets/makehuman-visemes"
+        assert exporter.pinned_text(directory / f"viseme_{name}.target", blob)
+        codes = {**exporter.TARGETS, code: (name, blob)}
+        _, weights, _ = exporter.speech_keyframes(["X", code, "A"], True, codes)
+        assert weights[2][-1] == .5
+        assert weights[3][0] == 1
+
+
 def test_oral_inputs_match_the_pack_and_include_the_makehuman_notices(exporter):
     from makehuman_mouth import FILES, read_asset
     for name in FILES:

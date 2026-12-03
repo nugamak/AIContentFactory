@@ -9,6 +9,7 @@ import wave
 import numpy as np
 
 from piper_cues import read_track
+from makehuman_speech import PHONE_SHAPES
 from verify_spoken_cut import utterance_scores
 
 
@@ -20,8 +21,9 @@ def verify(take, daily, narration, ffmpeg, ffprobe, step_take=None):
     wav = narration / "narration.wav"
     timing = wav.with_suffix(".alignment.json")
     digest = hashlib.sha256(wav.read_bytes()).hexdigest()
-    shapes, alignment = read_track(timing, wav, digest, 360)
+    shapes, alignment = read_track(timing, wav, digest, 360, phone_shapes=PHONE_SHAPES[render.get("consonants", "legacy")])
     if not (receipt["narration"]["sha256"] == digest == render["wav_sha256"]
+            and render["alignment_sha256"] == alignment["alignment_sha256"]
             and receipt["frames"][0]["sha256"] == render["mp4_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
             and receipt["sha256"] == hashlib.sha256(movie.read_bytes()).hexdigest()
             and "".join(shapes) == render["shapes"]):
@@ -48,6 +50,7 @@ def verify(take, daily, narration, ffmpeg, ffprobe, step_take=None):
         step = json.loads((step_take / "receipt.json").read_bytes())
         step_video = step_take / "scene.mp4"
         if (render.get("articulation") != "blend" or step.get("articulation") or
+                any(step.get(k) != render.get(k) for k in ("mouth_assets", "consonants")) or
                 any(step[k] != render[k] for k in ("shapes", "alignment_sha256", "wav_sha256", "frames", "fps"))
                 or hashlib.sha256(step_video.read_bytes()).hexdigest() != step["mp4_sha256"]):
             raise ValueError("Compare the verified held and blended versions of the same take")
