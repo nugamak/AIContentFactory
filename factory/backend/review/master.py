@@ -27,7 +27,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.jobs.queue import JobSpec
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline import artifacts, framing
-from factory.backend.review import captions, editdoc
+from factory.backend.review import captions, editdoc, openedit
 
 ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
@@ -178,6 +178,8 @@ def caption_identity(payload: Mapping[str, Any]) -> dict:
         return {}
     if not captions.valid(frozen):
         raise MasterFailed(RENDER_INPUT_INVALID, "invalid frozen caption style")
+    if finish := payload.get("openedit"):
+        return {"algo": openedit.ALGO, "font_sha256": frozen["style"]["font_sha256"], "openedit": openedit.validate(finish)}
     return {"algo": captions.RENDER_ALGO, "font_sha256": frozen["style"]["font_sha256"]}
 
 
@@ -209,7 +211,8 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
     except MasterFailed:
         return "the edit contains an invalid caption style"
     if (params.get("algo") != caption.get("algo", RENDER_ALGO) or params.get("profile") != PROFILE
-            or params.get("font_sha256") != caption.get("font_sha256")):
+            or params.get("font_sha256") != caption.get("font_sha256")
+            or params.get("openedit") != caption.get("openedit")):
         return "the master was rendered by another render algorithm"
     if row.get("producer_key") != master_key(version["payload"]["source"]["sha256"], params, row["content_item_id"]):
         return "the master's identity does not match its recorded parameters"

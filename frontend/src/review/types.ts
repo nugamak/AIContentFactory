@@ -29,7 +29,13 @@ export interface ReviewRun {
 }
 export type CaptionWords = Record<string, string>;
 export type Captions = { enabled: false } | { enabled: true; style: { id: string; family: string; font_sha256: string }; overrides?: CaptionWords };
+export interface OpenEditOptions {
+  quality: "balanced" | "high";
+  preset: "highlight" | "compact";
+  safe_zone: "shorts" | "reels" | "tiktok";
+}
 export interface Version {
+  openedit?: OpenEditOptions;
   captions: Captions;
   id: string; version_no: number; created_at: string; created_by: string; payload_sha256: string;
   based_on_version_id: string | null; is_current: boolean; range: Range; framing: Framing;
@@ -38,6 +44,7 @@ export interface HistoryVersion extends Version {
   reviews: { decision: string; reason_code: string | null; decided_at: string }[];
 }
 export interface EditView {
+  openedit_available?: boolean;
   source?: { id: string; name: string | null };
   item_id: string; item_version: number; persisted: boolean; version: Version | null;
   based_on_version_id: string | null; range: Range; framing: Framing;
@@ -63,9 +70,22 @@ export function validCaptionWord(text: string): boolean {
   return text.length > 0 && [...text].length <= 128 && !/[\s\p{C}]/u.test(text);
 }
 
-export interface Draft { captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
+export function isOpenEditDraft(value: unknown): value is OpenEditOptions {
+  if (!value || typeof value !== "object") return false;
+  const draft = value as Partial<OpenEditOptions>;
+  return (draft.quality === "balanced" || draft.quality === "high") &&
+    (draft.preset === "highlight" || draft.preset === "compact") &&
+    (draft.safe_zone === "shorts" || draft.safe_zone === "reels" || draft.safe_zone === "tiktok");
+}
+
+export function sameOpenEdit(a: OpenEditOptions | null | undefined, b: OpenEditOptions | null | undefined): boolean {
+  return !a || !b ? !a && !b : a.quality === b.quality && a.preset === b.preset && a.safe_zone === b.safe_zone;
+}
+
+export interface Draft { openedit?: OpenEditOptions | null; captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
 export const draftOf = (edit: EditView): Draft => ({
   first: edit.range.first_word ?? 0, last: edit.range.last_word ?? 0, framing: edit.framing,
+  openedit: edit.version?.openedit ?? null,
   captions: edit.captions.enabled, overrides: captionWords(edit.captions), expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {

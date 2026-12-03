@@ -10,13 +10,14 @@ import { EmptyState, ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
+import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
 import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
 import { RunResult } from "../review/RunResult";
-import { captionWords, draftOf, isCaptionDraft, sameCaptionWords, validCaptionWord, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
+import { captionWords, draftOf, isCaptionDraft, isOpenEditDraft, sameOpenEdit, sameCaptionWords, validCaptionWord, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
 import "../styles/review.css";
 
 type Copy = ReturnType<typeof reviewCopy>;
@@ -154,12 +155,14 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
           (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string") &&
           (d.overrides === undefined || isCaptionDraft(d.overrides)) &&
+          (d.openedit == null || isOpenEditDraft(d.openedit)) &&
           (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d, overrides: d.overrides ?? {} } as Draft;
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
   }, [edit.data, draft, storageKey]);
   const changed = !whole && !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
+    !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
   const conflict = forceConflict || ((!whole || !busy) && !!draft && !!edit.data && draft.expected !== edit.data.item_version);
   useEffect(() => {
@@ -242,7 +245,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     if (whole || !draft || !canWrite || invalidCaption || !edit.data) return;
     const enabled = version ? version.captions.enabled : draft.captions;
     const overrides = version ? captionWords(version.captions) : draft.overrides;
+    const finish = enabled ? (version ? version.openedit : draft.openedit) : null;
     const body = {
+      ...(!sameOpenEdit(finish, edit.data.version?.openedit) ? { openedit: finish ?? "OFF" } : {}),
       ...(enabled && !sameCaptionWords(overrides, captionWords(edit.data.captions)) ? { caption_overrides: overrides } : {}),
       ...(enabled === edit.data?.captions.enabled ? {} : { captions_enabled: enabled }),
       expected_item_version: draft.expected, based_on_version_id: draft.based,
@@ -442,9 +447,12 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
           <label><input type="checkbox" checked={draft.captions} disabled={!canWrite} aria-describedby={uiId + "-captions-help"}
-            onChange={e => setDraft({ ...draft, captions: e.target.checked })} /> {c.captions}</label>
+            onChange={e => setDraft({ ...draft, captions: e.target.checked, openedit: e.target.checked ? draft.openedit : null })} /> {c.captions}</label>
           <p id={uiId + "-captions-help"} className="review-muted">{c.captionsHelp}</p>
           {draft.captions && <>
+            {(editData.openedit_available || draft.openedit) && <OpenEditSettings value={draft.openedit ?? null}
+              available={!!editData.openedit_available} lang={lang} disabled={!canWrite} id={uiId + "-openedit"}
+              onChange={openedit => setDraft({ ...draft, openedit })} />}
             {selectedInCut ? <>
               <label className="review-field review-word-search">{c.captionWord}
                 <input type="text" disabled={!canWrite} aria-describedby={[uiId + "-original-word", invalidCaption && uiId + "-word-error"].filter(Boolean).join(" ")}
@@ -492,7 +500,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <Card title={c.history} icon={<HistoryIcon />} meta={<span className="mono">{history.data.versions.length}</span>}>
         <p className="review-muted">{c.historyHint}</p>
         {!history.data.versions.length ? <p>{c.noHistory}</p> : <ol className="review-history">
-          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}{v.captions?.enabled && ` · ${c.captions}`}</small>
+          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}{v.captions?.enabled && ` · ${c.captions}`}{v.openedit && " · OpenEdit"}</small>
             {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}</div>
             {!whole && !v.is_current && <Button disabled={!canWrite || changed} onClick={() => void save(v)}>{c.restore}</Button>}
           </li>)}
