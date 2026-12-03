@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сравнение артикуляции</title>
+<style>
+*{box-sizing:border-box}body{max-width:58rem;margin:auto;padding:1.2rem;font:1rem/1.5 system-ui;color:#172d32;background:#f8faf8}
+h1,h2{line-height:1.2}section{border-top:1px solid #aeb8b6;padding:1rem 0}.row{display:flex;flex-wrap:wrap;gap:1rem}
+figure,label{margin:0;flex:1 1 14rem;min-width:0}figcaption,label{font-weight:600}video{display:block;width:100%;max-height:24rem;background:#182328}
+select,button{padding:.5rem;font:inherit}select{display:block;width:100%}.ratings{margin:1rem 0}button{margin:1rem 0}
+</style>
+<h1>Сравнение артикуляции</h1>
+<p>Посмотрите оба ролика в каждой паре со звуком. Оцените, где губы точнее совпадают с речью и где движение рта выглядит естественнее.</p>
+<main id="pairs"></main><p id="status" role="status"></p><button id="save" disabled>Скачать оценки</button>
+<script type="application/json" id="stimuli">PACKET_PAYLOAD</script>
+<script>
+const {packet, pairs} = JSON.parse(document.querySelector('#stimuli').textContent);
+const answers = {};
+const save = document.querySelector('#save');
+const criteria = {lip_sync:'Совпадение с речью', naturalness:'Естественность движения'};
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function update() {
+  const done = pairs.filter(p => Object.keys(criteria).every(k => answers[p.id][k])).length;
+  document.querySelector('#status').textContent = 'Оценено пар ' + done + ' из ' + pairs.length;
+  save.disabled = done !== pairs.length;
+}
+for (const pair of pairs) {
+  answers[pair.id] = {};
+  const section = add(document.querySelector('#pairs'), 'section');
+  add(section, 'h2', pair.id === 'ru' ? 'Русская речь' : 'Английская речь');
+  const players = add(section, 'div'); players.className = 'row';
+  for (const side of ['A','B']) {
+    const figure = add(players, 'figure');
+    add(figure, 'figcaption', 'Видео ' + side);
+    const video = add(figure, 'video');
+    video.controls = true; video.playsInline = true; video.preload = 'metadata';
+    video.setAttribute('aria-label', pair.id + ' ' + side);
+    video.src = pair.video[side];
+    video.onplay = () => document.querySelectorAll('video').forEach(v => { if (v !== video) v.pause(); });
+  }
+  const ratings = add(section, 'div'); ratings.className = 'row ratings';
+  for (const [axis, title] of Object.entries(criteria)) {
+    const select = add(add(ratings, 'label', title), 'select');
+    for (const [value, label] of [['','Выберите ответ'],['A','Видео A'],['B','Видео B'],['tie','Одинаково'],['unsure','Затрудняюсь оценить']])
+      add(select, 'option', label).value = value;
+    select.onchange = () => { answers[pair.id][axis] = select.value; update(); };
+  }
+}
+save.onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({packet, answers}, null, 2)], {type:'application/json'}));
+  const link = add(document.body, 'a'); link.href = url; link.download = 'portrait-' + packet.slice(0,12) + '.json';
+  link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+update();
+</script></html>

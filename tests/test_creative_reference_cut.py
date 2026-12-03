@@ -112,6 +112,39 @@ def test_cli_exports_exact_frames_with_separate_receipt(story, migrated, tmp_pat
     assert cli.main(args) == 1 and sha256_file(output) == receipt["sha256"]
 
 
+def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_path, monkeypatch):
+    otio = pytest.importorskip("opentimelineio")
+    _, engine, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools_or_skip(settings)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    cuts.create_cut(settings, engine, "gaming", packet, selected, tmp_path / "edition")
+    cut = tmp_path / "edition" / "cut"
+    output = tmp_path / "daily.otioz"
+    args = ["export-timeline", "--cut", str(cut), "--out", str(output)]
+    assert cli.main(args) == 0
+    digest = sha256_file(output)
+    assert cli.main(args) == 1 and sha256_file(output) == digest
+    received = tmp_path / "received"
+    received.mkdir()
+    project = otio.adapters.read_from_file(str(output), extract_to_directory=str(received))
+    video, audio = project.tracks
+    assert [clip.source_range.start_time.to_frames() for clip in video] == [0, 120, 240]
+    assert [clip.duration().to_frames() for clip in video] == [120] * 3
+    assert audio[0].duration().to_frames() == 360
+    for clip in project.find_clips():
+        assert clip.media_reference.target_url in {"media/picture.mp4", "media/mix.m4a"}
+        assert (received / clip.media_reference.target_url).is_file()
+    receipt = json.loads((cut / "receipt.json").read_bytes())
+    new = tmp_path / "invalid.otioz"
+    bad_args = [*args[:-1], str(new)]
+    for invalid in ({**receipt, "sha256": "0"*64},
+                    {**receipt, "frames": receipt["frames"][1:]},
+                    {**receipt, "fps": 30}):
+        (cut / "receipt.json").write_text(json.dumps(invalid), encoding="utf-8")
+        assert cli.main(bad_args) == 1 and not new.exists()
+
+
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):
     _, engine, packet, selected, _, _ = story
     for slug, changed, choices, reason in [
@@ -135,9 +168,16 @@ def test_reference_withdrawn_during_render_blocks_export(story, migrated, tmp_pa
         return file
     monkeypatch.setattr(cuts, "_render", after_decode)
     with pytest.raises(ReviewError) as refused:
-        cuts.create_cut(migrated, engine, "gaming", packet, selected, tmp_path / "withdrawn")
+        cuts.create_cut(migrated, engine, "gaming", packet, selected, tmp_path / "withdrawn", push_in_shots=[1])
     assert refused.value.code == "CUT_REFERENCE_PERMISSION_REQUIRED"
     assert not (tmp_path / "withdrawn").exists()
+
+
+def test_camera_move_rejects_an_unknown_shot_before_export(story, migrated, tmp_path):
+    _, engine, packet, choices, _, _ = story
+    with pytest.raises(ReviewError, match="CUT_PUSH_IN_REQUIRES_SELECTED_STILL"):
+        cuts.create_cut(migrated, engine, "gaming", packet, choices, tmp_path / "invalid", push_in_shots=[4])
+    assert not (tmp_path / "invalid").exists()
 
 
 def test_narration_requires_separate_rights_and_fits_the_cut(story, migrated, tmp_path):
@@ -202,8 +242,9 @@ def test_current_options_cancel_and_local_planning_consent(story, migrated, tmp_
         cuts.selection_options(conn, "gaming", packet)
 
 
-def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated, tmp_path):
-    settings = media_settings(migrated)
+@pytest.mark.parametrize("crf", [None, 18])
+def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated, tmp_path, monkeypatch, crf):
+    settings = media_settings(migrated).model_copy(update={"reference_cut_video_crf": crf})
     tools = tools_or_skip(settings)
     path = tmp_path / "original.mp4"
     fixture = ffmpeg.run(tools.ffmpeg, ["-v","error","-f","lavfi","-i","testsrc2=size=96x96:rate=24:duration=5",
@@ -212,7 +253,15 @@ def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated
     raw = path.read_bytes()
     digest = sha256(raw).hexdigest()
     frames = [{"sha256":digest,"start_s":n*5,"end_s":(n+1)*5,"shot":n+1} for n in range(3)]
+    scene_qualities = []
+    run = ffmpeg.run
+    def observe(executable, args, **kwargs):
+        if "-preset" in args and "-c:v" in args:
+            scene_qualities.append(int(args[args.index("-crf")+1]) if "-crf" in args else None)
+        return run(executable, args, **kwargs)
+    monkeypatch.setattr(ffmpeg, "run", observe)
     result = cuts._render(settings, frames, (96,96), {digest:("video/mp4",raw)}, tmp_path, tmp_path)
+    assert scene_qualities == [crf]*3
     decoded = ffmpeg.run(tools.ffmpeg, ["-v","error","-i",str(result),"-map","0:v:0","-an",
         "-vf","select='eq(n,12)+eq(n,24)'","-fps_mode","passthrough","-threads","1","-f","framemd5","-"],
         timeout=30)

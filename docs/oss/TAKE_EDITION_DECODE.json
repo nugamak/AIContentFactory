@@ -1,0 +1,133 @@
+{
+  "original": {
+    "frames_matched": 360,
+    "verified_ranges_frames_inclusive": [
+      {
+        "first": 0,
+        "last": 119
+      },
+      {
+        "first": 120,
+        "last": 239
+      },
+      {
+        "first": 240,
+        "last": 359
+      }
+    ],
+    "dialogue_start_s": 5,
+    "caption_glyph_pixels_during_after": [
+      220,
+      0
+    ],
+    "audio_checks": {
+      "assembly": {
+        "bed_correlation": 0.99204,
+        "line_correlation": 0.99874,
+        "silent_tail_peak_s16": 0
+      },
+      "review": {
+        "bed_correlation": 0.99205,
+        "line_correlation": 0.99872,
+        "silent_tail_peak_s16": 0
+      }
+    }
+  },
+  "saved-alternative": {
+    "frames_matched": 360,
+    "verified_ranges_frames_inclusive": [
+      {
+        "first": 0,
+        "last": 119
+      },
+      {
+        "first": 120,
+        "last": 239
+      },
+      {
+        "first": 240,
+        "last": 359
+      }
+    ],
+    "dialogue_start_s": 5,
+    "caption_glyph_pixels_during_after": [
+      220,
+      0
+    ],
+    "audio_checks": {
+      "assembly": {
+        "bed_correlation": 0.99204,
+        "line_correlation": 0.99874,
+        "silent_tail_peak_s16": 0
+      },
+      "review": {
+        "bed_correlation": 0.99205,
+        "line_correlation": 0.99872,
+        "silent_tail_peak_s16": 0
+      }
+    }
+  },
+  "new-take": {
+    "frames_matched": 360,
+    "verified_ranges_frames_inclusive": [
+      {
+        "first": 0,
+        "last": 119
+      },
+      {
+        "first": 120,
+        "last": 239
+      },
+      {
+        "first": 240,
+        "last": 359
+      }
+    ],
+    "dialogue_start_s": 5,
+    "caption_glyph_pixels_during_after": [
+      215,
+      0
+    ],
+    "audio_checks": {
+      "assembly": {
+        "bed_correlation": 0.99204,
+        "line_correlation": 0.99713,
+        "silent_tail_peak_s16": 0
+      },
+      "review": {
+        "bed_correlation": 0.99205,
+        "line_correlation": 0.99709,
+        "silent_tail_peak_s16": 0
+      }
+    }
+  },
+  "reordered": {
+    "frames_matched": 360,
+    "verified_ranges_frames_inclusive": [
+      {
+        "first": 0,
+        "last": 47
+      },
+      {
+        "first": 48,
+        "last": 239
+      },
+      {
+        "first": 240,
+        "last": 359
+      }
+    ],
+    "dialogue_start_s": 2,
+    "caption_glyph_pixels_during_after": [
+      220,
+      3
+    ],
+    "audio_checks": {
+      "assembly": {
+        "bed_correlation": 0.99204,
+        "line_correlation": 0.99811,
+        "silent_tail_peak_s16": 0
+      }
+    }
+  }
+}

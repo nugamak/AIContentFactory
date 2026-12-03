@@ -1,0 +1,292 @@
+{
+  "tested_factory_revision": "e3522ecc479218e397b06a0f5989df551ecc15ee",
+  "evidence": "RUNTIME_VERIFIED",
+  "workflow": "Creative Library references, frozen character and shot plan, daily production packet, local reference-cut export, API/database reopen, second export, foreign and withdrawn-reference rejection",
+  "authoring": {
+    "author": "Factory local acceptance fixture",
+    "asset": "original fictional articulated figure",
+    "pixel_canvas": [
+      320,
+      320
+    ],
+    "shoulder_elbow_hand": {
+      "rest": [
+        [
+          [
+            126,
+            146
+          ],
+          [
+            111,
+            192
+          ],
+          [
+            109,
+            228
+          ]
+        ],
+        [
+          [
+            194,
+            146
+          ],
+          [
+            209,
+            192
+          ],
+          [
+            211,
+            228
+          ]
+        ]
+      ],
+      "wave": [
+        [
+          [
+            126,
+            146
+          ],
+          [
+            97,
+            122
+          ],
+          [
+            103,
+            78
+          ]
+        ],
+        [
+          [
+            194,
+            146
+          ],
+          [
+            209,
+            192
+          ],
+          [
+            211,
+            228
+          ]
+        ]
+      ],
+      "present": [
+        [
+          [
+            126,
+            146
+          ],
+          [
+            112,
+            183
+          ],
+          [
+            130,
+            207
+          ]
+        ],
+        [
+          [
+            194,
+            146
+          ],
+          [
+            228,
+            162
+          ],
+          [
+            265,
+            148
+          ]
+        ]
+      ]
+    }
+  },
+  "sources": [
+    {
+      "pose": "rest",
+      "rights": "OWN",
+      "png_sha256": "035bec9a795823790f00b1a56343d786f29fb9d43328b4c702fbb080b96bca22"
+    },
+    {
+      "pose": "wave",
+      "rights": "OWN",
+      "png_sha256": "991cd7f3e7724687282f7de7c6fc4c91cdcc21e27975a69578c019d1cca86b99"
+    },
+    {
+      "pose": "present",
+      "rights": "OWN",
+      "png_sha256": "1fa5b486377abef1952b94207aa7c2954d4b8c98d8f6c366c6a5214478ec5dd5"
+    }
+  ],
+  "runs": {
+    "Windows": {
+      "receipt": {
+        "schema": "factory.reference-cut.v1",
+        "method": "LOCAL_REFERENCE_EDIT",
+        "packet_sha256": "f7c6a316f1273b08b7515304f4e59b7177a9dd2809425e3e7090fb006318ba41",
+        "entry_id": "01M8W56AJQPGCTM65AP88S88T5",
+        "plan_sha256": "dcc372d35e0925a660ca14db4cb88eae28177fbe6ecdb07f15e0f2955050f013",
+        "account_slug": "gaming",
+        "frames": [
+          {
+            "shot": 1,
+            "start_s": 0,
+            "end_s": 5,
+            "sha256": "035bec9a795823790f00b1a56343d786f29fb9d43328b4c702fbb080b96bca22",
+            "character_id": "1ce29146-54bc-4b4b-90e0-3c56ff6f6803",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "57f6b1c71b9ab7c3263a593c7a3721a4d4c164c4a405ea43b6eb2a77f7587568"
+          },
+          {
+            "shot": 2,
+            "start_s": 5,
+            "end_s": 10,
+            "sha256": "991cd7f3e7724687282f7de7c6fc4c91cdcc21e27975a69578c019d1cca86b99",
+            "character_id": "1ce29146-54bc-4b4b-90e0-3c56ff6f6803",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "908bc65fd50c688561523a81f83c133071a01f308f0421effe5363f932ac0fa0"
+          },
+          {
+            "shot": 3,
+            "start_s": 10,
+            "end_s": 15,
+            "sha256": "1fa5b486377abef1952b94207aa7c2954d4b8c98d8f6c366c6a5214478ec5dd5",
+            "character_id": "1ce29146-54bc-4b4b-90e0-3c56ff6f6803",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "49124bc029f71f23240277c1122fc1538ef3849d9a8464c70830baf93fdb1912"
+          }
+        ],
+        "output": "reference-cut.mp4",
+        "sha256": "e6d99460ddd9092088f8c559bff3554fdfff5944c192076f623b1bda3095a2fd",
+        "size_bytes": 37257,
+        "dimensions": [
+          480,
+          480
+        ],
+        "duration_s": 15,
+        "fps": 24,
+        "audio": "silent_aac",
+        "narration": null,
+        "model": null,
+        "approval": null
+      },
+      "replay_receipt_identical": true,
+      "cross_account_status": 404,
+      "foreign_export": "CUT_PACKET_INVALID",
+      "withdrawn_export": "CUT_REFERENCE_PERMISSION_REQUIRED",
+      "decoded_times_s": [
+        2,
+        7,
+        12
+      ],
+      "rgb_mean_squared_error_by_reference": [
+        [
+          9.28,
+          424.044,
+          505.187
+        ],
+        [
+          424.609,
+          9.317,
+          732.987
+        ],
+        [
+          500.708,
+          727.842,
+          9.254
+        ]
+      ]
+    },
+    "Ubuntu": {
+      "receipt": {
+        "schema": "factory.reference-cut.v1",
+        "method": "LOCAL_REFERENCE_EDIT",
+        "packet_sha256": "382c742366838c56609e9287876066e9d7add163306b4d5b2725fc92390f8770",
+        "entry_id": "01M8W5AWF1BPWQFYA1D0ANAC65",
+        "plan_sha256": "94a3c97c946dac7283b7034f61397c0f9265693c64fa05684416e25d9ffc7b3e",
+        "account_slug": "gaming",
+        "frames": [
+          {
+            "shot": 1,
+            "start_s": 0,
+            "end_s": 5,
+            "sha256": "035bec9a795823790f00b1a56343d786f29fb9d43328b4c702fbb080b96bca22",
+            "character_id": "0dfd6fff-7f5f-4c79-b221-df6704c0446b",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "57f6b1c71b9ab7c3263a593c7a3721a4d4c164c4a405ea43b6eb2a77f7587568"
+          },
+          {
+            "shot": 2,
+            "start_s": 5,
+            "end_s": 10,
+            "sha256": "991cd7f3e7724687282f7de7c6fc4c91cdcc21e27975a69578c019d1cca86b99",
+            "character_id": "0dfd6fff-7f5f-4c79-b221-df6704c0446b",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "908bc65fd50c688561523a81f83c133071a01f308f0421effe5363f932ac0fa0"
+          },
+          {
+            "shot": 3,
+            "start_s": 10,
+            "end_s": 15,
+            "sha256": "1fa5b486377abef1952b94207aa7c2954d4b8c98d8f6c366c6a5214478ec5dd5",
+            "character_id": "0dfd6fff-7f5f-4c79-b221-df6704c0446b",
+            "character_version": 1,
+            "role": "front",
+            "rights": "OWN",
+            "rights_evidence_sha256": "49124bc029f71f23240277c1122fc1538ef3849d9a8464c70830baf93fdb1912"
+          }
+        ],
+        "output": "reference-cut.mp4",
+        "sha256": "c142263679643366beb3df003f81fee5bf7ad1ef68414accda0725afcc592307",
+        "size_bytes": 37221,
+        "dimensions": [
+          480,
+          480
+        ],
+        "duration_s": 15,
+        "fps": 24,
+        "audio": "silent_aac",
+        "narration": null,
+        "model": null,
+        "approval": null
+      },
+      "replay_receipt_identical": true,
+      "cross_account_status": 404,
+      "foreign_export": "CUT_PACKET_INVALID",
+      "withdrawn_export": "CUT_REFERENCE_PERMISSION_REQUIRED",
+      "decoded_times_s": [
+        2,
+        7,
+        12
+      ],
+      "rgb_mean_squared_error_by_reference": [
+        [
+          9.28,
+          424.044,
+          505.187
+        ],
+        [
+          424.609,
+          9.317,
+          732.987
+        ],
+        [
+          500.708,
+          727.842,
+          9.254
+        ]
+      ]
+    }
+  }
+}

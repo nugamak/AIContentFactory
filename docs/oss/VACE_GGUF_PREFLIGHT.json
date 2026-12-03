@@ -1,0 +1,126 @@
+{
+  "evidence": "SOURCE_REVIEWED and upstream file metadata",
+  "decision": "TEST_FIRST",
+  "factory_base_manifest_revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+  "upstream_loader_source": "https://github.com/Teriks/dgenerate/blob/198da770c171eb6c47e66e8d6817cb3fc580cbef/dgenerate/pipelinewrapper/ggufcompat.py",
+  "upstream_recipe": "https://github.com/Teriks/dgenerate/blob/198da770c171eb6c47e66e8d6817cb3fc580cbef/dgenerate/console/recipes/wan-vace-1.3b-gguf-encoders.recipe",
+  "source_relationship": "The transformer author points to the exact upstream project, but supplies no original commit or signed build attestation. The recipe branch identifies itself as version_6.0.0. The converter commit used for the published weights is unconfirmed.",
+  "license_evidence": [
+    "Vanilla Wan checkpoint card declares Apache-2.0. The transformer converter explicitly points to the source license. The separate UMT5 conversion declares Apache-2.0 and identifies google/umt5-xxl.",
+    "dgenerate repository metadata identifies BSD-3-Clause. Deployment needs review of transitive runtime notices, conditioning-media rights and the actual downloaded artifacts."
+  ],
+  "factory_compatibility": "Factory verifies all 17 exact files and calls WanVACEPipeline.from_pretrained with its VAE and sequential CPU offload. Replacing two components with Comfy-layout GGUF requires a distinct loader and manifest. Retain the current verifier for the native profile.",
+  "sizing": "Projection retains the ten original configuration, tokenizer, scheduler and VAE files. It replaces five shards and their two index files with the two GGUFs used by the reviewed upstream recipe. Download, offline loader closure, peak RAM/VRAM, speed, media quality and a 6 GiB device run remain untested.",
+  "candidate_files": [
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "model_index.json",
+      "size_bytes": 408,
+      "git_blob_sha1": "f3d1c8ba9a419e17bdbe301508dd7417614089f3",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/model_index.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "scheduler/scheduler_config.json",
+      "size_bytes": 751,
+      "git_blob_sha1": "9bf3f38c31c3621c45cf6f2b0dd57a80cd7052fb",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/scheduler/scheduler_config.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "text_encoder/config.json",
+      "size_bytes": 850,
+      "git_blob_sha1": "6847b0fc2756dd0f1278fd1dde852fdeb1bb6622",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/text_encoder/config.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "tokenizer/special_tokens_map.json",
+      "size_bytes": 7079,
+      "git_blob_sha1": "2ed25bf989a28d20b5d4b5822fbc24666d12a6f7",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/special_tokens_map.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "tokenizer/spiece.model",
+      "size_bytes": 4548313,
+      "git_blob_sha1": "2fe5f347e9f9367585589ae89e997dfbd5cf802c",
+      "sha256_lfs": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/spiece.model"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "tokenizer/tokenizer.json",
+      "size_bytes": 16837459,
+      "git_blob_sha1": "9c6427ab2f801c942da4ee9740f1a750d3978a3b",
+      "sha256_lfs": "20a46ac256746594ed7e1e3ef733b83fbc5a6f0922aa7480eda961743de080ef",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/tokenizer.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "tokenizer/tokenizer_config.json",
+      "size_bytes": 61786,
+      "git_blob_sha1": "847870cb2653176fbb3d4661b7ca971c1251ce55",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/tokenizer/tokenizer_config.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "transformer/config.json",
+      "size_bytes": 662,
+      "git_blob_sha1": "02c41b34934400784826e4c4871a4f0bd4dc2380",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/transformer/config.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "vae/config.json",
+      "size_bytes": 724,
+      "git_blob_sha1": "a5be94e360479a8b513ced12e5d5032bcbd9e60d",
+      "sha256_lfs": null,
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/vae/config.json"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+      "path": "vae/diffusion_pytorch_model.safetensors",
+      "size_bytes": 507591892,
+      "git_blob_sha1": "af13d1f7b1bc28a9f1e9cd85cac5da951aead1b3",
+      "sha256_lfs": "d6e524b3fffede1787a74e81b30976dce5400c4439ba64222168e607ed19e793",
+      "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/resolve/ec4d2cb062b548996b179d493fdd05340de702a1/vae/diffusion_pytorch_model.safetensors"
+    },
+    {
+      "repo": "Teriks/Wan2.1-VACE-1.3B-quants",
+      "revision": "b0832edbf98f138c5f3cbb05bd05fde8cbd6b404",
+      "path": "transformer-Q4_K-comfy.gguf",
+      "size_bytes": 1220689952,
+      "git_blob_sha1": "e09214f013ebcefb24b573abf4855d5067eec705",
+      "sha256_lfs": "39593885604490f345add4b75f5983723a140543e335f76e670f22f2659b8010",
+      "url": "https://huggingface.co/Teriks/Wan2.1-VACE-1.3B-quants/blob/b0832edbf98f138c5f3cbb05bd05fde8cbd6b404/transformer-Q4_K-comfy.gguf"
+    },
+    {
+      "repo": "city96/umt5-xxl-encoder-gguf",
+      "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7",
+      "path": "umt5-xxl-encoder-Q4_K_S.gguf",
+      "size_bytes": 3497596768,
+      "git_blob_sha1": "78f2d45f7daa6a518c1cac881c91ada145fb79f2",
+      "sha256_lfs": "4a3176f32fd70c0a335b4419fcbf8c86cc875e23498c0fc06f5b4aa0930889e0",
+      "url": "https://huggingface.co/city96/umt5-xxl-encoder-gguf/blob/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7/umt5-xxl-encoder-Q4_K_S.gguf"
+    }
+  ],
+  "original_payload_bytes": 19037105642,
+  "projected_file_bytes": 5247336644
+}

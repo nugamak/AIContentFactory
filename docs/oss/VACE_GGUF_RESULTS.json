@@ -1,0 +1,253 @@
+{
+  "date": "2026-12-03",
+  "decision": "INTEGRATED as an opt-in engineering pilot; commercial output quality remains under review.",
+  "visual_assessment": {
+    "reference-only": "Beacon remains recognizable. The requested head turn is barely visible.",
+    "endpoints-only": "The subject gets larger, but the center interval contains a strong, unprompted background flash.",
+    "guided camera": "A fully guided approach removes the visible background flash and preserves faceplate, eyes and antenna. Eye spacing rises on every frame from 75.08 to 94.01 px. These crop guides constrain camera scale; independent character action is unqualified."
+  },
+  "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+  "store_bytes": 5247336644,
+  "store_files": 12,
+  "model_sources": [
+    {
+      "repo": "Teriks/Wan2.1-VACE-1.3B-quants",
+      "revision": "b0832edbf98f138c5f3cbb05bd05fde8cbd6b404"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "revision": "ec4d2cb062b548996b179d493fdd05340de702a1"
+    },
+    {
+      "repo": "city96/umt5-xxl-encoder-gguf",
+      "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7"
+    }
+  ],
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "physical_gpu_memory_mib": 6144,
+  "runtime": {
+    "torch": "2.10.0+cu130",
+    "diffusers": "0.36.0",
+    "transformers": "4.54.0",
+    "gguf": "0.17.1",
+    "accelerate": "1.15.0"
+  },
+  "upstream_pipeline_blob": "351ae2e70563c1474fa293d9d0a4f1492f749f74",
+  "methods": {
+    "generation": "Windows, square 256x256, 17 frames at 8 fps, 20 steps with guidance scale 5. All 242 UMT5 and 1,264 transformer tensors were matched. Timings start after verification and imports. Windows working set measures the GPU worker; CUDA peaks are PyTorch allocator counters.",
+    "inspection": "Decode H.264 to RGB24. Eye spacing is center-to-center for a pair of cyan connected components in the expected Beacon face area. Changes are mean absolute channel differences on the 0-255 scale.",
+    "editing": "Each OS exported 13 s from the earlier authored gesture plus 2 s from this model. The same 12.94 s RU speech WAV was padded to the 15 s cut. All 48 decoded frames in the 24 fps cutaway were compared after resizing to 256x256. Reopening storage reproduced the same per-OS master; foreign lookup and a withdrawn source were rejected.",
+    "scope": "Real Windows GPU inference. Ubuntu exercised Factory, FFmpeg and replay. No equivalent Linux inference runtime was installed. API spend zero, wall power and electricity cost unmeasured."
+  },
+  "controls": {
+    "endpoint_replay_sha256": "9486e4235e8547c831ae521c8d290836bd176d32b11d4c8c8450fddc43772fc7",
+    "endpoint_independent_processes": 2,
+    "comparison": "Reference-only used its own prompt with a negative prompt. Endpoint and guided camera trials use the same frozen prompt, empty negative prompt, seed and image."
+  },
+  "takes": [
+    {
+      "name": "reference-only",
+      "seed": 27,
+      "prompt_sha256": "887c11375519712c2fead0a9c079b06a05a1eb9df410a75a77703b4dfabf45be",
+      "negative_prompt": "blur, jitter, distorted face, extra eyes, text, logo, watermark, flicker, cuts",
+      "file_sha256": "5cd855a8e23579cf191ec02177cf27ce3fd5f3a02418cda7fbe0e30a71562ede",
+      "gpu_peak_allocated_bytes": 5043417600,
+      "gpu_peak_reserved_bytes": 5375000576,
+      "windows_peak_working_set_bytes": 7059406848,
+      "elapsed_to_decode_s": 215.344,
+      "encoder": {
+        "tensors": 242,
+        "tokens": [
+          65,
+          26
+        ],
+        "unique_token_rows": 67
+      },
+      "decoded": {
+        "mp4_sha256": "5cd855a8e23579cf191ec02177cf27ce3fd5f3a02418cda7fbe0e30a71562ede",
+        "stream": {
+          "codec_type": "video",
+          "width": 256,
+          "height": 256,
+          "avg_frame_rate": "8/1",
+          "duration": "2.125000",
+          "nb_read_frames": "17"
+        },
+        "distinct_decoded_frames": 17,
+        "decoded_rgb_sha256": "f5f003400c6c195dce7a463fb482dd5f4f4e3753233da35e026ac01cfb91b14c",
+        "frame_rgb_mean_std_min": 58.3613,
+        "adjacent_mean_absolute_rgb_change_range": [
+          0.6951,
+          4.2954
+        ],
+        "top_left_32px_max_adjacent_mean_rgb_change": 3.765,
+        "first_last_mean_absolute_rgb_change": 7.388,
+        "eye_center_distance_px": [
+          60.96,
+          60.77,
+          60.74,
+          60.74,
+          60.83,
+          60.75,
+          60.91,
+          60.93,
+          61.05,
+          60.87,
+          60.73,
+          60.71,
+          60.7,
+          60.67,
+          60.77,
+          60.77,
+          60.78
+        ]
+      },
+      "cut": {
+        "windows": {
+          "master_sha256": "60f96e451985ba72f3d28cef705e88794875fe4eb8006f7b45ab0cd9bb5c49e0",
+          "max_cutaway_frame_rgb_mae": 2.17145
+        },
+        "ubuntu": {
+          "master_sha256": "de2457dae4e94b752d4b100fc0389d9348412f85d95541ac8cbdd625e0116688",
+          "max_cutaway_frame_rgb_mae": 2.17145
+        }
+      }
+    },
+    {
+      "name": "endpoints-only",
+      "seed": 27,
+      "prompt_sha256": "c7f0333ee7a82a966fc94ed1f62f4a3d36a394b3e52bf5d12f89e904f6da1290",
+      "negative_prompt": "",
+      "file_sha256": "9486e4235e8547c831ae521c8d290836bd176d32b11d4c8c8450fddc43772fc7",
+      "gpu_peak_allocated_bytes": 5043597824,
+      "gpu_peak_reserved_bytes": 5368709120,
+      "windows_peak_working_set_bytes": 7062573056,
+      "elapsed_to_decode_s": 211.547,
+      "encoder": {
+        "tensors": 242,
+        "tokens": [
+          432,
+          1
+        ],
+        "unique_token_rows": 172
+      },
+      "decoded": {
+        "mp4_sha256": "9486e4235e8547c831ae521c8d290836bd176d32b11d4c8c8450fddc43772fc7",
+        "stream": {
+          "codec_type": "video",
+          "width": 256,
+          "height": 256,
+          "avg_frame_rate": "8/1",
+          "duration": "2.125000",
+          "nb_read_frames": "17"
+        },
+        "distinct_decoded_frames": 17,
+        "decoded_rgb_sha256": "47d7b311435e5d2f7c4c69d2073f39af7ce0c2ab31416e9cd4209b340f438d56",
+        "frame_rgb_mean_std_min": 56.0384,
+        "adjacent_mean_absolute_rgb_change_range": [
+          1.4917,
+          58.266
+        ],
+        "top_left_32px_max_adjacent_mean_rgb_change": 118.5553,
+        "first_last_mean_absolute_rgb_change": 50.0316,
+        "eye_center_distance_px": [
+          74.93,
+          75.47,
+          75.41,
+          75.54,
+          75.78,
+          77.34,
+          77.64,
+          78.36,
+          78.95,
+          80.1,
+          80.54,
+          81.15,
+          82.21,
+          84.67,
+          92.46,
+          95.89,
+          94.37
+        ]
+      },
+      "cut": {
+        "windows": {
+          "master_sha256": "3ee281c5b630d3ddc5cfd9f62c9e68ce5bc7cebcfe387a708cb7025e3257163e",
+          "max_cutaway_frame_rgb_mae": 3.13573
+        },
+        "ubuntu": {
+          "master_sha256": "5108c7dea70d57804abf5a712bd7a3131894274f761c00053531b2ff4d0cb060",
+          "max_cutaway_frame_rgb_mae": 3.13573
+        }
+      }
+    },
+    {
+      "name": "guided camera",
+      "seed": 27,
+      "prompt_sha256": "c7f0333ee7a82a966fc94ed1f62f4a3d36a394b3e52bf5d12f89e904f6da1290",
+      "negative_prompt": "",
+      "file_sha256": "e18d08313fdcdfb81bb988b219e8170ac8cc3168c27cd84a6fdd770046c8530f",
+      "gpu_peak_allocated_bytes": 5043597824,
+      "gpu_peak_reserved_bytes": 5368709120,
+      "windows_peak_working_set_bytes": 7061819392,
+      "elapsed_to_decode_s": 220.328,
+      "encoder": {
+        "tensors": 242,
+        "tokens": [
+          432,
+          1
+        ],
+        "unique_token_rows": 172
+      },
+      "decoded": {
+        "mp4_sha256": "e18d08313fdcdfb81bb988b219e8170ac8cc3168c27cd84a6fdd770046c8530f",
+        "stream": {
+          "codec_type": "video",
+          "width": 256,
+          "height": 256,
+          "avg_frame_rate": "8/1",
+          "duration": "2.125000",
+          "nb_read_frames": "17"
+        },
+        "distinct_decoded_frames": 17,
+        "decoded_rgb_sha256": "dcbbd6b6feaae07d5ce364c323f25e2d46adb13474edf876053a4d50bf10af09",
+        "frame_rgb_mean_std_min": 62.931,
+        "adjacent_mean_absolute_rgb_change_range": [
+          1.6537,
+          7.3615
+        ],
+        "top_left_32px_max_adjacent_mean_rgb_change": 3.3096,
+        "first_last_mean_absolute_rgb_change": 50.6744,
+        "eye_center_distance_px": [
+          75.08,
+          75.43,
+          75.87,
+          76.94,
+          77.47,
+          79.13,
+          80.53,
+          82.08,
+          83.38,
+          85.29,
+          87.23,
+          89.03,
+          90.58,
+          91.87,
+          92.96,
+          93.88,
+          94.01
+        ]
+      },
+      "cut": {
+        "windows": {
+          "master_sha256": "928072f1c3822edff0dfa9c2b29522b903e310fabc916b626ba739a5a8563d8b",
+          "max_cutaway_frame_rgb_mae": 1.7741
+        },
+        "ubuntu": {
+          "master_sha256": "2d95b9c112d5777ea6c1206a265cd23e66aa02b113d4ad8f97a72c28e2264dad",
+          "max_cutaway_frame_rgb_mae": 1.7741
+        }
+      }
+    }
+  ]
+}

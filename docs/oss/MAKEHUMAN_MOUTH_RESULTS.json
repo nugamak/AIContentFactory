@@ -1,0 +1,323 @@
+{
+  "date": "2026-12-03",
+  "source_manifest": "tools/pose-motion/fixtures/assets/makehuman-mouth/README.md",
+  "resolution": [
+    480,
+    854
+  ],
+  "fps": 24,
+  "seconds": 15,
+  "intermediate_x264_crf": 0,
+  "total_decoded_pose_matches": 2880,
+  "gltf_errors": 0,
+  "gltf_warnings": 0,
+  "comparison_source_viewport": [
+    480,
+    600
+  ],
+  "visibility_metric": "Pixels with a maximum RGB difference of at least four when a single mesh is hidden.",
+  "mesh_visibility_pixels_by_pose": {
+    "X": {
+      "Teeth": 77,
+      "Tongue": 0
+    },
+    "A": {
+      "Teeth": 9,
+      "Tongue": 0
+    },
+    "D": {
+      "Teeth": 519,
+      "Tongue": 809
+    }
+  },
+  "minimum_zero_lag_correlation": 0.995006,
+  "motion_review": {
+    "packet": "65ca2d78c32a65279c383056eda2bad7208dccaace8a15296f5e6c39f38ca0b4",
+    "offline_videos_played": 4,
+    "human_ballots": 0
+  },
+  "assets": {
+    "ru_blended": {
+      "voice": "ru_RU-denis-medium",
+      "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+      "gltf_sha256": "6e13d80a97df7c4674290bebc766163a3432e7c978b1a7087e533d333fbd8a9e",
+      "distinct_poses": 38,
+      "visible_material_frames": {
+        "Teeth": 360,
+        "Tongue": 210
+      }
+    },
+    "ru_held": {
+      "voice": "ru_RU-denis-medium",
+      "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+      "gltf_sha256": "92e32a428fbe5378839042940cf4d81e741878b8638cee18fe41dd420980b1d7",
+      "distinct_poses": 7,
+      "visible_material_frames": {
+        "Teeth": 360,
+        "Tongue": 213
+      }
+    },
+    "en_blended": {
+      "voice": "en_US-joe-medium",
+      "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+      "gltf_sha256": "6170d2d1d1fd65efc82d80c4720b05b5c59783d06dc4415d1a4bc01c7737a5e7",
+      "distinct_poses": 36,
+      "visible_material_frames": {
+        "Teeth": 360,
+        "Tongue": 215
+      }
+    },
+    "en_held": {
+      "voice": "en_US-joe-medium",
+      "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+      "gltf_sha256": "8c6b2d4f62329715ca61336b1fb51a4afc30cb9ad4bed209546aed7db5bbcfac",
+      "distinct_poses": 7,
+      "visible_material_frames": {
+        "Teeth": 360,
+        "Tongue": 216
+      }
+    }
+  },
+  "masters": [
+    {
+      "platform": "windows",
+      "language": "ru",
+      "articulation": "blended",
+      "master_sha256": "3aacebd91acaf8aec377a0b09f94b9b0727cfc1cc43e3a47ec0351a545af3ea1",
+      "master_bytes": 313433,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 119808,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997084
+        },
+        {
+          "start_sample": 124218,
+          "end_sample": 190778,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999347
+        },
+        {
+          "start_sample": 195188,
+          "end_sample": 280948,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999386
+        }
+      ]
+    },
+    {
+      "platform": "ubuntu",
+      "language": "ru",
+      "articulation": "blended",
+      "master_sha256": "30ba0a82faf3b2d42533e7aaf6e5c0c7a4c13f30426420097f1ea248f870beef",
+      "master_bytes": 313999,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 119808,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.995006
+        },
+        {
+          "start_sample": 124218,
+          "end_sample": 190778,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.998921
+        },
+        {
+          "start_sample": 195188,
+          "end_sample": 280948,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999368
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "language": "ru",
+      "articulation": "held",
+      "master_sha256": "a3d013bddf7a33c6fd5061027de3baa91eb4c20a310a28c2e1a64604c71e79ad",
+      "master_bytes": 297927,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 119808,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997084
+        },
+        {
+          "start_sample": 124218,
+          "end_sample": 190778,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999347
+        },
+        {
+          "start_sample": 195188,
+          "end_sample": 280948,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999386
+        }
+      ]
+    },
+    {
+      "platform": "ubuntu",
+      "language": "ru",
+      "articulation": "held",
+      "master_sha256": "b4abeef9b7c6af3bc8f3453d0e8b457127ea2372d4aa205e202c579bcbb35738",
+      "master_bytes": 298493,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 119808,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.995006
+        },
+        {
+          "start_sample": 124218,
+          "end_sample": 190778,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.998921
+        },
+        {
+          "start_sample": 195188,
+          "end_sample": 280948,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.999368
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "language": "en",
+      "articulation": "blended",
+      "master_sha256": "7b2975640ed333df5c15805fa5151e1f35ef28dbd292ebadff8b10c272f1d3ff",
+      "master_bytes": 297080,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 106240,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997964
+        },
+        {
+          "start_sample": 110650,
+          "end_sample": 176698,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.99831
+        },
+        {
+          "start_sample": 181108,
+          "end_sample": 259956,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997629
+        }
+      ]
+    },
+    {
+      "platform": "ubuntu",
+      "language": "en",
+      "articulation": "blended",
+      "master_sha256": "e80bb884fc324781a70e367ffa1343d3fdc488db728144656bd868bfa7870fbf",
+      "master_bytes": 299764,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 106240,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.996913
+        },
+        {
+          "start_sample": 110650,
+          "end_sample": 176698,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997728
+        },
+        {
+          "start_sample": 181108,
+          "end_sample": 259956,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.998303
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "language": "en",
+      "articulation": "held",
+      "master_sha256": "6419d188d9f0f886af56dc1b8f05a888a6e08b8b5496e1eb534ceedc9e8aabe0",
+      "master_bytes": 285367,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 106240,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997964
+        },
+        {
+          "start_sample": 110650,
+          "end_sample": 176698,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.99831
+        },
+        {
+          "start_sample": 181108,
+          "end_sample": 259956,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997629
+        }
+      ]
+    },
+    {
+      "platform": "ubuntu",
+      "language": "en",
+      "articulation": "held",
+      "master_sha256": "620b6e0c330eaab8791abab0f311551792bfc6dbada4fc3985c20382968c8311",
+      "master_bytes": 288051,
+      "video_crf": 18,
+      "validated_gltf_frames": 360,
+      "decoded_pose_matches": 360,
+      "utterances": [
+        {
+          "start_sample": 0,
+          "end_sample": 106240,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.996913
+        },
+        {
+          "start_sample": 110650,
+          "end_sample": 176698,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.997728
+        },
+        {
+          "start_sample": 181108,
+          "end_sample": 259956,
+          "lag_samples": 0,
+          "zero_lag_correlation": 0.998303
+        }
+      ]
+    }
+  ]
+}

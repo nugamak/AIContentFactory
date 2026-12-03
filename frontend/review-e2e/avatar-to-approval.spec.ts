@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { useLanguage } from "../e2e/lang";
 
 const wav = process.env.AVATAR_ACCEPTANCE_WAV;
+const speechText = process.env.AVATAR_ACCEPTANCE_TEXT;
+const voice = process.env.AVATAR_ACCEPTANCE_VOICE ?? "espeak-en-us/1";
 const evidence = process.env.AVATAR_ACCEPTANCE_EVIDENCE;
 const account = "/api/accounts/gaming";
 const avatar = account + "/avatar";
@@ -17,7 +19,7 @@ async function json(response: APIResponse) {
 }
 
 test("actual 15-second Mark take through OpenEdit, exact approval and local social simulation", async ({ page, baseURL }) => {
-  test.skip(!wav || !evidence, "Requires an authorised synthetic WAV and an isolated Factory with real Mark/OpenEdit workers.");
+  test.skip((!wav && !speechText) || !evidence, "Requires authorised speech and an isolated Factory with real Mark/OpenEdit workers.");
   test.setTimeout(9 * 60_000);
   const origin = new URL(baseURL!).origin;
   expect(new URL(origin).hostname).toBe("127.0.0.1");
@@ -42,6 +44,7 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     await page.getByRole("navigation", { name: "Library sections" }).getByRole("button", { name: "Characters" }).click();
     await page.getByLabel("Character name").fill("Tavi acceptance");
     await page.getByLabel("Local avatar rig").selectOption("tavi/1");
+    if (speechText) await page.getByLabel("Local voice").selectOption(voice, { timeout: 10_000 });
     await page.getByText("Eyes and eyelids", { exact: true }).click();
     await page.getByLabel("Iris pattern").fill("Amber lenses, narrow vertical pupils");
     const saveBible = page.waitForResponse(r => r.url().includes("/creative-library/characters/") && r.request().method() === "PUT");
@@ -54,7 +57,8 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
   } else {
     character = randomUUID();
     await json(await page.request.put(account + "/creative-library/characters/" + character + "?expected=0", {
-      headers, data: { name: "Mira acceptance", person: "fictional", traits: { iris_pattern: "green" } },
+      headers, data: { name: "Mira acceptance", person: "fictional", traits: { iris_pattern: "green" },
+        ...(speechText ? { avatar_voice: voice } : {}) },
     }));
   }
   try {
@@ -62,7 +66,22 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     await page.getByRole("link", { name: "Avatar Studio", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Avatar Studio", exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Character", exact: true }).selectOption(character);
-    await page.getByLabel("Speech recording").setInputFiles(wav!);
+    if (speechText) {
+      await page.getByLabel("Speech source").selectOption("text");
+      await page.getByLabel("Speech text").fill(speechText);
+      const prepared = page.waitForResponse(r => r.url().endsWith(avatar + "/speech"));
+      await page.getByRole("button", { name: "Generate WAV" }).click();
+      const response = await prepared;
+      expect(response.status(), await response.text()).toBe(200);
+      expect(response.headers()["content-type"]).toBe("audio/wav");
+      const audio = await response.body();
+      const sha256 = createHash("sha256").update(audio).digest("hex");
+      await writeFile(join(evidence!, "speech.wav"), audio);
+      record.speech = { voice, sha256, bytes: audio.length };
+      await expect(page.getByRole("link", { name: "Download WAV" })).toBeVisible();
+    } else {
+      await page.getByLabel("Speech recording").setInputFiles(wav!);
+    }
     await page.getByRole("textbox", { name: "Basis for use" }).fill("Owner-authorised original synthetic Factory test speech");
     const generate = page.getByRole("button", { name: "Generate video" });
     await expect(generate).toBeDisabled();
@@ -74,6 +93,7 @@ test("actual 15-second Mark take through OpenEdit, exact approval and local soci
     await generate.click();
     const enqueue = await generated;
     expect(enqueue.status(), await enqueue.text()).toBe(202);
+    if (speechText) expect(enqueue.request().postDataJSON().audio_sha256).toBe((record.speech as { sha256: string }).sha256);
     const start = await enqueue.json();
     const job = avatar + "/jobs/" + start.job_id;
     const duplicate = await json(await page.request.post(avatar + "/jobs", { headers, data: enqueue.request().postDataJSON() }));

@@ -1,0 +1,4 @@
+# Preserve upstream bytes, including terminal blank lines in the proxy bindings.
+*.obj -text -whitespace
+*.mhclo -text -whitespace
+*.mhmat -text -whitespace

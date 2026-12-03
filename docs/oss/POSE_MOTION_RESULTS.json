@@ -1,0 +1,100 @@
+{
+  "decision": "INTEGRATED as an optional local tool for authored planar arm motion",
+  "upstream": "https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/examples/jsm/utils/SkeletonUtils.js",
+  "upstream_blob_sha1": "836c2e2bf2be3c5c5fd6b65ed260f84b3d589258",
+  "coverage": "Original two-arm skeleton, authored poses and a different target armature. No model or training data. CLI renders 120 frames for the 5-second fixture. The existing Creative Library binds it as an action reference and exports 360 frames in a 15-second cut. Twelve decoded cut frames were checked against both expected hand positions.",
+  "runs": {
+    "Windows": {
+      "motion_receipt": {
+        "schema": "factory.pose-motion.v1",
+        "method": "three.SkeletonUtils.retarget",
+        "sequence": [
+          "rest",
+          "wave",
+          "present",
+          "rest"
+        ],
+        "seconds": 5,
+        "fps": 24,
+        "frame_count": 120,
+        "canvas": [
+          320,
+          320
+        ],
+        "source_sha256": "ea0d0e04cffebe841a6aeb6fe23ce67edf1664e6e72404c7d3b725ac00a62b7e",
+        "rig_sha256": "5d06c34853f9ed656c38cc15a3b76c9cb79cbac19e5d48a4bbfb981fc2e9d0d3",
+        "three_version": "0.187.0",
+        "three_package_integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==",
+        "skeleton_utils_sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f",
+        "ffmpeg": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+        "landmarks_sha256": "a66ecbcbae842d9152d7f53ff96cb918196935a71b4ae3b1aa526cb21507ff2a",
+        "mp4_sha256": "1b2c34e438537b90cd54651f1879fbc4b0d55b26dbea2436527f420e9934d0b0"
+      },
+      "node_metrics": {
+        "encode_ms": 373,
+        "wall_ms": 502,
+        "node_peak_rss_bytes": 70541312
+      },
+      "motion_bytes": 49305,
+      "cut_sha256": "d568baccb2523f771da4c6cd2e1faf040af598209e8ef6abcf53eaa210698bc6",
+      "cut_bytes": 129992,
+      "cut_dimensions": [
+        480,
+        480
+      ],
+      "cut_duration_s": 15,
+      "cut_fps": 24,
+      "acceptance_seconds": 6.82,
+      "same_platform_replay": true,
+      "foreign_character_status": 404,
+      "foreign_export": "CUT_PACKET_INVALID",
+      "withdrawn_action": "CUT_REFERENCE_PERMISSION_REQUIRED"
+    },
+    "Ubuntu": {
+      "motion_receipt": {
+        "schema": "factory.pose-motion.v1",
+        "method": "three.SkeletonUtils.retarget",
+        "sequence": [
+          "rest",
+          "wave",
+          "present",
+          "rest"
+        ],
+        "seconds": 5,
+        "fps": 24,
+        "frame_count": 120,
+        "canvas": [
+          320,
+          320
+        ],
+        "source_sha256": "ea0d0e04cffebe841a6aeb6fe23ce67edf1664e6e72404c7d3b725ac00a62b7e",
+        "rig_sha256": "5d06c34853f9ed656c38cc15a3b76c9cb79cbac19e5d48a4bbfb981fc2e9d0d3",
+        "three_version": "0.187.0",
+        "three_package_integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==",
+        "skeleton_utils_sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f",
+        "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+        "landmarks_sha256": "a66ecbcbae842d9152d7f53ff96cb918196935a71b4ae3b1aa526cb21507ff2a",
+        "mp4_sha256": "1cf1020f6a58ed09dde8c782b80670fe43ef2686e3b2ce17150bfd53fb947402"
+      },
+      "node_metrics": {
+        "encode_ms": 1023,
+        "wall_ms": 1194,
+        "node_peak_rss_bytes": 126541824
+      },
+      "motion_bytes": 49291,
+      "cut_sha256": "cb9653265be1f936024546db26554ebe9b1d53af46fd62a02f16f17ce4b4a21a",
+      "cut_bytes": 129956,
+      "cut_dimensions": [
+        480,
+        480
+      ],
+      "cut_duration_s": 15,
+      "cut_fps": 24,
+      "acceptance_seconds": 7.309,
+      "same_platform_replay": true,
+      "foreign_character_status": 404,
+      "foreign_export": "CUT_PACKET_INVALID",
+      "withdrawn_action": "CUT_REFERENCE_PERMISSION_REQUIRED"
+    }
+  }
+}

@@ -1,0 +1,703 @@
+{
+  "date": "2026-12-03",
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU, 6144 MiB",
+  "account_scoped_pilot_frames": 17,
+  "standalone_probe_frames": [
+    17,
+    41,
+    121
+  ],
+  "model_store_manifest_sha256": "77d33db7594931dfcac6412ee363cae925887d9a0ea28b0e3b8061caa64c80e8",
+  "weights_files_and_terms": "VACE_GGUF_PREFLIGHT.json",
+  "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+  "prompt": "A locked-off shot of the same small teal robot with its cream faceplate, two cyan round eyes and an orange antenna in a quiet dark teal studio. The robot slowly tilts its entire head sideways to its left shoulder in a curious gesture, holds the tilt, then returns upright. The antenna tilts with the faceplate. The torso and camera stay still. Simple clean flat animation.",
+  "negative_prompt": "zoom, flashing lights, cuts, blur, distorted face, extra eyes, text, watermark",
+  "settings": {
+    "dimensions": [
+      256,
+      256
+    ],
+    "fps": 8,
+    "seed": 27,
+    "steps": 20,
+    "guidance_scale": 5.0
+  },
+  "measurement": "Elapsed stage timings start after local store verification and runtime import. CUDA bytes are PyTorch peaks. The sampled device includes other GPU activity. Rail energy uses trapezoidal integration of nvidia-smi power.draw over the cold command at approximately five-second intervals. Wall energy and electricity tariff are unmeasured.",
+  "visual_method": "Decode every H.264 frame to RGB, identify two roughly round cyan components inside the expected frontal eye areas and measure the signed image-coordinate eye-line angle. The authored track eases from 1.30 degrees to 19.30 degrees and back. Errors exclude frames without a valid pair; detection counts accompany them. An orange component can be an unrelated changing highlight. An all-frame contact sheet was also inspected for the sparse take.",
+  "edit_method": "Factory exported a narrated 15-second cut at 480 square, 24 fps. Five-second takes follow ten seconds of existing gesture footage. Long takes fill all 15 s. Each OS reopened storage, exactly replayed its master, rejected cross-account access and refused export after withdrawal. The WAV is the earlier RU Denis narration. These checks cover media export and grants. The Windows GPU generated the neural footage; Ubuntu edited the saved video.",
+  "tests": {
+    "reference": {
+      "frames": 41,
+      "mp4_sha256": "6e2f10215fede6b4155899632cf5f8aa320ac5273552e77a4c4a22e6fb474c51",
+      "raw_rgb_sha256": "b0a9cc17fd72cec4d0f1f2adbcad51a769dfca20a42f7b4afdd89af9e4c66830",
+      "gpu_peak_allocated_bytes": 5216088576,
+      "gpu_peak_reserved_bytes": 5557452800,
+      "windows_peak_working_set_bytes": 7062097920,
+      "elapsed_stages_s": {
+        "start": 0.125,
+        "text_encoded": 120.437,
+        "models_ready": 178.281,
+        "denoising_step_1": 188.953,
+        "denoising_step_5": 198.016,
+        "denoising_step_10": 209.297,
+        "denoising_step_15": 220.594,
+        "denoising_step_20": 231.906,
+        "decoded": 238.766
+      },
+      "versions": {
+        "torch": "2.10.0+cu130",
+        "diffusers": "0.36.0",
+        "transformers": "4.54.0",
+        "gguf": "0.17.1",
+        "accelerate": "1.15.0"
+      },
+      "visual": {
+        "source_rgb_sha256": "817376e6e25361001c3e1924bc9cc6cf81b9d5db6a8033fb4ae80dd414edb02b",
+        "distinct_decoded_frames": 41,
+        "eye_pair_detections": 0,
+        "eye_angle_range_degrees": null,
+        "eye_angle_quartiles_in_time_degrees": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "matched_control_mean_absolute_angle_error_degrees": null,
+        "matched_control_max_absolute_angle_error_degrees": null,
+        "orange_component_detections": 41,
+        "max_top_left_32px_adjacent_mean_rgb_change": 3.165,
+        "orange_component_bounds_xy_px": [
+          [
+            189.25,
+            190.56
+          ],
+          [
+            53.17,
+            54.87
+          ]
+        ]
+      },
+      "assessment": "The faceplate color, head shape and body changed substantially. Orange antenna and bright eyes remained, but the original-frontal eye detector found no pair and visible head rotation was minimal.",
+      "cut": {
+        "windows": {
+          "source_mp4_sha256": "6e2f10215fede6b4155899632cf5f8aa320ac5273552e77a4c4a22e6fb474c51",
+          "master_mp4_sha256": "1b40072c7edf1c6796bb336d9776abf34d244ddebf966d064c5cd25155c49c46",
+          "delivered_frames_checked": 120,
+          "max_frame_mean_absolute_rgb_error": 2.01249,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        },
+        "ubuntu": {
+          "source_mp4_sha256": "6e2f10215fede6b4155899632cf5f8aa320ac5273552e77a4c4a22e6fb474c51",
+          "master_mp4_sha256": "229d696bc48e3a81a6f0ba5fa1c85ee90f2132cc4efef865e889118678afdd6f",
+          "delivered_frames_checked": 120,
+          "max_frame_mean_absolute_rgb_error": 2.01249,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        }
+      }
+    },
+    "first_frame_sequential": {
+      "frames": 121,
+      "mp4_sha256": "529c14098d94a5f2e7d18c63b6e952145b19e88c093257aa233229fc70a7be42",
+      "raw_rgb_sha256": "544d37f54c7e389e0aab41a31d37e1b3e4ea26ff01043a7f07044711b89fb62c",
+      "gpu_peak_allocated_bytes": 1623924224,
+      "gpu_peak_reserved_bytes": 1931476992,
+      "windows_peak_working_set_bytes": 7276503040,
+      "elapsed_stages_s": {
+        "start": 0.14,
+        "text_encoded": 125.25,
+        "models_ready": 182.468,
+        "denoising_step_1": 227.812,
+        "denoising_step_5": 282.5,
+        "denoising_step_10": 350.078,
+        "denoising_step_15": 416.547,
+        "denoising_step_20": 485.359,
+        "decoded": 511.64
+      },
+      "versions": {
+        "torch": "2.10.0+cu130",
+        "diffusers": "0.36.0",
+        "transformers": "4.54.0",
+        "gguf": "0.17.1",
+        "accelerate": "1.15.0"
+      },
+      "visual": {
+        "source_rgb_sha256": "199112391a56613288ecb68241c3c91134d245b83f25062a992631611663cbb9",
+        "distinct_decoded_frames": 121,
+        "eye_pair_detections": 113,
+        "eye_angle_range_degrees": [
+          -0.68,
+          2.22
+        ],
+        "eye_angle_quartiles_in_time_degrees": [
+          1.12,
+          1.74,
+          1.27,
+          null,
+          1.35
+        ],
+        "matched_control_mean_absolute_angle_error_degrees": 10.753,
+        "matched_control_max_absolute_angle_error_degrees": 18.337,
+        "orange_component_detections": 117,
+        "max_top_left_32px_adjacent_mean_rgb_change": 1.7718,
+        "orange_component_bounds_xy_px": [
+          [
+            60.06,
+            193.2
+          ],
+          [
+            47.25,
+            108.05
+          ]
+        ]
+      },
+      "assessment": "The faceplate, antenna and body remain recognizable. Eye shapes change or close. Measured eye-line angle stayed close to the rest pose.",
+      "cut": {
+        "windows": {
+          "source_mp4_sha256": "529c14098d94a5f2e7d18c63b6e952145b19e88c093257aa233229fc70a7be42",
+          "master_mp4_sha256": "ff3a1b016bd0d34eb4f7af0b537ff68d0160f4a088790aedeba737a72f490ce5",
+          "delivered_frames_checked": 360,
+          "max_frame_mean_absolute_rgb_error": 2.03141,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        },
+        "ubuntu": {
+          "source_mp4_sha256": "529c14098d94a5f2e7d18c63b6e952145b19e88c093257aa233229fc70a7be42",
+          "master_mp4_sha256": "6cfe70bbd06cdd41ef045d21efb9ba190a4e33bd5c453a077b9a20fa0fbb2366",
+          "delivered_frames_checked": 360,
+          "max_frame_mean_absolute_rgb_error": 2.03141,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        }
+      },
+      "whole_gpu_telemetry": {
+        "returncode": 0,
+        "cli_wall_s": 575.907,
+        "gpu_sampled_wh": 8.235,
+        "samples": 114,
+        "measured_from_s": 0.141,
+        "measured_to_s": 575.907,
+        "gpu_peak_sample_w": 80.33,
+        "entire_device_peak_used_mib": 2064.0
+      }
+    },
+    "five_poses": {
+      "frames": 41,
+      "mp4_sha256": "0b9c28a8e52d17c4bd00a52e84fde0bc15a6b80eea106ab61594a248cb84f2f5",
+      "raw_rgb_sha256": "d28ce30de22d5c54929d1130a12333f65d6666fe5154742f774deb8e00c71cfb",
+      "gpu_peak_allocated_bytes": 5216088576,
+      "gpu_peak_reserved_bytes": 5572132864,
+      "windows_peak_working_set_bytes": 7061463040,
+      "elapsed_stages_s": {
+        "start": 0.125,
+        "text_encoded": 119.297,
+        "models_ready": 176.172,
+        "denoising_step_1": 187.312,
+        "denoising_step_5": 196.562,
+        "denoising_step_10": 208.094,
+        "denoising_step_15": 219.672,
+        "denoising_step_20": 231.281,
+        "decoded": 238.14
+      },
+      "versions": {
+        "torch": "2.10.0+cu130",
+        "diffusers": "0.36.0",
+        "transformers": "4.54.0",
+        "gguf": "0.17.1",
+        "accelerate": "1.15.0"
+      },
+      "pose_guide_sha256": "bf474bd275a002cf2fed9604b3b0857d2304b22bd54e26f835ee24fcb7c64ee7",
+      "constrained_frame_indices": [
+        0,
+        10,
+        20,
+        30,
+        40
+      ],
+      "visual": {
+        "source_rgb_sha256": "357870672dbf9548be1b0b1062109da19134d0cb02f978ce9b15ec69de6ebac6",
+        "distinct_decoded_frames": 41,
+        "eye_pair_detections": 33,
+        "eye_angle_range_degrees": [
+          0.13,
+          20.74
+        ],
+        "eye_angle_quartiles_in_time_degrees": [
+          1.37,
+          13.51,
+          19.34,
+          12.87,
+          0.98
+        ],
+        "matched_control_mean_absolute_angle_error_degrees": 3.269,
+        "matched_control_max_absolute_angle_error_degrees": 9.557,
+        "orange_component_detections": 40,
+        "max_top_left_32px_adjacent_mean_rgb_change": 3.0866,
+        "orange_component_bounds_xy_px": [
+          [
+            86.92,
+            219.36
+          ],
+          [
+            46.69,
+            112.54
+          ]
+        ]
+      },
+      "assessment": "All five constrained poses have measurable eye geometry. The model reaches the peak tilt and returns. Frames between guides include an abrupt early jump, shifts in eye color and transient smearing around frames 11 and 31.",
+      "cut": {
+        "windows": {
+          "source_mp4_sha256": "0b9c28a8e52d17c4bd00a52e84fde0bc15a6b80eea106ab61594a248cb84f2f5",
+          "master_mp4_sha256": "7d98efdf308616f21dd815e485ce27e8c92b6df64c339d5dd776d5a4c53d6009",
+          "delivered_frames_checked": 120,
+          "max_frame_mean_absolute_rgb_error": 2.22792,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        },
+        "ubuntu": {
+          "source_mp4_sha256": "0b9c28a8e52d17c4bd00a52e84fde0bc15a6b80eea106ab61594a248cb84f2f5",
+          "master_mp4_sha256": "b5af25cea82b8e4e55c6c778e3289ca6cf6710c9e90ea4d59c50e694e2f17720",
+          "delivered_frames_checked": 120,
+          "max_frame_mean_absolute_rgb_error": 2.22792,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        }
+      }
+    },
+    "first_frame_model_offload_stopped": {
+      "frames_requested": 121,
+      "timing_origin": "after verification and imports",
+      "models_ready_s": 192.578,
+      "first_denoising_step_s": 378.172,
+      "sample_process_dedicated_bytes": 5729468416,
+      "sample_process_shared_bytes": 696254464,
+      "result": "Stopped during denoising after about 15.8 minutes of CLI wall time. No stage 5 callback or encoded movie had appeared. No OOM was observed."
+    },
+    "authored": {
+      "windows": {
+        "receipt": {
+          "schema": "factory.beacon-authored-tilt.v1",
+          "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+          "frames": 121,
+          "fps": 8,
+          "head_rotation_degrees": -18,
+          "render_s": 2.8894,
+          "mp4_sha256": "9cd7b7dda59a52446fa84dd1bb650703257504e2dae359222dfddd89171c110d"
+        },
+        "visual": {
+          "source_rgb_sha256": "d3487c844b29bf309d16e9b70323413bb64ddf93776810dfb835e6ac9493c940",
+          "distinct_decoded_frames": 114,
+          "eye_pair_detections": 121,
+          "eye_angle_range_degrees": [
+            1.27,
+            19.3
+          ],
+          "eye_angle_quartiles_in_time_degrees": [
+            1.27,
+            13.56,
+            19.3,
+            13.61,
+            1.33
+          ],
+          "matched_control_mean_absolute_angle_error_degrees": 0.044,
+          "matched_control_max_absolute_angle_error_degrees": 0.247,
+          "orange_component_detections": 121,
+          "max_top_left_32px_adjacent_mean_rgb_change": 0.0,
+          "orange_component_bounds_xy_px": [
+            [
+              176.14,
+              217.34
+            ],
+            [
+              47.98,
+              103.38
+            ]
+          ]
+        },
+        "cut": {
+          "source_mp4_sha256": "9cd7b7dda59a52446fa84dd1bb650703257504e2dae359222dfddd89171c110d",
+          "master_mp4_sha256": "2399f5182b0fad17200825e8978c231db5743b001a60f3ac916301b856fc9713",
+          "delivered_frames_checked": 360,
+          "max_frame_mean_absolute_rgb_error": 1.52764,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        }
+      },
+      "ubuntu": {
+        "receipt": {
+          "schema": "factory.beacon-authored-tilt.v1",
+          "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+          "frames": 121,
+          "fps": 8,
+          "head_rotation_degrees": -18,
+          "render_s": 3.7374,
+          "mp4_sha256": "f34411eb98aa6f8c5aca4d2a14011b06c87b120d53ec37973d699618164c0ed0"
+        },
+        "visual": {
+          "source_rgb_sha256": "d3487c844b29bf309d16e9b70323413bb64ddf93776810dfb835e6ac9493c940",
+          "distinct_decoded_frames": 114,
+          "eye_pair_detections": 121,
+          "eye_angle_range_degrees": [
+            1.27,
+            19.3
+          ],
+          "eye_angle_quartiles_in_time_degrees": [
+            1.27,
+            13.56,
+            19.3,
+            13.61,
+            1.33
+          ],
+          "matched_control_mean_absolute_angle_error_degrees": 0.044,
+          "matched_control_max_absolute_angle_error_degrees": 0.247,
+          "orange_component_detections": 121,
+          "max_top_left_32px_adjacent_mean_rgb_change": 0.0,
+          "orange_component_bounds_xy_px": [
+            [
+              176.14,
+              217.34
+            ],
+            [
+              47.98,
+              103.38
+            ]
+          ]
+        },
+        "cut": {
+          "source_mp4_sha256": "f34411eb98aa6f8c5aca4d2a14011b06c87b120d53ec37973d699618164c0ed0",
+          "master_mp4_sha256": "4a797cadc9dbdac5198998a875bda2736f7ef9a620a7387d64970e9259cdbba9",
+          "delivered_frames_checked": 360,
+          "max_frame_mean_absolute_rgb_error": 1.52764,
+          "database_reopen_replayed": true,
+          "other_account_rejected": true,
+          "withdrawal_rejected": true
+        }
+      }
+    }
+  },
+  "decision": "Use the authored rig for this exact motion. Keep the 121-frame layout and sparse neural keyframes as engineering probes. Long-form model generation ran on this 6 GiB device; independent motion quality and multi-character generalization require further qualification.",
+  "native_runtime_inspection": {
+    "configured_host_package": "rea-agents",
+    "host_package_version": "6.7.0",
+    "package_manifest_sha256": "3f6c47fb12c8388f291a21e7f99a876495d03aee671b3b6a0708dd12d6ebb570",
+    "configured_launcher_sha256": "ed06cee49505b95a3cc5fceb1b4b279167e26df86227c644bb366ffffdbaf738",
+    "native_artifacts_inspected": [
+      {
+        "name": "pillow",
+        "bytes": 2489856,
+        "sha256": "676e119107b4787c79532c97a0aaa7fbfc891bd267fdbaf5b2888e3b68f0f29f",
+        "format": "pe32-plus",
+        "coverage": {
+          "status": "complete",
+          "examined_entries": 3,
+          "resources": 1
+        },
+        "provider": {
+          "id": "rea-pe-resources",
+          "name": "REA PE resource parser",
+          "version": "1"
+        },
+        "evidence_id": "ev_78ffa0236d5f88160480acadea3f64fe66ab11c5ee1e033e8cbb5c2e78222fbb"
+      },
+      {
+        "name": "opencv",
+        "bytes": 86293504,
+        "sha256": "f1e76ab01cf4d33af780adf8ada1a26c5eaeecc55d2cbe8a5e288195e8f9b0dd",
+        "format": "pe32-plus",
+        "coverage": {
+          "status": "complete",
+          "examined_entries": 3,
+          "resources": 1
+        },
+        "provider": {
+          "id": "rea-pe-resources",
+          "name": "REA PE resource parser",
+          "version": "1"
+        },
+        "evidence_id": "ev_d546d1c0732207a41bc9a8e9188e6e426d10fdc44e8514bd43bcb4f5c9a3c854"
+      }
+    ],
+    "scope": "Static Windows PE resource trees and complete binary hashes. Runtime geometry evidence is from the separate two-platform render. The configured MCP entry point is in the installed 6.7.0 package; the PE parser reports its own version 1."
+  },
+  "second_identity_tavi": {
+    "fixture": {
+      "character": "Factory original Tavi v1",
+      "geometry_sha256": "13bd13307d9591ec84a4be75db6bab24e3ba1a256f3d7edc29fccdf0840c1649",
+      "mapping_sha256": "8e1fb296e7bb8f96229890e43d98e6fd204a3cf5f2675c45023364a5863420da",
+      "neutral_pose": "All expression coefficients zero, Scene(256,440), rows 92:348.",
+      "reference_sha256": "7777b74b241c9e5ac7f3b463af689a5767f5442ffb2c69e58e494878af010cd6"
+    },
+    "runtime": {
+      "seed": 27,
+      "steps": 20,
+      "frames": 41,
+      "fps": 8,
+      "dimensions": [
+        256,
+        256
+      ],
+      "prompt": "One continuous locked frontal shot of the same original small teal robot with its asymmetric fins, rust crest, sand-colored faceplate and dark visor around two amber eyes. The amber eye on the viewer right slowly closes completely, stays closed briefly, then opens again. The other amber eye stays open. The head, body, camera and studio lighting remain still.",
+      "negative_prompt": "camera movement, cuts, flashing lights, human face, extra eyes, text, watermark",
+      "guidance_scale": 5.0,
+      "reference_sha256": "7777b74b241c9e5ac7f3b463af689a5767f5442ffb2c69e58e494878af010cd6",
+      "model_manifest_sha256": "77d33db7594931dfcac6412ee363cae925887d9a0ea28b0e3b8061caa64c80e8",
+      "raw_rgb_sha256": "561cc99df438a80d494808e98e6f193688e38ac6d65e40fdb02cab9fd1310600",
+      "mp4_sha256": "2e53c1f332a791a564ce38b84de304246442ba718fbda0cabebf52ec6c68722b",
+      "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+      "gpu_peak_allocated_bytes": 5217153536,
+      "gpu_peak_reserved_bytes": 5572132864,
+      "windows_peak_working_set_bytes": 7064166400,
+      "elapsed_stages_s": {
+        "start": 0.11,
+        "text_encoded": 120.391,
+        "models_ready": 177.719,
+        "denoising_step_1": 188.828,
+        "denoising_step_5": 198.063,
+        "denoising_step_10": 209.594,
+        "denoising_step_15": 221.203,
+        "denoising_step_20": 232.844,
+        "decoded": 239.844
+      },
+      "encoder": {
+        "tensors": 242,
+        "tokens": [
+          85,
+          21
+        ],
+        "unique_token_rows": 74
+      },
+      "transformer_tensors": 1264,
+      "conditioning": "first-frame",
+      "offload": "model",
+      "versions": {
+        "torch": "2.10.0+cu130",
+        "diffusers": "0.36.0",
+        "transformers": "4.54.0",
+        "gguf": "0.17.1",
+        "accelerate": "1.15.0"
+      }
+    },
+    "method": "All 41 decoded frames. Amber mask R>90, R-G>18, G-B>28 in fixed eye windows. Half-open columns [84,122) and [133,169), rows [93,120). Positive control uses the same original renderer and sets only eyeBlinkRight to 0.99. Pixel counts are sensitive to color and position.",
+    "original_amber_eye_area_left_right_px": [
+      227,
+      221
+    ],
+    "authored_positive_wink_area_left_right_px": [
+      227,
+      3
+    ],
+    "generated_left_eye_area_range_px": [
+      0,
+      200
+    ],
+    "generated_right_eye_area_range_px": [
+      31,
+      238
+    ],
+    "distinct_decoded_frames": 41,
+    "decoded_rgb_sha256": "6f393fa0babbec0d8de8a7936df892ec36742a0876f776d461f1a1b8010ef24a",
+    "assessment": "The asymmetric crest, fins and visor stay recognizable, but the mouth and nose visibly change. The viewer-right eye does not close as directed. The opposite eye dims toward the end. Use the existing rig for a required wink."
+  },
+  "speaking_head_control": {
+    "method": "Rotate the head layer and its Piper-timed mouth drawing around the same neck pivot. Render an action video without audio and submit the matching narration separately to the account-scoped editor. Undo the known affine transformations of the encoded frames and compare the mouth region to all seven silhouettes.",
+    "positive_wav_validation": "The earlier raw diagnostic JSON was rejected for the English WAV. The native generator's alignment packet passed the waveform hash and clock checks.",
+    "windows_ru": {
+      "schema": "factory.beacon-authored-tilt.v1",
+      "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+      "frames": 360,
+      "fps": 24,
+      "head_rotation_degrees": -18,
+      "render_s": 8.7924,
+      "mp4_sha256": "a366713c5d2a6e2864e3e6feaa860fee9cec353d80a95107efbf5877e02f1bde",
+      "speech": {
+        "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "alignment": {
+          "voice": "ru_RU-denis-medium",
+          "alignment_sha256": "8fa04cc0f1243c9c46d38ea6a824596d48b84f294b26f696dfcb2282961bf05f",
+          "native_token_count": 221,
+          "sample_rate": 22050,
+          "sample_count": 285358
+        },
+        "shape_track_sha256": "bce480cc258ddd0cb80ca72c13913544591c2b41093cc41999e5a485df01655d",
+        "decoded_mouths": {
+          "frames_checked": 360,
+          "counts": {
+            "X": 129,
+            "A": 18,
+            "B": 121,
+            "C": 16,
+            "D": 45,
+            "E": 16,
+            "F": 15
+          }
+        }
+      }
+    },
+    "ubuntu_ru": {
+      "schema": "factory.beacon-authored-tilt.v1",
+      "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+      "frames": 360,
+      "fps": 24,
+      "head_rotation_degrees": -18,
+      "render_s": 10.2291,
+      "mp4_sha256": "252a06fca0088a82a4a646edcd1680b7147a08d2ebb3aea42071bfcafd97bef6",
+      "speech": {
+        "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "alignment": {
+          "voice": "ru_RU-denis-medium",
+          "alignment_sha256": "8fa04cc0f1243c9c46d38ea6a824596d48b84f294b26f696dfcb2282961bf05f",
+          "native_token_count": 221,
+          "sample_rate": 22050,
+          "sample_count": 285358
+        },
+        "shape_track_sha256": "bce480cc258ddd0cb80ca72c13913544591c2b41093cc41999e5a485df01655d",
+        "decoded_mouths": {
+          "frames_checked": 360,
+          "counts": {
+            "X": 129,
+            "A": 18,
+            "B": 121,
+            "C": 16,
+            "D": 45,
+            "E": 16,
+            "F": 15
+          }
+        }
+      }
+    },
+    "windows_en": {
+      "schema": "factory.beacon-authored-tilt.v1",
+      "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+      "frames": 120,
+      "fps": 24,
+      "head_rotation_degrees": -18,
+      "render_s": 2.8154,
+      "mp4_sha256": "16134654ce65929eb083de7a1c72d04b9ffb34df8d436c78bb16dd7228ebde11",
+      "speech": {
+        "wav_sha256": "82f846a3bedb4dd188e47d26fb456cdd3074ebf28aaecb71961b6139c50d264c",
+        "alignment": {
+          "voice": "en_US-joe-medium",
+          "alignment_sha256": "4738f80163a47e8a5a63951fce9ac00edba3ded382607833e1917f1c782e7a37",
+          "native_token_count": 84,
+          "sample_rate": 22050,
+          "sample_count": 106240
+        },
+        "shape_track_sha256": "666b0bbfe2bdb539dfeb412b8d3c41146cc04388b7b73b42ba7781cac915c9f4",
+        "decoded_mouths": {
+          "frames_checked": 120,
+          "counts": {
+            "X": 25,
+            "A": 3,
+            "B": 53,
+            "C": 12,
+            "D": 11,
+            "E": 12,
+            "F": 4
+          }
+        }
+      }
+    },
+    "ubuntu_en": {
+      "schema": "factory.beacon-authored-tilt.v1",
+      "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+      "frames": 120,
+      "fps": 24,
+      "head_rotation_degrees": -18,
+      "render_s": 3.3759,
+      "mp4_sha256": "8f20dc58d665596c931fca72f307bf7a50ede64226d1222a96f79a6b0609c830",
+      "speech": {
+        "wav_sha256": "82f846a3bedb4dd188e47d26fb456cdd3074ebf28aaecb71961b6139c50d264c",
+        "alignment": {
+          "voice": "en_US-joe-medium",
+          "alignment_sha256": "4738f80163a47e8a5a63951fce9ac00edba3ded382607833e1917f1c782e7a37",
+          "native_token_count": 84,
+          "sample_rate": 22050,
+          "sample_count": 106240
+        },
+        "shape_track_sha256": "666b0bbfe2bdb539dfeb412b8d3c41146cc04388b7b73b42ba7781cac915c9f4",
+        "decoded_mouths": {
+          "frames_checked": 120,
+          "counts": {
+            "X": 25,
+            "A": 3,
+            "B": 53,
+            "C": 12,
+            "D": 11,
+            "E": 12,
+            "F": 4
+          }
+        }
+      }
+    },
+    "ru_factory_cut": {
+      "windows": {
+        "source_mp4_sha256": "a366713c5d2a6e2864e3e6feaa860fee9cec353d80a95107efbf5877e02f1bde",
+        "master_mp4_sha256": "d3b71beea8cd0d8bd287dc5df6ddea7335f4ce8250fae869f2ed81bc339c3403",
+        "delivered_frames_checked": 360,
+        "max_frame_mean_absolute_rgb_error": 1.49971,
+        "database_reopen_replayed": true,
+        "other_account_rejected": true,
+        "withdrawal_rejected": true
+      },
+      "ubuntu": {
+        "source_mp4_sha256": "252a06fca0088a82a4a646edcd1680b7147a08d2ebb3aea42071bfcafd97bef6",
+        "master_mp4_sha256": "c22250d23da3cb45d3d593b90f9a88647146daf15ea876b74575ea30442572f2",
+        "delivered_frames_checked": 360,
+        "max_frame_mean_absolute_rgb_error": 1.49971,
+        "database_reopen_replayed": true,
+        "other_account_rejected": true,
+        "withdrawal_rejected": true
+      }
+    },
+    "ru_master_mouth_and_audio_check": {
+      "windows": {
+        "frames_checked": 360,
+        "counts": {
+          "X": 129,
+          "A": 18,
+          "B": 121,
+          "C": 16,
+          "D": 45,
+          "E": 16,
+          "F": 15
+        },
+        "master_sha256": "d3b71beea8cd0d8bd287dc5df6ddea7335f4ce8250fae869f2ed81bc339c3403",
+        "source_wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "decoded_peak_correlation_lag_samples": 0,
+        "zero_lag_pearson_correlation": 0.998235,
+        "sample_rate": 22050
+      },
+      "ubuntu": {
+        "frames_checked": 360,
+        "counts": {
+          "X": 129,
+          "A": 18,
+          "B": 121,
+          "C": 16,
+          "D": 45,
+          "E": 16,
+          "F": 15
+        },
+        "master_sha256": "c22250d23da3cb45d3d593b90f9a88647146daf15ea876b74575ea30442572f2",
+        "source_wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "decoded_peak_correlation_lag_samples": 0,
+        "zero_lag_pearson_correlation": 0.99712,
+        "sample_rate": 22050
+      }
+    }
+  },
+  "regression": {
+    "account_scoped_17_frame_sha256": "e18d08313fdcdfb81bb988b219e8170ac8cc3168c27cd84a6fdd770046c8530f",
+    "windows_targeted_tests": 23,
+    "cli_browser_cpu_edit": "Two fresh Factory CLI exports reproduced the complete CPU browser job receipt and master. The CLI refused the video-only selection for the still push-in."
+  }
+}

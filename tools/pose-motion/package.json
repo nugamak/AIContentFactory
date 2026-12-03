@@ -1,0 +1,7 @@
+{
+  "name": "factory-pose-motion",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.6.0" },
+  "dependencies": { "three": "0.187.0" }
+}

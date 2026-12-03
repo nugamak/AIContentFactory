@@ -1,0 +1,416 @@
+{
+  "decision": "DEFER as an additional Factory scene signal on this evidence",
+  "tested_factory_revision": "e3522ecc479218e397b06a0f5989df551ecc15ee",
+  "upstream_detector": "https://github.com/Breakthrough/PySceneDetect/blob/facff3b7c4db4cd30ffcb7cd17a6d3262ebe2ec2/scenedetect/detectors/adaptive_detector.py",
+  "runtime": {
+    "os": "Windows",
+    "pyscenedetect": "0.7.4-dev0",
+    "opencv": "5.0.0"
+  },
+  "method": "Four original synthetic controls and six controlled edits of licensed source recordings. Cut positions are known from assembly before detector execution. One-to-one matching within one frame. Factory runs its regular _scene_times implementation with scdet 10. PySceneDetect uses AdaptiveDetector defaults (15-frame minimum) and a second run with a three-frame minimum. Factory times one call inside its worker process; PySceneDetect times two runs per clip and reports their median.",
+  "limitations": "Two games and one garden shot. Same-background jumps count as editorial cuts. This corpus does not characterize arbitrary commercial footage or downstream selection quality.",
+  "sources": [
+    {
+      "project": "kitao/pyxel",
+      "revision": "4b77e3c165981af3b9edff82f5df1376cbce89f7",
+      "source_file": "docs/images/02_jump_game.gif",
+      "url": "https://raw.githubusercontent.com/kitao/pyxel/4b77e3c165981af3b9edff82f5df1376cbce89f7/docs/images/02_jump_game.gif",
+      "git_blob_sha1": "3234fe4273a2f6006ef73e511643a3f12d0c9954",
+      "filename": "02_jump_game.gif",
+      "size": 831593,
+      "sha256": "ee645d68111116f86eddc4230ba2d1d7b345bd54d67b7c61724cf1d3fdd2ee6d",
+      "license": "MIT",
+      "author": "Takashi Kitao",
+      "license_url": "https://github.com/kitao/pyxel/blob/4b77e3c165981af3b9edff82f5df1376cbce89f7/LICENSE"
+    },
+    {
+      "project": "kitao/pyxel",
+      "revision": "4b77e3c165981af3b9edff82f5df1376cbce89f7",
+      "source_file": "docs/images/09_shooter.gif",
+      "url": "https://raw.githubusercontent.com/kitao/pyxel/4b77e3c165981af3b9edff82f5df1376cbce89f7/docs/images/09_shooter.gif",
+      "git_blob_sha1": "a188fc8af0a885e67d1a7f5140c04a0e621ca2ae",
+      "filename": "09_shooter.gif",
+      "size": 491482,
+      "sha256": "a1d2b98f932d9aefc392f141627f75cfbf2c6b733d7aadfdc79f71fde0f5f8b1",
+      "license": "MIT",
+      "author": "Takashi Kitao",
+      "license_url": "https://github.com/kitao/pyxel/blob/4b77e3c165981af3b9edff82f5df1376cbce89f7/LICENSE"
+    },
+    {
+      "project": "mdn/interactive-examples",
+      "revision": "13024db581b08fae11a0ca229497198b9b0534e7",
+      "source_file": "live-examples/media/cc0-videos/flower.mp4",
+      "url": "https://raw.githubusercontent.com/mdn/interactive-examples/13024db581b08fae11a0ca229497198b9b0534e7/live-examples/media/cc0-videos/flower.mp4",
+      "git_blob_sha1": "bd91051dc5b10dc351ea06e5430dd335fb1ffb14",
+      "filename": "flower.mp4",
+      "size": 1128375,
+      "sha256": "0cd83d944a6ca7822b4a8306cecc60a36e859b041f6702c6a1ad9ead78924451",
+      "license": "CC0-1.0",
+      "author": "MDN contributors",
+      "license_url": "https://github.com/mdn/interactive-examples/blob/13024db581b08fae11a0ca229497198b9b0534e7/LICENSE"
+    }
+  ],
+  "summary": {
+    "factory": {
+      "correct": 10,
+      "spurious": 0,
+      "missed": 2,
+      "median_fixture_wall_seconds": 0.1376
+    },
+    "pyscene_default": {
+      "correct": 8,
+      "spurious": 4,
+      "missed": 4,
+      "median_fixture_wall_seconds": 0.2148
+    },
+    "pyscene_short": {
+      "correct": 10,
+      "spurious": 4,
+      "missed": 2,
+      "median_fixture_wall_seconds": 0.2125
+    }
+  },
+  "fixtures": [
+    {
+      "fixture": "hard_cuts",
+      "sha256": "da3603a0d81ec564f6d8b67ef9b507711716fb9bace04c5b75b86297d63efe15",
+      "frames": 180,
+      "fps": 30.0,
+      "expected": [
+        60,
+        120
+      ],
+      "observed": {
+        "factory": [
+          60,
+          120
+        ],
+        "pyscene_default": [
+          60,
+          120
+        ],
+        "pyscene_short": [
+          60,
+          120
+        ]
+      },
+      "seconds": {
+        "factory": 0.129,
+        "pyscene_default": 0.2518,
+        "pyscene_short": 0.2407
+      },
+      "source_edits": "original synthetic control"
+    },
+    {
+      "fixture": "continuous_bounce",
+      "sha256": "b19be0ef315da43bed8b0d82c0681a7c629703097a05452e3e9191d235bdaf98",
+      "frames": 180,
+      "fps": 30.0,
+      "expected": [],
+      "observed": {
+        "factory": [],
+        "pyscene_default": [],
+        "pyscene_short": []
+      },
+      "seconds": {
+        "factory": 0.1283,
+        "pyscene_default": 0.254,
+        "pyscene_short": 0.2434
+      },
+      "source_edits": "original synthetic control"
+    },
+    {
+      "fixture": "continuous_motion",
+      "sha256": "5ed3539248d9f1017986792ee801bd421f64e948de30464c29069f3fb9aa4a53",
+      "frames": 180,
+      "fps": 30.0,
+      "expected": [],
+      "observed": {
+        "factory": [],
+        "pyscene_default": [
+          38,
+          76,
+          114,
+          152
+        ],
+        "pyscene_short": [
+          38,
+          76,
+          114,
+          152
+        ]
+      },
+      "seconds": {
+        "factory": 0.1236,
+        "pyscene_default": 0.2634,
+        "pyscene_short": 0.2438
+      },
+      "source_edits": "original synthetic control"
+    },
+    {
+      "fixture": "short_insert",
+      "sha256": "52383672a5420f0b62a13d264431da55a432fcccda4b0cd75efc00fa0d29d08a",
+      "frames": 125,
+      "fps": 30.0,
+      "expected": [
+        60,
+        65
+      ],
+      "observed": {
+        "factory": [
+          60,
+          65
+        ],
+        "pyscene_default": [
+          60
+        ],
+        "pyscene_short": [
+          60,
+          65
+        ]
+      },
+      "seconds": {
+        "factory": 0.1288,
+        "pyscene_default": 0.1822,
+        "pyscene_short": 0.1774
+      },
+      "source_edits": "original synthetic control"
+    },
+    {
+      "fixture": "outdoor_continuous",
+      "sha256": "b6642934de31052347136f61282dc3202489f69ede1ecab8589ad43640f0546d",
+      "frames": 96,
+      "fps": 24.0,
+      "expected": [],
+      "observed": {
+        "factory": [],
+        "pyscene_default": [],
+        "pyscene_short": []
+      },
+      "seconds": {
+        "factory": 0.1392,
+        "pyscene_default": 0.1698,
+        "pyscene_short": 0.1631
+      },
+      "source_edits": [
+        {
+          "file": "flower.mp4",
+          "start_seconds": 0,
+          "frames": 96,
+          "crop": null
+        }
+      ]
+    },
+    {
+      "fixture": "game_continuous",
+      "sha256": "7b32690372a5b63070727cd74a6ecd9c9d187b888b8d30cbefc66ce5a4edfd65",
+      "frames": 120,
+      "fps": 24.0,
+      "expected": [],
+      "observed": {
+        "factory": [],
+        "pyscene_default": [],
+        "pyscene_short": []
+      },
+      "seconds": {
+        "factory": 0.1476,
+        "pyscene_default": 0.204,
+        "pyscene_short": 0.1939
+      },
+      "source_edits": [
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 1,
+          "frames": 120,
+          "crop": null
+        }
+      ]
+    },
+    {
+      "fixture": "game_hard_cuts",
+      "sha256": "bd1e237ec51c6eaef22abdba97294960cf3b820d67a46037186684090c847b7c",
+      "frames": 180,
+      "fps": 24.0,
+      "expected": [
+        60,
+        120
+      ],
+      "observed": {
+        "factory": [
+          60,
+          120
+        ],
+        "pyscene_default": [
+          60,
+          120
+        ],
+        "pyscene_short": [
+          60,
+          120
+        ]
+      },
+      "seconds": {
+        "factory": 0.1518,
+        "pyscene_default": 0.2713,
+        "pyscene_short": 0.275
+      },
+      "source_edits": [
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 0,
+          "frames": 60,
+          "crop": null
+        },
+        {
+          "file": "09_shooter.gif",
+          "start_seconds": 2,
+          "frames": 60,
+          "crop": null
+        },
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 5,
+          "frames": 60,
+          "crop": null
+        }
+      ]
+    },
+    {
+      "fixture": "game_same_view_jump_cuts",
+      "sha256": "976ad2e410e5adff4c3016507b68044f66c7a7d703af1ce754c92e59ac7b0947",
+      "frames": 144,
+      "fps": 24.0,
+      "expected": [
+        48,
+        96
+      ],
+      "observed": {
+        "factory": [],
+        "pyscene_default": [],
+        "pyscene_short": []
+      },
+      "seconds": {
+        "factory": 0.1532,
+        "pyscene_default": 0.2256,
+        "pyscene_short": 0.231
+      },
+      "source_edits": [
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 0,
+          "frames": 48,
+          "crop": null
+        },
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 6,
+          "frames": 48,
+          "crop": null
+        },
+        {
+          "file": "02_jump_game.gif",
+          "start_seconds": 3,
+          "frames": 48,
+          "crop": null
+        }
+      ]
+    },
+    {
+      "fixture": "outdoor_reframed_edits",
+      "sha256": "788d7c646af5918c8bdb164951ddf5c635e7871bad7f4567e81b444a18a46021",
+      "frames": 108,
+      "fps": 24.0,
+      "expected": [
+        36,
+        72
+      ],
+      "observed": {
+        "factory": [
+          36,
+          72
+        ],
+        "pyscene_default": [
+          36,
+          72
+        ],
+        "pyscene_short": [
+          36,
+          72
+        ]
+      },
+      "seconds": {
+        "factory": 0.1462,
+        "pyscene_default": 0.1799,
+        "pyscene_short": 0.1757
+      },
+      "source_edits": [
+        {
+          "file": "flower.mp4",
+          "start_seconds": 0,
+          "frames": 36,
+          "crop": null
+        },
+        {
+          "file": "flower.mp4",
+          "start_seconds": 2,
+          "frames": 36,
+          "crop": "crop=iw/2:ih/2:iw*0.25:ih*0.15"
+        },
+        {
+          "file": "flower.mp4",
+          "start_seconds": 3.3,
+          "frames": 36,
+          "crop": null
+        }
+      ]
+    },
+    {
+      "fixture": "game_outdoor_short_insert",
+      "sha256": "f6a12a2fac22c4c2bb7c663dc66e766b58c62b3d4112db54c04d27894cd65d1e",
+      "frames": 101,
+      "fps": 24.0,
+      "expected": [
+        48,
+        53
+      ],
+      "observed": {
+        "factory": [
+          48,
+          53
+        ],
+        "pyscene_default": [
+          48
+        ],
+        "pyscene_short": [
+          48,
+          53
+        ]
+      },
+      "seconds": {
+        "factory": 0.1361,
+        "pyscene_default": 0.1677,
+        "pyscene_short": 0.1676
+      },
+      "source_edits": [
+        {
+          "file": "09_shooter.gif",
+          "start_seconds": 2,
+          "frames": 48,
+          "crop": null
+        },
+        {
+          "file": "flower.mp4",
+          "start_seconds": 2,
+          "frames": 5,
+          "crop": null
+        },
+        {
+          "file": "09_shooter.gif",
+          "start_seconds": 4,
+          "frames": 48,
+          "crop": null
+        }
+      ]
+    }
+  ]
+}

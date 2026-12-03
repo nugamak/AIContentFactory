@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
+import textwrap
 import wave
+from time import perf_counter
 from io import BytesIO
 from pathlib import Path
 
@@ -13,6 +16,7 @@ from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.core.ids import hash_payload, sha256_hex
 from factory.backend.creative.models import CreativeReference, CreativeVersion
+from factory.backend.creative.still_camera import push_in_filter
 from factory.backend.database.base import write_transaction
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
@@ -53,7 +57,10 @@ def _context(conn, slug, packet):
         if latest is None or actor["payload"]["person"] != "fictional" or latest["person"] != "fictional":
             refuse("CUT_FICTIONAL_CAST_REQUIRED")
         current[key] = latest
-    return account, doc["shots"], (width, height), current
+    shots = [{**shot, "scene_id": authored.get("scene_id") or
+              f"legacy:{entry['plan_id']}:{entry['plan_version']}:{shot['number']}"}
+             for authored, shot in zip(doc["plan"]["shots"], doc["shots"], strict=True)]
+    return account, shots, (width, height), current
 
 
 def _eligible(ref, current):
@@ -77,17 +84,23 @@ def selection_options(conn, slug, packet):
         options = [{k: ref[k] for k in ("digest", "role", "media")} for ref in refs
                    if ref["digest"] in available and _eligible(ref, current)
                    and sum(r["digest"] == ref["digest"] for r in refs) == 1]
-        choices.append({"number": shot["number"], "options": options})
+        choices.append({"number": shot["number"], "scene_id": shot["scene_id"],
+                        "direction_sha256": _direction_key(shot), "options": options})
     return choices
 
 
-def validate_selection(conn, slug, packet, choices, narration_grant=None):
+def _direction_key(shot):
+    return hash_payload({k: v for k, v in shot.items() if k not in ("number", "start_s", "end_s", "references", "scene_id")})
+
+
+def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=(), lines=()):
     """Validate operator choices against current rows without reading the media blobs."""
-    _selection(conn, slug, packet, choices, with_bytes=False)
+    frames, _, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
+    _lines(conn, slug, frames, lines, with_bytes=False)
     _narration(conn, slug, narration_grant, with_bytes=False)
 
 
-def _selection(conn, slug, packet, choices, *, with_bytes):
+def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
     account, shots, size, current = _context(conn, slug, packet)
     if len(choices) != len(shots):
         refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
@@ -100,11 +113,12 @@ def _selection(conn, slug, packet, choices, *, with_bytes):
         key = ref["character_id"]
         if not _eligible(ref, current):
             refuse("CUT_REFERENCE_PERMISSION_REQUIRED")
-        frames.append({"shot": shot["number"], "start_s": shot["start_s"], "end_s": shot["end_s"],
-                       "sha256": digest, "character_id": key, "character_version": ref["character_version"],
+        frames.append({"shot": shot["number"], "scene_id": shot["scene_id"], "start_s": shot["start_s"], "end_s": shot["end_s"],
+                       "direction_sha256": _direction_key(shot), "sha256": digest, "character_id": key, "character_version": ref["character_version"],
                        "role": ref["role"], "rights": ref["rights"],
                        "rights_evidence_sha256": sha256_hex(ref["evidence"])})
     media = {}
+    stills = set()
     for digest in set(choices):
         columns = [CreativeReference.media_type]
         if with_bytes:
@@ -113,10 +127,19 @@ def _selection(conn, slug, packet, choices, *, with_bytes):
             CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
         if row is None or row.media_type not in FORMATS:
             refuse("CUT_REFERENCE_UNAVAILABLE")
+        if row.media_type.startswith("image/"):
+            stills.add(digest)
         if with_bytes:
             if len(row.data) > 4 * 1024 * 1024 or sha256_hex(row.data) != digest:
                 refuse("CUT_REFERENCE_CHANGED")
             media[digest] = (row.media_type, row.data)
+    if push_in_shots:
+        eligible = {f["shot"] for f in frames if f["sha256"] in stills}
+        if not all(type(n) is int and n in eligible for n in push_in_shots):
+            refuse("CUT_PUSH_IN_REQUIRES_SELECTED_STILL")
+        for frame in frames:
+            if frame["shot"] in push_in_shots:
+                frame["camera_effect"] = "push_in_2d"
     return frames, size, media
 
 
@@ -180,7 +203,25 @@ def _narration(conn, slug, grant, *, with_bytes):
                   "sample_rate": rate, "sample_count": count, "channels": channels}
 
 
-def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None):
+def _lines(conn, slug, frames, lines, *, with_bytes):
+    selected = {frame["scene_id"]: frame for frame in frames}
+    result = {}
+    for line in lines:
+        key = line["scene_id"]
+        frame = selected.get(key)
+        if (key in result or not frame or frame["sha256"] != line["visual_sha256"]
+                or bool(frame.get("camera_effect")) != line["push_in"]):
+            refuse("CUT_DIALOGUE_TAKE_CHANGED")
+        audio = _narration(conn, slug, (line["digest"], line["rights"], line["evidence"]), with_bytes=with_bytes)
+        if audio and audio[1]["sample_count"] > audio[1]["sample_rate"] * (frame["end_s"] - frame["start_s"]):
+            refuse("CUT_DIALOGUE_TOO_LONG")
+        if any(ord(c) < 32 for c in line["caption"]):
+            refuse("CUT_CAPTION_INVALID")
+        result[key] = (audio, line["caption"])
+    return result
+
+
+def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *, cache=None, lines=None):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -189,6 +230,11 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     if encoder is None or probe is None:
         refuse("CUT_FFMPEG_REQUIRED")
     width, height = size
+    build = ffmpeg.fingerprint(tools) if cache else None
+    if cache and not build:
+        refuse("CUT_FFMPEG_REQUIRED")
+    lines = lines or {}
+    captions_font = Path(__file__).parents[1] / "review/fonts/inter-4.1/Inter-Regular.ttf"
     sources = {}
     for digest, (kind, data) in media.items():
         suffix, demuxer = FORMATS[kind]
@@ -207,33 +253,72 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         duration = frame["end_s"] - frame["start_s"]
         name = f"scene-{frame['shot']}.mp4"
         args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
-        if demuxer == "image2":
-            args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
+        if frame.get("camera_effect") == "push_in_2d":
+            args += ["-pattern_type", "none"]
+            filters = push_in_filter(width, height, 24 * duration, 24)
+        else:
+            filters = (f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
+                       f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
+            if demuxer == "image2":
+                args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
+        caption_input = None
+        line = lines.get(frame.get("scene_id"))
+        if line and line[1]:
+            audio, caption = line
+            until = audio[1]["sample_count"] / audio[1]["sample_rate"]
+            wrapped = "\n".join(textwrap.wrap(caption, width=34))
+            (work / "caption.txt").write_text(wrapped, encoding="utf-8")
+            shutil.copyfile(captions_font, work / "caption.ttf")
+            caption_input = [wrapped, sha256_file(captions_font)]
+            filters += (f",drawtext=fontfile=caption.ttf:textfile=caption.txt:expansion=none:fontsize={max(14,width//25)}:"
+                        f"fontcolor=white:box=1:boxcolor=black@0.75:x=(w-tw)/2:y=h*0.88-th:enable='lt(t,{until:.9f})'")
         args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name, "-map", "0:v:0", "-an",
-                 "-map_metadata", "-1", "-filter_threads", "1", "-vf",
-                 f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
-                 f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1",
-                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
-                 "-pix_fmt", "yuv420p", name]
+                 "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters,
+                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
+        if demuxer == "mov" and settings.reference_cut_video_crf is not None:
+            args += ["-crf", str(settings.reference_cut_video_crf)]
+        args += ["-pix_fmt", "yuv420p", name]
         _check_cancel(cancel)
-        encoded = ffmpeg.run(encoder, args, cwd=work, timeout=120, cancel=cancel)
-        _check_cancel(cancel)
-        if not encoded.ok:
-            refuse("CUT_SCENE_RENDER_FAILED")
+        started = perf_counter()
+        key = hash_payload([build.sha256, args[:-1], caption_input]) if cache else None
+        producer = cache.restore(key, work / name) if cache else None
+        if producer is None:
+            encoded = ffmpeg.run(encoder, args, cwd=work, timeout=120, cancel=cancel)
+            _check_cancel(cancel)
+            if not encoded.ok:
+                refuse("CUT_SCENE_RENDER_FAILED")
         streams = _probe(probe, work / name, "mov", work, cancel)
         if len(streams) != 1 or int(streams[0].get("nb_frames", 0)) != 24 * duration:
             refuse("CUT_REFERENCE_TOO_SHORT")
         segments.append(name)
+        if cache:
+            cache.record(frame, key, work / name, producer, started)
     (work / "scenes.txt").write_text("".join(f"file '{name}'\n" for name in segments), encoding="ascii")
     output = result_dir / "reference-cut.mp4"
     audio_input = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
     if narration is not None:
         (work / "narration.wav").write_bytes(narration[0])
         audio_input = ["-protocol_whitelist", "file", "-f", "wav", "-i", "narration.wav"]
+    mix_args = ["-map", "1:a:0", "-af", "apad"]
+    if lines:
+        graph = ["[1:a]aresample=48000,aformat=channel_layouts=mono,apad[bed]"]
+        pads = ["[bed]"]
+        for frame in frames:
+            line = lines.get(frame["scene_id"])
+            if not line:
+                continue
+            i = len(pads) + 1
+            fname = f"line-{i}.wav"
+            (work / fname).write_bytes(line[0][0])
+            audio_input += ["-protocol_whitelist", "file", "-f", "wav", "-i", fname]
+            graph.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono,adelay={frame['start_s']*1000}[a{i}]")
+            pads.append(f"[a{i}]")
+        graph.append("".join(pads)+f"amix=inputs={len(pads)}:normalize=0,alimiter=latency=1[mix]")
+        mix_args = ["-filter_complex", ";".join(graph), "-map", "[mix]"]
     final = ffmpeg.run(encoder, ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file",
         "-f", "concat", "-safe", "1", "-i", "scenes.txt", *audio_input,
-        "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac",
-        "-ar", "48000", "-ac", "1", "-af", "apad", "-t", "15", "-movflags", "+faststart", str(output)],
+        "-map", "0:v:0", *mix_args, "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac",
+        "-ar", "48000", "-ac", "1", "-t", "15", "-movflags", "+faststart", str(output)],
         cwd=work, timeout=60, cancel=cancel)
     _check_cancel(cancel)
     if not final.ok:
@@ -248,7 +333,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     return output
 
 
-def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None):
+def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None, push_in_shots=(), lines=(), cache=None):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if (not isinstance(packet, dict) or packet.get("schema") != "factory.daily-production.v1"
@@ -259,8 +344,9 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
     if hash_payload(authoritative) != hash_payload(packet):
         refuse("CUT_PACKET_STALE")
     with engine.connect() as conn:
-        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True)
+        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True, push_in_shots=push_in_shots)
         narration = _narration(conn, slug, narration_grant, with_bytes=True)
+        local_lines = _lines(conn, slug, frames, lines, with_bytes=True)
     out = Path(out).absolute()
     if out.exists() or not out.parent.is_dir():
         refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
@@ -268,7 +354,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         work = Path(tmp)
         result = work / "result"
         result.mkdir()
-        output = _render(settings, frames, size, media, work, result, narration, cancel)
+        extra = {"cache": cache, "lines": local_lines} if cache or local_lines else {}
+        output = _render(settings, frames, size, media, work, result, narration, cancel, **extra)
         receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
                    "plan_sha256": packet["plan_sha256"], "account_slug": slug, "frames": frames,
@@ -277,10 +364,18 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "audio": "recorded_narration" if narration else "silent_aac",
                    "narration": narration[1] if narration else None,
                    "model": None, "approval": None}
+        if cache:
+            receipt["segments"] = cache.events
+        if local_lines:
+            receipt["audio"] = "take_dialogue_mix"
+            receipt["lines"] = {key: {**audio[1], "caption": caption} for key, (audio, caption) in local_lines.items()}
+        if settings.reference_cut_video_crf is not None and any(kind == "video/mp4" for kind, _ in media.values()):
+            receipt["reference_video_crf"] = settings.reference_cut_video_crf
         (result / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
         with write_transaction(engine) as conn:
-            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False)
+            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
             _narration(conn, slug, narration_grant, with_bytes=False)
+            _lines(conn, slug, final, lines, with_bytes=False)
             _check_cancel(cancel)
             if frames != final or size != final_size:
                 refuse("CUT_PACKET_STALE")

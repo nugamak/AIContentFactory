@@ -1,0 +1,55 @@
+# Exact Open Story source and selective Daily edits
+
+## Source identity and component decisions
+
+The supplied project is [sirlifehacker/open-story at 6a0652d](https://github.com/sirlifehacker/open-story/tree/6a0652dd21fd44cfa6d316bb759ec42f3347d527), GitHub repository 1481308060. Its December 4 pin is an addition to the December 3 upstream snapshot. [openstory-so/openstory at 1cbca38](https://github.com/openstory-so/openstory/tree/1cbca38ee6e6dc4b2c4c7bd78604e061747080ce) is repository 1046009292. Its input-manifest comparison informed the earlier revision preview. The [supplied locator crosswalk](SUPPLIED_URL_CROSSWALK.csv) covers the project URLs in the current request, the two available Factory briefs with literal URLs, and the explicit owner/repo list in the OSS harvest brief. It contains 34 exact upstream identities, the Factory destination and 32 external URLs. Ten external URLs have exact register matches. The other 22 remain listed with their original URLs as design/product references.
+
+| Component at the supplied revision | Factory counterpart and decision |
+|---|---|
+| [app-ui.js, stage drawing and coordinate conversion](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-ui.js#L79) and [app-core.js, subject and pose](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-core.js#L169) | The stage locates cast, props and camera in common world coordinates. ShotPlan currently stores subject, target and spatial direction as text. Next isolate the world-to-stage transform and camera frustum using two Factory subjects and one prop. Keep the shot version as owner of the placement. |
+| [app-core.js, usedFor and opt](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-core.js#L130) | Adapted the spherical sensor fit and both field-of-view angles into the existing Python compiler. In Creative Library choose structured previs, a fixed aspect ratio, an explicit focal length and the 36 × 24 mm sensor. Compile or freeze to see both angles and export the active gate in the camera plan. At 50 mm the horizontal angle is 39.60° for 16:9 and 15.38° for 9:16. The original JS functions ran under Node with a spherical lens and a full-frame test body. All [nine reference cases](OPEN_STORY_OPTICS.json) are checked through the Factory preview API. |
+| [Depth of field and framing](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-core.js#L191) | Shot size, camera height, subject distance, iris and near/far focus can enrich Director Rules. Defer focus ranges until ShotPlan has explicit distance and aperture. |
+| [Lighting, lens setup and still preview](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-ui.js#L399) and [WebGL engine](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/engine.js) | The still renderer consumes the staged pose, lens and current location light. Factory has authored lighting cues and a Director continuity model. The full stage needs scene geometry, a WebGL surface and its own preview QA. Source inspected. |
+| [frameText, buildSegs and plainPrompt](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/src/app-core.js#L248) | Staged subject and camera geometry generate framing and focus language. Preserve Factory's bilingual compiler, card provenance and provider capability checks. Consider an optional computed framing cue once stage positions exist. |
+
+The transferred camera calculation carries the [upstream MIT notice](../../factory/backend/creative/licenses/open-story.txt). The separate [asset terms](https://github.com/sirlifehacker/open-story/blob/6a0652dd21fd44cfa6d316bb759ec42f3347d527/ASSETS.md) grant MIT use of sets, material/sky/plant images, the invented car and prompts. They limit Mara, Don, the film character and associated files to uses within the original tool or forks and captures of it. The acceptance films use Factory's Beacon.
+
+## Daily workflow
+
+1. In Daily, open **Edit a video from references**. Choose a visual per scene. A recorded narration starts at program time zero. Expand **Selected take dialogue** to add a licensed WAV and optional caption. The caption is baked into the picture for the recording's duration.
+2. Render the edit. For another edition, **Restore selections from an edit** loads the previously chosen visual, camera effect, take dialogue and shared narration. Only surviving scene IDs with matching compiled direction and eligible references receive restored take settings. Changing the selected visual or camera effect clears its local recording. An operator can select another eligible visual and attach its recording. The same form creates a new take with a new camera effect or recording.
+3. Send each finished edition to Review and render its approval master. Each handoff creates a separate Review item. The original item keeps its decision and artifact. The new one requires its own approval and explicit Daily binding.
+
+Visual reuse is keyed by the actual encoder build, command including source digest, duration, filters, size, frame rate, quality, and any rendered caption and font. The renderer verifies cached bytes in the account and rechecks current rights before publishing. Position changes affect the concat order, audio offsets and final mix. Shot-local captions depend on the selected line and its duration. Program narration has an independent digest. The current Daily contract is a 15-second master.
+
+## Measured editions
+
+The [worker receipts, job IDs and source/segment/master hashes](TAKE_EDITION_JOBS.json) and [independent FFmpeg decode](TAKE_EDITION_DECODE.json) cover one three-scene Windows CPU run. The two cold controls used the same inputs and a fresh Daily entry with segment reads disabled. Timing covers enqueue through worker exit. Artwork preparation, speech synthesis and approval-master rendering are outside this timing.
+
+| Edition | FFmpeg scene encodes, warm / cold | Warm / cold assembly | Other observed work |
+|---|---:|---:|---|
+| Select an existing alternate | 0 / 3 | 1.221 / 2.237 s | 3 verified segment reads, 0 artwork calls, 0 speech calls, 1 final mux/mix |
+| Create a camera move and replace its line | 1 / 3 | 1.664 / 2.149 s | 2 verified reads, 0 artwork calls, 1 local eSpeak synthesis, 1 final mux/mix |
+| Move, add, remove and retime | 2 / 3 possible | 2.003 s warm | Re-encoded the two retimed scenes. The added scene reused identical elementary picture inputs after explicit selection. |
+
+The run initially generated four Beacon stills and two recordings. It made a separate audition that encoded the alternate once. All seven assembly jobs completed. Three separate approval-render jobs produced the original and both alternative masters with passing Review QA. Only the original was approved. This local reference-editing path made zero neural image or video provider calls on both warm and cold controls.
+
+Decoded picture matched the saved segments in all 1,440 frames across the original, alternate, new take and reordered edition. The three original five-second ranges became 2, 8 and 5 seconds. The line and caption moved from 5 s to 2 s. The mix retained the shared narration at zero. Correlation with the separately decoded WAVs exceeded 0.99 for the measured lines and narration, including all three Review masters. The post-line caption sample returned to the background pixel count. Replay locally with the following commands. For the Beacon/speech qualification, provide an isolated Pillow install and set `FACTORY_TAKE_PROBE_ESPEAK` to an installed eSpeak NG executable. The regular regression uses generated images and PCM.
+
+```text
+python -m pytest -q tests/test_selective_takes.py --basetemp=data/take-check
+python tools/oss-probes/verify_take_editions.py data/take-check/test_selective_editions0 --ffmpeg PATH_TO_FFMPEG
+```
+
+## Portfolio beyond the priority list
+
+| Source and specific component | Documentation | Source | Isolated execution | Factory integration | Verified end result |
+|---|---|---|---|---|---|
+| sirlifehacker/open-story sensor fit and field of view | Read | Read | Nine upstream numerical cases | Compiler and Creative Library | Structured preview API, fixed gate and angles |
+| openstory-so/openstory shot-staleness | Read | Read | Pending for its server | Design influenced Factory's own preview | Revision comparison and explicit local edit tested in Factory |
+| [FXI camera moves, validate.js](https://github.com/fueledximagination/fxi-camera-moves/blob/ece76d92bd6522be1f64d07b14af0eee91a14510/src/validate.js) | Read | Read | All 43 records passed schema and semantic checks. One intentional duplicate was flagged | Candidate for card durations and aliases | Pending. Code is MIT, records/schema CC BY 4.0, example clips and previews separately restricted |
+| [Three.js, PerspectiveCamera](https://github.com/mrdoob/three.js/blob/0e5031993fafa522200cfee7dc6a177009c96198/src/cameras/PerspectiveCamera.js) | Read | Read getViewBounds and getViewSize | Pending for this component | Compare with the staged frustum before adding a renderer | Pending |
+| [Reanimate, capture.ts](https://github.com/NiazMorshed2007/reanimate/blob/3f7a55a2986a84ca2173e86ee9127eefe31d046d/skills/reanimate/scripts/capture.ts) | Read | Read virtual-clock capture, Playwright and FFmpeg boundaries | Pending | Deferred until Factory needs browser-authored motion | Pending |
+| [GSAP, GSCache](https://github.com/greensock/GSAP/blob/5e6c35ff8eedea12d4f229129def635277d8b0f2/src/gsap-core.js#L1115) | Read | Read target-local accessor cache | Pending | Declined for persistent media caching; the component holds mutable browser target state | Pending |
+
+Priority ranks can expand or contract. The register now has 287 GitHub repositories, including 26 with some component runtime evidence, 18 further source reviews, 58 documentation-only and 185 refreshed historical records. Forty historical identities remain unresolved.

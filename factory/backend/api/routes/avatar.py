@@ -2,12 +2,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from factory.backend.api.routes import review
-from factory.backend.avatar import handoff, service
+from factory.backend.avatar import handoff, service, speech
 from factory.backend.avatar.runtime import PROFILES, STAGE, VRAM_MB
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -45,6 +45,7 @@ def dashboard(slug: str, request: Request):
         jobs = conn.execute(select(Job.__table__).where(Job.stage==STAGE, Job.account_id==account)
                             .order_by(Job.created_at.desc(),Job.id.desc()).limit(30)).mappings().all()
         return {"available":unavailable is None,"reason":unavailable,
+                "speech_configured": speech.available(settings),
                 "openedit_configured":runtime_sha(settings.openedit_manifest) is not None,
                 "profiles":PROFILES,"vram_admission_mb":VRAM_MB,"jobs":[service.summary(conn,account,j) for j in jobs]}
 
@@ -54,6 +55,13 @@ def available_characters(slug: str, request: Request):
     engine, _, account = review._ctx(request, slug)
     with engine.connect() as conn:
         return service.characters(conn, account)
+
+
+@router.post("/speech", responses={200: {"content": {"audio/wav": {}}}}, response_class=Response)
+def synthesize_speech(slug: str, body: speech.SpeechRequest, request: Request):
+    engine, _, account = review._ctx(request, slug)
+    wav = invoke(speech.for_character, engine, request.app.state.settings, account, body)
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/jobs",status_code=202)

@@ -1,0 +1,187 @@
+{
+  "upstream_revision": "9b294b3d0536135442ea73cb01e6cb3ca7029dd3",
+  "geometry_git_blobs": {
+    "crop.py": "fd8b8a47fda1d8ae8909ff24558c96d04cdfde16",
+    "rprint.py": "c43a42f9855bbb019725e6c2b6c6c50e6fa4d0c5"
+  },
+  "both_platforms": {
+    "opencv": "5.0.0",
+    "controls": [
+      {
+        "roll_degrees": 0,
+        "zoom": 1,
+        "offset_px": [
+          0,
+          0
+        ],
+        "max_inverse_error_px": 1.0242288226436358e-05,
+        "eye_height_difference_px": 2.285858154296875,
+        "all_five_landmark_colors_preserved": true,
+        "head_extremities_inside": true,
+        "decoded_bgr_sha256": "fa7d85ac4d57b4a19e649d89c2928745a2ff6bf7c91e6d5efdd756b59331cbcc"
+      },
+      {
+        "roll_degrees": 24,
+        "zoom": 1,
+        "offset_px": [
+          -24,
+          8
+        ],
+        "max_inverse_error_px": 2.0959566597866797e-05,
+        "eye_height_difference_px": 2.285736083984375,
+        "all_five_landmark_colors_preserved": true,
+        "head_extremities_inside": true,
+        "decoded_bgr_sha256": "f89db499a2a6bbfbeac64bb1fc00e38d0bc971cc54a9c453e32995cc20e82de4"
+      },
+      {
+        "roll_degrees": -33,
+        "zoom": 0.8,
+        "offset_px": [
+          24,
+          -16
+        ],
+        "max_inverse_error_px": 1.129310288661145e-05,
+        "eye_height_difference_px": 2.285736083984375,
+        "all_five_landmark_colors_preserved": true,
+        "head_extremities_inside": true,
+        "decoded_bgr_sha256": "3f679f38a66986f74b8c083b09e2f4b4d5ba3d5e71c5f8a6af2695f14f72fae9"
+      },
+      {
+        "roll_degrees": 12,
+        "zoom": 1.15,
+        "offset_px": [
+          15,
+          6
+        ],
+        "max_inverse_error_px": 2.3699890164152748e-05,
+        "eye_height_difference_px": 2.2857208251953125,
+        "all_five_landmark_colors_preserved": true,
+        "head_extremities_inside": true,
+        "decoded_bgr_sha256": "7e636062eff51aeeae9e60c0886f16ef49b4a6d0453ff59dcc056f2e4769eb3c"
+      }
+    ],
+    "rejected_inputs": 4
+  },
+  "beacon_crop": {
+    "image_sha256": "857e8695a9e084abc1991f27825c5d52977def84ab40f3dd3ffe7e828fdd6302",
+    "source_size": [
+      320,
+      320
+    ],
+    "points": [
+      [
+        133.0,
+        109.0
+      ],
+      [
+        178.0,
+        109.0
+      ],
+      [
+        156.0,
+        119.0
+      ],
+      [
+        145.0,
+        131.0
+      ],
+      [
+        167.0,
+        131.0
+      ]
+    ],
+    "scale": 3.4,
+    "crop_size": 256,
+    "crop_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+    "source_to_crop": [
+      [
+        1.673202633857727,
+        -0.03803049027919769,
+        -128.03765869140625
+      ],
+      [
+        0.03803049027919769,
+        1.673202633857727,
+        -52.888916015625
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "crop_to_source": [
+      [
+        0.597347617149353,
+        0.013577209785580635,
+        77.20108032226562
+      ],
+      [
+        -0.013577209785580635,
+        0.597347617149353,
+        29.85467529296875
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "crop_points": [
+      [
+        90.35296630859375,
+        134.54823303222656
+      ],
+      [
+        165.6470947265625,
+        136.2595977783203
+      ],
+      [
+        128.45632934570312,
+        152.1549530029297
+      ],
+      [
+        109.5947265625,
+        171.81504821777344
+      ],
+      [
+        146.40518188476562,
+        172.65171813964844
+      ]
+    ],
+    "opencv": "5.0.0",
+    "upstream_crop_git_blob": "fd8b8a47fda1d8ae8909ff24558c96d04cdfde16"
+  },
+  "windows_factory_export": {
+    "passed": 1,
+    "duration_s": 15,
+    "fps": 24,
+    "frames_checked_across_shot_boundaries": 6,
+    "database_reopen_replay": true,
+    "other_account_character_status": 404,
+    "withdrawal_refused": true,
+    "front_image_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+    "rendered_cut_sha256": "f53557219f06e4ac3e8cf265ad9e1200e30715f553a03fe14d941c53265d0c71"
+  },
+  "ubuntu_factory_export": {
+    "passed": 1,
+    "duration_s": 15,
+    "fps": 24,
+    "frames_checked_across_shot_boundaries": 6,
+    "database_reopen_replay": true,
+    "other_account_character_status": 404,
+    "withdrawal_refused": true,
+    "front_image_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+    "rendered_cut_sha256": "22753eed127416b47d1d9edab79dfe90089e812f92366800f67f2df6863e3ed6"
+  },
+  "yunet": {
+    "review": "source, license, Git-LFS pointer and linked training recipe",
+    "zoo_revision": "48b10fa505aeb51fbd127fc60a5c660040e823b7",
+    "zoo_wrapper_git_blob": "710d24b88921e79045b3a611eda9a542898aedf0",
+    "model": "face_detection_yunet_2023mar.onnx",
+    "size_bytes": 232589,
+    "model_lfs_sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    "dataset_card_revision": "833d07e7bf3860f294242312fe95eed0561eeb17",
+    "weights_executed": false
+  }
+}

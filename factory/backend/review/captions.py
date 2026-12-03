@@ -8,7 +8,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from factory.backend.core.ids import canonical_json, hash_payload
-from factory.backend.selection.transcript_view import TranscriptView, sanitize_label
+from factory.backend.review.sidecar import serialize
+from factory.backend.selection.transcript_view import TranscriptView, Word, sanitize_label
 
 # https://github.com/rsms/inter/releases/tag/v4.1 — extras/ttf/Inter-Regular.ttf, SIL OFL 1.1.
 FONT_FILE = Path(__file__).parent / "fonts" / "inter-4.1" / "Inter-Regular.ttf"
@@ -78,9 +79,6 @@ def _literal(text: str) -> str:
 
 def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, str] | None = None) -> str:
     """Restrict to the edit's word indices and source interval; timestamps in the ASS file are clip-relative."""
-    if not 0 <= rng["first_word"] <= rng["last_word"] < len(view.words):
-        raise ValueError("caption word range outside the bound transcript")
-    start, end = rng["start_us"], rng["end_us"]
     header = (
         "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n"
         "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,"
@@ -91,6 +89,19 @@ def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, 
         f"{style['alignment']},{style['margin_x']},{style['margin_x']},{style['margin_y']},1\n"
         "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
     )
+    lines = []
+    for begin, finish, words in _timed_lines(style, view, rng, overrides):
+        text = " ".join(_literal(word.text) for word in words)
+        lines.append(f"Dialogue: 0,{_time(begin)},{_time(finish)},Default,,0,0,0,,{text}\n")
+    return header + "".join(lines)
+
+
+def _timed_lines(style: dict, view: TranscriptView, rng: dict,
+                 overrides: dict[str, str] | None) -> list[tuple[int, int, list[Word]]]:
+    """Group corrected words on the plain caption renderer's centisecond clock."""
+    if not 0 <= rng["first_word"] <= rng["last_word"] < len(view.words):
+        raise ValueError("caption word range outside the bound transcript")
+    start, end = rng["start_us"], rng["end_us"]
     cues = []
     group = []
     for index in range(rng["first_word"], rng["last_word"] + 1):
@@ -114,11 +125,23 @@ def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, 
         if i + 1 < len(cues):
             finish = min(finish, (cues[i + 1][0].start_us - start) // 10_000)
         if finish > begin:
-            text = " ".join(_literal(word.text) for word in words)
-            lines.append(f"Dialogue: 0,{_time(begin)},{_time(finish)},Default,,0,0,0,,{text}\n")
+            lines.append((begin, finish, words))
     if not lines:
         raise ValueError("no timed caption text inside the clip")
-    return header + "".join(lines)
+    return lines
+
+
+def subrip(frozen: dict, view: TranscriptView, rng: dict) -> str:
+    limit_ms = (rng["end_us"] - rng["start_us"]) // 1000
+    cues = []
+    for begin, finish, words in _timed_lines(frozen["style"], view, rng, frozen.get("overrides")):
+        start, end = 10 * begin, min(10 * finish, limit_ms)
+        text = " ".join(sanitize_label(word.text, len(word.text)) for word in words).strip()
+        if start < end and text:
+            cues.append((start, end, text))
+    if not cues:
+        raise ValueError("no timed caption text inside the clip")
+    return serialize(cues, "srt")
 
 
 def _windows_short_name(directory: Path) -> Path | None:

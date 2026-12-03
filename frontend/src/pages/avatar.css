@@ -15,6 +15,7 @@
   min-inline-size: 0;
 }
 .avatar-fields input, .avatar-fields select { max-inline-size: 100%; }
+.avatar-fields audio { max-inline-size: 100%; }
 .avatar-span { grid-column: 1 / -1; }
 .avatar-consent { display: flex; align-items: start; gap: 8px; }
 .avatar-consent input { flex: none; }

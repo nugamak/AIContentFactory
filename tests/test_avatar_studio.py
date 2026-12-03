@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import io
 from pathlib import Path
+from types import SimpleNamespace
 import wave
 
 from fastapi.testclient import TestClient
@@ -154,6 +155,23 @@ def test_low_vram_defers_without_running_child(ready, monkeypatch):
     monkeypatch.setattr(service.ffmpeg, "run", unexpected)
     assert Worker(settings, engine, ResourceClass.GPU, max_jobs=1, idle_exit_s=0).run(job_id=job_id) == 0
     assert api.get(AVATAR).json()["jobs"][0]["state"] == "WAITING_RESOURCE"
+    assert api.get(AVATAR + "/jobs/" + job_id + "/video").status_code == 409
+
+
+def test_gpu_worker_rejects_cpu_only_receipt(ready, monkeypatch):
+    api, engine, settings, _data, job_id = requests(ready)
+    monkeypatch.setattr(JobContext, "gpu", lambda _ctx: nullcontext())
+    bins = SimpleNamespace(ffmpeg=Path("ffmpeg"), ffprobe=Path("ffprobe"))
+    monkeypatch.setattr(service.ffmpeg, "locate", lambda _candidates: bins)
+
+    def cpu_result(_python, args, **_kwargs):
+        assert "--mark-device" not in args
+        return SimpleNamespace(ok=True, returncode=0, stdout='{"cuda_heavy": false, "output_frames": 450}')
+
+    monkeypatch.setattr(service.ffmpeg, "run", cpu_result)
+    Worker(settings, engine, ResourceClass.GPU, max_jobs=1, idle_exit_s=0).run(job_id=job_id)
+    record = api.get(AVATAR).json()["jobs"][0]
+    assert (record["state"], record["error"]) == ("FAILED", "AVATAR_OUTPUT_INVALID")
     assert api.get(AVATAR + "/jobs/" + job_id + "/video").status_code == 409
 
 

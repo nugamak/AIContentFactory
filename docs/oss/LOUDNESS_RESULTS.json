@@ -1,0 +1,654 @@
+{
+  "upstream_revision": "b8d67bfd3ce5deef872f688fcfa491a0ca69fddd",
+  "pyloudnorm_wheel_sha256": "9bb69afb904f59d007a7f9ba3d75d16fb8aeef35c44d6df822a9f192d69cf13f",
+  "wheel_inspection_evidence": "ev_39d1246595d06b3dfe22c803801412905e7932a0debfcebea6d0b5c5a4c97698",
+  "analysis_hz": 48000,
+  "pyloudnorm_version": "0.2.0",
+  "ffmpeg_builds": {
+    "windows": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ubuntu": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "controls_both_platforms": {
+    "mono_1khz": {
+      "channels": 1,
+      "samples_per_channel": 192000,
+      "pcm_f32le_sha256": "e5d75e6d061bcd4009c2c39563c9120e0a8ae835b7328fa7b538c911c6ed9937",
+      "loudnorm_input_lufs": -23.05,
+      "loudnorm_input_true_peak_dbtp": -20.0,
+      "ebur128_summary_lufs": -23.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -23.045,
+        "DeMan": -23.004
+      }
+    },
+    "mono_half_amplitude": {
+      "channels": 1,
+      "samples_per_channel": 192000,
+      "pcm_f32le_sha256": "36fb658e5e3081d4db1e9e5283a88a6af15ca88cbf9c6544adc9387d7ed91ae4",
+      "loudnorm_input_lufs": -29.05,
+      "loudnorm_input_true_peak_dbtp": -26.02,
+      "ebur128_summary_lufs": -29.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -29.066,
+        "DeMan": -29.024
+      }
+    },
+    "stereo_dual_mono": {
+      "channels": 2,
+      "samples_per_channel": 192000,
+      "pcm_f32le_sha256": "fd23bedc24178979440544dbbe21a4e506d345bd0d38b2a7b00a59f7bbc3834d",
+      "loudnorm_input_lufs": -20.05,
+      "loudnorm_input_true_peak_dbtp": -20.0,
+      "ebur128_summary_lufs": -20.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.035,
+        "DeMan": -19.993
+      }
+    },
+    "gated_quiet_then_tone": {
+      "channels": 1,
+      "samples_per_channel": 384000,
+      "pcm_f32le_sha256": "8ba5463b2b4bb0ebb3581b6d8ac74785687a68c5c9f5ac2b19da667ecfb48022",
+      "loudnorm_input_lufs": -23.14,
+      "loudnorm_input_true_peak_dbtp": -20.0,
+      "ebur128_summary_lufs": -23.2,
+      "pyloudnorm_lufs": {
+        "K-weighting": -23.211,
+        "DeMan": -23.17
+      }
+    },
+    "silence": {
+      "channels": 1,
+      "samples_per_channel": 192000,
+      "pcm_f32le_sha256": "351a8054b23144894668c6a51d5dbba82f56523ef43cc45b6f4d7060a969c31a",
+      "loudnorm_input_lufs": null,
+      "loudnorm_input_true_peak_dbtp": null,
+      "ebur128_summary_lufs": -70.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": null,
+        "DeMan": null
+      }
+    }
+  },
+  "media_both_platforms": [
+    {
+      "file": "beacon-ru.wav",
+      "file_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.6,
+      "loudnorm_input_lufs": -16.78,
+      "loudnorm_input_true_peak_dbtp": 0.05,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.662,
+        "DeMan": -16.62
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 621188,
+          "pcm_f32le_sha256": "920c83f67ccdf8f6f6223784f3e91abe680cb1c59b46ecb774f3b85513df983c"
+        }
+      }
+    },
+    {
+      "file": "beacon-mark-gesture-15s.mp4",
+      "file_sha256": "af2c83da8db09b47c651a8dc078466208feda68e43b1b0c20e3c9db40add0743",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.8,
+      "loudnorm_input_lufs": -16.8,
+      "loudnorm_input_true_peak_dbtp": -0.41,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.807,
+        "DeMan": -16.765
+      },
+      "decoded": {
+        "windows": {
+          "samples_per_channel": 720000,
+          "pcm_f32le_sha256": "1756d1e3ff8c9dca42969143c71a14c4a222162eddecf415e4e15dfff7fda46f"
+        },
+        "ubuntu": {
+          "samples_per_channel": 720896,
+          "pcm_f32le_sha256": "174c63b9ef396ac898099d80ce4509863ce8f09cd820a0133aa52c50a8cb54d3"
+        }
+      }
+    },
+    {
+      "file": "beacon-phonetic-ru-15s.mp4",
+      "file_sha256": "2eab874d0938c633b23e703001d279b968d616c6899dcd3f4256bf3755dbfc42",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.8,
+      "loudnorm_input_lufs": -16.8,
+      "loudnorm_input_true_peak_dbtp": -0.41,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.807,
+        "DeMan": -16.765
+      },
+      "decoded": {
+        "windows": {
+          "samples_per_channel": 720000,
+          "pcm_f32le_sha256": "1756d1e3ff8c9dca42969143c71a14c4a222162eddecf415e4e15dfff7fda46f"
+        },
+        "ubuntu": {
+          "samples_per_channel": 720896,
+          "pcm_f32le_sha256": "174c63b9ef396ac898099d80ce4509863ce8f09cd820a0133aa52c50a8cb54d3"
+        }
+      }
+    },
+    {
+      "file": "beacon-piper-aligned-ru-15s.mp4",
+      "file_sha256": "97a9a12a9b7a6a57ff2a1b60c3f98e89b473d48c1a04c378da13ee6a1f1ef6d8",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.8,
+      "loudnorm_input_lufs": -16.8,
+      "loudnorm_input_true_peak_dbtp": -0.41,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.807,
+        "DeMan": -16.765
+      },
+      "decoded": {
+        "windows": {
+          "samples_per_channel": 720000,
+          "pcm_f32le_sha256": "1756d1e3ff8c9dca42969143c71a14c4a222162eddecf415e4e15dfff7fda46f"
+        },
+        "ubuntu": {
+          "samples_per_channel": 720896,
+          "pcm_f32le_sha256": "174c63b9ef396ac898099d80ce4509863ce8f09cd820a0133aa52c50a8cb54d3"
+        }
+      }
+    },
+    {
+      "file": "beacon-piper-aligned-en-5s.mp4",
+      "file_sha256": "c6d9f23a50e997ef69b8e27ddf7d5a3b28820b3b512e3483ad583d2c3722f5ab",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.3,
+      "loudnorm_input_lufs": -21.47,
+      "loudnorm_input_true_peak_dbtp": -0.16,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.295,
+        "DeMan": -20.252
+      },
+      "decoded": {
+        "windows": {
+          "samples_per_channel": 240000,
+          "pcm_f32le_sha256": "b0317496a268a59fe60357f1fca1f9177fb2d5d1e5ef87122236a924d71c25e2"
+        },
+        "ubuntu": {
+          "samples_per_channel": 240745,
+          "pcm_f32le_sha256": "e85a636c8d262d39160c28888ca15e27d5ea4db3fdc6d6b4ad57ec2f78be3f44"
+        }
+      }
+    },
+    {
+      "file": "en-1-espeak.wav",
+      "file_sha256": "b268cf9be008aaf477e904d31700135831399fa88c73388928d0d5d5eb2048c9",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.1,
+      "loudnorm_input_lufs": -20.92,
+      "loudnorm_input_true_peak_dbtp": -3.47,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.126,
+        "DeMan": -21.083
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 233400,
+          "pcm_f32le_sha256": "252cc54f6f411b3cad5ae653a17ab251fcbb7df0f847bb4aec4375ca7147ff24"
+        }
+      }
+    },
+    {
+      "file": "en-1-piper.wav",
+      "file_sha256": "82f846a3bedb4dd188e47d26fb456cdd3074ebf28aaecb71961b6139c50d264c",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.2,
+      "loudnorm_input_lufs": -21.49,
+      "loudnorm_input_true_peak_dbtp": 0.08,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.22,
+        "DeMan": -20.178
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 231271,
+          "pcm_f32le_sha256": "07c7d39a2c22571df4b546c511cb63d0418517371b9ff5890979eae152531d78"
+        }
+      }
+    },
+    {
+      "file": "en-2-espeak.wav",
+      "file_sha256": "3a14735f062eac75653ee8622273c53a3bceeb087aba4da7bbd32bca200c448a",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.8,
+      "loudnorm_input_lufs": -20.98,
+      "loudnorm_input_true_peak_dbtp": -4.18,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.861,
+        "DeMan": -20.819
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 156100,
+          "pcm_f32le_sha256": "d0402e7e68987db7e3bdcd4529f3477d8134a2582171f2980b2f06c6d4db56f0"
+        }
+      }
+    },
+    {
+      "file": "en-2-piper.wav",
+      "file_sha256": "7df92325705834d2d99f0b82b2039443cc6aec053872a089faa6c8a9b8c34229",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.5,
+      "loudnorm_input_lufs": -20.57,
+      "loudnorm_input_true_peak_dbtp": 0.09,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.583,
+        "DeMan": -20.541
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 143778,
+          "pcm_f32le_sha256": "6c462beb61f5779faa0f5eed9ba921d42a9cd3e7c53cd4390feccfc7a61c384b"
+        }
+      }
+    },
+    {
+      "file": "en-3-espeak.wav",
+      "file_sha256": "c345a85f4a45ccfff821e12b2620ec145b50c4bca0a53aaa89831d93ca28b0c5",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.2,
+      "loudnorm_input_lufs": -20.56,
+      "loudnorm_input_true_peak_dbtp": -0.03,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.269,
+        "DeMan": -20.227
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 156920,
+          "pcm_f32le_sha256": "ad99cbda108db88266c6d17b5e741885d2c4003351f6c5f9af21424af15e8b3a"
+        }
+      }
+    },
+    {
+      "file": "en-3-piper.wav",
+      "file_sha256": "f14867b5a694e49566d42df63cce8a852bb1439d2cf663411ab25bf4b4f082dc",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.5,
+      "loudnorm_input_lufs": -20.56,
+      "loudnorm_input_true_peak_dbtp": 0.01,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.579,
+        "DeMan": -20.537
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 147122,
+          "pcm_f32le_sha256": "389e3868d538eeca96468e62b536b9b3f7b38f55bdcf0ef5c9a874d7ea1f968b"
+        }
+      }
+    },
+    {
+      "file": "en-4-espeak.wav",
+      "file_sha256": "ea13d4813bb045d609a46b2cab4ef49c55b0b470c35315d3f1c2525757158248",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.3,
+      "loudnorm_input_lufs": -21.5,
+      "loudnorm_input_true_peak_dbtp": -2.99,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.322,
+        "DeMan": -21.28
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 189610,
+          "pcm_f32le_sha256": "13cc76f2653c9179d8081bd766896ef4a180f84960074f3213117f929e56a1ea"
+        }
+      }
+    },
+    {
+      "file": "en-4-piper.wav",
+      "file_sha256": "6608202101cdfa88e027a06b738f3646f01409d66cf4c8e58fb9a7a890fcb026",
+      "channels": 1,
+      "ebur128_summary_lufs": -22.0,
+      "loudnorm_input_lufs": -22.61,
+      "loudnorm_input_true_peak_dbtp": -0.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -22.013,
+        "DeMan": -21.971
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 171642,
+          "pcm_f32le_sha256": "9cdde111190ec448e9e8d15fdb848d29e9b7c8b708cd91cc5e50543f9fca7793"
+        }
+      }
+    },
+    {
+      "file": "en-5-espeak.wav",
+      "file_sha256": "ce8a1706daf39175da47b839c2a6cdc55ae9c3b94b23b51ecda992b09be54b64",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.2,
+      "loudnorm_input_lufs": -21.35,
+      "loudnorm_input_true_peak_dbtp": -3.59,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.247,
+        "DeMan": -21.205
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 193770,
+          "pcm_f32le_sha256": "7841cd91b737c6c571515cf7d6589518e739aab85c0fb2e0ec50ca835db3f3d5"
+        }
+      }
+    },
+    {
+      "file": "en-5-piper.wav",
+      "file_sha256": "e02681ce35522397fb4feeba2b20b634f1c8ed36e3e1a773544dc622a2fe1f8c",
+      "channels": 1,
+      "ebur128_summary_lufs": -18.9,
+      "loudnorm_input_lufs": -19.25,
+      "loudnorm_input_true_peak_dbtp": 0.04,
+      "pyloudnorm_lufs": {
+        "K-weighting": -18.913,
+        "DeMan": -18.871
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 216225,
+          "pcm_f32le_sha256": "1d84c0bb4dd84a36302dd7ca8cb03b6b43e24458ef180e8c8a7b22b566a6e551"
+        }
+      }
+    },
+    {
+      "file": "ru-1-espeak.wav",
+      "file_sha256": "3aad8ccf7bf7220a3a48d61f5afde8f00a7bd5c12020f6e25154936b7e923157",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.9,
+      "loudnorm_input_lufs": -22.08,
+      "loudnorm_input_true_peak_dbtp": -1.37,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.958,
+        "DeMan": -21.916
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 234304,
+          "pcm_f32le_sha256": "32ec4179291c7101cf5422da4ce6175cf3007e6d78d219fe8c370d0f9bc74006"
+        }
+      }
+    },
+    {
+      "file": "ru-1-piper.wav",
+      "file_sha256": "6d00522375fc620b6810f7d197aaf2032e19b20c34d2f4278b5a992c16aea801",
+      "channels": 1,
+      "ebur128_summary_lufs": -15.9,
+      "loudnorm_input_lufs": -16.21,
+      "loudnorm_input_true_peak_dbtp": 0.05,
+      "pyloudnorm_lufs": {
+        "K-weighting": -15.889,
+        "DeMan": -15.847
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 260807,
+          "pcm_f32le_sha256": "181018db22b988ff310dd258363db521e9ec6dee7f1be0fc10c31a4d59f2a9b2"
+        }
+      }
+    },
+    {
+      "file": "ru-2-espeak.wav",
+      "file_sha256": "cb5b33534456200ac72c438d4969849bb4746048c54556efba5cc45e9a882eb6",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.9,
+      "loudnorm_input_lufs": -21.94,
+      "loudnorm_input_true_peak_dbtp": -1.03,
+      "pyloudnorm_lufs": {
+        "K-weighting": -22.112,
+        "DeMan": -22.07
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 132661,
+          "pcm_f32le_sha256": "083c6593762e873a1fe882371e80747b82e25b48292989a29587c17c636cf470"
+        }
+      }
+    },
+    {
+      "file": "ru-2-piper.wav",
+      "file_sha256": "4839bedfc58c755ce9c9cbd2c0d06666b3494f3c94044679d94207032c220963",
+      "channels": 1,
+      "ebur128_summary_lufs": -17.9,
+      "loudnorm_input_lufs": -18.0,
+      "loudnorm_input_true_peak_dbtp": 0.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -17.951,
+        "DeMan": -17.909
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 144893,
+          "pcm_f32le_sha256": "0ee1c80b8e534028cbaff16c94fdee1efbd6b868f1d4e3696aacba6a999bbf7d"
+        }
+      }
+    },
+    {
+      "file": "ru-3-espeak.wav",
+      "file_sha256": "0fd104e99b0efa7ff9e7462e7beeb3cf75e80629bc6da6792ffaced5cb9bfd7e",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.3,
+      "loudnorm_input_lufs": -21.35,
+      "loudnorm_input_true_peak_dbtp": -3.47,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.514,
+        "DeMan": -21.472
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 119835,
+          "pcm_f32le_sha256": "49def570d660fc39b8feeaafbfde1f6ecf2186c46ea367979269790202193f02"
+        }
+      }
+    },
+    {
+      "file": "ru-3-piper.wav",
+      "file_sha256": "58faf3cc9578abd369ac3a051067bc1a8e8907d7f56c8c1cb84bde51fd780603",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.2,
+      "loudnorm_input_lufs": -16.27,
+      "loudnorm_input_true_peak_dbtp": 0.05,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.208,
+        "DeMan": -16.166
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 145450,
+          "pcm_f32le_sha256": "6204b4e98e2a7c17c19c3f58c61b096dbfbdec0252a585d7e7faa7f6c72430c4"
+        }
+      }
+    },
+    {
+      "file": "ru-4-espeak.wav",
+      "file_sha256": "2e02b5ccbf8b2c53bd825afabbf2211af7c609d0fb95e1bcf1a748926cdc4510",
+      "channels": 1,
+      "ebur128_summary_lufs": -21.3,
+      "loudnorm_input_lufs": -21.42,
+      "loudnorm_input_true_peak_dbtp": -2.29,
+      "pyloudnorm_lufs": {
+        "K-weighting": -21.311,
+        "DeMan": -21.269
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 171277,
+          "pcm_f32le_sha256": "0b9c11d3f57269e80db3bafceee0a8e150b09d05ebe99e6edecbe0b52713cab3"
+        }
+      }
+    },
+    {
+      "file": "ru-4-piper.wav",
+      "file_sha256": "932b5257824810dbb983d806883c6ff28a63890a40008501ecaaa14a7f6a0921",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.6,
+      "loudnorm_input_lufs": -16.94,
+      "loudnorm_input_true_peak_dbtp": 0.0,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.672,
+        "DeMan": -16.63
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 186689,
+          "pcm_f32le_sha256": "46d361e971e3ecd9c06d6f04ff31e15482f6954116ee2f177524398f6582bc55"
+        }
+      }
+    },
+    {
+      "file": "ru-5-espeak.wav",
+      "file_sha256": "f465e626ae6665fc630051deaddd639b7af277b577a36c457efd423136a39351",
+      "channels": 1,
+      "ebur128_summary_lufs": -20.8,
+      "loudnorm_input_lufs": -21.01,
+      "loudnorm_input_true_peak_dbtp": -0.73,
+      "pyloudnorm_lufs": {
+        "K-weighting": -20.832,
+        "DeMan": -20.79
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 153394,
+          "pcm_f32le_sha256": "6d300371e40d4daa16181c59abf5195e0f8fa3d238bc3a4710085a15403d1ac2"
+        }
+      }
+    },
+    {
+      "file": "ru-5-piper.wav",
+      "file_sha256": "c9e89617c2907dc3a2069b0dbd496cb87d6f6703038b27cd5a4d51e9ab8e7dfb",
+      "channels": 1,
+      "ebur128_summary_lufs": -16.0,
+      "loudnorm_input_lufs": -16.33,
+      "loudnorm_input_true_peak_dbtp": 0.07,
+      "pyloudnorm_lufs": {
+        "K-weighting": -16.073,
+        "DeMan": -16.031
+      },
+      "decoded": {
+        "both": {
+          "samples_per_channel": 192819,
+          "pcm_f32le_sha256": "11b0f169b2191dac07c514c9431bc6add3d31fb49d9fdc78e352f093f7e64c04"
+        }
+      }
+    }
+  ],
+  "listening": {
+    "packet": "baf9b5fa2bb5774c4732abfe43a3bf0cdf5d9495c96af665ceff2226553d4cb1",
+    "windows_html_sha256": "1e95ad50c52476d954ed2d0e09f65f3069db9805b72eda37abf33e0032164f63",
+    "packet_seed": 3726,
+    "mono_pcm_hz": 22050,
+    "within_pair_meter": "FFmpeg ebur128, 48 kHz, integrated summary rounded to 0.1 LUFS",
+    "pairs_both_platforms": [
+      {
+        "id": "ru-1",
+        "espeak_input_lufs": -21.9,
+        "piper_input_lufs": -15.9,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -6.0,
+        "both_output_lufs": -21.9,
+        "espeak_output_sha256": "3aad8ccf7bf7220a3a48d61f5afde8f00a7bd5c12020f6e25154936b7e923157",
+        "piper_output_sha256": "c873345393f07283e6ce066d6b1cb6703f95eb24e20061856a6baa9d17c5e913"
+      },
+      {
+        "id": "ru-2",
+        "espeak_input_lufs": -21.9,
+        "piper_input_lufs": -17.9,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -4.0,
+        "both_output_lufs": -21.9,
+        "espeak_output_sha256": "cb5b33534456200ac72c438d4969849bb4746048c54556efba5cc45e9a882eb6",
+        "piper_output_sha256": "32ed66ba37a8f7c0f6e5a0660ae70569b83392263d3378c0675029e2c77c0b82"
+      },
+      {
+        "id": "ru-3",
+        "espeak_input_lufs": -21.3,
+        "piper_input_lufs": -16.2,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -5.1,
+        "both_output_lufs": -21.3,
+        "espeak_output_sha256": "0fd104e99b0efa7ff9e7462e7beeb3cf75e80629bc6da6792ffaced5cb9bfd7e",
+        "piper_output_sha256": "5d1787e474e73c0ac77a67334d69da36452fd672babed3c00a3f04efd46a5daa"
+      },
+      {
+        "id": "ru-4",
+        "espeak_input_lufs": -21.3,
+        "piper_input_lufs": -16.6,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -4.7,
+        "both_output_lufs": -21.3,
+        "espeak_output_sha256": "2e02b5ccbf8b2c53bd825afabbf2211af7c609d0fb95e1bcf1a748926cdc4510",
+        "piper_output_sha256": "1874bd72d323068786ffe26e735ebf672f00678e4a319ddbd7bba9b272031a5d"
+      },
+      {
+        "id": "ru-5",
+        "espeak_input_lufs": -20.8,
+        "piper_input_lufs": -16.0,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -4.8,
+        "both_output_lufs": -20.8,
+        "espeak_output_sha256": "f465e626ae6665fc630051deaddd639b7af277b577a36c457efd423136a39351",
+        "piper_output_sha256": "89a2a97b6a816ca336868a4807760badf459b6d536e2170d90935027e0a69ccb"
+      },
+      {
+        "id": "en-1",
+        "espeak_input_lufs": -21.1,
+        "piper_input_lufs": -20.2,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -0.9,
+        "both_output_lufs": -21.1,
+        "espeak_output_sha256": "b268cf9be008aaf477e904d31700135831399fa88c73388928d0d5d5eb2048c9",
+        "piper_output_sha256": "f4ddda199a3e175fde86051188dcf70c70d08ffb6da976fad192457f9cf845e7"
+      },
+      {
+        "id": "en-2",
+        "espeak_input_lufs": -20.8,
+        "piper_input_lufs": -20.5,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -0.3,
+        "both_output_lufs": -20.8,
+        "espeak_output_sha256": "3a14735f062eac75653ee8622273c53a3bceeb087aba4da7bbd32bca200c448a",
+        "piper_output_sha256": "72d75d661fa7a936f2c1ca13d34418a8c115a1dd4a7d4a7ea1cd812e22c98a86"
+      },
+      {
+        "id": "en-3",
+        "espeak_input_lufs": -20.2,
+        "piper_input_lufs": -20.5,
+        "espeak_gain_db": -0.3,
+        "piper_gain_db": 0.0,
+        "both_output_lufs": -20.5,
+        "espeak_output_sha256": "f8d0aec1b21ec6b2546dd4dd3433cc5a0a60aa9af9d214cf49c92e03be8b415f",
+        "piper_output_sha256": "f14867b5a694e49566d42df63cce8a852bb1439d2cf663411ab25bf4b4f082dc"
+      },
+      {
+        "id": "en-4",
+        "espeak_input_lufs": -21.3,
+        "piper_input_lufs": -22.0,
+        "espeak_gain_db": -0.7,
+        "piper_gain_db": 0.0,
+        "both_output_lufs": -22.0,
+        "espeak_output_sha256": "b2507b83fcddab2e695b862578d5585e04b6bec114000aad19ec458e0334a673",
+        "piper_output_sha256": "6608202101cdfa88e027a06b738f3646f01409d66cf4c8e58fb9a7a890fcb026"
+      },
+      {
+        "id": "en-5",
+        "espeak_input_lufs": -21.2,
+        "piper_input_lufs": -18.9,
+        "espeak_gain_db": 0.0,
+        "piper_gain_db": -2.3,
+        "both_output_lufs": -21.2,
+        "espeak_output_sha256": "ce8a1706daf39175da47b839c2a6cdc55ae9c3b94b23b51ecda992b09be54b64",
+        "piper_output_sha256": "0f5655192b7ea4bafcb8e1d63cbf7f27c98a40d49ecda0378e62d2509bcdc647"
+      }
+    ],
+    "edge_offline_decoded": 20,
+    "edge_outgoing_http_requests": 0,
+    "edge_synthetic_export": true,
+    "human_ballots": 0
+  }
+}

@@ -38,6 +38,14 @@ def test_clip_relative_timed_words_preserve_unicode_and_bound_range():
     assert "before" not in repr(result) and "after" not in repr(result)
 
 
+def test_srt_uses_openedit_word_clock_and_clip_endpoint():
+    view = make_view(build_doc([(0, "One два after")]))
+    bounds = {"first_word": 0, "last_word": 1, "start_us": 97_200, "end_us": 487_750}
+    assert openedit.subrip({"overrides": {"1": "<Ёж&>"}}, view, bounds) == (
+        "1\n00:00:00,000 --> 00:00:00,203\nOne\n\n"
+        "2\n00:00:00,203 --> 00:00:00,390\n&lt;Ёж&amp;&gt;\n")
+
+
 def test_openedit_fails_closed_before_execution_on_pinned_manifest_mismatch(tmp_path):
     manifest = tmp_path / "manifest.json"
     manifest.write_text("{}", encoding="utf-8")
@@ -61,6 +69,8 @@ def test_new_adapter_version_replay_and_account_isolation(s2, tmp_path):
     assert save()["replayed"]
     refused("IDEMPOTENCY_KEY_REUSED", save, finish=openedit.Options(quality="high"))
     assert made["openedit"] == {"preset": "compact", "quality": "balanced", "safe_zone": "reels"}
+    srt = service.version_subtitles(s2.engine, s2.paths, s2.account, row["id"], made["id"])
+    assert len(srt.strip().split("\n\n")) == made["range"]["last_word"] - made["range"]["first_word"] + 1
     assert made["range"] == service.version_dto(before, current_id=None)["range"]
     assert item_row(s2, row["id"])["review_state"] == "NEW"
     refused("RENDER_MISMATCH", approve, s2, row, made["id"], plain["id"])

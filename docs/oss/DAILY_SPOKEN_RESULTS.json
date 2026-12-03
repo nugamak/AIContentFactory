@@ -1,0 +1,179 @@
+{
+  "platform_runs": {
+    "ru": {
+      "edge": {
+        "master_sha256": "d3b71beea8cd0d8bd287dc5df6ddea7335f4ce8250fae869f2ed81bc339c3403",
+        "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "frames_checked": 360,
+        "mouth_shape_counts": {
+          "X": 129,
+          "A": 18,
+          "B": 121,
+          "C": 16,
+          "D": 45,
+          "E": 16,
+          "F": 15
+        },
+        "sample_rate": 22050,
+        "utterances": [
+          {
+            "start_sample": 0,
+            "end_sample": 119808,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.997084
+          },
+          {
+            "start_sample": 124218,
+            "end_sample": 190778,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.999347
+          },
+          {
+            "start_sample": 195188,
+            "end_sample": 280948,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.999386
+          }
+        ],
+        "authored_scene_sha256": "a366713c5d2a6e2864e3e6feaa860fee9cec353d80a95107efbf5877e02f1bde",
+        "authored_render_seconds": 8.7382,
+        "shape_track_sha256": "bce480cc258ddd0cb80ca72c13913544591c2b41093cc41999e5a485df01655d",
+        "sample_count": 285358
+      },
+      "ubuntu": {
+        "master_sha256": "c22250d23da3cb45d3d593b90f9a88647146daf15ea876b74575ea30442572f2",
+        "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+        "frames_checked": 360,
+        "mouth_shape_counts": {
+          "X": 129,
+          "A": 18,
+          "B": 121,
+          "C": 16,
+          "D": 45,
+          "E": 16,
+          "F": 15
+        },
+        "sample_rate": 22050,
+        "utterances": [
+          {
+            "start_sample": 0,
+            "end_sample": 119808,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.995006
+          },
+          {
+            "start_sample": 124218,
+            "end_sample": 190778,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.998921
+          },
+          {
+            "start_sample": 195188,
+            "end_sample": 280948,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.999368
+          }
+        ],
+        "authored_scene_sha256": "252a06fca0088a82a4a646edcd1680b7147a08d2ebb3aea42071bfcafd97bef6",
+        "authored_render_seconds": 8.6056,
+        "shape_track_sha256": "bce480cc258ddd0cb80ca72c13913544591c2b41093cc41999e5a485df01655d",
+        "sample_count": 285358
+      },
+      "windows_compose": {
+        "cold_cli_seconds": 0.464,
+        "sampled_peak_rss_bytes": 5742592,
+        "sampling_interval_ms": 5
+      }
+    },
+    "en": {
+      "edge": {
+        "master_sha256": "a2a166798605d52855915ade0adc0fc596ab0e64ee84c4f29220a2e8cac21701",
+        "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+        "frames_checked": 360,
+        "mouth_shape_counts": {
+          "X": 138,
+          "A": 6,
+          "B": 123,
+          "C": 36,
+          "D": 20,
+          "E": 19,
+          "F": 18
+        },
+        "sample_rate": 22050,
+        "utterances": [
+          {
+            "start_sample": 0,
+            "end_sample": 106240,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.997964
+          },
+          {
+            "start_sample": 110650,
+            "end_sample": 176698,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.99831
+          },
+          {
+            "start_sample": 181108,
+            "end_sample": 259956,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.997629
+          }
+        ],
+        "authored_scene_sha256": "d4ffad25b08b7b6e9829ac1c90aac66cef0d24284f3a4d1b10300b768748602b",
+        "authored_render_seconds": 8.6754,
+        "shape_track_sha256": "170d99961cbf5b5e81f7f8fa52ccecb4bcd10865ca5c9b02a67d7c358a66a4b2",
+        "sample_count": 264366
+      },
+      "ubuntu": {
+        "master_sha256": "f2c9c253df6378a88e22eb16cede0b5b3dc45abf8644d4632d7c3daf7d192f2a",
+        "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+        "frames_checked": 360,
+        "mouth_shape_counts": {
+          "X": 138,
+          "A": 6,
+          "B": 123,
+          "C": 36,
+          "D": 20,
+          "E": 19,
+          "F": 18
+        },
+        "sample_rate": 22050,
+        "utterances": [
+          {
+            "start_sample": 0,
+            "end_sample": 106240,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.996913
+          },
+          {
+            "start_sample": 110650,
+            "end_sample": 176698,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.997728
+          },
+          {
+            "start_sample": 181108,
+            "end_sample": 259956,
+            "lag_samples": 0,
+            "zero_lag_correlation": 0.998303
+          }
+        ],
+        "authored_scene_sha256": "43e79dc15ec063c8b83d0e06155ac55a5fb49b2f3627836a6bacba6eef518238",
+        "authored_render_seconds": 8.4389,
+        "shape_track_sha256": "170d99961cbf5b5e81f7f8fa52ccecb4bcd10865ca5c9b02a67d7c358a66a4b2",
+        "sample_count": 264366
+      },
+      "windows_compose": {
+        "cold_cli_seconds": 0.45,
+        "sampled_peak_rss_bytes": 5513216,
+        "sampling_interval_ms": 5
+      }
+    }
+  },
+  "negative_controls": {
+    "audio_delayed_80ms": "ValueError: Speech differs at sample 0: lag=1764, correlation=-0.031962064685709",
+    "reversed_video": "ValueError: Decoded frame 5: expected mouth B, observed X"
+  },
+  "scope": "Same approved source takes 1, 2 and 4 per language, with 200 ms silence after each. Windows Edge Daily UI download and Ubuntu WSL CPU queue via HTTP test client. Final measurements decoded on Windows. Local isolated voice evaluation."
+}

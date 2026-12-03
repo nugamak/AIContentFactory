@@ -1,0 +1,507 @@
+{
+  "sources": {
+    "slt-eng": {
+      "commit": "c17dded68322016aba2868d9c29f11bba14d275f",
+      "files_checked": 43,
+      "archive_bytes": 4865010,
+      "archive_sha256": "e716774d5ad9e546b2db164b406e60e31e274e8c8b0b849f8d97806ebcd515bd",
+      "unpacked_bytes": 8310657
+    },
+    "English": {
+      "commit": "8a2ea34df72a190dae245460aeb20a867d64775c",
+      "files_checked": 19,
+      "archive_bytes": 994035,
+      "archive_sha256": "426536cbf954a116e434b0cf7212aa5a665236b53d3064f4ccaa300a6a0af426",
+      "unpacked_bytes": 2619971
+    }
+  },
+  "windows_release": {
+    "tag": "1.18.2",
+    "addon": "RHVoice-1.18.201.nvda-addon",
+    "addon_sha256": "f15a127a15b0bdd531d0cb95072ce8750b1399652917f8d192bed05eaf3ca7b9",
+    "wrapper_sha256": "355b3144a899e62567f8a892a62843d0b8ec80a614cefcf8318b817cc51776f1",
+    "library_sha256": "4a8f760719aaebeac87dc98c3bd777138f53cf8be52278c1d86b7b123e190d84"
+  },
+  "ubuntu": {
+    "version": "1.14.0-3",
+    "library_sha256": "08e923e4714a99fe0ff7c36c1f54dbce54a82791f68c32f82480c21d8166ce68",
+    "deb_sha256": "fc6bc3c4e6b161f213c30604cefadfefcc0cd654c4d95954cf45ba0912b53319",
+    "cli_deb_sha256": "c37102b55f3e929d519f983d4a1476afda5bcef4e77086efce770cf707c21dd7"
+  },
+  "corpus": {
+    "en-1": {
+      "id": "en-1",
+      "prompt": "Hello from Factory. Tavi is ready to turn this line into a talking avatar.",
+      "recognized": "Hello from factory, Tavi is ready to turn this line into a talking editor.",
+      "words": 14,
+      "edits": 1,
+      "sample_rate": 24000,
+      "sample_count": 113040,
+      "wav_sha256": "8ac76d5983ee916cba55dbf602a77533bcefc66ed72dd4dcc59a388736fa6c6f",
+      "vtt_sha256": "3a1429321cf1c5d07fe2c82656003f7545d6e920d3d24f65f7e625992f141809",
+      "native_word_count": 14,
+      "windows_synthesis_s": 0.4444,
+      "ubuntu_synthesis_s": 0.3957
+    },
+    "en-2": {
+      "id": "en-2",
+      "prompt": "Rain taps on the window while the room stays quiet.",
+      "recognized": "Rain taps on the window while the room stays quiet.",
+      "words": 10,
+      "edits": 0,
+      "sample_rate": 24000,
+      "sample_count": 72960,
+      "wav_sha256": "5920b7ab0ed9742329cf69c1b8b8bf034e0cfcc6e43f41c8e7639de75f6e243b",
+      "vtt_sha256": "44cfd2389429ccec0fc2f5f7c1cbadac318a197787c3530bed2ea1fcc015f78b",
+      "native_word_count": 10,
+      "windows_synthesis_s": 0.1742,
+      "ubuntu_synthesis_s": 0.1774
+    },
+    "en-3": {
+      "id": "en-3",
+      "prompt": "Why did Nora decide to return home before sunset?",
+      "recognized": "Why did Nora decide to return home before sunset?",
+      "words": 9,
+      "edits": 0,
+      "sample_rate": 24000,
+      "sample_count": 73680,
+      "wav_sha256": "050502d18eb8bcb1d9755311532159adaec5948fa444dd7e54a41df00c8ee8c9",
+      "vtt_sha256": "8c4cc3764764662e0d70724b876cf84ca0855de4aced971d85a922daea77d647",
+      "native_word_count": 9,
+      "windows_synthesis_s": 0.1774,
+      "ubuntu_synthesis_s": 0.1789
+    },
+    "en-4": {
+      "id": "en-4",
+      "prompt": "Record the line first, then check the sound through your headphones.",
+      "recognized": "Record the line first, then check the sound through your headphones.",
+      "words": 11,
+      "edits": 0,
+      "sample_rate": 24000,
+      "sample_count": 85920,
+      "wav_sha256": "dde51300b4404d0646fea8a78dfbd3058c5e3df44947a55be76ab2978972f9a5",
+      "vtt_sha256": "6dd573d219a3291b77323cc4a54082ddc1660067888812ead2d41548a6a2ab21",
+      "native_word_count": 11,
+      "windows_synthesis_s": 0.2074,
+      "ubuntu_synthesis_s": 0.2086
+    },
+    "en-5": {
+      "id": "en-5",
+      "prompt": "Birch trees grow by the river. A fisherman follows the narrow path.",
+      "recognized": "Birch trees grow by the river, a fisherman follows the narrow path.",
+      "words": 12,
+      "edits": 0,
+      "sample_rate": 24000,
+      "sample_count": 97560,
+      "wav_sha256": "69cdb370765af8525611a155b1838f918563a692d8c5590689ffd2aac2407354",
+      "vtt_sha256": "daa7d1e930a839e8e060d5a4eb7df90355e7ab8bbeed83939b04561718b4bfa3",
+      "native_word_count": 12,
+      "windows_synthesis_s": 0.2265,
+      "ubuntu_synthesis_s": 0.2318
+    }
+  },
+  "recognition": {
+    "asr_model": "536b0662742c02347bc0e980a01041f333bce120",
+    "protocol": "PIPER_ESPEAK_ASR_RESULTS.json",
+    "edits": 1,
+    "words": 56
+  },
+  "captioned_tavi": {
+    "custom-left": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 5,
+        "side": "left",
+        "word": 5,
+        "sample": 34560,
+        "start_frame": 43,
+        "source_wav": "2d33ac4a41bbddd48df87181e49a0ed179c1db78bc89b8c3c380c217a0ddb2e5",
+        "source_vtt": "ade169ebe0a253dfcec676484df0ed67a08a7ccea9b06bbeedc5cda4085e4f4f"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          192,
+          187
+        ],
+        "hold": [
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ]
+        ],
+        "reopened": [
+          192,
+          187
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.75,
+        "inference_s": 8.359000000000378,
+        "neural_frames": 150,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.94473023088805,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 356818944,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 20.0
+      },
+      "jaw_peak": 0.29454883736681853,
+      "mp4_sha256": "0e98572b70d7a89bb7ca03f9abb7c42f18ca89d26e406d03835fbaf14a5ca76f",
+      "captions_verified": 2,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.997756,
+      "peak_changed_mouth_patch_pixels": 595,
+      "frames": 150,
+      "size_bytes": 122086
+    },
+    "custom-right": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 5,
+        "side": "right",
+        "word": 5,
+        "sample": 34560,
+        "start_frame": 43,
+        "source_wav": "2d33ac4a41bbddd48df87181e49a0ed179c1db78bc89b8c3c380c217a0ddb2e5",
+        "source_vtt": "ade169ebe0a253dfcec676484df0ed67a08a7ccea9b06bbeedc5cda4085e4f4f"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          192,
+          187
+        ],
+        "hold": [
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ]
+        ],
+        "reopened": [
+          192,
+          187
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.7339999999967404,
+        "inference_s": 8.485000000000582,
+        "neural_frames": 150,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.678255745431905,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 392421376,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 20.28125
+      },
+      "jaw_peak": 0.29454883736681853,
+      "mp4_sha256": "0b8d8e4b100fada33e5fba5c2c160cabc16a8e07088c7f2f34b2cbc9021c4e53",
+      "captions_verified": 2,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.997756,
+      "peak_changed_mouth_patch_pixels": 599,
+      "frames": 150,
+      "size_bytes": 121886
+    },
+    "full-right": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 15,
+        "side": "right",
+        "word": 14,
+        "sample": 83400,
+        "start_frame": 104,
+        "source_wav": "91d910fe447050e0202fbdad75c903ae2e9d9e569f7488d40872134cd66b8cc8",
+        "source_vtt": "6a8cfea5b45dcf1738aba4a66b87871e734338adfbf64c00c4044ea6764f3b38"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          191,
+          188
+        ],
+        "hold": [
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ]
+        ],
+        "reopened": [
+          191,
+          186
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.75,
+        "inference_s": 26.35900000000038,
+        "neural_frames": 450,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.071967828824825,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 384520192,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 58.765625
+      },
+      "jaw_peak": 0.3639093448918607,
+      "mp4_sha256": "a5b56c9449c1c638d70e63c1c2951f874839a275c9870ce864c5c9afb17c8e07",
+      "captions_verified": 6,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.999865,
+      "peak_changed_mouth_patch_pixels": 646,
+      "frames": 450,
+      "size_bytes": 348887
+    },
+    "ubuntu-custom-left": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 5,
+        "side": "left",
+        "word": 5,
+        "sample": 34560,
+        "start_frame": 43,
+        "source_wav": "2d33ac4a41bbddd48df87181e49a0ed179c1db78bc89b8c3c380c217a0ddb2e5",
+        "source_vtt": "ade169ebe0a253dfcec676484df0ed67a08a7ccea9b06bbeedc5cda4085e4f4f"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          192,
+          187
+        ],
+        "hold": [
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ],
+          [
+            8,
+            187
+          ]
+        ],
+        "reopened": [
+          192,
+          187
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.7177195999999988,
+        "inference_s": 8.3701579,
+        "neural_frames": 150,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.920808877452597,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 476381184,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 21.96
+      },
+      "jaw_peak": 0.29454954258588073,
+      "mp4_sha256": "959ae5c1a3c7f37f40d74bf6d1fa14217bf0ccdf88e277e26b27208b5b9be608",
+      "captions_verified": 2,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.998543,
+      "peak_changed_mouth_patch_pixels": 599,
+      "frames": 150,
+      "size_bytes": 124828
+    },
+    "ubuntu-custom-right": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 5,
+        "side": "right",
+        "word": 5,
+        "sample": 34560,
+        "start_frame": 43,
+        "source_wav": "2d33ac4a41bbddd48df87181e49a0ed179c1db78bc89b8c3c380c217a0ddb2e5",
+        "source_vtt": "ade169ebe0a253dfcec676484df0ed67a08a7ccea9b06bbeedc5cda4085e4f4f"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          192,
+          187
+        ],
+        "hold": [
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ],
+          [
+            192,
+            1
+          ]
+        ],
+        "reopened": [
+          192,
+          187
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.703373912,
+        "inference_s": 8.728537816,
+        "neural_frames": 150,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.185008894048654,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 475287552,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 22.72
+      },
+      "jaw_peak": 0.29454954258588073,
+      "mp4_sha256": "6c1c6130acb13e1ba90107dc5f8ba1bcf8e2a9143e666ca0938d0e2d7d1d8b2f",
+      "captions_verified": 2,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.998543,
+      "peak_changed_mouth_patch_pixels": 592,
+      "frames": 150,
+      "size_bytes": 124605
+    },
+    "ubuntu-full-right": {
+      "recipe": {
+        "mark_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "rig": "tavi/1",
+        "seconds": 15,
+        "side": "right",
+        "word": 14,
+        "sample": 83400,
+        "start_frame": 104,
+        "source_wav": "91d910fe447050e0202fbdad75c903ae2e9d9e569f7488d40872134cd66b8cc8",
+        "source_vtt": "6a8cfea5b45dcf1738aba4a66b87871e734338adfbf64c00c4044ea6764f3b38"
+      },
+      "eye_areas_left_right_px": {
+        "before": [
+          191,
+          188
+        ],
+        "hold": [
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ],
+          [
+            191,
+            1
+          ]
+        ],
+        "reopened": [
+          191,
+          186
+        ]
+      },
+      "mark": {
+        "preparation_s": 0.7177728000000005,
+        "inference_s": 25.766136699999997,
+        "neural_frames": 450,
+        "neural_fps": 30,
+        "inference_observed_fps": 17.46478353504971,
+        "execution_provider": "CPUExecutionProvider",
+        "cuda_heavy": false,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 463208448,
+        "gpu_device_peak_bytes": null,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": null,
+        "gpu_device_initial_bytes": null,
+        "cpu_seconds": 59.63
+      },
+      "jaw_peak": 0.36390902821117255,
+      "mp4_sha256": "5d7993f3495757883b5abf89d7acd215e7be25b40a8545f597c65b24c0754ba3",
+      "captions_verified": 6,
+      "decoded_audio_lag_samples": 0,
+      "audio_reference_rate": 24000,
+      "decoded_audio_correlation": 0.999483,
+      "peak_changed_mouth_patch_pixels": 644,
+      "frames": 450,
+      "size_bytes": 358029
+    }
+  }
+}
