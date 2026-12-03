@@ -26,3 +26,10 @@ Migration 0011 retains superseded attestations in the local database. Use the op
 Migration 0010 adds the publications table and two unique parent indexes for account and decision foreign keys. Preparing and recording the audit event share one short write transaction. The file hash is computed before acquiring the writer lock. The selected destination, approval, rights revision and artifact metadata are rechecked while the transaction holds it. A database or audit error rolls back both writes.
 
 Preparation only writes local metadata. It leaves jobs, upload quota, credentials and remote state untouched. Any future submission must independently validate current permission, approval, destination, exact bytes, platform policy and upload authority immediately before dispatch. Production submission and ambiguous-outcome reconciliation have separate acceptance criteria under PD-YOUTUBE and sections 91A and 102–104 of the master specification.
+
+
+## Previewing private YouTube metadata
+
+Use `POST` on the preparation URL with the suffix `/youtube-package-preview` to inspect the local package. Supply the receipt’s `expected_generation`, a title and an optional description. The returned `video` object contains the text exactly as entered and an explicit private visibility setting. Audience and synthetic-media declarations appear only if the person supplies them. Empty titles, angle brackets, titles over 100 characters and descriptions over 5,000 UTF-8 bytes are rejected.
+
+The Factory rereads the selected channel, current approval and rights, verifies the master bytes, and checks the same receipt before returning the preview. Previewing leaves the database and channel untouched. The receipt is local routing evidence. A future sender must validate its own dispatch authorization, platform policy and current master before sending anything. Remote acceptance, resumable transfer and duplicate reconciliation have separate checks. [Video field limits](https://developers.google.com/youtube/data/reference/rest/v3/videos) · [YouTube upload fields and privacy defaults](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert).
