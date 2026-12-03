@@ -1,5 +1,7 @@
 # Implementation provenance
 
+The optional portrait tool bundles eight original MakeHuman system asset files for the teeth and tongue. Factory interprets their hm08 fitting data, preserves texture seams and writes synchronized glTF morphs. The upstream fitting reference was consulted for the offset convention. [File-level identities and upstream references](../../tools/pose-motion/fixtures/assets/makehuman-mouth/README.md)
+
 The 3D portrait exporter uses seven external CC0 graphics files. It crops the hm08 body to a bust, remaps vertex indices, computes morph normals and adds two procedural eyes. Factory's existing Piper timing selects the six source mouth targets. Both the validator and the renderer run against the resulting self-contained glTF. [Source revisions, file identities and runtime versions](MAKEHUMAN_SPEECH_TRIAL.md)
 
 Review and the SLT probe now share the [packaged subtitle writer](../../factory/backend/review/sidecar.py) derived from OpenScene at the revision below. Factory supplies integer milliseconds and escapes literal markup. The built Python wheel contains the writer and an exact copy of the upstream MIT notice (Git blob `93a2dd4e8ffdc3f0a00fa8ea04a1be3641c30949`). [Included license](../../factory/backend/review/OpenScene-MIT.txt)

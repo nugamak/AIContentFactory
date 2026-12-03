@@ -78,7 +78,7 @@ def build(audio, destination, seed, *, engines=ENGINES, languages=("ru", "en")):
     return packet
 
 
-def score(key, ballot):
+def score(key, ballot, *, criteria=AXES):
     pairs = key["pairs"]
     packet = packet_id(pairs)
     if packet != key["packet"] or ballot["packet"] != packet:
@@ -91,10 +91,10 @@ def score(key, ballot):
         ident = pair["id"]
         language = ident.split("-")[0]
         axes = answers[ident]
-        if not isinstance(axes, dict) or set(axes) != set(AXES):
+        if not isinstance(axes, dict) or set(axes) != set(criteria):
             raise ValueError(f"Missing or unexpected axis for {ident}")
-        grouped = totals.setdefault(language, {axis: Counter() for axis in AXES})
-        for axis in AXES:
+        grouped = totals.setdefault(language, {axis: Counter() for axis in criteria})
+        for axis in criteria:
             choice = axes[axis]
             if choice not in CHOICES:
                 raise ValueError(f"Invalid choice for {ident}")

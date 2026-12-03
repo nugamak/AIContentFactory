@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     # answers are canned, not judgements. Tests, CI and demos switch it on.
     ai_mock_enabled: bool = False
 
+    # Optional libx264 quality for video shots re-encoded by the local reference cut.
+    reference_cut_video_crf: int | None = Field(default=None, ge=0, le=51)
+
     # Discovery (Phase 5). The YouTube API key is never a setting: it lives in
     # Windows Credential Manager (`factory youtube set-key`) or YOUTUBE_API_KEY.
     # A fixture file makes the YouTube provider read a local JSON dataset

@@ -21,6 +21,9 @@ def prepare_spoken_story(api, take, narration):
     if source["schema"] == "factory.makehuman-speech.v1":
         name, rights, ratio = "Terracotta", "LICENSED", "9:16"
         evidence = "CC0 MakeHuman hm08 geometry and OVR mouth targets, rendered locally with licensed Piper speech."
+        if source.get("mouth_assets"):
+            assert source["mouth_assets"] == ["teeth_base", "tongue01"]
+            evidence = "CC0 MakeHuman hm08, OVR visemes, teeth_base and tongue01. Licensed local Piper narration."
         voice, audio_digest = source["voice"], source["wav_sha256"]
     else:
         assert source["schema"] == "factory.beacon-authored-tilt.v1"
@@ -65,6 +68,7 @@ def test_spoken_take_survives_queue_and_restart(studio, migrated, tmp_path):
     with TestClient(create_app(settings)) as restarted:
         params = {"job_id": job}
         receipt = ok(restarted.get(route + "/receipt", params=params))
+        assert receipt.get("reference_video_crf") == settings.reference_cut_video_crf
         assert receipt == ok(restarted.post(route, json=body, headers=UI))["receipt"]
         assert receipt["narration"]["sha256"] == body["narration"]["digest"]
         assert [(f["sha256"], f["start_s"], f["end_s"]) for f in receipt["frames"]] == [(body["choices"][0], 0, 15)]

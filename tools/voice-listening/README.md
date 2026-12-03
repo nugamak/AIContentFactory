@@ -61,3 +61,14 @@ python tools/pose-motion/fixtures/verify_spoken_cut.py daily.mp4 english english
 ```
 
 The checker verifies both presentation timelines, classifies every mouth and compares each utterance between authored pauses with the decoded soundtrack. [Results for both languages](../../docs/oss/DAILY_SPOKEN_RESULTS.json)
+
+## Compare portrait motion
+
+Build a self-contained offline sheet from four Daily masters of the fitted MakeHuman portrait. For each recording, the two takes must use the same speech, alignment, original poses, output dimensions, frame rate, duration and video quality. Each `RENDER` directory contains the renderer receipt. Each `DAILY` directory contains the matching final MP4 and Daily receipt.
+
+```text
+python tools/voice-listening/portrait_ballot.py build PACKET --ru-held RU_HELD_RENDER RU_HELD_DAILY --ru-blended RU_BLEND_RENDER RU_BLEND_DAILY --en-held EN_HELD_RENDER EN_HELD_DAILY --en-blended EN_BLEND_RENDER EN_BLEND_DAILY
+python tools/voice-listening/portrait_ballot.py score PACKET/operator/scoring-key.json RETURNED_BALLOT.json
+```
+
+Give reviewers `PACKET/review.html`. Keep the scoring key with the operator. Each reviewer watches both sides in each language, rates lip sync and naturalness independently, then downloads the completed ballot. A tie and an uncertain answer are both available. The sheet balances the two sides across languages. [Master qualification](../../docs/oss/MAKEHUMAN_SPEECH_TRIAL.md#teeth-and-tongue)

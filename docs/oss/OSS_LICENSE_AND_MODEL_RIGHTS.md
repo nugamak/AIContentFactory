@@ -1,5 +1,7 @@
 # Code, models and assets
 
+The official MakeHuman system pack lists both `teeth_base` and `tongue01` under CC0. Their OBJ, binding and material headers name the dedicators, and their materials name the included diffuse textures. The tool ships these files with their CC0 text and SHA-256 manifest. The existing separate voice notices apply to narration. [Files and evidence](../../tools/pose-motion/fixtures/assets/makehuman-mouth/README.md)
+
 The reviewed SupoClip revision now has its own noncommercial license. It expressly requires permission for business evaluation outside its individual-creator exception. The inventory records this current restriction separately from earlier source pins. [Current notice and decision](EDIT_COMPONENT_REFRESH.md)
 
 The named English RHVoice SLT package assigns CMU terms to its voice and recordings. The trial uses the separately provided RHVoice engine and language data. Keep their distinct notices and packaging decision with the component record. [SLT evidence and exact pins](RHVOICE_SLT_TRIAL.md#what-ran)

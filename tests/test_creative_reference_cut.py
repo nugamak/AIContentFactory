@@ -209,8 +209,9 @@ def test_current_options_cancel_and_local_planning_consent(story, migrated, tmp_
         cuts.selection_options(conn, "gaming", packet)
 
 
-def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated, tmp_path):
-    settings = media_settings(migrated)
+@pytest.mark.parametrize("crf", [None, 18])
+def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated, tmp_path, monkeypatch, crf):
+    settings = media_settings(migrated).model_copy(update={"reference_cut_video_crf": crf})
     tools = tools_or_skip(settings)
     path = tmp_path / "original.mp4"
     fixture = ffmpeg.run(tools.ffmpeg, ["-v","error","-f","lavfi","-i","testsrc2=size=96x96:rate=24:duration=5",
@@ -219,7 +220,15 @@ def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated
     raw = path.read_bytes()
     digest = sha256(raw).hexdigest()
     frames = [{"sha256":digest,"start_s":n*5,"end_s":(n+1)*5,"shot":n+1} for n in range(3)]
+    scene_qualities = []
+    run = ffmpeg.run
+    def observe(executable, args, **kwargs):
+        if "-preset" in args and "-c:v" in args:
+            scene_qualities.append(int(args[args.index("-crf")+1]) if "-crf" in args else None)
+        return run(executable, args, **kwargs)
+    monkeypatch.setattr(ffmpeg, "run", observe)
     result = cuts._render(settings, frames, (96,96), {digest:("video/mp4",raw)}, tmp_path, tmp_path)
+    assert scene_qualities == [crf]*3
     decoded = ffmpeg.run(tools.ffmpeg, ["-v","error","-i",str(result),"-map","0:v:0","-an",
         "-vf","select='eq(n,12)+eq(n,24)'","-fps_mode","passthrough","-threads","1","-f","framemd5","-"],
         timeout=30)

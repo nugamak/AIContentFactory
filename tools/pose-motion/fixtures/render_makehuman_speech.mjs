@@ -28,8 +28,9 @@ const modules = new Map([
   ["/utils/BufferGeometryUtils.js", "examples/jsm/utils/BufferGeometryUtils.js"],
 ]);
 const browser = await chromium.launch({ executablePath: resolve(browserPath),
+  chromiumSandbox: process.platform === "win32",
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-    "--proxy-server=http://127.0.0.1:1", "--proxy-bypass-list=<-loopback>"] });
+    "--disable-background-networking", "--proxy-server=http://127.0.0.1:1", "--proxy-bypass-list=<-loopback>"] });
 const stage = await mkdtemp(join(dirname(resolve(output)), ".portrait-"));
 try {
   const page = await browser.newPage();
@@ -44,7 +45,7 @@ try {
     return route.fulfill({ contentType: "text/javascript", body: await readFile(join(three, file)) });
   });
   await page.goto("http://127.0.0.1");
-  const { images, frameKeys } = await page.evaluate(async ({ fps, shapes, frames, articulation }) => {
+  const { images, frameKeys, visibility } = await page.evaluate(async ({ fps, shapes, frames, articulation, mouth_assets }) => {
     const T = await import("three");
     const { GLTFLoader } = await import("/loaders/GLTFLoader.js");
     const gltf = await new GLTFLoader().loadAsync("/portrait.gltf");
@@ -65,6 +66,17 @@ try {
     const mixer = new T.AnimationMixer(gltf.scene);
     mixer.clipAction(gltf.animations[0]).play();
     const face = gltf.scene.getObjectByName("Portrait");
+    const oral = mouth_assets ? ["Teeth", "Tongue"].map(name => gltf.scene.getObjectByName(name)) : [];
+    if (oral.some(mesh => !mesh?.isMesh)) throw new Error("Missing oral mesh in the supplied glTF");
+    const readback = document.createElement("canvas");
+    readback.width = 480;
+    readback.height = 600;
+    const ctx = readback.getContext("2d", { willReadFrequently: true });
+    const pixels = () => {
+      ctx.drawImage(renderer.domElement, 0, 0);
+      return ctx.getImageData(0, 0, readback.width, readback.height).data;
+    };
+    const visibility = {};
     const images = {};
     const frameKeys = [];
     for (let frame = 0; frame < frames; frame++) {
@@ -76,26 +88,49 @@ try {
         const next = shapes[Math.min(frames - 1, frame + 1)];
         quarterWeights = Array.from("ABCDEF", c => Number(c === previous) + 2*Number(c === current) + Number(c === next));
       }
-      if (!face.morphTargetInfluences.every((w, i) => Math.abs(w - quarterWeights[i]/4) <= .00005))
+      if (![face, ...oral].every(mesh => mesh.morphTargetInfluences.length === quarterWeights.length &&
+          mesh.morphTargetInfluences.every((w, i) => Math.abs(w - quarterWeights[i]/4) <= .00005)))
         throw new Error("Decoded glTF pose differs from speech at frame " + frame);
       const key = quarterWeights.some(w => w > 0 && w < 4) ? quarterWeights.join("") : current;
       frameKeys.push(key);
       if (!(key in images)) {
         renderer.render(scene, camera);
         images[key] = renderer.domElement.toDataURL("image/png").split(",")[1];
+        if (oral.length) {
+          const full = pixels();
+          visibility[key] = {};
+          for (const mesh of oral) {
+            mesh.visible = false;
+            renderer.render(scene, camera);
+            const hidden = pixels();
+            mesh.visible = true;
+            let count = 0, left = 480, top = 600, right = -1, bottom = -1;
+            for (let j = 0; j < full.length; j += 4) {
+              if (Math.max(Math.abs(full[j] - hidden[j]), Math.abs(full[j+1] - hidden[j+1]),
+                           Math.abs(full[j+2] - hidden[j+2])) < 4) continue;
+              const x = (j/4) % 480, y = Math.floor(j/4/480);
+              count++;
+              left = Math.min(left, x); right = Math.max(right, x);
+              top = Math.min(top, y); bottom = Math.max(bottom, y);
+            }
+            visibility[key][mesh.name] = { pixels: count, bounds: count ? [left, top, right, bottom] : null };
+          }
+        }
       }
     }
     renderer.dispose();
-    return { images, frameKeys };
+    return { images, frameKeys, visibility };
   }, receipt);
   const poses = Object.fromEntries(Object.entries(images).map(([key, data]) => [key, Buffer.from(data, "base64")]));
   if (new Set(Object.values(poses).map(hash)).size !== Object.keys(poses).length)
     throw new Error("Two distinct speech states rendered identically");
   // The fixed camera lets frames with the same morph weights share rendered pixels.
   const movie = join(stage, "scene.mp4");
+  // Daily encodes again. Preserve the small textured lip movements in the intermediate.
+  const crf = receipt.mouth_assets ? "0" : (receipt.articulation === "blend" ? "10" : "18");
   const encoder = spawn(ffmpeg, ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate", "24",
     "-c:v", "png", "-i", "pipe:0", "-i", resolve(wav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
-    "-crf", receipt.articulation === "blend" ? "10" : "18", "-pix_fmt", "yuv420p", "-af", "apad", "-t", String(receipt.frames/receipt.fps),
+    "-crf", crf, "-pix_fmt", "yuv420p", "-af", "apad", "-t", String(receipt.frames/receipt.fps),
     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", movie],
     { stdio: ["pipe", "ignore", "inherit"], timeout: 120000, windowsHide: true });
   const [exit] = await Promise.all([once(encoder, "close"),
@@ -104,6 +139,7 @@ try {
   const result = { ...receipt, schema: "factory.makehuman-speech.v1", mp4_sha256: hash(await readFile(movie)), validated_frames: receipt.frames,
     rendered_poses: Object.keys(poses).sort(), gltf_errors: 0, gltf_warnings: 0 };
   if (receipt.articulation === "blend") result.frame_pose_keys = frameKeys;
+  if (receipt.mouth_assets) result.mouth_visibility = visibility;
   await writeFile(join(stage, "receipt.json"), JSON.stringify(result, null, 2));
   await writeFile(join(stage, "portrait.png"), poses.X ?? Object.values(poses)[0]);
   await rename(stage, resolve(output));

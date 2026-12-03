@@ -10,6 +10,7 @@ import wave
 
 import numpy as np
 
+from makehuman_mouth import add_oral_meshes
 from piper_cues import read_track
 
 
@@ -53,13 +54,14 @@ def portrait_geometry(directory):
     points = (vertices[keep] - ORIGIN) / 10
     points[:, 1] = np.maximum(points[:, 1], (4.40 - ORIGIN[1]) / 10)
     eyes = [(vertices[sorted(joint)].mean(axis=0) - ORIGIN) / 10 for joint in eye_joints.values()]
-    targets = []
+    displacements = []
     for name, blob in TARGETS.values():
         rows = np.loadtxt(pinned_text(directory / f"viseme_{name}.target", blob))
-        delta = np.zeros_like(vertices)
-        delta[rows[:, 0].astype(int)] = rows[:, 1:] / 10
-        targets.append(delta[keep])
-    return points, indices.reshape(-1, 3), eyes, targets
+        delta = np.zeros(vertices.shape, dtype=np.float64)
+        delta[rows[:, 0].astype(int)] = rows[:, 1:]
+        displacements.append(delta)
+    # Retain the float64 division of the parsed target rows for historical skin-only replays.
+    return points, indices.reshape(-1, 3), eyes, keep, vertices, displacements
 
 
 def normals(points, triangles):
@@ -102,10 +104,10 @@ class GltfBuffer:
         array = np.asarray(values, dtype="<u2" if indices else "<f4")
         self.data.extend(b"\0" * (-len(self.data) % 4))
         self.views.append({"buffer": 0, "byteOffset": len(self.data), "byteLength": array.nbytes})
-        if indices or kind == "VEC3":
+        if indices or kind in ("VEC2", "VEC3"):
             self.views[-1]["target"] = 34963 if indices else 34962
         self.data.extend(array.tobytes())
-        components = 3 if kind == "VEC3" else 1
+        components = {"VEC3": 3, "VEC2": 2, "SCALAR": 1}[kind]
         rows = array.reshape(-1, components)
         accessor = {"bufferView": len(self.views)-1, "componentType": 5123 if indices else 5126,
                     "type": kind, "count": len(rows)}
@@ -135,14 +137,15 @@ def speech_keyframes(shapes, blend):
     return times, np.vstack((mixed[0], mixed, pose("X"))), "LINEAR"
 
 
-def animated_portrait(directory, shapes, blend=False):
-    points, triangles, eyes, targets = portrait_geometry(directory)
+def animated_portrait(directory, shapes, blend=False, mouth=True):
+    points, triangles, eyes, keep, base, displacements = portrait_geometry(directory)
     base_normals = normals(points, triangles)
     buf = GltfBuffer()
     face = {"attributes": {"POSITION": buf.add(points, "VEC3", bounds=True),
                            "NORMAL": buf.add(base_normals, "VEC3")},
             "indices": buf.add(triangles, "SCALAR", indices=True), "material": 0, "targets": []}
-    for delta in targets:
+    for full_delta in displacements:
+        delta = (full_delta[keep] / 10).astype(np.float32)
         face["targets"].append({"POSITION": buf.add(delta, "VEC3", bounds=True),
                                 "NORMAL": buf.add(normals(points+delta, triangles)-base_normals, "VEC3")})
     sphere, colors, eye_triangles = eye_geometry()
@@ -154,7 +157,7 @@ def animated_portrait(directory, shapes, blend=False):
     weights = buf.add(poses, "SCALAR")
     asset = {"version": "2.0", "generator": "AI Content Factory",
              "copyright": "MakeHuman Community CC0 basemesh and extra-targets visemes"}
-    return {"asset": asset, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
+    doc = {"asset": asset, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
             "nodes": [{"mesh": 0, "name": "Portrait"}] + [{"mesh": 1, "translation": eye.tolist()} for eye in eyes],
             "meshes": [{"primitives": [face], "weights": [0]*len(TARGETS),
                         "extras": {"targetNames": [name for name, _ in TARGETS.values()]}}, {"primitives": [eye]}],
@@ -163,9 +166,13 @@ def animated_portrait(directory, shapes, blend=False):
                           {"name": "Eyes", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .38}}],
             "animations": [{"name": "Speech", "samplers": [{"input": times, "output": weights, "interpolation": interpolation}],
                             "channels": [{"sampler": 0, "target": {"node": 0, "path": "weights"}}]}],
-            "buffers": [{"byteLength": len(buf.data),
-                         "uri": "data:application/octet-stream;base64," + base64.b64encode(buf.data).decode()}],
-            "bufferViews": buf.views, "accessors": buf.accessors}
+            "buffers": [], "bufferViews": buf.views, "accessors": buf.accessors}
+    if mouth:
+        add_oral_meshes(doc, buf, base, displacements, ORIGIN, normals)
+        asset["copyright"] += ", teeth_base and tongue01 system assets"
+    doc["buffers"] = [{"byteLength": len(buf.data),
+                       "uri": "data:application/octet-stream;base64," + base64.b64encode(buf.data).decode()}]
+    return doc
 
 
 def main():
@@ -175,6 +182,7 @@ def main():
     parser.add_argument("alignment", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--blend", action="store_true", help="Blend adjacent speech poses while preserving closures")
+    parser.add_argument("--skin-only", action="store_true", help="Reproduce the earlier portrait without oral meshes")
     parser.add_argument("--seconds", type=int, choices=range(1, 61), metavar="1..60",
                         help="Hold the resting pose after the spoken line to fill the requested shot")
     args = parser.parse_args()
@@ -190,7 +198,7 @@ def main():
             parser.error("The requested shot would truncate speech")
         frames = args.seconds*24
     shapes, timing = read_track(args.alignment, args.audio, digest, frames)
-    gltf = animated_portrait(args.assets, shapes, args.blend)
+    gltf = animated_portrait(args.assets, shapes, args.blend, not args.skin_only)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         stage = Path(tmp) / "take"
         stage.mkdir()
@@ -200,6 +208,8 @@ def main():
                    "gltf_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), **timing}
         if args.blend:
             receipt["articulation"] = "blend"
+        if not args.skin_only:
+            receipt["mouth_assets"] = ["teeth_base", "tongue01"]
         (stage/"receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         stage.rename(args.output)
     print(args.output / "portrait.gltf")
