@@ -12,6 +12,17 @@ Give the listener the self-contained `listening.html`. Keep the scoring key sepa
 
 On 3 December the regenerated Ubuntu clips ranged from 2.50 to 5.43 seconds in Edge. Offline decoding passed for 20 audible clips with zero outgoing HTTP requests. A synthetic set of choices exercised export and tally. Human preferences are pending. Packet ID `b83c6b16621bd88b4776dda3e42f64085968b995d968f0891e934f9f85afc485`. The HTML SHA-256 is `5b5e6dacd66b678a65e15f3b282a82e59363275b7057ed724db7bec1840e9eb2`. Earlier Windows recognition results refer to the earlier takes. [Model rights](../../docs/oss/OSS_LICENSE_AND_MODEL_RIGHTS.md#piper-voice-artifacts)
 
+## Match levels for a blind comparison
+
+Use the same twenty approved recordings. The preparer measures integrated loudness with FFmpeg's `ebur128` at 48 kHz. Within each pair it copies the quieter recording and applies a single attenuation to the louder one. It verifies the output's sample count, mono PCM16 format at 22,050 Hz and integrated loudness, then writes the input and output hashes and gain to `levels.json`. Both output directories must be new.
+
+```text
+python tools/voice-listening/match_levels.py WAV_DIRECTORY NEW_MATCHED_WAV_DIRECTORY --ffmpeg PATH_TO_FFMPEG
+python tools/voice-listening/ballot.py build NEW_MATCHED_WAV_DIRECTORY NEW_LISTENING_DIRECTORY --seed 3726
+```
+
+The recorded packet ID is `baf9b5fa2bb5774c4732abfe43a3bf0cdf5d9495c96af665ceff2226553d4cb1` for the December Ubuntu voices prepared on either tested OS with that seed. Use its scoring key only for ballots from the matched sheet. [Platform measurements](../../docs/oss/LOUDNESS_RESULTS.json)
+
 ## Export phoneme timing with the audio
 
 Append `--alignments` to the generator command in an isolated Piper 1.8.0 environment with the optional ONNX alignment dependency. Piper exposes an additional output in memory and reports the number of samples assigned to each token during the same synthesis pass. Each native timing file carries the voice, WAV SHA-256, sample rate, sample count and ordered token durations. Use the timing file only with its matching WAV. Both reference models reproduced their ordinary audio within each tested environment. Waveforms and durations differed between the Windows and Ubuntu runtimes. [Upstream loader](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/voice.py) · [In-memory alignment output](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/patch_voice_with_alignment.py) · [Checksums by platform](../../docs/oss/PIPER_ALIGNMENT_RESULTS.json)

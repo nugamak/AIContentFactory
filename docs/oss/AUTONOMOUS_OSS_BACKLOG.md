@@ -21,3 +21,5 @@ The standalone Beacon tool also renders spoken gestures entirely on CPU. Windows
 The optional Rhubarb trial produced seven shapes and passed silence, export and replay on both systems. Its lightweight recognizer matched the expected majority shape on one of six isolated English phones. Keep it experimental. Next compare against phone durations emitted by the speech synthesizer itself. [Phone controls and recordings](RHUBARB_QUALIFICATION.md)
 
 Piper's native timing now drives the same seven drawings. Each platform reproduced its ten existing Piper WAVs with timing enabled. Keep the two acoustic comparisons attached to their own recordings and collect a blinded visual judgment of shape quality. [Corpus comparison](RHUBARB_QUALIFICATION.md#comparison-with-native-piper-timing)
+
+The voice listening packet now has a level-matched version. A two-platform trial identified a 4.0–6.0 LU difference in the original Russian pairs, reproduced all ten corrected pairs and checked all four masters. Share the offline HTML with listeners and score returned ballots with its matching key. Keep pyloudnorm as an optional diagnostic. [Measures and replay](LOUDNESS_QUALIFICATION.md)
