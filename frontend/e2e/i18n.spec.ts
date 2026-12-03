@@ -39,12 +39,13 @@ test("language switch persists across reloads", async ({ page, request }) => {
   await page.goto("/settings");
   await page.getByRole("radiogroup", { name: "Язык интерфейса" }).getByLabel("English").check();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  expect((await (await request.get("/api/ui/preferences")).json()).language).toBe("en");
+  await expect.poll(async () => (await (await request.get("/api/ui/preferences")).json()).language).toBe("en");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("radiogroup", { name: "Interface language" }).getByLabel("Русский").check();
   await expect(page.getByRole("heading", { name: "Настройки", level: 1 })).toBeVisible();
+  await expect.poll(async () => (await (await request.get("/api/ui/preferences")).json()).language).toBe("ru");
 });
 
 test("source language is content, not interface language", async ({ page, request }) => {
