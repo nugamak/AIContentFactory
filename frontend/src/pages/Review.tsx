@@ -458,7 +458,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
       (videoMode === "master" && masterSelected
         ? <PublicationReadiness key={JSON.stringify([path, currentId, artifact, item.item_version])}
-            path={path} itemId={item.id} editId={currentId} artifactId={artifact} c={c} />
+            accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact} c={c} />
         : <p className="review-muted">{c.readinessSelect}</p>)}
     <div className="review-details" id={uiId + "-history"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-history" : undefined} hidden={mobile && view !== "history"}>
       <Card title={c.why} icon={<Scissors />}>
