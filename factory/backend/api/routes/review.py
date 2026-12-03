@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
+from factory.backend.services import publications
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
 
@@ -160,6 +161,37 @@ def publication_readiness(slug: str, item_id: ID, body: PublicationReadinessBody
     return _call(lambda: service.publication_readiness(engine, paths, account, item_id,
                                                        edit_version_id=body.edit_version_id,
                                                        artifact_id=body.artifact_id))
+
+
+class PublicationPreparationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    artifact_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    decision_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    rights_version: int = Field(ge=1)
+    expected_generation: int = Field(ge=0)
+
+
+_PREPARATION = "/content-items/{item_id}/versions/{edit_id}/publication-preparations/{connection_id}"
+
+
+@router.get(_PREPARATION)
+def get_preparation(slug: str, item_id: ID, edit_id: ID, connection_id: ID, request: Request,
+                    response: Response) -> dict[str, Any]:
+    """Read the last local preparation. Its receipt records a past check."""
+    engine, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.read(engine, account, item_id, edit_id, connection_id))
+
+
+@router.put(_PREPARATION)
+def prepare_publication(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: PublicationPreparationBody,
+                        request: Request, response: Response) -> dict[str, Any]:
+    """Prepare exactly this destination and approved edit locally. No dispatch or credentials."""
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: publications.prepare(engine, paths, account, item_id, edit_id, connection_id,
+                                              **body.model_dump()))
 
 
 @router.post("/content-items/{item_id}/review")

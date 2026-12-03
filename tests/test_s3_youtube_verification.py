@@ -13,11 +13,11 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_session_factory
-from factory.backend.database.models import Account, QuotaLedgerEntry
+from factory.backend.database.models import Account, Publication, QuotaLedgerEntry
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.services.youtube_google import CHANNELS, CONSENT, SCOPE, TOKEN, GoogleReadOnly, desktop_consent
 from factory.backend.services.youtube_google import VerificationError
@@ -153,7 +153,8 @@ def test_verified_exact_identity_is_scoped_persistent_and_secret_free(setup, cap
     assert api.post(url + "/verification", headers=UI).json()["detail"]["code"] == "REAUTH_REQUIRED"
     assert api.get(url).json()["authorization"] == "AUTH_REQUIRED"
     assert api.get(other_url).json()["authorization"] == "IDENTITY_VERIFIED"
-    assert "publications" not in inspect(api.app.state.engine).get_table_names()
+    with api.app.state.engine.connect() as conn:
+        assert conn.execute(select(Publication.id)).all() == []
     assert "test-secret-" not in response.text + caplog.text
     for file in settings.db_path.parent.glob(settings.db_path.name + "*"):
         assert b"test-secret-" not in file.read_bytes()
