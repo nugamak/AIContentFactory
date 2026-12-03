@@ -16,3 +16,5 @@
 | Owned pose references | RUNTIME_VERIFIED on Windows and Ubuntu | [Three authored poses](OWNED_POSE_REFERENCE_RESULTS.json) reached a real 15-second cut with verified character, rights, repeat export and account isolation. |
 
 The original checkout still has its original changes in docs/DECISIONS.md and docs/TASKS.md. Work ran in an independent clone under the original checkout's ignored data directory, based on the verified Tavi stack. No changes were made to platform billing, model weights or the live database.
+
+The [level-matched listening tool](LOUDNESS_QUALIFICATION.md) reproduced its complete packet on Windows and Ubuntu. The [five-point portrait tool](PORTRAIT_CROP_QUALIFICATION.md) produced the same front-reference PNG on both systems and each exported a fifteen-second Creative Library cut. Source grants, account isolation and withdrawal were exercised on the resulting asset.

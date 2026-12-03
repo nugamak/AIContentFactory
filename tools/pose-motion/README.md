@@ -29,3 +29,5 @@ python -m pytest -q tests/acceptance_pose_motion.py
 ```
 
 The adapter uses the unmodified MIT-licensed Three.js npm package 0.187.0. Its local runtime is independent of the Factory frontend bundle. Retain the package's copyright and license when redistributing Three.js. The source poses and target armature in the demonstration are Factory-authored. [Pinned addon source](https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/examples/jsm/utils/SkeletonUtils.js) · [Upstream MIT license](https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/LICENSE)
+
+For a front reference, five artist-supplied landmarks can level and crop an original portrait into a square PNG. The tool takes the exact image digest and produces the inverse transform for mapping results back to the source. [Operator commands, input format and measured framing](../../docs/oss/PORTRAIT_CROP_QUALIFICATION.md)
