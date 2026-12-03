@@ -1,0 +1,209 @@
+"""Account-scoped daily content preparation. Publication remains an explicit Social Hub action."""
+from datetime import date
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response
+from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_validator
+
+from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
+from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.selection.config import SelectionConfigError, load_selection_config
+from factory.backend.services import daily_assembly, daily_script, whole_review
+from factory.backend.services import social_daily as daily
+
+router = APIRouter(tags=["daily content"])
+ROOT = "/api/accounts/{slug}/social/daily"
+
+
+class Profile(Body):
+    expected_version: Annotated[StrictInt, Field(ge=0)]
+    plan_id: UUID
+    plan_version: Version
+    local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    enabled: StrictBool
+    topics: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]] = Field(default_factory=list, max_length=31)
+
+    @field_validator("topics")
+    @classmethod
+    def unique_topics(cls, values):
+        if len(set(value.casefold() for value in values)) != len(values):
+            raise ValueError("Duplicate editorial topic")
+        return values
+
+
+class Day(Body):
+    day: date
+    expected_version: Version
+
+
+class Selection(Body):
+    slug: str = Field(min_length=1, max_length=40)
+    expected_version: Version
+
+
+class Batch(Body):
+    accounts: list[Selection] = Field(min_length=1, max_length=50)
+    day: date
+
+
+class Run(Body):
+    run_id: Identifier
+    confirmed_source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class Render(Body):
+    previous_job_id: Identifier | None = None
+
+
+class MasterHandoff(Master):
+    expected_previous: Master | None = None
+
+
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+ASSEMBLY = ROOT + "/entries/{entry_id}/assembly"
+
+
+class Narration(Body):
+    digest: Digest
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class Assembly(Body):
+    packet_sha256: Digest
+    choices: list[Digest] = Field(min_length=1, max_length=15)
+    confirmed: StrictBool
+    narration: Narration | None = None
+    previous_job_id: Identifier | None = None
+
+
+class ScriptRequest(Body):
+    packet_sha256: Digest
+    previous_job_id: Identifier | None = None
+
+
+@router.get(ROOT + "/entries/{entry_id}/script-proposal")
+def script_proposal(slug: str, entry_id: Identifier, request: Request, response: Response,
+                    job_id: Identifier | None = None):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.status, request.app.state.engine, slug, entry_id, job_id,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/entries/{entry_id}/script-proposal")
+def propose_script(slug: str, entry_id: Identifier, body: ScriptRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.enqueue, request.app.state.engine, slug, entry_id, body,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/entries/{entry_id}/script-proposal/validate")
+def validate_script_import(slug: str, entry_id: Identifier, body: dict, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_script.validate_import, request.app.state.engine, slug, entry_id, body)
+
+
+@router.get(ASSEMBLY + "-options")
+def assembly_options(slug: str, entry_id: Identifier, request: Request):
+    return _call(daily_assembly.options, request.app.state.engine, slug, entry_id)
+
+
+@router.post(ASSEMBLY)
+def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
+    return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump())
+
+
+@router.get(ASSEMBLY)
+def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: Identifier | None = None):
+    return _call(daily_assembly.status, request.app.state.engine, slug, entry_id, job_id)
+
+
+@router.get(ASSEMBLY + "/video")
+def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+    data = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=True)
+    return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
+                    "Content-Disposition": f'attachment; filename="reference-cut-{job_id}.mp4"'})
+
+
+@router.get(ASSEMBLY + "/receipt")
+def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, response: Response):
+    receipt = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=False)
+    response.headers["Content-Disposition"] = f'attachment; filename="reference-cut-{job_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return receipt
+
+
+class WholeReview(Body):
+    job_id: Identifier
+    sha256: Digest
+    audio_intent: Literal["INTENTIONAL_SILENCE", "AUDIBLE"]
+    rights_confirmed: StrictBool
+
+
+@router.post(ASSEMBLY + "/review")
+def review_whole(slug: str, entry_id: Identifier, body: WholeReview, request: Request):
+    return _call(whole_review.handoff, request.app.state.engine, request.app.state.settings, slug, entry_id,
+                 body.job_id, body.sha256, body.audio_intent, rights_confirmed=body.rights_confirmed)
+
+
+@router.get(ROOT)
+def workspace(slug: str, request: Request, before: date | None = None):
+    view = _call(daily.get_daily, request.app.state.engine, slug, before)
+    try:
+        profile = load_selection_config(request.app.state.settings.configs_dir / "selection.toml")
+        minimum = profile.duration.min_ms
+    except (OSError, SelectionConfigError, UnicodeError):
+        minimum = None
+    return {**view, "current_clip_min_ms": minimum}
+
+
+@router.put(ROOT + "/profile")
+def configure(slug: str, body: Profile, request: Request):
+    return _call(daily.configure, request.app.state.engine, slug, body.model_dump(mode="json"))
+
+
+@router.post(ROOT + "/prepare")
+def prepare(slug: str, body: Day, request: Request):
+    selection = [{"slug": slug, "expected_version": body.expected_version}]
+    return _call(daily.prepare, request.app.state.engine, body.day, selection)[0]
+
+
+@router.post("/api/social/daily/prepare")
+def prepare_batch(body: Batch, request: Request):
+    return {"entries": _call(daily.prepare, request.app.state.engine, body.day,
+                             [account.model_dump() for account in body.accounts])}
+
+
+@router.post(ROOT + "/entries/{entry_id}/render")
+def render(slug: str, entry_id: Identifier, request: Request, body: Render | None = None):
+    return _call(daily.enqueue_preview, request.app.state.engine, slug, entry_id,
+                 body.previous_job_id if body else None)
+
+
+@router.get(ROOT + "/entries/{entry_id}/preview.mp4")
+def video(slug: str, entry_id: Identifier, request: Request):
+    data = _call(daily.preview_bytes, request.app.state.engine, slug, entry_id)
+    return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
+                    "Content-Disposition": f'inline; filename="daily-timing-{entry_id}.mp4"'})
+
+
+@router.get(ROOT + "/entries/{entry_id}/production.json")
+def production(slug: str, entry_id: Identifier, request: Request, response: Response):
+    packet = _call(daily.production_packet, request.app.state.engine, slug, entry_id)
+    response.headers["Content-Disposition"] = f'attachment; filename="production-{entry_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return packet
+
+
+@router.post(ROOT + "/entries/{entry_id}/bind-run")
+def bind_run(slug: str, entry_id: Identifier, body: Run, request: Request):
+    return _call(daily.bind_run, request.app.state.engine, MediaPaths(request.app.state.settings.media_dir),
+                 slug, entry_id, body.run_id, body.confirmed_source_sha256)
+
+
+@router.post(ROOT + "/entries/{entry_id}/bind-master")
+def bind_master(slug: str, entry_id: Identifier, body: MasterHandoff, request: Request):
+    return _call(daily.bind_master, request.app.state.engine, MediaPaths(request.app.state.settings.media_dir),
+                 slug, entry_id, body.model_dump(exclude={"expected_previous"}),
+                 body.expected_previous.model_dump() if body.expected_previous else None)

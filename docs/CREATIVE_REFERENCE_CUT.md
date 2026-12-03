@@ -1,0 +1,15 @@
+# Local reference cut
+
+Export the production packet from an account's daily entry. In each shot choose a pinned PNG, JPEG or H.264 MP4 from that account. The editor uses the frozen shot timing and checks the current character version for withdrawal or changed permissions. Selections require a fictional cast and documented OWN or LICENSED rights with no exclusions or real-person likeness.
+
+Run from the same installation and data directory as the account. Repeat `--shot` once per shot in storyboard order.
+
+```text
+factory creative-cut --account gaming --packet production.json --shot SHA1 --shot SHA2 --shot SHA3 --out new-export
+```
+
+To include narration, upload a standalone PCM WAV into the same account and add `--narration DIGEST --narration-rights OWN --narration-evidence "Permission to edit this original recording"`. Use LICENSED when appropriate. Character-planning voice references are ineligible. Mono and stereo recordings up to 15 seconds are accepted; the recording starts at zero, with silence after its end. Without narration the audio is silent.
+
+The output is a 15-second reference edit at 24 fps, with the frozen plan's aspect ratio and resolution. A still holds for its shot, a video must cover its shot, and its original audio is discarded. The file size limit for each reference is 4 MiB. Fixed 480p, 720p and 1080p plans are supported. Open `new-export/cut/reference-cut.mp4` to inspect the result. The adjacent `receipt.json` records source digests, permission-evidence digests, timings and the output SHA-256. Keep the receipt with the file.
+
+Use the same account's normal Ingest and Review flow for the exported file. A silent or short recording can legitimately produce zero reviewable clips under S1. Approval and publication each use their existing gates. This local edit consumes no generative model and creates no platform post.

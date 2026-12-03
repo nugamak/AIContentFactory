@@ -1,0 +1,3572 @@
+{
+  "schema": 1,
+  "origins": {
+    "starter": "2a9040e72217e5b943e8c8a84512cb625c9334ca1e86f1ae43111252e561c294",
+    "v1": "e4c9577c36ce5289ce3c80327850ffedb23a13fa3c4347cc1fc4079afa531c87",
+    "factory-original": "AI Content Factory / creative-library-v1"
+  },
+  "cards": [
+    {
+      "id": "camera.static",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Static",
+        "ru": "Статичный кадр"
+      },
+      "text": {
+        "en": "Shot camera plan: Hold the camera at one fixed position; let the performance and background events supply motion. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: stable; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Статичный кадр. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "static",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 50,
+        "duration": "3-8",
+        "pace": "stable",
+        "direction": "Hold the camera at one fixed position; let the performance and background events supply motion.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Hold the camera at one fixed position; let the performance and background events supply motion",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.pan_right",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pan Right",
+        "ru": "Панорама вправо"
+      },
+      "text": {
+        "en": "Shot camera plan: Rotate on a fixed axis to discover the scene toward camera-right, keeping camera position unchanged. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Панорама вправо. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "pan_right",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Rotate on a fixed axis to discover the scene toward camera-right, keeping camera position unchanged.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Rotate on a fixed axis to discover the scene toward camera-right, keeping camera position unchanged",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.pan_left",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pan Left",
+        "ru": "Панорама влево"
+      },
+      "text": {
+        "en": "Shot camera plan: Pivot smoothly toward camera-left from a stationary mounting point without traveling sideways. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Панорама влево. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "pan_left",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Pivot smoothly toward camera-left from a stationary mounting point without traveling sideways.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Pivot smoothly toward camera-left from a stationary mounting point without traveling sideways",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.whip_pan_right",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Whip Pan Right",
+        "ru": "Резкая панорама вправо"
+      },
+      "text": {
+        "en": "Shot camera plan: Snap the view to a second subject on camera-right; motion blur bridges two clearly composed endpoints. Use a 28 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Резкая панорама вправо. Объектив 28 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "whip_pan_right",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 28,
+        "duration": "0.4-1.2",
+        "pace": "fast",
+        "direction": "Snap the view to a second subject on camera-right; motion blur bridges two clearly composed endpoints.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Snap the view to a second subject on camera-right; motion blur bridges two clearly composed endpoints",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.whip_pan_left",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Whip Pan Left",
+        "ru": "Резкая панорама влево"
+      },
+      "text": {
+        "en": "Shot camera plan: Swing rapidly toward camera-left between two precise visual targets; end with a deliberate settle. Use a 28 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Резкая панорама влево. Объектив 28 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "whip_pan_left",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 28,
+        "duration": "0.4-1.2",
+        "pace": "fast",
+        "direction": "Swing rapidly toward camera-left between two precise visual targets; end with a deliberate settle.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Swing rapidly toward camera-left between two precise visual targets; end with a deliberate settle",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.tilt_up",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Tilt Up",
+        "ru": "Наклон вверх"
+      },
+      "text": {
+        "en": "Shot camera plan: Tilt vertically from a lower detail toward an upper reveal, keeping the camera pivot stationary. Use a 40 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Наклон вверх. Объектив 40 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "tilt_up",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 40,
+        "duration": "2-4",
+        "pace": "smooth",
+        "direction": "Tilt vertically from a lower detail toward an upper reveal, keeping the camera pivot stationary.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Tilt vertically from a lower detail toward an upper reveal, keeping the camera pivot stationary",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.tilt_down",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Tilt Down",
+        "ru": "Наклон вниз"
+      },
+      "text": {
+        "en": "Shot camera plan: Tilt down from an elevated subject to the grounding action below, without moving the camera itself. Use a 40 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Наклон вниз. Объектив 40 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "tilt_down",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Pan/Tilt",
+        "lens_mm": 40,
+        "duration": "2-4",
+        "pace": "smooth",
+        "direction": "Tilt down from an elevated subject to the grounding action below, without moving the camera itself.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Tilt down from an elevated subject to the grounding action below, without moving the camera itself",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Pan/Tilt",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.slow_zoom_in",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Slow Zoom In",
+        "ru": "Медленный наезд объективом"
+      },
+      "text": {
+        "en": "Shot camera plan: Increase focal length gradually so the subject fills more of the image while perspective remains consistent. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: slow; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Медленный наезд объективом. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "slow_zoom_in",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 50,
+        "duration": "3-7",
+        "pace": "slow",
+        "direction": "Increase focal length gradually so the subject fills more of the image while perspective remains consistent.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Increase focal length gradually so the subject fills more of the image while perspective remains consistent",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.slow_zoom_out",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Slow Zoom Out",
+        "ru": "Медленный отъезд объективом"
+      },
+      "text": {
+        "en": "Shot camera plan: Reduce focal length slowly to include more of the surroundings without changing the camera position. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: slow; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Медленный отъезд объективом. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "slow_zoom_out",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 50,
+        "duration": "3-7",
+        "pace": "slow",
+        "direction": "Reduce focal length slowly to include more of the surroundings without changing the camera position.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Reduce focal length slowly to include more of the surroundings without changing the camera position",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.fast_zoom_in",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Fast Zoom In",
+        "ru": "Быстрый зум на объект"
+      },
+      "text": {
+        "en": "Shot camera plan: Tighten the field of view quickly toward one precise action or facial reaction. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Быстрый зум на объект. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "fast_zoom_in",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 50,
+        "duration": "0.8-2",
+        "pace": "fast",
+        "direction": "Tighten the field of view quickly toward one precise action or facial reaction.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Tighten the field of view quickly toward one precise action or facial reaction",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.fast_zoom_out",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Fast Zoom Out",
+        "ru": "Быстрый зум от объекта"
+      },
+      "text": {
+        "en": "Shot camera plan: Widen the field of view rapidly from a detail to reveal the wider setting. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Быстрый зум от объекта. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "fast_zoom_out",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 50,
+        "duration": "0.8-2",
+        "pace": "fast",
+        "direction": "Widen the field of view rapidly from a detail to reveal the wider setting.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Widen the field of view rapidly from a detail to reveal the wider setting",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.crash_zoom_in",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Crash Zoom In",
+        "ru": "Резкий crash zoom внутрь"
+      },
+      "text": {
+        "en": "Shot camera plan: Apply an abrupt focal-length change into a selected detail and resolve on a clear close composition. Use a 70 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: very fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Резкий crash zoom внутрь. Объектив 70 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "crash_zoom_in",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 70,
+        "duration": "0.3-0.9",
+        "pace": "very_fast",
+        "direction": "Apply an abrupt focal-length change into a selected detail and resolve on a clear close composition.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Apply an abrupt focal-length change into a selected detail and resolve on a clear close composition",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.crash_zoom_out",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Crash Zoom Out",
+        "ru": "Резкий crash zoom наружу"
+      },
+      "text": {
+        "en": "Shot camera plan: Pull the lens to a dramatically wider angle in a very short burst; reveal the larger context at the end. Use a 70 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: very fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Резкий crash zoom наружу. Объектив 70 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "crash_zoom_out",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Zoom/Lens",
+        "lens_mm": 70,
+        "duration": "0.3-0.9",
+        "pace": "very_fast",
+        "direction": "Pull the lens to a dramatically wider angle in a very short burst; reveal the larger context at the end.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Pull the lens to a dramatically wider angle in a very short burst; reveal the larger context at the end",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Zoom/Lens",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.dolly_in",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Dolly In",
+        "ru": "Физический наезд камеры"
+      },
+      "text": {
+        "en": "Shot camera plan: Translate the camera forward toward the subject; foreground and background change relative position through parallax. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Физический наезд камеры. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "dolly_in",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Translate the camera forward toward the subject; foreground and background change relative position through parallax.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Translate the camera forward toward the subject; foreground and background change relative position through parallax",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.dolly_out",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Dolly Out",
+        "ru": "Физический отъезд камеры"
+      },
+      "text": {
+        "en": "Shot camera plan: Translate the camera away from the subject along a steady axis, allowing the environment to take visual priority. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Физический отъезд камеры. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "dolly_out",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Translate the camera away from the subject along a steady axis, allowing the environment to take visual priority.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Translate the camera away from the subject along a steady axis, allowing the environment to take visual priority",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.truck_right",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Truck Right",
+        "ru": "Проезд вправо"
+      },
+      "text": {
+        "en": "Shot camera plan: Shift the entire camera laterally toward the right while preserving its forward orientation. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Проезд вправо. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "truck_right",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Shift the entire camera laterally toward the right while preserving its forward orientation.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Shift the entire camera laterally toward the right while preserving its forward orientation",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.truck_left",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Truck Left",
+        "ru": "Проезд влево"
+      },
+      "text": {
+        "en": "Shot camera plan: Shift the whole camera to the left on a level path with stable lens orientation. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Проезд влево. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "truck_left",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Shift the whole camera to the left on a level path with stable lens orientation.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Shift the whole camera to the left on a level path with stable lens orientation",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.pedestal_up",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pedestal Up",
+        "ru": "Вертикальный подъём"
+      },
+      "text": {
+        "en": "Shot camera plan: Lift the camera straight upward without changing pitch; allow the viewpoint height to reveal new geometry. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Вертикальный подъём. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "pedestal_up",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Lift the camera straight upward without changing pitch; allow the viewpoint height to reveal new geometry.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Lift the camera straight upward without changing pitch; allow the viewpoint height to reveal new geometry",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.pedestal_down",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pedestal Down",
+        "ru": "Вертикальное снижение"
+      },
+      "text": {
+        "en": "Shot camera plan: Lower the camera vertically while keeping its direction level and subject placement intentional. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Вертикальное снижение. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "pedestal_down",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Lower the camera vertically while keeping its direction level and subject placement intentional.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Lower the camera vertically while keeping its direction level and subject placement intentional",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.slider_right",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Slider Right",
+        "ru": "Короткий слайдер вправо"
+      },
+      "text": {
+        "en": "Shot camera plan: Glide a short distance rightward for a restrained foreground-to-background parallax effect. Use a 65 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: slow; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Короткий слайдер вправо. Объектив 65 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "slider_right",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 65,
+        "duration": "2-4",
+        "pace": "slow",
+        "direction": "Glide a short distance rightward for a restrained foreground-to-background parallax effect.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Glide a short distance rightward for a restrained foreground-to-background parallax effect",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.slider_left",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Slider Left",
+        "ru": "Короткий слайдер влево"
+      },
+      "text": {
+        "en": "Shot camera plan: Make a subtle short slide toward camera-left; preserve focus and let depth layers shift gently. Use a 65 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: slow; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Короткий слайдер влево. Объектив 65 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "slider_left",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 65,
+        "duration": "2-4",
+        "pace": "slow",
+        "direction": "Make a subtle short slide toward camera-left; preserve focus and let depth layers shift gently.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Make a subtle short slide toward camera-left; preserve focus and let depth layers shift gently",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.push_past",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Push Past",
+        "ru": "Проход мимо переднего плана"
+      },
+      "text": {
+        "en": "Shot camera plan: Move forward next to a close foreground object so it slides past the lens and reveals the principal scene. Use a 28 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Проход мимо переднего плана. Объектив 28 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "push_past",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 28,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Move forward next to a close foreground object so it slides past the lens and reveals the principal scene.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Move forward next to a close foreground object so it slides past the lens and reveals the principal scene",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.arc_right",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Arc Right",
+        "ru": "Дуга вокруг героя вправо"
+      },
+      "text": {
+        "en": "Shot camera plan: Travel a partial curved path around the subject toward camera-right, maintaining deliberate subject size. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Дуга вокруг героя вправо. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "arc_right",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Travel a partial curved path around the subject toward camera-right, maintaining deliberate subject size.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Travel a partial curved path around the subject toward camera-right, maintaining deliberate subject size",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.arc_left",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Arc Left",
+        "ru": "Дуга вокруг героя влево"
+      },
+      "text": {
+        "en": "Shot camera plan: Travel a shallow camera arc toward the left side of the subject with a controlled constant radius. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Дуга вокруг героя влево. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "arc_left",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Travel a shallow camera arc toward the left side of the subject with a controlled constant radius.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Travel a shallow camera arc toward the left side of the subject with a controlled constant radius",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.orbit_clockwise",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Orbit Clockwise",
+        "ru": "Орбита по часовой стрелке"
+      },
+      "text": {
+        "en": "Shot camera plan: Circle the subject in a clockwise arc as viewed from above; keep the camera looking inward to its center. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Орбита по часовой стрелке. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "orbit_clockwise",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "3-7",
+        "pace": "smooth",
+        "direction": "Circle the subject in a clockwise arc as viewed from above; keep the camera looking inward to its center.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Circle the subject in a clockwise arc as viewed from above; keep the camera looking inward to its center",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.orbit_counterclockwise",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Orbit Counterclockwise",
+        "ru": "Орбита против часовой стрелки"
+      },
+      "text": {
+        "en": "Shot camera plan: Travel counterclockwise around a fixed central subject while preserving a stable focus target. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Орбита против часовой стрелки. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "orbit_counterclockwise",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Physical Moves",
+        "lens_mm": 35,
+        "duration": "3-7",
+        "pace": "smooth",
+        "direction": "Travel counterclockwise around a fixed central subject while preserving a stable focus target.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Travel counterclockwise around a fixed central subject while preserving a stable focus target",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Physical Moves",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.tracking",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Tracking",
+        "ru": "Движение вместе с героем"
+      },
+      "text": {
+        "en": "Shot camera plan: Match the moving subject along the route, keeping framing controlled as the surrounding set flows past. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Движение вместе с героем. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "tracking",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 35,
+        "duration": "2-6",
+        "pace": "medium",
+        "direction": "Match the moving subject along the route, keeping framing controlled as the surrounding set flows past.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Match the moving subject along the route, keeping framing controlled as the surrounding set flows past",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.follow_behind",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Follow Behind",
+        "ru": "Следование из-за плеча"
+      },
+      "text": {
+        "en": "Shot camera plan: Follow just behind the subject with a shoulder or head in the near foreground and the destination visible. Use a 40 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Следование из-за плеча. Объектив 40 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "follow_behind",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 40,
+        "duration": "2-6",
+        "pace": "medium",
+        "direction": "Follow just behind the subject with a shoulder or head in the near foreground and the destination visible.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Follow just behind the subject with a shoulder or head in the near foreground and the destination visible",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.reverse_tracking",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Reverse Tracking",
+        "ru": "Движение перед говорящим"
+      },
+      "text": {
+        "en": "Shot camera plan: Travel backward in front of a forward-walking speaker while holding face scale and eye line steady. Use a 40 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Движение перед говорящим. Объектив 40 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "reverse_tracking",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 40,
+        "duration": "2-6",
+        "pace": "medium",
+        "direction": "Travel backward in front of a forward-walking speaker while holding face scale and eye line steady.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Travel backward in front of a forward-walking speaker while holding face scale and eye line steady",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.side_tracking",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Side Tracking",
+        "ru": "Боковое сопровождение"
+      },
+      "text": {
+        "en": "Shot camera plan: Keep pace beside the walking subject in profile, with a consistent lateral gap. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Боковое сопровождение. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "side_tracking",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 50,
+        "duration": "2-6",
+        "pace": "medium",
+        "direction": "Keep pace beside the walking subject in profile, with a consistent lateral gap.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Keep pace beside the walking subject in profile, with a consistent lateral gap",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.low_tracking",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Low Tracking",
+        "ru": "Низкий проезд"
+      },
+      "text": {
+        "en": "Shot camera plan: Track close to ground level beside footsteps or wheels, letting the ground plane emphasize movement. Use a 28 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Низкий проезд. Объектив 28 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "low_tracking",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 28,
+        "duration": "2-5",
+        "pace": "medium",
+        "direction": "Track close to ground level beside footsteps or wheels, letting the ground plane emphasize movement.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Track close to ground level beside footsteps or wheels, letting the ground plane emphasize movement",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.vehicle_tracking",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Vehicle Tracking",
+        "ru": "Сопровождение транспорта"
+      },
+      "text": {
+        "en": "Shot camera plan: Move on a parallel path at the vehicle speed so the body stays readable and the road flows behind it. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: medium; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Сопровождение транспорта. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "vehicle_tracking",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 50,
+        "duration": "2-7",
+        "pace": "medium",
+        "direction": "Move on a parallel path at the vehicle speed so the body stays readable and the road flows behind it.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Move on a parallel path at the vehicle speed so the body stays readable and the road flows behind it",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.chase",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Chase",
+        "ru": "Динамичная погоня"
+      },
+      "text": {
+        "en": "Shot camera plan: Pursue the moving subject with responsive but readable reframing and visible changes in distance. Use a 28 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Динамичная погоня. Объектив 28 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "chase",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Dolly/Track",
+        "lens_mm": 28,
+        "duration": "2-5",
+        "pace": "fast",
+        "direction": "Pursue the moving subject with responsive but readable reframing and visible changes in distance.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Pursue the moving subject with responsive but readable reframing and visible changes in distance",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Dolly/Track",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.handheld",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Handheld",
+        "ru": "Ручная камера"
+      },
+      "text": {
+        "en": "Shot camera plan: Use gentle human-operated drift and small corrective movements rather than perfect stabilization. Use a 40 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: organic; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Ручная камера. Объектив 40 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "handheld",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Human Camera",
+        "lens_mm": 40,
+        "duration": "3-7",
+        "pace": "organic",
+        "direction": "Use gentle human-operated drift and small corrective movements rather than perfect stabilization.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Use gentle human-operated drift and small corrective movements rather than perfect stabilization",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Human Camera",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.snorricam",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Snorricam",
+        "ru": "Камера закреплена на герое"
+      },
+      "text": {
+        "en": "Shot camera plan: Keep camera position locked relative to the performer while the setting swings and shifts around them. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: organic; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Камера закреплена на герое. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "snorricam",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Human Camera",
+        "lens_mm": 24,
+        "duration": "2-6",
+        "pace": "organic",
+        "direction": "Keep camera position locked relative to the performer while the setting swings and shifts around them.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Keep camera position locked relative to the performer while the setting swings and shifts around them",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Human Camera",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.crane_up",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Crane Up",
+        "ru": "Кран поднимается"
+      },
+      "text": {
+        "en": "Shot camera plan: Rise on a smooth sweeping crane path while maintaining the subject as the visual anchor. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Кран поднимается. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "crane_up",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Drone/Crane",
+        "lens_mm": 35,
+        "duration": "3-6",
+        "pace": "smooth",
+        "direction": "Rise on a smooth sweeping crane path while maintaining the subject as the visual anchor.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Rise on a smooth sweeping crane path while maintaining the subject as the visual anchor",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Drone/Crane",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.crane_down",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Crane Down",
+        "ru": "Кран опускается"
+      },
+      "text": {
+        "en": "Shot camera plan: Descend gracefully from a high viewpoint into a composed view of the person or destination. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Кран опускается. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "crane_down",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Drone/Crane",
+        "lens_mm": 35,
+        "duration": "3-6",
+        "pace": "smooth",
+        "direction": "Descend gracefully from a high viewpoint into a composed view of the person or destination.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Descend gracefully from a high viewpoint into a composed view of the person or destination",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Drone/Crane",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.drone_push",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Drone Push",
+        "ru": "Дрон летит вперёд"
+      },
+      "text": {
+        "en": "Shot camera plan: Advance aerially toward a clear destination at steady altitude or with a gentle planned descent. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Дрон летит вперёд. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "drone_push",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Drone/Crane",
+        "lens_mm": 24,
+        "duration": "3-7",
+        "pace": "smooth",
+        "direction": "Advance aerially toward a clear destination at steady altitude or with a gentle planned descent.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Advance aerially toward a clear destination at steady altitude or with a gentle planned descent",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Drone/Crane",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.drone_pullback",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Drone Pullback",
+        "ru": "Дрон отлетает"
+      },
+      "text": {
+        "en": "Shot camera plan: Retreat from the subject through open air to reveal the landscape and surrounding geography. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Дрон отлетает. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "drone_pullback",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Drone/Crane",
+        "lens_mm": 24,
+        "duration": "3-7",
+        "pace": "smooth",
+        "direction": "Retreat from the subject through open air to reveal the landscape and surrounding geography.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Retreat from the subject through open air to reveal the landscape and surrounding geography",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Drone/Crane",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.helicopter",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Helicopter",
+        "ru": "Высотный облёт"
+      },
+      "text": {
+        "en": "Shot camera plan: Trace a wide, gentle aerial path across the landscape, with stable altitude cues and broad composition. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Высотный облёт. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "helicopter",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Drone/Crane",
+        "lens_mm": 35,
+        "duration": "4-8",
+        "pace": "smooth",
+        "direction": "Trace a wide, gentle aerial path across the landscape, with stable altitude cues and broad composition.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Trace a wide, gentle aerial path across the landscape, with stable altitude cues and broad composition",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Drone/Crane",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.first_person",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "First Person",
+        "ru": "От первого лица"
+      },
+      "text": {
+        "en": "Shot camera plan: Move along a believable human path at eye height with near hands or body edges establishing viewpoint. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: organic; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "От первого лица. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "first_person",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 24,
+        "duration": "2-6",
+        "pace": "organic",
+        "direction": "Move along a believable human path at eye height with near hands or body edges establishing viewpoint.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Move along a believable human path at eye height with near hands or body edges establishing viewpoint",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.tilt_shift",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Tilt Shift",
+        "ru": "Эффект миниатюрного мира"
+      },
+      "text": {
+        "en": "Shot camera plan: View from an elevated angle with a narrow plane of focus and selectively blurred depths for miniature scale. Use a 50 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: slow; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Эффект миниатюрного мира. Объектив 50 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "tilt_shift",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 50,
+        "duration": "3-6",
+        "pace": "slow",
+        "direction": "View from an elevated angle with a narrow plane of focus and selectively blurred depths for miniature scale.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: View from an elevated angle with a narrow plane of focus and selectively blurred depths for miniature scale",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.infinite_zoom",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Infinite Zoom",
+        "ru": "Бесконечный зум"
+      },
+      "text": {
+        "en": "Shot camera plan: Carry the center of one frame continuously into the next nested visual world using a coherent focal transition. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Бесконечный зум. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "infinite_zoom",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 35,
+        "duration": "2-6",
+        "pace": "fast",
+        "direction": "Carry the center of one frame continuously into the next nested visual world using a coherent focal transition.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Carry the center of one frame continuously into the next nested visual world using a coherent focal transition",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.earth_zoom_out",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Earth Zoom Out",
+        "ru": "От точки до планеты"
+      },
+      "text": {
+        "en": "Shot camera plan: Expand outward in staged scale changes from a local place to neighborhood, region and a planetary overview. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: fast; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "От точки до планеты. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "earth_zoom_out",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 24,
+        "duration": "4-8",
+        "pace": "fast",
+        "direction": "Expand outward in staged scale changes from a local place to neighborhood, region and a planetary overview.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Expand outward in staged scale changes from a local place to neighborhood, region and a planetary overview",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.timelapse",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Time Lapse",
+        "ru": "Таймлапс"
+      },
+      "text": {
+        "en": "Shot camera plan: Keep the camera on a fixed composition while the scene progresses through accelerated environmental changes. Use a 35 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: static; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Таймлапс. Объектив 35 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "timelapse",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 35,
+        "duration": "3-8",
+        "pace": "static",
+        "direction": "Keep the camera on a fixed composition while the scene progresses through accelerated environmental changes.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Keep the camera on a fixed composition while the scene progresses through accelerated environmental changes",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.pass_through",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pass Through",
+        "ru": "Пролёт сквозь объект"
+      },
+      "text": {
+        "en": "Shot camera plan: Advance through a planned opening or stylized surface transition into the newly revealed setting. Use a 24 mm full-frame lens as a starting point, adapting framing to the subject. Motion pace: smooth; hold the beginning and ending composition long enough to read. Keep the subject visible unless the shot expressly calls for a reveal. Avoid unplanned camera jumps and inconsistent perspective. Camera movement controls the viewpoint only; do not change the character's identity or costume.",
+        "ru": "Пролёт сквозь объект. Объектив 24 мм. Удержать объект в кадре и завершить движение на устойчивой композиции."
+      },
+      "provenance": "starter",
+      "origin_id": "pass_through",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "Specials",
+        "lens_mm": 24,
+        "duration": "2-5",
+        "pace": "smooth",
+        "direction": "Advance through a planned opening or stylized surface transition into the newly revealed setting.",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Shot camera plan: Advance through a planned opening or stylized surface transition into the newly revealed setting",
+        "easing": "Ease from rest and settle unless the motion calls for a cut",
+        "framing": "Specials",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_static_portrait",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Locked portrait",
+        "ru": "Статичный портрет"
+      },
+      "text": {
+        "en": "Locked close-up, 85mm full-frame-equivalent lens, no camera movement, natural micro-expressions and breathing.",
+        "ru": "Камера неподвижна, портрет крупным планом, фокусное расстояние эквивалентно 85 мм; естественные микродвижения головы и дыхание."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_static_portrait",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "close-up",
+        "lens_mm": 85,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera remains fixed",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Locked close-up, 85mm full-frame-equivalent lens, no camera movement, natural micro-expressions and breathing",
+        "framing": "close-up",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_slow_dolly_in",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Slow dolly in",
+        "ru": "Плавный наезд"
+      },
+      "text": {
+        "en": "Physical dolly-in about 0.7m over 4 seconds, 50mm lens, subject centered, eased start and end.",
+        "ru": "Плавный физический наезд камеры примерно на 0,7 м за 4 секунды, объектив 50 мм, лицо сохраняется в центре кадра, мягкое ускорение и торможение."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_slow_dolly_in",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium close-up",
+        "lens_mm": 50,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera advances 0.7m with gentle ease in/out",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Physical dolly-in about 0",
+        "framing": "medium close-up",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_orbit_60",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "60-degree orbit",
+        "ru": "Дуга вокруг героя"
+      },
+      "text": {
+        "en": "Smooth 60-degree camera orbit around the subject over 5 seconds, medium shot at eye height, 35mm lens, consistent framing.",
+        "ru": "Камера плавно обходит персонажа по дуге около 60° за 5 секунд, средний план, 35 мм; сохраняет уровень глаз, постоянную дистанцию и кадрирование."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_orbit_60",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium shot",
+        "lens_mm": 35,
+        "duration": "5",
+        "easing": "ease_in_out",
+        "direction": "camera orbits around the subject across 60 degrees",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Smooth 60-degree camera orbit around the subject over 5 seconds, medium shot at eye height, 35mm lens, consistent framing",
+        "framing": "medium shot",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_side_track",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Lateral track",
+        "ru": "Боковое слежение"
+      },
+      "text": {
+        "en": "Lateral tracking alongside the walking subject, 35mm lens over 5 seconds; matched pace and natural background parallax.",
+        "ru": "Боковой проезд параллельно движущемуся персонажу, 35 мм, 5 секунд; скорость камеры совпадает с его шагом, заметный параллакс фона."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_side_track",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium wide",
+        "lens_mm": 35,
+        "duration": "5",
+        "easing": "ease_in_out",
+        "direction": "camera follows subject sideways at matching pace",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Lateral tracking alongside the walking subject, 35mm lens over 5 seconds; matched pace and natural background parallax",
+        "framing": "medium wide",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_pedestal_reveal",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Pedestal reveal",
+        "ru": "Вертикальное раскрытие"
+      },
+      "text": {
+        "en": "Camera rises vertically about 0.6m over 4 seconds to reveal the subject; 35mm lens, soft stop.",
+        "ru": "Камера поднимается вертикально примерно на 0,6 м за 4 секунды, постепенно открывая объект; 35 мм, мягкая остановка."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_pedestal_reveal",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium shot",
+        "lens_mm": 35,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera rises about 0.6m",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Camera rises vertically about 0",
+        "framing": "medium shot",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_macro_slider",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Macro slider",
+        "ru": "Макро-слайдер"
+      },
+      "text": {
+        "en": "Macro insert with a 100mm lens and about 25cm lateral slide over 4 seconds, focus on texture, softly blurred background.",
+        "ru": "Макроплан детали, объектив 100 мм, боковое смещение камеры примерно на 25 см за 4 секунды; резкость на фактуре, фон мягко размыт."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_macro_slider",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "macro insert",
+        "lens_mm": 100,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera slides laterally 0.25m",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Macro insert with a 100mm lens and about 25cm lateral slide over 4 seconds, focus on texture, softly blurred background",
+        "framing": "macro insert",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_crane_rise",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Crane rise",
+        "ru": "Подъём крана"
+      },
+      "text": {
+        "en": "Camera cranes up about 1.2m and eases slightly backward over 5 seconds, 28mm lens, revealing the environment.",
+        "ru": "Камера поднимается на 1,2 м и немного отступает за 5 секунд, 28 мм, открывая окружение вокруг героя; движение плавное."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_crane_rise",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "wide",
+        "lens_mm": 28,
+        "duration": "5",
+        "easing": "ease_in_out",
+        "direction": "camera ascends 1.2m with subtle backward travel",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Camera cranes up about 1",
+        "framing": "wide",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_top_down_product",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Top-down product",
+        "ru": "Съёмка сверху"
+      },
+      "text": {
+        "en": "Overhead 50mm view of the object, subtle 20cm drift over 4 seconds, object entirely within safe frame.",
+        "ru": "Камера строго сверху над предметом, объектив 50 мм, очень лёгкий сдвиг 20 см за 4 секунды; предмет полностью в кадре."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_top_down_product",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "overhead",
+        "lens_mm": 50,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera remains overhead and drifts 0.2m",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Overhead 50mm view of the object, subtle 20cm drift over 4 seconds, object entirely within safe frame",
+        "framing": "overhead",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_tilt_reveal",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Tilt reveal",
+        "ru": "Вертикальная панорама"
+      },
+      "text": {
+        "en": "Camera stays in place and tilts upward about 22 degrees over 3 seconds, 35mm lens, settling on the hero object.",
+        "ru": "Камера остаётся на месте и плавно поворачивается вверх на 22° за 3 секунды, 35 мм; движение заканчивается на главном объекте."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_tilt_reveal",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium wide",
+        "lens_mm": 35,
+        "duration": "3",
+        "easing": "ease_in_out",
+        "direction": "camera tilts upward by about 22 degrees",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Camera stays in place and tilts upward about 22 degrees over 3 seconds, 35mm lens, settling on the hero object",
+        "framing": "medium wide",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_parallax_arc",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Parallax arc",
+        "ru": "Параллаксная дуга"
+      },
+      "text": {
+        "en": "Camera traces a small 25-degree arc in 5 seconds with a 50mm lens, foreground and background layers adding parallax.",
+        "ru": "Камера проходит небольшую дугу 25° вокруг героя за 5 секунд, 50 мм; передний и задний планы создают глубину и параллакс."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_parallax_arc",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium shot",
+        "lens_mm": 50,
+        "duration": "5",
+        "easing": "ease_in_out",
+        "direction": "camera arcs 25 degrees around near foreground",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Camera traces a small 25-degree arc in 5 seconds with a 50mm lens, foreground and background layers adding parallax",
+        "framing": "medium shot",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_dolly_zoom",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Dolly zoom",
+        "ru": "Долли-зум"
+      },
+      "text": {
+        "en": "Dolly-zoom over 4 seconds: camera moves backward while lens shifts from 35mm to 70mm, keeping the subject roughly the same size.",
+        "ru": "Долли-зум: камера отъезжает, пока фокусное меняется от 35 до 70 мм за 4 секунды; размер персонажа остаётся примерно постоянным."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_dolly_zoom",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium shot",
+        "lens_mm": 35,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "camera dollys backward while zooming from 35mm to 70mm",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Dolly-zoom over 4 seconds: camera moves backward while lens shifts from 35mm to 70mm, keeping the subject roughly the same size",
+        "framing": "medium shot",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "camera.cam_handheld_soft",
+      "kind": "camera",
+      "version": 1,
+      "name": {
+        "en": "Subtle handheld",
+        "ru": "Мягкая ручная камера"
+      },
+      "text": {
+        "en": "Subtle handheld 40mm look with restrained organic drift and framing corrections, without harsh shake.",
+        "ru": "Естественная мягкая ручная камера, эквивалент 40 мм, небольшой контролируемый дрейф и коррекция кадра; без сильной тряски."
+      },
+      "provenance": "v1",
+      "origin_id": "cam_handheld_soft",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "medium close-up",
+        "lens_mm": 40,
+        "duration": "4",
+        "easing": "ease_in_out",
+        "direction": "subtle hand-held drift without abrupt shaking",
+        "target": "Subject center or user-selected point",
+        "start_pose": "Establish the subject and an unobstructed camera axis",
+        "end_pose": "Subtle handheld 40mm look with restrained organic drift and framing corrections, without harsh shake",
+        "framing": "medium close-up",
+        "support": "Text direction; numeric model control unverified"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.natural_documentary",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Natural documentary",
+        "ru": "Естественный документальный"
+      },
+      "text": {
+        "en": "neutral white balance, soft shadows, natural color and subtle image texture",
+        "ru": "нейтральный баланс белого, мягкие тени, естественные цвета, лёгкая текстура кадра"
+      },
+      "provenance": "v1",
+      "origin_id": "natural_documentary",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "documentary",
+        "palette": "Natural",
+        "lighting": "Diffuse",
+        "texture": "Unpolished",
+        "contrast": "Moderate",
+        "motion": "Observational",
+        "type": "Small sans",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.studio_portrait",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Studio portrait",
+        "ru": "Портретная студия"
+      },
+      "text": {
+        "en": "large soft key light, gentle fill, authentic skin texture",
+        "ru": "мягкий большой ключевой источник, деликатный заполняющий свет, естественная фактура кожи"
+      },
+      "provenance": "v1",
+      "origin_id": "studio_portrait",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "portrait",
+        "palette": "Skin tones",
+        "lighting": "Soft key",
+        "texture": "Fine skin detail",
+        "contrast": "Moderate",
+        "motion": "Locked",
+        "type": "Discreet serif",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.premium_gold",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Premium product",
+        "ru": "Премиальная предметная съёмка"
+      },
+      "text": {
+        "en": "graphite backdrop, warm reflections, controlled highlights, premium product photography",
+        "ru": "графитовый фон, тёплые отражения, контролируемые блики, дорогая предметная фотография"
+      },
+      "provenance": "v1",
+      "origin_id": "premium_gold",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "product",
+        "palette": "Gold and black",
+        "lighting": "Raking edge",
+        "texture": "Brushed metal",
+        "contrast": "High",
+        "motion": "Slow glide",
+        "type": "Fine serif",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.bright_explainer",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Bright explainer",
+        "ru": "Светлый обучающий стиль"
+      },
+      "text": {
+        "en": "bright clean background, crisp typography, clear educational visual hierarchy",
+        "ru": "светлый чистый фон, чёткая типографика, понятная визуальная иерархия"
+      },
+      "provenance": "v1",
+      "origin_id": "bright_explainer",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "explainer",
+        "palette": "Primary accents",
+        "lighting": "Even",
+        "texture": "Matte",
+        "contrast": "Medium",
+        "motion": "Measured cuts",
+        "type": "Bold sans",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.tech_graphite",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Tech graphite",
+        "ru": "Технологичный графит"
+      },
+      "text": {
+        "en": "dark graphite surfaces, restrained mint accents, delicate illuminated outlines",
+        "ru": "тёмно-графитовые поверхности, мятные акценты, тонкие световые контуры"
+      },
+      "provenance": "v1",
+      "origin_id": "tech_graphite",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "tech",
+        "palette": "Mint and graphite",
+        "lighting": "Directional",
+        "texture": "Brushed surfaces",
+        "contrast": "High",
+        "motion": "Short settles",
+        "type": "Compact grotesk",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.warm_lifestyle",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Warm lifestyle",
+        "ru": "Тёплый лайфстайл"
+      },
+      "text": {
+        "en": "warm daylight, natural materials, lived-in candid composition",
+        "ru": "тёплый дневной свет, натуральные материалы, немного несовершенная живая композиция"
+      },
+      "provenance": "v1",
+      "origin_id": "warm_lifestyle",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "lifestyle",
+        "palette": "Clay and cream",
+        "lighting": "Window light",
+        "texture": "Woven fibers",
+        "contrast": "Soft",
+        "motion": "Handheld",
+        "type": "Humanist sans",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.stylized_3d",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Stylized 3D",
+        "ru": "Стилизованная 3D-анимация"
+      },
+      "text": {
+        "en": "stylized readable forms, clean materials, soft global illumination, consistent character design",
+        "ru": "выразительные формы, чистые материалы, мягкий глобальный свет, согласованный дизайн персонажа"
+      },
+      "provenance": "v1",
+      "origin_id": "stylized_3d",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "animation",
+        "palette": "Limited hues",
+        "lighting": "Soft rim",
+        "texture": "Clay",
+        "contrast": "Moderate",
+        "motion": "Arcing",
+        "type": "Rounded sans",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.retro_pixel",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Retro pixel",
+        "ru": "Ретро-пиксельная графика"
+      },
+      "text": {
+        "en": "restricted palette, pixel grid, frame-stepped effects, crisp readability",
+        "ru": "ограниченная палитра, пиксельная сетка, покадровые эффекты, чёткая читаемость"
+      },
+      "provenance": "v1",
+      "origin_id": "retro_pixel",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "pixel_art",
+        "palette": "Indexed palette",
+        "lighting": "Stepped",
+        "texture": "Pixel grid",
+        "contrast": "High",
+        "motion": "Quantized",
+        "type": "Bitmap",
+        "support": "Art direction only"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.anime",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Ink animation",
+        "ru": "Рисованное аниме"
+      },
+      "text": {
+        "en": "Flat cel shadows, clear silhouette, two ink weights, hold the pose before a cut.",
+        "ru": "Лаконичный силуэт, два веса линии, плоские тени и удержание позы перед склейкой."
+      },
+      "provenance": "factory-original",
+      "origin_id": "anime",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "direction",
+        "palette": "Flat colors",
+        "lighting": "Cel",
+        "texture": "Ink",
+        "contrast": "High",
+        "motion": "Held poses",
+        "type": "Condensed sans",
+        "support": "Art direction only"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.cinema",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Cinematic realism",
+        "ru": "Кинореализм"
+      },
+      "text": {
+        "en": "Protect skin tones, textured materials and low-saturation shadows; hold a restrained camera.",
+        "ru": "Естественные тона кожи, фактура материалов, сдержанные тени и спокойная камера."
+      },
+      "provenance": "factory-original",
+      "origin_id": "cinema",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "direction",
+        "palette": "Earth tones",
+        "lighting": "Motivated",
+        "texture": "Fine grain",
+        "contrast": "Controlled",
+        "motion": "Restrained",
+        "type": "Quiet serif",
+        "support": "Art direction only"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.ugc",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Handheld diary",
+        "ru": "Дневник UGC"
+      },
+      "text": {
+        "en": "Eye-level handheld framing, soft practical light, speech before graphics.",
+        "ru": "Камера на уровне глаз, мягкий бытовой свет и приоритет речи."
+      },
+      "provenance": "factory-original",
+      "origin_id": "ugc",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "direction",
+        "palette": "Ambient",
+        "lighting": "Practical",
+        "texture": "Natural",
+        "contrast": "Soft",
+        "motion": "Handheld",
+        "type": "Simple sans",
+        "support": "Art direction only"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "style.titles",
+      "kind": "style",
+      "version": 1,
+      "name": {
+        "en": "Motion graphics",
+        "ru": "Моушн-графика"
+      },
+      "text": {
+        "en": "Two type sizes, compact palette, align illustrated forms to the baseline and settle before reading.",
+        "ru": "Два кегля, компактная палитра, движение фигур завершается до чтения титра."
+      },
+      "provenance": "factory-original",
+      "origin_id": "titles",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "category": "direction",
+        "palette": "Two accents",
+        "lighting": "Graphic",
+        "texture": "Vector",
+        "contrast": "High",
+        "motion": "Ease and settle",
+        "type": "Two type sizes",
+        "support": "Art direction only"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.soft_window",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Soft Window",
+        "ru": "Свет из окна"
+      },
+      "text": {
+        "en": "soft broad window key at 45 degrees; low contrast fill, natural skin texture",
+        "ru": "Широкое окно слева под 45°, мягкая тень и слабое заполнение."
+      },
+      "provenance": "v1",
+      "origin_id": "soft_window",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "45° side",
+        "shadows": "Soft",
+        "contrast": "Low",
+        "temperature": "Neutral daylight",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.beauty_softbox",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Beauty Softbox",
+        "ru": "Большой софтбокс"
+      },
+      "text": {
+        "en": "large diffused frontal key, controlled catchlights, gentle shadow under cheekbone",
+        "ru": "Большой софтбокс над линией глаз, мягкая тень под подбородком."
+      },
+      "provenance": "v1",
+      "origin_id": "beauty_softbox",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Upper frontal",
+        "shadows": "Soft",
+        "contrast": "Low",
+        "temperature": "Neutral",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.three_point",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Three Point",
+        "ru": "Три точки"
+      },
+      "text": {
+        "en": "soft key, subtle fill, restrained rim light; no blown highlights",
+        "ru": "Ключ сбоку, слабое заполнение спереди и контровой сзади."
+      },
+      "provenance": "v1",
+      "origin_id": "three_point",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Side key, opposite fill, back rim",
+        "shadows": "Shaped",
+        "contrast": "Moderate",
+        "temperature": "Neutral",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.rim_noir",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Rim Noir",
+        "ru": "Контровой нуар"
+      },
+      "text": {
+        "en": "low-key practical key and narrow rim light, face still readable",
+        "ru": "Узкий контровой свет сзади, глубокая тень на ближней щеке."
+      },
+      "provenance": "v1",
+      "origin_id": "rim_noir",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Behind the subject",
+        "shadows": "Hard edge",
+        "contrast": "High",
+        "temperature": "Cool edge",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.gold_product",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Gold Product",
+        "ru": "Тёплый предметный"
+      },
+      "text": {
+        "en": "warm edge highlights with soft reflections, visible real product texture",
+        "ru": "Тёплый ключ по касательной выявляет фактуру изделия."
+      },
+      "provenance": "v1",
+      "origin_id": "gold_product",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Raking side key",
+        "shadows": "Defined",
+        "contrast": "Moderate",
+        "temperature": "Warm",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.daylight_overcast",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Daylight Overcast",
+        "ru": "Рассеянный день"
+      },
+      "text": {
+        "en": "overcast diffuse daylight, believable shadows, neutral highlights",
+        "ru": "Рассеянный дневной свет сверху, малый контраст."
+      },
+      "provenance": "v1",
+      "origin_id": "daylight_overcast",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Broad overhead",
+        "shadows": "Diffuse",
+        "contrast": "Low",
+        "temperature": "Cool daylight",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.neon_cyan",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Neon Cyan",
+        "ru": "Мятно-циановый акцент"
+      },
+      "text": {
+        "en": "low-intensity cyan accent on graphite environment, skin tones preserved",
+        "ru": "Холодный цветной контровой и нейтральный ключ на лице."
+      },
+      "provenance": "v1",
+      "origin_id": "neon_cyan",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Side practical",
+        "shadows": "Defined",
+        "contrast": "High",
+        "temperature": "Cyan with neutral face key",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.soft_sunset",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Soft Sunset",
+        "ru": "Мягкий закат"
+      },
+      "text": {
+        "en": "warm low-angle sun and cool ambient fill, natural cinematic rolloff",
+        "ru": "Низкий тёплый ключ, длинные тени и мягкое заполнение."
+      },
+      "provenance": "v1",
+      "origin_id": "soft_sunset",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Low side key",
+        "shadows": "Long and soft",
+        "contrast": "Moderate",
+        "temperature": "Warm",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.rembrandt",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "Rembrandt",
+        "ru": "Рембрандтовский свет"
+      },
+      "text": {
+        "en": "Key above and 45° to the side, small triangle on the shadow cheek; keep fill low.",
+        "ru": "Ключ сверху и сбоку под 45°, треугольник на теневой щеке, слабое заполнение."
+      },
+      "provenance": "factory-original",
+      "origin_id": "rembrandt",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Elevated at 45°",
+        "shadows": "Cheek triangle",
+        "contrast": "High",
+        "temperature": "Neutral warm",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "light.high_key",
+      "kind": "light",
+      "version": 1,
+      "name": {
+        "en": "High-key studio",
+        "ru": "Светлая студия"
+      },
+      "text": {
+        "en": "Broad frontal key, white fill and bright background with retained highlights.",
+        "ru": "Широкий фронтальный ключ, белое заполнение и светлый фон с деталями в светах."
+      },
+      "provenance": "factory-original",
+      "origin_id": "high_key",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "direction": "Broad frontal",
+        "shadows": "Open",
+        "contrast": "Low",
+        "temperature": "Neutral",
+        "support": "Descriptive guidance"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_identity_sheet",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / Identity sheet",
+        "ru": "Персонаж / карточка внешности"
+      },
+      "text": {
+        "en": "Create a consistent identity reference sheet for ONE fictional consenting adult character. Identity: {{character.identity_summary}}. Show a frontal headshot, left three-quarter view and right profile with neutral expression. Same facial geometry, iris patterns, wrinkles, skin texture, hairline, ears and distinguishing marks in all views. Neutral studio lighting, plain background, no lettering, no beautifying, no age alteration.",
+        "ru": "Создай референсную карточку ОДНОГО совершеннолетнего вымышленного персонажа. Внешность: {{character.identity_summary}}. Покажи анфас, левый ракурс 3/4 и правый профиль с нейтральным выражением. Во всех ракурсах сохраняй строение лица, рисунок радужки, морщины, фактуру кожи, линию волос и отличительные признаки. Нейтральный студийный свет, простой фон, без текста, ретуши и изменения возраста."
+      },
+      "provenance": "v1",
+      "origin_id": "character_identity_sheet",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "image",
+        "slots": [
+          "character.identity_summary"
+        ],
+        "operation": "still",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_closeup",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / skin detail",
+        "ru": "Персонаж / детали кожи"
+      },
+      "text": {
+        "en": "Photoreal close-up of the same reference character: {{character.identity_summary}}. Faithfully preserve eyes, asymmetries, pores, fine lines, under-eye folds, skin marks, brows, lip shape, hairline and visible age. {{lighting.description}}. Natural skin microtexture without plastic smoothing. Avoid invented scars or makeup.",
+        "ru": "Фотореалистичный крупный план того же персонажа: {{character.identity_summary}}. Сохраняй глаза, асимметрию лица, поры, мелкие морщины, складки под глазами, отметины, брови, форму губ и линию волос. {{lighting.description}}. Естественная текстура кожи без пластиковой ретуши. Не выдумывай шрамы или макияж."
+      },
+      "provenance": "v1",
+      "origin_id": "character_closeup",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "image",
+        "slots": [
+          "character.identity_summary",
+          "lighting.description"
+        ],
+        "operation": "still",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_full_body",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / full body",
+        "ru": "Персонаж / полный рост"
+      },
+      "text": {
+        "en": "Full-body character reference on neutral background, front view and three-quarter view. Identity: {{character.identity_summary}}. Body and clothing: {{character.body_summary}}. Keep proportions, skin marks, hair and facial identity unchanged. Calm balanced pose, complete feet and hands, no cropped limbs.",
+        "ru": "Референс персонажа в полный рост на нейтральном фоне, анфас и 3/4. Лицо: {{character.identity_summary}}. Тело и одежда: {{character.body_summary}}. Сохраняй пропорции, фактуру кожи, волосы и черты лица. Устойчивая поза, руки и ноги целиком, без обрезанных частей."
+      },
+      "provenance": "v1",
+      "origin_id": "character_full_body",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "image",
+        "slots": [
+          "character.body_summary",
+          "character.identity_summary"
+        ],
+        "operation": "still",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_expression_sheet",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / expression pack",
+        "ru": "Персонаж / мимика"
+      },
+      "text": {
+        "en": "Expression sheet for the SAME adult character {{character.identity_summary}}: neutral, curious, confident, worried and joyful. Preserve identical head shape, nose, eye spacing, brows, wrinkle patterns and facial marks across expressions. Different expressions are not different people.",
+        "ru": "Набор мимики одного и того же взрослого персонажа {{character.identity_summary}}: нейтральность, интерес, уверенность, тревога, радость. Во всех кадрах одинаковы форма головы, нос, расстояние глаз, брови, рисунок морщин и отметины. Разные эмоции — не разные люди."
+      },
+      "provenance": "v1",
+      "origin_id": "character_expression_sheet",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "image",
+        "slots": [
+          "character.identity_summary"
+        ],
+        "operation": "still",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_outfit_variant",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / wardrobe variant",
+        "ru": "Персонаж / смена одежды"
+      },
+      "text": {
+        "en": "Dress the reference character {{character.identity_summary}} in {{scene.outfit}}. Preserve all facial identity traits, freckles, wrinkles, hairstyle and body proportions. Do not modify age, face shape or iris colors. {{style.description}}.",
+        "ru": "Переодень персонажа {{character.identity_summary}} в {{scene.outfit}}. Сохраняй черты лица, веснушки, морщины, причёску и пропорции тела. Не меняй возраст, форму лица и цвета радужки. {{style.description}}."
+      },
+      "provenance": "v1",
+      "origin_id": "character_outfit_variant",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "image",
+        "slots": [
+          "character.identity_summary",
+          "scene.outfit",
+          "style.description"
+        ],
+        "operation": "still",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_video_15s",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character / 15-second scene",
+        "ru": "Персонаж / 15 секунд"
+      },
+      "text": {
+        "en": "Generate a {{duration_s}}-second {{aspect_ratio}} original scene. Character identity locked: {{character.identity_summary}}. Action: {{scene.action}}. Location: {{scene.location}}. {{shot.camera_description}}. Lighting: {{lighting.description}}. Look: {{style.description}}. Natural anatomy, consistent eyes and age detail across frames, no random face changes. {{references.roles}}.",
+        "ru": "Сгенерируй оригинальную сцену {{duration_s}} секунд, формат {{aspect_ratio}}. Зафиксированная внешность: {{character.identity_summary}}. Действие: {{scene.action}}. Локация: {{scene.location}}. {{shot.camera_description}}. Свет: {{lighting.description}}. Стиль: {{style.description}}. Естественная анатомия, неизменные глаза и возрастные детали на всём протяжении. {{references.roles}}."
+      },
+      "provenance": "v1",
+      "origin_id": "character_video_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "video",
+        "slots": [
+          "aspect_ratio",
+          "character.identity_summary",
+          "duration_s",
+          "lighting.description",
+          "references.roles",
+          "scene.action",
+          "scene.location",
+          "shot.camera_description",
+          "style.description"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.scene_storyboard",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Scene / storyboard",
+        "ru": "Сцена / раскадровка"
+      },
+      "text": {
+        "en": "Create a shot-by-shot storyboard, not final video, for: {{scene.action}}. Character lock: {{character.identity_summary}}. Format {{aspect_ratio}} and total duration {{duration_s}} seconds. Provide framing, subject action, camera path, light, start and end keyframe, transition and reference role for each shot. Maintain continuity between shots.",
+        "ru": "Сделай раскадровку, не финальное видео, для: {{scene.action}}. Внешность персонажа: {{character.identity_summary}}. Формат {{aspect_ratio}}, длительность {{duration_s}} секунд. Для каждого плана задай крупность, действие, движение камеры, свет, первый и последний кадр, переход и роль референса. Сохраняй непрерывность между планами."
+      },
+      "provenance": "v1",
+      "origin_id": "scene_storyboard",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "storyboard",
+        "slots": [
+          "aspect_ratio",
+          "character.identity_summary",
+          "duration_s",
+          "scene.action"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.product_ad_15s",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Product / 15-second ad",
+        "ru": "Товар / реклама 15 секунд"
+      },
+      "text": {
+        "en": "Produce an original {{duration_s}}-second {{aspect_ratio}} product ad for {{scene.product}}. Start with a readable hook, show real attributes only, reveal two verified benefits and finish with a calm CTA. Camera: {{shot.camera_description}}. Lighting: {{lighting.description}}. Look: {{style.description}}. No fabricated specifications, prices, logos or reviews.",
+        "ru": "Создай оригинальную рекламу товара {{scene.product}}, длительность {{duration_s}} секунд, формат {{aspect_ratio}}. Начни с ясного хука, покажи только реальные свойства, раскрой два подтверждённых преимущества, заверши ненавязчивым CTA. Камера: {{shot.camera_description}}. Свет: {{lighting.description}}. Стиль: {{style.description}}. Не выдумывай характеристики, цены, логотипы или отзывы."
+      },
+      "provenance": "v1",
+      "origin_id": "product_ad_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "video",
+        "slots": [
+          "aspect_ratio",
+          "duration_s",
+          "lighting.description",
+          "scene.product",
+          "shot.camera_description",
+          "style.description"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.short_explainer",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Explainer / short",
+        "ru": "Обучение / коротко"
+      },
+      "text": {
+        "en": "Make a concise {{duration_s}}-second explainer: {{scene.topic}}. Hook in the first 2 seconds, then one concept, one concrete example and a concise closing line. Use {{style.description}} and {{shot.camera_description}}. Captions readable in vertical platform safe areas; do not invent claims or numbers.",
+        "ru": "Сделай понятный обучающий ролик {{duration_s}} секунд на тему {{scene.topic}}. Хук за первые 2 секунды, затем одно понятие, один конкретный пример и короткая концовка. Стиль: {{style.description}}. Камера: {{shot.camera_description}}. Субтитры читаемы в безопасной зоне; не выдумывай факты и цифры."
+      },
+      "provenance": "v1",
+      "origin_id": "short_explainer",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "video",
+        "slots": [
+          "duration_s",
+          "scene.topic",
+          "shot.camera_description",
+          "style.description"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.reference_motion_adaptation",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Reference / motion only",
+        "ru": "Референс / только движение"
+      },
+      "text": {
+        "en": "Use {{references.roles}} only to understand camera motion, cut pacing and framing principles. Create an ORIGINAL scene with character {{character.identity_summary}}, action {{scene.action}}, and location {{scene.location}}. Do not copy source people, trademarks, footage, music, dialogue, protected characters or distinctive branded look. Camera motion: {{shot.camera_description}}.",
+        "ru": "Используй {{references.roles}} только для понимания движения камеры, ритма склеек и принципов кадрирования. Создай ОРИГИНАЛЬНУЮ сцену с персонажем {{character.identity_summary}}, действием {{scene.action}} и локацией {{scene.location}}. Не копируй людей, бренды, кадры, музыку, реплики или узнаваемое оформление исходника. Камера: {{shot.camera_description}}."
+      },
+      "provenance": "v1",
+      "origin_id": "reference_motion_adaptation",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "video",
+        "slots": [
+          "character.identity_summary",
+          "references.roles",
+          "scene.action",
+          "scene.location",
+          "shot.camera_description"
+        ],
+        "operation": "motion_reference",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "video"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.pin_regenerate_shot",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Review / regenerate shot",
+        "ru": "Review / заменить сцену"
+      },
+      "text": {
+        "en": "Regenerate ONLY shot {{scene.shot_id}} while preserving approved shots and the immutable master of the existing version. Keep locked character identity {{character.identity_summary}}, wardrobe continuity {{scene.outfit}}, scene continuity {{scene.location}}, and original in/out timing. Edit request: {{scene.change_request}}. New output must be a separately versioned candidate, not an overwrite.",
+        "ru": "Перегенерируй ТОЛЬКО план {{scene.shot_id}}, не меняя остальные утверждённые планы и исходный неизменяемый master. Сохрани внешность {{character.identity_summary}}, одежду {{scene.outfit}}, локацию {{scene.location}} и границы плана. Изменение: {{scene.change_request}}. Результат сохрани отдельной версией, не перезаписывай исходную."
+      },
+      "provenance": "v1",
+      "origin_id": "pin_regenerate_shot",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "video_edit",
+        "slots": [
+          "character.identity_summary",
+          "scene.change_request",
+          "scene.location",
+          "scene.outfit",
+          "scene.shot_id"
+        ],
+        "operation": "edit",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "target",
+          "preservation",
+          "video"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.character_consistency_review",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "QA / identity drift",
+        "ru": "QA / постоянство лица"
+      },
+      "text": {
+        "en": "Compare frames and references for CHARACTER CONSISTENCY only. Source identity: {{character.identity_summary}}. Identify changes in iris pattern, eyelid asymmetry, brow shape, wrinkle maps, pores, moles, nose bridge, lips, hairline, jaw and silhouette. Report timestamps, evidence, uncertainty and proposed localized fixes. Never claim biometric identity verification.",
+        "ru": "Сравни кадры и разрешённые референсы на ПОСТОЯНСТВО ВНЕШНОСТИ. Эталон: {{character.identity_summary}}. Найди изменения рисунка радужки, асимметрии век, бровей, морщин, пор, родинок, переносицы, губ, линии волос, челюсти и силуэта. Укажи таймкоды, доказательства, неопределённость и локальные исправления. Не заявляй биометрическую идентификацию."
+      },
+      "provenance": "v1",
+      "origin_id": "character_consistency_review",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "analysis",
+        "slots": [
+          "character.identity_summary"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.video_shot",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Shot design",
+        "ru": "Постановка кадра"
+      },
+      "text": {
+        "en": "Block the action {{scene.action}} at {{scene.location}}. Use {{shot.camera_description}}. Finish on a readable pose.",
+        "ru": "Выстройте действие {{scene.action}} в локации {{scene.location}}. Камера: {{shot.camera_description}}. Завершите кадр выразительной позой."
+      },
+      "provenance": "factory-original",
+      "origin_id": "video_shot",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "scene.action",
+          "scene.location",
+          "shot.camera_description"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.create",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character creation",
+        "ru": "Создание персонажа"
+      },
+      "text": {
+        "en": "Design the original subject described in {{character.identity_summary}}. Leave unspecified traits open.",
+        "ru": "Создайте оригинального героя по описанию {{character.identity_summary}}. Не дополняйте неизвестные черты."
+      },
+      "provenance": "factory-original",
+      "origin_id": "create",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "character.identity_summary"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.image_video",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Image to video",
+        "ru": "Из изображения в видео"
+      },
+      "text": {
+        "en": "Animate {{scene.action}} from the authorized {{references.roles}} first frame. Maintain framing.",
+        "ru": "Начните с разрешённого референса {{references.roles}}. Покажите {{scene.action}}, сохранив кадрирование."
+      },
+      "provenance": "factory-original",
+      "origin_id": "image_video",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "references.roles",
+          "scene.action"
+        ],
+        "operation": "image_to_video",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "image"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.camera_move",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Camera movement",
+        "ru": "Движение камеры"
+      },
+      "text": {
+        "en": "Move the viewpoint following {{shot.camera_description}} around {{scene.action}}.",
+        "ru": "Переместите точку съёмки по схеме {{shot.camera_description}} вокруг действия {{scene.action}}."
+      },
+      "provenance": "factory-original",
+      "origin_id": "camera_move",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "scene.action",
+          "shot.camera_description"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.restyle",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Restyle",
+        "ru": "Смена стиля"
+      },
+      "text": {
+        "en": "Apply {{style.description}} to the authorized reference {{references.roles}} while preserving timing.",
+        "ru": "Примените {{style.description}} к разрешённому материалу {{references.roles}}, сохранив тайминг."
+      },
+      "provenance": "factory-original",
+      "origin_id": "restyle",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "references.roles",
+          "style.description"
+        ],
+        "operation": "edit",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "target",
+          "preservation",
+          "video"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.swap",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character replacement",
+        "ru": "Замена персонажа"
+      },
+      "text": {
+        "en": "Stage {{character.identity_summary}} in {{scene.action}} using only the authorized roles {{references.roles}}.",
+        "ru": "Поместите {{character.identity_summary}} в сцену {{scene.action}} только с разрешёнными референсами {{references.roles}}."
+      },
+      "provenance": "factory-original",
+      "origin_id": "swap",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "character.identity_summary",
+          "references.roles",
+          "scene.action"
+        ],
+        "operation": "edit",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "target",
+          "preservation",
+          "video"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.performance",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Character performance",
+        "ru": "Игра персонажа"
+      },
+      "text": {
+        "en": "Direct {{character.identity_summary}} to perform {{scene.action}}. Keep the start pose distinct from the final pose.",
+        "ru": "Герой {{character.identity_summary}} выполняет {{scene.action}}. Задайте различимые начальную и конечную позы."
+      },
+      "provenance": "factory-original",
+      "origin_id": "performance",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "mode": "plan",
+        "slots": [
+          "character.identity_summary",
+          "scene.action"
+        ],
+        "operation": "direct",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_tech_explainer_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Tech Explainer 15S",
+        "ru": "Технологии / обучающий 15 сек"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–2: вопрос/хук; 2–11: один проверяемый ответ; 11–15: итог и CTA"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_tech_explainer_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.short_explainer",
+        "style": "style.tech_graphite",
+        "cameras": [
+          "camera.cam_static_portrait",
+          "camera.cam_slow_dolly_in"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_character_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Character 15S",
+        "ru": "Персонаж / один эпизод"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–3: узнаваемое появление героя; 3–11: действие; 11–15: эмоциональная развязка"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_character_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.character_video_15s",
+        "style": "style.natural_documentary",
+        "cameras": [
+          "camera.cam_orbit_60",
+          "camera.cam_slow_dolly_in"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_product_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Product 15S",
+        "ru": "Реклама продукта"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–3: визуальный хук; 3–11: подтверждённые преимущества; 11–15: CTA"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_product_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.product_ad_15s",
+        "style": "style.premium_gold",
+        "cameras": [
+          "camera.cam_macro_slider",
+          "camera.cam_top_down_product"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_food_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Food 15S",
+        "ru": "Еда / рецепт"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–2: готовое блюдо; 2–12: два шага/факта; 12–15: финальный вид"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_food_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.product_ad_15s",
+        "style": "style.warm_lifestyle",
+        "cameras": [
+          "camera.cam_top_down_product",
+          "camera.cam_macro_slider"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_pixel_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Pixel 15S",
+        "ru": "Ретро-анимация"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–3: действие; 3–12: эффект и реакция; 12–15: завершение"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_pixel_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.character_video_15s",
+        "style": "style.retro_pixel",
+        "cameras": [
+          "camera.cam_side_track",
+          "camera.cam_static_portrait"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_storyboard_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Storyboard 15S",
+        "ru": "Раскадровка перед генерацией"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–15: предварительная разбивка на 3–5 планов без платного рендера"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_storyboard_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.scene_storyboard",
+        "style": "style.stylized_3d",
+        "cameras": [
+          "camera.cam_parallax_arc",
+          "camera.cam_crane_rise"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_fashion_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Fashion 15S",
+        "ru": "Одежда / стилизация"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–4: первый образ; 4–11: деталь; 11–15: второй ракурс"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_fashion_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.character_video_15s",
+        "style": "style.studio_portrait",
+        "cameras": [
+          "camera.cam_side_track",
+          "camera.cam_orbit_60"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "workflow.wf_reference_original_15s",
+      "kind": "workflow",
+      "version": 1,
+      "name": {
+        "en": "Reference Original 15S",
+        "ru": "Оригинальный ролик по референсу"
+      },
+      "text": {
+        "en": "Set the premise, show the action, then hold the outcome.",
+        "ru": "0–15: использовать только общую механику, не копировать исходные лица и ассеты"
+      },
+      "provenance": "v1",
+      "origin_id": "wf_reference_original_15s",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "recipe": "recipe.reference_motion_adaptation",
+        "style": "style.natural_documentary",
+        "cameras": [
+          "camera.cam_parallax_arc",
+          "camera.cam_pedestal_reveal"
+        ]
+      },
+      "license_status": "OWNER_SUPPLIED_FACTORY_SEED",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.ensemble",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Two-character blocking",
+        "ru": "Два персонажа в сцене"
+      },
+      "text": {
+        "en": "Stage {{character.identity_summary}} with the second identified performer. Map each allowed reference to just its owner. Keep bodies and eyelines distinct.",
+        "ru": "Разведите двух выбранных героев по сторонам кадра. Закрепите референсы за их владельцами. Сохраните силуэт и направление взгляда каждого."
+      },
+      "provenance": "factory-original",
+      "origin_id": "ensemble",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "multi_character",
+        "slots": [
+          "character.identity_summary"
+        ],
+        "mode": "plan",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "second_character",
+          "spatial_position"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.first_last",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "First and last frame",
+        "ru": "Первый и последний кадр"
+      },
+      "text": {
+        "en": "Match the authorized opening composition, motivate the movement through {{scene.action}}, then settle into the authorized final frame.",
+        "ru": "Начните с разрешённого первого кадра. Свяжите переход действием {{scene.action}} и закончите в композиции последнего кадра."
+      },
+      "provenance": "factory-original",
+      "origin_id": "first_last",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "first_last",
+        "slots": [
+          "scene.action"
+        ],
+        "mode": "plan",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "first_frame",
+          "last_frame"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.replace_product",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Replace a product",
+        "ru": "Замена предмета"
+      },
+      "text": {
+        "en": "Replace only the selected prop in {{scene.location}}. Preserve the contact point, shot timing and background.",
+        "ru": "Замените только выбранный предмет в {{scene.location}}. Сохраните точку контакта, тайминг и фон."
+      },
+      "provenance": "factory-original",
+      "origin_id": "replace_product",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "edit",
+        "slots": [
+          "scene.location"
+        ],
+        "mode": "plan",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "target",
+          "preservation",
+          "video"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.extend",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Continue a shot",
+        "ru": "Продление кадра"
+      },
+      "text": {
+        "en": "Continue from the final pose at {{scene.location}}. Maintain screen direction, light and momentum until the new end state.",
+        "ru": "Продолжите действие от последней позы в {{scene.location}}. Сохраните направление движения, свет и инерцию до нового конечного состояния."
+      },
+      "provenance": "factory-original",
+      "origin_id": "extend",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "extend",
+        "slots": [
+          "scene.location"
+        ],
+        "mode": "plan",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "video",
+          "end_state"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.transition",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Matched transition",
+        "ru": "Монтажный переход"
+      },
+      "text": {
+        "en": "Carry movement from the exit to the next entry frame. Match scale at contact and preserve screen direction.",
+        "ru": "Свяжите исходящий кадр со входящим по движению. Согласуйте масштаб в момент контакта и направление на экране."
+      },
+      "provenance": "factory-original",
+      "origin_id": "transition",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "transition",
+        "slots": [],
+        "mode": "plan",
+        "scope": "LOCAL_PLANNING",
+        "exclusions": [
+          "no unlicensed likeness",
+          "no inferred identity details",
+          "no external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [
+          "video",
+          "start_pose",
+          "end_state"
+        ],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.text_image",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Still image from a brief",
+        "ru": "Из текста в изображение"
+      },
+      "text": {
+        "en": "Compose a single original frame of {{character.identity_summary}} in {{scene.location}}. Guide attention to the subject with {{lighting.description}}.",
+        "ru": "Поставьте один оригинальный кадр с героем {{character.identity_summary}} в локации {{scene.location}}. Выделите героя светом: {{lighting.description}}."
+      },
+      "provenance": "factory-original",
+      "origin_id": "text_image",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "still",
+        "mode": "still",
+        "scope": "LOCAL_PLANNING",
+        "slots": [
+          "character.identity_summary",
+          "lighting.description",
+          "scene.location"
+        ],
+        "exclusions": [
+          "No unlicensed assets",
+          "No external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    },
+    {
+      "id": "recipe.text_video",
+      "kind": "recipe",
+      "version": 1,
+      "name": {
+        "en": "Video from a brief",
+        "ru": "Из текста в видео"
+      },
+      "text": {
+        "en": "Open on {{scene.location}}. Let {{scene.action}} motivate the camera. Use {{shot.camera_description}} and hold the end state.",
+        "ru": "Начните с локации {{scene.location}}. Действие {{scene.action}} задаёт движение камеры. Используйте {{shot.camera_description}} и удержите финальную позу."
+      },
+      "provenance": "factory-original",
+      "origin_id": "text_video",
+      "preview": "TEXT_ONLY",
+      "details": {
+        "operation": "direct",
+        "mode": "direct",
+        "scope": "LOCAL_PLANNING",
+        "slots": [
+          "scene.action",
+          "scene.location",
+          "shot.camera_description"
+        ],
+        "exclusions": [
+          "No unlicensed assets",
+          "No external submission"
+        ],
+        "input_schema": "factory.creative.Plan.v1",
+        "output": "local_shot_brief",
+        "requires": [],
+        "compatibility": "Selected provider profile and operation are checked during compilation"
+      },
+      "license_status": "FACTORY_ORIGINAL",
+      "allowed_preview": "TEXT_ONLY"
+    }
+  ]
+}

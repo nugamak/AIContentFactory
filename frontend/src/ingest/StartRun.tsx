@@ -16,37 +16,50 @@ function rememberedRun(slug: string) {
   catch { return null; }
 }
 
-export function StartRun({ slug }: { slug: string }) {
+interface AssignmentImport {
+  id: string;
+  prepared?: {file: File; sha256: string};
+  onClearPrepared?: () => void;
+  onFileSelected?: (selected: boolean) => void;
+  onStarted: (runId: string, sourceDigest: string) => void;
+}
+
+export function StartRun({ slug, assignment }: { slug: string; assignment?: AssignmentImport }) {
   const { t } = useI18n();
   const c = t.ingest;
   const id = useId();
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(assignment?.prepared?.file ?? null);
   const [inputRevision, setInputRevision] = useState(0);
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [staged, setStaged] = useState(false);
+  const [sourceDigest, setSourceDigest] = useState<string>();
   const [duplicate, setDuplicate] = useState<CurrentRights | null>(null);
   const [rightsClass, setRightsClass] = useState<RightsClass | "">("");
   const [basis, setBasis] = useState("");
   const [evidence, setEvidence] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [runId, setRunId] = useState(() => rememberedRun(slug));
-  const [pending, setPending] = useState(() => pendingStarts.get(slug) ?? null);
+  const scopeKey = assignment ? slug + "/daily/" + assignment.id : slug;
+  const [runId, setRunId] = useState(() => assignment ? null : rememberedRun(slug));
+  const [pending, setPending] = useState(() => pendingStarts.get(scopeKey) ?? null);
   const [busy, setBusy] = useState<"uploading" | "starting" | "discarding" | null>(null);
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const lastAttempt = useRef<FinalizeAttempt | null>(null);
 
   useEffect(() => () => active.current?.abort(), []);
+  const onFileSelected = assignment?.onFileSelected;
+  useEffect(() => { onFileSelected?.(!!(file || pending || uploadId)); }, [onFileSelected, file, pending, uploadId]);
 
   function clearUpload() {
     setUploadId(null);
     setStaged(false);
+    setSourceDigest(undefined);
     setDuplicate(null);
     setConfirmed(false);
     setRightsClass("");
     setBasis("");
     setEvidence("");
-    setFile(null);
+    setFile(assignment?.prepared?.file ?? null);
     setInputRevision(value => value + 1);
     lastAttempt.current = null;
   }
@@ -74,6 +87,9 @@ export function StartRun({ slug }: { slug: string }) {
       setUploadId(reservation.upload_id);
       const received = await stageUpload(slug, reservation.upload_id, file, signal);
       if (signal.aborted) return;
+      if (assignment && (!/^[0-9a-f]{64}$/.test(received.sha256)
+          || (assignment.prepared && received.sha256 !== assignment.prepared.sha256))) throw new Error(c.missingDigest);
+      setSourceDigest(received.sha256);
       setDuplicate(received.duplicate?.current_rights ?? null);
       setStaged(true);
     });
@@ -89,23 +105,27 @@ export function StartRun({ slug }: { slug: string }) {
 
   function submit(attempt: FinalizeAttempt) {
     void perform("starting", async scope => {
-      pendingStarts.set(slug, attempt);
+      pendingStarts.set(scopeKey, attempt);
       setPending(attempt);
       const signal = AbortSignal.any([scope, AbortSignal.timeout(90_000)]);
       try {
         const created = await finalizeUpload(slug, attempt, signal);
         if (scope.aborted) return;
-        pendingStarts.delete(slug);
+        pendingStarts.delete(scopeKey);
         setPending(null);
-        try { sessionStorage.setItem(runStorageKey(slug), created.id); } catch { /* Optional storage. */ }
-        setRunId(created.id);
+        if (assignment && attempt.sourceDigest) {
+          assignment.onStarted(created.id, attempt.sourceDigest);
+        } else {
+          try { sessionStorage.setItem(runStorageKey(slug), created.id); } catch { /* Optional storage. */ }
+          setRunId(created.id);
+        }
         clearUpload();
       } catch (cause) {
         if (scope.aborted) return;
         const rejected = cause instanceof ApiError && cause.status > 0 &&
           (cause.status < 500 || (cause.status === 503 && !!cause.code));
         if (rejected) {
-          pendingStarts.delete(slug);
+          pendingStarts.delete(scopeKey);
           setPending(null);
           setConfirmed(false);
           if (cause.code === "RIGHTS_VERSION_CONFLICT") {
@@ -120,14 +140,14 @@ export function StartRun({ slug }: { slug: string }) {
   }
 
   function start() {
-    if (!uploadId || !staged || !confirmed || (!duplicate && !rightsClass)) return;
+    if (!uploadId || !staged || !confirmed || (assignment && !sourceDigest) || (!duplicate && !rightsClass)) return;
     const rights: RunRights = duplicate
       ? { confirm_current: true, expected_rights_version: duplicate.version }
       : { class: rightsClass as RightsClass, basis: basis.trim() || null, evidence_note: evidence.trim() || null };
     const body = { upload_id: uploadId, rights };
     let attempt = lastAttempt.current;
     if (!attempt || JSON.stringify(attempt.body) !== JSON.stringify(body)) {
-      attempt = { body, key: crypto.randomUUID() };
+      attempt = { body, key: crypto.randomUUID(), sourceDigest };
       lastAttempt.current = attempt;
     }
     submit(attempt);
@@ -142,12 +162,13 @@ export function StartRun({ slug }: { slug: string }) {
         {!busy && <p role="status">{c.startUncertain}</p>}
         <Button variant="primary" disabled={!!busy} onClick={() => submit(pending)}>{c.repeatStart}</Button>
       </> : <>
-        <label className="field" htmlFor={id}>
+        {assignment?.prepared ? <p>{assignment.prepared.file.name} · <code>{assignment.prepared.sha256}</code></p> : <label className="field" htmlFor={id}>
           <span className="field__label">{c.chooseFile}</span>
           <input className="input" key={inputRevision} id={id} type="file" accept="video/*,.mkv"
             disabled={!!busy || !!uploadId} onChange={event => { setFile(event.currentTarget.files?.[0] ?? null); setError(""); }} />
-        </label>
-        {!uploadId && <div><Button disabled={!!busy || !file?.size} onClick={uploadFile}>{c.upload}</Button></div>}
+        </label>}
+        {!uploadId && <div className="btn-row"><Button disabled={!!busy || !file?.size} onClick={uploadFile}>{c.upload}</Button>
+          {assignment?.prepared && assignment.onClearPrepared && <Button variant="ghost" disabled={!!busy} onClick={assignment.onClearPrepared}>{c.chooseFile}</Button>}</div>}
         {staged && <div className="stack-sm">
           {duplicate
             ? <p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>

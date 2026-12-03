@@ -27,12 +27,13 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.jobs.queue import JobSpec
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline import artifacts, framing
-from factory.backend.review import captions
+from factory.backend.review import captions, editdoc, openedit
 
 ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
 RENDER_ALGO = "s2.approval.render/1"      # names the graphs, the colour path and PROFILE: any byte change is /2
 QA_ALGO = "s2.approval.qa/1"
+WHOLE_QA_ALGO = "s2.approval.whole.qa/1"
 PRIORITY = 10                             # ahead of the batch S1 CPU stages (S2.2-JOB)
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 BLUR = "boxblur=30:2"                     # the S1 preview's radius 20 at 720 px, scaled to 1080 px
@@ -113,10 +114,22 @@ def runtime(tools: ff.FFmpegTools | None) -> Runtime | None:
 
 # -- identity (S2.2-KEY, S2.2-QA-IDENTITY) ------------------------------------------------------------------------------
 
-def qa_identity(ffmpeg_fingerprint: str, ffprobe_fingerprint: str) -> str:
+def qa_identity(ffmpeg_fingerprint: str, ffprobe_fingerprint: str, *, audio_intent: str | None = None) -> str:
     """``s2.approval.qa/1``: the algorithm, the frozen QA profile and both tool implementations."""
-    return _canonical({"algo": QA_ALGO, "profile": QA_PROFILE, "ffmpeg_fingerprint_sha256": ffmpeg_fingerprint,
-                       "ffprobe_fingerprint_sha256": ffprobe_fingerprint})
+    key = {"algo": QA_ALGO, "profile": QA_PROFILE, "ffmpeg_fingerprint_sha256": ffmpeg_fingerprint,
+           "ffprobe_fingerprint_sha256": ffprobe_fingerprint}
+    if audio_intent is not None:
+        key.update(algo=WHOLE_QA_ALGO, audio_intent=audio_intent)
+    return _canonical(key)
+
+
+def audio_intent(payload: Mapping[str, Any]) -> str | None:
+    if payload.get("kind") != editdoc.WHOLE_KIND:
+        return None
+    intent = payload.get("audio_intent")
+    if intent not in editdoc.AUDIO_INTENTS:
+        raise MasterFailed(RENDER_INPUT_INVALID, "invalid whole-composition audio intent")
+    return intent
 
 
 @dataclass(frozen=True)
@@ -154,15 +167,21 @@ def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info:
     params = render_params(edit_payload_sha256=payload_sha256, facts=source_facts(source_media_info),
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
     params.update(caption_identity(payload))
+    if intent := audio_intent(payload):
+        params["qa_identity"] = qa_identity(rt.ffmpeg.sha256, rt.ffprobe.sha256, audio_intent=intent)
     return params, master_key(payload["source"]["sha256"], params, content_item_id)
 
 
 def caption_identity(payload: Mapping[str, Any]) -> dict:
     frozen = payload["captions"]
     if frozen == {"enabled": False} and frozen["enabled"] is False:
+        if payload.get("kind") == editdoc.WHOLE_KIND and (finish := payload.get("openedit")):
+            return {"algo": openedit.WHOLE_ALGO, "openedit": openedit.validate(finish)}
         return {}
     if not captions.valid(frozen):
         raise MasterFailed(RENDER_INPUT_INVALID, "invalid frozen caption style")
+    if finish := payload.get("openedit"):
+        return {"algo": openedit.ALGO, "font_sha256": frozen["style"]["font_sha256"], "openedit": openedit.validate(finish)}
     return {"algo": captions.RENDER_ALGO, "font_sha256": frozen["style"]["font_sha256"]}
 
 
@@ -190,21 +209,37 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
         return "the master was rendered for another edit"
     try:
         caption = caption_identity(version["payload"])
+        intent = audio_intent(version["payload"])
     except MasterFailed:
         return "the edit contains an invalid caption style"
     if (params.get("algo") != caption.get("algo", RENDER_ALGO) or params.get("profile") != PROFILE
-            or params.get("font_sha256") != caption.get("font_sha256")):
+            or params.get("font_sha256") != caption.get("font_sha256")
+            or params.get("openedit") != caption.get("openedit")):
         return "the master was rendered by another render algorithm"
     if row.get("producer_key") != master_key(version["payload"]["source"]["sha256"], params, row["content_item_id"]):
         return "the master's identity does not match its recorded parameters"
     ffmpeg_fp, ffprobe_fp = params.get("ffmpeg_fingerprint_sha256"), producer.get("ffprobe_fingerprint_sha256")
     if not (isinstance(ffmpeg_fp, str) and isinstance(ffprobe_fp, str)) \
-            or params.get("qa_identity") != qa_identity(ffmpeg_fp, ffprobe_fp):
+            or params.get("qa_identity") != qa_identity(ffmpeg_fp, ffprobe_fp, audio_intent=intent):
         return "the master was checked by another QA algorithm"
-    if not (isinstance(qa, dict) and qa.get("algo") == QA_ALGO and qa.get("qa_identity") == params.get("qa_identity")
+    if not (isinstance(qa, dict) and qa.get("algo") == (WHOLE_QA_ALGO if intent else QA_ALGO)
+            and qa.get("qa_identity") == params.get("qa_identity")
             and qa.get("result") == "PASS" and qa.get("reasons") == []):
         return "the master has no passed technical check"
+    if intent and (qa.get("audio_intent") != intent or not whole_audio_verified(intent, qa.get("metrics"))):
+        return "the master's measured audio does not match the confirmed intent"
     return None
+
+
+def whole_audio_verified(intent: str, metrics: Any) -> bool:
+    if (not isinstance(metrics, dict) or metrics.get("audio_peak_reported") is not True
+            or type(metrics.get("audio_samples")) is not int or metrics["audio_samples"] <= 0):
+        return False
+    peak = metrics.get("max_volume_db_x10")
+    silent = peak is None or (type(peak) is int and peak <= QA_PROFILE["silent_max_volume_db_x10"])
+    if intent == "INTENTIONAL_SILENCE":
+        return silent
+    return type(peak) is int and not silent
 
 
 # -- the recipe (S2.2-PROFILE, S2.2-COLOR) ---------------------------------------------------------------------------

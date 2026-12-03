@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
-import type { Job, JobState } from "../api/types";
+import type { Job, JobState, UploadObservation } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { JobStepper, type StepState, stepsFor } from "../components/JobStepper";
 import { PageHeader } from "../components/PageHeader";
@@ -14,6 +14,8 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
+import { PublicationVisibility } from "./PublicationVisibility";
+import { socialCopy } from "./socialCopy";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
 const FILTERS: Record<FilterKey, readonly JobState[] | null> = {
@@ -108,12 +110,38 @@ function SelfTest() {
   );
 }
 
-function JobDetails({ job }: { job: Job }) {
-  const { t } = useI18n();
+function isYouTubeVideoId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{11}$/.test(value);
+}
+
+function queueObservation(job: Job): UploadObservation | null {
+  if (job.stage !== "s3.youtube.upload" || job.resource_class !== "PUB" || job.state !== "PUBLISH_STATUS_UNKNOWN") return null;
+  const observation = job.upload_observation;
+  if (observation == null) return null;
+  if (observation.outcome === "VIDEO_CONFIRMED" && isYouTubeVideoId(observation.video_id)) return observation;
+  if (observation.outcome === "NO_EVIDENCE") return observation;
+  return { outcome: "INDETERMINATE" };
+}
+
+function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?: string; observation: UploadObservation | null }) {
+  const { t, lang } = useI18n();
+  const social = socialCopy[lang];
   const fmt = useFmt();
   const x = t.queue;
+  const upload = job.stage === "s3.youtube.upload" && job.resource_class === "PUB";
+  const xPost = job.stage === "s3.x.publish" && job.resource_class === "PUB";
+  const socialMock = job.stage === "s3.social.mock" && job.resource_class === "PUB";
+  const result = job.result;
+  const acceptedVideo = upload && job.state === "COMPLETED" && result?.state === "UPLOAD_ACCEPTED"
+    && typeof result.publication_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.publication_id)
+    && isYouTubeVideoId(result.video_id) ? result.video_id : null;
+  const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
+    && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
+  const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
+  const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
+    && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
   return (
-    <div className="grid grid-2" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
+    <div className="grid grid-2 queue-job-details" style={{ padding: "var(--s-4)", background: "var(--surface-0)" }}>
       <dl className="kv">
         <dt>{x.jobId}</dt>
         <dd className="mono" translate="no">{job.id}</dd>
@@ -131,7 +159,40 @@ function JobDetails({ job }: { job: Job }) {
         <dd className="mono">{job.lease_owner ? shortId(job.lease_owner) : "—"}</dd>
       </dl>
       <div className="stack-sm">
-        {job.last_error && (
+        {socialMock && <div>
+          <strong>{social.local}</strong>
+          <p>{job.state === "PUBLISH_STATUS_UNKNOWN" ? social.reason :
+            job.state === "COMPLETED" && result?.mode === "MOCK" && result.phase === "COMPLETED"
+              && typeof result.post_id === "string" && /^mock:(X|YOUTUBE|INSTAGRAM|TIKTOK|THREADS|BLUESKY):\S+$/.test(result.post_id)
+              ? <>{social.receipt} <code>{result.post_id}</code></> : social.receiptMissing}</p>
+          {accountSlug && <Link to={"/a/" + encodeURIComponent(accountSlug) + "/social"}>{social.open}</Link>}
+        </div>}
+        {xPost && <div role="status" aria-atomic="true">
+          {postId ? <p>{x.xPostConfirmed} <code translate="no">{postId}</code></p>
+            : <p>{mediaUnknown ? x.xMediaUnknown
+              : job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED" ? x.xPostUnknown : x.xPostNoReceipt}</p>}
+        </div>}
+        {upload && (
+          <div role="status" aria-atomic="true">
+            {job.state === "PUBLISH_STATUS_UNKNOWN" && <>
+              <p>{observation ? x.uploadObservation.detail[observation.outcome] : x.uploadObservation.missing}</p>
+              {observation?.outcome === "VIDEO_CONFIRMED" && <p>{x.youtubeVideoId} <code translate="no">{observation.video_id}</code></p>}
+              <p>{x.uploadObservation.blocked}</p>
+            </>}
+            {job.state === "COMPLETED" && <p>{acceptedVideo ? x.uploadAccepted : x.uploadUnconfirmed}</p>}
+            {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
+          </div>
+        )}
+        {acceptedVideo && (
+          <a href={`https://studio.youtube.com/video/${acceptedVideo}/edit`} target="_blank" rel="noopener noreferrer">
+            {x.openVideoInStudio}
+          </a>
+        )}
+        {acceptedVideo && accountSlug && typeof result?.publication_id === "string" && (
+          <PublicationVisibility key={`${accountSlug}/${result.publication_id}/${acceptedVideo}`}
+            account={accountSlug} publication={result.publication_id} video={acceptedVideo} />
+        )}
+        {!showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">
               {x.lastError} {job.error_class && `· ${job.error_class}`}
@@ -141,7 +202,7 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {job.result && (
+        {!showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -149,25 +210,33 @@ function JobDetails({ job }: { job: Job }) {
             </pre>
           </div>
         )}
-        {!job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+        {!showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
 }
 
-function JobRow({ job, pipeline, accountName, expanded, onToggle }:
-  { job: Job; pipeline: string[]; accountName: string; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
   const x = t.queue;
+  const observation = queueObservation(job);
   const action = useJobAction();
   const toast = useToast();
   const run = (kind: "cancel" | "retry") =>
     action.mutate(
       { id: job.id, action: kind },
       {
-        onSuccess: () => toast("ok", kind === "cancel" ? x.cancelled : x.requeued, shortId(job.id)),
+        onSuccess: (response) => {
+          if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
+          if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
+            return toast("ok", x.cancelled, shortId(job.id));
+          }
+          const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
+          toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
+        },
         onError: (e) => toast("error", kind === "cancel" ? x.notCancelled : x.notRetried, errorMessage(e)),
       },
     );
@@ -187,6 +256,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
             </span>
             <Chip>{accountName}</Chip>
           </div>
+          {observation && <div className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.uploadObservation.summary[observation.outcome]}</div>}
         </td>
         <td>
           {job.pipeline_step ? (
@@ -204,7 +274,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
         <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {RETRYABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>
@@ -214,7 +284,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
                 {x.pause}
               </Button>
             </Tooltip>
-            {CANCELLABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && CANCELLABLE.includes(job.state) && (
               <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" onConfirm={() => run("cancel")}>
                 {x.cancel}
               </ConfirmButton>
@@ -225,7 +295,7 @@ function JobRow({ job, pipeline, accountName, expanded, onToggle }:
       {expanded && (
         <tr>
           <td colSpan={7} style={{ padding: 0 }}>
-            <JobDetails job={job} />
+            <JobDetails job={job} accountSlug={accountSlug} observation={observation} />
           </td>
         </tr>
       )}
@@ -322,7 +392,7 @@ export function Queue() {
             }
           >
             {() => (
-              <div className="table-wrap">
+              <div className="table-wrap queue-job-table">
                 <table className="table">
                   <thead>
                     <tr>
@@ -342,6 +412,7 @@ export function Queue() {
                         job={job}
                         pipeline={pipeline}
                         accountName={accountName(job)}
+                        accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
                         expanded={open === job.id}
                         onToggle={() => setOpen(open === job.id ? null : job.id)}
                       />

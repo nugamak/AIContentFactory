@@ -8,6 +8,8 @@ written to data/backups/.
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 from alembic import command
@@ -48,16 +50,18 @@ def backup_sqlite(db_path: Path, backups_dir: Path, label: str) -> Path | None:
 
     backups_dir.mkdir(parents=True, exist_ok=True)
     stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
-    target = backups_dir / f"factory-{stamp}-{label}.sqlite3"
-    source = sqlite3.connect(db_path)
-    try:
-        dest = sqlite3.connect(target)
+    with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)) as source:
+        # SQLite reopens a closed file on Windows. Reserve a unique pathname first,
+        # even when two processes back up with the same timestamp and label.
+        with NamedTemporaryFile(dir=backups_dir, prefix=f"factory-{stamp}-", suffix=f"-{label}.sqlite3",
+                                delete=False) as reserved:
+            target = Path(reserved.name)
         try:
-            source.backup(dest)
-        finally:
-            dest.close()
-    finally:
-        source.close()
+            with closing(sqlite3.connect(target)) as dest:
+                source.backup(dest)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
     return target
 
 

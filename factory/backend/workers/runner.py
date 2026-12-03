@@ -37,9 +37,9 @@ from factory.backend.core.ids import utcnow
 from factory.backend.core.logging import configure_logging, get_logger
 from factory.backend.core.process import ProcessIdentity, current_identity
 from factory.backend.database.base import make_engine
-from factory.backend.jobs.queue import JobQueue, Lease, LeaseLost
+from factory.backend.jobs.queue import YOUTUBE_UPLOAD_STAGE, JobQueue, Lease, LeaseLost
 from factory.backend.jobs.retry import PermanentJobError
-from factory.backend.jobs.states import ResourceClass
+from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.settings import Settings, get_settings
 from factory.backend.workers import registry
 from factory.backend.workers.asr_runtime import ONE_SHOT_STAGES, WATCHED_STAGES
@@ -77,7 +77,7 @@ class Worker:
         self._lock = threading.Lock()
 
     # -- main loop --------------------------------------------------------
-    def run(self) -> int:
+    def run(self, *, job_id: str | None = None) -> int:
         log.info("worker.started", worker=self.uuid, kind=self.kind.value, pid=self.identity.pid)
         beat = threading.Thread(target=self._heartbeat_loop, name="worker-heartbeat", daemon=True)
         beat.start()
@@ -86,7 +86,9 @@ class Worker:
         try:
             while not self.stop.is_set():
                 try:
-                    lease = self.queue.lease(self.uuid, self.kind)
+                    # A general PUB worker has no interactive upload grant. Leave those jobs for the bound worker.
+                    exclude = YOUTUBE_UPLOAD_STAGE if self.kind == ResourceClass.PUB and YOUTUBE_UPLOAD_STAGE not in self.handlers else None
+                    lease = self.queue.lease(self.uuid, self.kind, job_id=job_id, exclude_stage=exclude)
                 except OperationalError as exc:        # SQLITE_BUSY beyond busy_timeout: try again
                     log.warning("worker.lease_failed", error=str(exc))
                     lease = None
@@ -136,11 +138,14 @@ class Worker:
                         self._open_progress(ctx, bound)
                     result = handler(ctx)
                 ctx.check_cancelled()
-                self.queue.complete(lease, result)
-                bound.info("job.completed")
+                state = self.queue.complete(lease, result)
+                bound.info("job.completed" if state == JobState.COMPLETED else "job.publish_status_unknown")
             except ResourceUnavailable as exc:
-                self.queue.defer(lease, exc.retry_after_s, reason=exc.reason)
-                bound.info("job.deferred", reason=exc.reason)
+                state = self.queue.defer(lease, exc.retry_after_s, reason=exc.reason)
+                if state == JobState.WAITING_RESOURCE:
+                    bound.info("job.deferred", reason=exc.reason)
+                else:
+                    bound.info("job.publication_outcome", new_state=state.value)
             except (JobCancelled, LeaseLost):
                 bound.warning("job.cancelled_or_lease_lost")
             except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job

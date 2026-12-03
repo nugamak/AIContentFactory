@@ -1,0 +1,23 @@
+.creative-studio { max-width: 78rem; margin-inline: auto; color: var(--text); }
+.creative-studio header a { color: var(--accent, #98dfbd); }
+.creative-studio h1 { margin: .5em 0 .2em; }
+.creative-studio header p, .creative-studio dt { color: var(--text-2, #bac7bf); }
+.creative-studio nav,.creative-row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:end; margin-block:1rem; }
+.creative-studio label { display:grid; gap:.35rem; min-width:0; font-size:.875rem; }
+.creative-studio :is(input,select,button) { color:inherit; background:var(--surface-1,#1b2220); border:1px solid var(--border,#58635e); border-radius:.4rem; padding:.52rem .72rem; max-width:100%; min-width:0; font:inherit; }
+.creative-studio button { cursor:pointer; }
+.creative-studio button:disabled { opacity:.55;cursor:default; }
+.creative-studio :is([aria-current=page],[aria-pressed=true],.creative-primary) {border-color:#8bd7af; color:#afe9cc;}
+.creative-studio :focus-visible { outline:2px solid #9ce6c0; outline-offset:2px; }
+.creative-catalog { display:grid; grid-template-columns:minmax(15rem,1fr) minmax(17rem,1.4fr);gap:1rem;align-items:start; }
+.creative-studio :is(article,.creative-panel,.creative-catalog>div) {padding:1rem;background:var(--surface-1,#191e1c);border:1px solid var(--border,#49524c);border-radius:.6rem;min-width:0; }
+.creative-studio fieldset {min-width:0;margin:.6rem 0;border-color:var(--border,#49524c);}
+.creative-studio legend {padding:0 .35rem;font-weight:600;}
+.creative-filters,.creative-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem; margin-block:.65rem; }
+.creative-catalog ul {padding:0;list-style:none;max-height:48vh;overflow:auto;scroll-padding:.5rem;}
+.creative-catalog li button {width:100%;text-align:start;margin-bottom:.2rem;}
+.creative-studio dd {margin:0 0 .5rem;overflow-wrap:anywhere;}
+.creative-studio pre {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;}
+.creative-studio code {overflow-wrap:anywhere;}
+.creative-studio summary {padding:.65rem .1rem;cursor:pointer;}
+@media(max-width:760px){.creative-catalog {grid-template-columns:minmax(0,1fr)} .creative-catalog ul{max-height:14rem}}

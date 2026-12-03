@@ -27,7 +27,11 @@ test.afterEach(() => {
 
 async function routeRanking(request: APIRequestContext, to: "mock" | "default") {
   const data = to === "mock" ? { model: "mock-chat", provider: "mock" } : { model: null };
-  const res = await request.put("/api/providers/roles/BULK_FILTER", { headers: HEADERS, data });
+  // Setup and cleanup can straddle the local server's idle connection timeout.
+  const res = await request.put("/api/providers/roles/BULK_FILTER", {
+    headers: { ...HEADERS, Connection: "close" },
+    data,
+  });
   expect(res.ok(), await res.text()).toBeTruthy();
 }
 

@@ -1,0 +1,22 @@
+{
+  "id": "tavi/1",
+  "channels": {
+    "jawOpen": 0.17,
+    "mouthClose": -0.045,
+    "mouthFunnel": 0.025,
+    "mouthPucker": -0.055,
+    "mouthStretchLeft": 0.025,
+    "mouthStretchRight": 0.025,
+    "mouthSmileLeft": 0.034,
+    "mouthSmileRight": 0.034,
+    "eyeBlinkLeft": 0.8,
+    "eyeBlinkRight": 0.8,
+    "eyeWideLeft": 0.14,
+    "eyeWideRight": 0.14,
+    "browOuterUpLeft": 0.055,
+    "browOuterUpRight": 0.055,
+    "browDownLeft": -0.043,
+    "browDownRight": -0.043,
+    "browInnerUp": 0.02
+  }
+}

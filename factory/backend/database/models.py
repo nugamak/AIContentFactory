@@ -65,6 +65,7 @@ class PlatformConnection(Base):
     __table_args__ = (
         UniqueConstraint("account_id", "platform", "channel_id"),
         CheckConstraint("platform = 'YOUTUBE'", name="youtube_only"),
+        Index("uq_platform_connections_id_account", "id", "account_id", unique=True),
         Index("uq_platform_connections_selected", "account_id", "platform", unique=True,
               sqlite_where=text("selected = 1"), postgresql_where=text("selected")),
     )
@@ -74,6 +75,123 @@ class PlatformConnection(Base):
     platform: Mapped[str] = mapped_column(String(16), nullable=False)
     channel_id: Mapped[str] = mapped_column(String(24), nullable=False)
     selected: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class Publication(TimestampMixin, Base):
+    """One local intent per destination and edit. The immutable decision pins its exact master and SHA."""
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "edit_version_id", name="uq_publications_destination_edit"),
+        ForeignKeyConstraint(["connection_id", "account_id"], ["platform_connections.id", "platform_connections.account_id"],
+                             name="fk_publications_destination", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
+                             name="fk_publications_item", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["decision_id", "content_item_id", "edit_version_id"],
+                             ["review_decisions.id", "review_decisions.content_item_id", "review_decisions.edit_version_id"],
+                             name="fk_publications_decision", ondelete="RESTRICT"),
+        CheckConstraint("state = 'PREPARED'", name="state_known"),
+        CheckConstraint("generation >= 1 AND rights_version >= 1", name="positive_versions"),
+        CheckConstraint("rights_class IN ('OWN','LICENSED','CREATIVE_COMMONS','PARTNER','PUBLIC_DOMAIN')",
+                        name="resolved_rights"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    account_id: Mapped[str] = mapped_column(String(26))
+    connection_id: Mapped[str] = mapped_column(String(26))
+    content_item_id: Mapped[str] = mapped_column(String(26))
+    edit_version_id: Mapped[str] = mapped_column(String(26))
+    decision_id: Mapped[str] = mapped_column(String(26))
+    rights_class: Mapped[str] = mapped_column(String(24))
+    rights_version: Mapped[int] = mapped_column(Integer)
+    generation: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(24))
+
+
+class YouTubePackageMarker(Base):
+    """An operator-visible marker issued for one exact package within a preparation generation."""
+
+    __tablename__ = "youtube_package_markers"
+    __table_args__ = (
+        UniqueConstraint("publication_id", "generation", "draft_sha256"),
+        Index("uq_youtube_confirmed_package", "publication_id", "generation", unique=True,
+              sqlite_where=text("confirmed = 1"), postgresql_where=text("confirmed")),
+    )
+
+    marker: Mapped[str] = mapped_column(String(37), primary_key=True)
+    publication_id: Mapped[str] = mapped_column(ForeignKey("publications.id", ondelete="CASCADE"))
+    generation: Mapped[int] = mapped_column(Integer)
+    draft_sha256: Mapped[str] = mapped_column(String(64))
+    package_sha256: Mapped[str] = mapped_column(String(64))
+    description_sha256: Mapped[str] = mapped_column(String(64))
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class PublicationAttempt(Base):
+    """The durable boundary after which an upload may have reached YouTube."""
+
+    __tablename__ = "publication_attempts"
+    __table_args__ = (
+        CheckConstraint("state IN ('SUBMITTING','PUBLISH_STATUS_UNKNOWN','UPLOAD_ACCEPTED')", name="known_state"),
+        CheckConstraint("(state = 'UPLOAD_ACCEPTED' AND video_id IS NOT NULL AND length(video_id) = 11) OR "
+                        "(state <> 'UPLOAD_ACCEPTED' AND video_id IS NULL)", name="accepted_video"),
+        CheckConstraint("generation > 0 AND rights_version > 0 AND size_bytes > 0", name="positive_binding"),
+    )
+
+    publication_id: Mapped[str] = mapped_column(ForeignKey("publications.id", ondelete="RESTRICT"), primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="RESTRICT"), unique=True)
+    quota_id: Mapped[str] = mapped_column(ForeignKey("quota_ledger.id", ondelete="RESTRICT"), unique=True)
+    decision_id: Mapped[str] = mapped_column(ForeignKey("review_decisions.id", ondelete="RESTRICT"))
+    generation: Mapped[int] = mapped_column(Integer)
+    rights_version: Mapped[int] = mapped_column(Integer)
+    source_artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    rights_class: Mapped[str] = mapped_column(String(24))
+    channel_id: Mapped[str] = mapped_column(String(24))
+    package_sha256: Mapped[str] = mapped_column(String(64))
+    lease_digest: Mapped[str] = mapped_column(String(64))
+    session_uri_sha256: Mapped[str | None] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(24))
+    video_id: Mapped[str | None] = mapped_column(String(11))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class YouTubeTransfer(Base):
+    """The acknowledged prefix and the only range that might have been sent for this job."""
+
+    __tablename__ = "youtube_transfers"
+    __table_args__ = (
+        CheckConstraint("acknowledged >= 0 AND dispatched_end >= acknowledged", name="ordered_prefix"),
+    )
+    job_id: Mapped[str] = mapped_column(ForeignKey("publication_attempts.job_id", ondelete="RESTRICT"), primary_key=True)
+    acknowledged: Mapped[int] = mapped_column(BigInteger)
+    dispatched_end: Mapped[int] = mapped_column(BigInteger)
+    stopped: Mapped[bool] = mapped_column(Boolean)
+
+
+class YouTubeUploadObservation(Base):
+    """One explicit read of an original attempt. The database assigns check order before I/O."""
+
+    __tablename__ = "youtube_upload_observations"
+    __table_args__ = (
+        CheckConstraint("outcome IS NULL OR outcome IN ('VIDEO_CONFIRMED','NO_EVIDENCE','INDETERMINATE')",
+                        name="known_outcome"),
+        CheckConstraint("(coalesce(outcome, '') = 'VIDEO_CONFIRMED' AND video_id IS NOT NULL AND length(video_id) = 11) OR "
+                        "(video_id IS NULL AND (outcome IS NULL OR outcome <> 'VIDEO_CONFIRMED'))",
+                        name="observed_video"),
+        CheckConstraint("video_id IS NULL OR (typeof(video_id) = 'text' AND length(CAST(video_id AS BLOB)) = 11 "
+                        "AND video_id NOT GLOB '*[^A-Za-z0-9_-]*')",
+                        name="video_id_chars_sqlite").ddl_if(dialect="sqlite"),
+        CheckConstraint("video_id !~ '[^A-Za-z0-9_-]'", name="video_id_chars_postgresql").ddl_if(dialect="postgresql"),
+        Index("ix_youtube_upload_observation_job", "job_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("publication_attempts.job_id", ondelete="RESTRICT"))
+    outcome: Mapped[str | None] = mapped_column(String(20))
+    video_id: Mapped[str | None] = mapped_column(String(11))
 
 
 class Category(TimestampMixin, Base):
@@ -605,7 +723,7 @@ class QuotaLedgerEntry(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("discovery_runs.id", ondelete="SET NULL"))
     profile_id: Mapped[str | None] = mapped_column(String(26))
     account_id: Mapped[str | None] = mapped_column(String(26))
-    credential: Mapped[str] = mapped_column(String(16), nullable=False)       # KEYRING | ENVIRONMENT | FIXTURE
+    credential: Mapped[str] = mapped_column(String(16), nullable=False)       # KEYRING | ENVIRONMENT | FIXTURE | OAUTH
     cost_source: Mapped[str] = mapped_column(String(60), nullable=False)      # which facts version priced it
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)
     http_status: Mapped[int | None] = mapped_column(Integer)
@@ -771,8 +889,26 @@ class Artifact(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+class SourceRightsHistory(Base):
+    """Superseded human attestations for a local artifact. Free-text evidence stays in domain storage."""
+
+    __tablename__ = "source_rights_history"
+    __table_args__ = (
+        CheckConstraint("rights_version >= 1", name="positive_version"),
+        CheckConstraint(f"rights_class IN ({RIGHTS_CLASSES_SQL})", name="known_class"),
+    )
+
+    source_artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"), primary_key=True)
+    rights_version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rights_class: Mapped[str] = mapped_column(String(20))
+    rights_basis: Mapped[str | None] = mapped_column(Text)
+    rights_evidence_note: Mapped[str | None] = mapped_column(Text)
+    rights_attested_by: Mapped[str] = mapped_column(String(40))
+    rights_attested_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 REVIEW_STATES_SQL = "'NEW', 'APPROVED', 'REJECTED'"
-EDIT_KINDS_SQL = "'CLIP_EDIT'"
+EDIT_KINDS_SQL = "'CLIP_EDIT', 'WHOLE_COMPOSITION'"
 REVIEW_DECISIONS_SQL = "'APPROVED', 'REJECTED', 'CLEARED'"
 REJECT_REASONS_SQL = ("'NOT_INTERESTING', 'WEAK_HOOK', 'BAD_START', 'BAD_END', 'DUPLICATE', 'AUDIO_ISSUE', 'VIDEO_ISSUE',"
                       " 'CONTENT_MISMATCH', 'RIGHTS_CONCERN', 'OTHER'")
@@ -790,7 +926,13 @@ class ContentItem(Base):
     __table_args__ = (
         UniqueConstraint("pipeline_run_id", "rank", name="uq_content_items_run_rank"),
         UniqueConstraint("id", "account_id", name="uq_content_items_id_account"),
-        CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI')", name="selection_source_known"),
+        CheckConstraint("selection_source IN ('DETERMINISTIC', 'AI', 'WHOLE')", name="selection_source_known"),
+        CheckConstraint(
+            "(selection_source = 'WHOLE' AND pool_candidate_id IS NULL AND transcript_artifact_id IS NULL "
+            "AND source_start_us = 0 AND source_end_us = 15000000 AND suggestion_preview_artifact_id IS NULL "
+            "AND suggestion_qa_state = 'NOT_RUN') OR (selection_source <> 'WHOLE' "
+            "AND pool_candidate_id IS NOT NULL AND transcript_artifact_id IS NOT NULL)",
+            name="producer_inputs"),
         CheckConstraint("framing_policy IN ('FIT_BLUR', 'CENTER')", name="framing_policy_known"),
         CheckConstraint("preview_state IN ('PENDING', 'RENDERING', 'READY', 'FAILED')", name="preview_state_known"),
         CheckConstraint(f"rights_class_snapshot IN ({RIGHTS_CLASSES_SQL})", name="rights_class_snapshot_known"),
@@ -809,11 +951,10 @@ class ContentItem(Base):
     account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False)
     pipeline_run_id: Mapped[str] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="RESTRICT"), nullable=False)
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
-    pool_candidate_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    pool_candidate_id: Mapped[str | None] = mapped_column(String(32))
     source_start_us: Mapped[int] = mapped_column(BigInteger, nullable=False)     # SOURCE time domain, immutable
     source_end_us: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    transcript_artifact_id: Mapped[str] = mapped_column(
-        ForeignKey("artifacts.id", ondelete="RESTRICT"), nullable=False)
+    transcript_artifact_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="RESTRICT"))
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
     order_value: Mapped[float] = mapped_column(Float, nullable=False)           # hidden; never in a DTO
@@ -855,6 +996,7 @@ class EditDocumentVersion(Base):
         CheckConstraint("version_no >= 1", name="version_no_positive"),
         CheckConstraint(f"kind IN ({EDIT_KINDS_SQL})", name="kind_known"),
         CheckConstraint("kind <> 'CLIP_EDIT' OR transcript_artifact_id IS NOT NULL", name="clip_edit_has_transcript"),
+        CheckConstraint("kind <> 'WHOLE_COMPOSITION' OR transcript_artifact_id IS NULL", name="whole_has_no_transcript"),
         CheckConstraint("(client_request_id IS NULL) = (request_sha256 IS NULL)", name="request_identity_together"),
         ForeignKeyConstraint(["content_item_id", "account_id"], ["content_items.id", "content_items.account_id"],
                              name="fk_edit_document_versions_item_account", ondelete="RESTRICT"),
@@ -890,6 +1032,7 @@ class ReviewDecision(Base):
     __tablename__ = "review_decisions"
     __table_args__ = (
         UniqueConstraint("id", "content_item_id", name="uq_review_decisions_id_item"),
+        Index("uq_review_decisions_id_item_edit", "id", "content_item_id", "edit_version_id", unique=True),
         Index("ix_review_decisions_item_decided", "content_item_id", "decided_at"),
         CheckConstraint(f"decision IN ({REVIEW_DECISIONS_SQL})", name="decision_known"),
         CheckConstraint("(decision = 'REJECTED') = (reason_code IS NOT NULL)", name="reason_iff_rejected"),

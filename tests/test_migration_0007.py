@@ -70,7 +70,7 @@ EDV, RD = EditDocumentVersion.__table__, ReviewDecision.__table__
 
 def test_the_head_includes_0007_and_the_foreign_key_check_is_clean(db):
     settings, engine, *_ = db
-    assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0009"   # latest head includes S3-B
+    assert current_revision(settings.db_url) == head_revision(settings.db_url) == "0023"
     with engine.connect() as c:
         assert c.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 

@@ -23,15 +23,21 @@ Disabled captions carry no style. S2.3-A stores the enabled style and font diges
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from typing import Any
 
-from factory.backend.review import captions as subtitles
+from factory.backend.review import captions as subtitles, openedit
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.transcript_view import TranscriptView
 
 SCHEMA = 1
 KIND = "CLIP_EDIT"
+WHOLE_KIND = "WHOLE_COMPOSITION"
+WHOLE_SOURCE = "WHOLE"
+WHOLE_DURATION_US = 15_000_000
+WHOLE_ALGO = "daily.whole/1"
+AUDIO_INTENTS = ("INTENTIONAL_SILENCE", "AUDIBLE")
 SEED_ALGO = "s1.seed/1"
 EDIT_ALGO = "s2.editdoc/1"    # names derive_range with LEAD_US / TAIL_US / MIN_US / MAX_US: any change is s2.editdoc/2
 TIME_ALGOS = (SEED_ALGO, EDIT_ALGO)
@@ -65,7 +71,7 @@ def _ref(value: Any, where: str) -> dict[str, str]:
 def validate_payload(payload: Any) -> dict[str, Any]:
     """The exact schema-1 shape: no unknown key, integers only for times and indexes, a known algorithm and policy."""
     if not (isinstance(payload, Mapping)
-            and set(payload) == {"schema", "kind", "source", "transcript", "range", "framing", "captions"}):
+            and set(payload) - {"openedit"} == {"schema", "kind", "source", "transcript", "range", "framing", "captions"}):
         raise EditInvalid("the payload keys are not the CLIP_EDIT schema 1 keys")
     if isinstance(payload["schema"], bool) or payload["schema"] != SCHEMA or payload["kind"] != KIND:
         raise EditInvalid("not a CLIP_EDIT schema 1 payload")
@@ -85,24 +91,69 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     off = isinstance(captions, Mapping) and set(captions) == {"enabled"} and captions["enabled"] is False
     if not off and not subtitles.valid(captions):
         raise EditInvalid("unknown or incomplete frozen caption style")
-    return {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
-            "transcript": _ref(payload["transcript"], "transcript"),
-            "range": {k: rng[k] for k in sorted(_RANGE_KEYS)}, "framing": {"policy": payload["framing"]["policy"]},
-            "captions": dict(captions)}
+    normalized = {"schema": SCHEMA, "kind": KIND, "source": _ref(payload["source"], "source"),
+                  "transcript": _ref(payload["transcript"], "transcript"),
+                  "range": {k: rng[k] for k in sorted(_RANGE_KEYS)}, "framing": {"policy": framing["policy"]},
+                  "captions": dict(captions)}
+    if "openedit" in payload:
+        if off or rng["end_us"] - rng["start_us"] > openedit.MAX_LENGTH_US:
+            raise EditInvalid("OpenEdit requires captions and a clip of at most 30 seconds")
+        try:
+            normalized["openedit"] = openedit.validate(payload["openedit"])
+        except ValueError as exc:
+            raise EditInvalid("invalid OpenEdit options") from exc
+    return normalized
 
 
 def payload_sha256(payload: Mapping[str, Any]) -> str:
     """S2-EDITDOC-02: sha256 of the canonical JSON of a valid payload (sorted keys, compact, UTF-8, no NaN)."""
-    return hashlib.sha256(canonical_json(validate_payload(payload))).hexdigest()
+    normalized = validate_whole(payload) if payload.get("kind") == WHOLE_KIND else validate_payload(payload)
+    return hashlib.sha256(canonical_json(normalized)).hexdigest()
+
+
+def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
+    required = {"schema", "kind", "source", "range", "framing", "captions", "audio_intent", "origin"}
+    if (set(payload) - {"openedit"} != required or type(payload["schema"]) is not int
+            or payload["schema"] != SCHEMA or payload["kind"] != WHOLE_KIND
+            or payload["range"] != {"start_us": 0, "end_us": WHOLE_DURATION_US, "time_derivation_algo": WHOLE_ALGO}
+            or payload["framing"] != {"policy": "FIT_BLUR"} or payload["captions"] != {"enabled": False}
+            or payload["captions"]["enabled"] is not False or payload["audio_intent"] not in AUDIO_INTENTS):
+        raise EditInvalid("invalid whole-composition edit")
+    if not all(type(payload["range"][key]) is int for key in ("start_us", "end_us")):
+        raise EditInvalid("the composition range uses integer microseconds")
+    origin = payload["origin"]
+    if not isinstance(origin, dict):
+        raise EditInvalid("invalid whole-composition provenance")
+    if origin.get("method") == "AVATAR_MARK":
+        if (set(origin) != {"method", "job_id", "recipe_sha256"} or "openedit" not in payload
+                or payload["audio_intent"] != "AUDIBLE"):
+            raise EditInvalid("invalid Avatar Review recipe")
+        ids, digest = ("job_id",), origin["recipe_sha256"]
+        from factory.backend.review import openedit
+        try:
+            openedit.validate(payload["openedit"])
+        except ValueError as exc:
+            raise EditInvalid("invalid Avatar OpenEdit finish") from exc
+    else:
+        if (set(origin) != {"method", "entry_id", "assembly_job_id", "packet_sha256"}
+                or origin["method"] != "LOCAL_REFERENCE_EDIT" or "openedit" in payload):
+            raise EditInvalid("invalid whole-composition provenance")
+        ids, digest = ("entry_id", "assembly_job_id"), origin["packet_sha256"]
+    if (not all(isinstance(origin[k], str) and re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", origin[k]) for k in ids)
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)):
+        raise EditInvalid("invalid whole-composition provenance")
+    return {**payload, "source": _ref(payload["source"], "source")}
 
 
 def build(*, source: Mapping[str, str], transcript: Mapping[str, str], first_word: int, last_word: int, start_us: int,
-          end_us: int, algo: str, framing_policy: str, captions: dict | None = None) -> dict[str, Any]:
+          end_us: int, algo: str, framing_policy: str, captions: dict | None = None,
+          finish: dict | None = None) -> dict[str, Any]:
     return validate_payload({
         "schema": SCHEMA, "kind": KIND, "source": dict(source), "transcript": dict(transcript),
         "range": {"first_word": first_word, "last_word": last_word, "start_us": start_us, "end_us": end_us,
                   "time_derivation_algo": algo},
-        "framing": {"policy": framing_policy}, "captions": captions if captions is not None else {"enabled": False}})
+        "framing": {"policy": framing_policy}, "captions": captions if captions is not None else {"enabled": False},
+                             **({"openedit": finish} if finish is not None else {})})
 
 
 def derive_range(view: TranscriptView, first_word: int, last_word: int) -> tuple[int, int]:

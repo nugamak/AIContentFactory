@@ -9,12 +9,12 @@ from threading import Barrier
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_engine, make_session_factory
-from factory.backend.database.migrate import alembic_config, backup_sqlite, current_revision, head_revision, upgrade
-from factory.backend.database.models import AuditLog
+from factory.backend.database.migrate import alembic_config, backup_sqlite, current_revision, head_revision
+from factory.backend.database.models import AuditLog, Publication
 from factory.backend.services import youtube_channels
 from factory.backend.services.config_service import seed_from_files
 
@@ -120,8 +120,8 @@ def test_0009_upgrades_a_populated_copy_preserving_every_existing_row(settings, 
 
     before = snapshot(settings.db_path)
     assert len(before["accounts"]) == 2 and before["config_versions"]
-    upgrade(copy_url)
-    assert current_revision(copy_url) == head_revision(copy_url) == "0009"
+    command.upgrade(alembic_config(copy_url), "0009")
+    assert current_revision(copy_url) == "0009"
     assert current_revision(settings.db_url) == "0008"
     assert snapshot(copy) == before
     with closing(sqlite3.connect(copy)) as db:
@@ -131,12 +131,13 @@ def test_0009_upgrades_a_populated_copy_preserving_every_existing_row(settings, 
 
 
 def test_clean_upgrade_and_downgrade_preserves_registered_destinations(migrated):
-    assert current_revision(migrated.db_url) == "0009"
+    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0023"
     seed(migrated)
     engine = make_engine(migrated.db_url)
     try:
         channel = youtube_channels.save_channel(engine, "gaming", A)
-        assert "publications" not in inspect(engine).get_table_names()
+        with engine.connect() as conn:
+            assert conn.execute(select(Publication.id)).all() == []
         with pytest.raises(RuntimeError, match="saved platform connections"):
             command.downgrade(alembic_config(migrated.db_url), "0008")
         assert youtube_channels.read_channel(engine, "gaming", channel["id"]) == channel

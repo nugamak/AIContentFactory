@@ -1,0 +1,188 @@
+"""Queue local edits of licensed references. Only a completed lease exposes a result."""
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from sqlalchemy import func, select
+
+from factory.backend.core.ids import sha256_hex
+from factory.backend.creative import reference_cut as cuts
+from factory.backend.creative.models import CreativeReference
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Job
+from factory.backend.jobs.queue import JobSpec, enqueue_in
+from factory.backend.jobs.states import JobState, ResourceClass
+from factory.backend.review.service import ReviewError
+from factory.backend.services import social_daily as daily
+from factory.backend.workers.handlers import register
+
+STAGE = "creative.daily.assembly"
+MAX_RESULT = 64 * 1024 * 1024
+UNSUCCESSFUL = {JobState.FAILED, JobState.CANCELLED, JobState.DEAD_LETTER}
+
+
+def _jobs(account, entry_id):
+    return select(Job.id, Job.state, Job.result, Job.payload, Job.idempotency_key, Job.last_error).where(
+        Job.account_id == account, Job.stage == STAGE, Job.payload["entry_id"].as_string() == entry_id)
+
+
+def _latest(conn, query):
+    return conn.execute(query.order_by(Job.created_at.desc(), Job.id.desc()).limit(1)).one_or_none()
+
+
+def _grant(payload):
+    narration = payload["narration"]
+    if narration:
+        return narration["digest"], narration["rights"], narration["evidence"]
+    return None
+
+
+def _validate(conn, packet, payload):
+    if packet["packet_sha256"] != payload["packet_sha256"]:
+        daily.fail("CUT_PACKET_STALE")
+    cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload))
+
+
+def _verify_binding(receipt, packet, payload):
+    if (receipt.get("schema") != "factory.reference-cut.v1" or receipt.get("method") != "LOCAL_REFERENCE_EDIT"
+            or any(receipt.get(k) != packet[k] for k in ("account_slug", "entry_id", "plan_sha256", "packet_sha256"))
+            or [frame.get("sha256") for frame in receipt.get("frames", [])] != payload["choices"]
+            or receipt.get("narration", None) is not None and not isinstance(receipt["narration"], dict)
+            or (receipt.get("narration") or {}).get("sha256") != (payload.get("narration") or {}).get("digest")):
+        daily.fail("CUT_OUTPUT_CHANGED")
+
+
+def _dto(row):
+    if not row:
+        return {"job_id": None, "state": "NOT_STARTED", "receipt": None, "error_code": None}
+    match = re.fullmatch(r"(?:ReviewError: )?((?:CUT|DAILY|SOCIAL)_[A-Z0-9_]+)", row.last_error or "")
+    error = match[1] if match else "CUT_JOB_FAILED" if row.state in {JobState.FAILED, JobState.DEAD_LETTER} else None
+    return {"job_id": row.id, "state": row.state, "receipt": row.result if row.state == JobState.COMPLETED else None,
+            "error_code": error}
+
+
+def options(engine, slug, entry_id):
+    packet = daily.production_packet(engine, slug, entry_id)
+    with engine.connect() as conn:
+        shots = cuts.selection_options(conn, slug, packet)
+    # Narration is always explicitly uploaded and attested by the operator.
+    return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": []}
+
+
+def status(engine, slug, entry_id, job_id=None):
+    packet = daily.production_packet(engine, slug, entry_id)
+    with engine.connect() as conn:
+        query = _jobs(daily._account(conn, slug), entry_id)
+        row = _latest(conn, query.where(Job.id == job_id) if job_id else query)
+        if job_id and not row:
+            daily.fail("CUT_JOB_NOT_FOUND", 404)
+        dto = _dto(row)
+        if dto["receipt"]:
+            try:
+                _validate(conn, packet, row.payload)
+                _verify_binding(row.result, packet, row.payload)
+            except ReviewError as error:
+                dto.update(receipt=None, error_code=error.code)
+        return dto
+
+
+def enqueue(engine, slug, entry_id, body):
+    if body["confirmed"] is not True:
+        daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
+    packet = daily.production_packet(engine, slug, entry_id)
+    with write_transaction(engine) as conn:
+        account = daily._account(conn, slug)
+        payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
+                   "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
+        previous = body.get("previous_job_id")
+        if previous:
+            payload["previous_job_id"] = previous
+        _validate(conn, packet, payload)
+        spec = JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account)
+        query = _jobs(account, entry_id)
+        existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()
+        if existing:
+            if existing.state == JobState.COMPLETED and existing.result:
+                _verify_binding(existing.result, packet, payload)
+            return _dto(existing)
+        latest = _latest(conn, query)
+        if latest and latest.state not in UNSUCCESSFUL | {JobState.COMPLETED}:
+            daily.fail("CUT_JOB_IN_PROGRESS")
+        if previous and (not latest or latest.id != previous or latest.state not in UNSUCCESSFUL):
+            daily.fail("CUT_JOB_CHANGED")
+        job = enqueue_in(conn, spec)
+        return _dto(conn.execute(query.where(Job.id == job.job_id)).one())
+
+
+def _space(settings, directory):
+    reserve = int(settings.disk_critical_gb * 1024**3)
+    # Encoded segments, assembled file, DB blob and SQLite journal.
+    if shutil.disk_usage(directory).free < reserve + MAX_RESULT * 4:
+        daily.fail("CUT_INSUFFICIENT_SPACE")
+
+
+@register(STAGE)
+def render(ctx):
+    p = ctx.lease.payload
+    slug = p["account_slug"]
+    packet = daily.production_packet(ctx.engine, slug, p["entry_id"])
+    with ctx.engine.connect() as conn:
+        daily._fenced(conn, ctx.lease)
+        _validate(conn, packet, p)
+    ctx.check_cancelled()
+    _space(ctx.settings, ctx.temp_dir)
+    _space(ctx.settings, ctx.settings.db_path.parent)
+    with tempfile.TemporaryDirectory(dir=ctx.temp_dir) as directory:
+        out = Path(directory) / "output"
+        receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
+                                  narration_grant=_grant(p), cancel=ctx.cancel)
+        _verify_binding(receipt, packet, p)
+        path = out / "cut" / "reference-cut.mp4"
+        if not 0 < receipt["size_bytes"] == path.stat().st_size <= MAX_RESULT:
+            daily.fail("CUT_OUTPUT_SIZE_INVALID")
+        data = path.read_bytes()
+        if sha256_hex(data) != receipt["sha256"]:
+            daily.fail("CUT_OUTPUT_CHANGED")
+    ctx.check_cancelled()
+    with write_transaction(ctx.engine) as conn:
+        daily._fenced(conn, ctx.lease)
+        _validate(conn, packet, p)
+        blob = CreativeReference.__table__
+        where = (blob.c.account_id == p["account_id"], blob.c.digest == receipt["sha256"])
+        if not conn.scalar(select(blob.c.digest).where(*where)):
+            conn.execute(blob.insert().values(account_id=p["account_id"], digest=receipt["sha256"],
+                                              data=data, media_type="video/mp4"))
+    return receipt
+
+
+def result(conn, account, packet, job_id):
+    row = conn.execute(_jobs(account, packet["entry_id"]).where(Job.id == job_id)).one_or_none()
+    if not row:
+        daily.fail("CUT_JOB_NOT_FOUND", 404)
+    if row.state != JobState.COMPLETED or not row.result:
+        daily.fail("CUT_RESULT_UNAVAILABLE")
+    _validate(conn, packet, row.payload)
+    _verify_binding(row.result, packet, row.payload)
+    return row.result
+
+
+def output(conn, account, receipt):
+    blob = CreativeReference.__table__
+    where = (blob.c.account_id == account, blob.c.digest == receipt["sha256"], blob.c.media_type == "video/mp4")
+    size = conn.scalar(select(func.length(blob.c.data)).where(*where))
+    if not size or size != receipt["size_bytes"] or size > MAX_RESULT:
+        daily.fail("CUT_OUTPUT_CHANGED")
+    data = conn.scalar(select(blob.c.data).where(*where))
+    if sha256_hex(data) != receipt["sha256"]:
+        daily.fail("CUT_OUTPUT_CHANGED")
+    return data
+
+
+def download(engine, slug, entry_id, job_id, *, video):
+    with engine.connect() as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        account = daily._account(conn, slug)
+        receipt = result(conn, account, packet, job_id)
+        data = output(conn, account, receipt)
+        return data if video else receipt
