@@ -25,3 +25,9 @@ python tools/pose-motion/fixtures/render_beacon.py motion-depth-15/motion/landma
 ```
 
 In the Creative Library trial, a single 15-second shot used this clip and a separately granted WAV. For a repeat of all cases set `FACTORY_BEACON_DEPTH_CLIP` to the silent layered five-second take, `FACTORY_BEACON_MARK_CLIP` to the Russian speaking take, and `FACTORY_BEACON_NARRATION` to its original licensed trial WAV, in addition to the base fixture above. GPU inference was measured on Windows. The same generated take was edited, decoded and replayed separately on Windows and Ubuntu. [Measurements and output hashes](../../../docs/oss/BEACON_DEPTH_RESULTS.json)
+
+### Run the speaking gesture on a CPU
+
+Append `--mark-device cpu` to the Python command above and choose a fresh output filename. Install the CPU build of ONNX Runtime in the standalone Python environment and use the same five verified Mark files. The receipt records the provider that ran the profiled heavy operators. Omitting the device selects CUDA. Jobs submitted through Avatar Studio use its existing CUDA worker.
+
+On an Intel Core i7-10870H, the complete Russian take took 36.4 seconds on Windows and 34.2 seconds on Ubuntu under WSL. The 5-second English take took 17.4 and 19.2 seconds respectively. All 480 decoded mouth openings matched across systems. Both Windows CPU files matched the SHA-256 of their CUDA counterparts. [Environment, timings and media hashes](../../../docs/oss/BEACON_CPU_RESULTS.json)

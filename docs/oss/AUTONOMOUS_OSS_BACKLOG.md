@@ -15,3 +15,5 @@ All observed candidates and historical mentions are indexed in the [inventory](O
 | P3 | 40 unidentified historical records | Recover missing upstream identities | Original registry, matrix or owner-provided canonical link | Resolve separately with source evidence. | DEFER |
 
 The next voice gate is human listening on the ten paired samples. The cinematic gate is fully offline loading followed by real conditioned inference with authorized weights. For character motion, the second owned layered character and authored depth changes passed. The integrated standalone tool is available for operator-authored takes. [Detailed measurements and model boundaries](RUNTIME_QUALIFICATION.md)
+
+The standalone Beacon tool also renders spoken gestures entirely on CPU. Windows and Ubuntu each generated both test languages and completed the Russian Creative Library export with replay and withdrawal. The next visual comparison is speech-specific mouth shapes. [CPU results](BEACON_CPU_RESULTS.json)
