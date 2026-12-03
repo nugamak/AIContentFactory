@@ -2,7 +2,7 @@
 
 The objective is a low-cost local ContentAccount workflow from script to reviewed video and approved publication. On 2 December 2026 the team verified speech from text in Russian and English, an immutable Character Bible profile, two local CUDA Mark takes, finished OpenEdit masters and X simulation bound to the exact approved media.
 
-Resume in the registered `oss-local-voice/rig` worktree on branch `codex/oss-benchmark-evidence`. [Draft PR #80](https://github.com/nugamak/AIContentFactory/pull/80) targets the #79 branch at `e3522ecc479218e397b06a0f5989df551ecc15ee`. [Draft PR #79](https://github.com/nugamak/AIContentFactory/pull/79) targets `codex/second-avatar-rig` at `80622d0e22206b3f90ac04d3b9e91208989e418d` on #78. The speech implementation is `c91853d38e0e7f8cfdbb1f7c4a770b8d41178cc6`. Check `git status --short --branch`, compare `git rev-parse HEAD` with the PR head, and read the matching Actions run.
+The earlier #80 run used the `oss-local-voice/rig` worktree on branch `codex/oss-benchmark-evidence`. [Draft PR #80](https://github.com/nugamak/AIContentFactory/pull/80) targets the #79 branch at `e3522ecc479218e397b06a0f5989df551ecc15ee`. [Draft PR #79](https://github.com/nugamak/AIContentFactory/pull/79) targets `codex/second-avatar-rig` at `80622d0e22206b3f90ac04d3b9e91208989e418d` on #78. The speech implementation is `c91853d38e0e7f8cfdbb1f7c4a770b8d41178cc6`. Check `git status --short --branch`, compare `git rev-parse HEAD` with the PR head, and read the matching Actions run.
 
 The owner confirmed publishing this branch in the private repository. GitHub accepted the initial head `4841dea26ea42fed475c0f4e4bb5f22f027e15a4`. Its local backup is `data/oss-adoption/runtime/oss-local-voice.bundle`. [Current hosted checks](https://github.com/nugamak/AIContentFactory/pull/79/checks) follow the PR head. Merge into main requires separate owner authorization.
 
@@ -29,3 +29,11 @@ The tested product commit is `5d1cb46e2332da7d6a0eb3af4f280856d6ba3b1e` on `code
 Read [runtime qualification](RUNTIME_QUALIFICATION.md) and its [machine-readable results](RUNTIME_QUALIFICATION.json). The workstation artifacts are under `data/pr80-acceptance`. The checkpoint archive contains the trial sources, both Tavi masters, two narrated motion cuts, the standalone listening sheet and a digest manifest. The GGUF trial used bounded fragments and the installed CPU/CUDA libraries. The whole-model download remains an owner decision.
 
 Resume by matching the tested SHA, the two branch heads and the receipt hashes. The next three independent gates are human voice listening, a second authored layered character with occlusion, and full VACE loader/inference acceptance after model provisioning. Continue to require separate owner authorization for merge into main.
+
+## Current checkout and evidence, 3 December 2026
+
+Resume on `codex/oss-avatar-qualification`, based on `4fe8a1c9d63d3f1125ef69b96db1b60160e69a89`. The registered older voice checkout is missing on this workstation. Its former data paths above describe historical trials. The installed models and eSpeak were recovered in WSL. Both engines generated fresh takes on Ubuntu. The local listening sheet and scoring key are in `Documents/Codex/AIContentFactory-VOICE-LISTENING-20261203`. Check the packet and file digests in the [reproduction guide](../../tools/voice-listening/README.md).
+
+1. Score human RU and EN ballots against the matching key. Keep the earlier Windows recognition metrics attached to their own recordings.
+2. Use the [LiveTalking evidence](LIVETALKING_QUALIFICATION.md) for WAV preparation. Identify a commercially qualified offline model and consented identity before visual acceptance.
+3. Exercise the authored gesture renderer on a second layered character with a front/back overlap and independently verifiable landmarks. The separate VACE whole-model download remains an owner decision.
