@@ -12,6 +12,8 @@ For a centered 2D move on an individual still, select its image in the daily ass
 factory creative-cut --account gaming --packet production.json --shot SHA1 --shot SHA2 --shot SHA3 --out new-export
 ```
 
+To reorder the finished shots while keeping narration on its own track, export a [portable editing project](oss/EDITABLE_TIMELINE.md).
+
 To include narration, upload a standalone PCM WAV into the same account and add `--narration DIGEST --narration-rights OWN --narration-evidence "Permission to edit this original recording"`. Use LICENSED when appropriate. Character-planning voice references are ineligible. Mono and stereo recordings up to 15 seconds are accepted; the recording starts at zero, with silence after its end. Without narration the audio is silent.
 
 The output is a 15-second reference edit at 24 fps, with the frozen plan's aspect ratio and resolution. A still holds for its shot, a video must cover its shot, and its original audio is discarded. The file size limit for each reference is 4 MiB. Fixed 480p, 720p and 1080p plans are supported. Open `new-export/cut/reference-cut.mp4` to inspect the result. The adjacent `receipt.json` records source digests, permission-evidence digests, timings and the output SHA-256. Keep the receipt with the file.

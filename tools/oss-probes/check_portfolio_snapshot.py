@@ -29,8 +29,16 @@ def check(inventory, snapshot):
         raise ValueError("GitHub repository IDs must be unique numeric identifiers")
     levels = Counter()
     historical_files = Counter()
+    ranks = []
     for key, repo in public.items():
         row = snapshot[key]
+        if "priority_rank" in repo:
+            for field in ("product_baseline", "user_value_and_gap", "reuse_path", "hardware_and_integration_cost",
+                          "quality_evidence", "commercial_screen"):
+                if not repo[field].strip():
+                    raise ValueError(f"{key} lacks a product comparison for {field}")
+            if repo["priority_rank"]:
+                ranks.append(int(repo["priority_rank"]))
         for field in ("github_id", "canonical_url"):
             if repo[field] != row[field]:
                 raise ValueError(f"{key} has different {field} values")
@@ -68,6 +76,8 @@ def check(inventory, snapshot):
             raise ValueError(f"{key} has an unrecognized evidence method: {method}")
     crosswalk = {part for row in inventory.values() for part in row["origins"].split(" | ")
                  if re.fullmatch(r"(?:SRC|ADD)-\d{3}", part)}
+    if any("priority_rank" in row for row in public.values()) and sorted(ranks) != list(range(1, 21)):
+        raise ValueError("The product portfolio must have twenty uniquely ranked repositories")
     return {
         "normalized_records": len(inventory),
         "public_repositories": len(public),

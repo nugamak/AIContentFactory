@@ -64,6 +64,23 @@ def cmd_creative_cut(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_timeline(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.creative.edit_timeline import export_timeline
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        print("Configure FFmpeg and ffprobe with FACTORY_FFMPEG_DIR.", file=sys.stderr)
+        return 1
+    try:
+        export_timeline(args.cut, args.out, tools)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(args.out.absolute())
+    return 0
+
+
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
     if not (source / f"ffmpeg{exe}").is_file():
@@ -742,6 +759,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--narration-evidence", help="reference to permission to edit this recording and performance")
     p.add_argument("--out", required=True, help="a new directory for the finished MP4 and its receipt")
     p.set_defaults(func=cmd_creative_cut)
+
+    p = sub.add_parser("export-timeline", help="export a completed reference cut as a portable editing project")
+    p.add_argument("--cut", type=Path, required=True, help="directory containing receipt.json and reference-cut.mp4")
+    p.add_argument("--out", type=Path, required=True, help="new .otioz project file")
+    p.set_defaults(func=cmd_export_timeline)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)
