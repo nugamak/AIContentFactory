@@ -2,7 +2,7 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
-A reusable 3D portrait now speaks with Russian or English Piper timing and exports an editable glTF. Windows and Ubuntu each carried it through the real Daily queue to two 15-second masters. All 1,440 checked frames retained the expected mouth pose. [Assets, scope, measurements and reproduction](MAKEHUMAN_SPEECH_TRIAL.md)
+A reusable 3D portrait now speaks with Russian or English Piper timing and exports an editable glTF. It supports held poses and continuous transitions. Each mode passed two fifteen-second Daily exports on each platform. The final blended versions retained the expected mouth weights in the glTF player, the corresponding pose on all 1,440 decoded master frames, and the original audio timing. The screening folder includes a matched side-by-side comparison for each language. [Assets, scope, measurements and reproduction](MAKEHUMAN_SPEECH_TRIAL.md)
 
 Review can deliver an SRT that keeps a saved version's selected words, corrections and clip-relative timing. On the original Tavi performance, Windows and Ubuntu produced identical caption files, and Edge retrieved both versions. Local recognition of the actual master matched all ten words of the corrected version. [Procedure, hashes and scope](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt)
 

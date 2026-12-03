@@ -115,7 +115,27 @@ class GltfBuffer:
         return len(self.accessors)-1
 
 
-def animated_portrait(directory, shapes):
+def speech_keyframes(shapes, blend):
+    def pose(code):
+        return [float(code == target) for target in TARGETS]
+
+    if not blend:
+        keys = [0] + [i for i in range(1, len(shapes)) if shapes[i] != shapes[i-1]] + [len(shapes)]
+        return np.asarray(keys)/24, [pose(shapes[i]) if i < len(shapes) else pose("X") for i in keys], "STEP"
+
+    # Keep rest and bilabial closures exact. For other frames, share a quarter of the
+    # weight with each neighbour, then interpolate continuously between frame centres.
+    frames = np.asarray([pose(shape) for shape in shapes])
+    padded = np.pad(frames, ((1, 1), (0, 0)), mode="edge")
+    mixed = (padded[:-2] + 2*frames + padded[2:])/4
+    protected = np.isin(shapes, ["A", "X"])
+    mixed[protected] = frames[protected]
+    centres = (np.arange(len(frames)) + .5)/24
+    times = np.r_[0, centres, len(frames)/24]
+    return times, np.vstack((mixed[0], mixed, pose("X"))), "LINEAR"
+
+
+def animated_portrait(directory, shapes, blend=False):
     points, triangles, eyes, targets = portrait_geometry(directory)
     base_normals = normals(points, triangles)
     buf = GltfBuffer()
@@ -129,10 +149,9 @@ def animated_portrait(directory, shapes):
     eye = {"attributes": {"POSITION": buf.add(sphere*.0162, "VEC3", bounds=True),
                           "NORMAL": buf.add(sphere, "VEC3"), "COLOR_0": buf.add(colors, "VEC3")},
            "indices": buf.add(eye_triangles, "SCALAR", indices=True), "material": 1}
-    keys = [0] + [i for i in range(1, len(shapes)) if shapes[i] != shapes[i-1]] + [len(shapes)]
-    times = buf.add(np.asarray(keys)/24, "SCALAR", bounds=True)
-    weights = buf.add([[float(code == (shapes[i] if i < len(shapes) else "X")) for code in TARGETS]
-                       for i in keys], "SCALAR")
+    clock, poses, interpolation = speech_keyframes(shapes, blend)
+    times = buf.add(clock, "SCALAR", bounds=True)
+    weights = buf.add(poses, "SCALAR")
     asset = {"version": "2.0", "generator": "AI Content Factory",
              "copyright": "MakeHuman Community CC0 basemesh and extra-targets visemes"}
     return {"asset": asset, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
@@ -142,7 +161,7 @@ def animated_portrait(directory, shapes):
             "materials": [{"name": "Terracotta", "pbrMetallicRoughness": {"baseColorFactor": [.60, .30, .18, 1],
                            "metallicFactor": 0, "roughnessFactor": .74}},
                           {"name": "Eyes", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .38}}],
-            "animations": [{"name": "Speech", "samplers": [{"input": times, "output": weights, "interpolation": "STEP"}],
+            "animations": [{"name": "Speech", "samplers": [{"input": times, "output": weights, "interpolation": interpolation}],
                             "channels": [{"sampler": 0, "target": {"node": 0, "path": "weights"}}]}],
             "buffers": [{"byteLength": len(buf.data),
                          "uri": "data:application/octet-stream;base64," + base64.b64encode(buf.data).decode()}],
@@ -155,6 +174,7 @@ def main():
     parser.add_argument("audio", type=Path)
     parser.add_argument("alignment", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--blend", action="store_true", help="Blend adjacent speech poses while preserving closures")
     parser.add_argument("--seconds", type=int, choices=range(1, 61), metavar="1..60",
                         help="Hold the resting pose after the spoken line to fill the requested shot")
     args = parser.parse_args()
@@ -170,7 +190,7 @@ def main():
             parser.error("The requested shot would truncate speech")
         frames = args.seconds*24
     shapes, timing = read_track(args.alignment, args.audio, digest, frames)
-    gltf = animated_portrait(args.assets, shapes)
+    gltf = animated_portrait(args.assets, shapes, args.blend)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         stage = Path(tmp) / "take"
         stage.mkdir()
@@ -178,6 +198,8 @@ def main():
         model.write_text(json.dumps(gltf, separators=(",", ":")), encoding="utf-8")
         receipt = {"fps": 24, "frames": frames, "shapes": "".join(shapes), "wav_sha256": digest,
                    "gltf_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), **timing}
+        if args.blend:
+            receipt["articulation"] = "blend"
         (stage/"receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         stage.rename(args.output)
     print(args.output / "portrait.gltf")

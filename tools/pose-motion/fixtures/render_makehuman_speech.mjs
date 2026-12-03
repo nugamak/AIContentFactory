@@ -44,7 +44,7 @@ try {
     return route.fulfill({ contentType: "text/javascript", body: await readFile(join(three, file)) });
   });
   await page.goto("http://127.0.0.1");
-  const images = await page.evaluate(async ({ fps, shapes, frames }) => {
+  const { images, frameKeys } = await page.evaluate(async ({ fps, shapes, frames, articulation }) => {
     const T = await import("three");
     const { GLTFLoader } = await import("/loaders/GLTFLoader.js");
     const gltf = await new GLTFLoader().loadAsync("/portrait.gltf");
@@ -66,34 +66,44 @@ try {
     mixer.clipAction(gltf.animations[0]).play();
     const face = gltf.scene.getObjectByName("Portrait");
     const images = {};
+    const frameKeys = [];
     for (let frame = 0; frame < frames; frame++) {
       mixer.setTime((frame + .5)/fps);
-      const expected = "ABCDEF".indexOf(shapes[frame]);
-      if (!face.morphTargetInfluences.every((w, i) => w === Number(i === expected)))
+      const current = shapes[frame];
+      let quarterWeights = Array.from("ABCDEF", code => 4 * Number(code === current));
+      if (articulation === "blend" && current !== "A" && current !== "X") {
+        const previous = shapes[Math.max(0, frame - 1)];
+        const next = shapes[Math.min(frames - 1, frame + 1)];
+        quarterWeights = Array.from("ABCDEF", c => Number(c === previous) + 2*Number(c === current) + Number(c === next));
+      }
+      if (!face.morphTargetInfluences.every((w, i) => Math.abs(w - quarterWeights[i]/4) <= .00005))
         throw new Error("Decoded glTF pose differs from speech at frame " + frame);
-      if (!(shapes[frame] in images)) {
+      const key = quarterWeights.some(w => w > 0 && w < 4) ? quarterWeights.join("") : current;
+      frameKeys.push(key);
+      if (!(key in images)) {
         renderer.render(scene, camera);
-        images[shapes[frame]] = renderer.domElement.toDataURL("image/png").split(",")[1];
+        images[key] = renderer.domElement.toDataURL("image/png").split(",")[1];
       }
     }
     renderer.dispose();
-    return images;
+    return { images, frameKeys };
   }, receipt);
   const poses = Object.fromEntries(Object.entries(images).map(([key, data]) => [key, Buffer.from(data, "base64")]));
   if (new Set(Object.values(poses).map(hash)).size !== Object.keys(poses).length)
     throw new Error("Two distinct speech states rendered identically");
-  // The animation uses STEP interpolation and a fixed camera. Identical states share their rendered pixels.
+  // The fixed camera lets frames with the same morph weights share rendered pixels.
   const movie = join(stage, "scene.mp4");
   const encoder = spawn(ffmpeg, ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate", "24",
     "-c:v", "png", "-i", "pipe:0", "-i", resolve(wav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
-    "-crf", "18", "-pix_fmt", "yuv420p", "-af", "apad", "-t", String(receipt.frames/receipt.fps),
+    "-crf", receipt.articulation === "blend" ? "10" : "18", "-pix_fmt", "yuv420p", "-af", "apad", "-t", String(receipt.frames/receipt.fps),
     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", movie],
     { stdio: ["pipe", "ignore", "inherit"], timeout: 120000, windowsHide: true });
   const [exit] = await Promise.all([once(encoder, "close"),
-    pipeline(Readable.from(Array.from(receipt.shapes, key => poses[key])), encoder.stdin)]);
+    pipeline(Readable.from(frameKeys.map(key => poses[key])), encoder.stdin)]);
   if (exit[0] !== 0) throw new Error("FFmpeg failed to encode the portrait");
   const result = { ...receipt, schema: "factory.makehuman-speech.v1", mp4_sha256: hash(await readFile(movie)), validated_frames: receipt.frames,
     rendered_poses: Object.keys(poses).sort(), gltf_errors: 0, gltf_warnings: 0 };
+  if (receipt.articulation === "blend") result.frame_pose_keys = frameKeys;
   await writeFile(join(stage, "receipt.json"), JSON.stringify(result, null, 2));
   await writeFile(join(stage, "portrait.png"), poses.X ?? Object.values(poses)[0]);
   await rename(stage, resolve(output));

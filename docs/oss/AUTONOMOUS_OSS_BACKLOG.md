@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+Continuous portrait articulation passed the [matched RU/EN comparison](MAKEHUMAN_SPEECH_TRIAL.md#compare-continuous-articulation). The side-by-side files are ready for human review. Qualify fitting the CC0 system teeth and tongue to the existing mesh and check open/closed shapes before adding them. Native synthesis timing stays the preferred input for the generated-speech trial.
+
 The [word-timing benchmark](ASR_WORD_CLOCK.md) measured both boundaries against the native English SLT events, with and without added silence, for the current Factory CPU main pass and an independent configuration. Keep native events for generated speech when a gesture or cut needs frame-level timing. Material with no synthesis events still needs reviewed boundaries or a separately qualified aligner. The prepared human listening packets and continuous animation on the existing CC0 rig remain the next voice and character tasks.
 
 Completed the [CC0 human-mesh trial](MAKEHUMAN_SPEECH_TRIAL.md) with six speech morphs, a resting pose, editable glTF and four checked Daily exports. The next animation trial should compare continuous facial motion with the same recordings and geometry. Human assessments of naturalness and the separate photoreal source/model track remain open.

@@ -12,7 +12,7 @@ from piper_cues import read_track
 from verify_spoken_cut import utterance_scores
 
 
-def verify(take, daily, narration, ffmpeg, ffprobe):
+def verify(take, daily, narration, ffmpeg, ffprobe, step_take=None):
     source = take / "scene.mp4"
     movie = daily / "daily.mp4"
     render = json.loads((take / "receipt.json").read_bytes())
@@ -43,12 +43,29 @@ def verify(take, daily, narration, ffmpeg, ffprobe):
     # Daily centers the 480x600 portrait inside its 480x854 yuv420p canvas.
     original = mouth_frames(source, 300)
     edited = mouth_frames(movie, 426)
-    labels = sorted(set(shapes))
-    templates = np.stack([np.median(original[np.array(shapes) == s], axis=0) for s in labels])
+    comparison = {}
+    if step_take is not None:
+        step = json.loads((step_take / "receipt.json").read_bytes())
+        step_video = step_take / "scene.mp4"
+        if (render.get("articulation") != "blend" or step.get("articulation") or
+                any(step[k] != render[k] for k in ("shapes", "alignment_sha256", "wav_sha256", "frames", "fps"))
+                or hashlib.sha256(step_video.read_bytes()).hexdigest() != step["mp4_sha256"]):
+            raise ValueError("Compare the verified held and blended versions of the same take")
+        for mode, pixels in (("step", mouth_frames(step_video, 300)), ("blend", original)):
+            motion = np.abs(np.diff(pixels.astype(np.int16), axis=0)).mean(axis=1)
+            comparison[mode] = {"p95_mouth_change": round(float(np.percentile(motion, 95)), 4),
+                                "max_mouth_change": round(float(np.max(motion)), 4)}
+    keys = render.get("frame_pose_keys", shapes)
+    if len(keys) != len(shapes) or sorted(set(keys)) != render["rendered_poses"]:
+        raise ValueError("Rendered frame sequence disagrees with the verified pose set")
+    labels = sorted(set(keys))
+    templates = np.stack([np.median(original[np.array(keys) == s], axis=0) for s in labels])
     closest = [labels[np.abs(templates-frame).mean(axis=1).argmin()] for frame in edited]
-    matches = sum(a == b for a, b in zip(shapes, closest, strict=True))
+    matches = sum(a == b for a, b in zip(keys, closest, strict=True))
     if matches != len(shapes):
-        raise ValueError(f"{len(shapes)-matches} encoded mouth poses differ from the Piper clock")
+        differences = [(i, expected, actual) for i, (expected, actual) in enumerate(zip(keys, closest, strict=True))
+                       if expected != actual]
+        raise ValueError(f"{len(differences)} encoded mouth poses differ (frame, expected, nearest): {differences[:6]}")
     rate = alignment["sample_rate"]
     with wave.open(str(wav), "rb") as track:
         pcm = np.frombuffer(track.readframes(track.getnframes()), "<i2").astype(np.float64)
@@ -56,12 +73,16 @@ def verify(take, daily, narration, ffmpeg, ffprobe):
                                    "-f", "s16le", "-"], timeout=45)
     decoded = np.frombuffer(raw, "<i2").astype(np.float64)
     utterances = utterance_scores(decoded, pcm, json.loads(timing.read_bytes())["phonemes"], rate)
-    return {"master_sha256": receipt["sha256"], "decoded_pose_matches": matches, "poses": labels,
-            "utterances": utterances, "sample_rate": rate}
+    result = {"master_sha256": receipt["sha256"], "decoded_pose_matches": matches, "poses": labels,
+              "utterances": utterances, "sample_rate": rate}
+    if comparison:
+        result["mouth_motion"] = comparison
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("take", "daily", "narration", "ffmpeg", "ffprobe"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--step-take", type=Path, help="Compare adjacent-frame mouth changes on the same recorded speech")
     print(json.dumps(verify(**vars(parser.parse_args())), indent=2))
