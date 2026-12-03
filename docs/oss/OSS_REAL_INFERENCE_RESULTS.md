@@ -1,5 +1,7 @@
 # Real inference and media results · 2 December 2026
 
+The 3 December [word-timing trial](ASR_WORD_CLOCK.md) used the real local CPU recognizer on five English lines in four conditions. In all four the recognizer matched 55 of 56 words. With 500 ms of leading silence, the configured Factory main pass put both ends within one 24 fps frame for eight of the 55 matches. The per-word captures are retained for independent scoring.
+
 ## Wan VACE on a 6 GiB laptop, 3 December
 
 Windows generated silent 2.125-second square shots of the original Beacon robot, offline, using 20 denoising steps. The first shot preserved its face and antenna but barely turned the head. A two-endpoint camera guide enlarged the subject and produced a visible flash in the background. Two fresh Windows processes reproduced that take byte for byte. Guiding each frame with the same seed and prompt reduced the largest adjacent-frame mean RGB difference in the top-left 32×32 patch from 118.56 to 3.31 (8-bit range). The eye separation rose from 75.08 to 94.01 pixels over 17 frames. The account-scoped exporter on Windows and Ubuntu each assembled and replayed a 15-second narrated cut with two seconds of generated video. [All takes, measurements and export hashes](VACE_GGUF_RESULTS.json) · [Reproduction](../LOCAL_VACE_PILOT.md)

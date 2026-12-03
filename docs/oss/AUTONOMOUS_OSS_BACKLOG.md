@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The [word-timing benchmark](ASR_WORD_CLOCK.md) measured both boundaries against the native English SLT events, with and without added silence, for the current Factory CPU main pass and an independent configuration. Keep native events for generated speech when a gesture or cut needs frame-level timing. Material with no synthesis events still needs reviewed boundaries or a separately qualified aligner. The prepared human listening packets and continuous animation on the existing CC0 rig remain the next voice and character tasks.
+
 Completed the [CC0 human-mesh trial](MAKEHUMAN_SPEECH_TRIAL.md) with six speech morphs, a resting pose, editable glTF and four checked Daily exports. The next animation trial should compare continuous facial motion with the same recordings and geometry. Human assessments of naturalness and the separate photoreal source/model track remain open.
 
 Completed the [saved-version SRT delivery](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt). Review now downloads the chosen captioned version with clip-relative timing. Edge verified it with a pending unsaved word. The real mastered phrase and its corrected SRT also matched in an independent CPU recognition pass.
