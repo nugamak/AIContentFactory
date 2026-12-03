@@ -6,6 +6,7 @@ import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
+import cameraDurations from "./camera-durations.json";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
@@ -156,6 +157,8 @@ function Studio({slug}:{slug:string}) {
     setSaved({compiled:row.payload,plan:row.payload.document.plan});
   })}
   const current=plan.shots[position]!;
+  const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
+  const timing = durations[current.camera];
   const cards=lib?.cards.filter(c=>c.kind===tab)??[];
   const categories=[...new Set(cards.map(c=>String(c.details.category??c.details.mode??c.provenance)))];
   const visible=cards.filter(c=>(!category||String(c.details.category??c.details.mode??c.provenance)===category)
@@ -227,6 +230,9 @@ function Studio({slug}:{slug:string}) {
         onChange={e=>editShot({sensor:e.target.checked?"full_frame_spherical":null})}/>
         {t("Рассчитать угол обзора для сенсора 36 × 24 мм и сферического объектива","Calculate field of view for a 36 × 24 mm sensor and spherical lens")}</label>}
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
+      {timing && <p>{t("Рекомендуемая длительность движения","Suggested camera move duration")} {timing.min_s}–{timing.max_s} {t("с","s")}.{" "}
+        <a href={cameraDurations.source}>Camera movement recipes by FXI Studio (fxi.studio)</a>,{" "}
+        <a href={cameraDurations.license}>CC BY 4.0</a></p>}
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
       <StageEditor key={current.scene_id??position} shot={current} ratio={plan.ratio} second={!!plan.second_character}
         t={t} onChange={stage=>editShot({stage})}/>

@@ -227,6 +227,24 @@ test("a delayed character save cannot fill the lead of a different storyboard", 
   await expect(lead).toHaveValue("");
 });
 
+test("camera duration suggestions follow the selected move and preserve the author's timing", async ({page}) => {
+  await page.request.put("/api/ui/preferences", {headers:{"X-Factory-Request":"1"},data:{language:"en"}});
+  await page.goto("/a/gaming/creative-library");
+  await page.getByRole("button",{name:"Storyboard",exact:true}).click();
+  const camera=page.getByRole("combobox",{name:"Camera",exact:true});
+  const duration=page.getByRole("spinbutton",{name:"Duration, s",exact:true});
+  await duration.fill("9");
+  for(const [id,range] of [["camera.static","4–6"],["camera.crash_zoom_in","2–3"],["camera.orbit_clockwise","6–10"]]){
+    await camera.selectOption(id);
+    await expect(page.getByText("Suggested camera move duration "+range+" s.",{exact:false})).toBeVisible();
+    await expect(duration).toHaveValue("9");
+  }
+  await expect(page.getByRole("link",{name:"CC BY 4.0",exact:true})).toHaveAttribute("href","https://creativecommons.org/licenses/by/4.0/");
+  await camera.selectOption("camera.cam_top_down_product");
+  await expect(page.getByText("Suggested camera move duration",{exact:false})).toHaveCount(0);
+  await expect(duration).toHaveValue("9");
+});
+
 test("stage placement survives dragging, revision comparison and reopening either take", async ({page}) => {
   const root = "/api/accounts/gaming/creative-library";
   const headers = {"X-Factory-Request": "1"};
