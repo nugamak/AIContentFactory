@@ -26,7 +26,7 @@ from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Job
+from factory.backend.database.models import Job, PublicationAttempt
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.retry import backoff_delay, classify
 from factory.backend.jobs.states import (
@@ -44,6 +44,7 @@ S = JobState
 _jobs = Job.__table__
 
 MAX_ERROR_CHARS = 4000
+YOUTUBE_UPLOAD_STAGE = "s3.youtube.upload"
 
 
 class LeaseLost(Exception):
@@ -221,6 +222,10 @@ class JobQueue:
         message = _describe(error)
         with write_transaction(self.engine) as conn:
             current = self._fenced(conn, lease, None)
+            if current["stage"] == YOUTUBE_UPLOAD_STAGE and current["state"] == S.RUNNING:
+                recorded = _finish_interrupted_upload(conn, lease.job_id, now)
+                if recorded is not None:
+                    return recorded
             target, next_at = self._after_failure(error_class, current["attempts"], current["max_attempts"], now)
             check_transition(current["state"], target)
             conn.execute(
@@ -314,7 +319,7 @@ class JobQueue:
     def _fenced(self, conn: Connection, lease: Lease, target: JobState | None) -> dict[str, Any]:
         """Load the job only if ``lease`` still owns it; check the transition to ``target``."""
         row = conn.execute(
-            select(_jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts)
+            select(_jobs.c.stage, _jobs.c.state, _jobs.c.attempts, _jobs.c.max_attempts)
             .where(_jobs.c.id == lease.job_id, _jobs.c.lease_token == lease.token)
         ).mappings().first()
         if row is None or JobState(row["state"]) not in ACTIVE:
@@ -342,6 +347,10 @@ class JobQueue:
                 .where(_jobs.c.state.in_([s.value for s in ACTIVE]), *conditions)
             ).all()
             for row in rows:
+                if row.stage == YOUTUBE_UPLOAD_STAGE and row.state == S.RUNNING:
+                    if _finish_interrupted_upload(conn, row.id, now) is not None:
+                        reclaimed.append(row.id)
+                        continue
                 if count_attempt:
                     target, next_at = self._after_failure(ErrorClass.TRANSIENT, row.attempts, row.max_attempts, now)
                     attempts = row.attempts
@@ -357,6 +366,41 @@ class JobQueue:
                 )
                 reclaimed.append(row.id)
         return reclaimed
+
+
+def _finish_interrupted_upload(conn: Connection, job_id: str, now: datetime) -> JobState | None:
+    row = conn.execute(select(PublicationAttempt.state, PublicationAttempt.publication_id, PublicationAttempt.video_id)
+                       .where(PublicationAttempt.job_id == job_id)).one_or_none()
+    if row is None:
+        return None  # The submission boundary was never committed. Ordinary recovery applies.
+    if row.state == "UPLOAD_ACCEPTED":
+        target = S.COMPLETED
+        values = dict(result={"publication_id": row.publication_id, "video_id": row.video_id, "state": row.state},
+                      finished_at=now, last_error=None)
+    else:
+        target = S.PUBLISH_STATUS_UNKNOWN
+        if row.state == "SUBMITTING":
+            conn.execute(update(PublicationAttempt).where(PublicationAttempt.job_id == job_id)
+                         .values(state="PUBLISH_STATUS_UNKNOWN"))
+        values = dict(finished_at=None, last_error="Upload outcome unknown. Reconcile the original attempt.")
+    check_transition(S.RUNNING, target)
+    conn.execute(update(_jobs).where(_jobs.c.id == job_id, _jobs.c.state == S.RUNNING)
+                 .values(state=target.value, error_class=None, **values, **_cleared_lease(now)))
+    return target
+
+
+def complete_accepted_upload_in(conn: Connection, job_id: str, publication_id: str, video_id: str) -> None:
+    """An actual late response may complete the original job after local recovery parked it."""
+    check_transition(S.PUBLISH_STATUS_UNKNOWN, S.COMPLETED)
+    now = utcnow()
+    recorded = select(PublicationAttempt.job_id).where(
+        PublicationAttempt.job_id == job_id, PublicationAttempt.publication_id == publication_id,
+        PublicationAttempt.state == "UPLOAD_ACCEPTED", PublicationAttempt.video_id == video_id).exists()
+    conn.execute(update(_jobs).where(_jobs.c.id == job_id, _jobs.c.stage == YOUTUBE_UPLOAD_STAGE,
+                                    _jobs.c.state == S.PUBLISH_STATUS_UNKNOWN, recorded)
+                 .values(state=S.COMPLETED.value, result={"publication_id": publication_id, "video_id": video_id,
+                                                         "state": "UPLOAD_ACCEPTED"},
+                         finished_at=now, updated_at=now, error_class=None, last_error=None))
 
 
 def enqueue_in(conn: Connection, spec: JobSpec, *, now: datetime | None = None) -> EnqueueResult:
