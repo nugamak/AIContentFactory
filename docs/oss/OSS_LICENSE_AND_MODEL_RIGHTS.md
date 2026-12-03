@@ -1,5 +1,7 @@
 # Code, models and assets
 
+The [pinned portfolio snapshot and notice review](UPSTREAM_IDENTITY_CHECK.md) identify 55 repositories with an unspecified or undetected GitHub license classification. Six directly inspected notices cover model restrictions, a dual-license choice and separately licensed assets. Component-specific evidence below governs adoption.
+
 ## Quantized local scene pilot
 
 The Wan model card declares Apache-2.0. Teriks points to the upstream terms for the transformer conversion, and city96 identifies the UMT5 conversion and its Apache-2.0 source. The program verified the exact three revisions and twelve files for the owner-authorized local trial with an original drawing. The distributor has not identified the exact transformer conversion build. Model redistribution and a broader production release require their own notice and provenance review. [File and license evidence](VACE_GGUF_PREFLIGHT.json) · [Measured pilot](VACE_GGUF_RESULTS.json)
