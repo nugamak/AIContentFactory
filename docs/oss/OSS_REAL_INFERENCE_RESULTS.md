@@ -1,5 +1,9 @@
 # Real inference and media results · 2 December 2026
 
+## Wan VACE on a 6 GiB laptop, 3 December
+
+Windows generated silent 2.125-second square shots of the original Beacon robot, offline, using 20 denoising steps. The first shot preserved its face and antenna but barely turned the head. A two-endpoint camera guide enlarged the subject and produced a visible flash in the background. Two fresh Windows processes reproduced that take byte for byte. Guiding each frame with the same seed and prompt reduced the largest adjacent-frame mean RGB difference in the top-left 32×32 patch from 118.56 to 3.31 (8-bit range). The eye separation rose from 75.08 to 94.01 pixels over 17 frames. The account-scoped exporter on Windows and Ubuntu each assembled and replayed a 15-second narrated cut with two seconds of generated video. [All takes, measurements and export hashes](VACE_GGUF_RESULTS.json) · [Reproduction](../LOCAL_VACE_PILOT.md)
+
 ## Local speech
 
 Both platforms produced 22,050 Hz mono PCM 16-bit. The same fixture and profile produced byte-identical WAVs on repeat and across the tested Windows and Ubuntu packages.

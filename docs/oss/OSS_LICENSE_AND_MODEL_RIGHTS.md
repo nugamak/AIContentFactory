@@ -1,5 +1,13 @@
 # Code, models and assets
 
+## Quantized local scene pilot
+
+The Wan model card declares Apache-2.0. Teriks points to the upstream terms for the transformer conversion, and city96 identifies the UMT5 conversion and its Apache-2.0 source. The program verified the exact three revisions and twelve files for the owner-authorized local trial with an original drawing. The distributor has not identified the exact transformer conversion build. Model redistribution and a broader production release require their own notice and provenance review. [File and license evidence](VACE_GGUF_PREFLIGHT.json) · [Measured pilot](VACE_GGUF_RESULTS.json)
+
+SkyReels-V2 DF 1.3B uses the publisher's custom Skywork terms. The model's notice allows commercial use subject to that agreement. Three weight files at the inspected revision total 17,611,716,786 bytes. Factory deferred the native integration on the 6 GiB test device. [Model notice](https://huggingface.co/Skywork/SkyReels-V2-DF-1.3B-540P/blob/1100111771ba2d921f10e76991f54db9f73edb3d/LICENSE) · [Model tree](https://huggingface.co/Skywork/SkyReels-V2-DF-1.3B-540P/tree/1100111771ba2d921f10e76991f54db9f73edb3d)
+
+## Components and distribution
+
 | Component | Code and dependencies | Weights, data, voices and output | Commercial and Windows distribution disposition |
 |---|---|---|---|
 | eSpeak NG | GPL-3.0-or-later CLI and associated phoneme assets. Factory uses an original adapter and starts a separately provisioned executable. | Built-in formant voice configuration. Tests use original text without a reference recording. | Separate installation is the adopted boundary. Review the exact runtime package and preserve its notices if it is ever redistributed. [License](https://github.com/espeak-ng/espeak-ng/blob/4870adfa25b1a32b4361592f1be8a40337c58d6c/COPYING) |
