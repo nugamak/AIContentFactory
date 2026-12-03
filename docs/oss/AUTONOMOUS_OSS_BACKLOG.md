@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The storyboard preview now shows per-shot changes against its saved version. Next connect a selected changed shot to a new take and demonstrate that a previously rendered take remains reusable after unrelated edits. The neural voice selector can proceed independently. [Two-shot and three-shot checks](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
+
 The current [20 product priorities](PRODUCT_PRIORITIES.md) supersede earlier sequencing below. A finished Daily cut now exports as an [editable timeline with media](EDITABLE_TIMELINE.md). Next, identify the individual shots affected by a change to a character revision or recorded dialogue. Demonstrate two shots with one dependency changed, preserve the unaffected take and let the operator select the revision. The neural voice selector and listening results remain the next voice milestone. Resume phoneme work only for a blocking defect or a demonstrated perceptual improvement.
 
 Completed the [tongue-tip and DD/nn master comparisons](MAKEHUMAN_SPEECH_TRIAL.md#tongue-tip-and-coronal-contacts), following the [15-event FF comparison](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts). The full optional profile is ready for human motion review. The previous held/blended ballot still identifies its original masters. Independent upstream source reviews remain open.

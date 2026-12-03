@@ -45,6 +45,17 @@ test("offline creative library binds an immutable character version to a three-s
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain(title);
   const download=page.waitForEvent("download");await page.getByRole("button",{name:/Export JSON|Экспорт JSON/}).click();
   expect((await download).suggestedFilename()).toMatch(/^storyboard-[a-f0-9]{12}\.json$/);
+  const comparison = page.getByRole("region", {name:"Revision comparison"});
+  await expect(comparison).toHaveCount(0);
+  await page.getByRole("button", {name:/^Shot 2 ·/}).click();
+  await page.getByLabel("Dialogue and voice").fill("Bring the mechanism into view.");
+  await page.getByRole("button", {name:"Compile prompt"}).click();
+  await expect(comparison.getByRole("listitem")).toHaveCount(1);
+  await expect(comparison.getByRole("listitem")).toContainText("Shot 2");
+  await expect(comparison.getByRole("listitem")).toContainText("dialogue");
+  await page.getByRole("combobox", {name:"Resolution", exact:true}).selectOption("1080p");
+  await page.getByRole("button", {name:"Compile prompt"}).click();
+  await expect(comparison).toContainText("resolution 720p → 1080p");
   const titleField=page.getByLabel("Video title");
   await titleField.fill("Draft kept on conflict");
   await page.route("**/creative-library/plans/*",route=>route.fulfill({status:409,json:{detail:{code:"STALE_VERSION",message:"Version conflict"}}}));
