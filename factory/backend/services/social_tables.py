@@ -1,7 +1,7 @@
 """Local identities and mock evidence in the existing Factory database."""
 from sqlalchemy import (
     JSON, CheckConstraint, Column, ForeignKey, ForeignKeyConstraint, Index,
-    Integer, String, Table, UniqueConstraint,
+    Integer, String, Table, UniqueConstraint, text,
 )
 from factory.backend.database.base import Base, UTCDateTime
 
@@ -35,4 +35,26 @@ events = Table(
     Column("job_id", String(26), ForeignKey("jobs.id", ondelete="RESTRICT"), nullable=False),
     Column("kind", String(20), nullable=False), Column("at", UTCDateTime, nullable=False),
     Column("data", JSON, nullable=False), UniqueConstraint("job_id", "kind"), Index("ix_social_events_quota", "kind", "at"),
+)
+
+templates = Table(
+    "social_templates", Base.metadata,
+    Column("id", String(26), primary_key=True),
+    Column("account_id", String(26), ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False),
+    Column("name", String(80), nullable=False),
+    Column("platform", String(12), nullable=False),
+    Column("text", String(120), nullable=False),
+    Column("settings", JSON, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("archived", Integer, nullable=False),
+    Index("uq_social_template_active_name", "account_id", "platform", "name", unique=True,
+          sqlite_where=text("archived = 0"), postgresql_where=text("archived = 0")),
+    CheckConstraint("version > 0 AND archived IN (0,1)", name="template_version_and_state"),
+)
+
+batch_previews = Table(
+    "social_batch_previews", Base.metadata,
+    Column("digest", String(64), primary_key=True),
+    Column("expires_at", UTCDateTime, nullable=False),
+    Column("submitted_at", UTCDateTime),
 )

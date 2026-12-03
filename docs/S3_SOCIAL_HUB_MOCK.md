@@ -15,3 +15,19 @@ Migration `0018` follows Creative Library `0017` and S3 `0016`. It adds local ac
 The account-scoped API lives under `/api/accounts/{slug}/social`. Read the workspace with GET, manage mock grants with PUT `/connections` and POST `/connections/{id}/revoke`, and create a plan with POST `/plans`. Due simulation and cancellation accept POST `/jobs/{id}/simulate` and `/jobs/{id}/cancel`. The active Hub offers in-process simulations for X, YouTube, Instagram, TikTok, Threads and Bluesky. Actual OAuth, platform approval, pricing and one owner-approved real post have separate acceptance gates.
 
 The two Edge suites exercise fixture responses and an independently seeded local Factory backend. The latter uses a loopback base URL, a disposable database, the approved synthetic artifact ID in `SOCIAL_UAT_ARTIFACT` and its SHA-256 in `SOCIAL_UAT_SHA`. See `frontend/review-e2e/social-hub.spec.ts` for the scenario.
+
+### Templates, bulk schedules and changing a time
+
+Check the destination's identity, grant revision and diagnostic result in Social networks. A local grant can be revoked or reconnected. Each platform has its own supported settings. Save an account-specific template to reuse its text and settings. Existing jobs keep their original copy when a template changes or is archived.
+
+Open the portfolio planner from Connections. Choose each account's master, destinations, text and local time. Preview the selection, then confirm the same selection within 15 minutes. The server verifies the digest of the entire selection and checks current approval, rights, grants, media and time zones again. A failure for any account rolls back the batch. Replaying a confirmed selection returns its original job IDs.
+
+A future job can be rescheduled while it is queued and unclaimed. Its history identifies the cancelled job and its replacement. If permissions or approval have changed, the original schedule stays intact. Check the attempt history before responding to an unknown outcome. Mock receipts carry a local ID. Provider links require separately recorded evidence.
+
+### Daily production
+
+Select a pinned Creative Library shot plan for each account, set its local daily time and enter its topics. The existing CPU queue prepares dated briefs and rotates topics. A local FFmpeg preview shows the 15-second shot timing. Generating character performances and voice would require a separate provider. A recurring time skipped by a clock change is handled by the daily scheduler's local-time rules.
+
+To continue, use an account-owned source in Ingest and Review, or explicitly bind an existing run after confirming its source digest. Render the desired version, view its master and approve it in Review. Bind that exact master to the brief before planning publication. Reference consent and source rights still apply when scheduling and dispatching. An operator must select the actual publication destinations.
+
+Revisions `0019`, `0020` and `0021` follow `0018`. They preserve versioned account templates, daily profiles and briefs, and bulk confirmation evidence across restarts. Take a normal database backup before upgrading. The API, render workers and mock publishers use the existing Factory queue and database.

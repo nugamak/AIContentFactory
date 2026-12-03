@@ -120,7 +120,7 @@ def test_upgrade_retains_legacy_current_without_inventing_old_evidence(client, e
         conn.execute(text("UPDATE artifacts SET rights_version=4 WHERE id=:artifact"), {"artifact": source_id})
     before = rows(engine, Artifact)
     backup = upgrade(app_settings.db_url, app_settings.db_path, app_settings.backups_dir)
-    assert backup and backup.is_file() and current_revision(app_settings.db_url) == "0018"
+    assert backup and backup.is_file() and current_revision(app_settings.db_url) == "0021"
     assert rows(engine, Artifact) == before and rows(engine, SourceRightsHistory) == []
     baseline = client.get(path).json()
     assert baseline["version"] == 4 and baseline["basis"] == "Unresolved at import"

@@ -25,7 +25,7 @@ from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_hub as hub
 from factory.backend.services import social_providers as providers
-from factory.backend.services.config_service import seed_from_files
+from factory.backend.services.config_service import resolve_for_account, seed_from_files
 from factory.backend.settings import PROJECT_ROOT, Settings
 from factory.backend.workers.runner import Worker
 from master_helpers import UI, file_of, flip
@@ -75,10 +75,12 @@ def env(tmp_path, baseline, monkeypatch):
     now = utcnow()
     monkeypatch.setattr(hub, "utcnow", lambda: now)
     monkeypatch.setattr(social_journal, "utcnow", lambda: now)
+    with make_session_factory(engine)() as session:
+        zone = resolve_for_account(session, "gaming")[1].config.account.timezone
     try:
         yield SimpleNamespace(settings=settings, engine=engine, accounts=accounts, account=accounts["gaming"],
                               paths=MediaPaths(settings.media_dir), master=master, artifact=artifact, source_id=source_id,
-                              now=now)
+                              now=now, timezone=zone)
     finally:
         engine.dispose()
 
@@ -90,7 +92,8 @@ def destination(env, suffix="1", *, platform="X"):
                                             "scopes": spec["required_scopes"]})
 
 
-def body(env, *targets, timezone="UTC", local_time=None):
+def body(env, *targets, timezone=None, local_time=None):
+    timezone = timezone or env.timezone
     wall = local_time or env.now.astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%dT%H:%M")
     return {"request_id": str(uuid4()), "master": env.master, "timezone": timezone, "local_time": wall,
             "targets": [{"connection_id": d["id"], "version": d["version"], "text": f"Owned clip / ролик {i}"}
@@ -293,7 +296,7 @@ def test_existing_0017_upgrades_with_restorable_snapshot(settings):
         before.commit()
     backed = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
     assert backed is not None and backed.exists()
-    for path, revision, count in [(backed, "0017", 0), (settings.db_path, "0018", 1)]:
+    for path, revision, count in [(backed, "0017", 0), (settings.db_path, "0021", 1)]:
         with closing(sqlite3.connect(path)) as db:
             assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (revision,)
             assert db.execute("SELECT count(*) FROM sqlite_master WHERE name='social_events'").fetchone() == (count,)

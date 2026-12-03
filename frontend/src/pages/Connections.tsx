@@ -5,7 +5,8 @@ import { PageHeader } from "../components/PageHeader";
 import { ButtonLink, Callout, Card, SkeletonRows } from "../components/primitives";
 import { QueryView } from "../components/states";
 import { useI18n } from "../i18n";
-import { SocialAccountPicker } from "./SocialHub";
+import { SocialAccountPicker } from "./SocialAccountPicker";
+import "./socialHub.css";
 
 export function Connections() {
   const { t } = useI18n();

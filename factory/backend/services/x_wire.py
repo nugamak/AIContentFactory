@@ -151,10 +151,15 @@ class XClient:
         data = self._data("GET", "/2/media/upload", params={"command": "STATUS", "media_id": media_id})
         return self._processing(data, media_id, finalized=False)
 
-    def create_post(self, text: str, media_id: str) -> str:
+    def create_post(self, text: str, media_id: str, *, reply_settings: str | None = None) -> str:
         if not isinstance(text, str):
             raise XWireError("X_INVALID_TEXT")
-        data = self._data("POST", "/2/tweets", 201, json={"text": text, "media": {"media_ids": [_xid(media_id)]}})
+        payload = {"text": text, "media": {"media_ids": [_xid(media_id)]}}
+        if reply_settings is not None:
+            if reply_settings not in ("following", "mentionedUsers"):
+                raise XWireError("X_INVALID_REPLY_SETTINGS")
+            payload["reply_settings"] = reply_settings
+        data = self._data("POST", "/2/tweets", 201, json=payload)
         return _xid(data.get("id"))
 
 

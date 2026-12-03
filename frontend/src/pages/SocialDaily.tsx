@@ -1,0 +1,176 @@
+import { useRef, useState } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { api } from "../api/client";
+import { Button, Card, Field } from "../components/primitives";
+import { ErrorState } from "../components/states";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
+import { useLocalCopy } from "./socialTools";
+
+type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[]};
+type Story={id:string;version:number;name:string;duration_s:number};
+type SourceRun={id:string; title:string; state:string;source_sha256?:string};
+type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
+type Entry={id:string;day:string;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
+  job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
+  candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|null;plan_version:number;
+  brief?:{cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
+interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[]}
+type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
+const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
+const dateInput=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+
+export function SocialDaily({slug,masters}:{slug:string;masters:Master[]}) {
+  const t=useLocalCopy(), [open,setOpen]=useState(false);
+  return <Card title={t("Ежедневная подготовка","Daily production")}><details onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>{t("Профиль, задания и передача в Review","Profile, assignments and Review handoff")}</summary>
+    {open && <AccountDaily slug={slug} masters={masters}/>}</details></Card>;
+}
+
+function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
+  const t=useLocalCopy(), cache=useQueryClient(), key=["social-daily",slug], root=dailyPath(slug);
+  const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
+  const lock=useRef(false), [notice,setNotice]=useState("");
+  const mutation=useMutation({retry:false,
+    mutationFn:(op:{path:string;method:"PUT"|"POST";body:unknown})=>api(root+op.path,op.method,op.body),
+    onSuccess:()=>setNotice(t("Состояние сохранено.","Saved.")),
+    onError:()=>setNotice(t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
+      "Check the current version, rights and date before trying again.")),
+    onSettled:async()=>{try{await cache.invalidateQueries({queryKey:key,exact:true});}finally{lock.current=false;}}});
+  const [day,setDay]=useState("");
+  if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
+  if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
+  const data=q.data, busy=mutation.isPending;
+  const send:Send=(path,method,body)=>{if(lock.current) return;lock.current=true;setNotice("");mutation.mutate({path,method,body});};
+  const localDay=day||dateInput(data.timezone);
+  return <div className="stack social-daily"><ProfileEditor data={data} slug={slug} send={send} busy={busy}/>
+    <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
+      <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
+      <Button disabled={busy||!data.profile?.enabled||!localDay} onClick={()=>send("/prepare","POST",{day:localDay,expected_version:data.profile?.version})}>
+        {t("Подготовить задание","Prepare assignment")}</Button></div>
+    <div role="status">{notice}</div>
+    {!data.entries.length && <p>{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
+    <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
+      sources={data.source_runs ?? []} masters={masters} send={send} busy={busy}/></li>)}</ul></div>;
+}
+
+function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;busy:boolean}) {
+  const t=useLocalCopy();
+  const saved=data.profile;
+  const initial={expected_version:saved?.version??0,choice:saved?saved.plan_id+"@"+saved.plan_version:"",time:saved?.local_time??"09:00",
+    enabled:saved?.enabled??false,topics:(saved?.topics??[]).join("\n")};
+  const [draft,setDraft]=useState<typeof initial|null>(null);
+  const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.enabled===initial.enabled && draft.topics===initial.topics);
+  const values=same ? initial : draft, story=data.plan_options.find(p=>p.id+"@"+p.version===values.choice);
+  const stale=values.expected_version!==initial.expected_version;
+  const topics=values.topics.split("\n").map(v=>v.trim()).filter(Boolean);
+  const valid=topics.length<=31 && topics.every(v=>v.length<=120) && new Set(topics.map(v=>v.toLowerCase())).size===topics.length;
+  return <form className="stack-sm" onSubmit={e=>{e.preventDefault();if(!story||busy||stale||same||!valid)return;
+    send("/profile","PUT",{expected_version:values.expected_version,plan_id:story.id,plan_version:story.version,local_time:values.time,enabled:values.enabled,topics});
+  }}>
+    {data.plan_options.length===0 && <p>{t("Нужна сохранённая 15-секундная раскадровка с персонажем.","Save a 15-second storyboard with a character first.")}
+      {" "}<Link to={accountPath(slug,"creative-library")}>{t("Открыть творческую библиотеку","Open Creative Library")}</Link></p>}
+    <Field htmlFor="daily-plan" label={t("Версия раскадровки","Storyboard version")}><select className="input" id="daily-plan"
+      value={values.choice} onChange={e=>setDraft({...values,choice:e.target.value})}><option value="">{t("Выберите версию","Select a version")}</option>
+      {data.plan_options.map(s=><option key={s.id+"@"+s.version} value={s.id+"@"+s.version}>{s.name} · v{s.version} · {s.duration_s} s</option>)}</select></Field>
+    <Field htmlFor="daily-hour" label={t("Время подготовки","Production time")+" · "+data.timezone}><input className="input"
+      type="time" id="daily-hour" value={values.time} onChange={e=>setDraft({...values,time:e.target.value})}/></Field>
+    <label><input type="checkbox" checked={values.enabled} onChange={e=>setDraft({...values,enabled:e.target.checked})}/> {t("Включить подготовку заданий","Enable daily assignments")}</label>
+    <Field htmlFor="daily-topics" label={t("Темы по очереди, по одной на строку","Rotating topics, one per line")}>
+      <textarea className="input" id="daily-topics" rows={2} value={values.topics} onChange={e=>setDraft({...values,topics:e.target.value})}/></Field>
+    {!valid && <p role="alert">{t("До 31 уникальной темы, не более 120 знаков каждая.","Use up to 31 unique topics of 120 characters each.")}</p>}
+    <div className="btn-row"><Button type="submit" disabled={busy||!story||!values.time||!!stale||same||!valid}>{t("Сохранить профиль","Save profile")}</Button>
+      {!!stale && <Button type="button" onClick={()=>setDraft(null)}>{t("Загрузить сохранённый профиль","Load saved profile")}</Button>}</div>
+  </form>;
+}
+
+function DailyEntry({entry:e,slug,sources,masters,send,busy}:{entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean}) {
+  const t=useLocalCopy(), [choice,setChoice]=useState(""),[confirmed,setConfirmed]=useState(false),[selected,setSelected]=useState("");
+  const path="/entries/"+encodeURIComponent(e.id);
+  const retryPreview=!!e.job_id&&["CANCELLED","FAILED","DEAD_LETTER"].includes(e.job_state??"");
+  const matches=e.candidate_runs??[];
+  const candidates=[...matches,...sources.filter(s=>!matches.some(m=>m.id===s.id))];
+  const source=candidates.find(v=>v.id+"@"+(v.source_sha256??e.preview_sha256)===choice);
+  const exact=!!source&&matches.some(v=>v.id===source.id);
+  const inRun=masters.filter(m=>e.run_id&&m.run_id===e.run_id);
+  const previous=e.master?JSON.stringify(binding(e.master)):"";
+  const masterChoices=inRun.filter(m=>JSON.stringify(binding(m))!==previous);
+  const selection=(m:Master)=>previous+"|"+JSON.stringify(binding(m));
+  const master=masterChoices.find(m=>selection(m)===selected);
+  const names:Record<string,string>={PLANNED:t("Подготовлено","Planned"),PREVIEW_READY:t("Тестовое видео готово","Mock preview ready"),
+    IN_REVIEW:t("На проверке","In Review"),MASTER_BOUND:t("Сохранено решение Review","Review decision pinned")};
+  const cards=e.brief?.cards??{};
+  function cardName(id:string) {
+    const label=cards[id]?.name;
+    return label?t(label.ru,label.en)||id:id;
+  }
+  return <div className="stack-sm"><strong>{e.day} · {e.plan_name}</strong><span>{names[e.stage]??e.stage}</span>
+    <p>{e.character_name} · {e.scenario}</p>
+    {e.brief && <details><summary>{t("Состав задания","Assignment details")} · v{e.plan_version}</summary>
+      <p>{e.brief.cast.map(actor=>actor.name+" · v"+actor.version).join(", ")}</p>
+      <ol>{e.brief.shots.map((shot,index)=><li key={index}>{shot.start_s}–{shot.end_s} s · {shot.scene}
+        <p>{shot.action}</p><small>{[shot.camera,shot.light,shot.style].map(cardName).join(" · ")}</small></li>)}</ol>
+      {Object.keys(cards).length>0 && <details><summary>{t("Закреплённые версии карточек","Pinned card versions")}</summary>
+        <ul>{Object.entries(cards).map(([id,pin])=><li key={id}>{cardName(id)} · v{pin.version}
+          <p><code>{id}</code></p><code>{pin.sha256}</code></li>)}</ul></details>}</details>}
+    {e.stage==="PLANNED"&&!e.preview_sha256 && <Button size="sm" disabled={busy||["QUEUED","LEASED","RUNNING"].includes(e.job_state??"")}
+      onClick={()=>send(path+"/render","POST",retryPreview?{previous_job_id:e.job_id}:{})}>
+      {retryPreview?t("Повторить подготовку тестового видео","Retry mock preview"):t("Подготовить тестовое видео","Render mock preview")}</Button>}
+    {e.job_state && <small>{t("Задание","Job")} · {e.job_state}</small>}
+    {e.preview_sha256 && <details><summary>{t("Предпросмотр тестового видео","View mock video")}</summary>
+      <video controls preload="none" width="320" src={dailyPath(slug)+path+"/preview.mp4"} aria-label={t("Локальное тестовое видео","Local mock preview")}/>
+      <p><a download href={dailyPath(slug)+path+"/preview.mp4"}>{t("Сохранить тестовый MP4","Download mock MP4")}</a> ·
+        {" "}<Link to={accountPath(slug)}>{t("Импорт в S1","Import into S1")}</Link></p></details>}
+    {!e.run_id && <div className="stack-sm"><Field htmlFor={"run-"+e.id} label={t("Прогон этого аккаунта","Run in this account")}>
+      <select id={"run-"+e.id} className="input" value={source?choice:""} onChange={ev=>{setChoice(ev.target.value);setConfirmed(false);}}>
+        <option value="">{t("Выберите источник","Choose a source")}</option>
+        {candidates.map(r=><option key={r.id} value={r.id+"@"+(r.source_sha256??e.preview_sha256)}>{r.title || r.id} · {r.id}</option>)}</select></Field>
+      {source&&!exact && <label><input type="checkbox" checked={confirmed} onChange={ev=>setConfirmed(ev.target.checked)}/>
+        {" "}{t("Подтверждаю другой исходник","I confirm this separate source")} <code>{source.source_sha256}</code></label>}
+      <Button size="sm" disabled={busy||!source||(!exact && (!confirmed||!source.source_sha256))} onClick={()=>source && send(path+"/bind-run","POST",
+        {run_id:source.id,...(exact?{}:{confirmed_source_sha256:source.source_sha256})})}>{t("Привязать прогон","Bind run")}</Button></div>}
+    {e.run_id && <Link to={accountPath(slug,"review")+"?run="+encodeURIComponent(e.run_id)}>{t("Открыть этот прогон в Review","Open this run in Review")}</Link>}
+    {e.run_id && !inRun.length && <p>{t("Текущего одобренного мастера нет. Проверьте этот прогон в Review.",
+      "There is no current approved master. Check this run in Review.")}</p>}
+    {e.run_id && masterChoices.length>0 && <><Field htmlFor={"master-"+e.id} label={t("Одобренный мастер этого прогона","Approved master for this run")}>
+      <select className="input" id={"master-"+e.id} value={master?selected:""} onChange={ev=>setSelected(ev.target.value)}>
+        <option value="">{t("Выберите мастер","Choose a master")}</option>
+        {masterChoices.map(m=><option key={m.artifact_id} value={selection(m)}>{m.label} · {m.sha256.slice(0,12)}</option>)}</select></Field>
+      {master && <code>{master.sha256}</code>}
+      <Button disabled={!master||busy} onClick={()=>{
+        if(!master)return;
+        send(path+"/bind-master","POST",{...binding(master),...(e.master?{expected_previous:binding(e.master)}:{})});
+        setSelected("");
+      }}>{e.master?t("Заменить закреплённый мастер","Replace pinned master"):t("Привязать одобренный мастер","Bind approved master")}</Button></>}
+    {e.master && <p>{t("Закреплённый мастер","Pinned master")} · <code>{e.master.sha256}</code></p>}
+  </div>;
+}
+
+export function DailyBatch(){
+  const t=useLocalCopy(), {accounts}=useCurrentAccount(), cache=useQueryClient();
+  const active=accounts.filter(a=>a.status==="ACTIVE");
+  const qs=useQueries({queries:active.map(a=>({queryKey:["social-daily",a.slug],retry:false,
+    queryFn:({signal}:{signal:AbortSignal})=>api<Daily>(dailyPath(a.slug),"GET",undefined,{signal})}))});
+  const [day,setDay]=useState(""),[selected,setSelected]=useState<Record<string,number>>({}),[message,setMessage]=useState("");
+  const mutation=useMutation({retry:false,mutationFn:(rows:{slug:string;expected_version:number}[])=>
+    api("/api/social/daily/prepare","POST",{day,accounts:rows}),onSuccess:async()=>{
+      setSelected({});setMessage(t("Ежедневные задания подготовлены.","Daily assignments prepared."));await cache.invalidateQueries({queryKey:["social-daily"]});},
+    onError:()=>setMessage(t("Проверьте дату и версии выбранных профилей.","Check the date and selected profile versions."))});
+  const rows=Object.entries(selected).map(([slug,expected_version])=>({slug,expected_version}));
+  const stale=rows.some(r=>qs[active.findIndex(a=>a.slug===r.slug)]?.data?.profile?.version!==r.expected_version);
+  const busy=useRef(false);
+  return <Card title={t("Ежедневные задания по аккаунтам","Daily assignments by account")}><form className="stack" onSubmit={async e=>{
+    e.preventDefault();if(busy.current||!day||!rows.length||stale)return;busy.current=true;
+    try {await mutation.mutateAsync(rows);} catch {/* Error is shown by onError. */}finally{busy.current=false;}
+  }}><Field htmlFor="daily-batch-date" label={t("Локальная дата каждого аккаунта","Local day in each account")}>
+    <input className="input" id="daily-batch-date" type="date" required value={day} onChange={e=>{setDay(e.target.value);setMessage("");}}/></Field>
+    {active.map((a,i)=>{const profile=qs[i]?.data?.profile;return <label key={a.id}><input type="checkbox"
+      disabled={mutation.isPending||(!selected[a.slug]&&(!profile?.enabled||qs[i]?.isError))} checked={!!selected[a.slug]} onChange={e=>{
+        const next={...selected};if(e.target.checked&&profile)next[a.slug]=profile.version;else delete next[a.slug];
+        setSelected(next);setMessage("");
+      }}/> {a.name} · {profile?.enabled ? profile.local_time+" "+profile.timezone : qs[i]?.isPending?t("Загрузка…","Loading…"):t("Нет доступного профиля","Profile unavailable")}</label>})}
+    {stale && <p role="alert">{t("Один из профилей изменился. Выберите его снова.","A profile changed. Select that account again.")}</p>}
+    <div><Button type="submit" disabled={!day||stale||!rows.length||rows.length>50||mutation.isPending}>{t("Подготовить задания","Prepare assignments")} · {rows.length}</Button></div>
+    <div role="status">{message}</div></form></Card>;
+}
