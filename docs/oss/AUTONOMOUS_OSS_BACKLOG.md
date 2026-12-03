@@ -57,3 +57,7 @@ Piper's native timing now drives the same seven drawings. Each platform reproduc
 The voice listening packet now has a level-matched version. A two-platform trial identified a 4.0–6.0 LU difference in the original Russian pairs, reproduced all ten corrected pairs and checked all four masters. Share the offline HTML with listeners and score returned ballots with its matching key. Keep pyloudnorm as an optional diagnostic. [Measures and replay](LOUDNESS_QUALIFICATION.md)
 
 For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-supplied points through the optional standalone tool. A Beacon PNG reached an account-scoped 15-second cut on both OSes. The YuNet detector has separate checkpoint and training-data evidence. Full photoreal inference and the human voice ballot remain open. [Portrait qualification](PORTRAIT_CROP_QUALIFICATION.md)
+
+## Independent graphics and speech review
+
+[Nine pinned component decisions](GRAPHICS_AND_SPEECH_COMPONENTS.md) add one offline Lottie runtime trial and cover eight formerly inherited entries. Next compare a transparent Factory overlay against a real Daily master, checking unchanged pixels, timing and audio. Keep the remaining repository queue open alongside that experiment.
