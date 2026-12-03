@@ -10,6 +10,10 @@ Factory authored the [speech adapter](../../factory/backend/avatar/speech.py), a
 
 The base commit 80622d0e22206b3f90ac04d3b9e91208989e418d provides the Tavi rig. The new flow uses the existing Mark revision 5451728e07378df93b04523279e134a9993ae71b, original Factory rigs, OpenEdit CLI 0.11.2 under the existing runtime manifest, review master hashing and Social Hub's mock connector. [Factory base](https://github.com/nugamak/AIContentFactory/pull/78)
 
+## Authored gesture transfer
+
+The optional pose-motion tool uses the unmodified `SkeletonUtils.retarget`, `Bone`, `Skeleton` and `Quaternion` from Three.js 0.187.0. The npm release identifies upstream revision `7e89746a687bb88271253698fa108b1dd59825d0`. The installed addon matched upstream Git blob `836c2e2bf2be3c5c5fd6b65ed260f84b3d589258`. The lockfile pins the registry tarball and its SHA-512 integrity. Factory authored the landmark adapter, reference renderer and fixtures. Retain the package's MIT notice when redistributing it. Re-run the bone geometry, decoded-hand, replay and reference-withdrawal checks on both platforms before changing the version. [Upstream source](https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/examples/jsm/utils/SkeletonUtils.js) · [License](https://github.com/mrdoob/three.js/blob/7e89746a687bb88271253698fa108b1dd59825d0/LICENSE) · [Reproduction](../../tools/pose-motion/README.md)
+
 ## Isolated Piper trial
 
 The owner authorized the Denis and Joe models for a local comparison. Both model bytes and adjacent configs matched the [artifact pins](OSS_LICENSE_AND_MODEL_RIGHTS.md#piper-voice-artifacts). The model loader selects CPUExecutionProvider, opens the named ONNX and config, and uses the wheel's eSpeak phonemizer with RU and EN. The test unpacked the GPL wheel into a local experiment directory. Factory's application dependency set and its selectable profiles still use the previously documented provisioning. [Release source](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/voice.py)

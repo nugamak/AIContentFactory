@@ -2,6 +2,7 @@
 
 | Path | Runtime evidence | RAM and VRAM | Result and cost |
 |---|---|---|---|
+| Three.js authored arm gestures, CPU | Five seconds at 320×320 and 24 fps. One measured export took 0.50 s on Windows and 1.19 s on Ubuntu inside the Node tool. | Peak Node process RSS 67.3 / 120.7 MiB. FFmpeg runs as a child and is excluded from that measurement. No GPU or model inference. | No API calls or model download. MP4 size approximately 49 kB. [Receipts and limits](POSE_MOTION_RESULTS.json) |
 | eSpeak NG CPU, Windows and Ubuntu | Real RU/EN WAV. 0.36–0.42 s on Windows and 0.035–0.269 s on Ubuntu WSL for the two fixtures. | Maximum sampled Windows child peak working set 17.05 MiB RU and 9.07 MiB EN over four invocations each. CPU engine. | API spend 0. No learned weights. Standard language files are external runtime data. |
 | Mark + Tavi, Windows RTX 3060 Laptop | Two actual 15 s 540×960 sources. 8.24–8.45 s model inference and 16.61–17.05 s including avatar worker setup and render. | Peak process-tree RSS about 1.12 GiB. Whole-device VRAM peak 415–419 MiB on the 6,144 MiB device. WDDM did not expose a process VRAM peak. | API spend 0. About 318.7 MB for the existing verified Mark skin profile. Electricity was not instrumented. |
 | Existing OpenEdit finish | Two 15 s whole-composition masters rendered locally. Full Edge scenarios took 2.5 min RU and 1.8 min EN, including setup, review playback and simulation. | Separate OpenEdit peak not sampled in these runs. | API spend 0. Existing FFmpeg/Chromium runtime. |
