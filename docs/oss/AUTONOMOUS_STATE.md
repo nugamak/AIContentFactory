@@ -1,6 +1,6 @@
 # Autonomous continuation state
 
-December 4 checkpoint on `codex/oss-selective-takes`: the exact supplied open-story is pinned separately, nine optics cases run against structured previs, and three whole Review masters exist for the original, saved alternate and new take. [Source decisions, queue measurements and reproducible checks](OPEN_STORY_AND_TAKES.md). Next evaluate stage-to-world placement and camera frustum using Factory cast/props, and qualify the packaged timeline in a desktop editor. The portfolio now includes 287 GitHub repositories. The entries below record earlier checkpoints.
+December 4 checkpoint on `codex/oss-selective-takes`: the exact supplied open-story is pinned separately, nine optics cases run against structured previs, and three whole Review masters exist for the original, saved alternate and new take. [Source decisions, queue measurements and reproducible checks](OPEN_STORY_AND_TAKES.md). Next evaluate stage-to-world placement and camera frustum using Factory cast/props, after the [native Blender import and export](EDITABLE_TIMELINE.md#desktop-editor-qualification). The portfolio now includes 287 GitHub repositories. The entries below record earlier checkpoints.
 
 The Russian Creative Library now identifies the single changed shot after revising a line on the original camera plan. English browser acceptance covers a three-shot storyboard and a global resolution change. This comparison is available before freezing the revision. [Implementation and evidence](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
 

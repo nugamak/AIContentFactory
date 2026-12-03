@@ -1,0 +1,128 @@
+{
+  "editor": "5.3.0",
+  "build": "02f0899d78e3",
+  "input": "edit.otio",
+  "fps": 24,
+  "before": [
+    {
+      "name": "Shot 1",
+      "type": "MOVIE",
+      "channel": 1,
+      "filename": "picture.mp4",
+      "sha256": "a3efc6fb38a4d442beabec77dbdc079ecf153f8eda276c143bf23debc26b2f38",
+      "start": 0,
+      "end": 312,
+      "offset": 0.0,
+      "source_end_offset": 48.0
+    },
+    {
+      "name": "Shot 2",
+      "type": "MOVIE",
+      "channel": 1,
+      "filename": "picture.mp4",
+      "sha256": "a3efc6fb38a4d442beabec77dbdc079ecf153f8eda276c143bf23debc26b2f38",
+      "start": 312,
+      "end": 360,
+      "offset": 312.0,
+      "source_end_offset": 0.0
+    },
+    {
+      "name": "Narration mix",
+      "type": "SOUND",
+      "channel": 2,
+      "filename": "mix.m4a",
+      "sha256": "dce3042a8a9112bda03c9ae31ee08f6af9222704c7b650d02d4e007554d5e21b",
+      "start": 0,
+      "end": 360,
+      "offset": 0.0,
+      "source_end_offset": 0.0
+    }
+  ],
+  "after": [
+    {
+      "name": "Shot 1",
+      "type": "MOVIE",
+      "channel": 1,
+      "filename": "picture.mp4",
+      "sha256": "a3efc6fb38a4d442beabec77dbdc079ecf153f8eda276c143bf23debc26b2f38",
+      "start": 48,
+      "end": 360,
+      "offset": 0.0,
+      "source_end_offset": 48.0
+    },
+    {
+      "name": "Shot 2",
+      "type": "MOVIE",
+      "channel": 1,
+      "filename": "picture.mp4",
+      "sha256": "a3efc6fb38a4d442beabec77dbdc079ecf153f8eda276c143bf23debc26b2f38",
+      "start": 0,
+      "end": 48,
+      "offset": 312.0,
+      "source_end_offset": 0.0
+    },
+    {
+      "name": "Narration mix",
+      "type": "SOUND",
+      "channel": 2,
+      "filename": "mix.m4a",
+      "sha256": "dce3042a8a9112bda03c9ae31ee08f6af9222704c7b650d02d4e007554d5e21b",
+      "start": 0,
+      "end": 360,
+      "offset": 0.0,
+      "source_end_offset": 0.0
+    }
+  ],
+  "start": 0,
+  "canvas_px": [
+    480,
+    480
+  ],
+  "initial_fit_scale": [
+    2.25,
+    2.25
+  ],
+  "source_scale": [
+    1,
+    1
+  ],
+  "end_inclusive": 359,
+  "render_sha256": "6d8e11d9e1b881450d66897b68f77bf507e0142b9b04b8b9ca42f91a975aa52f",
+  "bundle_sha256": "c83e58fd0be9bee82f5483fb24be9605306b0e45fa28882fcecb4fb57d3c6968",
+  "editor_archive_sha256": "3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8",
+  "streams": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 480,
+      "height": 480,
+      "r_frame_rate": "24/1",
+      "start_time": "0.000000",
+      "duration": "15.000000",
+      "nb_frames": "360"
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "start_time": "0.000000",
+      "duration": "15.018000",
+      "nb_frames": "705"
+    }
+  ],
+  "ssim_reference": "Lossless reordered frames from the original master",
+  "picture_frames": 360,
+  "minimum_ssim": 0.996154,
+  "mean_ssim": 0.998038,
+  "cut_adjacent_ssim": [
+    0.996289,
+    0.998324
+  ],
+  "audio_decode_rate": 16000,
+  "original_samples": 240000,
+  "exported_samples": 240288,
+  "audio_lag_samples": 0,
+  "zero_lag_correlation": 0.999996,
+  "aligned_correlation": 0.999996
+}

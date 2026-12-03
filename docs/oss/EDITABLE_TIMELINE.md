@@ -13,7 +13,7 @@ The exporter checks the media digest, frame rate, decoded frame count, dimension
 
 ## Verification on a finished spoken cut
 
-The source was the Factory camera-move Daily test cut with narration, at 480 × 480, 24 fps and 15 seconds. The bundle reopened using the official reader, with both relative media references resolving after extraction. The first shot used 312 frames and the second used 48. A second edit moved the two-second shot to the opening, kept the voiceover in place and rendered the result as H.264/AAC MP4. FFmpeg decoded both outputs. All 360 picture frames matched the requested reordered sequence by frame digest and the complete decoded PCM audio matched byte for byte. This verifies portable timeline semantics. Import in a named desktop NLE still needs an interactive check.
+The source was the Factory camera-move Daily test cut with narration, at 480 × 480, 24 fps and 15 seconds. The bundle reopened using the official reader, with both relative media references resolving after extraction. The first shot used 312 frames and the second used 48. A second edit moved the two-second shot to the opening, kept the voiceover in place and rendered the result as H.264/AAC MP4. FFmpeg decoded both outputs. All 360 picture frames matched the requested reordered sequence by frame digest and the complete decoded PCM audio matched byte for byte. This verifies portable timeline semantics. The native Blender check below builds on this adapter comparison.
 
 | Artifact | SHA-256 |
 |---|---|
@@ -27,6 +27,22 @@ The cross-platform regression also creates a fresh three-shot cut through the Fa
 ```text
 uv run --locked --extra editing pytest -q tests/test_creative_reference_cut.py -k portable_edit_project
 ```
-## Desktop editor qualification, December 4
 
-The Windows workstation has After Effects 2022. The installed application and plugin inventory yielded no OTIO importer; checks of PATH, Program Files and application registrations found no Kdenlive, Resolve, Shotcut, OpenShot, Premiere or Blender editor. The isolated Ubuntu WSL distribution also has none of the checked editor commands. Desktop timeline import, automatic media relinking, trimming and export through a desktop editor remain unverified. The existing adapter round trip resolved the packaged relative media, decoded clip boundaries and verified a reordered export with its continuous mix. Each video clip refers to a range of the finished picture master; the audio track contains one shared final mix. Captions baked into the picture travel with it. Separate source layers and editable dialogue stems remain backlog items.
+## Desktop editor qualification
+
+Factory can prepare a local editing copy on the workstation receiving the bundle. This command extracts the two media files and writes `project/edit.otio` with their absolute local paths and an explicit program start at the timeline rate. Run it at the final destination. Keep the original OTIOZ for transport to another computer.
+
+```text
+uv run --extra editing factory unpack-timeline --bundle daily.otioz --out daily-edit
+```
+
+The [portable Blender 5.3.0 desktop release](https://download.blender.org/release/Blender5.3/) imported the resulting OTIO using its native Video Sequencer operator. The archive was checked against Blender's release SHA-256. A direct import of the raw bundled JSON retained unresolved working-directory-relative paths. The prepared OTIO resolved both media files when Blender started in a different directory. Blender also fitted the imported picture to its default canvas at 2.25×. For this 480 × 480 source, set the output to 480 × 480 and the two movie strips' transform scales to 1.0. Use the actual source dimensions for other cuts. [Blender OTIO import](https://docs.blender.org/manual/en/latest/video_editing/interchange/opentimelineio.html)
+
+The editor imported picture ranges 0–311 and 312–359 with one continuous audio strip. The qualification moved the 48-frame shot to the opening, kept both clips on one picture channel, saved the native .blend with relative media links, reopened it and rendered H.264/AAC using Blender. FFmpeg compared all 360 exported frames with the lossless reference order. Mean SSIM was 0.998038 and the lowest frame was 0.996154. The 15-second program audio had zero measured lag and 0.999996 correlation at 16 kHz. Blender's AAC stream included an additional 18 ms of trailing audio. The project still contains picture ranges from the finished master and one mixed audio track. Source layers and separate dialogue stems remain future work.
+
+The [native project receipt and decoded measurements](BLENDER_DAILY_RESULT.json) record pre/post ranges, source hashes and stream properties. The test used the desktop application's background mode. To reproduce using the original 13-second plus 2-second spoken fixture, run its [Blender qualification script](../../tools/oss-probes/blender_daily_roundtrip.py) on a fresh unpack:
+
+```text
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/oss-probes/blender_daily_roundtrip.py -- daily-edit/project/edit.otio
+python tools/oss-probes/measure_blender_timeline.py daily-edit/project --ffmpeg PATH_TO_FFMPEG
+```

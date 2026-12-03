@@ -3,8 +3,10 @@ import math
 import struct
 import wave
 import zlib
+from zipfile import ZipFile
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
@@ -135,6 +137,24 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
     for clip in project.find_clips():
         assert clip.media_reference.target_url in {"media/picture.mp4", "media/mix.m4a"}
         assert (received / clip.media_reference.target_url).is_file()
+    desktop = tmp_path / "Desktop project"
+    unpack = ["unpack-timeline", "--bundle", str(output), "--out", str(desktop)]
+    assert cli.main(unpack) == 0
+    editor = otio.adapters.read_from_file(str(desktop/"project/edit.otio"))
+    assert editor.global_start_time == otio.opentime.RationalTime(0,24)
+    assert [clip.source_range for clip in editor.find_clips()] == [clip.source_range for clip in project.find_clips()]
+    for clip in editor.find_clips():
+        media = Path(clip.media_reference.target_url)
+        assert media.is_absolute() and media.parent == desktop/"project/media"
+        assert sha256_file(media) == sha256_file(received/"media"/media.name)
+    assert cli.main(unpack) == 1 and sha256_file(output) == digest
+    broken = tmp_path / "missing-mix.otioz"
+    with ZipFile(output) as original, ZipFile(broken, "w") as archive:
+        for name in original.namelist():
+            if name != "media/mix.m4a":
+                archive.writestr(name, original.read(name))
+    assert cli.main(["unpack-timeline","--bundle",str(broken),"--out",str(tmp_path/"broken")]) == 1
+    assert not (tmp_path/"broken").exists()
     receipt = json.loads((cut / "receipt.json").read_bytes())
     new = tmp_path / "invalid.otioz"
     bad_args = [*args[:-1], str(new)]
