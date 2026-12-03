@@ -24,6 +24,21 @@ The OpenShorts control supplied 46 proposed three-word windows from native RHVoi
 
 All five source recordings are shorter than the upstream default minimum. That row exercises its fallback. The mixed results in 1.0–1.2-second slots apply to the supplied window proposals and native word events. The control ran the original Python helper without a model or cloud call.
 
+## Extract a phrase with exact duration limits
+
+The standalone Factory tool adapts the MIT core helper's handling of silence around the selected words. The operator supplies inclusive, one-based word numbers. Factory reads the native word callbacks, checks that the WAV and timing receipt match, and keeps the selected speech samples intact. It can extend into the available surrounding silence up to 350 ms before and 450 ms after. If the selected phrase cannot meet the limits, the command returns an error before writing a take. The output includes a PCM WAV, rebased native word events, SRT and WebVTT. [Upstream helper](https://github.com/mutonby/openshorts/blob/ef99346820be1e72b29b35e3be23406a7e9bc015/clip_selection.py#L457) · [Retained notice](../../tools/oss-probes/licenses/OpenShorts-NOTICE.txt) · [MIT terms](../../tools/oss-probes/licenses/OpenShorts-MIT.txt)
+
+The five SLT recordings supplied 46 consecutive three-word selections. All 46 fit the 0.1–15-second interval. Of the 46 proposals for a 1.0–1.2-second slot, 14 contained the exact three words within the requested bounds, and 32 reported infeasible. None fit the upstream 15–60-second default. Windows and Ubuntu agreed on all counts. The two measurements use different operator intents. The upstream table measures snapping approximate times. The Factory command holds the selected words fixed.
+
+For the original long Tavi take, words 8 through 17 read “Watch my right eye as I wink and keep speaking.” Both systems selected samples 48,900 to 117,300 (exclusive) at 24 kHz. They produced identical WAV (`aae0093dd7c429a990583f565dd70cfa75d089f17894d251a183077a3c848c4c`), SRT and WebVTT. The Windows screening MP4 contains 85 H.264 frames and 2.85 seconds of AAC. Its two caption texts and timestamps survived extraction from the MP4. Decoded audio aligned at zero sample lag (correlation 0.996844), and the screen-right eye closed on frames 45–48 while the opposite eye stayed open. The MP4 SHA-256 is `5755c3c27d29aaea020feee026a7691f9b04ca673f617042778abe858e9f7bf8`.
+
+```text
+python tools/oss-probes/slt_excerpt.py FULL_TAVI_SLT_TAKE line EXCERPT --first-word 8 --last-word 17 --min-ms 2800 --max-ms 2850
+ffmpeg -ss 2.0375 -i TAVI_FULL.mp4 -i EXCERPT/line.wav -i EXCERPT/line.srt -map 0:v:0 -map 1:a:0 -map 2:s:0 -t 2.85 -c:v libx264 -crf 18 -c:a aac -ar 48000 -b:a 128k -c:s mov_text -metadata:s:s:0 language=eng -movflags +faststart selected-words.mp4
+```
+
+## Reproduce the upstream controls
+
 Use the [SLT instructions](RHVOICE_SLT_TRIAL.md) to create the five recordings with the current tool. Place the pinned OpenScene files `subtitleDelivery.ts`, `captionStyle.ts`, `timelineValidationPrimitives.ts` and `titleTypography.ts` from `src/shared` in one directory. Keep a copy of each upstream license with its separately provisioned source. Both probes verify Git blob IDs before running the code.
 
 ```text

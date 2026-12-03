@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The [OpenShorts silence-padding adaptation](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) now preserves exact selected words and enforces a duration bound in an isolated PCM tool. A 2.85-second captioned Tavi excerpt passed audio and visual checks. Delivery of selected-word cuts in the Review UI remains open.
+
 The [English SLT/Joe blind listening sheet](../../tools/voice-listening/README.md#compare-english-slt-and-joe) is ready for human ratings. It has five pairs with equal measured loudness. Use the existing bilingual sheet for eSpeak versus Denis/Joe. Keep a separate key for each sheet.
 
 The [RHVoice SLT trial](RHVOICE_SLT_TRIAL.md) qualified isolated English synthesis and native captions. Mark plus the original Tavi rig now supports a word-timed screen-left or screen-right wink. Five- and fifteen-second subtitled files passed on both systems. Human voice preference, Russian alternatives and qualification of a photoreal provider remain open.

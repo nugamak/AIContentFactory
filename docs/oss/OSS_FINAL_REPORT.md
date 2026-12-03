@@ -2,6 +2,8 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
+Operators can extract an English phrase from a timed SLT take within an explicit duration range. The standalone command returns new audio, captions and word events. The [2.85-second Tavi demonstration](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) retained the directed wink and matched the selected source audio. The [five-pair SLT/Joe sheet](../../tools/voice-listening/README.md#compare-english-slt-and-joe) is ready for independent listening.
+
 Five changed editing components received current review. OpenScene's tested subtitle format is now available in the local English speech tool. SupoClip's current license requires a separate business permission. The [updated evidence](EDIT_COMPONENT_REFRESH.md) distinguishes 18 runtime-qualified repository components from 10 additional source reviews, 37 documentation-only reviews and 217 historical reviews with refreshed metadata.
 
 RHVoice SLT now has a measured English trial on both OSes. The two platforms produced identical speech and word timing for the five reference prompts. On the original Tavi rig, six captioned 5- or 15-second files also passed a directed eye-closure, subtitle timing and audio alignment check. The new operator tools run separately from the production voice profiles. [Samples and provenance](RHVOICE_SLT_TRIAL.md)
