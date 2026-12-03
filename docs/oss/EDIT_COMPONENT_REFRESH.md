@@ -1,6 +1,6 @@
 # Five changed editing components
 
-The earlier Git blob comparison flagged these five historical component paths as changed. Each review below uses the newly pinned upstream revision. Two components ran on Windows and Ubuntu WSL. The other three received source review. The inventory now records 18 repositories with current component runtime evidence, 10 with source review only, 37 with documentation only and 217 with historical evidence and refreshed metadata. The 40 unresolved historical entries remain outside the 282 confirmed repository IDs. [Inventory](OSS_COMPLETE_INVENTORY.csv)
+The earlier Git blob comparison flagged these five historical component paths as changed. Each review below uses the newly pinned upstream revision. Two components ran on Windows and Ubuntu WSL. The other three received source review. The 40 unresolved historical entries remain outside the 282 confirmed repository IDs. The [current report](OSS_FINAL_REPORT.md) includes the later source reviews. [Inventory](OSS_COMPLETE_INVENTORY.csv)
 
 | Component | Current finding | Factory outcome |
 |---|---|---|
