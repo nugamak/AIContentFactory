@@ -1,5 +1,11 @@
 # Autonomous continuation state
 
+## Current authorization — 2026-12-04
+
+The owner now delegates autonomous OSS engineering, including eligible integration into `main`, without repeated confirmations. Read [AGENTS.md](../../AGENTS.md) and the [dated decision](../DECISIONS.md#2026-12-04--standing-engineering-delegation). Earlier phase-stop, branch-publication and separate merge-permission statements below are historical and are superseded for ordinary engineering work. Technical checks, real external access requirements and the product's exact-master Review/rights contracts remain effective.
+
+Continue the stage-placement/ShotPlan integration and independent portfolio research from the latest verified checkpoint. Before integration, refresh the current PR/base graph: lower branches may have advanced since the latest upper-branch CI. Preserve concurrent work, reconcile actual dependencies and integrate only technically ready changes. Record progress, then continue the next unblocked task.
+
 December 4 checkpoint on `codex/oss-selective-takes`: the exact supplied open-story is pinned separately, nine optics cases run against structured previs, and three whole Review masters exist for the original, saved alternate and new take. [Source decisions, queue measurements and reproducible checks](OPEN_STORY_AND_TAKES.md). Next evaluate stage-to-world placement and camera frustum using Factory cast/props, after the [native Blender import and export](EDITABLE_TIMELINE.md#desktop-editor-qualification). The portfolio now includes 287 GitHub repositories. The entries below record earlier checkpoints.
 
 The Russian Creative Library now identifies the single changed shot after revising a line on the original camera plan. English browser acceptance covers a three-shot storyboard and a global resolution change. This comparison is available before freezing the revision. [Implementation and evidence](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
