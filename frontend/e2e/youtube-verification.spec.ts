@@ -82,3 +82,46 @@ for (const lang of ["ru", "en"] as const) {
     expect(external).toEqual([]);
   });
 }
+
+for (const mismatch of ["connection", "channel", "selection", "authorization", "refreshed-state"] as const) {
+  test("a verification reply must match the selected channel and refreshed authorization: " + mismatch, async ({ page }) => {
+    const current = { id: "one", channel_id: "UC" + "a".repeat(22), selected: true, authorization: "AUTH_REQUIRED" };
+    let posts = 0;
+    await page.route("**/api/accounts/gaming/youtube-channels", route => route.fulfill({
+      json: { channels: [{ ...current, authorization: posts && mismatch !== "refreshed-state" ? "IDENTITY_VERIFIED" : "AUTH_REQUIRED" }] },
+    }));
+    await page.route("**/api/accounts/gaming/youtube-channels/one/verification", route => {
+      expect(route.request().method()).toBe("POST");
+      posts++;
+      return route.fulfill({ json: { ...current,
+        id: mismatch === "connection" ? "different" : current.id,
+        channel_id: mismatch === "channel" ? "UC" + "b".repeat(22) : current.channel_id,
+        selected: mismatch !== "selection",
+        authorization: mismatch === "authorization" ? "AUTH_REQUIRED" : "IDENTITY_VERIFIED",
+      } });
+    });
+    await useLanguage(page, "en");
+    await page.goto("/a/gaming/platforms");
+    await page.getByRole("button", { name: copy.en.verify, exact: true }).press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "Could not confirm" })).toBeVisible();
+    await expect(page.getByText(copy.en.ok, { exact: true })).toHaveCount(0);
+    expect(posts).toBe(1);
+  });
+}
+
+test("a failed status refresh cannot confirm a recheck from a cached verified badge", async ({ page }) => {
+  const row = { id: "one", channel_id: "UC" + "a".repeat(22), selected: true, authorization: "IDENTITY_VERIFIED" };
+  let checked = false;
+  await page.route("**/api/accounts/gaming/youtube-channels", route => checked
+    ? route.fulfill({ status: 503, json: { detail: "fixture" } })
+    : route.fulfill({ json: { channels: [row] } }));
+  await page.route("**/api/accounts/gaming/youtube-channels/one/verification", route => {
+    checked = true;
+    return route.fulfill({ json: row });
+  });
+  await useLanguage(page, "en");
+  await page.goto("/a/gaming/platforms");
+  await page.getByRole("button", { name: copy.en.recheck }).press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Could not confirm" })).toBeVisible();
+  await expect(page.getByText(copy.en.ok, { exact: true })).toHaveCount(0);
+});
