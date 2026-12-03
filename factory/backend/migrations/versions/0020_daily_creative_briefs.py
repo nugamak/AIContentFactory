@@ -38,8 +38,8 @@ def upgrade():
         sa.Column("source_mode", sa.String(16)),
         sa.Column("source_sha256", sa.String(64)),
         sa.Column("master", sa.JSON()),
-        sa.UniqueConstraint("account_id", "day"),
-        sa.UniqueConstraint("account_id", "run_id"),
+        sa.UniqueConstraint("account_id", "day", name="uq_social_daily_entries_account_day"),
+        sa.UniqueConstraint("account_id", "run_id", name="uq_social_daily_entries_account_run"),
     )
 
 
