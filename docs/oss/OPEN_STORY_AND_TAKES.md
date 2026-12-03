@@ -16,6 +16,14 @@ The transferred camera calculation carries the [upstream MIT notice](../../facto
 
 ## Daily workflow
 
+### Stage placement in saved storyboards
+
+In Creative Library, open Storyboard and add stage placement to a shot. Drag the cast, named prop and camera in the eight-metre square, or use the marker selector and X/Z inputs. Choose the camera target. Structured previs can show the horizontal lens cone for a fixed aspect ratio and a specified sensor and focal length. Compile the prompt to compare changes, then freeze and reopen either revision. Coordinates and character revisions also travel in the pinned Daily production packet. This is a top-down planning preview. Image synthesis, cast facing, occlusion and light simulation are separate capabilities.
+
+The Factory compiler adapts the planar yaw calculation from the pinned open-story source. The UI converts SVG coordinates to metres and uses the existing full-frame gate convention. Factory roles reference versioned Creative Library characters. All stage markers are drawn locally. The upstream cast and example images are excluded.
+
+The Windows Edge acceptance test dragged the camera, adjusted Z by keyboard, compiled, froze two revisions and reopened both in the UI. The camera moved from (0, 3) to (2, 2) m while its target stayed at (2, −2) m. Yaw changed from 21.8014° to 0°. Inspect the [two frozen digests and layouts](STAGE_PLACEMENT.json) and [second preview](STAGE_PLACEMENT.png). The API tests cover missing cast, invalid focus, bounds, old documents and exact Daily packet replay after another camera revision. Reproduce with `pytest tests/test_creative_library.py tests/test_social_daily.py tests/test_selective_takes.py` and the live Playwright test named `stage placement survives dragging`.
+
 1. In Daily, open **Edit a video from references**. Choose a visual per scene. A recorded narration starts at program time zero. Expand **Selected take dialogue** to add a licensed WAV and optional caption. The caption is baked into the picture for the recording's duration.
 2. Render the edit. For another edition, **Restore selections from an edit** loads the previously chosen visual, camera effect, take dialogue and shared narration. Only surviving scene IDs with matching compiled direction and eligible references receive restored take settings. Changing the selected visual or camera effect clears its local recording. An operator can select another eligible visual and attach its recording. The same form creates a new take with a new camera effect or recording.
 3. Send each finished edition to Review and render its approval master. Each handoff creates a separate Review item. The original item keeps its decision and artifact. The new one requires its own approval and explicit Daily binding.

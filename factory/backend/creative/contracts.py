@@ -89,7 +89,22 @@ class ShotDirection(Document):
     world_anchor: Name | None = None
 
 
+class StagePoint(Document):
+    x: float = Field(ge=-4, le=4, allow_inf_nan=False)
+    z: float = Field(ge=-4, le=4, allow_inf_nan=False)
+
+
+class StageLayout(Document):
+    primary: StagePoint
+    secondary: StagePoint | None = None
+    prop: StagePoint
+    prop_name: Name
+    camera: StagePoint
+    focus: Literal["primary", "secondary", "prop"]
+
+
 class Shot(Document):
+    stage: StageLayout | None = None
     scene_id: Annotated[str, StringConstraints(pattern=r"^(?:[a-f0-9-]{36}|legacy:[a-f0-9-]{36}:[1-9][0-9]*:[1-9][0-9]*)$")] | None = None
     sensor: Literal["full_frame_spherical"] | None = None
     director: ShotDirection | None = None

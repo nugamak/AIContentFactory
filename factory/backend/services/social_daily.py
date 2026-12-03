@@ -388,8 +388,11 @@ def production_packet(engine, slug, key, *, connection=None):
         for direction, compiled in zip(brief["shots"], doc["shots"], strict=True):
             refs = [{k: ref[k] for k in ("digest", "role", "media", "character_id", "character_version")}
                     for ref in compiled["references"]]
-            shots.append({**direction, "number": compiled["number"], "prompt": compiled["prompt"],
-                          "references": refs, "warnings": compiled["warnings"]})
+            shot = {**direction, "number": compiled["number"], "prompt": compiled["prompt"],
+                    "references": refs, "warnings": compiled["warnings"]}
+            if "stage_plan" in compiled:
+                shot["stage_plan"] = compiled["stage_plan"]
+            shots.append(shot)
         packet = {
             "schema": "factory.daily-production.v1", "account_slug": slug, "entry_id": key,
             "plan_id": row["plan_id"], "plan_version": row["plan_version"],
