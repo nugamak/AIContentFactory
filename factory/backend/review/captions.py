@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -118,6 +119,33 @@ def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, 
     if not lines:
         raise ValueError("no timed caption text inside the clip")
     return header + "".join(lines)
+
+
+def _windows_short_name(directory: Path) -> Path | None:
+    import ctypes
+    from ctypes import wintypes
+
+    lookup = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+    lookup.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+    lookup.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = lookup(str(directory), buffer, len(buffer))
+    return Path(buffer.value) if 0 < length < len(buffer) else None
+
+
+def libass_workdir(directory: Path) -> Path:
+    """Use an existing name for the same attempt directory when Windows libass cannot open its long paths."""
+    font = directory / "fonts" / FONT_FILE.name
+    if os.name != "nt" or len(str(font).encode("utf-16-le")) < 260 * 2:
+        return directory
+    alias = _windows_short_name(directory)
+    if alias is not None and len(str(alias)) < len(str(directory)):
+        try:
+            if alias.samefile(directory):
+                return alias
+        except OSError:
+            pass  # The original directory is still authoritative.
+    return directory
 
 
 def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict,
