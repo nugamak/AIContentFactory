@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The [RHVoice SLT trial](RHVOICE_SLT_TRIAL.md) qualified isolated English synthesis and native captions. Mark plus the original Tavi rig now supports a word-timed screen-left or screen-right wink. Five- and fifteen-second subtitled files passed on both systems. Human voice preference, Russian alternatives and qualification of a photoreal provider remain open.
+
 The [multi-line narration tool](../../tools/voice-listening/README.md#assemble-several-lines-for-a-daily-video) now removes the manual PCM assembly step. Finished English and Russian Daily videos passed mouth and audio checks on both systems. Edge submitted each language and transferred its verified download to the Ingest form. The remaining voice-quality gate is independent listener scoring. The next character-motion task is a controllable unilateral eye closure on the original Tavi rig.
 
 The OpenFilm chip selector successfully qualified NVENC on both Windows and WSL. Keep x264 for the measured 480-square pilot. The next encoder trial needs representative high-resolution footage and matched-bitrate presets. Linux video encoding used the existing WSL GPU bridge. The inspected Linux environments and local wheel caches lacked a native PyTorch/Diffusers inference runtime. [Encoder and source results](UPSTREAM_IDENTITY_CHECK.md#historic-file-evidence)

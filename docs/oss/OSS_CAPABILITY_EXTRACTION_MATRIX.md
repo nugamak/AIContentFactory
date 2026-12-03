@@ -1,5 +1,7 @@
 # OSS capability and adoption matrix
 
+RHVoice's local speech and word callbacks are RUNTIME_VERIFIED for the pinned English SLT trial. They drive WebVTT cues and a timed Tavi action. The distribution decision is TEST_FIRST pending human listening and package review. [Evidence and procedure](RHVOICE_SLT_TRIAL.md)
+
 The [motion comparison](VACE_MOTION_RESULTS.json) adds actual long-shot evidence for Diffusers' Wan VACE pipeline. With five authored poses it can interpolate a tilt, with visible defects between poses. For a precise gesture of the existing Beacon rig, Pillow rotation and OpenCV affine cropping reproduce the commanded 18° on both platforms. MoviePy also reproduces the existing centered camera control. Factory keeps its current FFmpeg editing path. [MoviePy comparison](MOVIEPY_CAMERA_RESULTS.json)
 
 The [inventory](OSS_COMPLETE_INVENTORY.csv) retains pinned source anchors and original evidence depth for 228 Council capability cards. These rows cover decisions that affect the current Factory stack or determine the next test. Source review describes the selected files at the cited revision.

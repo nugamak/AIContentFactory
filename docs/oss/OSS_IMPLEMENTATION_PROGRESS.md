@@ -2,6 +2,7 @@
 
 | Work | State | Evidence |
 |---|---|---|
+| English speech and word-timed eye action | RUNTIME_VERIFIED for standalone qualification | RHVoice SLT supplied identical speech and caption timing on both systems. The original Tavi rig rendered two distinct wink directions and a longer subtitled take. [Trial and replay](RHVOICE_SLT_TRIAL.md) |
 | Restore historical inventory | 429 normalized inventory records, 282 distinct public GitHub repository IDs and 40 unresolved historical rows | 407 historical IDs reconciled with 256 Council raw labels, 228 Council capability cards and 44 initial GitHub metadata responses. The [full metadata refresh](UPSTREAM_IDENTITY_CHECK.md) verified all canonical GitHub IDs and default-branch revisions. |
 | Implement local RU/EN speech | INTEGRATED in feature branch | Commit `c91853d38e0e7f8cfdbb1f7c4a770b8d41178cc6` includes the server adapter, Character Bible revision field, UI and tests. |
 | Verification | Windows 21 passed, Ubuntu 21 passed, UI units 4 passed, TypeScript and production build passed | Two Edge runs finished the complete text-to-Mark-to-Review-to-X-simulation path. Ubuntu actual WAV inference ran through the same Factory adapter. |
