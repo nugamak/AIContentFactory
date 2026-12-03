@@ -1,4 +1,4 @@
-# OSS adoption checkpoint · 2 December 2026
+# OSS adoption checkpoint · 3 December 2026
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
@@ -11,3 +11,9 @@ Inputs include Council OSS_MASTER_REGISTRY.csv, OSS_RECONCILIATION_REPORT.md, OS
 The eSpeak speech profile and stylized Tavi rig are qualified for this pilot. The [scene-detector benchmark](PYSCENEDETECT_COMPARISON.json) favored the stock FFmpeg path. The [owned pose run](OWNED_POSE_REFERENCE_RESULTS.json) verified the existing reference exporter on both platforms. Neural voice quality, photorealistic avatars, original cinematic generation, live OAuth/publication and the ten-account production run remain open. The [gap analysis](OSS_FACTORY_GAP_ANALYSIS.md), [backlog](AUTONOMOUS_OSS_BACKLOG.md) and [state](AUTONOMOUS_STATE.md) identify independent work and blockers.
 
 On 3 December the separately authorized neural speech trial produced Denis and Joe WAVs on Windows and Ubuntu. The Windows comparison covered ten scripts. The existing Social Hub also completed the ten-account offline schedule on both platforms. [Paired voice results](OSS_REAL_INFERENCE_RESULTS.md#paired-piper-and-espeak-comparison) · [Social acceptance procedure](../S3_SOCIAL_HUB_MOCK.md)
+
+Draft PR 80 adds the local Three.js gesture exporter on top of PR 79. Follow-up trials produced two Piper-narrated Tavi masters and two narrated reference cuts using an original animated character. A VACE compatibility check matched both GGUF tensor directories to model configurations and decoded selected real weights on CPU and CUDA. Generating a complete conditioned scene still requires the separate model set. [PR 80](https://github.com/nugamak/AIContentFactory/pull/80) · [Detailed runtime evidence](RUNTIME_QUALIFICATION.md)
+
+The subsequent checkpoint includes [the LiveTalking audio probe](LIVETALKING_QUALIFICATION.md), [alternative voice qualification](VOICE_ALTERNATIVES.md) and [two-platform layered-character output](BEACON_GESTURE_RESULTS.json). Among 279 GitHub repository keys, 234 have only inherited review information, 36 have a current documentation-only entry, 4 have source-level review without a provider-runtime designation, and 5 include runtime verification. Historical reviews remain recorded separately.
+
+The X documentation entry was the last GitHub key without a current or inherited review marker. Factory's upload, status and post paths matched the pinned guides, and 49 local adapter and publication tests passed. The live publication gate remains open. [X upload guide](https://github.com/xdevplatform/docs/blob/ebb8ab6148e82d0cee8c599147fe5e86830d7d53/x-api/media/quickstart/media-upload-chunked.mdx)

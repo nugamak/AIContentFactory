@@ -17,6 +17,8 @@ To supply poses, use a JSON object with a `shoulder_elbow_hand` map, either at t
 
 ## Use the clip in Factory
 
+To change the depth of an arm during a take, pass `--layers FILE`. The JSON names the exact pose sequence and its changes. Start at pose key 0. For each change, list `left`, `torso` and `right` from back to front. Left is the first arm in the rig. The order holds up to the first video frame at or after the next specified key. The MP4 uses that order, the landmark file includes the corresponding frame numbers, and the receipt pins the track bytes. [Example input](fixtures/beacon-depth.json) · [Examples with narration and motion](fixtures/README.md)
+
 In the intended ContentAccount, open Creative Library and edit a fictional character. Select the local MP4, choose **Action**, enter its duration and the rights evidence for the supplied material. Bind the file and save the character version. Select the action reference for the shot when preparing a reference cut. The library accepts local files up to 4 MiB. The render receipt identifies the input bytes. Publication uses the existing Review and Social Hub flow.
 
 Reproduce the geometry and end-to-end checks from the repository root with FFmpeg and ffprobe configured for Factory.

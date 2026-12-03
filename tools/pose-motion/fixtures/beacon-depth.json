@@ -1,0 +1,8 @@
+{
+  "sequence": ["rest", "back", "back", "both", "both", "front", "front", "rest"],
+  "changes": [
+    {"key": 0, "order": ["left", "torso", "right"]},
+    {"key": 2, "order": ["torso", "left", "right"]},
+    {"key": 4, "order": ["torso", "right", "left"]}
+  ]
+}

@@ -1,0 +1,19 @@
+# Additional RU and EN voice qualification
+
+## Chatterbox Multilingual
+
+The pinned multilingual loader supports Russian and English. Its local entry point reads a speaker encoder, a multilingual T3 model, an S3 generator and a tokenizer vocabulary. A built-in conditioning file can supply the voice. The pretrained entry point downloads from a moving model branch. The selected pinned six-file manifest totals 3,208,951,748 bytes. This trial fetched the 69,989-byte vocabulary and model metadata. Speech synthesis, latency and intelligibility remain unmeasured for this candidate. The model card declares MIT. The selected speaker and conditioning audio still require their own provenance. [Loader](https://github.com/resemble-ai/chatterbox/blob/ab55923c27757c90cfcc407baa57dc25a7d25217/src/chatterbox/mtl_tts.py#L183-L250) · [Model snapshot](https://huggingface.co/ResembleAI/chatterbox/tree/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18) · [Selected file hashes](VOICE_ALTERNATIVES_RESULTS.json)
+
+The pinned tokenizer constructs the Chinese segmenter before the language is selected. On Windows with empty caches, the installed optional `spacy_pkuseg` attempted to download `spacy_ontonotes.zip` during construction. The offline guard stopped DNS lookup. Simulating the same environment without the optional module let the unmodified upstream tokenizer encode all ten RU/EN prompts with zero unknown tokens and zero socket attempts. The optional Russian stress package was absent and no stress marks were added. These measurements cover the text frontend. They do not measure spoken Russian pronunciation. [Tokenizer initialization](https://github.com/resemble-ai/chatterbox/blob/ab55923c27757c90cfcc407baa57dc25a7d25217/src/chatterbox/models/tokenizers/tokenizer.py#L157-L196) · [RU encoding](https://github.com/resemble-ai/chatterbox/blob/ab55923c27757c90cfcc407baa57dc25a7d25217/src/chatterbox/models/tokenizers/tokenizer.py#L237-L304)
+
+To reproduce, use the two pinned source and vocabulary files with the existing paired prompts and a Python environment containing torch, tokenizers and huggingface_hub. The probe verifies both Git blobs. Run it with the optional segmenter installed, then rerun the ten prompts in the simulated configuration below.
+
+```text
+python tools/oss-probes/chatterbox_tokenizer.py tokenizer.py grapheme_mtl_merged_expanded_v1.json prompts.json --without-pkuseg
+```
+
+## RHVoice
+
+The selected C++ CLI accepts plain text via stdin or a file, resolves a named voice profile, synthesizes the document and finishes the audio output. Its source carries GPL terms. The upstream submodule list links separate Evgeniy Russian and English voice repositories. Both pinned READMEs specify CC BY-NC-ND 4.0 and direct integrators to request approval from the team and speaker. Exclude these two voices from the commercial pilot absent that grant. This finding applies to those two voices. Other RHVoice packages need their own checks. [CLI](https://github.com/RHVoice/RHVoice/blob/8a819d0b481bb40c4c62f5293d1997e5918625c9/src/test/test.cpp#L185-L214) · [Voice submodules](https://github.com/RHVoice/RHVoice/blob/8a819d0b481bb40c4c62f5293d1997e5918625c9/.gitmodules) · [Evgeniy RU](https://github.com/RHVoice/evgeniy-rus/blob/dd971ee1edcca6393c44c4ec2adddb4a88745a89/README.md) · [Evgeniy EN](https://github.com/RHVoice/evgeniy-eng/blob/c483272eb7ff97936ef7f997e268e1c11478d492/README.md)
+
+Ubuntu's local package index lists 146,747,058 bytes for the Russian voice bundle and 33,721,728 for English, version 1.14.0-3. These package sizes cover multiple voices. No RHVoice voice package was downloaded or executed in this trial. The maintainer publishes individual Windows voice packages for other candidates. [Russian voices](https://rhvoice.org/ru-voices/) · [English voices](https://rhvoice.org/en-voices/)

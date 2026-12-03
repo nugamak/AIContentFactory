@@ -1,0 +1,25 @@
+{
+  "name": "Beacon workshop character",
+  "canvas": [
+    320,
+    320
+  ],
+  "arms": [
+    {
+      "shoulder": [
+        110,
+        164
+      ],
+      "upper": 45,
+      "lower": 48
+    },
+    {
+      "shoulder": [
+        202,
+        164
+      ],
+      "upper": 45,
+      "lower": 48
+    }
+  ]
+}

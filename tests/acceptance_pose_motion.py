@@ -53,6 +53,29 @@ def verify_hand_pixels(encoder, movie, landmarks, repeats=1):
             assert r > 210 and 140 < g < 210 and b < 140, (n, x, y, r, g, b)
 
 
+def test_pose_layer_change_reaches_the_encoded_frame(migrated, tmp_path):
+    bins = tools_or_skip(media_settings(migrated))
+    encoder = ffmpeg.encoding_binary(bins.ffmpeg, "ffmpeg")
+    assert encoder
+    fixtures = TOOL / "fixtures"
+    track = fixtures / "beacon-depth.json"
+    sequence = json.loads(track.read_bytes())["sequence"]
+    out = tmp_path / "with-layers"
+    subprocess.run(["node", TOOL / "render.mjs", "--poses", fixtures / "beacon-poses.json",
+                    "--rig", fixtures / "beacon-rig.json", "--sequence", ",".join(sequence), "--layers", track,
+                    "--seconds", "5", "--ffmpeg", encoder, "--out", out], check=True, timeout=60)
+    motion = out / "motion"
+    assert json.loads((motion/"receipt.json").read_bytes())["layer_track_sha256"] == sha256(track.read_bytes()).hexdigest()
+    pixels = subprocess.check_output([encoder, "-v", "error", "-i", motion/"motion.mp4", "-vf",
+                                      "select='eq(n,33)+eq(n,34)',crop=2:2:158:209", "-fps_mode", "passthrough",
+                                      "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], timeout=30)
+    assert len(pixels) == 24
+    # Held left hand at the same XY. The first frame shows the blue-grey torso,
+    # the next shows the orange hand. Compare actual H.264 pixel values.
+    assert pixels[0] < 130 and pixels[2] > pixels[0]
+    assert pixels[12] > 210 and pixels[12] > pixels[14] + 70
+
+
 def test_motion_clip_round_trips_through_account_and_honors_withdrawal(migrated, tmp_path, record_testsuite_property):
     settings = media_settings(migrated)
     bins = tools_or_skip(settings)
