@@ -160,7 +160,7 @@ export function useJobAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: "cancel" | "retry" }) =>
-      api(`/api/queue/jobs/${id}/${action}`, "POST"),
+      api<{ cancelled: boolean; job: Job["state"] } | { state: Job["state"] }>(`/api/queue/jobs/${id}/${action}`, "POST"),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.jobs });
       void qc.invalidateQueries({ queryKey: keys.status });
