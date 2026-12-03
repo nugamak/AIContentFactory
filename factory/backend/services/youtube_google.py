@@ -11,6 +11,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
+from factory.backend.discovery.quota import QuotaGuard
+from factory.backend.discovery.youtube import classify_error, error_reason
+
 SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 CONSENT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
@@ -118,15 +121,27 @@ class GoogleReadOnly:
             raise VerificationError("GOOGLE_UNAVAILABLE")
         return access, renewed
 
-    def owns(self, access: str, channel: str) -> bool:
+    def owns(self, access: str, channel: str, quota: QuotaGuard) -> bool:
         params = {"part": "id", "mine": "true", "maxResults": "50"}
         seen = set()
         for _ in range(20):
-            response = self.http.get(CHANNELS, params=params, headers={"Authorization": f"Bearer {access}"})
-            if response.status_code == 401:
-                raise VerificationError("REAUTH_REQUIRED")
-            response.raise_for_status()
-            data = response.json()
+            with quota.request("channels.list") as ticket:
+                try:
+                    response = self.http.get(CHANNELS, params=params, headers={"Authorization": f"Bearer {access}"})
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                    ticket.settle("NOT_SENT")
+                    raise
+                ticket.settle("ERROR", http_status=response.status_code)
+                if response.status_code == 401:
+                    raise VerificationError("REAUTH_REQUIRED")
+                if response.status_code == 403:
+                    reason = error_reason(response.json())
+                    if classify_error(403, reason).code == "PROVIDER_QUOTA_EXHAUSTED":
+                        ticket.settle("QUOTA_EXCEEDED", http_status=403)
+                        raise VerificationError("CHANNEL_QUOTA_EXHAUSTED")
+                response.raise_for_status()
+                data = response.json()
+                ticket.settle("OK", http_status=response.status_code)
             if any(item["id"] == channel for item in data["items"]):
                 return True
             page = data.get("nextPageToken")

@@ -422,6 +422,7 @@ export const en = {
         SCOPE_MISMATCH: "The granted permissions did not match read-only YouTube access. Check the consent screen.",
         REAUTH_REQUIRED: "Google authorization is no longer valid. Sign in again.",
         GOOGLE_UNAVAILABLE: "Google could not complete verification. Try again later.",
+        CHANNEL_QUOTA_EXHAUSTED: "The daily YouTube allowance for channel checks is used up. Try after midnight Pacific time.",
         CLIENT_NOT_CONFIGURED: "Configure the Google desktop OAuth client before verifying a channel.",
         BROWSER_UNAVAILABLE: "The sign-in browser could not open. Check your default browser.",
         STORE_UNAVAILABLE: "Windows Credential Manager is unavailable. Check access and try again.",
