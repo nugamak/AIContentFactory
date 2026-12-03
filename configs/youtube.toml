@@ -1,5 +1,4 @@
-# YouTube Data API facts and Factory allowances for Discovery (spec §29A, DECISIONS FA-YOUTUBE, Route A).
-# Search and metadata only: no download, no scraping, no unofficial endpoint.
+# YouTube Data API quotas for Discovery and publishing (§29A, §101, PD-YOUTUBE).
 #
 # Quota facts are VERSIONED CONFIG, not code. Source and check status:
 #   facts_version  = the API quota model these numbers describe
@@ -10,8 +9,8 @@
 [api]
 base_url = "https://www.googleapis.com/youtube/v3"
 quota_time_zone = "America/Los_Angeles"     # Google resets the daily quota at midnight Pacific Time
-facts_version = "youtube-quota-2026-06-01"
-facts_checked = "2026-10-12: re-verified against developers.google.com/youtube/v3 (determine_quota_cost and revision_history)."
+facts_version = "youtube-quota-2026-11-23"
+facts_checked = "2026-11-23: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/data/reference/rest/v3/videos/insert"
 env_var = "YOUTUBE_API_KEY"                 # or Windows Credential Manager: `factory youtube set-key`
 
 # Since 1 June 2026 search.list has its own daily bucket (100 calls by default);
@@ -25,6 +24,16 @@ factory_allowance_per_day = 100   # the Factory's own ceiling; never above what 
 unit = "units"
 google_default_per_day = 10000
 factory_allowance_per_day = 10000
+
+# A separate allowance for starting uploads. No upload is initiated by this configuration.
+[buckets.VIDEO_UPLOADS]
+unit = "calls"
+google_default_per_day = 100
+factory_allowance_per_day = 100
+
+[operations."videos.insert"]
+bucket = "VIDEO_UPLOADS"
+units = 1
 
 [operations."search.list"]
 bucket = "SEARCH"

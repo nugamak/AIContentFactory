@@ -97,12 +97,12 @@ def search_calls_left(conn: Connection, cfg: YouTubeConfig, now: datetime, profi
                       profile_allocation: int) -> tuple[int, str | None]:
     """How many search calls this profile may still make today, and why not, if none.
 
-    A run also needs the other buckets (videos.list and the channel reads spend
-    units): when one of them is used up, searching would only burn search calls
-    whose results could never be read, so the answer is 0 as well.
+    A run also needs metadata reads. An upload-only limit is independent of Discovery.
     """
     day = quota_day(cfg, now)
-    for name, bucket in cfg.buckets.items():
+    methods = ("search.list", "videos.list", "channels.list", "playlistItems.list")
+    for name in dict.fromkeys(cfg.operations[method].bucket for method in methods):
+        bucket = cfg.buckets[name]
         if provider_exhausted(conn, name, day):
             return 0, "PROVIDER_QUOTA_EXHAUSTED"
         if name != SEARCH_BUCKET and used(conn, name, day) >= bucket.factory_allowance_per_day:
