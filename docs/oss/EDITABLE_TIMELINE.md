@@ -30,7 +30,7 @@ uv run --locked --extra editing pytest -q tests/test_creative_reference_cut.py -
 
 ## Desktop editor qualification
 
-Factory can prepare a local editing copy on the workstation receiving the bundle. This command extracts the two media files and writes `project/edit.otio` with their absolute local paths and an explicit program start at the timeline rate. Run it at the final destination. Keep the original OTIOZ for transport to another computer.
+Factory can prepare a local editing copy on the workstation receiving the bundle. This command extracts the two media files and writes `project/edit.otio` with their absolute local paths and an explicit program start at the timeline rate. Run it at the final destination. Keep the original OTIOZ for transport to another computer. For a Factory Daily editing bundle, the combined expanded picture and audio may occupy up to 256 MiB. The importer checks their declared sizes before extraction and enforces the same shared limit while copying. An over-limit import leaves the destination available for another project.
 
 ```text
 uv run --extra editing factory unpack-timeline --bundle daily.otioz --out daily-edit

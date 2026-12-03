@@ -15,7 +15,7 @@ import pytest
 from factory import cli
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
-from factory.backend.creative import reference_cut as cuts
+from factory.backend.creative import edit_timeline, reference_cut as cuts
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
 from test_creative_library import ROOT, UI, character, plan, studio
@@ -148,6 +148,16 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
         assert media.is_absolute() and media.parent == desktop/"project/media"
         assert sha256_file(media) == sha256_file(received/"media"/media.name)
     assert cli.main(unpack) == 1 and sha256_file(output) == digest
+    with ZipFile(output) as archive:
+        media_bytes = sum(archive.getinfo(name).file_size for name in ("media/picture.mp4", "media/mix.m4a"))
+    bounded = tmp_path / "bounded"
+    with monkeypatch.context() as limits:
+        limits.setattr(edit_timeline, "MAX_PROJECT_MEDIA_BYTES", media_bytes - 1)
+        with pytest.raises(ValueError, match="project size limit"):
+            edit_timeline.unpack_timeline(output, bounded)
+        assert not bounded.exists()
+        limits.setattr(edit_timeline, "MAX_PROJECT_MEDIA_BYTES", media_bytes)
+        assert edit_timeline.unpack_timeline(output, bounded).is_file()
     broken = tmp_path / "missing-mix.otioz"
     with ZipFile(output) as original, ZipFile(broken, "w") as archive:
         for name in original.namelist():
@@ -163,6 +173,16 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
                     {**receipt, "fps": 30}):
         (cut / "receipt.json").write_text(json.dumps(invalid), encoding="utf-8")
         assert cli.main(bad_args) == 1 and not new.exists()
+
+
+def test_portable_edit_project_shares_stream_budget_between_tracks():
+    picture, mix = BytesIO(), BytesIO()
+    remaining = edit_timeline._copy_project_media(BytesIO(b"video"), picture, 7)
+    assert remaining == 2 and picture.getvalue() == b"video"
+    with pytest.raises(ValueError, match="project size limit"):
+        edit_timeline._copy_project_media(BytesIO(b"mix"), mix, remaining)
+    assert mix.getvalue() == b""
+    assert edit_timeline._copy_project_media(BytesIO(b"ok"), mix, remaining) == 0
 
 
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):

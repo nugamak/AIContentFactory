@@ -116,6 +116,19 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
             os.link(project, output)
 
 
+# Daily reference cuts are short flattened edits. Bound the total expanded picture and mix.
+MAX_PROJECT_MEDIA_BYTES = 256 * 1024**2
+
+
+def _copy_project_media(source, destination, remaining: int) -> int:
+    while chunk := source.read(min(1024**2, remaining + 1)):
+        if len(chunk) > remaining:
+            raise ValueError("Timeline media exceeds the project size limit.")
+        destination.write(chunk)
+        remaining -= len(chunk)
+    return remaining
+
+
 def unpack_timeline(bundle: Path, output: Path) -> Path:
     """Prepare a Factory OTIO project with paths the local desktop editor can open."""
     try:
@@ -135,6 +148,8 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
                 members = archive.namelist()
                 if len(members) != 4 or set(members) != {"version.txt", "content.otio", *media}:
                     raise ValueError("Expected the two media files and timeline of a Factory OTIOZ.")
+                if sum(archive.getinfo(name).file_size for name in media) > MAX_PROJECT_MEDIA_BYTES:
+                    raise ValueError("Timeline media exceeds the project size limit.")
                 if archive.getinfo("version.txt").file_size > 32 or archive.read("version.txt").strip() != b"1.0.0":
                     raise ValueError("Unsupported OTIOZ version.")
                 if archive.getinfo("content.otio").file_size > 1024*1024:
@@ -155,9 +170,10 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
                     raise ValueError("Both picture and mix are required.")
                 if timeline.global_start_time is None:
                     timeline.global_start_time = otio.opentime.RationalTime(0, timeline.duration().rate)
+                remaining = MAX_PROJECT_MEDIA_BYTES
                 for name in sorted(media):
                     with archive.open(name) as src, (stage/name).open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
+                        remaining = _copy_project_media(src, dst, remaining)
         except (zipfile.BadZipFile, otio.exceptions.OTIOError) as exc:
             raise ValueError("Invalid or damaged OTIOZ archive.") from exc
         otio.adapters.write_to_file(timeline, str(stage/"edit.otio"), "otio_json")
