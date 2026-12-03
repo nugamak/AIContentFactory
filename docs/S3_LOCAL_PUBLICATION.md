@@ -13,6 +13,14 @@ The URL identifies the logical operation across restarts and double clicks. Iden
 
 On a conflict, show the operator the changed selection, approval, version, master, rights or receipt indicated by the machine-readable error. Refresh the corresponding view before offering the action again. A lost HTTP response can be investigated with the read endpoint.
 
+## Resolving source rights in Review
+
+The edit view identifies the clip’s source with `source.id` and its display filename. Use `GET /api/accounts/{slug}/source-artifacts/{source_id}/rights` to read the current attestation. Show the source and the scope of the change before asking the operator to confirm. Rights apply to every clip from this same source in the account. Each run retains its original rights snapshot.
+
+On explicit confirmation, send `PUT` to the same URL with the UI request header, `expected_rights_version`, `class`, `basis` and `evidence_note`. The evidence rules follow PD-RIGHTSEVIDENCE. A stale form receives `409 RIGHTS_VERSION_CONFLICT`. Keep the draft, read the current record, and require fresh confirmation. Read after an interrupted save as well. Then check publication readiness again for the exact edit and master. A change to UNKNOWN blocks preparation even with a prior creative approval.
+
+Migration 0011 retains superseded attestations in the local database. Use the optional `version` query parameter to read one. Sources upgraded from older databases retain their current evidence. An unavailable older version returns `404 RIGHTS_VERSION_NOT_FOUND`. Free-text evidence stays in the account-scoped domain record. The generic audit records the actor, source, old and new class and version.
+
 ## Storage and dispatch boundary
 
 Migration 0010 adds the publications table and two unique parent indexes for account and decision foreign keys. Preparing and recording the audit event share one short write transaction. The file hash is computed before acquiring the writer lock. The selected destination, approval, rights revision and artifact metadata are rechecked while the transaction holds it. A database or audit error rolls back both writes.

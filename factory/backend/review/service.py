@@ -28,7 +28,7 @@ import re
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from sqlalchemy import Connection, Engine, func, insert, select, update
@@ -926,6 +926,7 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
     rng = payload["range"]
     low, high = max(0, rng["first_word"] - CONTEXT_WORDS), min(len(view.words), rng["last_word"] + 1 + CONTEXT_WORDS)
     return {"item_id": item["id"], "item_version": item["version"], "persisted": current is not None,
+            "source": {"id": inputs.source["id"], "name": PureWindowsPath(inputs.source["original_name"] or "").name or None},
             "version": version_dto(current, current_id=current["id"]) if current is not None else None,
             "based_on_version_id": current["id"] if current is not None else None,
             "range": _range_dto(rng), "framing": payload["framing"]["policy"],
