@@ -1,0 +1,238 @@
+import json
+import math
+import struct
+import wave
+import zlib
+from hashlib import sha256
+from io import BytesIO
+from threading import Event
+from uuid import uuid4
+
+import pytest
+
+from factory import cli
+from factory.backend.core import ffmpeg
+from factory.backend.core.atomic import sha256_file
+from factory.backend.creative import reference_cut as cuts
+from factory.backend.review.service import ReviewError
+from factory.backend.services import social_daily
+from test_creative_library import ROOT, UI, character, plan, studio
+from test_pipeline_prepare import media_settings, tools_or_skip
+from test_social_daily import configure, prepare
+
+
+def png(rgb):
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+    width = height = 32
+    pixels = (b"\x00" + bytes(rgb) * width) * height
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+COLORS = ((224, 40, 32), (36, 218, 64), (44, 50, 222))
+
+
+def owned_wave(seconds=2):
+    buf = BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "PCM"))
+        wav.writeframes(b"".join(struct.pack("<h", round(9000 * math.sin(2*math.pi*440*t/16000)))
+                                 for t in range(int(16000 * seconds))))
+    return buf.getvalue()
+
+
+@pytest.fixture
+def story(studio):
+    api, engine = studio
+    refs = []
+    for role, rgb in zip(("front", "three_quarter", "profile"), COLORS, strict=True):
+        blob = png(rgb)
+        response = api.post(f"{ROOT}/references?media=image&rights=OWN", headers=UI, content=blob)
+        assert response.status_code == 200
+        digest = sha256(blob).hexdigest()
+        refs.append({"role": role, "digest": digest, "media": "image", "rights": "OWN", "evidence": "Local test artwork"})
+    actor, payload = character(api, references=refs)
+    sheet = str(uuid4())
+    description = plan(actor)
+    description.update(profile="structured_previs", resolution="480p", ratio="1:1")
+    for shot, pin in zip(description["shots"], refs, strict=True):
+        shot["bindings"] = [f"{actor}:{pin['role']}:{pin['digest']}"]
+    frozen = api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=description)
+    assert frozen.status_code == 200
+    configure(api, "gaming", sheet)
+    entry = prepare(api, "gaming")
+    packet = social_daily.production_packet(engine, "gaming", entry["id"])
+    return api, engine, packet, [r["digest"] for r in refs], actor, payload
+
+
+def test_cli_exports_exact_frames_with_separate_receipt(story, migrated, tmp_path, monkeypatch):
+    api, _, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    source = tmp_path / "packet.json"
+    source.write_text(json.dumps(packet), encoding="utf8")
+    out = tmp_path / "Export"
+    args = ["creative-cut", "--account", "gaming", "--packet", str(source), "--out", str(out)]
+    for digest in selected:
+        args.extend(("--shot", digest))
+    raw = owned_wave()
+    upload = api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=raw)
+    assert upload.status_code == 200
+    narration = sha256(raw).hexdigest()
+    args.extend(("--narration", narration, "--narration-rights", "OWN", "--narration-evidence", "Own test waveform"))
+    assert cli.main(args) == 0
+    output = out / "cut" / "reference-cut.mp4"
+    receipt = json.loads((out / "cut" / "receipt.json").read_text(encoding="utf8"))
+    assert receipt["sha256"] == sha256_file(output)
+    assert receipt["packet_sha256"] == packet["packet_sha256"] and receipt["model"] is None
+    assert receipt["approval"] is None and [r["sha256"] for r in receipt["frames"]] == selected
+    assert receipt["narration"]["sha256"] == narration and receipt["narration"]["sample_count"] == 32000
+    # Decode real frames on both sides of both five-second cuts and verify their colour.
+    probe_file = tmp_path / "samples.rgb"
+    filt = "select='eq(n,0)+eq(n,119)+eq(n,120)+eq(n,239)+eq(n,240)+eq(n,359)',crop=2:2:(iw-2)/2:(ih-2)/2"
+    decode = ffmpeg.run(tools.ffmpeg, ["-v","error","-i",str(output),"-an","-vf",filt,"-fps_mode","passthrough",
+        "-threads","1","-f","rawvideo","-pix_fmt","rgb24",str(probe_file)],timeout=30)
+    assert decode.ok, decode.stderr
+    samples = probe_file.read_bytes()
+    assert len(samples) == 6 * 12
+    for i, color in enumerate((COLORS[0], COLORS[0], COLORS[1], COLORS[1], COLORS[2], COLORS[2])):
+        assert max(abs(a-b) for a,b in zip(samples[i*12:i*12+3], color, strict=True)) < 8
+    # The authorized recording is present at the start and padded after it ends.
+    for sec in (1, 4):
+        sample = tmp_path / f"audio-{sec}.pcm"
+        audio = ffmpeg.run(tools.ffmpeg, ["-v","error","-ss",str(sec),"-i",str(output),"-t","0.1","-vn",
+            "-ar","16000","-ac","1","-f","s16le",str(sample)], timeout=20)
+        assert audio.ok, audio.stderr
+        samples = list(struct.iter_unpack("<h", sample.read_bytes()))
+        assert len(samples) == 1600
+        peak = max(abs(s[0]) for s in samples)
+        assert peak > 7000 if sec == 1 else peak < 25
+    assert cli.main(args) == 1 and sha256_file(output) == receipt["sha256"]
+
+
+def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):
+    _, engine, packet, selected, _, _ = story
+    for slug, changed, choices, reason in [
+        ("food", packet, selected, "CUT_PACKET_INVALID"),
+        ("gaming", {**packet,"scenario":"Unconfirmed scenario"}, selected, "CUT_PACKET_STALE"),
+        ("gaming", packet, list(reversed(selected)), "CUT_SELECT_ONE_PINNED_VISUAL_REFERENCE"),
+    ]:
+        with pytest.raises(ReviewError) as err:
+            cuts.create_cut(migrated, engine, slug, changed, choices, tmp_path / "result")
+        assert err.value.code == reason
+    assert not (tmp_path / "result").exists()
+
+
+def test_reference_withdrawn_during_render_blocks_export(story, migrated, tmp_path, monkeypatch):
+    api, engine, packet, selected, actor, payload = story
+    def after_decode(settings, frames, dimensions, media, work, result, narration, cancel):
+        response = api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={**payload, "references":[]})
+        assert response.status_code == 200
+        file = result / "reference-cut.mp4"
+        file.write_bytes(b"boundary fixture")
+        return file
+    monkeypatch.setattr(cuts, "_render", after_decode)
+    with pytest.raises(ReviewError) as refused:
+        cuts.create_cut(migrated, engine, "gaming", packet, selected, tmp_path / "withdrawn")
+    assert refused.value.code == "CUT_REFERENCE_PERMISSION_REQUIRED"
+    assert not (tmp_path / "withdrawn").exists()
+
+
+def test_narration_requires_separate_rights_and_fits_the_cut(story, migrated, tmp_path):
+    api, engine, packet, choices, _, _ = story
+    blob = owned_wave(16)
+    digest = sha256(blob).hexdigest()
+    uploaded = api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=blob)
+    assert uploaded.status_code == 200
+    for grant, reason in [
+        ((digest, "OWN", ""), "CUT_NARRATION_RIGHTS_REQUIRED"),
+        (("0"*64, "OWN", "Test recording"), "CUT_NARRATION_UNAVAILABLE"),
+        ((digest, "OWN", "Test recording"), "CUT_NARRATION_REQUIRES_PCM_UP_TO_15_SECONDS"),
+    ]:
+        with pytest.raises(ReviewError) as err:
+            cuts.create_cut(migrated, engine, "gaming", packet, choices, tmp_path / "invalid", narration_grant=grant)
+        assert err.value.code == reason
+        assert not (tmp_path / "invalid").exists()
+
+
+def test_short_video_is_refused_without_freezing_last_frame(migrated, tmp_path):
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    short = tmp_path / "short.mp4"
+    create = ffmpeg.run(tools.ffmpeg, ["-v","error","-f","lavfi","-i","color=s=32x32:r=24:d=1",
+        "-c:v","libx264","-threads","1","-pix_fmt","yuv420p",str(short)],timeout=20)
+    assert create.ok, create.stderr
+    blob = short.read_bytes()
+    digest = sha256(blob).hexdigest()
+    with pytest.raises(ReviewError) as err:
+        cuts._render(settings, [{"sha256":digest,"start_s":0,"end_s":5,"shot":1}], (480,480),
+                     {digest:("video/mp4",blob)},tmp_path,tmp_path)
+    assert err.value.code == "CUT_REFERENCE_TOO_SHORT"
+
+
+def test_current_options_cancel_and_local_planning_consent(story, migrated, tmp_path):
+    api, engine, packet, choices, actor, payload = story
+    with engine.connect() as conn:
+        rows = cuts.selection_options(conn, "gaming", packet)
+        assert [[o["digest"] for o in row["options"]] for row in rows] == [[d] for d in choices]
+        cuts.validate_selection(conn, "gaming", packet, choices)
+    stop = Event()
+    stop.set()
+    with pytest.raises(ReviewError, match="CUT_CANCELLED"):
+        cuts.create_cut(migrated, engine, "gaming", packet, choices, tmp_path / "cancelled", cancel=stop)
+    assert not (tmp_path / "cancelled").exists()
+    key = str(uuid4())
+    assert api.put(f"{ROOT}/consents/{key}?expected=0", headers=UI, json={
+        "evidence":"Local planning only", "subject":actor, "status":"ACTIVE"}).status_code == 200
+    raw = owned_wave(1)
+    reply = api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=raw)
+    assert reply.status_code == 200
+    digest = sha256(raw).hexdigest()
+    voice = {"role":"voice", "media":"audio", "digest":digest, "rights":"OWN", "evidence":"Planning voice"}
+    put = api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={
+        **payload, "consent":key, "references":[*payload["references"], voice]})
+    assert put.status_code == 200, put.text
+    with engine.connect() as conn, pytest.raises(ReviewError, match="CUT_PLANNING_VOICE_RESTRICTED"):
+        cuts.validate_selection(conn, "gaming", packet, choices, (digest, "OWN", "QA"))
+    assert api.put(f"{ROOT}/characters/{actor}?expected=2", headers=UI,
+                   json={**payload, "person":"real", "consent":key}).status_code == 200
+    with engine.connect() as conn, pytest.raises(ReviewError, match="CUT_FICTIONAL_CAST_REQUIRED"):
+        cuts.selection_options(conn, "gaming", packet)
+
+
+def test_valid_motion_reference_preserves_video_motion_and_silent_audio(migrated, tmp_path):
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    path = tmp_path / "original.mp4"
+    fixture = ffmpeg.run(tools.ffmpeg, ["-v","error","-f","lavfi","-i","testsrc2=size=96x96:rate=24:duration=5",
+        "-c:v","libx264","-threads","1","-pix_fmt","yuv420p",str(path)], timeout=30)
+    assert fixture.ok, fixture.stderr
+    raw = path.read_bytes()
+    digest = sha256(raw).hexdigest()
+    frames = [{"sha256":digest,"start_s":n*5,"end_s":(n+1)*5,"shot":n+1} for n in range(3)]
+    result = cuts._render(settings, frames, (96,96), {digest:("video/mp4",raw)}, tmp_path, tmp_path)
+    decoded = ffmpeg.run(tools.ffmpeg, ["-v","error","-i",str(result),"-map","0:v:0","-an",
+        "-vf","select='eq(n,12)+eq(n,24)'","-fps_mode","passthrough","-threads","1","-f","framemd5","-"],
+        timeout=30)
+    assert decoded.ok, decoded.stderr
+    hashes = [row.rsplit(",",1)[-1].strip() for row in decoded.stdout.splitlines() if not row.startswith("#")]
+    assert len(hashes) == 2 and hashes[0] != hashes[1]
+
+
+def test_restricted_ambience_cannot_be_relabelled_as_narration(story):
+    api, engine, packet, choices, actor, payload = story
+    raw = owned_wave(1)
+    uploaded = api.post(f"{ROOT}/references?media=audio&rights=LICENSED", headers=UI, content=raw)
+    assert uploaded.status_code == 200
+    digest = sha256(raw).hexdigest()
+    ambience = {"role":"ambience","media":"audio","digest":digest,"rights":"LICENSED",
+                "evidence":"Limited recording permission","exclusions":"Storyboard planning only"}
+    added = api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI,
+                    json={**payload, "references":[*payload["references"], ambience]})
+    assert added.status_code == 200, added.text
+    # Removing the reference from the character does not grant permission to reuse its bytes.
+    assert api.put(f"{ROOT}/characters/{actor}?expected=2", headers=UI, json=payload).status_code == 200
+    with engine.connect() as conn, pytest.raises(ReviewError, match="CUT_NARRATION_RESTRICTED"):
+        cuts.validate_selection(conn, "gaming", packet, choices, (digest, "OWN", "separate grant"))

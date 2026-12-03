@@ -6,6 +6,12 @@
 - `docs/factory-audit.txt` — raw audit output. Re-run `docs/factory-audit.ps1` if the environment changes.
 If these documents conflict, the spec wins, then the report. Report conflicts to the user; do not resolve them silently.
 
+## Integration ownership
+
+The primary development chat owns the application and is the sole integrator into `main`. The OSS chat owns portfolio research and implements useful changes on its own branches. It hands them off through pull requests. The primary chat checks GitHub directly for ready PRs and records actionable findings on the PR. Coordinate before writing to another contributor's branch; use a separate integration worktree for reconciliation.
+
+The owner's standing delegation covers ordinary engineering and technically ready merges by the primary chat. The earlier phase-stop rule does not require another confirmation for those operations. Follow the [integration decision](docs/DECISIONS.md#2026-12-04--integration-ownership).
+
 ## Current status
 - Phase 1 (audit + architecture) is DONE.
 - The questions in report section AN are answered in `docs/DECISIONS.md`. Record every new decision there (date, question, answer) before acting on it.

@@ -131,7 +131,7 @@ def test_0009_upgrades_a_populated_copy_preserving_every_existing_row(settings, 
 
 
 def test_clean_upgrade_and_downgrade_preserves_registered_destinations(migrated):
-    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0012"
+    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0023"
     seed(migrated)
     engine = make_engine(migrated.db_url)
     try:

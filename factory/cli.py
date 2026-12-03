@@ -33,6 +33,37 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if any(c.status == FAIL for c in checks) else 0
 
 
+def cmd_creative_cut(args: argparse.Namespace) -> int:
+    from factory.backend.creative.reference_cut import create_cut
+    from factory.backend.database.base import make_engine
+    from factory.backend.review.service import ReviewError
+
+    settings = get_settings()
+    if not settings.db_path.is_file():
+        print("CUT_DATABASE_REQUIRED", file=sys.stderr)
+        return 1
+    engine = make_engine(settings.db_url)
+    try:
+        with Path(args.packet).open("rb") as stream:
+            data = stream.read(2 * 1024 * 1024 + 1)
+        if len(data) > 2 * 1024 * 1024:
+            print("CUT_PACKET_TOO_LARGE", file=sys.stderr)
+            return 1
+        narration = (args.narration, args.narration_rights, args.narration_evidence)
+        result = create_cut(settings, engine, args.account, json.loads(data), args.shot, args.out,
+                            narration_grant=narration if any(narration) else None)
+    except ReviewError as exc:
+        print(exc.code, file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
+        print(f"Could not prepare the local cut ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+    print(f"{Path(args.out).absolute() / 'cut' / result['output']}\nSHA-256 {result['sha256']}")
+    return 0
+
+
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
     if not (source / f"ffmpeg{exe}").is_file():
@@ -542,10 +573,53 @@ def cmd_test(args: argparse.Namespace) -> int:
     return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=root)
 
 
+def cmd_private_session(args: argparse.Namespace) -> int:
+    import webbrowser
+    from contextlib import nullcontext
+    from functools import partial
+
+    import httpx
+    from factory.backend.database.base import make_engine
+    from factory.backend.discovery.config import youtube_config
+    from factory.backend.discovery.quota import QuotaRefused
+    from factory.backend.review.service import ReviewError
+    from factory.backend.services.youtube_google import VerificationError
+    from factory.backend.services.youtube_private_session import private_session
+    from factory.backend.services.youtube_upload_credential import upload_desktop_consent
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    try:
+        with args.confirmation.open("rb") as stream:
+            data = stream.read(65537)
+        if len(data) > 65536:
+            raise ValueError("Confirmation too large")
+        confirmation = json.loads(data)
+        action = args.action or "check"
+        connection = httpx.HTTPTransport(retries=0, trust_env=False) if action != "check" else nullcontext(None)
+        with connection as transport:
+            result = private_session(settings, engine, account=args.account, confirmation=confirmation,
+                                     master_sha256=args.master_sha256, action=action, quota_config=youtube_config(settings.configs_dir),
+                                     transport=transport, consent=partial(upload_desktop_consent, opener=webbrowser.open))
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if action == "check" or result["state"] in ("COMPLETED", "REMOTE_VIDEO_FOUND") else 2
+    except (ReviewError, VerificationError, QuotaRefused) as exc:
+        print(exc.code, file=sys.stderr)
+        return 2
+    except (ValueError, OSError):
+        print("PRIVATE_SESSION_INPUT_OR_STORAGE_UNAVAILABLE", file=sys.stderr)
+        return 2
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="factory", description="AI Content Factory")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    from factory.x_pilot_cli import register as register_x_pilot
+
+    register_x_pilot(sub)
 
     p = sub.add_parser("doctor", help="check the machine and the installation")
     p.add_argument("--quick", action="store_true", help="skip FFmpeg runtime tests")
@@ -595,6 +669,16 @@ def build_parser() -> argparse.ArgumentParser:
         func=cmd_youtube_set_key)
     yt.add_parser("clear-key", help="remove the stored YouTube Data API key").set_defaults(func=cmd_youtube_clear_key)
     yt.add_parser("status", help="credential state and today's quota").set_defaults(func=cmd_youtube_status)
+    private = yt.add_parser("private-session", help="check one confirmed private package locally")
+    private.add_argument("--account", required=True)
+    private.add_argument("--confirmation", required=True, type=Path, help="JSON returned by Review package confirmation")
+    private.add_argument("--master-sha256", required=True)
+    actions = private.add_mutually_exclusive_group()
+    actions.add_argument("--send-one-private", dest="action", action="store_const", const="send",
+                         help="request Google consent and submit this exact private package once")
+    actions.add_argument("--resume-original", dest="action", action="store_const", const="resume",
+                         help="request consent and check the original uncertain session before continuing")
+    private.set_defaults(func=cmd_private_session)
     disc = sub.add_parser("discovery", help="Discovery maintenance").add_subparsers(dest="discovery_command",
                                                                                    required=True)
     p = disc.add_parser("retention", help="purge third-party YouTube data that is due (30 days)")
@@ -646,6 +730,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_kill_switch)
 
     sub.add_parser("recover", help="run crash recovery now").set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("creative-cut", help="assemble a local 15-second cut from pinned, permitted visual references")
+    p.add_argument("--account", required=True, help="the owning Factory account slug")
+    p.add_argument("--packet", required=True, help="production JSON exported from the daily brief")
+    p.add_argument("--shot", required=True, action="append", help="reference SHA-256, once per scene in order")
+    p.add_argument("--narration", help="SHA-256 of a separate account-owned PCM WAV recording, up to 15 seconds")
+    p.add_argument("--narration-rights", choices=["OWN", "LICENSED"], help="rights in the separate narration")
+    p.add_argument("--narration-evidence", help="reference to permission to edit this recording and performance")
+    p.add_argument("--out", required=True, help="a new directory for the finished MP4 and its receipt")
+    p.set_defaults(func=cmd_creative_cut)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

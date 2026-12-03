@@ -51,7 +51,7 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, family, master
+from factory.backend.review import captions, editdoc, family, master, openedit
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
@@ -78,7 +78,7 @@ _JOB_STATUS = {"QUEUED": "QUEUED", "LEASED": "QUEUED", "WAITING_RESOURCE": "QUEU
                "COMPLETED": "NOT_STARTED"}
 FAILURE_SHOWN = ("FAILED", "DEAD_LETTER", "RETRY_SCHEDULED")                 # requeue keeps an old last_error
 QA_REASONS = frozenset({"CORRUPT_MEDIA", "VIDEO_STREAM_MISSING", "AUDIO_STREAM_MISSING", "MEDIA_FORMAT_MISMATCH",
-                        "DURATION_MISMATCH", "BLACK_OUTPUT", "SILENT_AUDIO"})
+                        "DURATION_MISMATCH", "BLACK_OUTPUT", "SILENT_AUDIO", "AUDIO_INTENT_MISMATCH"})
 _FAILURE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*Error: )?([A-Z][A-Z0-9_]*)(?::\s*(.*))?$", re.DOTALL)
 
 
@@ -139,6 +139,9 @@ def _decision(conn: Connection, item: Mapping[str, Any], decision_id: str | None
 
 def reviewable(item: Mapping[str, Any], run: Mapping[str, Any]) -> bool:
     """A suggestion a person can review: its run COMPLETED, its preview READY and its technical QA PASS."""
+    if item.get("selection_source") == editdoc.WHOLE_SOURCE:
+        return (run["state"] == REVIEWABLE_RUN_STATE and run["producer"] == "GENERATIVE"
+                and item["current_edit_version_id"] is not None)
     return (run["state"] == REVIEWABLE_RUN_STATE and item["preview_state"] == "READY"
             and item["suggestion_qa_state"] == "PASS")
 
@@ -159,17 +162,19 @@ class Inputs:
     """The source and transcript rows a version binds, as read (re-checked inside the commit)."""
 
     source: dict[str, Any]
-    transcript: dict[str, Any]
+    transcript: dict[str, Any] | None
 
-    def refs(self) -> tuple[dict[str, str], dict[str, str]]:
+    def refs(self) -> tuple[dict[str, str], dict[str, str] | None]:
         return ({"artifact_id": self.source["id"], "sha256": self.source["sha256"]},
-                {"artifact_id": self.transcript["id"], "sha256": self.transcript["sha256"]})
+                {"artifact_id": self.transcript["id"], "sha256": self.transcript["sha256"]} if self.transcript else None)
 
 
 def _inputs(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[str, Any]) -> Inputs:
     source = _artifact(conn, account, run["source_artifact_id"])
     if source is None or source["artifact_class"] != "SOURCE_LOCAL" or source["state"] != "COMPLETE":
         raise ReviewError("SOURCE_MISSING", "The source video of this project is no longer available.")
+    if item["selection_source"] == editdoc.WHOLE_SOURCE:
+        return Inputs(source, None)
     transcript = _artifact(conn, account, item["transcript_artifact_id"])
     if (transcript is None or transcript["artifact_class"] != tr.ARTIFACT_CLASS or transcript["state"] != "COMPLETE"
             or transcript["pipeline_run_id"] != run["id"]):
@@ -233,6 +238,8 @@ def _transcript_view(paths: MediaPaths, account: str, transcript: Mapping[str, A
 def _inputs_unchanged(conn: Connection, account: str, inputs: Inputs) -> None:
     """Inside the commit: the bound rows are still COMPLETE with the sha256 that was read."""
     for row, code in ((inputs.source, "SOURCE_MISSING"), (inputs.transcript, "TRANSCRIPT_CHANGED")):
+        if row is None:
+            continue
         now = _artifact(conn, account, row["id"])
         if now is None or (now["state"], now["sha256"]) != ("COMPLETE", row["sha256"]):
             raise ReviewError(code, "An input of this clip changed; reload and try again.")
@@ -279,7 +286,8 @@ def _replayed_version(conn: Connection, item: Mapping[str, Any], key: str, diges
 def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, client_request_id: str,
                    expected_item_version: int, based_on_version_id: str | None, first_word: int, last_word: int,
                    framing_policy: str, captions_enabled: bool | None = None,
-                   caption_overrides: dict[str, str] | None = None, actor: str = "ui") -> dict[str, Any]:
+                   caption_overrides: dict[str, str] | None = None, actor: str = "ui",
+                   finish: openedit.Options | str | None = None, finish_manifest: Path | None = None) -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
     if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
@@ -288,9 +296,13 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         if not captions.valid_overrides(caption_overrides):
             raise ReviewError("INVALID_CAPTION_WORD", "Use one printable word per transcript index.", 422)
         body["caption_overrides"] = caption_overrides
+    if finish is not None:
+        body["openedit"] = finish.model_dump() if isinstance(finish, openedit.Options) else finish
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
+        if item["selection_source"] == editdoc.WHOLE_SOURCE:
+            raise ReviewError("WHOLE_COMPOSITION_IMMUTABLE", "Review the complete composition as assembled.", 422)
         replay = _replayed_version(conn, item, client_request_id, digest)
         if replay is not None:
             return {"version": version_dto(replay, current_id=item["current_edit_version_id"]), "replayed": True,
@@ -323,8 +335,20 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         edits = {key: text for key, text in caption_overrides.items() if text != view.words[int(key)].text}
         if edits:
             frozen["overrides"] = edits
+    finishing = base.get("openedit") if frozen["enabled"] and finish != "OFF" else None
+    if isinstance(finish, openedit.Options):
+        if not frozen["enabled"]:
+            raise ReviewError("OPENEDIT_CAPTIONS_REQUIRED", "Enable captions to use OpenEdit.", 422)
+        manifest_sha = openedit.runtime_sha(finish_manifest)
+        if manifest_sha is None:
+            raise ReviewError("OPENEDIT_RUNTIME_UNAVAILABLE", "The local OpenEdit runtime is not configured.", 503)
+        finishing = {"options": finish.model_dump(), "runtime_sha256": manifest_sha,
+                     "rights_version": inputs.source["rights_version"]}
+    if finishing is not None and (inputs.source["rights_class"] not in {"OWN", "LICENSED"}
+                                  or inputs.source["rights_version"] != finishing["rights_version"]):
+        raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "Confirm the current source rights before saving OpenEdit.", 422)
     rng = base["range"]
-    if frozen != base["captions"] and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
+    if (frozen != base["captions"] or finishing != base.get("openedit")) and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
         start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]
     else:
         try:
@@ -332,8 +356,11 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         except editdoc.EditInvalid as exc:
             raise ReviewError("INVALID_EDIT_RANGE", str(exc), 422) from None
         algo = editdoc.EDIT_ALGO
+    if finishing is not None and end - start > openedit.MAX_LENGTH_US:
+        raise ReviewError("OPENEDIT_DURATION_UNSUPPORTED", "OpenEdit supports clips of up to 30 seconds.", 422)
     payload = editdoc.build(source=source_ref, transcript=transcript_ref, first_word=first_word, last_word=last_word,
-                            start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen)
+                            start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen,
+                            finish=finishing)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
         replay = _replayed_version(conn, item, client_request_id, digest)      # authoritative, before the stale check
@@ -346,6 +373,11 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
             raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
         _require_reviewable(conn, account, item)
         _inputs_unchanged(conn, account, inputs)
+        if finishing is not None:
+            now_source = _artifact(conn, account, inputs.source["id"])
+            if (not now_source or now_source["rights_class"] not in {"OWN", "LICENSED"}
+                    or now_source["rights_version"] != finishing["rights_version"]):
+                raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "The source rights changed while saving OpenEdit.")
         parent = item["current_edit_version_id"]
         if parent is None:                                                      # the lazy seed, same transaction
             parent = _insert_version(conn, item, base, based_on=None, actor=actor)["id"]
@@ -511,9 +543,12 @@ def _g2(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> _Checked:
 
 
 def _publication_inputs(conn: Connection, account: str, item_id: str, edit_version_id: str,
-                        artifact_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+                        artifact_id: str, *, social_mock: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
     """Resolve the exact human decision and current source attestation in one database snapshot."""
     item = _item(conn, account, item_id)
+    whole = item["selection_source"] == editdoc.WHOLE_SOURCE
+    if whole and not social_mock:
+        raise ReviewError("WHOLE_PUBLICATION_UNAVAILABLE", "Whole compositions currently support local Review.")
     if item["current_edit_version_id"] != edit_version_id:
         raise ReviewError("VERSION_SUPERSEDED", "The requested edit is not current.")
     decision = _decision(conn, item, item["current_review_decision_id"])
@@ -537,6 +572,8 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
         raise ReviewError("RENDER_MISMATCH", "The approved edit is invalid.") from exc
     if payload_sha != version["payload_sha256"] or master.approval_mismatch(subject, version) is not None:
         raise ReviewError("RENDER_MISMATCH", "The master does not match this edit or its technical check.")
+    if whole and (version["kind"] != editdoc.WHOLE_KIND or version["payload"]["kind"] != editdoc.WHOLE_KIND):
+        raise ReviewError("RENDER_MISMATCH", "The master does not match a whole-composition edit.")
 
     source = _artifact(conn, account, run["source_artifact_id"])
     if (source is None or source["artifact_class"] != "SOURCE_LOCAL" or source["state"] != "COMPLETE"
@@ -551,6 +588,8 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
         ingest.check_attestation(source["rights_class"], source["rights_basis"], source["rights_evidence_note"])
     except ingest.IngestError as exc:
         raise ReviewError(exc.code, exc.message) from exc
+    if whole:
+        _check_whole(conn, account, run, version["payload"])
 
     return subject, {"content_item_id": item_id, "edit_version_id": edit_version_id, "decision_id": decision["id"],
                      "artifact_id": artifact_id, "sha256": subject["sha256"], "source_artifact_id": source["id"],
@@ -565,20 +604,23 @@ class CheckedPublicationMaster:
 
 
 def check_publication_master(engine: Engine, paths: MediaPaths, account: str, item_id: str,
-                             edit_version_id: str, artifact_id: str) -> CheckedPublicationMaster:
+                             edit_version_id: str, artifact_id: str, *,
+                             social_mock: bool = False) -> CheckedPublicationMaster:
     """Hash the approved file without holding a database transaction."""
     with engine.connect() as conn:
-        subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id)
+        subject, binding = _publication_inputs(conn, account, item_id, edit_version_id, artifact_id,
+                                               social_mock=social_mock)
     if not _g2(paths, account, subject).intact:
         raise ReviewError("RENDER_UNAVAILABLE", "The approved master is missing or its bytes changed.")
     return CheckedPublicationMaster(binding, subject["rel_path"], subject["size_bytes"])
 
 
-def confirm_publication_master(conn: Connection, account: str, checked: CheckedPublicationMaster) -> dict[str, Any]:
+def confirm_publication_master(conn: Connection, account: str, checked: CheckedPublicationMaster, *,
+                               social_mock: bool = False) -> dict[str, Any]:
     """Repeat the DB checks in the snapshot that consumes the proof."""
     binding = checked.binding
     current, latest = _publication_inputs(conn, account, binding["content_item_id"], binding["edit_version_id"],
-                                          binding["artifact_id"])
+                                          binding["artifact_id"], social_mock=social_mock)
     if latest != binding or (current["rel_path"], current["size_bytes"]) != (checked.rel_path, checked.size_bytes):
         raise ReviewError("READINESS_CHANGED", "The approval, master or source rights changed during the check.")
     return latest
@@ -604,7 +646,8 @@ def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, e
         raise ReviewError("INVALID_REQUEST", "An approval takes no reason or note.", 422)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
-        if _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
+        whole = item["selection_source"] == editdoc.WHOLE_SOURCE
+        if not whole and _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
             return {"item": item_state(conn, item), "replayed": True}
         row = _artifact(conn, account, subject_artifact_id)
         version = _version(conn, item, edit_version_id)
@@ -627,13 +670,14 @@ def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, e
         raise ReviewError("RENDER_UNAVAILABLE", "The master of this clip is damaged or missing; prepare it again.", 409)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
-        if _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id):
+        replay = _is_replay(conn, item, "APPROVED", edit_version_id, None, None, subject_artifact_id)
+        if replay and not whole:
             return {"item": item_state(conn, item), "replayed": True}
-        if item["version"] != expected_item_version:
+        if not replay and item["version"] != expected_item_version:
             raise ReviewError("STALE_VERSION", "This clip changed in another window; reload it.")
         if edit_version_id != item["current_edit_version_id"]:
             raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
-        _require_reviewable(conn, account, item)
+        run = _require_reviewable(conn, account, item)
         version = _version(conn, item, edit_version_id)
         subject = _artifact(conn, account, checked.artifact_id)
         if version is None or subject is None or subject["state"] != "COMPLETE" \
@@ -641,9 +685,20 @@ def _approve(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, e
             raise ReviewError("RENDER_UNAVAILABLE", "This master changed while it was checked; prepare it again.", 409)
         if bound is not None:
             _inputs_unchanged(conn, account, bound)
+        if whole:
+            try:
+                valid = version["kind"] == editdoc.WHOLE_KIND and (
+                    editdoc.payload_sha256(version["payload"]) == version["payload_sha256"])
+            except editdoc.EditInvalid:
+                valid = False
+            if not valid:
+                raise ReviewError("RENDER_MISMATCH", "The whole composition's saved edit changed.")
+            _check_whole(conn, account, run, version["payload"])
         mismatch = master.approval_mismatch(subject, version)
         if mismatch is not None:
             raise ReviewError("RENDER_MISMATCH", f"This master cannot be approved: {mismatch}.", 409)
+        if replay:
+            return {"item": item_state(conn, item), "replayed": True}
         decision = _insert_decision(conn, item, version, "APPROVED", None, None, subject, actor)
         _set_item(conn, item, review_state="APPROVED", current_review_decision_id=decision["id"])
         return {"item": item_state(conn, _item(conn, account, item_id)), "replayed": False}
@@ -673,6 +728,9 @@ def _render_target(conn: Connection, paths: MediaPaths, account: str, item: Mapp
     """The payload to render: the named version, which must be current; or, for ``None``, the virtual seed (v1 if it
     exists, else the seed payload that the write transaction persists)."""
     current = _version(conn, item, item["current_edit_version_id"])
+    if item["selection_source"] == editdoc.WHOLE_SOURCE and (
+            current is None or current["kind"] != editdoc.WHOLE_KIND):
+        raise ReviewError("RENDER_INPUT_INVALID", "The composition has no valid saved version.")
     if edit_version_id is not None:
         if current is None or edit_version_id != current["id"]:
             raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
@@ -698,13 +756,14 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
             run = _require_reviewable(conn, account, item)
             inputs = _inputs(conn, account, item, run)
             payload = _render_target(conn, paths, account, item, run, inputs, edit_version_id)
-            if (payload["source"], payload["transcript"]) != inputs.refs():
+            if (payload["source"], payload.get("transcript")) != inputs.refs():
                 raise ReviewError("TRANSCRIPT_CHANGED", "The transcript of this clip is no longer the one it was made "
                                   "from.")
             payload_sha = editdoc.payload_sha256(payload)
             _params, key = _identity(payload, payload_sha, inputs.source, item["id"], rt)
             winner = _master_under(conn, account, item, key)
-        _transcript_view(paths, account, inputs.transcript)   # full SHA for every NEW / REUSE request round
+        if inputs.transcript is not None:
+            _transcript_view(paths, account, inputs.transcript)   # full SHA for every CLIP_EDIT request round
         if winner is not None and (checked is None or checked.artifact_id != winner["id"]):
             checked = _g2(paths, account, winner)            # this exact master, before the transaction
         try:
@@ -726,7 +785,9 @@ def _request_in(conn: Connection, account: str, item_id: str, *, edit_version_id
     """The request's ONE transaction; None: validate the master it found outside the transaction, then again."""
     _inputs_unchanged(conn, account, inputs)
     item = _item(conn, account, item_id)
-    _require_reviewable(conn, account, item)
+    run = _require_reviewable(conn, account, item)
+    if item["selection_source"] == editdoc.WHOLE_SOURCE:
+        _check_whole(conn, account, run, payload)
     version = _version(conn, item, item["current_edit_version_id"])
     if edit_version_id is not None:
         if version is None or edit_version_id != version["id"]:
@@ -834,11 +895,13 @@ def version_dto(row: Mapping[str, Any], *, current_id: str | None) -> dict[str, 
             "created_by": row["created_by"], "payload_sha256": row["payload_sha256"],
             "based_on_version_id": row["based_on_version_id"], "is_current": row["id"] == current_id,
             "range": _range_dto(rng), "framing": row["payload"]["framing"]["policy"],
-            "captions": row["payload"]["captions"]}
+            "captions": row["payload"]["captions"],
+            **({"openedit": row["payload"]["openedit"]["options"]} if "openedit" in row["payload"] else {})}
 
 
 def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:
-    return {"first_word": rng["first_word"], "last_word": rng["last_word"], "start_us": rng["start_us"],
+    words = {key: rng[key] for key in ("first_word", "last_word") if key in rng}
+    return {**words, "start_us": rng["start_us"],
             "end_us": rng["end_us"], "duration_us": rng["end_us"] - rng["start_us"],
             "time_derivation_algo": rng["time_derivation_algo"]}
 
@@ -865,12 +928,15 @@ def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[
                           "duration_us": item["source_end_us"] - item["source_start_us"],
                           "time_derivation_algo": editdoc.SEED_ALGO}}
     preview = _artifact(conn, account, item["suggestion_preview_artifact_id"])
+    whole = item["selection_source"] == editdoc.WHOLE_SOURCE
+    status = _render_status(conn, account, item, run, rt)
     technical = [r for r in item["suggestion_qa_findings"] or [] if isinstance(r, dict) and r.get("layer") == "technical"]
     return {
         **item_state(conn, item),
         "run_id": item["pipeline_run_id"], "rank": item["rank"], "label": item["label"],
         "reviewable": reviewable(item, run),
-        "technical_check": {"state": item["suggestion_qa_state"],
+        **({"kind": editdoc.WHOLE_KIND} if whole else {}),
+        "technical_check": {"state": item["suggestion_qa_state"] if not whole else status["state"],
                             "reasons": list(technical[0].get("reasons", [])) if technical else []},
         "preview": {"available": preview is not None and preview["state"] == "COMPLETE"
                     and preview["artifact_class"] == "SUGGESTION_PREVIEW" and preview["content_item_id"] == item["id"],
@@ -878,7 +944,7 @@ def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[
         "rights": {"class": item["rights_class_snapshot"], "blocked": item["rights_class_snapshot"] == "UNKNOWN"},
         "why": why(item["reasons"] or []),
         "edit": edit,
-        "approval_render": _render_status(conn, account, item, run, rt),
+        "approval_render": status,
     }
 
 
@@ -922,6 +988,13 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
         inputs = _inputs(conn, account, item, run)
         current = _version(conn, item, item["current_edit_version_id"])
         payload = current["payload"] if current is not None else seed_payload(conn, paths, account, item, run, inputs)
+    if current and current["kind"] == editdoc.WHOLE_KIND:
+        return {"item_id": item["id"], "item_version": item["version"], "persisted": True,
+                "source": {"id": inputs.source["id"], "name": inputs.source["original_name"]},
+                "version": version_dto(current, current_id=current["id"]), "based_on_version_id": current["id"],
+                "range": _range_dto(payload["range"]), "framing": payload["framing"]["policy"],
+                "captions": payload["captions"], "words": [], "word_count": 0,
+                "audio_intent": payload["audio_intent"], "media_duration_us": editdoc.WHOLE_DURATION_US}
     view = _transcript_view(paths, account, inputs.transcript)
     rng = payload["range"]
     low, high = max(0, rng["first_word"] - CONTEXT_WORDS), min(len(view.words), rng["last_word"] + 1 + CONTEXT_WORDS)
@@ -1005,4 +1078,15 @@ def master_file(engine: Engine, paths: MediaPaths, account: str, item_id: str, a
     if (row is None or row["artifact_class"] != master.ARTIFACT_CLASS or row["state"] != "COMPLETE"
             or row["content_item_id"] != item["id"]):
         raise unavailable
+    if item["selection_source"] == editdoc.WHOLE_SOURCE:
+        checked = _g2(paths, account, row)
+        if not checked.intact:
+            raise unavailable
+        return paths.resolve_rel(account, row["rel_path"]), checked.sha256
     return _streamable(paths, account, row, unavailable, "master")
+
+
+def _check_whole(conn, account, run, payload):
+    from factory.backend.services.whole_review import check_current
+
+    check_current(conn, account, payload, _artifact(conn, account, run["source_artifact_id"]), run["id"])

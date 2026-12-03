@@ -166,7 +166,8 @@ def decode_metrics(stderr: str) -> dict[str, Any]:
 
 
 def media_checks(probe: dict[str, Any], expected: dict[str, Any], length_us: int, *, path: Path,
-                 ffmpeg: Callable[[list[str]], ff.RunResult], profile: Mapping[str, Any] | None = None
+                 ffmpeg: Callable[[list[str]], ff.RunResult], profile: Mapping[str, Any] | None = None,
+                 report_audio_samples: bool = False,
                  ) -> tuple[list[str], dict[str, Any]]:
     """S1.5-CHECKS / S1.5-QA2 on a probed file: the stream rules, then the integrity pass, then (only after a clean
     one) the black / silence analysis, with ``profile``'s thresholds (this module's by default; S2.2-SHARED).
@@ -190,6 +191,10 @@ def media_checks(probe: dict[str, Any], expected: dict[str, Any], length_us: int
                 if found["black_us"] * 100 >= base * p["black_min_percent"]:
                     reasons.append(BLACK_OUTPUT)
             if has_audio:
+                if report_audio_samples:
+                    reports = _N_SAMPLES.findall(decoded.stderr)
+                    metrics["audio_samples"] = int(reports[-1]) if reports else 0
+                    metrics["audio_peak_reported"] = bool(_MAX_VOLUME.findall(decoded.stderr))
                 metrics["max_volume_db_x10"] = found["max_volume_db_x10"]
                 peak = found["max_volume_db_x10"]
                 if peak is None or peak <= p["silent_max_volume_db_x10"]:

@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { api, ApiError } from "../api/client";
+import type { Library, Message, Person, Pointer, Ref, Revision } from "./types";
+import { useI18n } from "../i18n";
+
+const blank = ():Person=>({name:"",person:"fictional",consent:null,traits:{},references:[]});
+export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Library;t:Message;onSaved:(p:Pointer)=>void;refresh:()=>Promise<void>;refsOnly:boolean}) {
+  const {lang}=useI18n();
+  const [person,setPerson]=useState<Person>(blank);
+  const [id,setId]=useState(()=>crypto.randomUUID() as string);
+  const [version,setVersion]=useState(0);
+  const [editing,setEditing]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [depictsReal,setDepictsReal]=useState(false);
+  const [expiry,setExpiry]=useState("");
+  const [receipt,setReceipt]=useState("");
+  const [role,setRole]=useState("front");
+  const [rights,setRights]=useState("OWN");
+  const [exclusions,setExclusions]=useState("");
+  const [consentText,setConsentText]=useState("");
+  const [file,setFile]=useState<File|null>(null);
+  const [duration,setDuration]=useState("");
+  const [fileInput,setFileInput]=useState(0);
+  const allowEdit=editing && !busy;
+  function fresh(){setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
+  async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");try{await work()}catch(error){
+    const code=error instanceof ApiError?error.code:null;
+    const reason=code==="LOCAL_CONSENT_REQUIRED"?t("Добавьте действующее согласие для этого человека.","Add active consent for this person."):
+      code==="LOCAL_CONSENT_EXPIRED"?t("Срок согласия истёк.","Consent has expired."):code==="STALE_VERSION"?t("В другой сессии сохранена новая версия.","Another session saved a new version."):String(error);
+    setMessage(t("Черновик сохранён на экране. ","Draft retained. ")+reason)}finally{setBusy(false)}}
+  function open(key:string){void act(async()=>{const row=await api<Revision<Person>>(root+"/documents/character/"+key);
+    setPerson(row.payload);setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
+  function save(){void act(async()=>{const row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
+    setVersion(row.version);setEditing(false);onSaved({id,version:row.version});setMessage(t("Сохранена версия ","Saved version ")+row.version);await refresh()})}
+  function consent(revoke:boolean){void act(async()=>{
+    const key=person.consent??crypto.randomUUID();
+    const old=person.consent ? await api<Revision<unknown>>(root+"/documents/consent/"+key):null;
+    await api(root+"/consents/"+key+"?expected="+(old?.version??0),"PUT",{subject:id,evidence:consentText,expires_at:expiry?new Date(expiry).toISOString():null,status:revoke?"REVOKED":"ACTIVE"});
+    setPerson(p=>({...p,consent:key}));setMessage(revoke?t("Согласие отозвано","Consent revoked"):t("Согласие записано только для локальной подготовки","Consent recorded for local planning only"));
+  })}
+  function attach(){if(!file || !receipt.trim())return;void act(async()=>{
+    const media=file.type.split("/")[0];if(!["image","video","audio"].includes(media??"")||file.size>4*1024*1024)throw Error(t("PNG, JPEG, MP4 или WAV до 4 МиБ","PNG, JPEG, MP4 or WAV up to 4 MiB"));
+    const result=await api<{digest:string}>(root+"/references?media="+media+"&rights="+rights,"POST",undefined,{raw:file});
+    const ref:Ref={role,media:media!,digest:result.digest,rights,evidence:receipt,exclusions,depicts_real_person:depictsReal,duration_s:media==="video"&&duration?Number(duration):null};
+    setPerson(p=>({...p,references:[...p.references,ref]}));setFile(null);setFileInput(n=>n+1);setMessage(t("Референс добавлен в черновик. Сохраните версию.","Reference added to draft. Save the version."));
+  })}
+  return <section className="creative-panel">
+    <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select value={version?id:""} disabled={busy} onChange={e=>e.target.value?open(e.target.value):fresh()}>
+      <option value="">{t("Новый персонаж","New character")}</option>{lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
+      <button disabled={busy} onClick={fresh}>{t("Создать персонажа","Create character")}</button>
+      {version>0 && !editing && <button onClick={()=>setEditing(true)}>{t("Новая версия персонажа","New character version")}</button>}</div>
+    <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):"Identity Locked") :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
+    <fieldset disabled={!allowEdit}><legend>{t("Карточка персонажа","Character Bible")}</legend>
+      <div className="creative-row"><label>{t("Имя персонажа","Character name")}<input value={person.name} maxLength={100} onChange={e=>setPerson({...person,name:e.target.value})}/></label>
+      <label>{t("Тип персонажа","Identity type")}<select value={person.person} onChange={e=>setPerson({...person,person:e.target.value as Person["person"],avatar_rig:e.target.value==="real"?undefined:person.avatar_rig})}><option value="fictional">{t("Вымышленный","Fictional")}</option><option value="real">{t("Реальный человек","Real person")}</option></select></label></div>
+      {person.person==="fictional" && !refsOnly && <label>{t("Риг локального аватара", "Local avatar rig")}
+        <select value={person.avatar_rig ?? "mira/1"} onChange={e=>setPerson({...person,avatar_rig:e.target.value as Person["avatar_rig"]})}>
+          <option value="mira/1">{t("Мира · v1", "Mira · v1")}</option>
+          <option value="tavi/1">{t("Тави · v1", "Tavi · v1")}</option>
+        </select></label>}
+      {!refsOnly && lib.groups.map(g=><details key={g.en}><summary>{g[lang]}</summary><div className="creative-grid">{g.fields.map(f=><label key={f.id}>{f[lang]}<input maxLength={1000} placeholder={t("Не указано","Not specified")} value={person.traits[f.id]??""} onChange={e=>setPerson({...person,traits:{...person.traits,[f.id]:e.target.value}})}/></label>)}</div></details>)}
+      <details open={refsOnly || undefined}><summary>{t("Референсы и права","References and rights")}</summary>
+      <p>{t("Только локально. До 4 МиБ на файл. Права относятся к использованию в этом черновике.","Stored locally. Up to 4 MiB per file. Rights apply to this planning draft.")}</p>
+      <div className="creative-grid">
+        <label>{t("Локальный файл","Local file")}<input key={fileInput} type="file" accept="image/png,image/jpeg,video/mp4,audio/wav" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
+        <label>{t("Роль референса","Reference role")}<select value={role} onChange={e=>setRole(e.target.value)}>{Object.entries({front:t("Анфас","Face"),three_quarter:"¾",profile:t("Профиль","Profile"),expression:t("Эмоция","Expression"),full_body:t("В полный рост","Full body"),wardrobe:t("Одежда","Outfit"),environment:t("Локация","Location"),prop:t("Предмет","Prop"),style:t("Стиль","Style"),motion:t("Камера","Camera motion"),action:t("Действие","Action"),voice:t("Голос","Voice"),ambience:t("Звуковой фон","Ambience"),first_frame:t("Первый кадр","First frame"),last_frame:t("Последний кадр","Last frame")}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+        <label>{t("Права","Rights")}<select value={rights} onChange={e=>setRights(e.target.value)}><option>OWN</option><option>LICENSED</option></select></label>
+        <label>{t("Основание прав","Rights evidence")}<input value={receipt} maxLength={100} onChange={e=>setReceipt(e.target.value)}/></label>
+        <label>{t("Исключения","Exclusions")}<input value={exclusions} onChange={e=>setExclusions(e.target.value)}/></label>
+        <label><input type="checkbox" checked={depictsReal} onChange={e=>setDepictsReal(e.target.checked)}/>{t("Изображён реальный человек","Depicts a real person")}</label>
+        {file?.type.startsWith("video/")&&<label>{t("Длительность референса, с","Reference duration, s")}<input type="number" min=".01" step=".01" value={duration} onChange={e=>setDuration(e.target.value)}/></label>}
+      </div><button disabled={!file||!receipt.trim()} onClick={attach}>{t("Привязать файл","Bind reference")}</button>
+      {person.references.length===0?<p>{t("Нет привязанных референсов.","No bound references.")}</p>:person.references.map((r,i)=><p key={i}>{r.role} · {r.rights} · <code>{r.digest.slice(0,12)}</code> <button onClick={()=>setPerson({...person,references:person.references.filter((_,j)=>i!==j)})}>{t("Убрать","Remove")}</button></p>)}</details>
+    </fieldset>
+    {(person.person==="real"||person.references.some(r=>r.role==="voice"||r.depicts_real_person)||person.consent)&&<fieldset><legend>{t("Согласие на локальную подготовку","Local planning consent")}</legend><label>{t("Основание согласия","Consent evidence")}<input value={consentText} onChange={e=>setConsentText(e.target.value)}/></label>
+      <label>{t("Согласие действует до (необязательно)","Consent expires at (optional)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
+      <button disabled={!allowEdit||!consentText.trim()} onClick={()=>consent(false)}>{t("Записать согласие","Record consent")}</button>
+      <button disabled={busy||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}
+    <button className="creative-primary" onClick={save} disabled={!allowEdit||!person.name.trim()}>{t("Сохранить версию персонажа","Save character version")}</button>
+    <p role="status">{message}</p>
+  </section>
+}

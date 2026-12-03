@@ -17,7 +17,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
-from factory.backend.api.routes import accounts, discovery, integrations, pipeline_runs, queue, review, source_rights, system
+from factory.backend.api.routes import accounts, creative, discovery, integrations, pipeline_runs, queue, review, social, source_rights, system
+from factory.backend.api.routes import avatar, social_daily
 from factory.backend.api.security import require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.services.telemetry import Telemetry
@@ -57,8 +58,10 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     app.state.youtube_verification = ChannelVerification(settings, engine)
     app.state.session_factory = make_session_factory(engine)
     app.state.telemetry = Telemetry(settings)
+    app.include_router(social.batch_router)
+    app.include_router(social_daily.router)
 
-    for module in (system, accounts, discovery, queue, integrations, pipeline_runs, review, source_rights):
+    for module in (system, accounts, creative, discovery, queue, integrations, pipeline_runs, review, social, source_rights, avatar):
         app.include_router(module.router)
 
     @app.middleware("http")

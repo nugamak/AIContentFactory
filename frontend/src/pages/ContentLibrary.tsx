@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useContent } from "../api/hooks";
 import { ClipArt } from "../components/ClipArt";
 import { PageHeader } from "../components/PageHeader";
-import { Badge, Button, Callout, Card, DemoBadge, PlatformMark, Segmented } from "../components/primitives";
+import { Badge, Button, ButtonLink, Callout, Card, DemoBadge, PlatformMark, Segmented } from "../components/primitives";
 import { EmptyState, QueryView } from "../components/states";
 import { DEMO_CLIPS, type DemoClip } from "../demo/content";
 import { ReviewLibraryBridge } from "../review/LibraryBridge";
@@ -175,22 +175,22 @@ export function ContentLibrary() {
         title={x.title}
         description={x.description}
         actions={
-          demo && (
-            <>
-              <Segmented
-                name="view"
-                label={x.layout}
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "grid", label: <LayoutGrid size={14} aria-label={x.grid} /> },
-                  { value: "table", label: <List size={14} aria-label={x.table} /> },
-                ]}
-              />
-            </>
-          )
+          <>
+            {account && <ButtonLink to={accountPath(account.slug, "avatar")}>{lang === "ru" ? "Студия аватаров" : "Avatar Studio"}</ButtonLink>}
+            {demo && <Segmented
+              name="view"
+              label={x.layout}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "grid", label: <LayoutGrid size={14} aria-label={x.grid} /> },
+                { value: "table", label: <List size={14} aria-label={x.table} /> },
+              ]}
+            />}
+          </>
         }
       />
+      {account && <Link className="btn" to={accountPath(account.slug, "creative-library")}>{lang === "ru" ? "Библиотека создания видео" : "Creative Library"}</Link>}
       <ReviewLibraryBridge />
       <QueryView query={content}>
         {(real) => (

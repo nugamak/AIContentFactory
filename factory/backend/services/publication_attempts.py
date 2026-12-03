@@ -4,9 +4,9 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, Engine, select, update
 
-from factory.backend.core.ids import canonical_json, sha256_hex
+from factory.backend.core.ids import canonical_json, sha256_hex, utcnow
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Job, Publication, PublicationAttempt, QuotaLedgerEntry
+from factory.backend.database.models import Job, Publication, PublicationAttempt, QuotaLedgerEntry, YouTubeTransfer
 from factory.backend.discovery.quota import Ticket
 from factory.backend.discovery.youtube import VIDEO_ID_RE
 from factory.backend.jobs import fence
@@ -16,7 +16,7 @@ from factory.backend.jobs.queue import YOUTUBE_UPLOAD_STAGE as STAGE
 from factory.backend.jobs.queue import complete_accepted_upload_in
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
-from factory.backend.services import publications
+from factory.backend.services import publications, youtube_markers
 
 OPERATION = "videos.insert"
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
@@ -109,7 +109,7 @@ def _private_package(payload: dict) -> dict:
 
 
 def claim_submission(engine: Engine, paths: MediaPaths, job_id: str, token: str, grant: UploadGrant, *,
-                     reserve_in: Callable[[Connection, str], Ticket]) -> ClaimedSubmission:
+                     reserve_in: Callable[[Connection, str], Ticket], require_confirmed_package: bool = False) -> ClaimedSubmission:
     """Return the bound package only to the caller that committed the first submission claim."""
     if grant.credential not in ("FIXTURE", "OAUTH") or UPLOAD_SCOPE not in grant.scopes:
         raise review.ReviewError("UPLOAD_AUTHORIZATION_REQUIRED", "This connection needs permission to upload.", 403)
@@ -123,10 +123,12 @@ def claim_submission(engine: Engine, paths: MediaPaths, job_id: str, token: str,
         receipt = publications._receipt(conn, grant.account_id, p.content_item_id, p.edit_version_id, grant.connection_id)
     if not receipt or receipt["generation"] != payload["generation"]:
         raise review.ReviewError("PREPARATION_CHANGED", "Prepare the current publication generation.")
-    metadata = canonical_json(_private_package(payload)).encode("utf-8")
+    video = _private_package(payload)
+    metadata = canonical_json(video).encode("utf-8")
     checked = review.check_publication_master(engine, paths, grant.account_id, p.content_item_id, p.edit_version_id,
                                               receipt["artifact_id"])
     with write_transaction(engine) as conn:
+        publications.lock_preparation(conn, grant.account_id, receipt["id"])
         if _bound_job(conn, job_id, token, grant) != payload or kill_switch_engaged(conn):
             raise review.ReviewError("SUBMISSION_STOPPED", "The job changed or the system is stopped.")
         if publications._selected_channel(conn, grant.account_id, grant.connection_id) != grant.channel_id:
@@ -138,6 +140,9 @@ def claim_submission(engine: Engine, paths: MediaPaths, job_id: str, token: str,
             raise review.ReviewError("READINESS_CHANGED", "The preparation needs the current approval and rights.")
         if conn.scalar(select(PublicationAttempt.publication_id).where(PublicationAttempt.publication_id == receipt["id"])):
             raise review.ReviewError("SUBMISSION_ALREADY_CLAIMED", "Reconcile the original attempt before any further upload.")
+        package_sha = sha256_hex(metadata)
+        youtube_markers.check_claim(conn, receipt["id"], receipt["generation"], package_sha, video["snippet"]["description"],
+                                   require_confirmed=require_confirmed_package)
         ticket = reserve_in(conn, OPERATION)
         booked = conn.scalar(select(QuotaLedgerEntry.id).where(
             QuotaLedgerEntry.id == ticket.id, QuotaLedgerEntry.account_id == grant.account_id,
@@ -152,7 +157,10 @@ def claim_submission(engine: Engine, paths: MediaPaths, job_id: str, token: str,
             decision_id=binding["decision_id"], artifact_id=binding["artifact_id"], sha256=binding["sha256"],
             source_artifact_id=binding["source_artifact_id"], size_bytes=checked.size_bytes,
             rights_version=binding["rights_version"], rights_class=binding["rights_class"], channel_id=grant.channel_id,
-            package_sha256=sha256_hex(metadata), lease_digest=sha256_hex(token), state="SUBMITTING"))
+            package_sha256=package_sha, lease_digest=sha256_hex(token), state="SUBMITTING"))
+        if require_confirmed_package:
+            conn.execute(YouTubeTransfer.__table__.insert().values(job_id=job_id, acknowledged=0,
+                                                                   dispatched_end=0, stopped=False))
     return ClaimedSubmission(ticket.id, receipt["id"], grant.channel_id, metadata, checked.rel_path,
                              binding["sha256"], checked.size_bytes)
 
@@ -185,10 +193,17 @@ def _original_attempt(conn: Connection, account: str, publication_id: str, quota
     return row
 
 
-def mark_response_unknown(engine: Engine, account: str, publication_id: str, quota_id: str) -> str:
-    """The original transport lost its response. Its lease may still be held or already reclaimed."""
+def mark_response_unknown(engine: Engine, account: str, publication_id: str, quota_id: str, *,
+                          insert_quota_exhausted: bool = False) -> str:
+    """Park the original attempt and retain any explicit insert-bucket exhaustion from its response."""
     with write_transaction(engine) as conn:
         original = _original_attempt(conn, account, publication_id, quota_id)
+        if insert_quota_exhausted:
+            conn.execute(update(QuotaLedgerEntry).where(
+                QuotaLedgerEntry.id == quota_id, QuotaLedgerEntry.account_id == account,
+                QuotaLedgerEntry.provider == "YOUTUBE", QuotaLedgerEntry.operation == OPERATION,
+                QuotaLedgerEntry.bucket == "VIDEO_UPLOADS", QuotaLedgerEntry.outcome == "RESERVED",
+            ).values(outcome="QUOTA_EXCEEDED", http_status=403, settled_at=utcnow()))
         if original.state != "SUBMITTING":
             return original.state
         conn.execute(update(PublicationAttempt).where(PublicationAttempt.publication_id == publication_id)
@@ -221,5 +236,12 @@ def record_accepted_response(engine: Engine, account: str, publication_id: str, 
         if original.video_id is None:
             conn.execute(update(PublicationAttempt).where(PublicationAttempt.publication_id == publication_id)
                          .values(state="UPLOAD_ACCEPTED", video_id=video_id))
+        _finish_transfer_progress(conn, original.job_id)
         complete_accepted_upload_in(conn, original.job_id, publication_id, video_id)
         return video_id
+
+
+def _finish_transfer_progress(conn: Connection, job_id: str) -> None:
+    size = select(PublicationAttempt.size_bytes).where(PublicationAttempt.job_id == job_id).scalar_subquery()
+    conn.execute(update(YouTubeTransfer).where(YouTubeTransfer.job_id == job_id)
+                 .values(acknowledged=size, dispatched_end=size))

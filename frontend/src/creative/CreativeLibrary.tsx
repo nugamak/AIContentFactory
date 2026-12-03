@@ -1,0 +1,235 @@
+import { Fragment, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api, ApiError } from "../api/client";
+import { useI18n } from "../i18n";
+import { useCurrentAccount, accountPath } from "../layout/AccountContext";
+import { People } from "./People";
+import { DirectorControls, directorWarnings } from "./DirectorControls";
+import { LocalScript } from "./LocalScript";
+import { exportFile, shot } from "./types";
+import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
+import "./creative.css";
+
+const sections = {character:["Персонажи","Characters"],camera:["Камера","Camera"],style:["Стили","Styles"],light:["Свет","Lighting"],
+  recipe:["Рецепты","Prompt recipes"],reference:["Референсы","References"],board:["Раскадровка","Storyboard"],workflow:["Процессы","Workflow presets"]} as const;
+type Section=keyof typeof sections;
+const shotFields: Record<string, [string,string]> = {
+  scene:["Место","Location"],action:["Главное действие","Main action"],start_pose:["Начальная поза","Start pose"],end_state:["Конечное состояние","End state"],
+  target:["Цель камеры или правки","Camera or edit target"],spatial_position:["Расположение объектов","Spatial positions"],outfit:["Одежда","Wardrobe"],
+  emotion:["Видимые признаки эмоции","Visible emotion cues"],dialogue:["Реплика и голос","Dialogue and voice"],preservation:["Что сохранить","What to preserve"],
+  easing:["Ускорение и замедление","Easing"],camera_direction:["Своя инструкция камеры","Custom camera direction"],lighting_direction:["Своя схема света","Custom lighting"],
+  style_direction:["Своя инструкция стиля","Custom art direction"],note:["Дополнительная правка","Additional change"]};
+const detailLabels:Record<string,string>={category:"Категория",direction:"Направление",duration:"Длительность",easing:"Ход движения",end_pose:"Финал",framing:"Композиция",lens_mm:"Объектив, мм",pace:"Темп",start_pose:"Начало",support:"Поддержка",target:"Объект",mode:"Режим",operation:"Операция",scope:"Область применения",contrast:"Контраст",shadows:"Тени",temperature:"Температура",lighting:"Освещение",motion:"Движение",palette:"Палитра",texture:"Фактура",type:"Тип",cameras:"Камеры",recipe:"Рецепт",style:"Стиль",input_schema:"Контракт ввода",requires:"Реквизиты сцены",output:"Результат",compatibility:"Совместимость"};
+const warnings:Record<string,[string,string]>={
+  ...directorWarnings,
+  EXACT_FRAME_PAIR_REQUIRED:["Для режима крайних кадров оставьте два изображения — первое и последнее","For first/last mode select exactly the two frame images"],
+  IMAGE_COUNT_EXCEEDED:["Превышено число изображений","Too many reference images"],AUDIO_COUNT_EXCEEDED:["Превышено число аудиофайлов","Too many audio references"],REFERENCE_COUNT_EXCEEDED:["Слишком много референсов","Too many references in total"],
+  IMAGE_REFERENCE_REQUIRED:["Добавьте референс изображения","Add an image reference"],
+  TARGET_REQUIRED:["Укажите объект правки","Specify the edit target"],PRESERVATION_REQUIRED:["Опишите, что должно сохраниться","Specify what the edit should preserve"],
+  END_STATE_REQUIRED:["Укажите конечное состояние","Specify the end state"],START_POSE_REQUIRED:["Укажите начальную позу","Specify the start pose"],
+  SPATIAL_POSITION_REQUIRED:["Укажите позиции обоих персонажей","Specify both actors’ positions"],
+  STILL_MODEL_REQUIRED:["Для изображения нужен профиль генерации изображений","A still-image model is required"],
+  EDIT_AUTO_DURATION_REQUIRED:["API использует длительность исходного видео при правке","The editing API requires automatic source duration"],
+  PROFILE_UNVERIFIED:["Параметры этого маршрута не проверены","Route capabilities are unverified"],RESOLUTION_UNSUPPORTED:["Разрешение недоступно для этой модели","Resolution unsupported on this model"],
+  DURATION_UNSUPPORTED:["Длительность кадра за пределами профиля","Shot duration outside the model range"],ADAPTIVE_RATIO_REQUIRED:["Для этого режима нужно adaptive","This mode requires adaptive ratio"],
+  PORTRAIT_PROVIDER_AUTHORIZATION_REQUIRED:["Для реального лица нужна отдельная авторизация провайдера","Real faces require separate provider authorization"],MODE_UNVERIFIED:["Поддержка операции не подтверждена","Operation support unverified"],
+  TEXT_LIMIT_UNVERIFIED:["Лимит текста не подтверждён","Text limit unverified"],LONG_DRAFT_REVIEW:["Длинный текст требует проверки","Review this long draft"],
+  VIDEO_COUNT_EXCEEDED:["Слишком много видеореференсов","Too many video references"],REFERENCE_DURATION_UNKNOWN:["Неизвестна длительность референса","Reference duration unknown"],
+  REFERENCE_DURATION_EXCEEDED:["Превышена суммарная длительность референсов","Total reference duration exceeded"],SECOND_CHARACTER_REQUIRED:["Выберите второго персонажа","Select a second character"],
+  FRAME_BINDINGS_REQUIRED:["Нужны привязки первого и последнего кадров","Bind the first and last frames"],VIDEO_REFERENCE_REQUIRED:["Требуется видеореференс","A video reference is required"]};
+
+function Studio({slug}:{slug:string}) {
+  const {lang}=useI18n();
+  const [params]=useSearchParams();
+  const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
+  const entry=params.get("entry")??"", job=params.get("job")??"";
+  const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
+    && [entry,job].every(id=>/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id));
+  const t:Message=(ru,en)=>lang==="ru"?ru:en;
+  const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
+  const [lib,setLib]=useState<Library|null>(null);
+  const [tab,setTab]=useState<Section>("camera");
+  const [search,setSearch]=useState("");
+  const [category,setCategory]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [problem,setProblem]=useState("");
+  const [position,setPosition]=useState(0);
+  const [selected,setSelected]=useState("");
+  const [compiled,setCompiled]=useState<Compiled|null>(null);
+  const [planId,setPlanId]=useState(()=>crypto.randomUUID() as string);
+  const [version,setVersion]=useState(0);
+  const [saved,setSaved]=useState<{sha:string;plan:Plan}|null>(null);
+  const initial=():Plan=>({name:"",goal:"",character:{id:"",version:1},second_character:null,workflow:null,ratio:"9:16",resolution:"720p",language:lang,
+    profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
+  const [plan,setPlan]=useState<Plan>(initial);
+  useEffect(()=>{
+    if(!linked)return;
+    const ctl=new AbortController();
+    setBusy(true);setTab("board");
+    api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
+      .then(row=>{
+        if(ctl.signal.aborted)return;
+        setPlan(row.payload.document.plan);setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+        setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
+      }).catch(e=>{if(!ctl.signal.aborted)setProblem(String(e));})
+      .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
+    return ()=>ctl.abort();
+  },[root,linked,linkedPlan,linkedVersion]);
+  const [references,setReferences]=useState<{key:string;label:string}[]>([]);
+  const first=plan.character, second=plan.second_character;
+  useEffect(()=>{
+    const cancel=new AbortController();
+    setReferences([]);
+    const pointers=[first,second].filter(p=>p?.id);
+    Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p!.id+"?version="+p!.version,"GET",undefined,{signal:cancel.signal})))
+      .then(rows=>{if(!cancel.signal.aborted)setReferences(rows.flatMap(row=>row.payload.references.map(r=>({
+        key:row.id+":"+r.role+":"+r.digest,label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8)}))))})
+      .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
+    return ()=>cancel.abort();
+  },[root,first,second]);
+  useEffect(()=>{const cancel=new AbortController();
+    api<Library>(root,"GET",undefined,{signal:cancel.signal}).then(setLib).catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
+    return ()=>cancel.abort();
+  },[root]);
+  async function refresh(){setLib(await api<Library>(root));}
+  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setProblem("");setMessage("");try{await fn()}catch(e){
+    setProblem(e instanceof ApiError&&e.code==="STALE_VERSION"?t("Сохранена другая версия. Ваш черновик остаётся открыт.","Another version was saved. Your draft is still open."):String(e));
+  }finally{setBusy(false)}}
+  function change(p:Plan){setPlan(p);setCompiled(null);setMessage("");setProblem("")}
+  function selectActor(key: "character" | "second_character", next: Pointer | null) {
+    void act(async () => {
+      const previous = plan[key];
+      let shots = plan.shots;
+      let removed = false;
+      if (previous?.id) {
+        const prefix = previous.id + ":";
+        if (shots.some(s => s.bindings?.some(binding => binding.startsWith(prefix)))) {
+          const keep = new Set<string>();
+          if (next?.id === previous.id) {
+            const row = await api<Revision<Person>>(root + "/documents/character/" + next.id + "?version=" + next.version);
+            for (const ref of row.payload.references) keep.add(prefix + ref.role + ":" + ref.digest);
+          }
+          shots = shots.map(s => {
+            if (!s.bindings) return s;
+            const bindings = s.bindings.filter(binding => !binding.startsWith(prefix) || keep.has(binding));
+            if (bindings.length === s.bindings.length) return s;
+            removed = true;
+            return {...s, bindings};
+          });
+        }
+      }
+      change({...plan, shots, [key]: next ?? (key === "character" ? {id:"", version:1} : null)});
+      if (removed) setMessage(t("Недоступные референсы персонажа сняты с кадров. Проверьте выбор.", "Unavailable character references were removed from the shots. Review the selection."));
+    });
+  }
+  function editShot(values:Partial<Shot>){change({...plan,shots:plan.shots.map((s,i)=>i===position?{...s,...values}:s)})}
+  function navigate(section:Section){setTab(section);setSearch("");setCategory("");setSelected("");}
+  function apply(card:Card){
+    if(card.kind==="workflow"){
+      const cams=card.details.cameras as string[];
+      const moments=[t("Завязка","Opening"),t("Демонстрация","Demonstration"),t("Результат","Outcome")];
+      const actions=[t("Герой замечает предмет","The character notices the object"),t("Герой показывает его в действии","The character demonstrates it"),t("Герой оценивает результат","The character examines the result")];
+      change({...plan,name:plan.name||card.name[lang],goal:plan.goal||card.text[lang],workflow:card.id,shots:moments.map((name,i)=>({...shot(name,actions[i]!),camera:cams[i%cams.length]!,style:String(card.details.style),recipe:String(card.details.recipe)}))});
+      setPosition(0)
+    }else {editShot({[card.kind==="light"?"light":card.kind]:card.id})}
+    navigate("board");setMessage(t("Карточка применена к раскадровке","Card applied to storyboard"));
+  }
+  async function compile(save:boolean){
+    if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
+      setVersion(row.version);setCompiled(row.payload);setSaved({sha:row.payload.sha256,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+    else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
+  }
+  function loadPlan(key:string,ver?:number){void act(async()=>{
+    const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
+    setPlan(row.payload.document.plan);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+    setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
+  })}
+  const current=plan.shots[position]!;
+  const cards=lib?.cards.filter(c=>c.kind===tab)??[];
+  const categories=[...new Set(cards.map(c=>String(c.details.category??c.details.mode??c.provenance)))];
+  const visible=cards.filter(c=>(!category||String(c.details.category??c.details.mode??c.provenance)===category)
+    &&(c.name.ru+" "+c.name.en+" "+c.id+" "+c.text[lang]).toLowerCase().includes(search.toLowerCase()));
+  const card=visible.find(c=>c.id===selected)??visible[0];
+  const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
+  return <section className="creative-studio" aria-labelledby="creative-title">
+    <header><Link to={accountPath(slug,"content")}>← {t("Контент аккаунта","Account content")}</Link><h1 id="creative-title">{t("Библиотека создания видео","Creative Library")}</h1>
+      <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
+    <nav aria-label={t("Разделы библиотеки","Library sections")}>{(Object.keys(sections) as Section[]).map(k=><button key={k} aria-current={tab===k?"page":undefined} disabled={busy} onClick={()=>navigate(k)}>{t(sections[k][0],sections[k][1])}</button>)}</nav>
+    {problem&&<p role="alert">{problem}</p>}{!lib?<p role="status">{problem?<button onClick={()=>void act(refresh)}>{t("Повторить чтение","Reload library")}</button>:t("Загрузка локальной библиотеки…","Loading local library…")}</p>:<>
+    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={p=>setPlan(current =>
+      current === plan && !current.character.id && current.second_character?.id !== p.id ? {...current,character:p} : current
+    )}/></div>
+    {cards.length>0 && <section className="creative-catalog"><div><div className="creative-filters"><label>{t("Поиск карточек","Find cards")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <label>{t("Категория","Category")}<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">{t("Все","All")}</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label></div>
+      <ul aria-label={t("Каталог","Catalog")}>{visible.map(c=><li key={c.id}><button aria-pressed={card?.id===c.id} onClick={()=>setSelected(c.id)}>{c.name[lang]}</button></li>)}</ul>
+      {!visible.length&&<p role="status">{t("По вашему запросу нет карточек.","No cards match your search.")}</p>}</div>
+      {card&&<article><h2>{card.name[lang]}</h2><p>{card.text[lang]}</p><dl><dt>{t("Происхождение","Origin")}</dt><dd>{card.provenance} · v{card.version} · {card.provenance==="factory-original"?t("Авторская карточка Factory","Factory original"):t("Исходная карточка владельца для Factory","Owner-supplied Factory seed")}</dd>
+        {Object.entries(card.details).filter(([k])=>!["slots","exclusions"].includes(k)).map(([k,v])=><div key={k}><dt>{lang==="ru"?(detailLabels[k]??k):k.replaceAll("_"," ")}</dt><dd>{Array.isArray(v)?v.join(", "):String(v)}</dd></div>)}</dl>
+        <p>{t("Текстовое превью. Видеопример отсутствует.","Text preview. No rendered sample.")}</p>
+        <button onClick={()=>exportFile(card.id+".json",card)}>{t("Экспорт карточки","Export card")}</button>
+        <button className="creative-primary" onClick={()=>apply(card)}>{card.kind==="workflow"?t("Применить три сцены","Apply three scenes"):t("Применить к кадру","Apply to shot")}</button></article>}</section>}
+    {tab==="board"&&<fieldset disabled={busy} className="creative-panel"><legend>{t("Раскадровка","Storyboard")}</legend>
+      <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
+      {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
+      {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
+      <button onClick={()=>{setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
+        <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.sha} plan={plan} t={t}
+          job={linked && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
+          apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
+            setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
+      <div className="creative-grid"><label>{t("Название ролика","Video title")}<input value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
+      <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
+      {(["character","second_character"] as const).map(key => {
+        const pointer = plan[key];
+        const characters = lib.documents.filter(d => d.kind === "character");
+        const selectedActor = characters.find(d => d.id === pointer?.id);
+        const otherRole = key === "character" ? plan.second_character : plan.character;
+        return <Fragment key={key}>
+          <label>{key === "character" ? t("Персонаж и версия","Character and version") : t("Второй персонаж","Second character")}
+            <select value={pointer?.id ?? ""} onChange={e => {
+              const actor = characters.find(d => d.id === e.target.value);
+              selectActor(key, actor ? {id:actor.id, version:actor.version} : null);
+            }}>
+              <option value="">{t("Не выбран","None selected")}</option>
+              {characters.map(d => <option value={d.id} key={d.id} disabled={d.id === otherRole?.id}>{d.name}</option>)}
+            </select>
+          </label>
+          {selectedActor && pointer && <label>
+            {key === "character" ? t("Версия основного персонажа","Primary character version") : t("Версия второго персонажа","Second character version")}
+            <select value={pointer.version} onChange={e => selectActor(key, {id:pointer.id, version:Number(e.target.value)})}>
+              {Array.from({length:Math.max(selectedActor.version, pointer.version)}, (_, i) => <option value={i+1} key={i+1}>v{i+1}</option>)}
+            </select>
+          </label>}
+        </Fragment>;
+      })}
+      <label>{t("Профиль вывода","Output profile")}<select value={plan.profile} onChange={e=>change({...plan,profile:e.target.value})}>{Object.entries(lib.profiles).map(([k,p])=><option key={k} value={k}>{p.model??p.provider??k.replaceAll("_"," ")}</option>)}</select></label>
+      {([["ratio",t("Формат кадра","Aspect ratio"),["9:16","16:9","1:1","adaptive"]],["resolution",t("Разрешение","Resolution"),["480p","720p","1080p","4K"]],["language",t("Язык промпта","Prompt language"),["ru","en"]],["music",t("Музыка","Music"),["unspecified","include","exclude"]],["captions",t("Субтитры","Captions"),["unspecified","include","exclude"]]] as const).map(([k,label,opts])=><label key={k}>{label}<select value={plan[k]} onChange={e=>change({...plan,[k]:e.target.value})}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>)}</div>
+      <div className="creative-row">{plan.shots.map((s,i)=><button key={i} aria-pressed={position===i} onClick={()=>setPosition(i)}>{t("Кадр","Shot")} {i+1} · {s.duration}s</button>)}
+        <button disabled={plan.shots.length>=20} onClick={()=>{setPosition(plan.shots.length);change({...plan,shots:[...plan.shots,shot()]})}}>{t("Добавить кадр","Add shot")}</button>
+        <button disabled={plan.shots.length===1} onClick={()=>{setPosition(0);change({...plan,shots:plan.shots.filter((_,i)=>i!==position)})}}>{t("Убрать кадр","Remove shot")}</button></div>
+      <div className="creative-grid">{Object.entries(shotFields).map(([k,label])=><label key={k}>{t(...label)}<input value={String(current[k as keyof Shot])} maxLength={["scene","action"].includes(k)?100:1000} onChange={e=>editShot({[k]:e.target.value})}/></label>)}
+      <label>{t("Фокусное расстояние, мм","Focal length, mm")}<input type="number" min={1} max={1000} value={current.lens_mm??""} onChange={e=>editShot({lens_mm:e.target.value?Number(e.target.value):null})}/></label>
+      <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
+      {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      <DirectorControls settings={plan.director} direction={current.director} shotNumber={position+1}
+        onSettings={director=>change({...plan,director})} onDirection={director=>editShot({director})} t={t}/>
+      {references.length>0&&<fieldset><legend>{t("Референсы выбранного кадра","References for this shot")}</legend>{current.bindings&&<button onClick={()=>editShot({bindings:null})}>{t("Использовать референсы выбранных персонажей","Use selected characters’ references")}</button>}{references.map(ref=><label key={ref.key}><input type="checkbox" checked={current.bindings?.includes(ref.key)??true} onChange={e=>{
+        const keys=current.bindings??references.map(r=>r.key);editShot({bindings:e.target.checked?[...keys,ref.key]:keys.filter(k=>k!==ref.key)})
+      }}/>{ref.label}</label>)}</fieldset>}
+      <p>{t("Здесь можно собрать промпт. Локальный сценарист доступен в ежедневном задании.",
+        "Compile the prompt here. Open a daily assignment to use the local script writer.")}{" "}
+        <Link to={accountPath(slug,"social")}>{t("Ежедневная подготовка","Daily production")}</Link></p>
+      {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
+      <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
+      <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
+      {compiled&&<article><h2>{t("Предпросмотр промпта","Prompt preview")}</h2><p>{compiled.document.duration_s}s · {t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{compiled.document.shots.map(row=><section key={row.number}><h3>{row.start_s}–{row.end_s}s · {row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</h3>
+        {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre></section>)}
+        <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
+        <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></article>}</fieldset>}
+    <p role="status">{message}</p></>}
+  </section>
+}
+
+export function CreativeLibrary(){const {slug}=useCurrentAccount();return slug?<Studio key={slug} slug={slug}/>:null}
