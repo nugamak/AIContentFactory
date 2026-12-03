@@ -546,3 +546,16 @@ the draft. Approval of an earlier master stays in history and a master rendered 
 
 [Post-merge CI #114](https://github.com/nugamak/AIContentFactory/actions/runs/45025129336) passed on Windows and Ubuntu
 and passed the Web UI build and end-to-end tests. Starting S3 requires a separate owner decision.
+
+## 2026-11-23 — S3 local acceptance record
+
+The owner accepted S3-A at `def6856010ba69bb356555c748db8bc0a6f98e64`. The local readiness check binds the current
+approval, exact version and master bytes to the current rights attestation. A future submission must verify them again.
+[PR #41](https://github.com/nugamak/AIContentFactory/pull/41)
+
+The owner accepted S3-B at `75f8ff409508c31d63bb11d0efdcc4beb0cd55ce`. The account can save a YouTube channel ID
+and select its local connection. Verification of channel control requires separate Google consent in S3-C.
+[PR #42](https://github.com/nugamak/AIContentFactory/pull/42)
+
+The owner accepted local Windows, Ubuntu and Web UI verification for these two merges with the explicit
+`CI_NOT_VERIFIED` limitation. Later S3 changes require their own mandatory checks and human acceptance.
