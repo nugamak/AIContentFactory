@@ -57,7 +57,13 @@ def verify_narrated_cut(encoder, source, narration, cut):
         assert len(rgb) == 360*frame_bytes
         sizes = []
         for offset in range(0, len(rgb), frame_bytes):
-            mask = [i for i in range(320) if sum(rgb[offset+3*i:offset+3*i+3]) < 295]
+            frame = rgb[offset:offset+frame_bytes]
+            mask = []
+            for i in range(0, frame_bytes, 3):
+                pixel = frame[i:i+3]
+                # Attribute anti-aliased edges to the nearer of the two authored chin colors.
+                if math.dist(pixel, (24, 50, 59)) < math.dist(pixel, (246, 224, 172)):
+                    mask.append(i//3)
             assert mask
             xs = [i % 32 for i in mask]
             sizes.append((max(xs)-min(xs)+1, mask[-1]//32-mask[0]//32+1))
@@ -83,25 +89,28 @@ def verify_narrated_cut(encoder, source, narration, cut):
     return mouth_error, similarity
 
 
-@pytest.mark.parametrize("take", ["fixed", "changing-depth", "narrated", "phonetic"])
+@pytest.mark.parametrize("take", ["fixed", "changing-depth", "narrated", "phonetic", "aligned"])
 def test_beacon_action_cut_replays_and_honors_withdrawal(migrated, tmp_path, record_testsuite_property, take):
     settings = media_settings(migrated)
     bins = tools_or_skip(settings)
     encoder = encoding_binary(bins.ffmpeg, "ffmpeg")
     assert encoder
     variable = {"fixed": "FACTORY_BEACON_CLIP", "changing-depth": "FACTORY_BEACON_DEPTH_CLIP",
-                "narrated": "FACTORY_BEACON_MARK_CLIP", "phonetic": "FACTORY_BEACON_PHONETIC_CLIP"}[take]
+                "narrated": "FACTORY_BEACON_MARK_CLIP", "phonetic": "FACTORY_BEACON_PHONETIC_CLIP",
+                "aligned": "FACTORY_BEACON_ALIGNED_CLIP"}[take]
     if take != "fixed" and variable not in os.environ:
         pytest.skip(f"Set {variable} to the rendered {take} fixture")
     source = Path(os.environ[variable])
     raw = source.read_bytes()
-    narrated = take in ("narrated", "phonetic")
+    narrated = take in ("narrated", "phonetic", "aligned")
     rights = "LICENSED" if narrated else "OWN"
     evidence = "Original Factory Beacon artwork and motion"
     if take == "narrated":
         evidence = "Factory Beacon art, NVIDIA Mark Open Model License, approved Denis narration trial"
     if take == "phonetic":
         evidence = "Factory Beacon art, Rhubarb phonetic cues, approved Denis narration trial"
+    if take == "aligned":
+        evidence = "Factory Beacon art, native phoneme timings from approved Denis narration trial"
     digest = sha256(raw).hexdigest()
     engine = make_engine(settings.db_url)
     with make_session_factory(engine).begin() as session:

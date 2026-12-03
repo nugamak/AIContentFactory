@@ -25,3 +25,15 @@ The phone control synthesizes the six fixed English phones with eSpeak NG 1.52.0
 | English, 5 s | 29 | 2.12 | 2.55 | 120 |
 
 Both platforms matched the authored silhouette width and height in every decoded source frame. The Russian Creative Library export preserved those dimensions within one pixel over 360 frames and passed restart, account isolation and withdrawal. The listening corpus supplied ten Piper recordings. Three further inputs covered the longer Russian take, three seconds of silence, and two copies of an English utterance separated and surrounded by one-second pauses. All 300 inserted silent centisecond bins gave X. The receipt includes input digests, reference counts and exact cue-track hashes. [Measurements](RHUBARB_RESULTS.json)
+
+## Comparison with native Piper timing
+
+On each system Piper produced 664 token spans on the ten scripts, covering every PCM sample. The Ubuntu set contained 845,568 samples and the Windows set 848,128. Enabling timing reproduced each platform's ten ordinary Piper WAVs byte for byte. The ten separate eSpeak controls also reproduced. The two environments used different ONNX Runtime builds. A timing file from the other recording was rejected before rendering.
+
+The Windows Rhubarb recognizer was compared with Piper's synthesis spans separately for each set of recordings. The comparison selected nine IPA tokens with single-shape reference rules and scored 10 ms bins in the central half of each token. On the Ubuntu-origin speech an exact majority matched for 13 of 42 Russian spans and 18 of 38 English spans. On Windows-origin speech the counts were 17 of 42 and 18 of 38. This measures agreement with the synthesizer's token clock. Independent perceptual assessment remains open. [Results and per-shape counts](PIPER_ALIGNMENT_RESULTS.json)
+
+```text
+python tools/oss-probes/rhubarb_piper_reference.py NEW_WAV_DIRECTORY --rhubarb PATH_TO_RHUBARB
+```
+
+The native-timing fixture also passed the real Russian Factory cut with locally synthesized speech on each OS. The acceptance compares the two authored chin colors to classify anti-aliased boundary pixels before measuring the mouth at each frame. A fixed dark-pixel threshold had excluded both tips of the idle stroke in one Windows frame. The nearest-color check retains the one-pixel tolerance and measured zero dimension change for the Windows-origin cut. [Renderer and reproduction](../../tools/voice-listening/README.md#export-phoneme-timing-with-the-audio)

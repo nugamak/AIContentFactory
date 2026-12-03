@@ -19,3 +19,5 @@ The next voice gate is human listening on the ten paired samples. The cinematic 
 The standalone Beacon tool also renders spoken gestures entirely on CPU. Windows and Ubuntu each generated both test languages and completed the Russian Creative Library export with replay and withdrawal. The next visual comparison is speech-specific mouth shapes. [CPU results](BEACON_CPU_RESULTS.json)
 
 The optional Rhubarb trial produced seven shapes and passed silence, export and replay on both systems. Its lightweight recognizer matched the expected majority shape on one of six isolated English phones. Keep it experimental. Next compare against phone durations emitted by the speech synthesizer itself. [Phone controls and recordings](RHUBARB_QUALIFICATION.md)
+
+Piper's native timing now drives the same seven drawings. Each platform reproduced its ten existing Piper WAVs with timing enabled. Keep the two acoustic comparisons attached to their own recordings and collect a blinded visual judgment of shape quality. [Corpus comparison](RHUBARB_QUALIFICATION.md#comparison-with-native-piper-timing)

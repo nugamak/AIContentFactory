@@ -10,6 +10,7 @@ from contextlib import chdir
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
+import piper_cues
 import rhubarb_cues
 
 SIZE = (320, 320)
@@ -189,11 +190,12 @@ def main():
     driver = parser.add_mutually_exclusive_group()
     driver.add_argument("--mark-model", type=Path, help="Drive the mouth from the narration with the local Avatar Studio model")
     driver.add_argument("--rhubarb", type=Path, help="Generate mouth shapes with an operator-provided Rhubarb executable")
+    driver.add_argument("--piper-alignment", type=Path, help="Use the phoneme timings from synthesis of this exact WAV")
     parser.add_argument("--mark-device", choices=("cuda", "cpu"), help="Mark inference device (default: cuda)")
     args = parser.parse_args()
     if args.mark_device and not args.mark_model:
         parser.error("--mark-device requires --mark-model")
-    if (args.mark_model or args.rhubarb) and not args.audio:
+    if (args.mark_model or args.rhubarb or args.piper_alignment) and not args.audio:
         parser.error("A speech-driven mouth requires --audio")
     data = json.loads(args.landmarks.read_bytes())
     points = data["frames"]
@@ -217,6 +219,8 @@ def main():
             audio.write_bytes(raw)
         if args.rhubarb:
             shapes, phonetic = rhubarb_cues.recognize(args.rhubarb.resolve(), audio, temp, len(points))
+        if args.piper_alignment:
+            shapes, aligned = piper_cues.read_track(args.piper_alignment, audio, audio_digest, len(points))
         if args.mark_model:
             mouth, mark = mark_apertures(audio.resolve(), args.mark_model.resolve(), temp, len(points)//24,
                                          args.mark_device or "cuda")
@@ -245,6 +249,10 @@ def main():
             result["input_audio_sha256"] = audio_digest
         if args.rhubarb:
             result["rhubarb"] = phonetic
+        if args.piper_alignment:
+            result["piper_alignment"] = aligned
+            result["piper_alignment"]["shape_track_sha256"] = hashlib.sha256("".join(shapes).encode("ascii")).hexdigest()
+        if args.rhubarb or args.piper_alignment:
             result["decoded_shapes"] = rhubarb_cues.verify_shapes(str(args.ffmpeg), movie, shapes)
         if mark:
             result["mark"] = mark

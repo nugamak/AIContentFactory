@@ -34,12 +34,24 @@ PROMPTS = {
 }
 
 
+def write_alignment(wav_path, voice, alignments):
+    with wave.open(str(wav_path), "rb") as track:
+        rate, samples = track.getframerate(), track.getnframes()
+    phones = [[item.phoneme, int(item.num_samples)] for item in (alignments or [])]
+    if not phones or any(n < 0 for _, n in phones) or sum(n for _, n in phones) != samples:
+        raise ValueError(f"Incomplete Piper alignment for {wav_path.name}")
+    packet = {"version": 1, "voice": voice, "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
+              "sample_rate": rate, "sample_count": samples, "phonemes": phones}
+    wav_path.with_suffix(".alignment.json").write_text(json.dumps(packet, ensure_ascii=False), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", type=Path)
     parser.add_argument("espeak", type=Path)
     parser.add_argument("espeak_data_parent", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--alignments", action="store_true", help="Save Piper's phoneme durations alongside each WAV")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
@@ -62,15 +74,19 @@ def main():
         raw = config.read_bytes()
         if hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() != config_oid:
             raise ValueError(f"{name} config digest mismatch")
-        voice = PiperVoice.load(model, config_path=config, use_cuda=False)
+        voice = PiperVoice.load(model, config_path=config, use_cuda=False, include_alignments=args.alignments)
         if voice.session.get_providers() != ["CPUExecutionProvider"]:
             raise ValueError("Expected ONNX CPU provider")
+        if args.alignments and len(voice.session.get_outputs()) < 2:
+            raise ValueError("Piper alignment output is unavailable; check the isolated ONNX installation")
         for idx, prompt in enumerate(PROMPTS[lang], 1):
             ident = f"{lang}-{idx}"
             neural = args.output / f"{ident}-piper.wav"
             baseline = args.output / f"{ident}-espeak.wav"
             with wave.open(str(neural), "wb") as track:
-                voice.synthesize_wav(prompt, track)
+                alignments = voice.synthesize_wav(prompt, track, include_alignments=args.alignments)
+            if args.alignments:
+                write_alignment(neural, name, alignments)
             subprocess.run([str(args.espeak), f"--path={args.espeak_data_parent}", "--stdin", "-b", "1",
                             "-v", profile, "-s", "165", "-p", "50", "-w", str(baseline)],
                            input=prompt.encode(), check=True, timeout=30)
