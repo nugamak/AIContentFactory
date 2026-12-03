@@ -1025,6 +1025,36 @@ def versions(engine: Engine, account: str, item_id: str) -> dict[str, Any]:
     return {"item_id": item["id"], "item_version": item["version"], "versions": out}
 
 
+def version_subtitles(engine: Engine, paths: MediaPaths, account: str, item_id: str,
+                      version_id: str) -> str:
+    """Export the frozen range and corrections of a particular version, including a historical one."""
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        version = _version(conn, item, version_id)
+        if version is None:
+            raise ReviewError("VERSION_NOT_FOUND", "Unknown edit version.", 404)
+        run = _require_reviewable(conn, account, item)
+        payload = version["payload"]
+        try:
+            digest = editdoc.payload_sha256(payload)
+        except editdoc.EditInvalid:
+            raise ReviewError("EDIT_INVALID", "The saved edit is invalid.") from None
+        if digest != version["payload_sha256"]:
+            raise ReviewError("EDIT_INVALID", "The saved edit no longer matches its recorded digest.")
+        if not payload["captions"]["enabled"]:
+            raise ReviewError("CAPTIONS_DISABLED", "Captions are off in this version.")
+        inputs = _inputs(conn, account, item, run)
+        if inputs.refs() != (payload["source"], payload["transcript"]):
+            raise ReviewError("TRANSCRIPT_CHANGED", "The saved caption transcript binding changed.")
+    view = _transcript_view(paths, account, inputs.transcript)
+    try:
+        if "openedit" in payload:
+            return openedit.subrip(payload["captions"], view, payload["range"])
+        return captions.subrip(payload["captions"], view, payload["range"])
+    except ValueError:
+        raise ReviewError("CAPTIONS_UNAVAILABLE", "This edit has no exportable timed captions.") from None
+
+
 # -- the S1 preview and S2 master streams ------------------------------------------------------------------------------
 
 _VERIFIED: dict[tuple[str, int, int], str] = {}

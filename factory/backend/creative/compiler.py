@@ -1,5 +1,6 @@
 """A deterministic authoring compiler. All inputs are local data, including user text."""
 import json
+import math
 import re
 from importlib.resources import files
 
@@ -129,6 +130,13 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
             overrides = {"lens_mm":shot.lens_mm, "start_pose":shot.start_pose, "end_pose":shot.end_state,
                          "easing":shot.easing, "target":shot.target}
             camera_plan.update({key:value for key,value in overrides.items() if value})
+            if shot.sensor and shot.lens_mm and plan.ratio != "adaptive":
+                # Spherical-lens adaptation of open-story usedFor/opt. See the bundled license.
+                a, b = map(int, plan.ratio.split(":"))
+                gate = [min(36, 24*a/b), min(24, 36*b/a)]
+                angles = [round(math.degrees(2*math.atan(mm/(2*shot.lens_mm))), 2) for mm in gate]
+                camera_plan["optics"] = {"sensor_mm": [36, 24], "active_gate_mm": gate,
+                                         "horizontal_fov_deg": angles[0], "vertical_fov_deg": angles[1]}
             row["camera_plan"] = camera_plan
         compiled.append(row)
         position += shot.duration
@@ -137,6 +145,10 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
         plan_data = plan.model_dump(mode="json", exclude={"director": True, "shots": {"__all__": {"director"}}})
     else:
         plan_data = plan.model_dump(mode="json")
+    for saved in plan_data["shots"]:
+        for field in ("scene_id", "sensor"):
+            if saved[field] is None:
+                del saved[field]
     data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan_data,
           "character":character,"second_character":secondary,"consent":consent,"cards":provenance,"capabilities":profiles[plan.profile],
           "local_inference_cost":0,"provider_estimate":None,

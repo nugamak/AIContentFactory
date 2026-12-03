@@ -53,12 +53,25 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
     <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):"Identity Locked") :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
     <fieldset disabled={!allowEdit}><legend>{t("Карточка персонажа","Character Bible")}</legend>
       <div className="creative-row"><label>{t("Имя персонажа","Character name")}<input value={person.name} maxLength={100} onChange={e=>setPerson({...person,name:e.target.value})}/></label>
-      <label>{t("Тип персонажа","Identity type")}<select value={person.person} onChange={e=>setPerson({...person,person:e.target.value as Person["person"],avatar_rig:e.target.value==="real"?undefined:person.avatar_rig})}><option value="fictional">{t("Вымышленный","Fictional")}</option><option value="real">{t("Реальный человек","Real person")}</option></select></label></div>
+      <label>{t("Тип персонажа","Identity type")}<select value={person.person} onChange={e => setPerson({
+        ...person, person: e.target.value as Person["person"],
+        ...(e.target.value === "real" ? { avatar_rig: undefined, avatar_voice: undefined } : {}),
+      })}><option value="fictional">{t("Вымышленный","Fictional")}</option><option value="real">{t("Реальный человек","Real person")}</option></select></label></div>
       {person.person==="fictional" && !refsOnly && <label>{t("Риг локального аватара", "Local avatar rig")}
         <select value={person.avatar_rig ?? "mira/1"} onChange={e=>setPerson({...person,avatar_rig:e.target.value as Person["avatar_rig"]})}>
           <option value="mira/1">{t("Мира · v1", "Mira · v1")}</option>
           <option value="tavi/1">{t("Тави · v1", "Tavi · v1")}</option>
         </select></label>}
+      {person.person === "fictional" && !refsOnly && <label>{t("Локальный голос", "Local voice")}
+        <select value={person.avatar_voice ?? ""} onChange={event => {
+          const voice = event.target.value as Person["avatar_voice"];
+          setPerson({ ...person, avatar_voice: voice || undefined });
+        }}>
+          <option value="">{t("Использовать запись WAV", "Use a WAV recording")}</option>
+          <option value="espeak-ru/1">{t("Русский · eSpeak NG v1", "Russian · eSpeak NG v1")}</option>
+          <option value="espeak-en-us/1">{t("Английский (США) · eSpeak NG v1", "English (US) · eSpeak NG v1")}</option>
+        </select>
+      </label>}
       {!refsOnly && lib.groups.map(g=><details key={g.en}><summary>{g[lang]}</summary><div className="creative-grid">{g.fields.map(f=><label key={f.id}>{f[lang]}<input maxLength={1000} placeholder={t("Не указано","Not specified")} value={person.traits[f.id]??""} onChange={e=>setPerson({...person,traits:{...person.traits,[f.id]:e.target.value}})}/></label>)}</div></details>)}
       <details open={refsOnly || undefined}><summary>{t("Референсы и права","References and rights")}</summary>
       <p>{t("Только локально. До 4 МиБ на файл. Права относятся к использованию в этом черновике.","Stored locally. Up to 4 MiB per file. Rights apply to this planning draft.")}</p>

@@ -22,6 +22,8 @@ _versions = EditDocumentVersion.__table__
 
 
 def _intent(receipt):
+    if receipt["audio"] == "take_dialogue_mix" and receipt.get("lines"):
+        return "AUDIBLE"
     if receipt["audio"] == "silent_aac" and receipt["narration"] is None:
         return "INTENTIONAL_SILENCE"
     if receipt["audio"] == "recorded_narration" and receipt["narration"]:
@@ -87,8 +89,9 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
         if receipt["sha256"] != digest or _intent(receipt) != audio_intent:
             daily.fail("WHOLE_ASSEMBLY_MISMATCH")
         entry = daily._entry(conn, account, entry_id)
-        if entry["run_id"]:
-            return _replay(conn, account, entry, job_id)
+        replay = _replay(conn, account, entry, job_id)
+        if replay:
+            return replay
         existing = _source(conn, account, digest)
         data = daily_assembly.output(conn, account, receipt)
     rel, media = _stage(paths, settings, account, job_id, existing, data, receipt)
@@ -99,8 +102,9 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
         if daily_assembly.result(conn, account, packet, job_id) != receipt:
             daily.fail("WHOLE_ASSEMBLY_MISMATCH")
         entry = daily._entry(conn, account, entry_id)
-        if entry["run_id"]:
-            return _replay(conn, account, entry, job_id)
+        replay = _replay(conn, account, entry, job_id)
+        if replay:
+            return replay
         source = _source(conn, account, digest)
         if source != existing:
             daily.fail("WHOLE_SOURCE_CHANGED")
@@ -108,19 +112,25 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
 
 
 def _replay(conn, account, entry, job_id):
-    row = conn.execute(select(_items.c.id, _versions.c.id.label("edit_version_id"), _versions.c.payload)
-        .join(_versions, _versions.c.id == _items.c.current_edit_version_id)
-        .where(_items.c.pipeline_run_id == entry["run_id"], _items.c.account_id == account,
-               _items.c.selection_source == editdoc.WHOLE_SOURCE)).mappings().one_or_none()
-    if row is None or row["payload"]["origin"]["assembly_job_id"] != job_id:
+    if entry["run_id"] and entry["source_mode"] != "WHOLE":
         daily.fail("DAILY_RUN_ALREADY_BOUND")
-    return {"run_id": entry["run_id"], "item_id": row["id"], "edit_version_id": row["edit_version_id"]}
+    row = conn.execute(select(_items.c.id, _items.c.pipeline_run_id, _versions.c.id.label("edit_version_id"), _versions.c.payload)
+        .join(_runs, _runs.c.id == _items.c.pipeline_run_id)
+        .join(_versions, _versions.c.id == _items.c.current_edit_version_id)
+        .where(_runs.c.client_request_id == f"whole-{job_id}", _runs.c.account_id == account, _items.c.account_id == account,
+               _items.c.selection_source == editdoc.WHOLE_SOURCE)).mappings().one_or_none()
+    if row is None:
+        return None
+    if row["payload"]["origin"]["entry_id"] != entry["id"] or row["payload"]["origin"]["assembly_job_id"] != job_id:
+        daily.fail("DAILY_RUN_ALREADY_BOUND")
+    return {"run_id": row["pipeline_run_id"], "item_id": row["id"], "edit_version_id": row["edit_version_id"]}
 
 
 def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source):
     now = utcnow()
     digest = receipt["sha256"]
     rights = [frame["rights"] for frame in receipt["frames"]]
+    rights.extend(line["rights"] for line in receipt.get("lines", {}).values())
     if receipt["narration"]:
         rights.append(receipt["narration"]["rights"])
     if not rights or not set(rights) <= {"OWN", "LICENSED"}:
@@ -153,7 +163,7 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
     title = entry["brief"]["scenario"][:200]
     result = create_whole(conn, account, job_id, title, payload, classification, rights_version)
     conn.execute(daily.entries.update().where(daily.entries.c.id == entry["id"]).values(
-        run_id=result["run_id"], source_mode="WHOLE", source_sha256=digest))
+        run_id=result["run_id"], source_mode="WHOLE", source_sha256=digest, master=None))
     return result
 
 
@@ -191,7 +201,7 @@ def check_current(conn, account, payload, source, run_id):
             or payload["source"] != {"artifact_id": source["id"], "sha256": source["sha256"]}
             or source["rights_class"] not in ("OWN", "LICENSED")):
         daily.fail("WHOLE_SOURCE_RIGHTS_CHANGED")
-    run = conn.execute(select(_runs.c.source_artifact_id, _runs.c.rights_version_snapshot)
+    run = conn.execute(select(_runs.c.source_artifact_id, _runs.c.rights_version_snapshot, _runs.c.config_snapshot)
                        .where(_runs.c.id == run_id, _runs.c.account_id == account)).one()
     if (run.source_artifact_id, run.rights_version_snapshot) != (source["id"], source["rights_version"]):
         daily.fail("WHOLE_SOURCE_RIGHTS_CHANGED")
@@ -202,6 +212,6 @@ def check_current(conn, account, payload, source, run_id):
     entry = daily._entry(conn, account, origin["entry_id"])
     packet = daily.production_packet(conn.engine, slug, entry["id"], connection=conn)
     receipt = daily_assembly.result(conn, account, packet, origin["assembly_job_id"])
-    if (entry["run_id"] != run_id or receipt["sha256"] != source["sha256"]
+    if (run.config_snapshot.get("whole") != origin or receipt["sha256"] != source["sha256"]
             or receipt["packet_sha256"] != origin["packet_sha256"] or _intent(receipt) != payload["audio_intent"]):
         daily.fail("WHOLE_ASSEMBLY_MISMATCH")

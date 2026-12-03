@@ -1,0 +1,131 @@
+{
+  "chatterbox": {
+    "source": "ab55923c27757c90cfcc407baa57dc25a7d25217",
+    "model_repo": "ResembleAI/chatterbox",
+    "model_revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+    "selected_manifest": {
+      "Cangjie5_TC.json": {
+        "bytes": 1920163,
+        "oid": "d77891f84ca1db0d6f7058a4ee081d4bb0bfe88e",
+        "sha256": null
+      },
+      "conds.pt": {
+        "bytes": 107374,
+        "oid": "e13b43d1ce809473454627428ff413ebfc7e8660",
+        "sha256": "6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e"
+      },
+      "grapheme_mtl_merged_expanded_v1.json": {
+        "bytes": 69989,
+        "oid": "d27fb3f2fd38ca39b7bbfbf83a13b3c617e551df",
+        "sha256": null
+      },
+      "s3gen.pt": {
+        "bytes": 1057165844,
+        "oid": "d4ef76740efef1aeb5eb1415214083288cf2cfde",
+        "sha256": "9b9ff07e60b20c136e2b1b3d7563a24604e8d2c4c267888d1ee929dd0151d2a3"
+      },
+      "t3_mtl23ls_v2.safetensors": {
+        "bytes": 2143989752,
+        "oid": "482ccdb7195ef1a44cafee78c72020bdb89c7e86",
+        "sha256": "b1237586127ce98e7800a68e49938eb5092846862aabcb6e17b2fda7889a6c75"
+      },
+      "ve.pt": {
+        "bytes": 5698626,
+        "oid": "adae22451d455ceb0592efc42464cadb21978b2a",
+        "sha256": "4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1"
+      }
+    },
+    "selected_bytes": 3208951748,
+    "vocabulary_bytes_downloaded": 69989,
+    "tokenizer_without_optional_chinese_segmenter": {
+      "network_socket_attempts": 0,
+      "pairs": [
+        {
+          "id": "ru-1",
+          "tokens": 68,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "ru-2",
+          "tokens": 46,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "ru-3",
+          "tokens": 48,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "ru-4",
+          "tokens": 56,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "ru-5",
+          "tokens": 52,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "en-1",
+          "tokens": 50,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "en-2",
+          "tokens": 32,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "en-3",
+          "tokens": 33,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "en-4",
+          "tokens": 40,
+          "unknown": 0,
+          "stress_marks": 0
+        },
+        {
+          "id": "en-5",
+          "tokens": 43,
+          "unknown": 0,
+          "stress_marks": 0
+        }
+      ]
+    },
+    "uncached_chinese_segmenter": "An installed spacy_pkuseg tried to fetch spacy_ontonotes.zip during MTLTokenizer construction. The offline socket guard stopped DNS resolution.",
+    "speech_inference_run": false
+  },
+  "rhvoice": {
+    "source": "8a819d0b481bb40c4c62f5293d1997e5918625c9",
+    "voices": [
+      {
+        "repo": "RHVoice/evgeniy-rus",
+        "revision": "dd971ee1edcca6393c44c4ec2adddb4a88745a89",
+        "readme_blob": "453dd2fc7782086fa40911c2c3bb27a5998ae6ad",
+        "terms": "CC-BY-NC-ND-4.0"
+      },
+      {
+        "repo": "RHVoice/evgeniy-eng",
+        "revision": "c483272eb7ff97936ef7f997e268e1c11478d492",
+        "readme_blob": "453dd2fc7782086fa40911c2c3bb27a5998ae6ad",
+        "terms": "CC-BY-NC-ND-4.0"
+      }
+    ],
+    "ubuntu_version": "1.14.0-3",
+    "ubuntu_compressed_bytes": {
+      "russian": 146747058,
+      "english": 33721728
+    },
+    "speech_inference_run": false
+  }
+}

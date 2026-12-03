@@ -481,6 +481,10 @@ def confirm_daily_for_publication(conn, account, run_id, master):
     row = conn.execute(select(entries.c.plan_id, entries.c.plan_version, entries.c.master).where(
         entries.c.account_id == account, entries.c.run_id == run_id)).mappings().one_or_none()
     if row is None:
+        snapshot = conn.scalar(select(PipelineRun.config_snapshot).where(PipelineRun.id == run_id,
+                                                                         PipelineRun.account_id == account))
+        if ((snapshot or {}).get("whole") or {}).get("method") == "LOCAL_REFERENCE_EDIT":
+            fail("DAILY_MASTER_HANDOFF_REQUIRED")
         return
     if not row["master"] or any(master.get(k) != v for k, v in row["master"].items()):
         fail("DAILY_MASTER_HANDOFF_REQUIRED")

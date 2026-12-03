@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     avatar_model_dir: Path | None = None
     avatar_python: Path | None = None
     avatar_python_sha256: str | None = None
+    avatar_espeak_bin: Path | None = None
+    avatar_espeak_sha256: str | None = None
+    avatar_espeak_data_root: Path | None = None
 
     host: str = "127.0.0.1"
     port: int = 8000
@@ -94,6 +97,9 @@ class Settings(BaseSettings):
     # Deterministic, offline MockAIProvider (AN-7, FA-PROMPT). Off by default: its
     # answers are canned, not judgements. Tests, CI and demos switch it on.
     ai_mock_enabled: bool = False
+
+    # Optional libx264 quality for video shots re-encoded by the local reference cut.
+    reference_cut_video_crf: int | None = Field(default=None, ge=0, le=51)
 
     # Discovery (Phase 5). The YouTube API key is never a setting: it lives in
     # Windows Credential Manager (`factory youtube set-key`) or YOUTUBE_API_KEY.

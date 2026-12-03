@@ -4,9 +4,15 @@ Export the production packet from an account's daily entry. In each shot choose 
 
 Run from the same installation and data directory as the account. Repeat `--shot` once per shot in storyboard order.
 
+For detailed motion references, an operator can set `FACTORY_REFERENCE_CUT_VIDEO_CRF=18` in the worker or CLI environment before rendering a new cut. The value controls libx264 quality when recompressing video shots. Smaller values preserve more detail and increase file size. The allowed range is 0 through 51. The receipt of a cut using this setting records `reference_video_crf`. An unset value uses the encoder's default. Reopening an existing Daily export retrieves its original media and receipt.
+
+For a centered 2D move on an individual still, select its image in the daily assembly form and check **Zoom in on shot**. On the CLI, add `--push-in-shot 2` (where 2 is the shot number). Repeat the flag for additional stills. The cut fits the image to the shot canvas, then moves from the original framing to 1.25× over its full duration, easing at both ends. The frame receipt records `camera_effect: push_in_2d`. The effect runs locally in FFmpeg on the CPU.
+
 ```text
 factory creative-cut --account gaming --packet production.json --shot SHA1 --shot SHA2 --shot SHA3 --out new-export
 ```
+
+To reorder the finished shots while keeping narration on its own track, export a [portable editing project](oss/EDITABLE_TIMELINE.md).
 
 To include narration, upload a standalone PCM WAV into the same account and add `--narration DIGEST --narration-rights OWN --narration-evidence "Permission to edit this original recording"`. Use LICENSED when appropriate. Character-planning voice references are ineligible. Mono and stereo recordings up to 15 seconds are accepted; the recording starts at zero, with silence after its end. Without narration the audio is silent.
 

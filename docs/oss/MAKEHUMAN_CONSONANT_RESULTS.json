@@ -1,0 +1,907 @@
+{
+  "date": "2026-12-03",
+  "platforms": [
+    "windows",
+    "ubuntu"
+  ],
+  "master_size": [
+    480,
+    854
+  ],
+  "crop_xywh": [
+    168,
+    408,
+    144,
+    96
+  ],
+  "threshold": "At least 16 levels in any 8-bit RGB channel. Supported pixels pass the threshold in both the decoded source pair and the decoded master pair at the selected frame.",
+  "visibility": "Source pixel count with a channel change of at least four when toggling the corresponding oral mesh. Each array lists before, after.",
+  "pairs": {
+    "ff-ru": {
+      "voice": "ru_RU-denis-medium",
+      "profiles": [
+        "legacy",
+        "ff"
+      ],
+      "sample_rate": 22050,
+      "fps": 24,
+      "wav_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+      "alignment_sha256": "8fa04cc0f1243c9c46d38ea6a824596d48b84f294b26f696dfcb2282961bf05f",
+      "gltf_sha256": [
+        "6e13d80a97df7c4674290bebc766163a3432e7c978b1a7087e533d333fbd8a9e",
+        "402ad7030054626f3ea519573ba4f17cba9fceac92619faf28148ff9c2aba49e"
+      ],
+      "video_crf": 18,
+      "decoded_pose_matches": [
+        360,
+        360
+      ],
+      "control_frames": 332,
+      "max_control_pixels": 245,
+      "events": [
+        {
+          "phone": "v",
+          "start_sample": 9216,
+          "end_sample": 10496,
+          "frames": [
+            11
+          ],
+          "display_frame": 11,
+          "source_and_master_pixels": 1633,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              455
+            ],
+            "Tongue": [
+              10,
+              7
+            ]
+          },
+          "master_pixels_by_frame": [
+            1813
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 39424,
+          "end_sample": 41216,
+          "frames": [
+            43,
+            44
+          ],
+          "display_frame": 44,
+          "source_and_master_pixels": 2813,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              460
+            ],
+            "Tongue": [
+              10,
+              7
+            ]
+          },
+          "master_pixels_by_frame": [
+            2828,
+            3015
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 58624,
+          "end_sample": 59648,
+          "frames": [
+            64
+          ],
+          "display_frame": 64,
+          "source_and_master_pixels": 1718,
+          "source_visibility_before_after": {
+            "Teeth": [
+              393,
+              430
+            ],
+            "Tongue": [
+              7,
+              13
+            ]
+          },
+          "master_pixels_by_frame": [
+            1916
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 96512,
+          "end_sample": 97536,
+          "frames": [
+            106
+          ],
+          "display_frame": 106,
+          "source_and_master_pixels": 1741,
+          "source_visibility_before_after": {
+            "Teeth": [
+              393,
+              430
+            ],
+            "Tongue": [
+              7,
+              13
+            ]
+          },
+          "master_pixels_by_frame": [
+            1937
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 132666,
+          "end_sample": 133690,
+          "frames": [
+            145
+          ],
+          "display_frame": 145,
+          "source_and_master_pixels": 1743,
+          "source_visibility_before_after": {
+            "Teeth": [
+              588,
+              607
+            ],
+            "Tongue": [
+              190,
+              227
+            ]
+          },
+          "master_pixels_by_frame": [
+            2067
+          ]
+        },
+        {
+          "phone": "f",
+          "start_sample": 163642,
+          "end_sample": 164410,
+          "frames": [
+            178
+          ],
+          "display_frame": 178,
+          "source_and_master_pixels": 3697,
+          "source_visibility_before_after": {
+            "Teeth": [
+              578,
+              604
+            ],
+            "Tongue": [
+              546,
+              180
+            ]
+          },
+          "master_pixels_by_frame": [
+            3868
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 245364,
+          "end_sample": 246132,
+          "frames": [
+            267
+          ],
+          "display_frame": 267,
+          "source_and_master_pixels": 3673,
+          "source_visibility_before_after": {
+            "Teeth": [
+              578,
+              604
+            ],
+            "Tongue": [
+              546,
+              180
+            ]
+          },
+          "master_pixels_by_frame": [
+            3842
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 252276,
+          "end_sample": 253556,
+          "frames": [
+            275
+          ],
+          "display_frame": 275,
+          "source_and_master_pixels": 1685,
+          "source_visibility_before_after": {
+            "Teeth": [
+              260,
+              271
+            ],
+            "Tongue": [
+              2,
+              0
+            ]
+          },
+          "master_pixels_by_frame": [
+            1873
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 258932,
+          "end_sample": 259700,
+          "frames": [
+            282
+          ],
+          "display_frame": 282,
+          "source_and_master_pixels": 1713,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              455
+            ],
+            "Tongue": [
+              10,
+              7
+            ]
+          },
+          "master_pixels_by_frame": [
+            1962
+          ]
+        }
+      ],
+      "utterances": {
+        "windows": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 119808,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997084
+            },
+            {
+              "start_sample": 124218,
+              "end_sample": 190778,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999347
+            },
+            {
+              "start_sample": 195188,
+              "end_sample": 280948,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999386
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 119808,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997084
+            },
+            {
+              "start_sample": 124218,
+              "end_sample": 190778,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999347
+            },
+            {
+              "start_sample": 195188,
+              "end_sample": 280948,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999386
+            }
+          ]
+        ],
+        "ubuntu": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 119808,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.995006
+            },
+            {
+              "start_sample": 124218,
+              "end_sample": 190778,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998921
+            },
+            {
+              "start_sample": 195188,
+              "end_sample": 280948,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999368
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 119808,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.995006
+            },
+            {
+              "start_sample": 124218,
+              "end_sample": 190778,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998921
+            },
+            {
+              "start_sample": 195188,
+              "end_sample": 280948,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.999368
+            }
+          ]
+        ]
+      },
+      "master_sha256": {
+        "windows": [
+          "3aacebd91acaf8aec377a0b09f94b9b0727cfc1cc43e3a47ec0351a545af3ea1",
+          "d2e2bbb684423317195aec133ccaf8b83ddb15250e5c1eb4991e9cc61e6655de"
+        ],
+        "ubuntu": [
+          "30ba0a82faf3b2d42533e7aaf6e5c0c7a4c13f30426420097f1ea248f870beef",
+          "7c05108b0e6045b3c3638c7487e709c1bcdc61ed8d116f0dcd87c697cb016452"
+        ]
+      },
+      "audio_stream_sha256": {
+        "windows": "e3271ffd9a90c2cba3401bf7837fc3937ded7051f1e9378d31c307d539689293",
+        "ubuntu": "a7a2b8dc770639fdd68626f5803eaf91084ce309158353695791ba4231bc0394"
+      }
+    },
+    "ff-en": {
+      "voice": "en_US-joe-medium",
+      "profiles": [
+        "legacy",
+        "ff"
+      ],
+      "sample_rate": 22050,
+      "fps": 24,
+      "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+      "alignment_sha256": "092a4cd541d717fb3392f8c25797972ca09af01e824e0ca55ef8d6aa826f44a2",
+      "gltf_sha256": [
+        "6170d2d1d1fd65efc82d80c4720b05b5c59783d06dc4415d1a4bc01c7737a5e7",
+        "eaa9558e5beb3ec51a67ff0642e84170c60aecb98bd8bd00eca27f9c393f2db7"
+      ],
+      "video_crf": 18,
+      "decoded_pose_matches": [
+        360,
+        360
+      ],
+      "control_frames": 339,
+      "max_control_pixels": 148,
+      "events": [
+        {
+          "phone": "f",
+          "start_sample": 11008,
+          "end_sample": 12032,
+          "frames": [
+            12,
+            13
+          ],
+          "display_frame": 13,
+          "source_and_master_pixels": 2564,
+          "source_visibility_before_after": {
+            "Teeth": [
+              608,
+              591
+            ],
+            "Tongue": [
+              116,
+              189
+            ]
+          },
+          "master_pixels_by_frame": [
+            2805,
+            2844
+          ]
+        },
+        {
+          "phone": "f",
+          "start_sample": 15872,
+          "end_sample": 16896,
+          "frames": [
+            18
+          ],
+          "display_frame": 18,
+          "source_and_master_pixels": 1909,
+          "source_visibility_before_after": {
+            "Teeth": [
+              339,
+              369
+            ],
+            "Tongue": [
+              15,
+              23
+            ]
+          },
+          "master_pixels_by_frame": [
+            2168
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 42240,
+          "end_sample": 43264,
+          "frames": [
+            46,
+            47
+          ],
+          "display_frame": 47,
+          "source_and_master_pixels": 2883,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              460
+            ],
+            "Tongue": [
+              10,
+              7
+            ]
+          },
+          "master_pixels_by_frame": [
+            3006,
+            3061
+          ]
+        },
+        {
+          "phone": "v",
+          "start_sample": 90368,
+          "end_sample": 91392,
+          "frames": [
+            99
+          ],
+          "display_frame": 99,
+          "source_and_master_pixels": 1742,
+          "source_visibility_before_after": {
+            "Teeth": [
+              588,
+              607
+            ],
+            "Tongue": [
+              190,
+              227
+            ]
+          },
+          "master_pixels_by_frame": [
+            2040
+          ]
+        },
+        {
+          "phone": "f",
+          "start_sample": 203380,
+          "end_sample": 204148,
+          "frames": [
+            222
+          ],
+          "display_frame": 222,
+          "source_and_master_pixels": 1677,
+          "source_visibility_before_after": {
+            "Teeth": [
+              393,
+              430
+            ],
+            "Tongue": [
+              7,
+              13
+            ]
+          },
+          "master_pixels_by_frame": [
+            1849
+          ]
+        },
+        {
+          "phone": "f",
+          "start_sample": 244340,
+          "end_sample": 245620,
+          "frames": [
+            266,
+            267
+          ],
+          "display_frame": 266,
+          "source_and_master_pixels": 2733,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              460
+            ],
+            "Tongue": [
+              10,
+              7
+            ]
+          },
+          "master_pixels_by_frame": [
+            2908,
+            2659
+          ]
+        }
+      ],
+      "utterances": {
+        "windows": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997964
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.99831
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997629
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997964
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.99831
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997629
+            }
+          ]
+        ],
+        "ubuntu": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.996913
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997728
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998303
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.996913
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997728
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998303
+            }
+          ]
+        ]
+      },
+      "master_sha256": {
+        "windows": [
+          "7b2975640ed333df5c15805fa5151e1f35ef28dbd292ebadff8b10c272f1d3ff",
+          "072eaccb8039b43146c0fb8c5adf2a28a6f4999bdebd6dd00b2686b170c6b87e"
+        ],
+        "ubuntu": [
+          "e80bb884fc324781a70e367ffa1343d3fdc488db728144656bd868bfa7870fbf",
+          "0690725846b5587eb1911618dbf5430dd8ff6ae8d207bfbb40c31f0663c115ad"
+        ]
+      },
+      "audio_stream_sha256": {
+        "windows": "386afa0a2fff3f9ce45e660f2b16ac3fb2cc8e342a500d8369dab25cc0e77344",
+        "ubuntu": "3aaed761e60ba616a625827d1e3935e2fdbe55d3b2bd612b9821eba2483bc98a"
+      }
+    },
+    "ff-th-en": {
+      "voice": "en_US-joe-medium",
+      "profiles": [
+        "ff",
+        "ff-th"
+      ],
+      "sample_rate": 22050,
+      "fps": 24,
+      "wav_sha256": "7f827a1919f2189955b4fa3d7c5d2efdbc5017392ca880ca1f1a80433f7740eb",
+      "alignment_sha256": "092a4cd541d717fb3392f8c25797972ca09af01e824e0ca55ef8d6aa826f44a2",
+      "gltf_sha256": [
+        "eaa9558e5beb3ec51a67ff0642e84170c60aecb98bd8bd00eca27f9c393f2db7",
+        "18784328c01c11887ea417aa5fc0cb83e4b87f1d17be6e65a4c88be73ba13879"
+      ],
+      "video_crf": 18,
+      "decoded_pose_matches": [
+        360,
+        360
+      ],
+      "control_frames": 339,
+      "max_control_pixels": 151,
+      "events": [
+        {
+          "phone": "\u00f0",
+          "start_sample": 61952,
+          "end_sample": 62464,
+          "frames": [
+            67
+          ],
+          "display_frame": 67,
+          "source_and_master_pixels": 992,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              410
+            ],
+            "Tongue": [
+              10,
+              6
+            ]
+          },
+          "master_pixels_by_frame": [
+            1192
+          ]
+        },
+        {
+          "phone": "\u00f0",
+          "start_sample": 131386,
+          "end_sample": 132666,
+          "frames": [
+            144
+          ],
+          "display_frame": 144,
+          "source_and_master_pixels": 919,
+          "source_visibility_before_after": {
+            "Teeth": [
+              475,
+              452
+            ],
+            "Tongue": [
+              9,
+              20
+            ]
+          },
+          "master_pixels_by_frame": [
+            1105
+          ]
+        },
+        {
+          "phone": "\u00f0",
+          "start_sample": 146490,
+          "end_sample": 147002,
+          "frames": [
+            160
+          ],
+          "display_frame": 160,
+          "source_and_master_pixels": 933,
+          "source_visibility_before_after": {
+            "Teeth": [
+              475,
+              452
+            ],
+            "Tongue": [
+              9,
+              20
+            ]
+          },
+          "master_pixels_by_frame": [
+            1114
+          ]
+        },
+        {
+          "phone": "\u00f0",
+          "start_sample": 194420,
+          "end_sample": 195188,
+          "frames": [
+            212
+          ],
+          "display_frame": 212,
+          "source_and_master_pixels": 917,
+          "source_visibility_before_after": {
+            "Teeth": [
+              475,
+              452
+            ],
+            "Tongue": [
+              9,
+              20
+            ]
+          },
+          "master_pixels_by_frame": [
+            1131
+          ]
+        },
+        {
+          "phone": "\u00f0",
+          "start_sample": 216180,
+          "end_sample": 216948,
+          "frames": [
+            236
+          ],
+          "display_frame": 236,
+          "source_and_master_pixels": 953,
+          "source_visibility_before_after": {
+            "Teeth": [
+              391,
+              353
+            ],
+            "Tongue": [
+              7,
+              19
+            ]
+          },
+          "master_pixels_by_frame": [
+            1170
+          ]
+        },
+        {
+          "phone": "\u00f0",
+          "start_sample": 224884,
+          "end_sample": 225652,
+          "frames": [
+            245
+          ],
+          "display_frame": 245,
+          "source_and_master_pixels": 995,
+          "source_visibility_before_after": {
+            "Teeth": [
+              475,
+              452
+            ],
+            "Tongue": [
+              9,
+              20
+            ]
+          },
+          "master_pixels_by_frame": [
+            1161
+          ]
+        },
+        {
+          "phone": "\u03b8",
+          "start_sample": 233332,
+          "end_sample": 234100,
+          "frames": [
+            254
+          ],
+          "display_frame": 254,
+          "source_and_master_pixels": 1008,
+          "source_visibility_before_after": {
+            "Teeth": [
+              438,
+              410
+            ],
+            "Tongue": [
+              10,
+              6
+            ]
+          },
+          "master_pixels_by_frame": [
+            1305
+          ]
+        }
+      ],
+      "utterances": {
+        "windows": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997964
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.99831
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997629
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997964
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.99831
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997629
+            }
+          ]
+        ],
+        "ubuntu": [
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.996913
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997728
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998303
+            }
+          ],
+          [
+            {
+              "start_sample": 0,
+              "end_sample": 106240,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.996913
+            },
+            {
+              "start_sample": 110650,
+              "end_sample": 176698,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.997728
+            },
+            {
+              "start_sample": 181108,
+              "end_sample": 259956,
+              "lag_samples": 0,
+              "zero_lag_correlation": 0.998303
+            }
+          ]
+        ]
+      },
+      "master_sha256": {
+        "windows": [
+          "072eaccb8039b43146c0fb8c5adf2a28a6f4999bdebd6dd00b2686b170c6b87e",
+          "908165d5682396088868057ce8b54c9f387fd23ca68b6f800793c18361da4021"
+        ],
+        "ubuntu": [
+          "0690725846b5587eb1911618dbf5430dd8ff6ae8d207bfbb40c31f0663c115ad",
+          "162a17a0c1871ff518769a82e0b6c3a8ba4aef1c9bb2f6c3a21362acba9dd935"
+        ]
+      },
+      "audio_stream_sha256": {
+        "windows": "386afa0a2fff3f9ce45e660f2b16ac3fb2cc8e342a500d8369dab25cc0e77344",
+        "ubuntu": "3aaed761e60ba616a625827d1e3935e2fdbe55d3b2bd612b9821eba2483bc98a"
+      }
+    }
+  }
+}

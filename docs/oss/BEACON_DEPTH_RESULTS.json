@@ -1,0 +1,200 @@
+{
+  "baseline_commit": "4f5136a386f4d3adef567c1ce992d8fddee0c347",
+  "pose_track_sha256": "1f2107fc5ad6aa9622f2d904c57d8fb8a32200b3bfc820ea4d8ad245fdd261d2",
+  "three_version": "0.187.0",
+  "rea": {
+    "target": "three/examples/jsm/utils/SkeletonUtils.js",
+    "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f",
+    "evidence_id": "ev_b3a299bcdf4b6ae42bd9ce414ae179e7ec6168a7cb09c3066931571ba2436f71",
+    "selected_files_parsed": 1,
+    "ast_nodes_visited": 1522
+  },
+  "changes": {
+    "5s": [
+      0,
+      34,
+      68
+    ],
+    "15s": [
+      0,
+      103,
+      206
+    ]
+  },
+  "windows_gpu_renders": {
+    "en": {
+      "decoded_keyframes": [
+        0,
+        17,
+        34,
+        51,
+        68,
+        85,
+        102,
+        119
+      ],
+      "max_joint_error_px": 0,
+      "max_head_mean_absolute_rgb_error": 2.282,
+      "seconds": 5,
+      "frames": 120,
+      "landmarks_sha256": "80469c6bee394738eadac7b43bf3494d1b46fe9153f8670ef70e3c379e77eb45",
+      "mp4_sha256": "13f059b47de3c17fca250d08db962cf3d7c9484cc98944e0b0776f94d7499a05",
+      "input_audio_sha256": "82f846a3bedb4dd188e47d26fb456cdd3074ebf28aaecb71961b6139c50d264c",
+      "mark": {
+        "preparation_s": 2.7029999999999745,
+        "inference_s": 2.7029999999999745,
+        "neural_frames": 150,
+        "neural_fps": 30,
+        "inference_observed_fps": 55.49389567147666,
+        "cuda_heavy": true,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 1185792000,
+        "gpu_device_peak_bytes": 2863665152,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": 39,
+        "gpu_device_initial_bytes": 2604351488,
+        "cpu_seconds": 7.046875,
+        "model_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "jaw_peak": 0.26194
+      },
+      "decoded_mouth": {
+        "frames": 120,
+        "min_px": 1,
+        "max_px": 6,
+        "max_error_px": 0
+      },
+      "wall_s": 14.552
+    },
+    "ru": {
+      "decoded_keyframes": [
+        0,
+        51,
+        103,
+        154,
+        205,
+        256,
+        308,
+        359
+      ],
+      "max_joint_error_px": 0.864,
+      "max_head_mean_absolute_rgb_error": 2.29,
+      "seconds": 15,
+      "frames": 360,
+      "landmarks_sha256": "16cd11d5a67b66a898d0144312bfab2876fe9a5e775bee29e077afbfad589ece",
+      "mp4_sha256": "25e124d5c71418c735ecbe57b0a97e1b25dd492f5bf00dedd02580ae5375416b",
+      "input_audio_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3",
+      "mark": {
+        "preparation_s": 2.811999999999898,
+        "inference_s": 7.875,
+        "neural_frames": 450,
+        "neural_fps": 30,
+        "inference_observed_fps": 57.142857142857146,
+        "cuda_heavy": true,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 1204101120,
+        "gpu_device_peak_bytes": 3050524672,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": 63,
+        "gpu_device_initial_bytes": 2808049664,
+        "cpu_seconds": 12.25,
+        "model_revision": "5451728e07378df93b04523279e134a9993ae71b",
+        "jaw_peak": 0.2325
+      },
+      "decoded_mouth": {
+        "frames": 360,
+        "min_px": 1,
+        "max_px": 5,
+        "max_error_px": 0
+      },
+      "wall_s": 22.146
+    }
+  },
+  "windows_ru_repeat_sha256": "25e124d5c71418c735ecbe57b0a97e1b25dd492f5bf00dedd02580ae5375416b",
+  "ubuntu_cpu_depth_renders": {
+    "depth-5": {
+      "decoded_keyframes": [
+        0,
+        17,
+        34,
+        51,
+        68,
+        85,
+        102,
+        119
+      ],
+      "max_joint_error_px": 0,
+      "max_head_mean_absolute_rgb_error": 2.257,
+      "seconds": 5,
+      "frames": 120,
+      "landmarks_sha256": "80469c6bee394738eadac7b43bf3494d1b46fe9153f8670ef70e3c379e77eb45",
+      "mp4_sha256": "a66d27fd4000de2c8032023903d07cb2257231735a92929fc5921668f4529608"
+    },
+    "fixed-5": {
+      "decoded_keyframes": [
+        0,
+        17,
+        34,
+        51,
+        68,
+        85,
+        102,
+        119
+      ],
+      "max_joint_error_px": 0,
+      "max_head_mean_absolute_rgb_error": 2.257,
+      "seconds": 5,
+      "frames": 120,
+      "landmarks_sha256": "eeab1085a52e5ca0d3b35a68fbdbb079b056eb6f12a8a8fb6f767fad4e2479d3",
+      "mp4_sha256": "b4979ed173557e9e6c9956e0f48c2e37965669b6813b5fb4da9c2806b0f6bb9f"
+    },
+    "depth-15": {
+      "decoded_keyframes": [
+        0,
+        51,
+        103,
+        154,
+        205,
+        256,
+        308,
+        359
+      ],
+      "max_joint_error_px": 0.864,
+      "max_head_mean_absolute_rgb_error": 2.256,
+      "seconds": 15,
+      "frames": 360,
+      "landmarks_sha256": "16cd11d5a67b66a898d0144312bfab2876fe9a5e775bee29e077afbfad589ece",
+      "mp4_sha256": "f3631e727d8aa829821660f7e89d8eb0da7c799f9efe7a669d84246ec450ba40",
+      "input_audio_sha256": "f92d38058ccc39e15e5669c9b9f3e56149dd835902020dba7373fdbc1c8376c3"
+    }
+  },
+  "windows_cpu_depth": {
+    "fixed_5s_sha256": "47e5df77b57c0dd3cad566e8330000cbd1c050d058a8bb6d5b305849097b445b",
+    "depth_5s_sha256": "ddf4a8bc2c5ba64b03b480a06ae808d9a0d206930d94f29e784eda1198fafb1b",
+    "depth_15s_narrated_static_face_sha256": "566303a7ac44502c8fe0af3c9319c3bd01d4a7119da2d54edf0f24547686ab6c"
+  },
+  "narrated_creative_library_cut": {
+    "windows": {
+      "source_sha256": "25e124d5c71418c735ecbe57b0a97e1b25dd492f5bf00dedd02580ae5375416b",
+      "cut_sha256": "af2c83da8db09b47c651a8dc078466208feda68e43b1b0c20e3c9db40add0743",
+      "mouth_max_error_px": 0,
+      "audio_cosine_at_zero_lag": 0.9982369681379906,
+      "fps": 24,
+      "frames_checked": 360,
+      "account_isolation": true,
+      "restart_replay": true,
+      "withdrawal_refused": true
+    },
+    "ubuntu": {
+      "source_sha256": "25e124d5c71418c735ecbe57b0a97e1b25dd492f5bf00dedd02580ae5375416b",
+      "cut_sha256": "3f41fc5f7f98f192a0630f9ca7772aa8e46f9612d2d0ba68074fb73800db2441",
+      "mouth_max_error_px": 0,
+      "audio_cosine_at_zero_lag": 0.9971258518186166,
+      "fps": 24,
+      "frames_checked": 360,
+      "account_isolation": true,
+      "restart_replay": true,
+      "withdrawal_refused": true
+    }
+  },
+  "measurement_scope": "GPU inference was run on Windows. Device memory includes other processes. Linux assembled and verified the Windows-generated speaking action. Audio similarity is the normalized dot product at zero offset."
+}

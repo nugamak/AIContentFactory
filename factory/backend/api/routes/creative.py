@@ -125,7 +125,9 @@ def save_character(slug: str,key: UUID,body: Character,session: VersionWrite,exp
     payload=body.model_dump(mode="json")
     if body.avatar_rig is None:
         payload.pop("avatar_rig")  # Keep the canonical digest of existing character documents.
-    elif body.person != "fictional":
+    if body.avatar_voice is None:
+        payload.pop("avatar_voice")
+    if body.person != "fictional" and (body.avatar_rig or body.avatar_voice):
         fail(422, "AVATAR_FICTIONAL_CHARACTER_REQUIRED")
     consent_for(session,aid,payload,key)
     for ref in body.references:

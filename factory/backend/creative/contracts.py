@@ -7,6 +7,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,79}$")]
+VoiceProfile = Literal["espeak-ru/1", "espeak-en-us/1"]
 
 
 class Document(BaseModel):
@@ -31,6 +32,7 @@ class Reference(Document):
 
 class Character(Document):
     avatar_rig: Literal["mira/1", "tavi/1"] | None = None
+    avatar_voice: VoiceProfile | None = None
     name: Name
     person: Literal["fictional", "real"]
     consent: UUID | None = None
@@ -88,6 +90,8 @@ class ShotDirection(Document):
 
 
 class Shot(Document):
+    scene_id: Annotated[str, StringConstraints(pattern=r"^(?:[a-f0-9-]{36}|legacy:[a-f0-9-]{36}:[1-9][0-9]*:[1-9][0-9]*)$")] | None = None
+    sensor: Literal["full_frame_spherical"] | None = None
     director: ShotDirection | None = None
     scene: Name
     action: Name
@@ -128,3 +132,11 @@ class Plan(Document):
     language: Literal["en", "ru"]
     profile: Literal["structured_previs", "text_brief", "image_brief","ark20","ark25","ark25flash","dreamina_ui","gateway_unknown"]
     workflow: Key | None = None
+
+    @field_validator("shots")
+    @classmethod
+    def unique_scene_ids(cls, shots):
+        ids = [shot.scene_id for shot in shots if shot.scene_id]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Repeated scene ID")
+        return shots

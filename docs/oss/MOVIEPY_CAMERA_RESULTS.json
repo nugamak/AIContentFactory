@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-03",
+  "decision": "DEFER MoviePy integration for this edit. The existing FFmpeg path already delivers the requested geometry in the app, with fewer runtime dependencies.",
+  "fixture": "Original Beacon front portrait. Both controls ease from 1.0x to 1.25x centered on the same reference. 256x256, 17 frames at 8 fps. The GPU timings reported separately include model initialization after verification; CPU timings are labelled by the stages they include.",
+  "reference_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+  "source_commit": "db19920764b5cb1d8aa6863019544fd8ae0d3cce",
+  "source_license": "MIT",
+  "installed_version": "1.0.3",
+  "ffmpeg_writer_git_blob": "7fdd1dd64b2cf448242d71633e35aa9803a5e167",
+  "resize_git_blob": "8636e749aa32838d21fc08b4ae7b0cedcc54df3a",
+  "methods": "MoviePy resize, CompositeVideoClip, and the specified local FFmpeg. Ubuntu reused the Windows installation's pure Python modules and the earlier Linux OpenCV/NumPy/Pillow runtime. FFmpeg 9.0.2 on Windows and 8.0.1 on Ubuntu. Two fresh processes per platform. Windows working set measures the Python process only. See STILL_CAMERA_RESULTS.json for the native control.",
+  "trials": {
+    "windows": {
+      "mp4_sha256": "b05dff0812dbf30ee49c7713bc583586c6616993969c308ee1708d3026b7f51e",
+      "decoded_rgb_sha256": "18c0b3b244743f97f7381b53db43fc2f2299e18e96ae336a546a04c3cbf48514",
+      "render_s": [
+        0.2427,
+        0.2598
+      ],
+      "import_through_encode_s": [
+        1.2372,
+        1.2336
+      ],
+      "python_peak_working_set_bytes": [
+        54272000,
+        54181888
+      ],
+      "eye_separation_first_last_px": [
+        75.29,
+        94.15
+      ],
+      "distinct_decoded_frames": 17,
+      "background_max_mean_adjacent_rgb_change": 0.0
+    },
+    "linux": {
+      "mp4_sha256": "955d376afb3dc365210db2fc4bf6d01a7a3a761691653a943d44a92543a7df76",
+      "decoded_rgb_sha256": "18c0b3b244743f97f7381b53db43fc2f2299e18e96ae336a546a04c3cbf48514",
+      "render_s": [
+        0.2133,
+        0.2033
+      ],
+      "import_through_encode_s": [
+        1.8344,
+        0.7918
+      ],
+      "python_peak_working_set_bytes": [
+        null,
+        null
+      ],
+      "eye_separation_first_last_px": [
+        75.29,
+        94.15
+      ],
+      "distinct_decoded_frames": 17,
+      "background_max_mean_adjacent_rgb_change": 0.0
+    }
+  }
+}

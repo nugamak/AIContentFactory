@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слепое сравнение голосов</title>
+<style>
+*{box-sizing:border-box}body{max-width:52rem;margin:auto;padding:1.5rem;font:1rem/1.5 system-ui;color:#172d32;background:#f8faf8}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15}article{padding:1.4rem 0;border-top:1px solid #9faead}
+.players,.ratings{display:flex;flex-wrap:wrap;gap:1rem}label{font-weight:600;flex:1 1 16rem;min-width:0}audio,select{display:block;width:100%;margin:.3rem 0 1rem}
+button,select{font:inherit;padding:.45rem}.controls{margin:1rem 0 3rem}button:enabled{cursor:pointer}h2{font-size:1.15rem}summary{cursor:pointer}p{max-width:60ch}
+</style>
+<h1>Слепое сравнение голосов</h1>
+<p>Прослушайте обе версии каждой фразы при одинаковой громкости. Сначала оцените, насколько легко разобрать слова. Затем оцените, какой голос естественнее по ритму, ударениям и интонации. Текст фразы можно открыть после прослушивания.</p>
+<main id="pairs"></main><div class="controls"><div id="progress" role="status"></div><button id="save" disabled>Скачать оценки</button></div>
+<script type="application/json" id="stimuli">PACKET_PAYLOAD</script>
+<script>
+const {packet,pairs}=JSON.parse(document.querySelector('#stimuli').textContent);
+const answers={};
+const axes=[['intelligibility','Разборчивость'],['naturalness','Естественность']];
+const choices=[['','Выберите ответ'],['A','Запись A'],['B','Запись B'],['tie','Одинаково'],['unsure','Затрудняюсь оценить']];
+const button=document.querySelector('#save');
+function el(tag,parent,text){const item=document.createElement(tag);parent.append(item);if(text)item.textContent=text;return item}
+function update(){const n=Object.values(answers).filter(row=>axes.every(([id])=>row[id])).length;document.querySelector('#progress').textContent='Оценено пар: '+n+' из '+pairs.length;button.disabled=n!==pairs.length}
+for(const pair of pairs){
+  const card=el('article',document.querySelector('#pairs'));
+  const [language,index]=pair.id.split('-');
+  el('h2',card,(language==='ru'?'Русский':'Английский')+' · '+index);
+  const players=el('div',card);players.className='players';
+  for(const side of ['A','B']){
+    const label=el('label',players,'Запись '+side), audio=el('audio',label);
+    audio.setAttribute('aria-label',pair.id+' '+side);
+    audio.src=pair.audio[side];audio.controls=true;audio.preload='metadata';
+    audio.onplay=()=>document.querySelectorAll('audio').forEach(other=>{if(other!==audio)other.pause()});
+  }
+  const details=el('details',card);el('summary',details,'Текст фразы');el('p',details,pair.prompt);
+  const controls=el('div',card);controls.className='ratings';answers[pair.id]={};
+  for(const [id,title] of axes){
+    const select=el('select',el('label',controls,title));
+    for(const [value,title] of choices){const option=el('option',select,title);option.value=value}
+    select.onchange=()=>{answers[pair.id][id]=select.value;update()};
+  }
+}
+button.onclick=()=>{
+  const data=JSON.stringify({packet,answers},null,2);
+  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  const link=el('a',document.body);link.href=url;link.download='voice-ratings-'+packet.slice(0,12)+'.json';
+  link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+update();
+</script></html>

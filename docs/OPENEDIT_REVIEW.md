@@ -20,6 +20,12 @@ Enable captions in Review, then enable OpenEdit and select a caption style, qual
 
 Save a new edit version. Factory freezes the selected options, runtime manifest SHA and current OWN or LICENSED source rights version with the existing source and transcript bindings. Request the master when ready. The one CPU worker handles the job under the existing lease and cancellation fence, with per-attempt scratch space and bounded rendering. Review the rendered master before approval. Publishing eligibility uses that version, artifact and SHA. An older version keeps its history but does not confer approval on another master. To revert, save a new edit with OpenEdit disabled.
 
+## Download captions from a saved version
+
+Open the clip in Review. In **Version history**, choose **Download subtitles (SRT)** on the version you want. Save a new version first to include a draft correction. A captioned version can be exported before rendering and after a later edit or an application restart. The filename includes the version number and ID.
+
+The timestamps start at the cut. For ordinary captions, the lines and their times match the FFmpeg overlay up to the clip endpoint. For OpenEdit, the file has one cue per timed word supplied to the renderer. SRT carries the text and timing. Use the rendered video to retain the font, layout and animation. [Real clip acceptance](oss/EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt)
+
 ## Offline execution
 
 OpenEdit runs the two allowlisted local commands for caption generation and render against a Factory-owned HTML template and a dedicated attempt directory. Provider configuration and credentials are excluded from the child environment. The process uses explicitly configured binaries, a throwaway browser profile and a dead external proxy. Deployments requiring hard egress isolation should enforce the same OS network policy used in the Ubuntu acceptance run. Factory's standard FFmpeg captions remain available if the optional runtime is absent.

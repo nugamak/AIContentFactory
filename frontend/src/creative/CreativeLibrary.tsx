@@ -6,7 +6,8 @@ import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { LocalScript } from "./LocalScript";
-import { exportFile, shot } from "./types";
+import { ShotRevisionPreview } from "./ShotRevisionPreview";
+import { exportFile, identifiedPlan, shot } from "./types";
 import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
 import "./creative.css";
 
@@ -59,7 +60,7 @@ function Studio({slug}:{slug:string}) {
   const [compiled,setCompiled]=useState<Compiled|null>(null);
   const [planId,setPlanId]=useState(()=>crypto.randomUUID() as string);
   const [version,setVersion]=useState(0);
-  const [saved,setSaved]=useState<{sha:string;plan:Plan}|null>(null);
+  const [saved,setSaved]=useState<{compiled:Compiled;plan:Plan}|null>(null);
   const initial=():Plan=>({name:"",goal:"",character:{id:"",version:1},second_character:null,workflow:null,ratio:"9:16",resolution:"720p",language:lang,
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
@@ -70,8 +71,8 @@ function Studio({slug}:{slug:string}) {
     api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
       .then(row=>{
         if(ctl.signal.aborted)return;
-        setPlan(row.payload.document.plan);setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-        setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
+        setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+        setSaved({compiled:row.payload,plan:row.payload.document.plan});
       }).catch(e=>{if(!ctl.signal.aborted)setProblem(String(e));})
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
@@ -124,6 +125,12 @@ function Studio({slug}:{slug:string}) {
     });
   }
   function editShot(values:Partial<Shot>){change({...plan,shots:plan.shots.map((s,i)=>i===position?{...s,...values}:s)})}
+  function moveShot(offset:number) {
+    const shots=[...plan.shots];
+    const destination=position+offset;
+    shots.splice(destination,0,shots.splice(position,1)[0]!);
+    setPosition(destination);change({...plan,shots});
+  }
   function navigate(section:Section){setTab(section);setSearch("");setCategory("");setSelected("");}
   function apply(card:Card){
     if(card.kind==="workflow"){
@@ -137,13 +144,13 @@ function Studio({slug}:{slug:string}) {
   }
   async function compile(save:boolean){
     if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
-      setVersion(row.version);setCompiled(row.payload);setSaved({sha:row.payload.sha256,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+      setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
     else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
     const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
-    setPlan(row.payload.document.plan);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-    setSaved({sha:row.payload.sha256,plan:row.payload.document.plan});
+    setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+    setSaved({compiled:row.payload,plan:row.payload.document.plan});
   })}
   const current=plan.shots[position]!;
   const cards=lib?.cards.filter(c=>c.kind===tab)??[];
@@ -173,9 +180,9 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={()=>{setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
-        <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.sha} plan={plan} t={t}
+        <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.compiled.sha256} plan={plan} t={t}
           job={linked && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
           apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
@@ -206,11 +213,16 @@ function Studio({slug}:{slug:string}) {
       })}
       <label>{t("Профиль вывода","Output profile")}<select value={plan.profile} onChange={e=>change({...plan,profile:e.target.value})}>{Object.entries(lib.profiles).map(([k,p])=><option key={k} value={k}>{p.model??p.provider??k.replaceAll("_"," ")}</option>)}</select></label>
       {([["ratio",t("Формат кадра","Aspect ratio"),["9:16","16:9","1:1","adaptive"]],["resolution",t("Разрешение","Resolution"),["480p","720p","1080p","4K"]],["language",t("Язык промпта","Prompt language"),["ru","en"]],["music",t("Музыка","Music"),["unspecified","include","exclude"]],["captions",t("Субтитры","Captions"),["unspecified","include","exclude"]]] as const).map(([k,label,opts])=><label key={k}>{label}<select value={plan[k]} onChange={e=>change({...plan,[k]:e.target.value})}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>)}</div>
-      <div className="creative-row">{plan.shots.map((s,i)=><button key={i} aria-pressed={position===i} onClick={()=>setPosition(i)}>{t("Кадр","Shot")} {i+1} · {s.duration}s</button>)}
+      <div className="creative-row">{plan.shots.map((s,i)=><button key={s.scene_id??i} aria-pressed={position===i} onClick={()=>setPosition(i)}>{t("Кадр","Shot")} {i+1} · {s.duration}s</button>)}
         <button disabled={plan.shots.length>=20} onClick={()=>{setPosition(plan.shots.length);change({...plan,shots:[...plan.shots,shot()]})}}>{t("Добавить кадр","Add shot")}</button>
+        <button disabled={!position} onClick={()=>moveShot(-1)}>{t("Переместить раньше","Move earlier")}</button>
+        <button disabled={position===plan.shots.length-1} onClick={()=>moveShot(1)}>{t("Переместить позже","Move later")}</button>
         <button disabled={plan.shots.length===1} onClick={()=>{setPosition(0);change({...plan,shots:plan.shots.filter((_,i)=>i!==position)})}}>{t("Убрать кадр","Remove shot")}</button></div>
       <div className="creative-grid">{Object.entries(shotFields).map(([k,label])=><label key={k}>{t(...label)}<input value={String(current[k as keyof Shot])} maxLength={["scene","action"].includes(k)?100:1000} onChange={e=>editShot({[k]:e.target.value})}/></label>)}
       <label>{t("Фокусное расстояние, мм","Focal length, mm")}<input type="number" min={1} max={1000} value={current.lens_mm??""} onChange={e=>editShot({lens_mm:e.target.value?Number(e.target.value):null})}/></label>
+      {plan.profile==="structured_previs" && <label><input type="checkbox" checked={!!current.sensor}
+        onChange={e=>editShot({sensor:e.target.checked?"full_frame_spherical":null})}/>
+        {t("Рассчитать угол обзора для сенсора 36 × 24 мм и сферического объектива","Calculate field of view for a 36 × 24 mm sensor and spherical lens")}</label>}
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
       <DirectorControls settings={plan.director} direction={current.director} shotNumber={position+1}
@@ -224,7 +236,9 @@ function Studio({slug}:{slug:string}) {
       {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
+      {compiled && saved && <ShotRevisionPreview saved={saved.compiled} preview={compiled} version={version} planId={planId} t={t}/>}
       {compiled&&<article><h2>{t("Предпросмотр промпта","Prompt preview")}</h2><p>{compiled.document.duration_s}s · {t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{compiled.document.shots.map(row=><section key={row.number}><h3>{row.start_s}–{row.end_s}s · {row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</h3>
+        {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre></section>)}
         <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
         <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></article>}</fieldset>}

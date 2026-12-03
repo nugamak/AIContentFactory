@@ -51,7 +51,7 @@ def cmd_creative_cut(args: argparse.Namespace) -> int:
             return 1
         narration = (args.narration, args.narration_rights, args.narration_evidence)
         result = create_cut(settings, engine, args.account, json.loads(data), args.shot, args.out,
-                            narration_grant=narration if any(narration) else None)
+                            narration_grant=narration if any(narration) else None, push_in_shots=args.push_in_shot)
     except ReviewError as exc:
         print(exc.code, file=sys.stderr)
         return 1
@@ -61,6 +61,23 @@ def cmd_creative_cut(args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(f"{Path(args.out).absolute() / 'cut' / result['output']}\nSHA-256 {result['sha256']}")
+    return 0
+
+
+def cmd_export_timeline(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.creative.edit_timeline import export_timeline
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        print("Configure FFmpeg and ffprobe with FACTORY_FFMPEG_DIR.", file=sys.stderr)
+        return 1
+    try:
+        export_timeline(args.cut, args.out, tools)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(args.out.absolute())
     return 0
 
 
@@ -735,11 +752,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--account", required=True, help="the owning Factory account slug")
     p.add_argument("--packet", required=True, help="production JSON exported from the daily brief")
     p.add_argument("--shot", required=True, action="append", help="reference SHA-256, once per scene in order")
+    p.add_argument("--push-in-shot", type=int, action="append", default=[],
+                   help="apply a centered 1.25x zoom to this numbered still-image shot (repeatable)")
     p.add_argument("--narration", help="SHA-256 of a separate account-owned PCM WAV recording, up to 15 seconds")
     p.add_argument("--narration-rights", choices=["OWN", "LICENSED"], help="rights in the separate narration")
     p.add_argument("--narration-evidence", help="reference to permission to edit this recording and performance")
     p.add_argument("--out", required=True, help="a new directory for the finished MP4 and its receipt")
     p.set_defaults(func=cmd_creative_cut)
+
+    p = sub.add_parser("export-timeline", help="export a completed reference cut as a portable editing project")
+    p.add_argument("--cut", type=Path, required=True, help="directory containing receipt.json and reference-cut.mp4")
+    p.add_argument("--out", type=Path, required=True, help="new .otioz project file")
+    p.set_defaults(func=cmd_export_timeline)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

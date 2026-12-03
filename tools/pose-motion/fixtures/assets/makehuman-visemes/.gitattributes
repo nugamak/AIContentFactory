@@ -1,0 +1,3 @@
+# The exporter checks the original Git blob ID, including line endings.
+*.target -text
+extra-targets-CC0.txt -text

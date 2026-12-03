@@ -14,6 +14,7 @@ from typing import Literal
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.core.ids import hash_payload
+from factory.backend.review.sidecar import serialize
 from factory.backend.selection.transcript_view import TranscriptView, sanitize_label
 
 ALGO = "s2.approval.openedit/1"
@@ -127,6 +128,8 @@ CRF = {"balanced": "22", "high": "18"}
 
 def timed_words(view: TranscriptView, bounds: dict, overrides: dict) -> dict:
     start, end = bounds["start_us"], bounds["end_us"]
+    if not 0 <= bounds["first_word"] <= bounds["last_word"] < len(view.words):
+        raise OpenEditError("Caption word range outside the bound transcript")
     segments: dict[int, list[dict]] = {}
     for index in range(bounds["first_word"], bounds["last_word"] + 1):
         word = view.words[index]
@@ -143,6 +146,22 @@ def timed_words(view: TranscriptView, bounds: dict, overrides: dict) -> dict:
          "text": "".join(w["word"] for w in words), "words": words}
         for words in segments.values()
     ]}
+
+
+def subrip(frozen: dict, view: TranscriptView, bounds: dict) -> str:
+    """Export the word clock supplied to the OpenEdit renderer as plain SubRip cues."""
+    transcript = timed_words(view, bounds, frozen.get("overrides", {}))
+    limit_ms = (bounds["end_us"] - bounds["start_us"]) // 1000
+    cues = []
+    for segment in transcript["segments"]:
+        for word in segment["words"]:
+            start = round(word["start"] * 1000)
+            end = min(limit_ms, round(word["end"] * 1000))
+            if start < end:
+                cues.append((start, end, word["word"].strip()))
+    if not cues:
+        raise OpenEditError("Nothing to subtitle at millisecond resolution")
+    return serialize(cues, "srt")
 
 
 def _page(options: dict, word_count: int) -> str:
