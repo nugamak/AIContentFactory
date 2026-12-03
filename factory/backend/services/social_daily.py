@@ -449,12 +449,13 @@ def bind_master(engine, paths, slug, key, selected, expected_previous=None):
         row = _entry(conn, account, key)
         if not row["run_id"]:
             fail("DAILY_RUN_REQUIRED")
-    checked = check_publication_master(engine, paths, account, selected["item_id"], selected["edit_id"], selected["artifact_id"])
+    checked = check_publication_master(engine, paths, account, selected["item_id"], selected["edit_id"],
+                                       selected["artifact_id"], social_mock=True)
     with write_transaction(engine) as conn:
         _account(conn, slug)
         row = _entry(conn, account, key)
         _plan(conn, account, row["plan_id"], row["plan_version"])
-        binding = confirm_publication_master(conn, account, checked)
+        binding = confirm_publication_master(conn, account, checked, social_mock=True)
         if any(binding[k] != selected[k] for k in ("sha256", "decision_id", "rights_version")):
             fail("DAILY_MASTER_CHANGED")
         source = conn.scalar(select(Artifact.sha256).where(Artifact.id == binding["source_artifact_id"], Artifact.account_id == account))

@@ -199,7 +199,7 @@ def add(factory, *objs):
 
 
 def test_fresh_upgrade_reaches_0006_with_s1_tables_and_job_index(migrated):
-    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0021"
+    assert current_revision(migrated.db_url) == head_revision(migrated.db_url) == "0023"
     assert S1_TABLES <= table_names(migrated)
     assert not any(t.startswith("_alembic_tmp") for t in table_names(migrated))
     assert ddl(migrated, "ix_jobs_pipeline_id") == "CREATE INDEX ix_jobs_pipeline_id ON jobs (pipeline_id)"

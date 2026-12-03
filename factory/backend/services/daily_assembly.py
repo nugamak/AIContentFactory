@@ -156,24 +156,33 @@ def render(ctx):
     return receipt
 
 
+def result(conn, account, packet, job_id):
+    row = conn.execute(_jobs(account, packet["entry_id"]).where(Job.id == job_id)).one_or_none()
+    if not row:
+        daily.fail("CUT_JOB_NOT_FOUND", 404)
+    if row.state != JobState.COMPLETED or not row.result:
+        daily.fail("CUT_RESULT_UNAVAILABLE")
+    _validate(conn, packet, row.payload)
+    _verify_binding(row.result, packet, row.payload)
+    return row.result
+
+
+def output(conn, account, receipt):
+    blob = CreativeReference.__table__
+    where = (blob.c.account_id == account, blob.c.digest == receipt["sha256"], blob.c.media_type == "video/mp4")
+    size = conn.scalar(select(func.length(blob.c.data)).where(*where))
+    if not size or size != receipt["size_bytes"] or size > MAX_RESULT:
+        daily.fail("CUT_OUTPUT_CHANGED")
+    data = conn.scalar(select(blob.c.data).where(*where))
+    if sha256_hex(data) != receipt["sha256"]:
+        daily.fail("CUT_OUTPUT_CHANGED")
+    return data
+
+
 def download(engine, slug, entry_id, job_id, *, video):
-    packet = daily.production_packet(engine, slug, entry_id)
     with engine.connect() as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
         account = daily._account(conn, slug)
-        row = conn.execute(_jobs(account, entry_id).where(Job.id == job_id)).one_or_none()
-        if not row:
-            daily.fail("CUT_JOB_NOT_FOUND", 404)
-        if row.state != JobState.COMPLETED or not row.result:
-            daily.fail("CUT_RESULT_UNAVAILABLE")
-        _validate(conn, packet, row.payload)
-        receipt = row.result
-        _verify_binding(receipt, packet, row.payload)
-        blob = CreativeReference.__table__
-        where = (blob.c.account_id == account, blob.c.digest == receipt["sha256"], blob.c.media_type == "video/mp4")
-        size = conn.scalar(select(func.length(blob.c.data)).where(*where))
-        if not size or size != receipt["size_bytes"] or size > MAX_RESULT:
-            daily.fail("CUT_OUTPUT_CHANGED")
-        data = conn.scalar(select(blob.c.data).where(*where))
-        if sha256_hex(data) != receipt["sha256"]:
-            daily.fail("CUT_OUTPUT_CHANGED")
+        receipt = result(conn, account, packet, job_id)
+        data = output(conn, account, receipt)
         return data if video else receipt

@@ -1,7 +1,7 @@
 export type Framing = "FIT_BLUR" | "CENTER";
 export type ReviewState = "NEW" | "APPROVED" | "REJECTED";
 export interface Range {
-  first_word: number; last_word: number; start_us: number; end_us: number;
+  first_word?: number; last_word?: number; start_us: number; end_us: number;
   duration_us: number; time_derivation_algo: string;
 }
 export interface RenderStatus {
@@ -13,6 +13,7 @@ export interface RenderStatus {
 export interface ReviewItem {
   id: string; run_id: string; rank: number; label: string; item_version: number;
   review_state: ReviewState; current_edit_version_id: string | null; reviewable: boolean;
+  kind?: "WHOLE_COMPOSITION";
   decision: { decision: string; reason_code: string | null; note: string | null; edit_version_id: string | null; decided_at: string } | null;
   technical_check: { state: string; reasons: string[] };
   preview: { available: boolean; artifact_id: string | null };
@@ -42,6 +43,7 @@ export interface EditView {
   based_on_version_id: string | null; range: Range; framing: Framing;
   captions: Captions; words: { index: number; text: string; start_us: number; end_us: number }[];
   word_count: number; media_duration_us: number;
+  audio_intent?: "AUDIBLE" | "INTENTIONAL_SILENCE";
 }
 export interface History { item_id: string; item_version: number; versions: HistoryVersion[] }
 export function captionWords(captions: Captions): CaptionWords {
@@ -63,7 +65,7 @@ export function validCaptionWord(text: string): boolean {
 
 export interface Draft { captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
 export const draftOf = (edit: EditView): Draft => ({
-  first: edit.range.first_word, last: edit.range.last_word, framing: edit.framing,
+  first: edit.range.first_word ?? 0, last: edit.range.last_word ?? 0, framing: edit.framing,
   captions: edit.captions.enabled, overrides: captionWords(edit.captions), expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {

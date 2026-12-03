@@ -23,6 +23,7 @@ Disabled captions carry no style. S2.3-A stores the enabled style and font diges
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -32,6 +33,11 @@ from factory.backend.selection.transcript_view import TranscriptView
 
 SCHEMA = 1
 KIND = "CLIP_EDIT"
+WHOLE_KIND = "WHOLE_COMPOSITION"
+WHOLE_SOURCE = "WHOLE"
+WHOLE_DURATION_US = 15_000_000
+WHOLE_ALGO = "daily.whole/1"
+AUDIO_INTENTS = ("INTENTIONAL_SILENCE", "AUDIBLE")
 SEED_ALGO = "s1.seed/1"
 EDIT_ALGO = "s2.editdoc/1"    # names derive_range with LEAD_US / TAIL_US / MIN_US / MAX_US: any change is s2.editdoc/2
 TIME_ALGOS = (SEED_ALGO, EDIT_ALGO)
@@ -93,7 +99,28 @@ def validate_payload(payload: Any) -> dict[str, Any]:
 
 def payload_sha256(payload: Mapping[str, Any]) -> str:
     """S2-EDITDOC-02: sha256 of the canonical JSON of a valid payload (sorted keys, compact, UTF-8, no NaN)."""
-    return hashlib.sha256(canonical_json(validate_payload(payload))).hexdigest()
+    normalized = validate_whole(payload) if payload.get("kind") == WHOLE_KIND else validate_payload(payload)
+    return hashlib.sha256(canonical_json(normalized)).hexdigest()
+
+
+def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
+    if (set(payload) != {"schema", "kind", "source", "range", "framing", "captions", "audio_intent", "origin"}
+            or type(payload["schema"]) is not int or payload["schema"] != SCHEMA or payload["kind"] != WHOLE_KIND
+            or payload["range"] != {"start_us": 0, "end_us": WHOLE_DURATION_US, "time_derivation_algo": WHOLE_ALGO}
+            or payload["framing"] != {"policy": "FIT_BLUR"} or payload["captions"] != {"enabled": False}
+            or payload["captions"]["enabled"] is not False or payload["audio_intent"] not in AUDIO_INTENTS):
+        raise EditInvalid("invalid whole-composition edit")
+    if not all(type(payload["range"][key]) is int for key in ("start_us", "end_us")):
+        raise EditInvalid("the composition range uses integer microseconds")
+    origin = payload["origin"]
+    if (not isinstance(origin, dict) or set(origin) != {"method", "entry_id", "assembly_job_id", "packet_sha256"}
+            or origin["method"] != "LOCAL_REFERENCE_EDIT"
+            or not all(isinstance(origin[k], str) and re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", origin[k])
+                       for k in ("entry_id", "assembly_job_id"))
+            or not isinstance(origin["packet_sha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", origin["packet_sha256"])):
+        raise EditInvalid("invalid whole-composition provenance")
+    return {**payload, "source": _ref(payload["source"], "source")}
 
 
 def build(*, source: Mapping[str, str], transcript: Mapping[str, str], first_word: int, last_word: int, start_us: int,

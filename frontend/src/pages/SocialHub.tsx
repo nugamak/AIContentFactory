@@ -55,6 +55,12 @@ function Calendar({ hub, slug, submit, busy }: { hub: Hub; slug: string; submit:
             {success && job.mode === "MOCK" && job.post_id?.startsWith("mock:" + job.platform + ":")
               ? <p>{x.receipt} <code>{job.post_id}</code></p> : <p>{x.receiptMissing}</p>}
             <p>{x.quota} <span>${job.cost_usd}</span></p>
+            {job.master && <details><summary>{t("Закреплённый мастер", "Pinned master")}</summary>
+              <div className="social-proof">
+                <div>{t("ID версии", "Version ID")} · <code>{job.master.edit_id}</code></div>
+                <div>{t("ID артефакта", "Artifact ID")} · <code>{job.master.artifact_id}</code></div>
+                <div>{x.hash} <code>{job.master.sha256}</code></div>
+              </div></details>}
             {job.events.length > 0 && <details><summary>{x.history}</summary><ol>{job.events.map((e, i) =>
               <li key={i}><time dateTime={e.at}>{hour.format(new Date(e.at))}</time> · <code>{e.kind}</code>
                 {e.replacement_job_id && hub.jobs.some(other=>other.id===e.replacement_job_id) && <> · <a href={"#social-job-"+e.replacement_job_id}>

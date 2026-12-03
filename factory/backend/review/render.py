@@ -115,6 +115,8 @@ def commit_master(engine: Engine, *, job_id: str, token: str, row: Mapping[str, 
         now_source = conn.execute(select(_art.c.state, _art.c.sha256).where(_art.c.id == source["id"])).first()
         if now_source is None or tuple(now_source) != ("COMPLETE", source["sha256"]):
             raise TransientJobError("the source changed before the commit")
+        if version["kind"] == editdoc.WHOLE_KIND:
+            _check_whole(conn, version, row["account_id"], row["pipeline_run_id"], source["id"])
         if conn.execute(select(_versions.c.id).where(
                 _versions.c.id == version["id"], _versions.c.content_item_id == row["content_item_id"],
                 _versions.c.payload_sha256 == version["payload_sha256"])).first() is None:
@@ -165,15 +167,21 @@ class _Attempt:
             raise m.MasterFailed(m.FFMPEG_MISSING, "ffmpeg / ffprobe not found or not fingerprinted")
         self.runtime = rt
         source = self._source_row(p, run, version)
+        if version["kind"] == editdoc.WHOLE_KIND:
+            with self.engine.connect() as conn:
+                _check_whole(conn, version, p.account_id, p.run_id, source["id"])
         params, key = m.identity(version["payload"], version["payload_sha256"], source["media_info"], item["id"], rt)
         if (key, rt.ffmpeg.sha256, rt.ffprobe.sha256) != (p.producer_key, p.ffmpeg_fingerprint, p.ffprobe_fingerprint):
             raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, "the tools or the recipe changed since the request")
         caption_view = self._transcript(p, version)
+        if version["kind"] == editdoc.WHOLE_KIND:
+            src = self._verified_source(p, source)
         reused = self._reusable(p, key)
         if reused is not None:
             self.ctx.check_cancelled()
             return self._result(p, reused, reused=True)
-        src = self._verified_source(p, source)
+        if version["kind"] != editdoc.WHOLE_KIND:
+            src = self._verified_source(p, source)
         facts = m.source_facts(source["media_info"])
         start, end = self._range(version, facts)
         color = self._color(rt, src, facts.video_index, end - start)
@@ -190,7 +198,9 @@ class _Attempt:
             except (ValueError, FileNotFoundError) as exc:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
         self._render(rt, src, out, version, facts, color, start, end, need)
-        media_info = self._checked(rt, out, params, end - start)
+        intent = m.audio_intent(version["payload"])
+        media_info = (self._checked(rt, out, params, end - start, audio_intent=intent) if intent
+                      else self._checked(rt, out, params, end - start))
         self.ctx.check_cancelled()                                              # after FFmpeg and QA, before the commit
         return self._commit(p, version, source, key, params, rt, color, out, media_info)
 
@@ -215,6 +225,8 @@ class _Attempt:
         if item is None or run is None or version is None or version["payload_sha256"] != p.payload_sha256:
             raise m.MasterFailed(m.RENDER_INPUT_INVALID, "the payload's item, run or version is not in its account")
         try:
+            if version["kind"] != version["payload"].get("kind", editdoc.KIND):
+                raise editdoc.EditInvalid("edit kind mismatch")
             if editdoc.payload_sha256(version["payload"]) != p.payload_sha256:
                 raise editdoc.EditInvalid("payload hash mismatch")
         except editdoc.EditInvalid as exc:
@@ -251,6 +263,8 @@ class _Attempt:
 
     def _transcript(self, p: _Payload, version: dict[str, Any]) -> TranscriptView | None:
         """Full bound-transcript G2 for NEW and every worker REUSE; no DB transaction while hashing."""
+        if version["kind"] == editdoc.WHOLE_KIND:
+            return None
         ref = version["payload"]["transcript"]
         with self.engine.connect() as conn:
             row = conn.execute(select(_art).where(
@@ -383,7 +397,8 @@ class _Attempt:
             raise m.MasterFailed(m.RENDER_FAILED, "FFmpeg wrote no master")
         self.render_s = round(self.deps.clock() - started, 3)
 
-    def _checked(self, rt: m.Runtime, out: Path, params: dict[str, Any], length_us: int) -> dict[str, Any]:
+    def _checked(self, rt: m.Runtime, out: Path, params: dict[str, Any], length_us: int,
+                 *, audio_intent: str | None = None) -> dict[str, Any]:
         """The BT.709 tags, then ``s2.approval.qa/1`` (S2.2-QA): the master's media_info with its QA record."""
         assert rt.tools.ffprobe is not None
         started = self.deps.clock()
@@ -400,16 +415,26 @@ class _Attempt:
         else:
             expected = {k: m.QA_PROFILE[k] for k in ("video_codec", "audio_codec", "width", "height", "fps")}
             reasons, metrics = s1qa.media_checks(probe, expected, length_us, path=out, profile=m.QA_PROFILE,
+                                                 **({"report_audio_samples": True} if audio_intent else {}),
                                                  ffmpeg=lambda args: self._tool(rt.tools.ffmpeg, args, timeout))
+        if audio_intent and isinstance(probe, dict):
+            if m.whole_audio_verified(audio_intent, metrics):
+                if audio_intent == "INTENTIONAL_SILENCE":
+                    reasons = [reason for reason in reasons if reason != s1qa.SILENT_AUDIO]
+            elif not reasons or reasons == [s1qa.SILENT_AUDIO]:
+                reasons.append("AUDIO_INTENT_MISMATCH")
         reasons = sorted(set(reasons))
         if reasons:
             raise m.MasterFailed(m.QA_FAILED, ",".join(reasons))
         self.qa_s = round(self.deps.clock() - started, 3)
         assert isinstance(probe, dict)
         video = next(s for s in probe["streams"] if s.get("codec_type") == "video")
-        qa = {"layer": "technical", "algo": m.QA_ALGO, "qa_identity": params["qa_identity"],
+        qa = {"layer": "technical", "algo": m.WHOLE_QA_ALGO if audio_intent else m.QA_ALGO,
+              "qa_identity": params["qa_identity"],
               "ffmpeg_fingerprint_sha256": rt.ffmpeg.sha256, "ffprobe_fingerprint_sha256": rt.ffprobe.sha256,
               "result": "PASS", "reasons": [], "metrics": metrics}
+        if audio_intent:
+            qa["audio_intent"] = audio_intent
         return {"schema": 1, "time_domain": "FINAL",
                 "duration_us": max(metrics["video_duration_us"], metrics["audio_duration_us"]),
                 "video_duration_us": metrics["video_duration_us"], "audio_duration_us": metrics["audio_duration_us"],
@@ -447,7 +472,7 @@ class _Attempt:
             self.ctx.check_cancelled()                                          # the last check before the commit
             outcome, committed = commit_master(self.engine, job_id=self.job_id, token=self.token, row=row,
                                                source=source, version=version, final=final)
-        except JobCancelled:
+        except (JobCancelled, m.MasterFailed):
             self._discard(final)
             raise
         if outcome == "COMMITTED" and committed is not None:
@@ -474,3 +499,13 @@ class _Attempt:
     def _result(self, p: _Payload, row: Mapping[str, Any], *, reused: bool) -> dict[str, Any]:
         return {"run_id": p.run_id, "content_item_id": p.item_id, "artifact_id": row["id"], "reused": reused,
                 "render_s": self.render_s, "qa_s": self.qa_s}
+
+
+def _check_whole(conn, version, account, run_id, source_id):
+    from factory.backend.review.service import ReviewError, _artifact
+    from factory.backend.services.whole_review import check_current
+
+    try:
+        check_current(conn, account, version["payload"], _artifact(conn, account, source_id), run_id)
+    except ReviewError as exc:
+        raise m.MasterFailed(m.RENDER_INPUT_INVALID, exc.code) from exc
