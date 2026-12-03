@@ -1,0 +1,38 @@
+{
+  "reference_sha256": "98404f9078754a17e933eb9d7f85f9db4a84a9471c498ca502d321746e2b26ae",
+  "model_blob": "af0f78f261ff5c70b17a7577fdb73118444d5bcf",
+  "stream": {
+    "width": 1080,
+    "height": 1920,
+    "pix_fmt": "yuv420p",
+    "color_range": "tv",
+    "color_space": "bt709"
+  },
+  "first_pts_s": "0.000000",
+  "last_pts_s": "14.966667",
+  "ffmpeg": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "results": {
+    "identical": {
+      "libvmaf": "f85a8536",
+      "frames": 450,
+      "elapsed_s": 17.859,
+      "vmaf": {
+        "min": 97.428009,
+        "max": 97.431572,
+        "mean": 97.428157,
+        "harmonic_mean": 97.428157
+      }
+    },
+    "softened_crf42": {
+      "libvmaf": "f85a8536",
+      "frames": 450,
+      "elapsed_s": 17.594,
+      "vmaf": {
+        "min": 42.523537,
+        "max": 58.873155,
+        "mean": 55.605014,
+        "harmonic_mean": 55.251255
+      }
+    }
+  }
+}
