@@ -244,6 +244,11 @@ def test_word_edit_replay_restore_and_exact_master_approval(s2, tmp_path):
 
         enabled = post("enable-style", {**body(view), "captions_enabled": True}).json()["version"]
         old = render_current(enabled)
+        def subtitles(version):
+            return client.get(f"{path}/versions/{version['id']}/captions.srt")
+        original_srt = subtitles(enabled)
+        assert original_srt.status_code == 200 and original_srt.text.startswith("1\n")
+        assert subtitles(base).json()["detail"]["code"] == "CAPTIONS_DISABLED"
         approve(s2, item, enabled["id"], old["id"])
         before = decisions_of(s2, item["id"])
         edit = body(client.get(path).json())
@@ -275,6 +280,16 @@ def test_word_edit_replay_restore_and_exact_master_approval(s2, tmp_path):
         assert version_row(s2, new["id"])["payload"]["captions"] == new["captions"]
         assert client.get(path).json()["words"] == words
         assert hashlib.sha256(transcript.read_bytes()).hexdigest() == digest
+        downloaded = subtitles(new)
+        assert downloaded.status_code == 200 and "Фабрика" in downloaded.text
+        assert downloaded.headers["content-type"] == "application/x-subrip; charset=utf-8"
+        assert new["id"] in downloaded.headers["content-disposition"]
+        assert subtitles(restored).content == subtitles(enabled).content == original_srt.content
+        assert "Фабрика" not in original_srt.text
+        for other_path in (path.replace("/gaming/", "/food/"), path.replace(item["id"], s2.items[1]["id"])):
+            assert client.get(f"{other_path}/versions/{new['id']}/captions.srt").status_code == 404
+        transcript.write_bytes(b"X" + transcript.read_bytes()[1:])
+        assert subtitles(new).json()["detail"]["code"] == "TRANSCRIPT_CHANGED"
 
 
 def test_font_selection_after_ffmpeg_progress_still_checks_every_face():

@@ -136,6 +136,9 @@ test("Restoring an earlier caption version sends its own word corrections", asyn
   await page.route("**/api/**", route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
+    if (path === f.path + "/edit/versions/" + earlier.id + "/captions.srt" && req.method() === "GET") {
+      return route.fulfill({ status: 409, json: { detail: { code: "TRANSCRIPT_CHANGED", message: "Transcript unavailable" } } });
+    }
     if (req.method() === "GET") return route.fulfill({ json: data[path] });
     expect(path).toBe(f.path + "/edit/versions");
     writes.push(req.postDataJSON());
@@ -143,6 +146,9 @@ test("Restoring an earlier caption version sends its own word corrections", asyn
   });
   await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
   await page.getByRole("tab", { name: /History/i }).click();
+  await page.getByRole("button", { name: "Download subtitles (SRT) · v1" }).click();
+  await expect(page.locator(".review-alert--error")).toContainText("Transcript unavailable");
+  expect(writes).toEqual([]);
   await page.getByRole("button", { name: "Restore as new version" }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toMatchObject({ based_on_version_id: current.id, caption_overrides: { "2": "earlier" } });

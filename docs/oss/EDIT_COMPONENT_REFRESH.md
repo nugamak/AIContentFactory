@@ -37,6 +37,24 @@ python tools/oss-probes/slt_excerpt.py FULL_TAVI_SLT_TAKE line EXCERPT --first-w
 ffmpeg -ss 2.0375 -i TAVI_FULL.mp4 -i EXCERPT/line.wav -i EXCERPT/line.srt -map 0:v:0 -map 1:a:0 -map 2:s:0 -t 2.85 -c:v libx264 -crf 18 -c:a aac -ar 48000 -b:a 128k -c:s mov_text -metadata:s:s:0 language=eng -movflags +faststart selected-words.mp4
 ```
 
+## Download a reviewed Tavi excerpt
+
+The Review API exports the retained transcript and caption corrections of a saved clip version. Its shared SubRip writer is the [OpenScene adaptation](../../factory/backend/review/sidecar.py). Plain captions reuse the FFmpeg renderer's cue grouping. OpenEdit exports its clip-relative word events. The endpoint checks account, item, version, edit digest and transcript content before sending the file. [Operator instructions](../OPENEDIT_REVIEW.md#download-captions-from-a-saved-version)
+
+For the [acceptance test](../../tests/acceptance_review_subtitles.py), supply the original 15-second screen-right Tavi master and the matching SLT word-event receipt. Set `FACTORY_TAVI_MOVIE_TAKE` and `FACTORY_TAVI_SPEECH_TAKE` to their respective directories and `FACTORY_FFMPEG_DIR` to the installed FFmpeg directory. Use a fresh output directory for each run.
+
+```text
+python -m pytest -q tests/acceptance_review_subtitles.py --basetemp=out/review-srt
+```
+
+The fixture repeats the source to satisfy the selection pipeline's 20-second minimum, seeds suggestion previews and QA, and injects one word error. The real CPU worker renders the selected interval from 2.0375 to 4.8900 seconds. The Windows master has 86 H.264 frames at 1080×1920, 30 fps, and an AAC stream of 2.8525 seconds. After restart, both versions download with caption intervals 0.130–1.030, 1.030–1.830 and 1.830–2.740 seconds. The historical middle cue reads “as I link and”. The corrected one reads “as I wink and”.
+
+Windows and Ubuntu produced identical SRT bytes. The SHA-256 for v2 is `7aaf613ef1f4a195defa26be2191f10175e7dbda31032fc153e1e0dc4e690f96` and for v3 is `7f39c70d0995efea0fd684a5fb498f1a4bed37c4ad298ea075c8f596b28a40b6`. The Windows master is `59f12d3f6f56316ae654705a33d5d78df613cffbf771fe212057a55f75752025`. An independent offline CPU int8 decode of its audio with the installed faster-whisper small revision `536b0662742c02347bc0e980a01041f333bce120` returned all ten corrected words. The source recording is synthetic. The three files are in the workstation's `Documents/Codex/AIContentFactory-Daily-Speech-20261203` directory.
+
+To replay the real [browser check](../../frontend/review-e2e/review-srt.spec.ts), serve the built UI on loopback with `FACTORY_DATA_DIR` set to the passing fixture's nested `data` directory. Set `REVIEW_SRT_FIXTURE` to its `review.json`, set `BASE_URL` to that server and run `npx playwright test --config=playwright.review.config.ts review-srt.spec.ts` from `frontend`. Windows Edge verified both downloaded files with a third word still unsaved in the editor.
+
+To exercise OpenEdit with the same fixture, also set `AICF_OPENEDIT_TEST_MANIFEST` to the verified offline runtime manifest. The Ubuntu highlight render produced a master with SHA-256 `0764caf7732c33a2aacd4c5924fa38f6efa2a44a704d0050eaace6fa99760743`. Its v3 SRT has ten word cues, including “wink” at 1.438–1.738 seconds, with file SHA-256 `20d7904fd707e7c2038530f425f1b20a734a3b4e8d3ffcb0708c34aa52fc0282`.
+
 ## Reproduce the upstream controls
 
 Use the [SLT instructions](RHVOICE_SLT_TRIAL.md) to create the five recordings with the current tool. Place the pinned OpenScene files `subtitleDelivery.ts`, `captionStyle.ts`, `timelineValidationPrimitives.ts` and `titleTypography.ts` from `src/shared` in one directory. Keep a copy of each upstream license with its separately provisioned source. Both probes verify Git blob IDs before running the code.

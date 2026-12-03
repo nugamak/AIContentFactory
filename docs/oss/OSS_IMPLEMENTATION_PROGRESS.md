@@ -2,6 +2,7 @@
 
 | Work | State | Evidence |
 |---|---|---|
+| Download a saved Review version's SRT | Integrated on the feature branch | Real plain-caption master, historical replay, two-platform cue parity, Windows Edge downloads and independent offline recognition. [Procedure and hashes](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt) |
 | Compare local English voices | Operator listening sheet verified | Five level-matched SLT/Joe pairs reproduced on Windows and Ubuntu. Offline Edge decoded all ten takes and exported a test ballot. Human ratings are open. [Reproduction and scoring](../../tools/voice-listening/README.md#compare-english-slt-and-joe) |
 | English speech and word-timed eye action | RUNTIME_VERIFIED for standalone qualification | RHVoice SLT supplied identical speech and caption timing on both systems. The original Tavi rig rendered two distinct wink directions and a longer subtitled take. [Trial and replay](RHVOICE_SLT_TRIAL.md) |
 | Restore historical inventory | 429 normalized inventory records, 282 distinct public GitHub repository IDs and 40 unresolved historical rows | 407 historical IDs reconciled with 256 Council raw labels, 228 Council capability cards and 44 initial GitHub metadata responses. The [full metadata refresh](UPSTREAM_IDENTITY_CHECK.md) verified all canonical GitHub IDs and default-branch revisions. |

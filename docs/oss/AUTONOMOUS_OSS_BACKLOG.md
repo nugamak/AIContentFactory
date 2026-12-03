@@ -1,8 +1,10 @@
 # Autonomous OSS backlog
 
+Completed the [saved-version SRT delivery](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt). Review now downloads the chosen captioned version with clip-relative timing. Edge verified it with a pending unsaved word. The real mastered phrase and its corrected SRT also matched in an independent CPU recognition pass.
+
 The [next five source checks](SPEECH_EDIT_SOURCE_REFRESH.md) include Freefield's preset and gateway behavior, Cutawan's sentence snapping, AutoClip's job timeout scope, Silero VAD's state lifecycle and a two-platform MoneyPrinterTurbo subtitle test. The last qualified two image transforms. Human visual preference and full editor integration remain open.
 
-The [OpenShorts silence-padding adaptation](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) now preserves exact selected words and enforces a duration bound in an isolated PCM tool. A 2.85-second captioned Tavi excerpt passed audio and visual checks. Delivery of selected-word cuts in the Review UI remains open.
+The [OpenShorts silence-padding adaptation](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) preserves exact selected words and enforces a duration bound in an isolated PCM tool. A 2.85-second captioned Tavi excerpt passed audio and visual checks. Review now delivers selected-word cuts with their saved captions. Its existing cut duration policy applies in the UI.
 
 The [English SLT/Joe blind listening sheet](../../tools/voice-listening/README.md#compare-english-slt-and-joe) is ready for human ratings. It has five pairs with equal measured loudness. Use the existing bilingual sheet for eSpeak versus Denis/Joe. Keep a separate key for each sheet.
 
