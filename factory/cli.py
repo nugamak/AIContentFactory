@@ -33,6 +33,23 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if any(c.status == FAIL for c in checks) else 0
 
 
+def cmd_compare_encodes(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.review.encode_comparison import compare
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        print("compare-encodes requires a configured FFmpeg with libvmaf and FFprobe", file=sys.stderr)
+        return 1
+    try:
+        result = compare(tools, args.reference, args.candidate, args.model)
+    except (ValueError, OSError) as exc:
+        print(f"compare-encodes: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
     if not (source / f"ffmpeg{exe}").is_file():
@@ -638,6 +655,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = q.add_parser("retry", help="queue a FAILED / DEAD_LETTER job again")
     p.add_argument("job_id")
     p.set_defaults(func=cmd_queue_retry)
+
+    p = sub.add_parser("compare-encodes", help="measure aligned BT.709 SDR video encodes with libvmaf")
+    p.add_argument("reference", type=Path)
+    p.add_argument("candidate", type=Path)
+    p.add_argument("--model", type=Path, required=True, help="local pinned Netflix vmaf_v0.6.1.json")
+    p.set_defaults(func=cmd_compare_encodes)
 
     p = sub.add_parser("kill-switch", help="STOP ALL: block new leases (spec §148)")
     p.add_argument("action", choices=["on", "off", "status"])
