@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-03",
+  "decision": "INTEGRATED for a centered 2D camera move on a permitted still",
+  "source_portrait_sha256": "fab11e55eeb3619ed75ae8ecc221a507c77a3377f858e1aa10cf3bcd7d7d5ba9",
+  "control": {
+    "method": "FFmpeg zoompan, 17 frames at 8 fps and 256x256, centered smoothstep zoom to 1.25x",
+    "windows_ffmpeg": "9.0.2",
+    "ubuntu_ffmpeg": "8.0.1",
+    "windows_encode_s": [0.1996, 0.2173],
+    "ubuntu_encode_s": [0.7682, 0.2657],
+    "windows_sha256_both_attempts": "b7e0663489d416c217d7f3f198fc4dd4ee89ee2937923a674767e72fd78562a5",
+    "ubuntu_sha256_both_attempts": "83a38b856d4c05e4ec58308ecb7333012916f2395045e810bf72090ef290c621",
+    "windows_eye_separation_first_last_px": [75.26, 94.32],
+    "windows_top_left_max_adjacent_mean_rgb_change": 0.0,
+    "gpu_comparator": "The guided VACE shot took 220.328 s from runtime initialization through decode after file verification and imports. It used the GPU to create each output frame. The FFmpeg control applied just the camera transform to the original drawing.",
+    "gpu_comparator_sha256": "e18d08313fdcdfb81bb988b219e8170ac8cc3168c27cd84a6fdd770046c8530f"
+  },
+  "daily_assembly": {
+    "method": "13 seconds of the earlier authored gesture plus a two-second moving portrait with Denis narration; 480x480 at 24 fps. Compare eye spacing on all 48 delivered zoom frames after resizing to 256x256.",
+    "windows_master_sha256": "926a1c505de55e066feca27f869738bc4394b41a2b0b3e343f2c7faa7748df49",
+    "ubuntu_master_sha256": "111ee41a53abc6da9c9b45b3ce827d1dee0c7d39d9f1bdf20e006268a9664c7b",
+    "eye_separation_first_last_px_both_platforms": [75.3, 94.13],
+    "checks": ["Actual CPU queue and FFmpeg export", "Restarted API returned the exact media and receipt", "Foreign account denied", "Withdrawal blocked download", "Operator cannot select the effect on a video"],
+    "windows_local_browser": "Edge with a new seeded database and CPU worker. Selected the still zoom, submitted two sources plus narration, verified the downloaded file SHA-256 against its receipt and handed the result to Ingest. The test did not submit an Ingest upload or publication.",
+    "cost": "No weights, GPU or billable API. Electricity and peak working set unmeasured."
+  }
+}

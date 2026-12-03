@@ -13,6 +13,7 @@ from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.core.ids import hash_payload, sha256_hex
 from factory.backend.creative.models import CreativeReference, CreativeVersion
+from factory.backend.creative.still_camera import push_in_filter
 from factory.backend.database.base import write_transaction
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
@@ -81,13 +82,13 @@ def selection_options(conn, slug, packet):
     return choices
 
 
-def validate_selection(conn, slug, packet, choices, narration_grant=None):
+def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=()):
     """Validate operator choices against current rows without reading the media blobs."""
-    _selection(conn, slug, packet, choices, with_bytes=False)
+    _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
     _narration(conn, slug, narration_grant, with_bytes=False)
 
 
-def _selection(conn, slug, packet, choices, *, with_bytes):
+def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
     account, shots, size, current = _context(conn, slug, packet)
     if len(choices) != len(shots):
         refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
@@ -105,6 +106,7 @@ def _selection(conn, slug, packet, choices, *, with_bytes):
                        "role": ref["role"], "rights": ref["rights"],
                        "rights_evidence_sha256": sha256_hex(ref["evidence"])})
     media = {}
+    stills = set()
     for digest in set(choices):
         columns = [CreativeReference.media_type]
         if with_bytes:
@@ -113,10 +115,19 @@ def _selection(conn, slug, packet, choices, *, with_bytes):
             CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
         if row is None or row.media_type not in FORMATS:
             refuse("CUT_REFERENCE_UNAVAILABLE")
+        if row.media_type.startswith("image/"):
+            stills.add(digest)
         if with_bytes:
             if len(row.data) > 4 * 1024 * 1024 or sha256_hex(row.data) != digest:
                 refuse("CUT_REFERENCE_CHANGED")
             media[digest] = (row.media_type, row.data)
+    if push_in_shots:
+        eligible = {f["shot"] for f in frames if f["sha256"] in stills}
+        if not all(type(n) is int and n in eligible for n in push_in_shots):
+            refuse("CUT_PUSH_IN_REQUIRES_SELECTED_STILL")
+        for frame in frames:
+            if frame["shot"] in push_in_shots:
+                frame["camera_effect"] = "push_in_2d"
     return frames, size, media
 
 
@@ -207,12 +218,16 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         duration = frame["end_s"] - frame["start_s"]
         name = f"scene-{frame['shot']}.mp4"
         args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
-        if demuxer == "image2":
-            args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
+        if frame.get("camera_effect") == "push_in_2d":
+            args += ["-pattern_type", "none"]
+            filters = push_in_filter(width, height, 24 * duration, 24)
+        else:
+            filters = (f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
+                       f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
+            if demuxer == "image2":
+                args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
         args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name, "-map", "0:v:0", "-an",
-                 "-map_metadata", "-1", "-filter_threads", "1", "-vf",
-                 f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
-                 f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1",
+                 "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters,
                  "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
                  "-pix_fmt", "yuv420p", name]
         _check_cancel(cancel)
@@ -248,7 +263,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     return output
 
 
-def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None):
+def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None, push_in_shots=()):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if (not isinstance(packet, dict) or packet.get("schema") != "factory.daily-production.v1"
@@ -259,7 +274,7 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
     if hash_payload(authoritative) != hash_payload(packet):
         refuse("CUT_PACKET_STALE")
     with engine.connect() as conn:
-        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True)
+        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True, push_in_shots=push_in_shots)
         narration = _narration(conn, slug, narration_grant, with_bytes=True)
     out = Path(out).absolute()
     if out.exists() or not out.parent.is_dir():
@@ -279,7 +294,7 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "model": None, "approval": None}
         (result / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
         with write_transaction(engine) as conn:
-            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False)
+            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
             _narration(conn, slug, narration_grant, with_bytes=False)
             _check_cancel(cancel)
             if frames != final or size != final_size:

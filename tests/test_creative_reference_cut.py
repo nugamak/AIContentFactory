@@ -135,9 +135,16 @@ def test_reference_withdrawn_during_render_blocks_export(story, migrated, tmp_pa
         return file
     monkeypatch.setattr(cuts, "_render", after_decode)
     with pytest.raises(ReviewError) as refused:
-        cuts.create_cut(migrated, engine, "gaming", packet, selected, tmp_path / "withdrawn")
+        cuts.create_cut(migrated, engine, "gaming", packet, selected, tmp_path / "withdrawn", push_in_shots=[1])
     assert refused.value.code == "CUT_REFERENCE_PERMISSION_REQUIRED"
     assert not (tmp_path / "withdrawn").exists()
+
+
+def test_camera_move_rejects_an_unknown_shot_before_export(story, migrated, tmp_path):
+    _, engine, packet, choices, _, _ = story
+    with pytest.raises(ReviewError, match="CUT_PUSH_IN_REQUIRES_SELECTED_STILL"):
+        cuts.create_cut(migrated, engine, "gaming", packet, choices, tmp_path / "invalid", push_in_shots=[4])
+    assert not (tmp_path / "invalid").exists()
 
 
 def test_narration_requires_separate_rights_and_fits_the_cut(story, migrated, tmp_path):

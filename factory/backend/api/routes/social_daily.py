@@ -73,6 +73,7 @@ class Narration(Body):
 class Assembly(Body):
     packet_sha256: Digest
     choices: list[Digest] = Field(min_length=1, max_length=15)
+    push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)
     confirmed: StrictBool
     narration: Narration | None = None
     previous_job_id: Identifier | None = None
