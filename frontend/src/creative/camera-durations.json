@@ -1,0 +1,217 @@
+{
+  "attribution": "Camera movement recipes by FXI Studio (fxi.studio), CC BY 4.0",
+  "source": "https://github.com/fueledximagination/fxi-camera-moves/blob/ece76d92bd6522be1f64d07b14af0eee91a14510/data/camera-moves.json",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "ranges": {
+    "camera.static": {
+      "source_id": "static-shot",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.pan_right": {
+      "source_id": "pan-right",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.pan_left": {
+      "source_id": "pan-left",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.whip_pan_right": {
+      "source_id": "whip-pan-right",
+      "min_s": 2,
+      "max_s": 4
+    },
+    "camera.whip_pan_left": {
+      "source_id": "whip-pan-left",
+      "min_s": 2,
+      "max_s": 4
+    },
+    "camera.tilt_up": {
+      "source_id": "tilt-up",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.tilt_down": {
+      "source_id": "tilt-down",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.slow_zoom_in": {
+      "source_id": "slow-zoom-in",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.slow_zoom_out": {
+      "source_id": "slow-zoom-out",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.fast_zoom_in": {
+      "source_id": "fast-zoom-in",
+      "min_s": 3,
+      "max_s": 5
+    },
+    "camera.fast_zoom_out": {
+      "source_id": "fast-zoom-out",
+      "min_s": 3,
+      "max_s": 5
+    },
+    "camera.crash_zoom_in": {
+      "source_id": "crash-zoom-in",
+      "min_s": 2,
+      "max_s": 3
+    },
+    "camera.crash_zoom_out": {
+      "source_id": "crash-zoom-out",
+      "min_s": 2,
+      "max_s": 3
+    },
+    "camera.dolly_in": {
+      "source_id": "dolly-in",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.dolly_out": {
+      "source_id": "dolly-out",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.tracking": {
+      "source_id": "tracking-shot",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.reverse_tracking": {
+      "source_id": "reverse-tracking",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.side_tracking": {
+      "source_id": "side-tracking",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.low_tracking": {
+      "source_id": "low-tracking",
+      "min_s": 4,
+      "max_s": 7
+    },
+    "camera.truck_left": {
+      "source_id": "truck-left",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.truck_right": {
+      "source_id": "truck-right",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.pedestal_up": {
+      "source_id": "pedestal-up",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.pedestal_down": {
+      "source_id": "pedestal-down",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.arc_left": {
+      "source_id": "arc-left",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.arc_right": {
+      "source_id": "arc-right",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.orbit_clockwise": {
+      "source_id": "orbit-clockwise",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.orbit_counterclockwise": {
+      "source_id": "orbit-counterclockwise",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.push_past": {
+      "source_id": "push-past",
+      "min_s": 4,
+      "max_s": 7
+    },
+    "camera.pass_through": {
+      "source_id": "pass-through",
+      "min_s": 4,
+      "max_s": 7
+    },
+    "camera.handheld": {
+      "source_id": "handheld-shot",
+      "min_s": 4,
+      "max_s": 8
+    },
+    "camera.chase": {
+      "source_id": "chase-shot",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.snorricam": {
+      "source_id": "snorricam",
+      "min_s": 4,
+      "max_s": 6
+    },
+    "camera.crane_up": {
+      "source_id": "crane-up",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.crane_down": {
+      "source_id": "crane-down",
+      "min_s": 5,
+      "max_s": 8
+    },
+    "camera.drone_push": {
+      "source_id": "drone-push-in",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.drone_pullback": {
+      "source_id": "drone-pull-back",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.helicopter": {
+      "source_id": "helicopter-shot",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.first_person": {
+      "source_id": "first-person-view",
+      "min_s": 4,
+      "max_s": 8
+    },
+    "camera.tilt_shift": {
+      "source_id": "tilt-shift",
+      "min_s": 4,
+      "max_s": 8
+    },
+    "camera.infinite_zoom": {
+      "source_id": "infinite-zoom",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.earth_zoom_out": {
+      "source_id": "earth-zoom-out",
+      "min_s": 6,
+      "max_s": 10
+    },
+    "camera.timelapse": {
+      "source_id": "time-lapse",
+      "min_s": 5,
+      "max_s": 10
+    }
+  }
+}
