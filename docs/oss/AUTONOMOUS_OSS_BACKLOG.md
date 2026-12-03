@@ -64,4 +64,4 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 
 ## Portfolio coverage and encode measurements
 
-All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. Next verify per-frame detection of a bounded fault before proposing a quality UI; keep the other 233 documentation-only entries available for source-level review.
+All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.

@@ -1,6 +1,6 @@
 # Product priorities after the speaking-portrait checkpoint
 
-The register now covers 287 confirmed repositories, including separate records for openstory-so/openstory and the supplied sirlifehacker/open-story. Priority ranks are revisable. Order reflects an available user deliverable, rights and feasible testing. The hardware and integration-cost entries are planning estimates. Existing evidence levels in the [full inventory](OSS_COMPLETE_INVENTORY.csv) describe the examined component, not a whole-repository certification. The candidate capability, existing Factory baseline, adoption constraints, evidence and reuse route can be filtered in that file. Unidentified historical labels keep their own records.
+The register now covers 288 confirmed repositories, including the resolved SRC-244 and separate records for openstory-so/openstory and the supplied sirlifehacker/open-story. Priority ranks are revisable. Order reflects an available user deliverable, rights and feasible testing. The hardware and integration-cost entries are planning estimates. Existing evidence levels in the [full inventory](OSS_COMPLETE_INVENTORY.csv) describe the examined component, not a whole-repository certification. The candidate capability, existing Factory baseline, adoption constraints, evidence and reuse route can be filtered in that file. Unidentified historical labels keep their own records.
 
 | Rank | Project | User task and gap in Factory | First reusable component or acceptance gate | Hardware / integration effort |
 |---:|---|---|---|---|

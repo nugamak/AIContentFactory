@@ -131,3 +131,8 @@ The OSS workstream owns research, isolated prototypes, product improvements and 
 ## Portfolio coverage and encode measurements
 
 The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
+
+
+The [versioned stage](https://github.com/nugamak/AIContentFactory/pull/94) includes the existing Creative Library writer fix from #87 after the initial hosted run reproduced a SQLite insert conflict. [FXI guidance](https://github.com/nugamak/AIContentFactory/pull/95) follows #94. The [overlay audit](https://github.com/nugamak/AIContentFactory/pull/98) and [repository document pass](https://github.com/nugamak/AIContentFactory/pull/99) form a separate chain on #92. A lossless local test placed the Factory overlay on the original Daily master: only frames 150–209 changed; all 450 preserved pixels outside its rectangle, video PTS and decoded audio. This remains a prototype.
+
+The [operator encode comparison](https://github.com/nugamak/AIContentFactory/pull/100) is independent of the stack and starts at main commit `0459027`. The real CLI located a blur limited to frames 150–179 at frame 150 (5.000 seconds). The editable overlay layer and subsequent source-level portfolio reviews remain open. The OSS workstream handles its own PR review and readiness marker. The main application chat handles integration.
