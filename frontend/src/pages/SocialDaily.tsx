@@ -18,7 +18,7 @@ type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
 type Entry={id:string;day:string;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
-  candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|null;plan_version:number;
+  candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
   brief?:{cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
@@ -125,7 +125,8 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
           <p><code>{id}</code></p><code>{pin.sha256}</code></li>)}</ul></details>}</details>}
     <a download href={dailyPath(slug)+path+"/production.json"}>
       {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
-    <DailyAssembly root={dailyPath(slug)+path} slug={slug} canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
+    <DailyAssembly root={dailyPath(slug)+path} slug={slug} canReview={e.source_mode==="WHOLE"||(!e.run_id&&!occupied&&!prepared)}
+      canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
     <DailyScriptProposal root={dailyPath(slug)+path} slug={slug}/>
     {!e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
       prepared={prepared} clipMinimum={clipMinimum} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}

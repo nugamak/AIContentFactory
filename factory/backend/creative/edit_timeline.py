@@ -19,7 +19,7 @@ def _read_receipt(cut: Path) -> dict:
     receipt = json.loads(raw)
     if not isinstance(receipt, dict) or receipt.get("schema") != "factory.reference-cut.v1":
         raise ValueError("Expected a Factory reference-cut v1 receipt.")
-    if receipt.get("output") != "reference-cut.mp4" or receipt.get("audio") not in {"silent_aac", "recorded_narration"}:
+    if receipt.get("output") != "reference-cut.mp4" or receipt.get("audio") not in {"silent_aac", "recorded_narration", "take_dialogue_mix"}:
         raise ValueError("Unrecognized reference cut media.")
     if type(receipt.get("fps")) is not int or receipt["fps"] <= 0 or type(receipt.get("duration_s")) is not int:
         raise ValueError("Invalid reference cut clock.")
@@ -102,7 +102,8 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
         for shot in receipt["frames"]:
             picture.append(clip(f"Shot {shot['shot']}", video, time_range(shot["start_s"], shot["end_s"])))
         sound = otio.schema.Track(name="Audio", kind=otio.schema.TrackKind.Audio)
-        sound.append(clip("Narration mix" if receipt["audio"] == "recorded_narration" else "Silent mix", audio, full))
+        label = {"silent_aac": "Silent mix", "recorded_narration": "Narration mix", "take_dialogue_mix": "Dialogue mix"}
+        sound.append(clip(label[receipt["audio"]], audio, full))
         timeline.tracks.extend([picture, sound])
         project = work / "cut.otioz"
         otio.adapters.write_to_file(timeline, str(project), adapter_name="otioz")

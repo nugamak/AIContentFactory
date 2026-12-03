@@ -27,3 +27,6 @@ The cross-platform regression also creates a fresh three-shot cut through the Fa
 ```text
 uv run --locked --extra editing pytest -q tests/test_creative_reference_cut.py -k portable_edit_project
 ```
+## Desktop editor qualification, December 4
+
+The Windows workstation has After Effects 2022. The installed application and plugin inventory yielded no OTIO importer; checks of PATH, Program Files and application registrations found no Kdenlive, Resolve, Shotcut, OpenShot, Premiere or Blender editor. The isolated Ubuntu WSL distribution also has none of the checked editor commands. Desktop timeline import, automatic media relinking, trimming and export through a desktop editor remain unverified. The existing adapter round trip resolved the packaged relative media, decoded clip boundaries and verified a reordered export with its continuous mix. Each video clip refers to a range of the finished picture master; the audio track contains one shared final mix. Captions baked into the picture travel with it. Separate source layers and editable dialogue stems remain backlog items.

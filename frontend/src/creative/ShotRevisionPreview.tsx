@@ -26,33 +26,37 @@ function shotInputs(compiled: Compiled, index: number): Record<string, unknown> 
   return {...compiled.document.shots[index], dialogue: compiled.document.plan.shots[index]?.dialogue ?? ""};
 }
 
-export function ShotRevisionPreview({saved, preview, version, t}: {
-  saved: Compiled; preview: Compiled; version: number; t: Message;
+export function ShotRevisionPreview({saved, preview, version, planId, t}: {
+  saved: Compiled; preview: Compiled; version: number; planId:string; t: Message;
 }) {
   if (saved.sha256 === preview.sha256) return null;
   const before = saved.document, after = preview.document;
   const changes = [];
-  for (let i = 0; i < Math.max(before.shots.length, after.shots.length); i++) {
+  const prior = new Map(before.plan.shots.map((s,i)=>[s.scene_id??`legacy:${planId}:${version}:${i+1}`,i]));
+  for (const [i,shot] of after.plan.shots.entries()) {
+    const id=shot.scene_id??`legacy:${planId}:${version}:${i+1}`;
+    const previous=prior.get(id);
+    prior.delete(id);
     let detail: string;
-    if (!before.shots[i]) detail = t("добавлен", "added");
-    else if (!after.shots[i]) detail = t("удалён", "removed");
+    if (previous===undefined) detail = t("добавлен", "added");
     else {
-      const old = shotInputs(saved, i), current = shotInputs(preview, i);
+      const old = shotInputs(saved, previous), current = shotInputs(preview, i);
       const fields = [...new Set([...Object.keys(old), ...Object.keys(current)])]
         .filter(key => comparable(old[key]) !== comparable(current[key]));
       if (!fields.length) continue;
-      const labels = fields.map(key => reasons[key] ? t(reasons[key].ru, reasons[key].en) : key);
+      const labels = fields.map(key => key==="number"?t("перемещён","moved"):reasons[key] ? t(reasons[key].ru, reasons[key].en) : key);
       detail = [...new Set(labels)].join(", ");
     }
-    changes.push(<li key={i}>{t("Кадр", "Shot")} {i+1} — {detail}</li>);
+    changes.push(<li key={id}>{t("Кадр", "Shot")} {i+1} — {detail}</li>);
   }
+  for(const [id,i] of prior)changes.push(<li key={id}>{t("Кадр","Shot")} {i+1} — {t("удалён","removed")}</li>);
   const global = (Object.keys(settings) as (keyof typeof settings)[])
     .filter(key => before.plan[key] !== after.plan[key]);
   return <section aria-label={t("Сравнение версий", "Revision comparison")}>
     <h3>{t("Изменения относительно версии", "Changes since version")} {version}</h3>
     {global.length > 0 && <p>{t("Параметры всего выпуска", "Whole-program settings")} — {global.map(key =>
       t(settings[key][0], settings[key][1]) + " " + before.plan[key] + " → " + after.plan[key]).join(", ")}</p>}
-    {changes.length ? <><p>{t("Изменённые кадры по позиции в раскадровке", "Changed shots by storyboard position")}</p>
+    {changes.length ? <><p>{t("Изменённые кадры", "Changed shots")}</p>
       <ul>{changes}</ul></> : <p>{t("Данные скомпилированных кадров совпадают.", "Compiled shot inputs match.")}</p>}
   </section>;
 }

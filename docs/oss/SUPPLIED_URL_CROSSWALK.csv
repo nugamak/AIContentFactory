@@ -1,0 +1,68 @@
+supplied_url,source,match,inventory_key
+https://21st.dev,UI research brief,External design or product reference; no exact inventory URL,
+https://60fps.design,UI research brief,External design or product reference; no exact inventory URL,
+https://agent.vizard.ai/,UI research brief,External design or product reference; no exact inventory URL,
+https://aicameramovements.com/#finder,Creative Library wave,External design or product reference; no exact inventory URL,
+https://aicameramovements.com/prompt-builder/,Creative Library wave,External design or product reference; no exact inventory URL,
+https://app.plumar.ai/one,UI research brief,External design or product reference; no exact inventory URL,
+https://app.plumar.ai/vision,UI research brief,External design or product reference; no exact inventory URL,
+https://clipchat.ai/#top,UI research brief,External design or product reference; no exact inventory URL,
+https://curated.design,UI research brief,External design or product reference; no exact inventory URL,
+https://design.minimax.io/,UI research brief,External design or product reference; no exact inventory URL,
+https://doitong.ru/ru/,UI research brief,External design or product reference; no exact inventory URL,
+https://github.com/Comfy-Org/ComfyUI,Creative Library wave,Exact owner/repo,gh:comfy-org/comfyui
+https://github.com/GoogleChrome/modern-web-guidance,OSS harvest (owner/repo) | UI research brief,Exact owner/repo,gh:googlechrome/modern-web-guidance
+https://github.com/JuneYaooo/rea-video,Creative Library wave,Exact owner/repo,gh:juneyaooo/rea-video
+https://github.com/KlingAIResearch/LivePortrait,OSS harvest (owner/repo),Exact owner/repo,gh:klingairesearch/liveportrait
+https://github.com/Leonxlnx/taste-skill,Creative Library wave,Exact owner/repo,gh:leonxlnx/taste-skill
+https://github.com/NiazMorshed2007/reanimate,Creative Library wave,Exact owner/repo,gh:niazmorshed2007/reanimate
+https://github.com/TMElyralab/MuseTalk,OSS harvest (owner/repo),Exact owner/repo,gh:tmelyralab/musetalk
+https://github.com/Tejashmakwana/motionmaxxing,Creative Library wave,Exact owner/repo,gh:tejashmakwana/motionmaxxing
+https://github.com/Wan-Video/Wan2.2,OSS harvest (owner/repo),Exact owner/repo,gh:wan-video/wan2.2
+https://github.com/ahujasid/mcp-for-blender,Creative Library wave,Exact owner/repo,gh:ahujasid/mcp-for-blender
+https://github.com/anhao/ai-pose-gallery-zh,OSS harvest (owner/repo),Exact owner/repo,gh:anhao/ai-pose-gallery-zh
+https://github.com/aykutucesai/motionforge,Creative Library wave,Exact owner/repo,gh:aykutucesai/motionforge
+https://github.com/call-me-sensei-app/angelo,Creative Library wave,Exact owner/repo,gh:call-me-sensei-app/angelo
+https://github.com/debpalash/VoiceStudio,OSS harvest (owner/repo),Exact owner/repo,gh:debpalash/voicestudio
+https://github.com/elementalsouls/Claude-BugHunter,OSS harvest (owner/repo),Exact owner/repo,gh:elementalsouls/claude-bughunter
+https://github.com/fueledximagination/fxi-camera-moves,Creative Library wave,Exact owner/repo,gh:fueledximagination/fxi-camera-moves
+https://github.com/gitroomhq/postiz-app,OSS harvest (owner/repo),Exact owner/repo,gh:gitroomhq/postiz-app
+https://github.com/google/elephant-goldfish-model,OSS harvest (owner/repo),Exact owner/repo,gh:google/elephant-goldfish-model
+https://github.com/greensock/GSAP,Creative Library wave,Exact owner/repo,gh:greensock/gsap
+https://github.com/heygen-com/hyperframes,Creative Library wave,Exact owner/repo,gh:heygen-com/hyperframes
+https://github.com/inovector/mixpost,OSS harvest (owner/repo),Exact owner/repo,gh:inovector/mixpost
+https://github.com/lipku/LiveTalking,OSS harvest (owner/repo),Exact owner/repo,gh:lipku/livetalking
+https://github.com/mrdoob/three.js,Creative Library wave,Exact owner/repo,gh:mrdoob/three.js
+https://github.com/nexu-io/open-design,Creative Library wave,Exact owner/repo,gh:nexu-io/open-design
+https://github.com/nihui/h3-ncnn-vulkan,OSS harvest (owner/repo),Exact owner/repo,gh:nihui/h3-ncnn-vulkan
+https://github.com/nugamak/AIContentFactory,Creative Library wave | UI research brief,Factory destination,gh:nugamak/aicontentfactory
+https://github.com/openstory-so/openstory,Current request,Exact owner/repo,gh:openstory-so/openstory
+https://github.com/patch-gg/pixelfx,Creative Library wave,Exact owner/repo,gh:patch-gg/pixelfx
+https://github.com/pbakaus/impeccable,Creative Library wave,Exact owner/repo,gh:pbakaus/impeccable
+https://github.com/remotion-dev/remotion,Creative Library wave,Exact owner/repo,gh:remotion-dev/remotion
+https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5,Creative Library wave,Exact owner/repo,gh:sirioberati/ai-filmmaking-camera-control-seedance-2-5
+https://github.com/sirlifehacker/open-story,Current request,Exact owner/repo,gh:sirlifehacker/open-story
+https://github.com/sirlifehacker/rules-ai-video-breaks,OSS harvest (owner/repo),Exact owner/repo,gh:sirlifehacker/rules-ai-video-breaks
+https://github.com/veedstudio/open-edit,OSS harvest (owner/repo),Exact owner/repo,gh:veedstudio/open-edit
+https://github.com/yihui-dev/awesome-opus5-5-videos,Creative Library wave,Exact owner/repo,gh:yihui-dev/awesome-opus5-5-videos
+https://givon.ai/en,UI research brief,Exact reference URL,service:givon
+https://higgsfield.ai/,UI research brief,Exact reference URL,service:higgsfield
+https://kling.ai/ru,UI research brief,Exact reference URL,service:kling
+https://mystudios.fun/,UI research brief,Exact reference URL,service:mystudios
+https://neurosphere.pro/,UI research brief,External design or product reference; no exact inventory URL,
+https://neurover.io/,UI research brief,External design or product reference; no exact inventory URL,
+https://pika.art/,UI research brief,External design or product reference; no exact inventory URL,
+https://plumar.ai/en,UI research brief,Exact reference URL,service:plumar
+https://postiz.com/,UI research brief,Exact reference URL,service:postiz
+https://runway.com/,UI research brief,External design or product reference; no exact inventory URL,
+https://shortzly.com/,UI research brief,External design or product reference; no exact inventory URL,
+https://skyreels.ai/createVideo,UI research brief,External design or product reference; no exact inventory URL,
+https://soyuzlab.ai/,UI research brief,Exact reference URL,service:soyuzlab
+https://syntx.ai/ru/trends,UI research brief,Exact reference URL,service:syntx
+https://www.awwwards.com,UI research brief,External design or product reference; no exact inventory URL,
+https://www.heygen.com/,UI research brief,Exact reference URL,service:heygen
+https://www.land-book.com,UI research brief,External design or product reference; no exact inventory URL,
+https://www.magnific.com/ru/app,UI research brief,External design or product reference; no exact inventory URL,
+https://www.refero.design,UI research brief,External design or product reference; no exact inventory URL,
+https://www.scenario.com/explorations/alter/,Creative Library wave,Exact reference URL,url:www.scenario.com/explorations/alter
+https://www.sume.com/,UI research brief,External design or product reference; no exact inventory URL,

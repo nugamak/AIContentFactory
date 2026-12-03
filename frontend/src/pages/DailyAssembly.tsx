@@ -6,11 +6,15 @@ import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
 type Choice = {digest:string; role:string; media:string};
-interface Options { packet_sha256:string; shots:{number:number;options:Choice[]}[] }
+type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
+type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
+type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
+interface Edition {job_id:string; narration:Grant|null; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
+interface Options { packet_sha256:string; shots:{number:number;scene_id:string;options:Choice[]}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration" }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
-interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean }
+interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean }
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
 
@@ -18,19 +22,24 @@ export function DailyAssembly(props: Props) {
   const t=useLocalCopy(), [visited,setVisited]=useState(false);
   return <details onToggle={e=>{if(e.currentTarget.open)setVisited(true);}}>
     <summary>{t("Собрать ролик из референсов","Edit a video from references")}</summary>
-    {visited && <AssemblyForm {...props}/>}
+    {visited && <AssemblyForm key={props.root} {...props}/>}
   </details>;
 }
 
-function AssemblyForm({root,slug,onUse,canUse}:Props) {
+function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const t=useLocalCopy(), form=useId(), lock=useRef(false);
+  const [observedId,setObservedId]=useState<string|null>(null);
   const options=useQuery({queryKey:["daily-cut-options",root],retry:false,
     queryFn:({signal})=>api<Options>(root+"/assembly-options","GET",undefined,{signal})});
-  const job=useQuery({queryKey:["daily-cut",root],retry:false,
-    queryFn:({signal})=>api<Assembly>(root+"/assembly","GET",undefined,{signal}),
+  const job=useQuery({queryKey:["daily-cut",root,observedId],retry:false,
+    queryFn:({signal})=>api<Assembly>(root+"/assembly"+(observedId?"?job_id="+encodeURIComponent(observedId):""),"GET",undefined,{signal}),
     refetchInterval:q=>active(q.state.data?.state)?2000:false});
-  const [choices,setChoices]=useState<Record<number,string>>({});
-  const [pushIn,setPushIn]=useState<Record<number,boolean>>({});
+  const [choices,setChoices]=useState<Record<string,string>>({});
+  const [pushIn,setPushIn]=useState<Record<string,boolean>>({});
+  const [local,setLocal]=useState<Record<string,LineDraft>>({});
+  const [bed,setBed]=useState<Grant|null>(null);
+  const [edition,setEdition]=useState("");
+  const [inputVersion,setInputVersion]=useState(0);
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
   const [evidence,setEvidence]=useState(""), [confirmed,setConfirmed]=useState(false);
   const [importing,setImporting]=useState(false), [problem,setProblem]=useState("");
@@ -45,34 +54,65 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
   },[canUse]);
   useEffect(()=>()=>{transfer.current?.abort();submitting.current?.abort();},[]);
   const shots=options.data?.shots??[];
-  const selected=shots.map(s=>choices[s.number]);
-  const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.number]));
+  const selected=shots.map(s=>choices[s.scene_id]);
+  const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
+  function restore(value:string) {
+    const saved=options.data?.history?.find(h=>h.job_id===value);
+    if(!saved)return;
+    setEdition(value);setConfirmed(false);setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
+    const entries=Object.entries(saved.takes);
+    setChoices(Object.fromEntries(entries.map(([id,take])=>[id,take.digest])));
+    setPushIn(Object.fromEntries(entries.map(([id,take])=>[id,take.push_in])));
+    setLocal(Object.fromEntries(entries.flatMap(([id,take])=>take.line?[[id,{...take.line,grant:take.line}]]:[])));
+  }
+  function lineChange(id:string,patch:Partial<LineDraft>) {
+    setLocal(current=>({...current,[id]:{rights:"OWN",evidence:"",caption:"",...current[id],...patch}}));setConfirmed(false);
+  }
+  function clearLine(id:string) {
+    setLocal(current=>Object.fromEntries(Object.entries(current).filter(([key])=>key!==id)));setConfirmed(false);
+  }
   const submit=useMutation({retry:false,mutationFn:async()=>{
     const data=options.data;
     if(!data || !complete || !confirmed || (wav && !evidence.trim())) throw new Error(t("Проверьте выбор кадров и права.","Check your selected media and rights."));
     const control=new AbortController(); submitting.current=control;
-    let narration;
+    let narration=bed;
     if(wav) {
       const reference=await api<{digest:string}>(`/api/accounts/${encodeURIComponent(slug)}/creative-library/references?media=audio&rights=${rights}`,
         "POST",undefined,{raw:wav,signal:control.signal});
       narration={digest:reference.digest,rights,evidence:evidence.trim()};
     }
-    await api(root+"/assembly","POST",{packet_sha256:data.packet_sha256,choices:selected,confirmed:true,
-      push_in_shots:data.shots.filter(s=>pushIn[s.number] && s.options.some(o=>o.digest===choices[s.number] && o.media==="image")).map(s=>s.number),
+    const lines:TakeLine[]=[];
+    for(const shot of shots) {
+      const id=shot.scene_id,draft=local[id];
+      if(!draft)continue;
+      let digest=draft.grant?.digest;
+      if(draft.file)digest=(await api<{digest:string}>(`/api/accounts/${encodeURIComponent(slug)}/creative-library/references?media=audio&rights=${draft.rights}`,
+        "POST",undefined,{raw:draft.file,signal:control.signal})).digest;
+      if(!digest||!draft.evidence.trim())throw new Error(t("Укажите запись и права на реплику.","Select a recording and enter its rights basis."));
+      lines.push({scene_id:id,visual_sha256:choices[id]!,push_in:!!pushIn[id],caption:draft.caption,digest,rights:draft.rights,evidence:draft.evidence});
+    }
+    const queued=await api<Assembly>(root+"/assembly","POST",{packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
+      push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
       ...(retryable(job.data?.state)?{previous_job_id:job.data?.job_id}:{}),
       ...(narration?{narration}:{})},{signal:control.signal});
+    setObservedId(queued.job_id);
   },onSettled:async()=>{try {if(!submitting.current?.signal.aborted)await job.refetch();} finally {submitting.current=null;lock.current=false;}}});
   const record=job.data, running=active(record?.state);
+  const {refetch: refreshOptions}=options;
+  useEffect(()=>{
+    if(record?.state==="COMPLETED")void refreshOptions();
+  },[record?.state,record?.job_id,refreshOptions]);
   const disabled=submit.isPending||running||job.isError||!record;
   const receipt=record?.receipt;
   const ready=record?.state==="COMPLETED" && !!record.job_id && !!receipt;
   const url=(kind:string)=>root+"/assembly/"+kind+"?job_id="+encodeURIComponent(record?.job_id??"");
   const review = useMutation({retry:false,mutationFn:async()=>{
     if(!ready || !receipt || !record.job_id || rightsForJob!==record.job_id) throw new Error(t("Подтвердите права.","Confirm your rights."));
-    return api<{run_id:string;item_id:string}>(root+"/assembly/review","POST",{
+    const result=await api<{run_id:string;item_id:string}>(root+"/assembly/review","POST",{
       job_id:record.job_id,sha256:receipt.sha256,rights_confirmed:true,
       audio_intent:receipt.audio==="silent_aac"?"INTENTIONAL_SILENCE":"AUDIBLE",
     });
+    return {...result,job_id:record.job_id};
   },onSettled:()=>{reviewLock.current=false;}});
   async function useCut() {
     if(transfer.current||!ready||!receipt)return;
@@ -91,27 +131,44 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
     <p>{t("Для каждой сцены выберите своё изображение или видео. Локальный монтаж использует тайминг раскадровки.","Choose an image or video you can use for each shot. The local edit follows the storyboard timing.")}</p>
     {options.isLoading && <span role="status">{t("Загрузка кадров…","Loading shot sources…")}</span>}
     {options.error && <p role="alert">{errorMessage(options.error)}</p>}
-    {shots.map(shot=><Field key={shot.number} htmlFor={form+"-"+shot.number} label={t("Сцена","Shot")+" "+shot.number}>
+    {!!options.data?.history?.length && <label>{t("Восстановить выбор из сборки","Restore selections from an edit")}
+      <select value={edition} disabled={disabled} onChange={e=>restore(e.target.value)}><option value="">{t("Выберите сборку","Choose an edit")}</option>
+        {options.data.history.map(h=><option key={h.job_id}>{h.job_id}</option>)}</select></label>}
+    {shots.map(shot=><Field key={shot.scene_id} htmlFor={form+"-"+shot.number} label={t("Сцена","Shot")+" "+shot.number}>
       <select className="input" id={form+"-"+shot.number} disabled={disabled||!shot.options.length}
-        value={choices[shot.number]??""} onChange={e=>{
-          setChoices({...choices,[shot.number]:e.target.value});setPushIn({...pushIn,[shot.number]:false});setConfirmed(false);
+        value={choices[shot.scene_id]??""} onChange={e=>{
+          setChoices({...choices,[shot.scene_id]:e.target.value});setPushIn({...pushIn,[shot.scene_id]:false});clearLine(shot.scene_id);
         }}>
         <option value="">{shot.options.length?t("Выберите кадр","Choose a source"):t("Нет подходящего референса","No eligible reference")}</option>
         {shot.options.map(o=><option key={o.digest} value={o.digest}>{o.role} · {o.media} · {o.digest.slice(0,12)}</option>)}
       </select>
-      {shot.options.some(o=>o.digest===choices[shot.number] && o.media==="image") &&
-        <label><input type="checkbox" checked={!!pushIn[shot.number]} disabled={disabled}
-          onChange={e=>{setPushIn({...pushIn,[shot.number]:e.target.checked});setConfirmed(false);}}/>
+      {shot.options.some(o=>o.digest===choices[shot.scene_id] && o.media==="image") &&
+        <label><input type="checkbox" checked={!!pushIn[shot.scene_id]} disabled={disabled}
+          onChange={e=>{setPushIn({...pushIn,[shot.scene_id]:e.target.checked});clearLine(shot.scene_id);}}/>
           {" "}{t(`Плавно приблизить изображение в сцене ${shot.number} (1,25×)`,`Zoom in on shot ${shot.number} (1.25×)`)}</label>}
+      {choices[shot.scene_id] && <details key={inputVersion+choices[shot.scene_id]!+!!pushIn[shot.scene_id]}>
+        <summary>{t("Реплика выбранного дубля","Selected take dialogue")}</summary>
+        <input aria-label={t("Реплика WAV","Dialogue WAV")} type="file" accept=".wav" disabled={disabled}
+          onChange={e=>{const file=e.target.files?.[0];if(file)lineChange(shot.scene_id,{file,grant:undefined});}}/>
+        {local[shot.scene_id] && <><label>{t("Права на реплику","Dialogue rights")}<select disabled={disabled} value={local[shot.scene_id]!.rights}
+          onChange={e=>lineChange(shot.scene_id,{rights:e.target.value as Grant["rights"]})}><option>OWN</option><option>LICENSED</option></select></label>
+          <label>{t("Основание использования реплики","Dialogue rights basis")}<input disabled={disabled} value={local[shot.scene_id]!.evidence} maxLength={300}
+            onChange={e=>lineChange(shot.scene_id,{evidence:e.target.value})}/></label>
+          <label>{t("Субтитр на время реплики","Caption during dialogue")}<input disabled={disabled} maxLength={120} value={local[shot.scene_id]!.caption}
+            onChange={e=>lineChange(shot.scene_id,{caption:e.target.value})}/></label>
+          <button type="button" disabled={disabled} onClick={()=>clearLine(shot.scene_id)}>{t("Убрать реплику","Remove dialogue")}</button></>}
+      </details>}
     </Field>)}
     {shots.some(s=>!s.options.length) && <p>{t("Для будущего задания сохраните в Creative Library версию раскадровки с подходящим референсом для каждой сцены.",
       "For a new assignment, save a storyboard version in Creative Library with an eligible reference for every shot.")}</p>}
     <label className="field">{t("Запись диктора (WAV, необязательно)","Narration recording (optional WAV)")}
-      <input type="file" accept=".wav,audio/wav" disabled={disabled} onChange={e=>{
+      <input key={inputVersion} type="file" accept=".wav,audio/wav" disabled={disabled} onChange={e=>{
         const file=e.currentTarget.files?.[0]??null;setConfirmed(false);setProblem("");
         if(file && file.size>4*1024*1024){e.currentTarget.value="";setWav(null);setProblem(t("WAV должен быть не более 4 МиБ.","WAV must be at most 4 MiB."));}
         else setWav(file);
       }}/></label>
+    {bed && !wav && <button type="button" disabled={disabled} onClick={()=>{setBed(null);setConfirmed(false);}}>
+      {t("Убрать общий закадровый звук","Remove shared narration")} · {bed.digest.slice(0,12)}</button>}
     {wav && <><label>{t("Права на озвучку","Narration rights")}
       <select className="input" value={rights} disabled={disabled} onChange={e=>{setRights(e.target.value as typeof rights);setConfirmed(false);}}>
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
@@ -132,7 +189,7 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
-    {ready && canUse && !review.data && <div className="stack-sm">
+    {ready && canReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">
       <label><input type="checkbox" checked={rightsForJob===record.job_id} disabled={review.isPending}
         onChange={event=>setRightsForJob(event.target.checked?record.job_id:null)}/>
         {" "}{receipt.audio==="silent_aac"
@@ -145,7 +202,7 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
       }}>{t("Весь ролик в Review","Send whole video to Review")}</Button></div>
     </div>}
     {review.error && <p role="alert">{errorMessage(review.error)}</p>}
-    {review.data && <Link to={"/a/"+encodeURIComponent(slug)+"/review?run="+review.data.run_id+"&clip="+review.data.item_id}>
+    {review.data && review.data.job_id===record?.job_id && <Link to={"/a/"+encodeURIComponent(slug)+"/review?run="+review.data.run_id+"&clip="+review.data.item_id}>
       {t("Открыть весь ролик в Review","Open whole video in Review")}</Link>}
   </div>;
 }
