@@ -61,3 +61,7 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 ## Independent graphics and speech review
 
 [Nine pinned component decisions](GRAPHICS_AND_SPEECH_COMPONENTS.md) add one offline Lottie runtime trial and cover eight formerly inherited entries. Next compare a transparent Factory overlay against a real Daily master, checking unchanged pixels, timing and audio. Keep the remaining repository queue open alongside that experiment.
+
+## Portfolio coverage and encode measurements
+
+All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.
