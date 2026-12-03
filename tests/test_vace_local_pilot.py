@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 import sys
 from types import SimpleNamespace
 
@@ -57,6 +58,17 @@ def test_exact_model_store_rejects_absence_unlisted_and_altered_bytes(tmp_path, 
         worker.verify_store(store)
 
 
+def test_gguf_layout_preserves_pinned_artifact_identities(tmp_path):
+    approved = json.loads((Path(__file__).parents[1] / "docs/oss/VACE_GGUF_PREFLIGHT.json").read_bytes())
+    files = json.loads(worker.GGUF_MANIFEST.read_bytes())["files"]
+    assert files == [{k: v for k, v in row.items() if k != "url"} for row in approved["candidate_files"]]
+    assert len(files) == 12 and sum(row["size_bytes"] for row in files) == 5_247_336_644
+    with pytest.raises(ValueError, match="VACE_PINNED_FILES_INCOMPLETE"):
+        worker.verify_gguf_store(tmp_path)
+    with pytest.raises(ValueError, match="VACE_UNKNOWN_LAYOUT_OR_GUIDE"):
+        pilot.run_pilot(None, None, "gaming", {}, 1, "", "", 1, "", "", tmp_path, push_in=True)
+
+
 def test_no_model_no_inference_no_output_and_rights_first(story, migrated, tmp_path):
     _, engine, packet, choices, _, _ = story
     out = tmp_path / "shot"
@@ -73,6 +85,37 @@ def test_no_model_no_inference_no_output_and_rights_first(story, migrated, tmp_p
         with pytest.raises(ValueError, match=reason):
             run(p, d, grant, slug)
         assert not out.exists()
+
+
+def test_gguf_receipt_binds_verified_sources_before_exposing_output(story, migrated, tmp_path, monkeypatch):
+    _, engine, packet, choices, _, _ = story
+    expected = hashlib.sha256(worker.GGUF_MANIFEST.read_bytes()).hexdigest()
+    runtime = {"model_layout": "vace-1.3b-gguf-q4k", "manifest_sha256": "0" * 64}
+
+    def fake_worker(args, cwd, **kwargs):
+        assert args[-1] == "gguf"
+        assert json.loads((cwd / "shot.json").read_bytes())["push_in"] is True
+        (cwd / "runtime.json").write_text(json.dumps(runtime), encoding="utf8")
+        return SimpleNamespace(returncode=0)
+
+    def fake_encode(settings, work, stage, size):
+        video = stage / "pilot.mp4"
+        video.write_bytes(b"fixture")
+        return video
+
+    monkeypatch.setattr(pilot, "subprocess", SimpleNamespace(run=fake_worker))
+    monkeypatch.setattr(pilot, "_encode", fake_encode)
+    output = tmp_path / "export"
+    args = (migrated, engine, "gaming", packet, 1, choices[0], "Owned drawing", 7, sys.executable, tmp_path, output)
+    with pytest.raises(ValueError, match="VACE_GGUF_MANIFEST_RECEIPT_MISMATCH"):
+        pilot.run_pilot(*args, model_layout="gguf", push_in=True)
+    assert not output.exists()
+    runtime["manifest_sha256"] = expected
+    receipt = pilot.run_pilot(*args, model_layout="gguf", push_in=True)
+    files = json.loads(worker.GGUF_MANIFEST.read_bytes())["files"]
+    assert receipt["model_layout"] == runtime["model_layout"]
+    assert {(r["repo"], r["revision"]) for r in receipt["model_sources"]} == {(f["repo"], f["revision"]) for f in files}
+    assert json.loads((output / "shot/receipt.json").read_bytes()) == receipt
 
 
 def test_pilot_preserves_account_rights_during_inference_fixture(story, migrated, tmp_path, monkeypatch):

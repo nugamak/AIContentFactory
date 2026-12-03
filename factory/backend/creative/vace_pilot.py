@@ -63,7 +63,10 @@ def _encode(settings, work, out, size):
     return video
 
 
-def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, runtime, store, output):
+def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, runtime, store, output,
+              *, model_layout="native", push_in=False):
+    if model_layout not in ("native", "gguf") or (push_in and model_layout != "gguf"):
+        raise ValueError("VACE_UNKNOWN_LAYOUT_OR_GUIDE")
     if not isinstance(grant, str) or not 1 <= len(grant.strip()) <= 300:
         raise ValueError("VACE_CONDITIONING_EVIDENCE_REQUIRED")
     if not 0 <= seed < 2**32 or not isinstance(packet, dict) or packet.get("account_slug") != slug:
@@ -76,6 +79,8 @@ def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, 
     shot = next(r for r in packet["shots"] if r["number"] == shot_number)
     size = {"9:16":[256,448], "16:9":[448,256], "1:1":[256,256]}[packet["ratio"]]
     request = {"prompt":generation_prompt(packet, shot), "reference":digest, "seed":seed, "size":size}
+    if push_in:
+        request["push_in"] = True
     runtime, store = vace_worker.local_path(runtime), vace_worker.local_path(store)
     if not runtime.is_file() or runtime.name.lower() not in ("python", "python.exe", "python3", "python3.11"):
         raise ValueError("VACE_LOCAL_PYTHON_REQUIRED")
@@ -88,7 +93,8 @@ def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, 
         (work / "shot.json").write_text(json.dumps(request), encoding="utf8")
         # -I ignores user site/PYTHONPATH; no optional GPU packages enter Factory's own process.
         completed = subprocess.run([str(runtime), "-I", "-B", str(Path(vace_worker.__file__).resolve()),
-            str(store), str(work)], cwd=work, timeout=1800, capture_output=True, text=True, errors="replace")
+            str(store), str(work), *([model_layout] if model_layout != "native" else [])],
+            cwd=work, timeout=1800, capture_output=True, text=True, errors="replace")
         if completed.returncode:
             reason = next((line[:160] for line in reversed(completed.stderr.splitlines())
                            if line.startswith("VACE_")), "VACE_WORKER_FAILED")
@@ -104,6 +110,14 @@ def run_pilot(settings, engine, slug, packet, shot_number, digest, grant, seed, 
                    "seed":seed, "frames":vace_worker.FRAMES, "fps":vace_worker.FPS, "dimensions":size,
                    "steps":20, "guidance_scale":5.0, "sha256":sha256_file(video), "approval":None,
                    "runtime":json.loads((work / "runtime.json").read_text(encoding="utf8"))}
+        if model_layout == "gguf":
+            manifest = vace_worker.GGUF_MANIFEST.read_bytes()
+            if receipt["runtime"].get("manifest_sha256") != sha256_hex(manifest):
+                raise ValueError("VACE_GGUF_MANIFEST_RECEIPT_MISMATCH")
+            files = json.loads(manifest)["files"]
+            receipt["model_layout"] = receipt["runtime"]["model_layout"]
+            receipt["model_sources"] = [{"repo": repo, "revision": revision}
+                                        for repo, revision in sorted({(f["repo"], f["revision"]) for f in files})]
         (stage / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
         with write_transaction(engine) as conn:
             reference(conn, slug, packet, shot_number, digest)
@@ -118,6 +132,8 @@ def main(argv=None):
         parser.add_argument("--" + arg, required=True)
     parser.add_argument("--shot", required=True, type=int)
     parser.add_argument("--seed", required=True, type=int)
+    parser.add_argument("--model-layout", choices=("native", "gguf"), default="native")
+    parser.add_argument("--push-in", action="store_true", help="For GGUF, guide the camera with a sequence of closer portrait crops")
     args = parser.parse_args(argv)
     settings = get_settings()
     if not settings.db_path.is_file():
@@ -130,7 +146,8 @@ def main(argv=None):
         if len(raw) > 2*1024*1024:
             raise ValueError("VACE_PACKET_TOO_LARGE")
         result = run_pilot(settings, engine, args.account, json.loads(raw), args.shot, args.reference,
-                           args.conditioning_evidence, args.seed, args.runtime_python, args.model_dir, args.out)
+                           args.conditioning_evidence, args.seed, args.runtime_python, args.model_dir, args.out,
+                           model_layout=args.model_layout, push_in=args.push_in)
         print(f"{Path(args.out).absolute() / 'shot' / 'pilot.mp4'}\nSHA-256 {result['sha256']}")
     except ReviewError as exc:
         print(exc.code, file=sys.stderr)

@@ -20,6 +20,12 @@ The owner authorized the Denis and Joe models for a local comparison. Both model
 
 Piper 1.8.0 official wheel SHA-256 values were `5da9bfdb05dfe15da3536859d422e605483ffa6d2b3ec2c5b9593bae6b5aa6a4` on Windows and `25b4d3f31ff70c8fa7151908e00aaa5650cbdf16bca8fcf21299f3941b89a7d3` on Linux. REA examined the Windows wheel's PE32+ x64 phonemizer, SHA-256 `29631a68cf69727df76071561c9d839dfd05ae326e7f4ed01ae4a69d03f63429`, resource evidence `ev_378549cef474fb0d38c79df10605c9d0f033e5b851e43300b3b6f763b1f186ce`. This was a structural inspection of the shipped extension. [Release files](https://pypi.org/project/piper-tts/1.8.0/#files)
 
+## Quantized Wan VACE
+
+The tested Diffusers v0.36.0 tag points to `9380e58821092ad05e618fa8a259030136ba43c0`. The installed Wan pipeline file matched upstream Git blob `351ae2e70563c1474fa293d9d0a4f1492f749f74`. The pipeline encodes the supplied guide video and mask with the VAE and feeds those latents to the denoiser. [Source](https://github.com/huggingface/diffusers/blob/9380e58821092ad05e618fa8a259030136ba43c0/src/diffusers/pipelines/wan/pipeline_wan_vace.py) · [License](https://github.com/huggingface/diffusers/blob/9380e58821092ad05e618fa8a259030136ba43c0/LICENSE)
+
+The VACE GGUF adapter uses the installed GGUF package to decode tensors, Transformers to run UMT5, and the Diffusers 0.36.0 Wan VACE transformer, VAE, scheduler and pipeline to generate frames. Factory authored the staged loading, reference binding, camera guide and receipts. The reviewed dgenerate recipe identified the two quantized files. The converter revision used to publish the transformer remains unconfirmed. [Pinned recipe and artifact sources](VACE_GGUF_PREFLIGHT.json) · [Factory adapter](../../factory/backend/creative/vace_gguf.py)
+
 ## Standalone front-reference crop
 
 The operator tool loads two pinned LivePortrait MIT source blobs from a separately provided local copy, calls the unmodified five-point crop and records the image transform. The Factory adapter, drawing, point annotations and acceptance controls are original. Redistributed copies of the upstream source must retain its copyright and permission notice. [Source pins, license and operating procedure](PORTRAIT_CROP_QUALIFICATION.md)
