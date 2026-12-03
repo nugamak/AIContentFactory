@@ -1,5 +1,7 @@
 # Beacon gesture qualification
 
+For a human-shaped 3D character with a fixed camera, the [MakeHuman speech procedure](../../../docs/oss/MAKEHUMAN_SPEECH_TRIAL.md) exports an animated glTF and renders the matching recording for Daily.
+
 For an independently moving head in the approved portrait framing, render a tilt from the layered character and the saved front crop:
 
 ```text

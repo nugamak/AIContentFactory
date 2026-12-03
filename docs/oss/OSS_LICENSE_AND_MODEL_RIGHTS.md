@@ -1,5 +1,7 @@
 # Code, models and assets
 
+The official MakeHuman system pack lists both `teeth_base` and `tongue01` under CC0. Their OBJ, binding and material headers name the dedicators, and their materials name the included diffuse textures. The tool ships these files with their CC0 text and SHA-256 manifest. The existing separate voice notices apply to narration. [Files and evidence](../../tools/pose-motion/fixtures/assets/makehuman-mouth/README.md)
+
 The reviewed SupoClip revision now has its own noncommercial license. It expressly requires permission for business evaluation outside its individual-creator exception. The inventory records this current restriction separately from earlier source pins. [Current notice and decision](EDIT_COMPONENT_REFRESH.md)
 
 The named English RHVoice SLT package assigns CMU terms to its voice and recordings. The trial uses the separately provided RHVoice engine and language data. Keep their distinct notices and packaging decision with the component record. [SLT evidence and exact pins](RHVOICE_SLT_TRIAL.md#what-ran)
@@ -53,3 +55,5 @@ Joe also requires Piper 1.5 or later. Its adjacent config is 6,284 bytes, Git bl
 The RHVoice Evgeniy Russian and English READMEs separately specify CC BY-NC-ND 4.0. Their integration requires permission from the team and speaker. The Chatterbox MIT model card is separate from rights in the selected conditioning voice. [Pinned source and model evidence](VOICE_ALTERNATIVES.md)
 
 The geometry-only LivePortrait path uses MIT code and original artwork. The OpenCV Zoo YuNet folder gives MIT terms for its files and links a WIDER Face training recipe. The dataset publisher separately lists CC BY-NC-ND 4.0. Commercial checkpoint qualification remains open. The standalone crop uses artist-supplied coordinates. [Pinned model, training evidence and terms](PORTRAIT_CROP_QUALIFICATION.md#detector-and-model-rights)
+
+The Terracotta trial reads the CC0 hm08 mesh and six CC0 oral morphs as external graphic assets. Factory wrote the glTF exporter, eye geometry and scene. The source OBJ includes its copyright and release statement. The renderer uses independently provisioned Three.js, gltf-validator, Chromium and FFmpeg. The voice recordings retain their existing rights evidence. [Pinned assets and notices](MAKEHUMAN_SPEECH_TRIAL.md#asset-provenance-and-scope)

@@ -63,7 +63,25 @@ def sample_packet(packet, wav_sha256, sample_rate, sample_count, frame_count):
     return [shapes[bisect_right(ends, frame*sample_rate)] for frame in range(frame_count)]
 
 
-def read_track(path, audio, wav_sha256, count):
+def contact_events(phones, rate, phone_shapes):
+    """Choose display frames on the native sample clock, retaining sub-frame contacts."""
+    cursor = 0
+    for phone, length in phones:
+        start = cursor
+        cursor += length
+        if not length or phone not in phone_shapes:
+            continue
+        left, right = 24 * start, 24 * cursor
+        touched = range(left // rate, (right + rate - 1) // rate)
+        # Match the existing frame-start clock. A short native phone can fit
+        # wholly between samples; retain it on the frame it occupies most.
+        frames = [f for f in touched if left <= f*rate < right]
+        if not frames:
+            frames = [max(touched, key=lambda f: min(right, (f+1)*rate) - max(left, f*rate))]
+        yield phone, start, cursor, frames
+
+
+def read_track(path, audio, wav_sha256, count, *, phone_shapes=None):
     with wave.open(str(audio), "rb") as wav:
         if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
             raise ValueError("Expected the aligned mono 16-bit Piper WAV")
@@ -73,6 +91,15 @@ def read_track(path, audio, wav_sha256, count):
     raw = path.read_bytes()
     packet = json.loads(raw)
     shapes = sample_packet(packet, wav_sha256, rate, samples, count)
+    if phone_shapes:
+        # A display frame can straddle two short contacts. Give it to the longer overlap.
+        covered = {}
+        for phone, start, end, frames in contact_events(packet["phonemes"], rate, phone_shapes):
+            for frame in frames:
+                overlap = min(24*end, (frame+1)*rate) - max(24*start, frame*rate)
+                if overlap > covered.get(frame, 0):
+                    shapes[frame] = phone_shapes[phone]
+                    covered[frame] = overlap
     return shapes, {"voice": packet["voice"], "alignment_sha256": hashlib.sha256(raw).hexdigest(),
                     "native_token_count": len(packet["phonemes"]),
                     "sample_rate": rate, "sample_count": samples}

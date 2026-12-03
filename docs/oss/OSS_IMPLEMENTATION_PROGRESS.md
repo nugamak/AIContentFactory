@@ -2,6 +2,10 @@
 
 | Work | State | Evidence |
 |---|---|---|
+| Improve visible TH tip and test DD and nn on both languages | Integrated in the optional consonant profiles | Seven TH, 32 /t d/ and 17 /n/ events verified in matched masters on two platforms. [Event results](MAKEHUMAN_CORONAL_RESULTS.json) |
+| Use a dedicated /f v/ shape and compare an optional English TH shape | FF enabled in the fitted portrait exporter, TH available for evaluation | 15 labiodental and seven dental contacts checked against matched final masters on both systems. [Measurements](MAKEHUMAN_CONSONANT_RESULTS.json) |
+| Fit textured MakeHuman teeth and tongue and prepare a motion ballot | Integrated in the optional portrait exporter, offline review available | Eight RU/EN Daily masters passed 2,880 decoded pose checks and 24 utterance timing checks. [Measurements](MAKEHUMAN_MOUTH_RESULTS.json) |
+| Animate CC0 human geometry from native RU/EN speech timing | Standalone renderer and verified Daily handoff | Four real 15-second exports across two platforms, matching glTF geometry and 360/360 decoded pose checks per master. [Results](MAKEHUMAN_SPEECH_TRIAL.md) |
 | Download a saved Review version's SRT | Integrated on the feature branch | Real plain-caption master, historical replay, two-platform cue parity, Windows Edge downloads and independent offline recognition. [Procedure and hashes](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt) |
 | Compare local English voices | Operator listening sheet verified | Five level-matched SLT/Joe pairs reproduced on Windows and Ubuntu. Offline Edge decoded all ten takes and exported a test ballot. Human ratings are open. [Reproduction and scoring](../../tools/voice-listening/README.md#compare-english-slt-and-joe) |
 | English speech and word-timed eye action | RUNTIME_VERIFIED for standalone qualification | RHVoice SLT supplied identical speech and caption timing on both systems. The original Tavi rig rendered two distinct wink directions and a longer subtitled take. [Trial and replay](RHVOICE_SLT_TRIAL.md) |

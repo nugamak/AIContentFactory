@@ -228,8 +228,10 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
                 args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
         args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name, "-map", "0:v:0", "-an",
                  "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters,
-                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
-                 "-pix_fmt", "yuv420p", name]
+                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
+        if demuxer == "mov" and settings.reference_cut_video_crf is not None:
+            args += ["-crf", str(settings.reference_cut_video_crf)]
+        args += ["-pix_fmt", "yuv420p", name]
         _check_cancel(cancel)
         encoded = ffmpeg.run(encoder, args, cwd=work, timeout=120, cancel=cancel)
         _check_cancel(cancel)
@@ -292,6 +294,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "audio": "recorded_narration" if narration else "silent_aac",
                    "narration": narration[1] if narration else None,
                    "model": None, "approval": None}
+        if settings.reference_cut_video_crf is not None and any(kind == "video/mp4" for kind, _ in media.values()):
+            receipt["reference_video_crf"] = settings.reference_cut_video_crf
         (result / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
         with write_transaction(engine) as conn:
             final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)

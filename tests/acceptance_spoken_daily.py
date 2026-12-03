@@ -17,23 +17,34 @@ from test_social_daily import api_daily, configure, ok, prepare
 
 def prepare_spoken_story(api, take, narration):
     source = json.loads((take / "receipt.json").read_bytes())
-    assert (source["schema"], source["frames"], source["fps"]) == ("factory.beacon-authored-tilt.v1", 360, 24)
-    voice = source["speech"]["alignment"]["voice"]
+    assert (source["frames"], source["fps"]) == (360, 24)
+    if source["schema"] == "factory.makehuman-speech.v1":
+        name, rights, ratio = "Terracotta", "LICENSED", "9:16"
+        evidence = "CC0 MakeHuman hm08 geometry and OVR mouth targets, rendered locally with licensed Piper speech."
+        if source.get("mouth_assets"):
+            assert source["mouth_assets"] == ["teeth_base", "tongue01"]
+            evidence = "CC0 MakeHuman hm08, OVR visemes, teeth_base and tongue01. Licensed local Piper narration."
+        voice, audio_digest = source["voice"], source["wav_sha256"]
+    else:
+        assert source["schema"] == "factory.beacon-authored-tilt.v1"
+        name, rights, ratio = "Beacon", "OWN", "1:1"
+        evidence = "Original Factory drawing and authored 15-second speaking gesture."
+        voice, audio_digest = source["speech"]["alignment"]["voice"], source["speech"]["wav_sha256"]
     language = {"en_US-joe-medium": "en", "ru_RU-denis-medium": "ru"}[voice]
     video_bytes = (take / "scene.mp4").read_bytes()
     clip = hashlib.sha256(video_bytes).hexdigest()
     wav_bytes = narration.read_bytes()
     wav = hashlib.sha256(wav_bytes).hexdigest()
-    assert clip == source["mp4_sha256"] and wav == source["speech"]["wav_sha256"]
-    for kind, rights, digest, data in [("video", "OWN", clip, video_bytes), ("audio", "LICENSED", wav, wav_bytes)]:
-        result = ok(api.post(f"{ROOT}/references?media={kind}&rights={rights}", headers=UI, content=data))
+    assert clip == source["mp4_sha256"] and wav == audio_digest
+    for kind, grant, digest, data in [("video", rights, clip, video_bytes), ("audio", "LICENSED", wav, wav_bytes)]:
+        result = ok(api.post(f"{ROOT}/references?media={kind}&rights={grant}", headers=UI, content=data))
         assert result["digest"] == digest
-    actor, payload = character(api, name="Beacon", references=[{
-        "role": "action", "media": "video", "rights": "OWN", "digest": clip, "duration_s": 15,
-        "evidence": "Original Factory drawing and authored 15-second speaking gesture.",
+    actor, payload = character(api, name=name, references=[{
+        "role": "action", "media": "video", "rights": rights, "digest": clip, "duration_s": 15,
+        "evidence": evidence,
     }])
     draft = plan(actor)
-    draft.update(profile="structured_previs", resolution="480p", ratio="1:1", language=language)
+    draft.update(profile="structured_previs", resolution="480p", ratio=ratio, language=language)
     draft["shots"] = [dict(draft["shots"][0], duration=15, bindings=[f"{actor}:action:{clip}"])]
     sheet = str(uuid4())
     ok(api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=draft))
@@ -49,13 +60,15 @@ def prepare_spoken_story(api, take, narration):
 def test_spoken_take_survives_queue_and_restart(studio, migrated, tmp_path):
     api, engine = studio
     settings = media_settings(migrated)
-    take = Path(os.environ["FACTORY_BEACON_SPEAKING_TAKE"])
-    route, body, actor, payload = prepare_spoken_story(api, take, Path(os.environ["FACTORY_BEACON_NARRATION"]))
+    take = Path(os.getenv("FACTORY_SPEAKING_TAKE") or os.environ["FACTORY_BEACON_SPEAKING_TAKE"])
+    narration = Path(os.getenv("FACTORY_NARRATION") or os.environ["FACTORY_BEACON_NARRATION"])
+    route, body, actor, payload = prepare_spoken_story(api, take, narration)
     job = ok(api.post(route, json=body, headers=UI))["job_id"]
     assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
     with TestClient(create_app(settings)) as restarted:
         params = {"job_id": job}
         receipt = ok(restarted.get(route + "/receipt", params=params))
+        assert receipt.get("reference_video_crf") == settings.reference_cut_video_crf
         assert receipt == ok(restarted.post(route, json=body, headers=UI))["receipt"]
         assert receipt["narration"]["sha256"] == body["narration"]["digest"]
         assert [(f["sha256"], f["start_s"], f["end_s"]) for f in receipt["frames"]] == [(body["choices"][0], 0, 15)]
