@@ -32,6 +32,6 @@ entries = Table(
     Column("source_mode", String(16)),
     Column("source_sha256", String(64)),
     Column("master", JSON),
-    UniqueConstraint("account_id", "day"),
-    UniqueConstraint("account_id", "run_id"),
+    UniqueConstraint("account_id", "day", name="uq_social_daily_entries_account_day"),
+    UniqueConstraint("account_id", "run_id", name="uq_social_daily_entries_account_run"),
 )
