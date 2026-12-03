@@ -1,6 +1,6 @@
 # Implementation provenance
 
-Factory's speech adapter maps Piper sample intervals to the original MakeHuman FF and optional TH sparse targets at the same pinned extra-targets revision as the six original poses. Both targets ship with the upstream CC0 dedication and are checked by Git blob ID before export. [Asset manifest](../../tools/pose-motion/fixtures/assets/makehuman-visemes/README.md)
+Factory's speech adapter maps Piper sample intervals to MakeHuman FF, TH, DD and nn at the same pinned extra-targets revision as the six original poses. All four original assets ship with the upstream CC0 dedication and are checked by Git blob ID before export. The TH tongue-tip lift and extension are authored in the Factory exporter. [Asset manifest](../../tools/pose-motion/fixtures/assets/makehuman-visemes/README.md)
 
 The optional portrait tool bundles eight original MakeHuman system asset files for the teeth and tongue. Factory interprets their hm08 fitting data, preserves texture seams and writes synchronized glTF morphs. The upstream fitting reference was consulted for the offset convention. [File-level identities and upstream references](../../tools/pose-motion/fixtures/assets/makehuman-mouth/README.md)
 

@@ -66,11 +66,26 @@ try {
     const mixer = new T.AnimationMixer(gltf.scene);
     mixer.clipAction(gltf.animations[0]).play();
     const face = gltf.scene.getObjectByName("Portrait");
-    const codes = {legacy: "ABCDEF", ff: "ABCDEFG", "ff-th": "ABCDEFGH"}[consonants];
+    const codes = {legacy: "ABCDEF", ff: "ABCDEFG", "ff-th": "ABCDEFGH",
+      "ff-th-dd": "ABCDEFGHI", "ff-th-dd-nn": "ABCDEFGHIJ"}[consonants];
     if (!codes || Array.from(shapes).some(s => s !== "X" && !codes.includes(s)))
       throw new Error("Unrecognized portrait consonant profile or pose");
     const oral = mouth_assets ? ["Teeth", "Tongue"].map(name => gltf.scene.getObjectByName(name)) : [];
     if (oral.some(mesh => !mesh?.isMesh)) throw new Error("Missing oral mesh in the supplied glTF");
+    const tongue = oral.find(mesh => mesh.name === "Tongue");
+    let markedTip;
+    if (tongue && codes.includes("H")) {
+      // Mark the front 10 mm in neutral mesh coordinates; the boundary follows the morphed surface.
+      const positions = tongue.geometry.attributes.position;
+      const cutoff = Math.max(...Array.from({length: positions.count}, (_, i) => positions.getZ(i))) - .010;
+      markedTip = tongue.material.clone();
+      markedTip.onBeforeCompile = shader => {
+        shader.vertexShader = "varying float tipDepth;\n" + shader.vertexShader.replace(
+          "#include <begin_vertex>", "#include <begin_vertex>\ntipDepth = position.z;");
+        shader.fragmentShader = "varying float tipDepth;\n" + shader.fragmentShader.replace(
+          "#include <opaque_fragment>", `if (tipDepth >= ${cutoff}) outgoingLight = vec3(1.,0.,1.);\n#include <opaque_fragment>`);
+      };
+    }
     const readback = document.createElement("canvas");
     readback.width = 480;
     readback.height = 600;
@@ -80,6 +95,18 @@ try {
       return ctx.getImageData(0, 0, readback.width, readback.height).data;
     };
     const visibility = {};
+    function difference(full, other) {
+      let count = 0, left = 480, top = 600, right = -1, bottom = -1;
+      for (let j = 0; j < full.length; j += 4) {
+        if (Math.max(Math.abs(full[j] - other[j]), Math.abs(full[j+1] - other[j+1]),
+                     Math.abs(full[j+2] - other[j+2])) < 4) continue;
+        const x = (j/4) % 480, y = Math.floor(j/4/480);
+        count++;
+        left = Math.min(left, x); right = Math.max(right, x);
+        top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      return {pixels: count, bounds: count ? [left, top, right, bottom] : null};
+    }
     const images = {};
     const frameKeys = [];
     for (let frame = 0; frame < frames; frame++) {
@@ -107,20 +134,19 @@ try {
             renderer.render(scene, camera);
             const hidden = pixels();
             mesh.visible = true;
-            let count = 0, left = 480, top = 600, right = -1, bottom = -1;
-            for (let j = 0; j < full.length; j += 4) {
-              if (Math.max(Math.abs(full[j] - hidden[j]), Math.abs(full[j+1] - hidden[j+1]),
-                           Math.abs(full[j+2] - hidden[j+2])) < 4) continue;
-              const x = (j/4) % 480, y = Math.floor(j/4/480);
-              count++;
-              left = Math.min(left, x); right = Math.max(right, x);
-              top = Math.min(top, y); bottom = Math.max(bottom, y);
-            }
-            visibility[key][mesh.name] = { pixels: count, bounds: count ? [left, top, right, bottom] : null };
+            visibility[key][mesh.name] = difference(full, hidden);
+          }
+          if (markedTip && (quarterWeights[codes.indexOf("H")] > 0 || current === "X" || current === "A")) {
+            const original = tongue.material;
+            tongue.material = markedTip;
+            renderer.render(scene, camera);
+            visibility[key].TongueTip = difference(full, pixels());
+            tongue.material = original;
           }
         }
       }
     }
+    markedTip?.dispose();
     renderer.dispose();
     return { images, frameKeys, visibility };
   }, receipt);

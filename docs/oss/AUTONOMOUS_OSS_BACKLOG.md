@@ -1,6 +1,6 @@
 # Autonomous OSS backlog
 
-Completed the [15-event FF comparison and seven-event English TH trial](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts). The default fitted rig uses FF. TH is optional pending a clearer visible tongue placement and viewer assessment. The [fitting probe](MAKEHUMAN_SPEECH_TRIAL.md#consonant-shapes) also found equal tongue displacement in DD and nn despite different face deformation. The next geometry comparison can test those two on /t d/ and /n/. Human motion scores and independent upstream source reviews remain open.
+Completed the [tongue-tip and DD/nn master comparisons](MAKEHUMAN_SPEECH_TRIAL.md#tongue-tip-and-coronal-contacts), following the [15-event FF comparison](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts). The full optional profile is ready for human motion review. The previous held/blended ballot still identifies its original masters. Independent upstream source reviews remain open.
 
 Completed the [CC0 teeth and tongue trial](MAKEHUMAN_SPEECH_TRIAL.md#teeth-and-tongue) and the [offline motion ballot](../../tools/voice-listening/README.md#compare-portrait-motion). The graphics pass open/closed visibility checks and the original RU/EN speech clock survives the final export in both motion modes. Collect listener scores on lip sync and naturalness before choosing a preferred motion. The existing upstream source-review queue can progress independently.
 

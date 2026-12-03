@@ -50,7 +50,7 @@ def verify(take, daily, narration, ffmpeg, ffprobe, step_take=None):
         step = json.loads((step_take / "receipt.json").read_bytes())
         step_video = step_take / "scene.mp4"
         if (render.get("articulation") != "blend" or step.get("articulation") or
-                any(step.get(k) != render.get(k) for k in ("mouth_assets", "consonants")) or
+                any(step.get(k) != render.get(k) for k in ("mouth_assets", "consonants", "th_tongue_tip")) or
                 any(step[k] != render[k] for k in ("shapes", "alignment_sha256", "wav_sha256", "frames", "fps"))
                 or hashlib.sha256(step_video.read_bytes()).hexdigest() != step["mp4_sha256"]):
             raise ValueError("Compare the verified held and blended versions of the same take")

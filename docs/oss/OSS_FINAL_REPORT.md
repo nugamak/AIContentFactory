@@ -2,7 +2,7 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
-Terracotta uses a dedicated labiodental pose in all 15 /f v/ events in the Denis and Joe screenings. The optional English TH shape passed seven event comparisons and produces limited visible tongue exposure. [Matched master results](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts)
+Terracotta uses a dedicated labiodental pose in all 15 /f v/ events in the Denis and Joe screenings. A tongue-tip correction increased visibility on each of Joe's seven TH events. The optional DD and nn shapes passed all 32 /t d/ and 17 /n/ event comparisons on the same recordings. [Matched master results](MAKEHUMAN_SPEECH_TRIAL.md#tongue-tip-and-coronal-contacts)
 
 Terracotta now includes the textured CC0 MakeHuman teeth and tongue. All eight Russian and English held/blended Daily masters passed the original 360-frame pose and three-utterance timing checks on Windows and Ubuntu. The offline A/B sheet is ready for human motion ratings. The inventory includes both original system assets as graphics records. [Trial and per-master evidence](MAKEHUMAN_SPEECH_TRIAL.md#teeth-and-tongue)
 

@@ -15,8 +15,8 @@ from piper_cues import read_track
 CANDIDATES = {
     "FF": (CONSONANTS["G"][1], ("f", "v")),
     "TH": (CONSONANTS["H"][1], ("θ", "ð")),
-    "DD": ("83dfb01e2679a4977c34ed461583bda46239f192", ("t", "d")),
-    "nn": ("8646edc27fd0ba89ca4b9a13810617d8676454c2", ("n",)),
+    "DD": (CONSONANTS["I"][1], ("t", "d")),
+    "nn": (CONSONANTS["J"][1], ("n",)),
 }
 
 

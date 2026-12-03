@@ -17,6 +17,11 @@ from verify_makehuman_daily import verify
 
 
 WIDTH, HEIGHT, LEFT, TOP = 144, 96, 168, 408
+TRANSITIONS = {("legacy", "ff"): ("G", "ff"), ("ff", "ff-th"): ("H", "th"),
+               ("ff-th", "ff-th-dd"): ("I", "dd"), ("ff-th-dd", "ff-th-dd-nn"): ("J", "nn")}
+LABELS = {"ff": ("Прежняя форма", "Форма Ф / В"), "th": ("Без TH", "Форма TH"),
+          "tip": ("Исходная TH", "TH с выдвинутым кончиком"), "dd": ("Без DD", "Форма DD для Т / Д"),
+          "nn": ("Без nn", "Форма nn для Н")}
 
 
 def mouth_pixels(movie, ffmpeg, top):
@@ -45,8 +50,15 @@ def compare(before, after, voice, ffmpeg, ffprobe):
         movies.append(daily/"daily.mp4")
     old, new = renders
     pair = old.get("consonants", "legacy"), new["consonants"]
-    if pair not in {("legacy", "ff"), ("ff", "ff-th")}:
-        raise ValueError("Compare adjacent consonant profiles")
+    old_tip, new_tip = [r.get("th_tongue_tip", False) for r in renders]
+    if pair == ("ff-th", "ff-th") and (old_tip, new_tip) == (False, True):
+        target, trial = "H", "tip"
+        if old["shapes"] != new["shapes"] or old["frame_pose_keys"] != new["frame_pose_keys"]:
+            raise ValueError("TH tip comparison requires identical morph weights")
+    else:
+        if pair not in TRANSITIONS or (pair[0] in ("ff-th", "ff-th-dd") and old_tip != new_tip):
+            raise ValueError("Compare matched adjacent consonant profiles")
+        target, trial = TRANSITIONS[pair]
     for key in ("voice", "wav_sha256", "alignment_sha256", "mouth_assets", "fps", "frames", "articulation"):
         if old[key] != new[key]:
             raise ValueError(f"Different render settings: {key}")
@@ -58,7 +70,6 @@ def compare(before, after, voice, ffmpeg, ffprobe):
     audio = [audio_digest(path, ffmpeg) for path in movies]
     if audio[0] != audio[1] or any(u["lag_samples"] for run in scores for u in run["utterances"]):
         raise ValueError("The matched soundtracks differ or an utterance moved")
-    target = "G" if pair[1] == "ff" else "H"
     phones = {p: c for p, c in PHONE_SHAPES[pair[1]].items() if c == target}
     packet = json.loads((voice/"narration.alignment.json").read_bytes())
     rate = packet["sample_rate"]
@@ -89,11 +100,16 @@ def compare(before, after, voice, ffmpeg, ffprobe):
             raise ValueError(f"No contact above the unchanged-frame control at frame {frame}")
         visibility = {part: [r["mouth_visibility"][r["frame_pose_keys"][frame]][part]["pixels"]
                              for r in renders] for part in ("Teeth", "Tongue")}
+        if trial == "tip":
+            tips = [r["mouth_visibility"][r["frame_pose_keys"][frame]]["TongueTip"] for r in renders]
+            visibility["TongueTip"] = [t["pixels"] for t in tips]
+            if tips[1]["pixels"] <= tips[0]["pixels"]:
+                raise ValueError(f"Tongue tip visibility did not increase at frame {frame}")
         rows.append({"phone": phone, "start_sample": start, "end_sample": end, "frames": frames,
                      "display_frame": frame, "source_and_master_pixels": int(supported),
                      "source_visibility_before_after": visibility,
                      "master_pixels_by_frame": [int(changed[f]) for f in frames]})
-    result = {"voice": new["voice"], "profiles": list(pair), "sample_rate": rate, "fps": new["fps"],
+    result = {"voice": new["voice"], "profiles": list(pair), "trial": trial, "sample_rate": rate, "fps": new["fps"],
               "wav_sha256": new["wav_sha256"], "alignment_sha256": new["alignment_sha256"],
               "gltf_sha256": [r["gltf_sha256"] for r in renders], "audio_stream_sha256": audio[0],
               "master_sha256": [s["master_sha256"] for s in scores], "video_crf": receipts[0]["reference_video_crf"],
@@ -106,8 +122,8 @@ def compare(before, after, voice, ffmpeg, ffprobe):
 def screening(result, movies, decoded, ffmpeg, destination):
     if destination.exists():
         raise FileExistsError(destination)
-    dental = result["profiles"][1] == "ff-th"
-    before_label, after_label = ("Без TH", "Форма TH") if dental else ("Прежняя форма", "Форма Ф / В")
+    trial = result.get("trial") or TRANSITIONS[tuple(result["profiles"])][1]
+    before_label, after_label = LABELS[trial]
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         stage = Path(temp)/"review"
         stage.mkdir()
@@ -140,11 +156,14 @@ def screening(result, movies, decoded, ffmpeg, destination):
             both.save(buf, format="PNG")
             png = base64.b64encode(buf.getvalue()).decode("ascii")
             start, end = [event[k]/result["sample_rate"] for k in ("start_sample", "end_sample")]
+            tip_counts = event["source_visibility_before_after"].get("TongueTip")
+            tip_cell = f"<td>{tip_counts[0]} → {tip_counts[1]}</td>" if tip_counts else ""
             rows.append(f'<tr><td>{n}</td><td>/{event["phone"]}/</td><td>{start:.3f}–{end:.3f}</td>'
                         f'<td><button data-frame="{f}">Кадр {f}</button></td>'
                         f'<td><img width="288" height="96" src="data:image/png;base64,{png}" '
-                        f'alt="Крупный план для события {n}, до и после"></td></tr>')
-        title = f'{escape(result["voice"])} · {"TH" if dental else "Ф / В"}'
+                        f'alt="Крупный план для события {n}, до и после"></td>{tip_cell}</tr>')
+        title = f'{escape(result["voice"])} · {after_label}'
+        tip_header = "<th>Видимый кончик, пиксели</th>" if trial == "tip" else ""
         page = ('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" '
                 'content="width=device-width, initial-scale=1"><title>' + title + '</title>'
                 '<style>body{font:16px/1.5 system-ui;max-width:60rem;margin:auto;padding:1rem;color:#203238}'
@@ -155,7 +174,7 @@ def screening(result, movies, decoded, ffmpeg, destination):
                 f'<p>Слева — {before_label.lower()}. Справа — {after_label.lower()}. Интервалы указаны '
                 'по исходной записи. Нажмите номер кадра, чтобы остановить ролик на сравнении.</p>'
                 '<section><table><thead><tr><th>№</th><th>Звук</th><th>Время, с</th><th>Кадр (с 0)</th>'
-                '<th>До и после</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></section>'
+                '<th>До и после</th>' + tip_header + '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></section>'
                 '<script>const v=document.querySelector("video");document.querySelectorAll("button").forEach('
                 'b=>b.onclick=()=>{v.pause();v.currentTime=(Number(b.dataset.frame)+.5)/24})</script></html>')
         (stage/"review.html").write_text(page, encoding="utf-8")

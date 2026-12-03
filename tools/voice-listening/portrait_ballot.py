@@ -31,6 +31,7 @@ def build(takes, destination, first):
                 raise ValueError(f"{language} {mode} differs from its expected Daily or render receipt")
             comparable = [render[k] for k in ("voice", "wav_sha256", "alignment_sha256", "shapes", "mouth_assets")]
             comparable.append(render.get("consonants", "legacy"))
+            comparable.append(render.get("th_tongue_tip", False))
             comparable.extend(daily[k] for k in ("dimensions", "fps", "duration_s"))
             comparable.append(daily.get("reference_video_crf"))
             if common is not None and common != comparable:

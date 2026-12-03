@@ -27,9 +27,13 @@ ORIGIN = np.array([0, 7.0, 1.0], dtype=np.float32)
 CONSONANTS = {
     "G": ("FF", "e60a906d48eb2cbe817b5ba6c0f4310e9f23a992"),
     "H": ("TH", "3105ce6bf0e3f76820934955567ade24d3a117c8"),
+    "I": ("DD", "83dfb01e2679a4977c34ed461583bda46239f192"),
+    "J": ("nn", "8646edc27fd0ba89ca4b9a13810617d8676454c2"),
 }
 PHONE_SHAPES = {"legacy": {}, "ff": {"f": "G", "v": "G"},
                "ff-th": {"f": "G", "v": "G", "θ": "H", "ð": "H"}}
+PHONE_SHAPES["ff-th-dd"] = {**PHONE_SHAPES["ff-th"], "t": "I", "d": "I"}
+PHONE_SHAPES["ff-th-dd-nn"] = {**PHONE_SHAPES["ff-th-dd"], "n": "J"}
 
 
 def pinned_text(path, blob):
@@ -144,7 +148,7 @@ def speech_keyframes(shapes, blend, targets=TARGETS):
     return times, np.vstack((mixed[0], mixed, pose("X"))), "LINEAR"
 
 
-def animated_portrait(directory, shapes, blend=False, mouth=True, *, consonants="legacy"):
+def animated_portrait(directory, shapes, blend=False, mouth=True, *, consonants="legacy", upstream_th=False):
     targets = {**TARGETS, **{c: CONSONANTS[c] for c in dict.fromkeys(PHONE_SHAPES[consonants].values())}}
     points, triangles, eyes, keep, base, displacements = portrait_geometry(directory, targets)
     base_normals = normals(points, triangles)
@@ -176,7 +180,7 @@ def animated_portrait(directory, shapes, blend=False, mouth=True, *, consonants=
                             "channels": [{"sampler": 0, "target": {"node": 0, "path": "weights"}}]}],
             "buffers": [], "bufferViews": buf.views, "accessors": buf.accessors}
     if mouth:
-        add_oral_meshes(doc, buf, base, displacements, ORIGIN, normals)
+        add_oral_meshes(doc, buf, base, displacements, ORIGIN, normals, shaped_th="H" in targets and not upstream_th)
         asset["copyright"] += ", teeth_base and tongue01 system assets"
     doc["buffers"] = [{"byteLength": len(buf.data),
                        "uri": "data:application/octet-stream;base64," + base64.b64encode(buf.data).decode()}]
@@ -192,7 +196,8 @@ def main():
     parser.add_argument("--blend", action="store_true", help="Blend adjacent speech poses while preserving closures")
     parser.add_argument("--skin-only", action="store_true", help="Reproduce the earlier portrait without oral meshes")
     parser.add_argument("--consonants", choices=PHONE_SHAPES,
-                        help="Use FF for f/v (default), add experimental TH, or replay the legacy six shapes")
+                        help="Choose the fitted rig's consonants. The default adds FF for f/v.")
+    parser.add_argument("--upstream-th", action="store_true", help="Replay the original MakeHuman tongue motion for TH")
     parser.add_argument("--seconds", type=int, choices=range(1, 61), metavar="1..60",
                         help="Hold the resting pose after the spoken line to fill the requested shot")
     args = parser.parse_args()
@@ -209,7 +214,8 @@ def main():
         frames = args.seconds*24
     profile = args.consonants or ("legacy" if args.skin_only else "ff")
     shapes, timing = read_track(args.alignment, args.audio, digest, frames, phone_shapes=PHONE_SHAPES[profile])
-    gltf = animated_portrait(args.assets, shapes, args.blend, not args.skin_only, consonants=profile)
+    gltf = animated_portrait(args.assets, shapes, args.blend, not args.skin_only,
+                             consonants=profile, upstream_th=args.upstream_th)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         stage = Path(tmp) / "take"
         stage.mkdir()
@@ -223,6 +229,8 @@ def main():
             receipt["consonants"] = profile
         if not args.skin_only:
             receipt["mouth_assets"] = ["teeth_base", "tongue01"]
+            if "H" in PHONE_SHAPES[profile].values() and not args.upstream_th:
+                receipt["th_tongue_tip"] = True
         (stage/"receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         stage.rename(args.output)
     print(args.output / "portrait.gltf")

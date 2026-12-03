@@ -104,10 +104,26 @@ The trial compares the same voice, alignment, framing, original six shapes, ligh
 
 Across Windows and Ubuntu, six new Daily masters each passed all 360 pose checks and showed zero samples of lag in each of their three utterances. Each matched pair had identical compressed AAC on that platform. For TH, the fitted tongue contributed 6–20 source pixels at the selected frames, measured by hiding the tongue mesh. Most of the visible change occurs elsewhere in the mouth. The TH shape remains opt-in. The measurements establish visibility and timing. A human preference for either treatment is still open. [Per-event measurements, checksums and frame indices](MAKEHUMAN_CONSONANT_RESULTS.json)
 
-To reproduce, use the same export, offline rendering and Daily steps above with `--blend --seconds 15` for all profiles. Produce a legacy and an FF take per language. For the English TH comparison use `--consonants ff-th` and compare against FF. The following command generates a synchronized side-by-side video, a mouth close-up and clickable timecodes. Supply fresh output directories.
+To reproduce, use the same export, offline rendering and Daily steps above with `--blend --seconds 15` for all profiles. Produce a legacy and an FF take per language. For this historical English TH comparison use `--consonants ff-th --upstream-th` and compare against FF. The following command generates a synchronized side-by-side video, a mouth close-up and clickable timecodes. Supply fresh output directories.
 
 ```text
 python tools/pose-motion/fixtures/compare_makehuman_contacts.py --before BASE_RENDER BASE_DAILY --after NEW_RENDER NEW_DAILY VOICE FFMPEG FFPROBE --review SCREENING
 ```
 
 Open `SCREENING/review.html` beside its `compare.mp4`. Both sides of the comparison share one copy of the final AAC stream. Each seek button opens a frame inside the specified display interval. Windows Edge decoded all three movies with networking disabled and reached every selected frame (9, 6 and 7 respectively).
+
+## Tongue-tip and coronal contacts
+
+The TH export now advances and lifts the front blade of the tongue. The displacement tapers over its front 27 mm and across its width. At full weight the foremost central vertices move about 21 mm forward and 7 mm upward. All seven Joe contacts used half TH weight. Of the 66 glTF accessors in this comparison, only the TH position and normal deltas on the tongue changed. Face, teeth, animation timing, camera, textures and lighting matched. Re-exporting the original with `--upstream-th` reproduced the previous glTF byte for byte.
+
+An additional render pass marks the front 10 mm of the neutral tongue on its deformed surface and compares that image with the natural one. Pixels count if any RGB channel changes by at least four levels. The original, naturally shaded source and decoded master are also compared with the established 16-level threshold. In the 480 × 600 source, Joe's visible tip increased from **4–20 to 199–247 pixels** across the seven matched TH frames. Adding DD and nn produced **199–285** visible tip pixels on those same seven frames.
+
+| Comparison | Denis | Joe | Changed pixels in both source and master per selected event |
+|---|---:|---:|---|
+| Original TH → revised TH | — | 6 /ð/, 1 /θ/ | 175–239 (maximum control 70) |
+| Add DD | 13 /t/, 2 /d/ | 12 /t/, 5 /d/ | RU 599–1,367 (control 218), EN 558–1,472 (control 142) |
+| Add nn with DD active | 7 /n/ | 10 /n/ | RU 713–1,449 (control 91), EN 684–1,960 (control 154) |
+
+Use the original Denis and Joe narration directories and the same blended 15-second Daily recipe at CRF 18. For TH, compare Joe's `--consonants ff-th --upstream-th` export against `--consonants ff-th`. Re-render both with the current viewer to obtain the tip measurements. For DD, compare `--consonants ff-th` against `--consonants ff-th-dd` in each language. For nn, use that DD take as the baseline and compare it with `--consonants ff-th-dd-nn`. Run the event-index command above for each pair. The broadest profile includes FF, the revised TH, DD and nn.
+
+Both platforms verified 360/360 poses per master, identical AAC within every pair and zero measured samples of delay on every utterance. The fitted DD and nn have identical tongue and dental displacements at full weight. Their exported face vertices differ by up to 3.1969 mm. Human judgments of naturalness remain open. [Per-event results and hashes](MAKEHUMAN_CORONAL_RESULTS.json) · [Pinned graphics](../../tools/pose-motion/fixtures/assets/makehuman-visemes/README.md)

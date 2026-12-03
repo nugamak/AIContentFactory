@@ -97,6 +97,38 @@ def test_oral_inputs_match_the_pack_and_include_the_makehuman_notices(exporter):
             assert raw.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_th_adjustment_tapers_from_tip_and_preserves_left_right_symmetry(exporter):
+    from makehuman_mouth import interdental_tip
+    np = exporter.np
+    points = np.array([[0, 0, .04], [0, 0, .031], [0, 0, .012], [.018, 0, .04],
+                       [-.009, 0, .04], [.009, 0, .04]])
+    motion = interdental_tip(points)
+    assert motion[0] == pytest.approx([0, .007, .021])
+    assert 0 < motion[1, 2] < motion[0, 2]
+    assert not motion[2:4].any()
+    assert motion[4] == pytest.approx(motion[5])
+    assert not motion[:, 0].any()
+
+
+def test_coronal_profiles_assign_dd_and_nn_on_the_native_clock(exporter, tmp_path):
+    import json
+    import wave
+    from piper_cues import read_track
+
+    wav = tmp_path / "contacts.wav"
+    with wave.open(str(wav), "wb") as out:
+        out.setparams((1, 2, 2400, 0, "NONE", "not compressed"))
+        out.writeframes(bytes(1200))
+    digest = hashlib.sha256(wav.read_bytes()).hexdigest()
+    phones = ["ð", "d", "n", "t", "f", "m"]
+    timing = tmp_path / "contacts.json"
+    timing.write_text(json.dumps({"version": 1, "voice": "test", "wav_sha256": digest,
+        "sample_rate": 2400, "sample_count": 600, "phonemes": [[p, 100] for p in phones]}))
+    for mode, track in [("ff-th", "HBBBGA"), ("ff-th-dd", "HIBIGA"), ("ff-th-dd-nn", "HIJIGA")]:
+        sampled, _ = read_track(timing, wav, digest, 6, phone_shapes=exporter.PHONE_SHAPES[mode])
+        assert "".join(sampled) == track
+
+
 def test_lower_jaw_motion_leaves_the_upper_teeth_stationary(exporter):
     from makehuman_mouth import oral_geometry, read_asset
     np = exporter.np

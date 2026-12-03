@@ -68,10 +68,22 @@ def oral_geometry(name, base, displacements, origin):
     return (neutral-origin)/10, pairs[:, 0], triangles, texcoords[pairs[:, 1]], moved
 
 
-def add_oral_meshes(doc, buf, base, displacements, origin, normals):
+def interdental_tip(points):
+    """Local lift and extension of the front blade, tapering to zero at the root and sides."""
+    x, _, z = points.T
+    front = np.clip(1 + (z - z.max()) / .027, 0, 1)
+    centre = np.clip(1 - (x / .018)**2, 0, 1)
+    weight = front**2 * (3 - 2*front) * centre**2
+    return weight[:, None] * np.array([0., .007, .021])
+
+
+def add_oral_meshes(doc, buf, base, displacements, origin, normals, *, shaped_th=False):
     doc["images"], doc["textures"] = [], []
     for label, name, texture, tint in PARTS:
         points, vertices, triangles, uv, targets = oral_geometry(name, base, displacements, origin)
+        if label == "Tongue" and shaped_th:
+            th = doc["meshes"][0]["extras"]["targetNames"].index("TH")
+            targets[th] = targets[th] + interdental_tip(points)
         position_faces = vertices[triangles]
         neutral_normals = normals(points, position_faces)
         part = {"indices": buf.add(triangles, "SCALAR", indices=True), "material": len(doc["materials"]),
