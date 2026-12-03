@@ -21,6 +21,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import service
 from factory.backend.services import publication_attempts, publications
+from factory.backend.services.youtube_google import VerificationError
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
 
@@ -78,6 +79,25 @@ def _ctx(request: Request, slug: str) -> tuple[Any, MediaPaths, str]:
 
 def _tools(request: Request) -> ff.FFmpegTools | None:
     return ff.locate(request.app.state.settings.ffmpeg_candidates())
+
+
+class VisibilityBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_video_id: str = Field(min_length=11, max_length=11, pattern=r"^[A-Za-z0-9_-]{11}$")
+
+
+@router.post("/publications/{publication_id}/visibility")
+def observe_visibility(slug: str, publication_id: ID, body: VisibilityBody, request: Request, response: Response) -> dict:
+    """One explicit, quota-accounted read of the selected destination's confirmed video."""
+    _, _, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return _call(lambda: request.app.state.youtube_verification.observe_upload(account, publication_id, body.expected_video_id))
+    except VerificationError as exc:
+        status = 429 if exc.code == "CHANNEL_QUOTA_EXHAUSTED" else 409
+        if exc.code in {"GOOGLE_UNAVAILABLE", "STORE_UNAVAILABLE", "CLIENT_NOT_CONFIGURED"}:
+            status = 503
+        raise _error(exc.code, "Could not check this video's visibility.", status) from None
 
 
 @router.get("/review/inbox")
