@@ -13,8 +13,8 @@ If these documents conflict, the spec wins, then the report. Report conflicts to
 
 ## Working rules
 - Talk to the user in Russian. Code, comments, identifiers, commit messages and docs in English.
-- One phase at a time. Finish each phase with a verification run and a short report, then STOP and wait for approval. Never start the next phase automatically.
-- Never install packages or tools without approval. The approved install list per phase is in report section E. Use `uv` with a project `.venv` and `uv.lock`. Never use the global Python or `pip install --user`.
+- Follow the owner's 2026-12-04 standing engineering delegation in `docs/DECISIONS.md` and the current `AGENTS.md`. Finish each useful increment with appropriate verification and a short checkpoint, then continue the next unblocked task. Routine continuation, branch publication and technically ready merges into `main` do not require another owner confirmation.
+- Necessary isolated project dependencies are authorized by that delegation. Pin and record changes, use `uv` with a project `.venv` and `uv.lock`, and preserve existing budgets and machine privileges. Never use the global Python or `pip install --user`.
 - Never require administrator rights. Never change system settings (PATH, power plan, Defender, registry) without an explicit request.
 - Keep `docs/TASKS.md` as a checklist for the current phase and tick items as they finish.
 - Do not mass-code. Build in small verified steps, each with tests.
