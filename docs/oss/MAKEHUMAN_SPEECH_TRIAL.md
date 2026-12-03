@@ -67,6 +67,25 @@ Use the export and Daily commands above with the original 15-second Denis and Jo
 | Closed lips for p/b/m (A) | 9 | 0 |
 | Open /a/ (D) | 519 | 809 |
 
-These counts compare the same view with one oral mesh enabled and disabled. A pixel counts when any RGB channel changes by at least four levels. The effect stayed within the mouth region on every sampled pose. Blended Russian produced 38 distinct poses, English 36. A slight dental edge remains at bilabial closure.
+These counts compare the same view with one oral mesh enabled and disabled. A pixel counts when any RGB channel changes by at least four levels. The effect stayed within the mouth region on every sampled pose. Blended Russian produced 38 distinct poses, English 36. Nine pixels retained a measurable contribution from the teeth at bilabial closure.
 
 Windows and Ubuntu each completed four queued Daily exports at 480 × 854, 24 fps. Khronos reported zero errors and warnings and the viewer checked the weights of all three animated meshes on all frames. All eight final masters reproduced 360/360 poses. All 24 utterance comparisons measured zero samples of lag with minimum correlation 0.995006. The paired before/after screenings share their respective final master's AAC stream. The separate offline motion ballot compares held and blended versions of the fitted portrait and awaits human ratings. [Per-master measurements and hashes](MAKEHUMAN_MOUTH_RESULTS.json) · [Build and score the ballot](../../tools/voice-listening/README.md#compare-portrait-motion)
+
+## Consonant shapes
+
+The current speech mapping uses the I shape for several consonants. Four further CC0 targets at the same extra-targets revision were fitted to the same neutral geometry. The probe counts positive-duration phones in the original WAV alignments. It also measures how far the tongue moves after accounting for a rigid lower jaw fitted by least squares to all 1,884 lower dental vertices. Windows and Ubuntu agreed to four decimal places in millimetres. [Target directory](https://github.com/makehumancommunity/extra-targets/tree/7eaba3453134385bb5ea9811ef0b33b85b4b556d/assets/visemes02/targets/visemes) · [CC0 dedication](https://github.com/makehumancommunity/extra-targets/blob/7eaba3453134385bb5ea9811ef0b33b85b4b556d/LICENSE)
+
+| Target and sampled phone family | Events in Denis / Joe | Max face difference from I (mm) | Max tongue motion (mm) | Max tongue motion relative to fitted jaw (mm) |
+|---|---:|---:|---:|---:|
+| FF, /f v/ | 9 / 6 | 7.2111 | 0 | 0 |
+| TH, /θ ð/ | 0 / 7 | 9.0697 | 1.3928 | 0.2398 |
+| DD, /t d/ | 15 / 17 | 8.1173 | 0.7616 | 0.1689 |
+| nn, /n/ | 7 / 10 | 7.8237 | 0.7616 | 0.1689 |
+
+Upper teeth remained fixed for all four candidates. DD and nn produced identical displacements at every tongue vertex, while their face positions differed by up to 3.1969 mm. FF changes the face with stationary teeth and tongue, and the two recordings contain 15 examples for a first bilingual labiodental trial. The seven English TH events provide a separate test for visible tongue placement. The eight qualified masters and their blind ballot use the original six speech shapes.
+
+To reproduce, place the four original `viseme_FF.target`, `viseme_TH.target`, `viseme_DD.target` and `viseme_nn.target` files in the portrait asset directory and run the [pinned fitting probe](../../tools/pose-motion/fixtures/measure_makehuman_consonants.py) against both existing narration directories.
+
+```text
+python tools/pose-motion/fixtures/measure_makehuman_consonants.py ASSETS RU_VOICE EN_VOICE
+```
