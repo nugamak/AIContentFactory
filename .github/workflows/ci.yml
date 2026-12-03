@@ -56,6 +56,10 @@ jobs:
           # The FFmpeg media tests must run here, not skip.
           FACTORY_REQUIRE_FFMPEG: "1"
         run: uv run pytest -q
+      - name: Reopen a portable editing project with its bundled media
+        env:
+          FACTORY_REQUIRE_FFMPEG: "1"
+        run: uv run --locked --extra editing pytest -q tests/test_creative_reference_cut.py -k portable_edit_project
       - name: Migrate, seed and resolve from scratch
         run: |
           uv run factory db upgrade

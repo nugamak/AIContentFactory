@@ -112,6 +112,39 @@ def test_cli_exports_exact_frames_with_separate_receipt(story, migrated, tmp_pat
     assert cli.main(args) == 1 and sha256_file(output) == receipt["sha256"]
 
 
+def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_path, monkeypatch):
+    otio = pytest.importorskip("opentimelineio")
+    _, engine, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools_or_skip(settings)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    cuts.create_cut(settings, engine, "gaming", packet, selected, tmp_path / "edition")
+    cut = tmp_path / "edition" / "cut"
+    output = tmp_path / "daily.otioz"
+    args = ["export-timeline", "--cut", str(cut), "--out", str(output)]
+    assert cli.main(args) == 0
+    digest = sha256_file(output)
+    assert cli.main(args) == 1 and sha256_file(output) == digest
+    received = tmp_path / "received"
+    received.mkdir()
+    project = otio.adapters.read_from_file(str(output), extract_to_directory=str(received))
+    video, audio = project.tracks
+    assert [clip.source_range.start_time.to_frames() for clip in video] == [0, 120, 240]
+    assert [clip.duration().to_frames() for clip in video] == [120] * 3
+    assert audio[0].duration().to_frames() == 360
+    for clip in project.find_clips():
+        assert clip.media_reference.target_url in {"media/picture.mp4", "media/mix.m4a"}
+        assert (received / clip.media_reference.target_url).is_file()
+    receipt = json.loads((cut / "receipt.json").read_bytes())
+    new = tmp_path / "invalid.otioz"
+    bad_args = [*args[:-1], str(new)]
+    for invalid in ({**receipt, "sha256": "0"*64},
+                    {**receipt, "frames": receipt["frames"][1:]},
+                    {**receipt, "fps": 30}):
+        (cut / "receipt.json").write_text(json.dumps(invalid), encoding="utf-8")
+        assert cli.main(bad_args) == 1 and not new.exists()
+
+
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):
     _, engine, packet, selected, _, _ = story
     for slug, changed, choices, reason in [

@@ -22,6 +22,7 @@ dependencies = [
 # The ASR runtime is optional (DECISIONS ASR-PKG-01, S1.2c-PINS): a plain `uv sync` installs neither extra.
 # CPU: `uv sync --extra asr`. Windows GPU: `uv sync --extra asr --extra asr-gpu` (cuBLAS 12 only, no cuDNN).
 [project.optional-dependencies]
+editing = ["opentimelineio==0.18.1"]
 asr = [
     "faster-whisper==1.2.1",
     "ctranslate2==4.8.3",

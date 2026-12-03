@@ -1,5 +1,7 @@
 # OSS adoption checkpoint · 3 December 2026
 
+**4 December product update.** All 285 prior repository identities have a Factory baseline and a seven-factor screen. OpenStory adds one separately identified repository. In the combined 286, the highest current evidence is runtime for 24, selected source for 16, documentation for 61 and refreshed metadata or inherited work for 185. Forty unresolved historical records are outside this denominator. The first delivered capability from the revised priorities is a self-contained editable Daily timeline with a verified recut. [Priority list and source audits](PRODUCT_PRIORITIES.md) · [Real project and recut evidence](EDITABLE_TIMELINE.md)
+
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
 Terracotta uses a dedicated labiodental pose in all 15 /f v/ events in the Denis and Joe screenings. A tongue-tip correction increased visibility on each of Joe's seven TH events. The optional DD and nn shapes passed all 32 /t d/ and 17 /n/ event comparisons on the same recordings. [Matched master results](MAKEHUMAN_SPEECH_TRIAL.md#tongue-tip-and-coronal-contacts)
