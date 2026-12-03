@@ -31,3 +31,7 @@ In the Creative Library trial, a single 15-second shot used this clip and a sepa
 Append `--mark-device cpu` to the Python command above and choose a fresh output filename. Install the CPU build of ONNX Runtime in the standalone Python environment and use the same five verified Mark files. The receipt records the provider that ran the profiled heavy operators. Omitting the device selects CUDA. Jobs submitted through Avatar Studio use its existing CUDA worker.
 
 On an Intel Core i7-10870H, the complete Russian take took 36.4 seconds on Windows and 34.2 seconds on Ubuntu under WSL. The 5-second English take took 17.4 and 19.2 seconds respectively. All 480 decoded mouth openings matched across systems. Both Windows CPU files matched the SHA-256 of their CUDA counterparts. [Environment, timings and media hashes](../../../docs/oss/BEACON_CPU_RESULTS.json)
+
+### Try phonetic mouth shapes
+
+Use `--rhubarb PATH_TO_RHUBARB` with `--audio narration.wav` for the experimental seven-shape renderer. It uses the phonetic recognizer with one CPU thread. The six speech shapes and the idle shape are timed against the WAV supplied to FFmpeg. For the fifteen-second Creative Library acceptance, supply the exported take through `FACTORY_BEACON_PHONETIC_CLIP` and its source WAV through `FACTORY_BEACON_NARRATION`. The [qualification and exact resource list](../../../docs/oss/RHUBARB_QUALIFICATION.md) describe the isolated-phone result and its scope.

@@ -50,11 +50,18 @@ def check_occlusion(encoder, movie, dynamic=False, single_take=False):
 
 
 def verify_narrated_cut(encoder, source, narration, cut):
-    def heights(path):
+    def mouth_dimensions(path):
         rgb = subprocess.check_output([encoder, "-v", "error", "-i", path, "-an", "-vf",
-                                       "scale=320:320,crop=2:10:156:128", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
-        assert len(rgb) == 360*60
-        return [sum(sum(rgb[i:i+3]) < 295 for i in range(base, base+60, 6)) for base in range(0, len(rgb), 60)]
+                                       "scale=320:320,crop=32:10:140:128", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
+        frame_bytes = 32*10*3
+        assert len(rgb) == 360*frame_bytes
+        sizes = []
+        for offset in range(0, len(rgb), frame_bytes):
+            mask = [i for i in range(320) if sum(rgb[offset+3*i:offset+3*i+3]) < 295]
+            assert mask
+            xs = [i % 32 for i in mask]
+            sizes.append((max(xs)-min(xs)+1, mask[-1]//32-mask[0]//32+1))
+        return sizes
 
     def pcm(path):
         raw = subprocess.check_output([encoder, "-v", "error", "-i", path, "-vn", "-ac", "1",
@@ -63,9 +70,10 @@ def verify_narrated_cut(encoder, source, narration, cut):
         samples.frombytes(raw)
         return samples
 
-    original, edited = heights(source), heights(cut)
-    mouth_error = max(abs(a-b) for a, b in zip(original, edited))
-    assert max(edited)-min(edited) >= 2 and mouth_error <= 1
+    original, edited = mouth_dimensions(source), mouth_dimensions(cut)
+    mouth_error = max(abs(a-b) for before, after in zip(original, edited) for a,b in zip(before, after))
+    heights = [height for _, height in edited]
+    assert max(heights)-min(heights) >= 2 and mouth_error <= 1
     expected, actual = pcm(narration), pcm(cut)
     assert len(actual) == 15*16000 and 0 < len(expected) <= len(actual)
     actual = actual[:len(expected)]
@@ -75,23 +83,25 @@ def verify_narrated_cut(encoder, source, narration, cut):
     return mouth_error, similarity
 
 
-@pytest.mark.parametrize("take", ["fixed", "changing-depth", "narrated"])
+@pytest.mark.parametrize("take", ["fixed", "changing-depth", "narrated", "phonetic"])
 def test_beacon_action_cut_replays_and_honors_withdrawal(migrated, tmp_path, record_testsuite_property, take):
     settings = media_settings(migrated)
     bins = tools_or_skip(settings)
     encoder = encoding_binary(bins.ffmpeg, "ffmpeg")
     assert encoder
     variable = {"fixed": "FACTORY_BEACON_CLIP", "changing-depth": "FACTORY_BEACON_DEPTH_CLIP",
-                "narrated": "FACTORY_BEACON_MARK_CLIP"}[take]
+                "narrated": "FACTORY_BEACON_MARK_CLIP", "phonetic": "FACTORY_BEACON_PHONETIC_CLIP"}[take]
     if take != "fixed" and variable not in os.environ:
         pytest.skip(f"Set {variable} to the rendered {take} fixture")
     source = Path(os.environ[variable])
     raw = source.read_bytes()
-    narrated = take == "narrated"
+    narrated = take in ("narrated", "phonetic")
     rights = "LICENSED" if narrated else "OWN"
     evidence = "Original Factory Beacon artwork and motion"
-    if narrated:
+    if take == "narrated":
         evidence = "Factory Beacon art, NVIDIA Mark Open Model License, approved Denis narration trial"
+    if take == "phonetic":
+        evidence = "Factory Beacon art, Rhubarb phonetic cues, approved Denis narration trial"
     digest = sha256(raw).hexdigest()
     engine = make_engine(settings.db_url)
     with make_session_factory(engine).begin() as session:

@@ -10,6 +10,7 @@ from contextlib import chdir
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
+import rhubarb_cues
 
 SIZE = (320, 320)
 BG = (20, 38, 49)
@@ -121,7 +122,7 @@ def verify_mouth(ffmpeg, movie, heights):
     return {"frames": len(observed), "min_px": min(observed), "max_px": max(observed), "max_error_px": worst}
 
 
-def compose(torso, chains, order, mouth_height=None):
+def compose(torso, chains, order, mouth_height=None, mouth_shape=None):
     frame = Image.new("RGB", SIZE, BG)
     draw = ImageDraw.Draw(frame)
     draw.ellipse((85, 270, 226, 280), fill=(15, 30, 40))
@@ -130,6 +131,8 @@ def compose(torso, chains, order, mouth_height=None):
             frame.paste(torso, mask=torso.getchannel("A"))
             if mouth_height is not None:
                 draw.rounded_rectangle((145, 128, 167, 127 + mouth_height), radius=mouth_height//2, fill=INK)
+            if mouth_shape is not None:
+                rhubarb_cues.draw_mouth(draw, mouth_shape, INK, CREAM)
         elif part == "left":
             arm(draw, chains[0], BACK)
         else:
@@ -183,13 +186,15 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--ffmpeg", required=True, type=Path)
     parser.add_argument("--audio", type=Path)
-    parser.add_argument("--mark-model", type=Path, help="Drive the mouth from the narration with the local Avatar Studio model")
+    driver = parser.add_mutually_exclusive_group()
+    driver.add_argument("--mark-model", type=Path, help="Drive the mouth from the narration with the local Avatar Studio model")
+    driver.add_argument("--rhubarb", type=Path, help="Generate mouth shapes with an operator-provided Rhubarb executable")
     parser.add_argument("--mark-device", choices=("cuda", "cpu"), help="Mark inference device (default: cuda)")
     args = parser.parse_args()
     if args.mark_device and not args.mark_model:
         parser.error("--mark-device requires --mark-model")
-    if args.mark_model and not args.audio:
-        parser.error("--mark-model requires --audio")
+    if (args.mark_model or args.rhubarb) and not args.audio:
+        parser.error("A speech-driven mouth requires --audio")
     data = json.loads(args.landmarks.read_bytes())
     points = data["frames"]
     if tuple(data["canvas"]) != SIZE or data["fps"] != 24 or len(points) not in (120, 360):
@@ -203,13 +208,17 @@ def main():
         movie = Path(temp)/"beacon.mp4"
         audio = args.audio
         mouth = [None] * len(points)
+        shapes = [None] * len(points)
         mark = None
+        if audio:
+            raw = audio.read_bytes()
+            audio_digest = hashlib.sha256(raw).hexdigest()
+            audio = Path(temp)/"narration.wav"
+            audio.write_bytes(raw)
+        if args.rhubarb:
+            shapes, phonetic = rhubarb_cues.recognize(args.rhubarb.resolve(), audio, temp, len(points))
         if args.mark_model:
-            # Feed the exact same source bytes to inference and to the receipt.
-            source = Path(temp)/"narration.wav"
-            source.write_bytes(audio.read_bytes())
-            audio_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            mouth, mark = mark_apertures(source.resolve(), args.mark_model.resolve(), temp, len(points)//24,
+            mouth, mark = mark_apertures(audio.resolve(), args.mark_model.resolve(), temp, len(points)//24,
                                          args.mark_device or "cuda")
             audio = Path(temp)/"audio.wav"
         command = [str(args.ffmpeg), "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "320x320",
@@ -220,8 +229,8 @@ def main():
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(movie)]
         with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
             try:
-                for chains, order, height in zip(points, orders, mouth):
-                    encoder.stdin.write(compose(torso, chains, order, height).tobytes())
+                for chains, order, height, shape in zip(points, orders, mouth, shapes):
+                    encoder.stdin.write(compose(torso, chains, order, height, shape).tobytes())
                 encoder.stdin.close()
                 if encoder.wait(timeout=45):
                     raise RuntimeError("FFmpeg failed")
@@ -233,7 +242,10 @@ def main():
                       landmarks_sha256=hashlib.sha256(args.landmarks.read_bytes()).hexdigest(),
                       mp4_sha256=hashlib.sha256(movie.read_bytes()).hexdigest())
         if args.audio:
-            result["input_audio_sha256"] = audio_digest if mark else hashlib.sha256(args.audio.read_bytes()).hexdigest()
+            result["input_audio_sha256"] = audio_digest
+        if args.rhubarb:
+            result["rhubarb"] = phonetic
+            result["decoded_shapes"] = rhubarb_cues.verify_shapes(str(args.ffmpeg), movie, shapes)
         if mark:
             result["mark"] = mark
             result["decoded_mouth"] = verify_mouth(str(args.ffmpeg), movie, mouth)

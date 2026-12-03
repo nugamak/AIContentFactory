@@ -47,3 +47,7 @@ The X documentation locator now has a named upstream and a current documentation
 Resume on `codex/oss-beacon-cpu`, based on commit `6f4b1727e99647f7d7d68ba315917c0a676c7845` in [Draft PR 81](https://github.com/nugamak/AIContentFactory/pull/81). CPU inference on Windows and Ubuntu generated and verified both narrated Beacon gestures. The Russian take passed the Creative Library export and replay on each platform. Reproduce the [standalone CPU command](../../tools/pose-motion/fixtures/README.md#run-the-speaking-gesture-on-a-cpu) and compare the [receipts](BEACON_CPU_RESULTS.json).
 
 Independent follow-ups are to evaluate distinct speech shapes against reviewed timing, collect blinded human voice scores, and qualify a complete cinematic run once the relevant weights are authorized.
+
+## Phonetic mouth controls, 3 December 2026
+
+Resume the experiment on `codex/oss-phonetic-mouth` based on `ac6cf5422f070fee5e31d960389de917298600af` in [Draft PR 82](https://github.com/nugamak/AIContentFactory/pull/82). A separate Rhubarb trial exercised ten RU/EN recordings, three timing controls, and a six-phone English reference. Both OSes rendered and verified the spoken gestures. Source timing and encoded geometry reproduced, while the phonetic majority matched only one of six isolated target shapes. Follow the [two reproduction commands](RHUBARB_QUALIFICATION.md). Investigate Piper's own alignment output for newly synthesized speech, collect human listening results and keep full cinematic inference queued for authorized weights.

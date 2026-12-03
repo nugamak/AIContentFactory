@@ -17,3 +17,5 @@ All observed candidates and historical mentions are indexed in the [inventory](O
 The next voice gate is human listening on the ten paired samples. The cinematic gate is fully offline loading followed by real conditioned inference with authorized weights. For character motion, the second owned layered character and authored depth changes passed. The integrated standalone tool is available for operator-authored takes. [Detailed measurements and model boundaries](RUNTIME_QUALIFICATION.md)
 
 The standalone Beacon tool also renders spoken gestures entirely on CPU. Windows and Ubuntu each generated both test languages and completed the Russian Creative Library export with replay and withdrawal. The next visual comparison is speech-specific mouth shapes. [CPU results](BEACON_CPU_RESULTS.json)
+
+The optional Rhubarb trial produced seven shapes and passed silence, export and replay on both systems. Its lightweight recognizer matched the expected majority shape on one of six isolated English phones. Keep it experimental. Next compare against phone durations emitted by the speech synthesizer itself. [Phone controls and recordings](RHUBARB_QUALIFICATION.md)
