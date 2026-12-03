@@ -9,10 +9,12 @@ import secrets
 import wave
 from collections import Counter
 from pathlib import Path
+from generate import PROMPTS
 
 AXES = ("naturalness", "intelligibility")
 SIDES = ("A", "B")
 ENGINES = ("espeak", "piper")
+SLT_JOE = ("slt", "joe")
 CHOICES = (*SIDES, "tie", "unsure")
 
 
@@ -36,32 +38,35 @@ def read_wav(file):
     return raw
 
 
-def build(audio, destination, seed):
-    from generate import PROMPTS
+def prompt_rows(languages):
+    return [{"id": f"{lang}-{i}", "prompt": prompt}
+            for lang in languages for i, prompt in enumerate(PROMPTS[lang], 1)]
+
+
+def build(audio, destination, seed, *, engines=ENGINES, languages=("ru", "en")):
     rng = random.Random(seed)
     prompts = json.loads((audio / "prompts.json").read_text(encoding="utf-8"))
-    expected = [{"id": f"{lang}-{i}", "prompt": prompt}
-                for lang, lines in PROMPTS.items() for i, prompt in enumerate(lines, 1)]
-    if prompts != expected:
-        raise ValueError("Text or pair IDs differ from the approved ten-prompt comparison")
+    if prompts != prompt_rows(languages):
+        raise ValueError("Text or pair IDs differ from the selected comparison")
     sides = {}
-    first = rng.choice(ENGINES)
-    for lang in PROMPTS:
-        other = next(engine for engine in ENGINES if engine != first)
-        assignments = [first] * 3 + [other] * 2
+    first = rng.choice(engines)
+    for lang in languages:
+        other = next(engine for engine in engines if engine != first)
+        size = len(PROMPTS[lang])
+        assignments = [first] * ((size + 1) // 2) + [other] * (size // 2)
         rng.shuffle(assignments)
         sides.update({f"{lang}-{i}": engine for i, engine in enumerate(assignments, 1)})
         first = other
     manifest, stimuli = [], []
     for row in prompts:
         ident = row["id"]
-        engines = dict(zip(SIDES, sorted(ENGINES, key=lambda x: x != sides[ident])))
+        mapping = dict(zip(SIDES, sorted(engines, key=lambda x: x != sides[ident])))
         digests, urls = {}, {}
-        for side, engine in engines.items():
+        for side, engine in mapping.items():
             raw = read_wav(audio / f"{ident}-{engine}.wav")
             digests[side] = hashlib.sha256(raw).hexdigest()
             urls[side] = "data:audio/wav;base64," + base64.b64encode(raw).decode("ascii")
-        manifest.append({**row, "sha256": digests, "engines": engines})
+        manifest.append({**row, "sha256": digests, "engines": mapping})
         stimuli.append({**row, "audio": urls})
     packet = packet_id(manifest)
     key = {"packet": packet, "pairs": manifest}

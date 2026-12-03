@@ -1,8 +1,14 @@
 """Run with python -m unittest discover -s tools/voice-listening."""
 import copy
+import hashlib
+import json
+import tempfile
 import unittest
+import wave
+from pathlib import Path
 
-from ballot import packet_id, score
+from ballot import SLT_JOE, build, packet_id, prompt_rows, score
+from compare_slt_joe import normalize_format
 
 
 class BallotTest(unittest.TestCase):
@@ -39,3 +45,28 @@ class BallotTest(unittest.TestCase):
                 change(ballot["answers"])
                 with self.assertRaises(ValueError):
                     score(self.key, ballot)
+
+    def test_five_english_pairs_and_source_receipt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            english = prompt_rows(("en",))
+            (root / "prompts.json").write_text(json.dumps(english), encoding="utf-8")
+            for row in english:
+                for i, engine in enumerate(SLT_JOE, 1):
+                    with wave.open(str(root / f"{row['id']}-{engine}.wav"), "wb") as track:
+                        track.setparams((1, 2, 22050, 0, "NONE", "not compressed"))
+                        track.writeframes(i.to_bytes(2, "little") * 440)
+            dest = root / "packet"
+            build(root, dest, 91, engines=SLT_JOE, languages=("en",))
+            key = json.loads((dest / "scoring-key.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(key["pairs"]), 5)
+            self.assertIn(sum(pair["engines"]["A"] == "slt" for pair in key["pairs"]), (2, 3))
+            for pair in key["pairs"]:
+                self.assertEqual(set(pair["engines"].values()), set(SLT_JOE))
+                for side, engine in pair["engines"].items():
+                    raw = (root / f"{pair['id']}-{engine}.wav").read_bytes()
+                    self.assertEqual(pair["sha256"][side], hashlib.sha256(raw).hexdigest())
+            with self.assertRaisesRegex(ValueError, "synthesis receipt"):
+                normalize_format("unused", root / "en-1-slt.wav", root / "unused.wav",
+                                 {"wav_sha256": "wrong", "sample_rate": 22050}, 22050, 440)
+            self.assertFalse((root / "unused.wav").exists())

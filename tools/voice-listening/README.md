@@ -23,6 +23,17 @@ python tools/voice-listening/ballot.py build NEW_MATCHED_WAV_DIRECTORY NEW_LISTE
 
 The recorded packet ID is `baf9b5fa2bb5774c4732abfe43a3bf0cdf5d9495c96af665ceff2226553d4cb1` for the December Ubuntu voices prepared on either tested OS with that seed. Use its scoring key only for ballots from the matched sheet. [Platform measurements](../../docs/oss/LOUDNESS_RESULTS.json)
 
+## Compare English SLT and Joe
+
+Supply a five-prompt [SLT recording directory](../../docs/oss/RHVOICE_SLT_TRIAL.md) whose receipt includes the prompt texts, and the ten-prompt Piper directory generated with `--alignments`. Each source WAV must match its synthesis receipt. The preparer converts all ten English recordings to 22,050 Hz mono PCM16, removes source metadata and matches integrated loudness within each pair. The listener receives only `listening.html`. Keep `levels.json` and `scoring-key.json` with the operator.
+
+```text
+python tools/voice-listening/compare_slt_joe.py SLT_DIRECTORY PIPER_DIRECTORY NEW_PACKET --ffmpeg PATH_TO_FFMPEG
+python tools/voice-listening/ballot.py score NEW_PACKET/scoring-key.json EXPORTED_BALLOT.json
+```
+
+Windows and Ubuntu produced packet `f94c75b9c8dc0478b7f78ca0f4b62a801a937812f0714c63e99ddaf715eedf8f` with the same input recordings and side order (reproduction seed 51891). Within-pair loudness differences were 0.0 LU at FFmpeg's 0.1 LU precision. Offline Edge decoded all ten tracks (3.00–4.82 seconds) with no HTTP requests. An automated ballot exercised download and tally. Human preference for the two voices is pending.
+
 ## Export phoneme timing with the audio
 
 Append `--alignments` to the generator command in an isolated Piper 1.8.0 environment with the optional ONNX alignment dependency. Piper exposes an additional output in memory and reports the number of samples assigned to each token during the same synthesis pass. Each native timing file carries the voice, WAV SHA-256, sample rate, sample count and ordered token durations. Use the timing file only with its matching WAV. Both reference models reproduced their ordinary audio within each tested environment. Waveforms and durations differed between the Windows and Ubuntu runtimes. [Upstream loader](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/voice.py) · [In-memory alignment output](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/src/piper/patch_voice_with_alignment.py) · [Checksums by platform](../../docs/oss/PIPER_ALIGNMENT_RESULTS.json)

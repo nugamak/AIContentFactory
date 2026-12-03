@@ -10,8 +10,7 @@ import subprocess
 import tempfile
 import wave
 
-from ballot import ENGINES, read_wav
-from generate import PROMPTS
+from ballot import ENGINES, prompt_rows, read_wav
 
 
 def integrated_lufs(ffmpeg, wav):
@@ -33,11 +32,10 @@ def samples(raw):
         return stream.getnframes()
 
 
-def match_pairs(ffmpeg, source, destination):
+def match_pairs(ffmpeg, source, destination, *, engines=ENGINES, languages=("ru", "en")):
     if destination.exists():
         raise FileExistsError(destination)
-    prompts = [{"id": f"{lang}-{i}", "prompt": prompt}
-               for lang, lines in PROMPTS.items() for i, prompt in enumerate(lines, 1)]
+    prompts = prompt_rows(languages)
     if json.loads((source / "prompts.json").read_text(encoding="utf-8")) != prompts:
         raise ValueError("Unexpected listening prompts")
     destination.parent.mkdir(exist_ok=True, parents=True)
@@ -47,7 +45,7 @@ def match_pairs(ffmpeg, source, destination):
         output.mkdir()
         shutil.copyfile(source / "prompts.json", output / "prompts.json")
         for row in prompts:
-            paths = [source / f"{row['id']}-{engine}.wav" for engine in ENGINES]
+            paths = [source / f"{row['id']}-{engine}.wav" for engine in engines]
             levels = [integrated_lufs(ffmpeg, path) for path in paths]
             target = min(levels)
             for path, before in zip(paths, levels):
