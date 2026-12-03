@@ -1,0 +1,289 @@
+"""Render a local offline cut from operator-selected, account-owned Creative Library references."""
+from __future__ import annotations
+
+import json
+import tempfile
+import wave
+from io import BytesIO
+from pathlib import Path
+
+from sqlalchemy import select
+
+from factory.backend.core import ffmpeg
+from factory.backend.core.atomic import sha256_file
+from factory.backend.core.ids import hash_payload, sha256_hex
+from factory.backend.creative.models import CreativeReference, CreativeVersion
+from factory.backend.database.base import write_transaction
+from factory.backend.review.service import ReviewError
+from factory.backend.services import social_daily
+
+
+def refuse(code):
+    raise ReviewError(code, code)
+
+
+FORMATS = {"image/png": ("png", "image2"), "image/jpeg": ("jpg", "image2"), "video/mp4": ("mp4", "mov")}
+SIZES = {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080)}
+
+
+def _context(conn, slug, packet):
+    account = social_daily._account(conn, slug)
+    entry = social_daily._entry(conn, account, packet["entry_id"])
+    frozen = social_daily._plan(conn, account, entry["plan_id"], entry["plan_version"])
+    doc = frozen["document"]
+    if (entry["plan_sha256"] != frozen["sha256"] or packet["plan_sha256"] != frozen["sha256"]
+            or packet["brief_key"] != entry["brief"]["key"]):
+        refuse("CUT_PACKET_STALE")
+    if doc["duration_s"] != 15:
+        refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
+    if doc["plan"]["resolution"] not in SIZES or doc["plan"]["ratio"] not in {"16:9", "9:16", "1:1"}:
+        refuse("CUT_FIXED_480_720_OR_1080_FORMAT_REQUIRED")
+    width, height = SIZES[doc["plan"]["resolution"]]
+    if doc["plan"]["ratio"] == "9:16":
+        width, height = height, width
+    elif doc["plan"]["ratio"] == "1:1":
+        width = height
+    cast = {actor["id"]: actor for actor in (doc["character"], doc.get("second_character")) if actor}
+    current = {}
+    for key, actor in cast.items():
+        latest = conn.scalar(select(CreativeVersion.payload).where(
+            CreativeVersion.account_id == account, CreativeVersion.kind == "character",
+            CreativeVersion.document_id == key).order_by(CreativeVersion.version.desc()).limit(1))
+        # The product's consent form grants local planning only.
+        if latest is None or actor["payload"]["person"] != "fictional" or latest["person"] != "fictional":
+            refuse("CUT_FICTIONAL_CAST_REQUIRED")
+        current[key] = latest
+    return account, doc["shots"], (width, height), current
+
+
+def _eligible(ref, current):
+    key = ref["character_id"]
+    stored = {k: v for k, v in ref.items() if k not in ("character_id", "character_version")}
+    return (ref["media"] in ("image", "video") and stored in current[key]["references"]
+            and ref["rights"] in ("OWN", "LICENSED") and bool(ref["evidence"].strip())
+            and not ref.get("depicts_real_person") and not ref.get("exclusions"))
+
+
+def selection_options(conn, slug, packet):
+    """Return only unambiguous, currently eligible visual choices for each frozen shot."""
+    account, shots, _, current = _context(conn, slug, packet)
+    digests = {r["digest"] for shot in shots for r in shot["references"]}
+    available = set(conn.scalars(select(CreativeReference.digest).where(
+        CreativeReference.account_id == account, CreativeReference.digest.in_(digests),
+        CreativeReference.media_type.in_(FORMATS))))
+    choices = []
+    for shot in shots:
+        refs = shot["references"]
+        options = [{k: ref[k] for k in ("digest", "role", "media")} for ref in refs
+                   if ref["digest"] in available and _eligible(ref, current)
+                   and sum(r["digest"] == ref["digest"] for r in refs) == 1]
+        choices.append({"number": shot["number"], "options": options})
+    return choices
+
+
+def validate_selection(conn, slug, packet, choices, narration_grant=None):
+    """Validate operator choices against current rows without reading the media blobs."""
+    _selection(conn, slug, packet, choices, with_bytes=False)
+    _narration(conn, slug, narration_grant, with_bytes=False)
+
+
+def _selection(conn, slug, packet, choices, *, with_bytes):
+    account, shots, size, current = _context(conn, slug, packet)
+    if len(choices) != len(shots):
+        refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
+    frames = []
+    for shot, digest in zip(shots, choices, strict=True):
+        matches = [r for r in shot["references"] if r["digest"] == digest]
+        if len(matches) != 1 or matches[0]["media"] not in ("image", "video"):
+            refuse("CUT_SELECT_ONE_PINNED_VISUAL_REFERENCE")
+        ref = matches[0]
+        key = ref["character_id"]
+        if not _eligible(ref, current):
+            refuse("CUT_REFERENCE_PERMISSION_REQUIRED")
+        frames.append({"shot": shot["number"], "start_s": shot["start_s"], "end_s": shot["end_s"],
+                       "sha256": digest, "character_id": key, "character_version": ref["character_version"],
+                       "role": ref["role"], "rights": ref["rights"],
+                       "rights_evidence_sha256": sha256_hex(ref["evidence"])})
+    media = {}
+    for digest in set(choices):
+        columns = [CreativeReference.media_type]
+        if with_bytes:
+            columns.append(CreativeReference.data)
+        row = conn.execute(select(*columns).where(
+            CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
+        if row is None or row.media_type not in FORMATS:
+            refuse("CUT_REFERENCE_UNAVAILABLE")
+        if with_bytes:
+            if len(row.data) > 4 * 1024 * 1024 or sha256_hex(row.data) != digest:
+                refuse("CUT_REFERENCE_CHANGED")
+            media[digest] = (row.media_type, row.data)
+    return frames, size, media
+
+
+def _check_cancel(cancel):
+    if cancel is not None and cancel.is_set():
+        refuse("CUT_CANCELLED")
+
+
+def _probe(probe, path, demuxer, work, cancel=None):
+    args = ["-v", "error", "-protocol_whitelist", "file", "-f", demuxer]
+    if demuxer == "image2":
+        args.extend(["-pattern_type", "none"])
+    args += ["-show_entries", "stream=codec_type,codec_name,width,height,nb_frames,duration,r_frame_rate",
+             "-of", "json", path.name]
+    _check_cancel(cancel)
+    result = ffmpeg.run(probe, args, cwd=work, timeout=15, cancel=cancel)
+    _check_cancel(cancel)
+    if not result.ok:
+        refuse("CUT_UNREADABLE_MEDIA")
+    return json.loads(result.stdout)["streams"]
+
+
+def _narration(conn, slug, grant, *, with_bytes):
+    if grant is None:
+        return None
+    digest, rights, evidence = grant
+    if (not isinstance(digest, str) or len(digest) != 64 or rights not in ("OWN", "LICENSED")
+            or not isinstance(evidence, str) or not 1 <= len(evidence.strip()) <= 300):
+        refuse("CUT_NARRATION_RIGHTS_REQUIRED")
+    account = social_daily._account(conn, slug)
+    # A voice reference supplied for character planning has a different purpose.
+    # Require a separately uploaded recording with permission to edit its performance.
+    references = select(CreativeVersion.payload["references"]).where(
+        CreativeVersion.account_id == account, CreativeVersion.kind == "character")
+    for refs in conn.scalars(references):
+        if any(r["digest"] == digest and r["role"] == "voice" for r in refs):
+            refuse("CUT_PLANNING_VOICE_RESTRICTED")
+    query = select(CreativeReference.media_type, CreativeReference.data if with_bytes else CreativeReference.digest)
+    row = conn.execute(query.where(CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
+    if row is None or row[0] != "audio/wav":
+        refuse("CUT_NARRATION_UNAVAILABLE")
+    if not with_bytes:
+        return None
+    blob = row[1]
+    if len(blob) > 4 * 1024 * 1024 or sha256_hex(blob) != digest:
+        refuse("CUT_NARRATION_CHANGED")
+    try:
+        with wave.open(BytesIO(blob)) as wav:
+            channels, width, rate, count = wav.getparams()[:4]
+            if (channels not in (1, 2) or width not in (1, 2, 3, 4) or not 8000 <= rate <= 96000
+                    or not 1 <= count <= rate * 15 or len(wav.readframes(count)) != channels * width * count):
+                refuse("CUT_NARRATION_REQUIRES_PCM_UP_TO_15_SECONDS")
+    except (EOFError, wave.Error):
+        refuse("CUT_NARRATION_REQUIRES_PCM_UP_TO_15_SECONDS")
+    return blob, {"sha256": digest, "rights": rights, "permission_evidence_sha256": sha256_hex(evidence.strip()),
+                  "sample_rate": rate, "sample_count": count, "channels": channels}
+
+
+def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None):
+    tools = ffmpeg.locate(settings.ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        refuse("CUT_FFMPEG_REQUIRED")
+    # Use the same verified executable resolution as the master-rendering path.
+    encoder, probe = ffmpeg.encoding_binary(tools.ffmpeg, "ffmpeg"), ffmpeg.encoding_binary(tools.ffprobe, "ffprobe")
+    if encoder is None or probe is None:
+        refuse("CUT_FFMPEG_REQUIRED")
+    width, height = size
+    sources = {}
+    for digest, (kind, data) in media.items():
+        suffix, demuxer = FORMATS[kind]
+        path = work / f"{digest}.{suffix}"
+        path.write_bytes(data)
+        rows = [r for r in _probe(probe, path, demuxer, work, cancel) if r["codec_type"] == "video"]
+        if (len(rows) != 1 or not 0 < rows[0]["width"] * rows[0]["height"] <= 16_777_216
+                or rows[0]["codec_name"] != {"image/png":"png","image/jpeg":"mjpeg","video/mp4":"h264"}[kind]):
+            refuse("CUT_UNSUPPORTED_MEDIA")
+        sources[digest] = (path, demuxer)
+    # Re-encode each short scene separately. Each segment must contain the full
+    # requested number of frames, including clips with sparse or irregular PTS.
+    segments = []
+    for frame in frames:
+        path, demuxer = sources[frame["sha256"]]
+        duration = frame["end_s"] - frame["start_s"]
+        name = f"scene-{frame['shot']}.mp4"
+        args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
+        if demuxer == "image2":
+            args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
+        args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name, "-map", "0:v:0", "-an",
+                 "-map_metadata", "-1", "-filter_threads", "1", "-vf",
+                 f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
+                 f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1",
+                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
+                 "-pix_fmt", "yuv420p", name]
+        _check_cancel(cancel)
+        encoded = ffmpeg.run(encoder, args, cwd=work, timeout=120, cancel=cancel)
+        _check_cancel(cancel)
+        if not encoded.ok:
+            refuse("CUT_SCENE_RENDER_FAILED")
+        streams = _probe(probe, work / name, "mov", work, cancel)
+        if len(streams) != 1 or int(streams[0].get("nb_frames", 0)) != 24 * duration:
+            refuse("CUT_REFERENCE_TOO_SHORT")
+        segments.append(name)
+    (work / "scenes.txt").write_text("".join(f"file '{name}'\n" for name in segments), encoding="ascii")
+    output = result_dir / "reference-cut.mp4"
+    audio_input = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
+    if narration is not None:
+        (work / "narration.wav").write_bytes(narration[0])
+        audio_input = ["-protocol_whitelist", "file", "-f", "wav", "-i", "narration.wav"]
+    final = ffmpeg.run(encoder, ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file",
+        "-f", "concat", "-safe", "1", "-i", "scenes.txt", *audio_input,
+        "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac",
+        "-ar", "48000", "-ac", "1", "-af", "apad", "-t", "15", "-movflags", "+faststart", str(output)],
+        cwd=work, timeout=60, cancel=cancel)
+    _check_cancel(cancel)
+    if not final.ok:
+        refuse("CUT_RENDER_FAILED")
+    rows = _probe(probe, output, "mov", result_dir, cancel)
+    video = next((r for r in rows if r["codec_type"] == "video"), {})
+    if (len(rows) != 2 or not any(r["codec_name"] == "aac" for r in rows)
+            or (video.get("codec_name"), video.get("width"), video.get("height"),
+                video.get("nb_frames"), video.get("r_frame_rate"), video.get("duration"))
+               != ("h264", width, height, "360", "24/1", "15.000000")):
+        refuse("CUT_OUTPUT_MISMATCH")
+    return output
+
+
+def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None):
+    """Publish a new local directory only after verifying the bytes and rechecking current permission."""
+    _check_cancel(cancel)
+    if (not isinstance(packet, dict) or packet.get("schema") != "factory.daily-production.v1"
+            or packet.get("account_slug") != slug or not isinstance(packet.get("entry_id"), str)):
+        refuse("CUT_PACKET_INVALID")
+    # Verify the entire packet, including its prompts, against Factory's frozen source.
+    authoritative = social_daily.production_packet(engine, slug, packet["entry_id"])
+    if hash_payload(authoritative) != hash_payload(packet):
+        refuse("CUT_PACKET_STALE")
+    with engine.connect() as conn:
+        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True)
+        narration = _narration(conn, slug, narration_grant, with_bytes=True)
+    out = Path(out).absolute()
+    if out.exists() or not out.parent.is_dir():
+        refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
+    with tempfile.TemporaryDirectory(prefix=".factory-cut-", dir=out.parent) as tmp:
+        work = Path(tmp)
+        result = work / "result"
+        result.mkdir()
+        output = _render(settings, frames, size, media, work, result, narration, cancel)
+        receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
+                   "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
+                   "plan_sha256": packet["plan_sha256"], "account_slug": slug, "frames": frames,
+                   "output": output.name, "sha256": sha256_file(output), "size_bytes": output.stat().st_size,
+                   "dimensions": list(size), "duration_s": 15, "fps": 24,
+                   "audio": "recorded_narration" if narration else "silent_aac",
+                   "narration": narration[1] if narration else None,
+                   "model": None, "approval": None}
+        (result / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
+        with write_transaction(engine) as conn:
+            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False)
+            _narration(conn, slug, narration_grant, with_bytes=False)
+            _check_cancel(cancel)
+            if frames != final or size != final_size:
+                refuse("CUT_PACKET_STALE")
+            # mkdir claims this output exclusively. The completed subdirectory
+            # is moved in one operation, even with concurrent CLI invocations.
+            try:
+                out.mkdir()
+            except FileExistsError:
+                refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
+            result.rename(out / "cut")
+    return receipt

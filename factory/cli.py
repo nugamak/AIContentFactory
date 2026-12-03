@@ -33,6 +33,37 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if any(c.status == FAIL for c in checks) else 0
 
 
+def cmd_creative_cut(args: argparse.Namespace) -> int:
+    from factory.backend.creative.reference_cut import create_cut
+    from factory.backend.database.base import make_engine
+    from factory.backend.review.service import ReviewError
+
+    settings = get_settings()
+    if not settings.db_path.is_file():
+        print("CUT_DATABASE_REQUIRED", file=sys.stderr)
+        return 1
+    engine = make_engine(settings.db_url)
+    try:
+        with Path(args.packet).open("rb") as stream:
+            data = stream.read(2 * 1024 * 1024 + 1)
+        if len(data) > 2 * 1024 * 1024:
+            print("CUT_PACKET_TOO_LARGE", file=sys.stderr)
+            return 1
+        narration = (args.narration, args.narration_rights, args.narration_evidence)
+        result = create_cut(settings, engine, args.account, json.loads(data), args.shot, args.out,
+                            narration_grant=narration if any(narration) else None)
+    except ReviewError as exc:
+        print(exc.code, file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
+        print(f"Could not prepare the local cut ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+    print(f"{Path(args.out).absolute() / 'cut' / result['output']}\nSHA-256 {result['sha256']}")
+    return 0
+
+
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
     if not (source / f"ffmpeg{exe}").is_file():
@@ -699,6 +730,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_kill_switch)
 
     sub.add_parser("recover", help="run crash recovery now").set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("creative-cut", help="assemble a local 15-second cut from pinned, permitted visual references")
+    p.add_argument("--account", required=True, help="the owning Factory account slug")
+    p.add_argument("--packet", required=True, help="production JSON exported from the daily brief")
+    p.add_argument("--shot", required=True, action="append", help="reference SHA-256, once per scene in order")
+    p.add_argument("--narration", help="SHA-256 of a separate account-owned PCM WAV recording, up to 15 seconds")
+    p.add_argument("--narration-rights", choices=["OWN", "LICENSED"], help="rights in the separate narration")
+    p.add_argument("--narration-evidence", help="reference to permission to edit this recording and performance")
+    p.add_argument("--out", required=True, help="a new directory for the finished MP4 and its receipt")
+    p.set_defaults(func=cmd_creative_cut)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

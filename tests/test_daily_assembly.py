@@ -1,0 +1,149 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from hashlib import sha256
+from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from factory.backend.api.app import create_app
+from factory.backend.core.ids import new_ulid
+from factory.backend.creative.models import CreativeReference
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Job
+from factory.backend.jobs.queue import JobQueue, LeaseLost
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.services import daily_assembly as assembly
+from factory.backend.workers.runner import Worker
+from test_creative_library import ROOT, UI, studio
+from test_creative_reference_cut import owned_wave, story
+from test_pipeline_prepare import media_settings, tools_or_skip
+from test_social_daily import DAY, api_daily, ok, prepare
+
+
+def request_for(story):
+    _, _, packet, selected, _, _ = story
+    return (api_daily("gaming") + f"/entries/{packet['entry_id']}/assembly",
+            {"packet_sha256": packet["packet_sha256"], "choices": selected, "confirmed": True})
+
+
+def add_recording(api, body):
+    response = ok(api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=owned_wave()))
+    return {**body, "narration": {"digest": response["digest"], "rights": "OWN", "evidence": "Test recording"}}
+
+
+def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, migrated):
+    api, engine, packet, selected, actor, character = story
+    root, body = request_for(story)
+    settings = media_settings(migrated)
+    tools_or_skip(settings)
+    assert ok(api.get(root)) == {"job_id": None, "state": "NOT_STARTED", "receipt": None, "error_code": None}
+    options = ok(api.get(root + "-options"))
+    assert options["packet_sha256"] == body["packet_sha256"]
+    assert [(s["number"], [r["digest"] for r in s["options"]]) for s in options["shots"]] == list(enumerate(
+        ([digest] for digest in selected), start=1))
+    body = add_recording(api, body)
+    queued = ok(api.post(root, json=body, headers=UI))
+    assert queued["state"] == "QUEUED"
+    exact = {"job_id": queued["job_id"]}
+    assert api.get(root + "/video", params=exact).status_code == 409
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    with TestClient(create_app(settings)) as restarted:
+        finished = ok(restarted.get(root, params=exact))
+        assert finished["state"] == "COMPLETED", finished
+        receipt = ok(restarted.get(root + "/receipt", params=exact))
+        assert finished["receipt"] == receipt == ok(restarted.post(root, json=body, headers=UI))["receipt"]
+        video = restarted.get(root + "/video", params=exact)
+        assert sha256(video.content).hexdigest() == receipt["sha256"] and len(video.content) == receipt["size_bytes"]
+        blob = CreativeReference.__table__
+        with write_transaction(engine) as conn:
+            conn.execute(blob.update().where(blob.c.digest == receipt["sha256"]).values(data=b"?" * len(video.content)))
+        for suffix in ("/video", "/receipt"):
+            assert restarted.get(root + suffix, params=exact).json()["detail"]["code"] == "CUT_OUTPUT_CHANGED"
+        with write_transaction(engine) as conn:
+            conn.execute(blob.update().where(blob.c.digest == receipt["sha256"]).values(data=video.content))
+        assert [r["sha256"] for r in receipt["frames"]] == selected
+        assert receipt["approval"] is None and receipt["model"] is None and receipt["narration"]["sha256"] == body["narration"]["digest"]
+        second = prepare(restarted, "gaming", DAY + timedelta(days=1))
+        for other in (root.replace("/gaming/", "/food/"), root.replace(packet["entry_id"], second["id"])):
+            assert restarted.get(other + "/video", params=exact).status_code == 404
+        assert restarted.get(root + "/receipt", params={"job_id": new_ulid()}).status_code == 404
+        ok(restarted.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={**character, "references": []}))
+        assert ok(restarted.get(root))["receipt"] is None
+        queued_receipts = ok(restarted.get("/api/queue/jobs", params={"account": "gaming"}))["jobs"]
+        assert next(j for j in queued_receipts if j["id"] == queued["job_id"])["result"] is None
+        for suffix in ("/video", "/receipt"):
+            denied = restarted.get(root + suffix, params=exact)
+            assert denied.status_code == 409 and denied.json()["detail"]["code"] == "CUT_REFERENCE_PERMISSION_REQUIRED"
+
+
+def test_click_replay_concurrency_explicit_recovery_and_dispatch_validation(story, migrated):
+    api, engine, packet, _, actor, character = story
+    root, body = request_for(story)
+    assert api.post(root, headers=UI, json={**body, "confirmed": False}).status_code == 422
+    stale = api.post(root, headers=UI, json={**body, "packet_sha256": "0" * 64})
+    assert stale.json()["detail"]["code"] == "CUT_PACKET_STALE"
+    assert api.post(root, headers=UI, json={**body, "choices": body["choices"][::-1]}).status_code == 409
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        attempts = list(pool.map(lambda _: assembly.enqueue(engine, "gaming", packet["entry_id"],
+                                {**body, "narration": None})["job_id"], range(8)))
+    first, = set(attempts)
+    changed = add_recording(api, body)
+    assert api.post(root, headers=UI, json=changed).json()["detail"]["code"] == "CUT_JOB_IN_PROGRESS"
+    assert JobQueue(engine).cancel(first)
+    assert ok(api.post(root, headers=UI, json=body))["state"] == "CANCELLED"
+    recovered = ok(api.post(root, headers=UI, json={**body, "previous_job_id": first}))
+    assert recovered["job_id"] != first and recovered["state"] == "QUEUED"
+    assert ok(api.post(root, headers=UI, json={**body, "previous_job_id": first})) == recovered
+    ok(api.put(f"{ROOT}/characters/{actor}?expected=1", json={**character, "references": []}, headers=UI))
+    assert Worker(media_settings(migrated), engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    assert ok(api.get(root)) == {**recovered, "state": "FAILED", "error_code": "CUT_REFERENCE_PERMISSION_REQUIRED"}
+    with engine.connect() as conn:
+        assert conn.scalar(select(func.count()).select_from(Job).where(Job.stage == assembly.STAGE)) == 2
+
+
+def test_fence_loss_during_encoding_cannot_make_bytes_visible(story, migrated, tmp_path, monkeypatch):
+    api, engine, packet, selected, _, _ = story
+    root, body = request_for(story)
+    key = ok(api.post(root, headers=UI, json=body))["job_id"]
+    q = JobQueue(engine)
+    lease = q.lease("test-worker", ResourceClass.CPU, job_id=key)
+    q.start(lease)
+    blob = b"isolated simulated encoded output"
+    digest = sha256(blob).hexdigest()
+
+    def interrupt(*args, **kwargs):
+        out = Path(args[5]) / "cut"
+        out.mkdir(parents=True)
+        (out / "reference-cut.mp4").write_bytes(blob)
+        assert q.cancel(key)
+        return {**{k: packet[k] for k in ("account_slug", "entry_id", "plan_sha256", "packet_sha256")},
+                "schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
+                "frames": [{"sha256": d} for d in selected], "sha256": digest, "size_bytes": len(blob)}
+
+    monkeypatch.setattr(assembly.cuts, "create_cut", interrupt)
+    scratch = tmp_path / "job-scratch"
+    scratch.mkdir()
+    ctx = SimpleNamespace(lease=lease, settings=media_settings(migrated), engine=engine, cancel=Event(),
+                          check_cancelled=lambda: None, temp_dir=scratch)
+    with pytest.raises(LeaseLost):
+        assembly.render(ctx)
+    assert ok(api.get(root))["state"] == "CANCELLED"
+    assert api.get(root + "/video", params={"job_id": key}).status_code == 409
+    with engine.connect() as conn:
+        assert conn.scalar(select(CreativeReference.digest).where(CreativeReference.digest == digest)) is None
+    assert not list(scratch.iterdir())
+
+
+def test_low_disk_prevents_encoder_start(story, migrated, monkeypatch):
+    api, engine, _, _, _, _ = story
+    root, body = request_for(story)
+    ok(api.post(root, headers=UI, json=body))
+    monkeypatch.setattr(assembly, "shutil", SimpleNamespace(disk_usage=lambda _: SimpleNamespace(free=5)))
+    monkeypatch.setattr(assembly.cuts, "create_cut", lambda *_a, **_kw: pytest.fail("Unexpected encode"))
+    assert Worker(media_settings(migrated), engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    status = ok(api.get(root))
+    assert status["state"] == "FAILED" and status["error_code"] == "CUT_INSUFFICIENT_SPACE"

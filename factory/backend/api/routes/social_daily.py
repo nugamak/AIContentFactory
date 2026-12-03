@@ -1,6 +1,6 @@
 """Account-scoped daily content preparation. Publication remains an explicit Social Hub action."""
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -8,6 +8,7 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.services import daily_assembly
 from factory.backend.services import social_daily as daily
 
 router = APIRouter(tags=["daily content"])
@@ -58,6 +59,54 @@ class MasterHandoff(Master):
     expected_previous: Master | None = None
 
 
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+ASSEMBLY = ROOT + "/entries/{entry_id}/assembly"
+
+
+class Narration(Body):
+    digest: Digest
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class Assembly(Body):
+    packet_sha256: Digest
+    choices: list[Digest] = Field(min_length=1, max_length=15)
+    confirmed: StrictBool
+    narration: Narration | None = None
+    previous_job_id: Identifier | None = None
+
+
+@router.get(ASSEMBLY + "-options")
+def assembly_options(slug: str, entry_id: Identifier, request: Request):
+    return _call(daily_assembly.options, request.app.state.engine, slug, entry_id)
+
+
+@router.post(ASSEMBLY)
+def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
+    return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump())
+
+
+@router.get(ASSEMBLY)
+def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: Identifier | None = None):
+    return _call(daily_assembly.status, request.app.state.engine, slug, entry_id, job_id)
+
+
+@router.get(ASSEMBLY + "/video")
+def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+    data = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=True)
+    return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
+                    "Content-Disposition": f'attachment; filename="reference-cut-{job_id}.mp4"'})
+
+
+@router.get(ASSEMBLY + "/receipt")
+def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, response: Response):
+    receipt = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=False)
+    response.headers["Content-Disposition"] = f'attachment; filename="reference-cut-{job_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return receipt
+
+
 @router.get(ROOT)
 def workspace(slug: str, request: Request, before: date | None = None):
     return _call(daily.get_daily, request.app.state.engine, slug, before)
@@ -91,6 +140,14 @@ def video(slug: str, entry_id: Identifier, request: Request):
     data = _call(daily.preview_bytes, request.app.state.engine, slug, entry_id)
     return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
                     "Content-Disposition": f'inline; filename="daily-timing-{entry_id}.mp4"'})
+
+
+@router.get(ROOT + "/entries/{entry_id}/production.json")
+def production(slug: str, entry_id: Identifier, request: Request, response: Response):
+    packet = _call(daily.production_packet, request.app.state.engine, slug, entry_id)
+    response.headers["Content-Disposition"] = f'attachment; filename="production-{entry_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return packet
 
 
 @router.post(ROOT + "/entries/{entry_id}/bind-run")

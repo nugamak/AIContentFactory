@@ -83,6 +83,9 @@ def job_view(row: Any) -> dict[str, Any]:
         if receipt.get("inflight") in ("INITIALIZE", "APPEND", "FINALIZE", "POST"):
             result["result"]["inflight"] = receipt["inflight"]
         result["last_error"] = None
+    if stage == "creative.daily.assembly":
+        # The account/entry-specific route rechecks reference rights before serving a receipt.
+        result["result"] = None
     return result
 
 
