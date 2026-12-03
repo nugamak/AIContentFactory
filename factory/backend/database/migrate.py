@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 from tempfile import NamedTemporaryFile
 from pathlib import Path
 
@@ -24,8 +25,9 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
 def alembic_config(db_url: str) -> Config:
     cfg = Config()
-    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    cfg.set_main_option("sqlalchemy.url", db_url)
+    # ConfigParser consumes percent signs even when the path was supplied in code.
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR).replace("%", "%%"))
+    cfg.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
     return cfg
 
 
@@ -40,6 +42,39 @@ def current_revision(db_url: str) -> str | None:
             return MigrationContext.configure(connection).get_current_revision()
     finally:
         engine.dispose()
+
+
+@dataclass(frozen=True)
+class StartupSchema:
+    current: str
+    head: str | None
+    action: str | None
+
+
+def startup_schema(db_path: Path, db_url: str) -> StartupSchema:
+    """Read the operator's SQLite file without creating a DB or running a migration."""
+    scripts = ScriptDirectory.from_config(alembic_config(db_url))
+    head = scripts.get_current_head()
+    empty = StartupSchema("empty", head, "Run `factory init` to initialize this data directory.")
+    incompatible = StartupSchema("unrecognized", head,
+                                 "Check FACTORY_DATA_DIR and open the Factory version that owns this database.")
+    try:
+        if not db_path.exists():
+            return empty
+        with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)) as conn:
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if not tables:
+                return empty
+            if "alembic_version" not in tables:
+                return incompatible
+            revisions = conn.execute("SELECT version_num FROM alembic_version LIMIT 2").fetchall()
+    except (OSError, sqlite3.Error):
+        return StartupSchema("unreadable", head, "Check FACTORY_DATA_DIR, file access and SQLite database health.")
+    if revisions == [(head,)]:
+        return StartupSchema(head, head, None)
+    if len(revisions) == 1 and any(node.revision == revisions[0][0] for node in scripts.walk_revisions()):
+        return StartupSchema(revisions[0][0], head, "Run `factory db upgrade` to back up and upgrade this database.")
+    return incompatible
 
 
 def backup_sqlite(db_path: Path, backups_dir: Path, label: str) -> Path | None:

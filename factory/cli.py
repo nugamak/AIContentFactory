@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import __version__
-from factory.backend.settings import get_settings
+from factory.backend.settings import Settings, get_settings
 
 
 def _session():
@@ -35,9 +35,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
-    if not (source / f"ffmpeg{exe}").is_file():
-        raise SystemExit(f"ffmpeg{exe} not found in {source}")
+    for tool in ("ffmpeg", "ffprobe"):
+        if not (source / f"{tool}{exe}").is_file():
+            raise SystemExit(f"{tool}{exe} not found in {source}. Select a distribution containing both tools.")
     target.mkdir(parents=True, exist_ok=True)
+    if source.samefile(target):
+        print(f"FFmpeg and ffprobe already installed in {target}")
+        return
     for item in source.iterdir():
         if item.is_file():
             shutil.copy2(item, target / item.name)
@@ -67,13 +71,19 @@ def cmd_db_upgrade(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_db_status(_args: argparse.Namespace) -> int:
-    from factory.backend.database.migrate import current_revision, head_revision
+def _database_ready(settings: Settings, *, show_status: bool = False) -> bool:
+    from factory.backend.database.migrate import startup_schema
 
-    settings = get_settings()
-    current, head = current_revision(settings.db_url), head_revision(settings.db_url)
-    print(f"database: {settings.db_path}\ncurrent:  {current or 'empty'}\nhead:     {head}")
-    return 0 if current == head else 1
+    schema = startup_schema(settings.db_path, settings.db_url)
+    if show_status or schema.action:
+        print(f"database: {settings.db_path}\ncurrent:  {schema.current}\nhead:     {schema.head}")
+    if schema.action:
+        print(schema.action)
+    return schema.action is None
+
+
+def cmd_db_status(_args: argparse.Namespace) -> int:
+    return 0 if _database_ready(get_settings(), show_status=True) else 1
 
 
 def cmd_db_seed(_args: argparse.Namespace) -> int:
@@ -119,6 +129,8 @@ def cmd_serve(_args: argparse.Namespace) -> int:
     from factory.backend.core.logging import configure_logging
 
     settings = get_settings()
+    if not _database_ready(settings):
+        return 1
     configure_logging(settings.logs_dir, settings.log_level)
     if not (settings.project_root / "frontend" / "dist" / "index.html").is_file():
         print("The web UI is not built yet: run `factory ui build` once. The API works without it.")
@@ -136,6 +148,8 @@ def cmd_supervise(_args: argparse.Namespace) -> int:
     from factory.backend.workers.supervisor import Supervisor
 
     settings = get_settings()
+    if not _database_ready(settings):
+        return 1
     configure_logging(settings.logs_dir, settings.log_level, filename="supervisor.jsonl")
     stop = threading.Event()
 
