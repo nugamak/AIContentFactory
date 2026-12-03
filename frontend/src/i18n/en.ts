@@ -7,6 +7,7 @@ export const en = {
   ingest: {
     "newSource": "New source",
     "chooseFile": "Choose a video file",
+    "missingDigest": "Factory could not verify the received file. Discard this upload and select the source again.",
     "upload": "Upload video",
     "uploading": "Uploading video…",
     "rights": "Source rights",
