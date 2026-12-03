@@ -1,5 +1,23 @@
 # Graphics and speech component review
 
+
+## Eleven missing revision fields
+
+All eleven rows with an empty revision now identify the exact README commit and blob verified against the source snapshot. This is documentation-level evidence. Existing source, runtime and adoption claims retain their individual scope.
+
+| Pinned document | Applicable area | Decision and rights boundary |
+|---|---|---|
+| [anhao/ai-pose-gallery-zh](https://github.com/anhao/ai-pose-gallery-zh/blob/8b6243fb8d5329f4ed12efa1b1f1137908d49c92/README.md) | Pose and depth reference browser | MIT for source only. The gallery collects third-party pictures. Use original Factory artwork for any evaluation. |
+| [codewithwan/motionforge](https://github.com/codewithwan/motionforge/blob/7576e05f8ef8b96791f78dc8bc00486713adf930/README.md) | JSON-directed motion graphics and camera rig | MIT code with two named upstream notices. Evaluate the deterministic renderer with Factory visuals; generated samples require their own provenance. |
+| [debpalash/voicestudio](https://github.com/debpalash/voicestudio/blob/5deb3f6bcb4e5f9d9efc63a02013fcc16dcbcb5c/README.md) | Local dubbing, narration and transcription | AGPL-3.0 application. Qualify backend, checkpoint, reference voice rights and hardware separately before selecting a tool. |
+| [elementalsouls/claude-bughunter](https://github.com/elementalsouls/claude-bughunter/blob/669430057aa9c3c9715242bf611b8c9df4a05364/README.md) | Security research skill bundle | MIT repository. Outside the creative production pipeline; no component run or adoption. |
+| [faridktx/motionforge](https://github.com/faridktx/motionforge/blob/69d6aa126b47b5267fbadc66d839214ded4a3c74/README.md) | Browser 3D keyframing and model import | Separate project from codewithwan/MotionForge. No root license identified in the snapshot. Defer transfer of code or demo models. |
+| [fishaudio/fish-speech](https://github.com/fishaudio/fish-speech/blob/0f8a12e8a651062fdee9c33a894bdccd3a8513f1/README.md) | Speech generation runtime and weights | Fish Audio Community License has revenue and hosted-service conditions. S2-Pro has separate research terms. Defer selection pending an exact distributable checkpoint and deployment mode. |
+| [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model/blob/41e31c5b748f8cfabd3a4c8030c2a5c6b8dbffaf/README.md) | Specification drafting and independent review | Apache-2.0 plugin. A project planning approach; zero production media or weights selected. |
+| [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/README.md) | ONNX speech recognition, synthesis and separation | Apache-2.0 engine. Evaluate an exact model for RU/EN, model terms, memory and word-clock accuracy before piloting the CPU backend. |
+| [microsoft/playwright](https://github.com/microsoft/playwright/blob/031ea3ec9c405e52849267055b08b612bc456483/README.md) | Browser acceptance and deterministic frame capture | Apache-2.0 framework. Factory already uses the locked frontend package. This row pins the project documentation; browser binaries have separate versions and terms. |
+| [obra/superpowers](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/README.md) | Composable engineering and testing workflows | MIT project guidance. Factory already has project-specific engineering instructions. No application dependency selected. |
+| [sirlifehacker/rules-ai-video-breaks](https://github.com/sirlifehacker/rules-ai-video-breaks/blob/2673a9b70f58628fb114beb425588a3422576647/README.md) | Directing and editing cards illustrated by paired shots | No root license identified in the snapshot. Keep as a review reference; use independently authored Factory rule text and examples. |
 Nine entries were checked against their pinned repository documents, implementation and root license. Eight extend the December register beyond inherited evidence. The Three.js row records a component-specific review alongside earlier rig work. Each linked file is pinned to the review revision.
 
 | Pinned source and license | Component and Factory fit | Runtime and rights | Decision |
