@@ -43,7 +43,7 @@ CHANNELS = (
 
 
 class Monitor:
-    def __init__(self):
+    def __init__(self, *, observe_gpu=True):
         self.proc = psutil.Process()
         self.stop = threading.Event()
         self.state = {"rss_peak_bytes": 0, "gpu_device_peak_bytes": None, "gpu_process_peak_bytes": None,
@@ -55,10 +55,11 @@ class Monitor:
         else:
             self.nvml = None
             try:
-                pynvml.nvmlInit()
-                self.device = pynvml.nvmlDeviceGetHandleByIndex(0)
-                self.state["gpu_device_initial_bytes"] = pynvml.nvmlDeviceGetMemoryInfo(self.device).used
-                self.nvml = pynvml
+                if observe_gpu:
+                    pynvml.nvmlInit()
+                    self.device = pynvml.nvmlDeviceGetHandleByIndex(0)
+                    self.state["gpu_device_initial_bytes"] = pynvml.nvmlDeviceGetMemoryInfo(self.device).used
+                    self.nvml = pynvml
             except pynvml.NVMLError:
                 pass
         self.thread = threading.Thread(target=self.sample, daemon=True)
@@ -120,18 +121,21 @@ def prepare_audio(arguments):
     return samples
 
 
-def inference(arguments, samples):
+def inference(arguments, samples, *, cpu_only=False):
     started = time.monotonic()
-    ort.preload_dlls()
+    if not cpu_only:
+        ort.preload_dlls()
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
     options.enable_profiling = True
     options.profile_file_prefix = "avatar-provider"
-    session = ort.InferenceSession(str(arguments.model/"network.onnx"), sess_options=options,
-                                   providers=["CUDAExecutionProvider","CPUExecutionProvider"])
+    providers = ["CPUExecutionProvider"] if cpu_only else ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    session = ort.InferenceSession(str(arguments.model/"network.onnx"), sess_options=options, providers=providers)
     session.disable_fallback()
-    if session.get_providers()[0] != "CUDAExecutionProvider":
+    if session.get_providers()[0] != providers[0]:
+        if cpu_only:
+            raise RuntimeError("AVATAR_CPU_UNAVAILABLE")
         raise RuntimeError("AVATAR_CUDA_UNAVAILABLE")
     neutral_emotion = np.zeros((1,1,26),dtype="float32")
 
@@ -146,7 +150,9 @@ def inference(arguments, samples):
     trace = json.loads(path.read_text(encoding="utf-8"))
     kernels = {(entry.get("args",{}).get("op_name"),entry.get("args",{}).get("provider")) for entry in trace}
     heavy = {provider for operator,provider in kernels if operator in HEAVY}
-    if heavy != {"CUDAExecutionProvider"}:
+    if heavy != {providers[0]}:
+        if cpu_only:
+            raise RuntimeError("AVATAR_CPU_PARTITION_CHANGED")
         raise RuntimeError("AVATAR_CUDA_PARTITION_CHANGED")
     prepared = time.monotonic()
     rate = FPS if arguments.profile=="standard" else FPS//2
@@ -160,7 +166,8 @@ def inference(arguments, samples):
     return times, frames[:,:272]-neutral[None,:272], {
         "preparation_s":prepared-started,"inference_s":ended-prepared,"neural_frames":len(frames),
         "neural_fps":rate,"inference_observed_fps":len(frames)/(ended-prepared),
-        "cuda_heavy":True,"cpu_auxiliary":any(provider=="CPUExecutionProvider" for _,provider in kernels),
+        "execution_provider":providers[0],"cuda_heavy":heavy=={"CUDAExecutionProvider"},
+        "cpu_auxiliary":any(provider=="CPUExecutionProvider" and op not in HEAVY for op,provider in kernels),
     }
 
 

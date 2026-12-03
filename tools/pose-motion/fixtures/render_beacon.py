@@ -84,8 +84,8 @@ def arm(draw, chain, color):
     ellipse(draw, hand, 7, color)
 
 
-def mark_apertures(audio, model, directory, seconds):
-    """Run the same verified CUDA backend as Avatar Studio on this narration."""
+def mark_apertures(audio, model, directory, seconds, device):
+    """Run the verified Mark model on the chosen device for this narration."""
     import sys
     from types import SimpleNamespace
 
@@ -95,9 +95,9 @@ def mark_apertures(audio, model, directory, seconds):
     runtime.verify_model(model, hashes=True)
     args = SimpleNamespace(input=audio, model=model, seconds=seconds, profile="standard", expression="natural")
     # Avatar Studio writes the normalized PCM and the ORT profiling trace in its job directory.
-    with chdir(directory), execute.Monitor() as monitor:
+    with chdir(directory), execute.Monitor(observe_gpu=device == "cuda") as monitor:
         samples = execute.prepare_audio(args)
-        times, frames, metrics = execute.inference(args, samples)
+        times, frames, metrics = execute.inference(args, samples, cpu_only=device == "cpu")
         weights = execute.retarget(args, times, frames)
     jaw = weights[:, execute.CHANNELS.index("jawOpen")]
     np = execute.np
@@ -184,7 +184,10 @@ def main():
     parser.add_argument("--ffmpeg", required=True, type=Path)
     parser.add_argument("--audio", type=Path)
     parser.add_argument("--mark-model", type=Path, help="Drive the mouth from the narration with the local Avatar Studio model")
+    parser.add_argument("--mark-device", choices=("cuda", "cpu"), help="Mark inference device (default: cuda)")
     args = parser.parse_args()
+    if args.mark_device and not args.mark_model:
+        parser.error("--mark-device requires --mark-model")
     if args.mark_model and not args.audio:
         parser.error("--mark-model requires --audio")
     data = json.loads(args.landmarks.read_bytes())
@@ -206,7 +209,8 @@ def main():
             source = Path(temp)/"narration.wav"
             source.write_bytes(audio.read_bytes())
             audio_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            mouth, mark = mark_apertures(source.resolve(), args.mark_model.resolve(), temp, len(points)//24)
+            mouth, mark = mark_apertures(source.resolve(), args.mark_model.resolve(), temp, len(points)//24,
+                                         args.mark_device or "cuda")
             audio = Path(temp)/"audio.wav"
         command = [str(args.ffmpeg), "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "320x320",
                    "-r", "24", "-i", "pipe:0"]

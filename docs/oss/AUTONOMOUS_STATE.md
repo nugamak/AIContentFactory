@@ -41,3 +41,9 @@ Resume on `codex/oss-avatar-qualification`, based on `4fe8a1c9d63d3f1125ef69b96d
 The subsequent [RHVoice and Chatterbox review](VOICE_ALTERNATIVES.md) identifies two restricted voices and a Chatterbox multilingual text path tested on ten prompts. The full selected Chatterbox snapshot is 3,208,951,748 bytes. Continue voice acceptance with the available listening sheet.
 
 The X documentation locator now has a named upstream and a current documentation review. All 279 GitHub keys have some recorded review information. Only 45 have a current review method. The remaining 234 have inherited information, and 40 separate historical identities remain unresolved. The local X protocol tests passed 49/49. See the [portfolio report](OSS_FINAL_REPORT.md).
+
+## Standalone CPU render, 3 December 2026
+
+Resume on `codex/oss-beacon-cpu`, based on commit `6f4b1727e99647f7d7d68ba315917c0a676c7845` in [Draft PR 81](https://github.com/nugamak/AIContentFactory/pull/81). CPU inference on Windows and Ubuntu generated and verified both narrated Beacon gestures. The Russian take passed the Creative Library export and replay on each platform. Reproduce the [standalone CPU command](../../tools/pose-motion/fixtures/README.md#run-the-speaking-gesture-on-a-cpu) and compare the [receipts](BEACON_CPU_RESULTS.json).
+
+Independent follow-ups are to evaluate distinct speech shapes against reviewed timing, collect blinded human voice scores, and qualify a complete cinematic run once the relevant weights are authorized.
