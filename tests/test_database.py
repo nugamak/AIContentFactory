@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,7 +11,7 @@ from sqlalchemy import select, text
 from factory.backend.config.enums import ConfigLevel, OverrideScope
 from factory.backend.config.enums import DiscoveryMode
 from factory.backend.database.base import make_engine
-from factory.backend.database.migrate import current_revision, head_revision, upgrade
+from factory.backend.database.migrate import backup_sqlite, current_revision, head_revision, upgrade
 from factory.backend.database.models import Account, AuditLog, ConfigSnapshot, ConfigVersion, FeatureFlag
 from factory.backend.services.config_service import (
     add_version,
@@ -32,6 +35,44 @@ def test_migration_reaches_head_with_pragmas(migrated):
 def test_upgrade_backs_up_existing_database_only_when_needed(migrated):
     # Already at head: no backup.
     assert upgrade(migrated.db_url, migrated.db_path, migrated.backups_dir) is None
+
+
+def test_same_second_migration_backups_retain_each_database(tmp_path, monkeypatch):
+    monkeypatch.setattr("factory.backend.core.ids.utcnow", lambda: datetime(2026, 11, 23, tzinfo=UTC))
+    backups = tmp_path / "backups"
+    sources = [tmp_path / name for name in ("before.db", "after.db", "parallel.db")]
+    for index, path in enumerate(sources):
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("CREATE TABLE marker (value INTEGER)")
+            db.execute("INSERT INTO marker VALUES (?)", (index,))
+
+    first = backup_sqlite(sources[0], backups, "pre-upgrade")
+    with ThreadPoolExecutor(2) as pool:
+        futures = [pool.submit(backup_sqlite, src, backups, "pre-upgrade") for src in sources[1:]]
+        copies = [first, *(f.result(timeout=10) for f in futures)]
+    assert len(set(copies)) == 3
+    for index, copy in enumerate(copies):
+        assert copy and copy.is_file() and copy.parent == backups
+        with closing(sqlite3.connect(copy.as_uri() + "?mode=ro", uri=True)) as db:
+            assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert db.execute("SELECT value FROM marker").fetchone() == (index,)
+
+
+def test_invalid_sqlite_backup_preserves_the_previous_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setattr("factory.backend.core.ids.utcnow", lambda: datetime(2026, 11, 23, tzinfo=UTC))
+    backups = tmp_path / "backups"
+    source = tmp_path / "source.db"
+    with closing(sqlite3.connect(source)) as db, db:
+        db.execute("CREATE TABLE retained (value INTEGER)")
+    retained = backup_sqlite(source, backups, "pre-upgrade")
+    assert retained is not None
+    saved = retained.read_bytes()
+    invalid = tmp_path / "invalid.db"
+    invalid.write_bytes(b"this is a synthetic invalid SQLite file" * 50)
+    with pytest.raises(sqlite3.DatabaseError):
+        backup_sqlite(invalid, backups, "pre-upgrade")
+    assert list(backups.iterdir()) == [retained]
+    assert retained.read_bytes() == saved
 
 
 def test_seed_is_idempotent(session_factory, migrated):
