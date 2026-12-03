@@ -2,11 +2,13 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
+A reusable 3D portrait now speaks with Russian or English Piper timing and exports an editable glTF. Windows and Ubuntu each carried it through the real Daily queue to two 15-second masters. All 1,440 checked frames retained the expected mouth pose. [Assets, scope, measurements and reproduction](MAKEHUMAN_SPEECH_TRIAL.md)
+
 Review can deliver an SRT that keeps a saved version's selected words, corrections and clip-relative timing. On the original Tavi performance, Windows and Ubuntu produced identical caption files, and Edge retrieved both versions. Local recognition of the actual master matched all ten words of the corrected version. [Procedure, hashes and scope](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt)
 
 Operators can extract an English phrase from a timed SLT take within an explicit duration range. The standalone command returns new audio, captions and word events. The [2.85-second Tavi demonstration](EDIT_COMPONENT_REFRESH.md#extract-a-phrase-with-exact-duration-limits) retained the directed wink and matched the selected source audio. The [five-pair SLT/Joe sheet](../../tools/voice-listening/README.md#compare-english-slt-and-joe) is ready for independent listening.
 
-Across the 282 confirmed public repositories, current evidence covers 19 tested components, 14 additional source reviews and 36 documentation-only reviews. For the other 213 repositories the refreshed record carries historical evidence. Forty additional historical identities remain unresolved. The latest review includes Freefield, Silero VAD, Cutawan, AutoClip and a two-platform test of MoneyPrinterTurbo's subtitle transform. [Source findings and test](SPEECH_EDIT_SOURCE_REFRESH.md) · [Inventory](OSS_COMPLETE_INVENTORY.csv)
+Across 285 confirmed public repositories, current evidence covers 22 runtime-tested components or assets, 14 additional source reviews and 36 documentation-only reviews. For the other 213 repositories the refreshed record carries historical evidence. Forty additional historical identities remain unresolved. The three newly identified upstreams supply the hm08 basemesh, speech targets and a glTF validator. [Source findings and test](SPEECH_EDIT_SOURCE_REFRESH.md) · [Portrait trial](MAKEHUMAN_SPEECH_TRIAL.md) · [Inventory](OSS_COMPLETE_INVENTORY.csv)
 
 OpenScene's tested subtitle format is available in the local English speech tool. SupoClip's current license requires a separate business permission. [Five earlier editing reviews](EDIT_COMPONENT_REFRESH.md)
 

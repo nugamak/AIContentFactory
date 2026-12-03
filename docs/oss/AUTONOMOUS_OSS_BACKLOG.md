@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+Completed the [CC0 human-mesh trial](MAKEHUMAN_SPEECH_TRIAL.md) with six speech morphs, a resting pose, editable glTF and four checked Daily exports. The next animation trial should compare continuous facial motion with the same recordings and geometry. Human assessments of naturalness and the separate photoreal source/model track remain open.
+
 Completed the [saved-version SRT delivery](EDIT_COMPONENT_REFRESH.md#download-a-reviewed-tavi-excerpt). Review now downloads the chosen captioned version with clip-relative timing. Edge verified it with a pending unsaved word. The real mastered phrase and its corrected SRT also matched in an independent CPU recognition pass.
 
 The [next five source checks](SPEECH_EDIT_SOURCE_REFRESH.md) include Freefield's preset and gateway behavior, Cutawan's sentence snapping, AutoClip's job timeout scope, Silero VAD's state lifecycle and a two-platform MoneyPrinterTurbo subtitle test. The last qualified two image transforms. Human visual preference and full editor integration remain open.
