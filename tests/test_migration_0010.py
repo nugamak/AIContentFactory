@@ -14,7 +14,8 @@ def existing_rows(path):
     with closing(sqlite3.connect(path)) as db:
         tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
                   if name not in {"alembic_version", "publications", "source_rights_history", "publication_attempts",
-                                  "youtube_package_markers", "youtube_upload_observations", "youtube_transfers"}]
+                                  "youtube_package_markers", "youtube_upload_observations", "youtube_transfers",
+                                  "creative_versions", "creative_references"}]
         return {table: db.execute(f'SELECT * FROM "{table}" ORDER BY rowid').fetchall() for table in tables}
 
 
@@ -33,7 +34,7 @@ def test_populated_upgrade_backup_and_empty_downgrade(settings):
     before = existing_rows(settings.db_path)
     assert len(before["platform_connections"]) == 2
     backup = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
-    assert current_revision(settings.db_url) == "0016"
+    assert current_revision(settings.db_url) == "0017"
     assert backup and existing_rows(backup) == before == existing_rows(settings.db_path)
     with closing(sqlite3.connect(backup)) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
@@ -45,6 +46,8 @@ def test_populated_upgrade_backup_and_empty_downgrade(settings):
         assert db.execute("SELECT * FROM youtube_package_markers").fetchall() == []
         assert db.execute("SELECT * FROM youtube_transfers").fetchall() == []
         assert db.execute("SELECT * FROM youtube_upload_observations").fetchall() == []
+        assert db.execute("SELECT * FROM creative_versions").fetchall() == []
+        assert db.execute("SELECT * FROM creative_references").fetchall() == []
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     command.downgrade(config, "0009")

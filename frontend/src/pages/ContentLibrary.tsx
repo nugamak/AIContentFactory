@@ -191,6 +191,7 @@ export function ContentLibrary() {
           )
         }
       />
+      {account && <Link className="btn" to={accountPath(account.slug, "creative-library")}>{lang === "ru" ? "Библиотека создания видео" : "Creative Library"}</Link>}
       <ReviewLibraryBridge />
       <QueryView query={content}>
         {(real) => (

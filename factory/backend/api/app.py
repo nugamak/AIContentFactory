@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
-from factory.backend.api.routes import accounts, discovery, integrations, pipeline_runs, queue, review, source_rights, system
+from factory.backend.api.routes import accounts, creative, discovery, integrations, pipeline_runs, queue, review, source_rights, system
 from factory.backend.api.security import require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.services.telemetry import Telemetry
@@ -58,7 +58,7 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     app.state.session_factory = make_session_factory(engine)
     app.state.telemetry = Telemetry(settings)
 
-    for module in (system, accounts, discovery, queue, integrations, pipeline_runs, review, source_rights):
+    for module in (system, accounts, creative, discovery, queue, integrations, pipeline_runs, review, source_rights):
         app.include_router(module.router)
 
     @app.middleware("http")
