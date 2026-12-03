@@ -127,3 +127,7 @@ The local screening folder is `Documents/Codex/AIContentFactory-VACE-20261203`. 
 ## OSS workstream handoff
 
 The OSS workstream owns research, isolated prototypes, product improvements and its own PRs. The main application chat integrates the shared stack into main. PR 94 adds stage placement on PR 92; PR 95 adds FXI guidance on PR 94. This independent audit is based on PR 92. [Eight inherited entries advanced, plus a separate camera component review](GRAPHICS_AND_SPEECH_COMPONENTS.md). Inspect remaining inherited entries and trial an original overlay against a real Daily cut. Observe review comments and only mark an OSS PR ready after its mandatory checks pass on the current relationship.
+
+## Portfolio coverage and encode measurements
+
+The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
