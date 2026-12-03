@@ -1,0 +1,13 @@
+# Generate a local script proposal
+
+From a daily assignment, export its production packet. A single fictional character, Russian language and three pinned five-second shots are required. The generator uses the daily topic, current assignment, character traits and compact shot directions. It proposes three sets of scene, action and dialogue. Open the result as a draft to review the wording and save a new version deliberately.
+
+```text
+python -m factory.backend.creative.local_script --account ACCOUNT --packet production.json --seed 27 --out proposed-script.json
+```
+
+The checked profile uses DavidAU's Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored Q4_K_M GGUF (4,669,552,000 bytes), pinned at revision `97773734e46b47752fa87dbdc222c2d6213c96c6`, SHA-256 `25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26`. The owner must have their own installed runtime and model. No model or native library is distributed with Factory. [Publisher's model card](https://huggingface.co/DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF/tree/97773734e46b47752fa87dbdc222c2d6213c96c6)
+
+Windows defaults use the owner's LM Studio directories, llama.cpp CUDA12 AVX2 2.42.0 and its installed vendor DLL directory. The local executable, implementation library and model hashes are checked before loading. An operator with a matching install at a different location can provide local paths using `FACTORY_LOCAL_SCRIPT_MODEL`, `FACTORY_LOCAL_SCRIPT_SERVER`, and `FACTORY_LOCAL_SCRIPT_DLL_DIR`. The assistant uses the standalone llama.cpp server and its published interface. It does not start the LM Studio app, modify its settings or download a runtime. [llama-server interface](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) · [LM Studio work use](https://lmstudio.ai/blog/free-for-work)
+
+One process uses a temporary directory, full GPU layer offload, a 2048-token context, one slot and a private IPv4 loopback listener. It runs offline with a per-process access token. The launcher verifies its PID and model alias before sending the script. Model readiness has a bounded wait, including weight verification. Each script gets one inference request with a 120-second deadline. Cancellation stops only this process. The worker validates the JSON response and Russian script alphabet and the account's frozen packet again before returning the proposal. Its digest binds the full proposal, including the model, seed and source identity. Generation creates no publication, approval, media asset or saved storyboard version. Spoken timing, novelty and editorial quality require review.

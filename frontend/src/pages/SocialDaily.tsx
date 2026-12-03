@@ -9,6 +9,7 @@ import { binding, socialPath, type Master, type MasterBinding } from "./socialTy
 import { useLocalCopy } from "./socialTools";
 import { DailySourceImport } from "./DailySourceImport";
 import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
+import { DailyScriptProposal } from "./DailyScriptProposal";
 
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[]};
 type Story={id:string;version:number;name:string;duration_s:number};
@@ -125,6 +126,7 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
     <a download href={dailyPath(slug)+path+"/production.json"}>
       {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
     <DailyAssembly root={dailyPath(slug)+path} slug={slug} canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
+    <DailyScriptProposal root={dailyPath(slug)+path} slug={slug}/>
     {!e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
       prepared={prepared} clipMinimum={clipMinimum} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}
       bind={(runId,digest)=>send(path+"/bind-run","POST",{run_id:runId,confirmed_source_sha256:digest})}/>}
