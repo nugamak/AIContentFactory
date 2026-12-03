@@ -35,7 +35,8 @@ def add_recording(api, body):
     return {**body, "narration": {"digest": response["digest"], "rights": "OWN", "evidence": "Test recording"}}
 
 
-def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, migrated):
+@pytest.mark.parametrize("moving", [False, True])
+def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, migrated, moving):
     api, engine, packet, selected, actor, character = story
     root, body = request_for(story)
     settings = media_settings(migrated)
@@ -46,6 +47,8 @@ def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, mi
     assert [(s["number"], [r["digest"] for r in s["options"]]) for s in options["shots"]] == list(enumerate(
         ([digest] for digest in selected), start=1))
     body = add_recording(api, body)
+    if moving:
+        body["push_in_shots"] = [3, 1]
     queued = ok(api.post(root, json=body, headers=UI))
     assert queued["state"] == "QUEUED"
     exact = {"job_id": queued["job_id"]}
@@ -56,6 +59,9 @@ def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, mi
         assert finished["state"] == "COMPLETED", finished
         receipt = ok(restarted.get(root + "/receipt", params=exact))
         assert finished["receipt"] == receipt == ok(restarted.post(root, json=body, headers=UI))["receipt"]
+        if moving:
+            assert ok(restarted.post(root, json={**body, "push_in_shots":[1, 3, 1]}, headers=UI))["job_id"] == queued["job_id"]
+        assert [f["shot"] for f in receipt["frames"] if f.get("camera_effect") == "push_in_2d"] == ([1, 3] if moving else [])
         video = restarted.get(root + "/video", params=exact)
         assert sha256(video.content).hexdigest() == receipt["sha256"] and len(video.content) == receipt["size_bytes"]
         blob = CreativeReference.__table__

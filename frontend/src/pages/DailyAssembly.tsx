@@ -30,6 +30,7 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
     queryFn:({signal})=>api<Assembly>(root+"/assembly","GET",undefined,{signal}),
     refetchInterval:q=>active(q.state.data?.state)?2000:false});
   const [choices,setChoices]=useState<Record<number,string>>({});
+  const [pushIn,setPushIn]=useState<Record<number,boolean>>({});
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
   const [evidence,setEvidence]=useState(""), [confirmed,setConfirmed]=useState(false);
   const [importing,setImporting]=useState(false), [problem,setProblem]=useState("");
@@ -57,6 +58,7 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
       narration={digest:reference.digest,rights,evidence:evidence.trim()};
     }
     await api(root+"/assembly","POST",{packet_sha256:data.packet_sha256,choices:selected,confirmed:true,
+      push_in_shots:data.shots.filter(s=>pushIn[s.number] && s.options.some(o=>o.digest===choices[s.number] && o.media==="image")).map(s=>s.number),
       ...(retryable(job.data?.state)?{previous_job_id:job.data?.job_id}:{}),
       ...(narration?{narration}:{})},{signal:control.signal});
   },onSettled:async()=>{try {if(!submitting.current?.signal.aborted)await job.refetch();} finally {submitting.current=null;lock.current=false;}}});
@@ -91,10 +93,16 @@ function AssemblyForm({root,slug,onUse,canUse}:Props) {
     {options.error && <p role="alert">{errorMessage(options.error)}</p>}
     {shots.map(shot=><Field key={shot.number} htmlFor={form+"-"+shot.number} label={t("Сцена","Shot")+" "+shot.number}>
       <select className="input" id={form+"-"+shot.number} disabled={disabled||!shot.options.length}
-        value={choices[shot.number]??""} onChange={e=>{setChoices({...choices,[shot.number]:e.target.value});setConfirmed(false);}}>
+        value={choices[shot.number]??""} onChange={e=>{
+          setChoices({...choices,[shot.number]:e.target.value});setPushIn({...pushIn,[shot.number]:false});setConfirmed(false);
+        }}>
         <option value="">{shot.options.length?t("Выберите кадр","Choose a source"):t("Нет подходящего референса","No eligible reference")}</option>
         {shot.options.map(o=><option key={o.digest} value={o.digest}>{o.role} · {o.media} · {o.digest.slice(0,12)}</option>)}
       </select>
+      {shot.options.some(o=>o.digest===choices[shot.number] && o.media==="image") &&
+        <label><input type="checkbox" checked={!!pushIn[shot.number]} disabled={disabled}
+          onChange={e=>{setPushIn({...pushIn,[shot.number]:e.target.checked});setConfirmed(false);}}/>
+          {" "}{t(`Плавно приблизить изображение в сцене ${shot.number} (1,25×)`,`Zoom in on shot ${shot.number} (1.25×)`)}</label>}
     </Field>)}
     {shots.some(s=>!s.options.length) && <p>{t("Для будущего задания сохраните в Creative Library версию раскадровки с подходящим референсом для каждой сцены.",
       "For a new assignment, save a storyboard version in Creative Library with an eligible reference for every shot.")}</p>}

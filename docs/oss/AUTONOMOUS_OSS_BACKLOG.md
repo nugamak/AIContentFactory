@@ -1,5 +1,7 @@
 # Autonomous OSS backlog
 
+The FFmpeg camera move is now available in the daily assembly form and in `factory creative-cut`. Use it for a centered zoom on an owned still. Independent modeled movement remains a separate video-quality gate. [Operator instructions](../CREATIVE_REFERENCE_CUT.md) · [Measured CPU/GPU comparison](STILL_CAMERA_RESULTS.json)
+
 All observed candidates and historical mentions are indexed in the [inventory](OSS_COMPLETE_INVENTORY.csv). The [capability matrix](OSS_CAPABILITY_EXTRACTION_MATRIX.md) relates the candidates to Factory areas. Exclude unresolved rows from counts of confirmed repositories.
 
 | Priority | Candidate or work | Benefit | Resource or rights gate | Acceptance | Current result |

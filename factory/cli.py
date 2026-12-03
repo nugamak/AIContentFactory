@@ -51,7 +51,7 @@ def cmd_creative_cut(args: argparse.Namespace) -> int:
             return 1
         narration = (args.narration, args.narration_rights, args.narration_evidence)
         result = create_cut(settings, engine, args.account, json.loads(data), args.shot, args.out,
-                            narration_grant=narration if any(narration) else None)
+                            narration_grant=narration if any(narration) else None, push_in_shots=args.push_in_shot)
     except ReviewError as exc:
         print(exc.code, file=sys.stderr)
         return 1
@@ -735,6 +735,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--account", required=True, help="the owning Factory account slug")
     p.add_argument("--packet", required=True, help="production JSON exported from the daily brief")
     p.add_argument("--shot", required=True, action="append", help="reference SHA-256, once per scene in order")
+    p.add_argument("--push-in-shot", type=int, action="append", default=[],
+                   help="apply a centered 1.25x zoom to this numbered still-image shot (repeatable)")
     p.add_argument("--narration", help="SHA-256 of a separate account-owned PCM WAV recording, up to 15 seconds")
     p.add_argument("--narration-rights", choices=["OWN", "LICENSED"], help="rights in the separate narration")
     p.add_argument("--narration-evidence", help="reference to permission to edit this recording and performance")

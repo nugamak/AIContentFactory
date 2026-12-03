@@ -41,13 +41,16 @@ def _grant(payload):
 def _validate(conn, packet, payload):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
-    cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload))
+    cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
+                            push_in_shots=payload.get("push_in_shots", ()))
 
 
 def _verify_binding(receipt, packet, payload):
     if (receipt.get("schema") != "factory.reference-cut.v1" or receipt.get("method") != "LOCAL_REFERENCE_EDIT"
             or any(receipt.get(k) != packet[k] for k in ("account_slug", "entry_id", "plan_sha256", "packet_sha256"))
             or [frame.get("sha256") for frame in receipt.get("frames", [])] != payload["choices"]
+            or any(frame.get("camera_effect") != ("push_in_2d" if shot["number"] in payload.get("push_in_shots", ()) else None)
+                   for frame, shot in zip(receipt.get("frames", []), packet["shots"]))
             or receipt.get("narration", None) is not None and not isinstance(receipt["narration"], dict)
             or (receipt.get("narration") or {}).get("sha256") != (payload.get("narration") or {}).get("digest")):
         daily.fail("CUT_OUTPUT_CHANGED")
@@ -95,6 +98,8 @@ def enqueue(engine, slug, entry_id, body):
         account = daily._account(conn, slug)
         payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
                    "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
+        if body.get("push_in_shots"):
+            payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
         previous = body.get("previous_job_id")
         if previous:
             payload["previous_job_id"] = previous
@@ -136,7 +141,7 @@ def render(ctx):
     with tempfile.TemporaryDirectory(dir=ctx.temp_dir) as directory:
         out = Path(directory) / "output"
         receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
-                                  narration_grant=_grant(p), cancel=ctx.cancel)
+                                  narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()))
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"
         if not 0 < receipt["size_bytes"] == path.stat().st_size <= MAX_RESULT:

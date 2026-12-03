@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("render three selected shots locally and transfer only the verified result to Ingest", async ({page,baseURL}) => {
+test("render selected shots locally and transfer only the verified result to Ingest", async ({page,baseURL}) => {
   const spec = process.env.DAILY_ASSEMBLY_FIXTURE;
   test.skip(!spec || !baseURL || new URL(baseURL).hostname !== "127.0.0.1",
     "Requires the local licensed artwork fixture and an isolated Factory CPU worker.");
@@ -24,6 +24,9 @@ test("render three selected shots locally and transfer only the verified result 
   for (const [i,digest] of fixture.choices.entries()) {
     await daily.getByLabel("Shot "+(i+1),{exact:true}).selectOption(String(digest));
   }
+  for (const shot of fixture.push_in_shots ?? []) {
+    await daily.getByRole("checkbox",{name:`Zoom in on shot ${shot} (1.25×)`,exact:true}).check();
+  }
   await editor.click();
   await editor.click();
   await expect(daily.getByLabel("Shot 1",{exact:true})).toHaveValue(fixture.choices[0]);
@@ -44,6 +47,8 @@ test("render three selected shots locally and transfer only the verified result 
   expect(new URL(receiptUrl,baseURL).searchParams.get("job_id")).toBe(job_id);
   const receipt = await (await page.request.get(receiptUrl)).json();
   expect(receipt).toMatchObject({entry_id:fixture.entry,account_slug:fixture.slug,packet_sha256:fixture.packet_sha256});
+  expect(receipt.frames.filter((f:{camera_effect?:string})=>f.camera_effect==="push_in_2d")
+    .map((f:{shot:number})=>f.shot)).toEqual(fixture.push_in_shots ?? []);
   const videoLink = (await daily.getByRole("link",{name:"Download video"}).getAttribute("href"))!;
   const video = await page.request.get(videoLink);
   expect(video.ok()).toBeTruthy();
