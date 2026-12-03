@@ -24,6 +24,7 @@ cd AIContentFactory
 | Command | What it does |
 |---|---|
 | `factory doctor [--quick] [--json]` | Checks Python, FFmpeg features, NVENC, GPU, database, disk, ports |
+| `factory compare-encodes REFERENCE CANDIDATE --model FILE` | Compare aligned BT.709 SDR encodes locally and print mean VMAF and the lowest-scoring video frame as JSON |
 | `factory init [--ffmpeg-from DIR]` | Data folders, FFmpeg copy, migrations, seed |
 | `factory db upgrade` / `status` / `seed` | Migrations (with a backup first) and loading `configs\` |
 | `factory config show gaming [--freeze]` | Effective config for an account; `--freeze` stores an immutable snapshot |
@@ -41,6 +42,8 @@ cd AIContentFactory
 | `factory test [pytest args]` | Test suite |
 
 On Windows run them as `.\factory.cmd <command>`.
+
+For `compare-encodes`, configure FFmpeg with the `libvmaf` filter and FFprobe, and supply the pinned [Netflix v0.6.1 model](https://github.com/Netflix/vmaf/blob/69c81c9f5d21a2dbc272d80bb0ddbe3dc6b94a06/model/vmaf_v0.6.1.json). Factory verifies its SHA-256 before measuring. Use a candidate encoded from the same reference footage. The command checks the first video stream, geometry, display matrix, color tags, frame times and duration. It supports tagged BT.709 8-bit yuv420p. Output includes both file digests, the library version and the zero-based frame number and presentation time of the lowest score. It measures video only and runs independently of master approval.
 
 The ASR runtime is optional and not installed by a plain `uv sync`: `uv sync --extra asr` for the CPU, or
 `uv sync --extra asr --extra asr-gpu` on Windows for the GPU (cuBLAS 12 from a pinned wheel; no CUDA Toolkit, no

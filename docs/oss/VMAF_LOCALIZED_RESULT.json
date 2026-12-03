@@ -1,0 +1,23 @@
+{
+  "reference_sha256": "98404f9078754a17e933eb9d7f85f9db4a84a9471c498ca502d321746e2b26ae",
+  "candidate_sha256": "6eee7ed1e4cbc1a0e137c4c97f20557bfc8031a452bf58b4e5a71cbac47cde45",
+  "model_sha256": "5950d61fa1f861bd45d8149d80539ed9f3376cfc2495b8f0fa8e9f57cb131ee3",
+  "libvmaf": "f85a8536",
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "pix_fmt": "yuv420p",
+    "sample_aspect_ratio": "1:1",
+    "color_range": "tv",
+    "color_space": "bt709",
+    "color_transfer": "bt709",
+    "color_primaries": "bt709",
+    "display_matrix": []
+  },
+  "frames": 450,
+  "duration_s": 15.0,
+  "mean_vmaf": 90.93293206888862,
+  "worst_frame": 150,
+  "worst_pts_s": 5.0,
+  "worst_vmaf": 0.0
+}
