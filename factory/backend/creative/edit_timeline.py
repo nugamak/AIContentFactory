@@ -4,6 +4,8 @@ import json
 import os
 import shutil
 import tempfile
+import zipfile
+from collections.abc import Mapping
 from fractions import Fraction
 from pathlib import Path
 
@@ -112,3 +114,57 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
             project.rename(output)
         else:
             os.link(project, output)
+
+
+def unpack_timeline(bundle: Path, output: Path) -> Path:
+    """Prepare a Factory OTIO project with paths the local desktop editor can open."""
+    try:
+        import opentimelineio as otio
+    except ImportError as exc:
+        raise ValueError("Install the editing extra with uv sync --extra editing.") from exc
+    output = output.resolve()
+    if output.exists():
+        raise ValueError("Choose a new directory for the extracted project.")
+    media = {"media/picture.mp4", "media/mix.m4a"}
+    final = output / "project"
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        stage = Path(temp) / "project"
+        (stage/"media").mkdir(parents=True)
+        try:
+            with zipfile.ZipFile(bundle) as archive:
+                members = archive.namelist()
+                if len(members) != 4 or set(members) != {"version.txt", "content.otio", *media}:
+                    raise ValueError("Expected the two media files and timeline of a Factory OTIOZ.")
+                if archive.getinfo("version.txt").file_size > 32 or archive.read("version.txt").strip() != b"1.0.0":
+                    raise ValueError("Unsupported OTIOZ version.")
+                if archive.getinfo("content.otio").file_size > 1024*1024:
+                    raise ValueError("Timeline exceeds the Factory receipt limit.")
+                timeline = otio.adapters.read_from_string(archive.read("content.otio").decode("utf-8"), "otio_json")
+                metadata = timeline.metadata.get("factory") if isinstance(timeline, otio.schema.Timeline) else None
+                if not isinstance(metadata, Mapping) or metadata.get("schema") != "factory.reference-cut.v1":
+                    raise ValueError("Expected a Factory reference-cut timeline.")
+                found = set()
+                for clip in timeline.find_clips():
+                    ref = clip.media_reference
+                    if (not isinstance(ref, otio.schema.ExternalReference) or ref.target_url not in media
+                            or len(clip.media_references()) != 1):
+                        raise ValueError("Unexpected media reference in the Factory timeline.")
+                    found.add(ref.target_url)
+                    ref.target_url = (final / ref.target_url).as_posix()
+                if found != media:
+                    raise ValueError("Both picture and mix are required.")
+                if timeline.global_start_time is None:
+                    timeline.global_start_time = otio.opentime.RationalTime(0, timeline.duration().rate)
+                for name in sorted(media):
+                    with archive.open(name) as src, (stage/name).open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+        except (zipfile.BadZipFile, otio.exceptions.OTIOError) as exc:
+            raise ValueError("Invalid or damaged OTIOZ archive.") from exc
+        otio.adapters.write_to_file(timeline, str(stage/"edit.otio"), "otio_json")
+        output.mkdir()
+        try:
+            stage.rename(final)
+        except OSError:
+            output.rmdir()
+            raise
+    return final / "edit.otio"
