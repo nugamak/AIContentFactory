@@ -14,6 +14,10 @@ def test_native_captions_preserve_literal_text_and_gaps():
         "WEBVTT\n\n00:00:00.000 --> 00:00:00.120\nLook.\n\n"
         "00:00:00.300 --> 00:00:00.900\nA&amp;B &lt;now&gt;.\n"
     )
+    assert captions(prompt, starts, ends, 1000, 1000, format="srt") == (
+        "1\n00:00:00,000 --> 00:00:00,120\nLook.\n\n"
+        "2\n00:00:00,300 --> 00:00:00,900\nA&amp;B &lt;now&gt;.\n"
+    )
 
 
 @pytest.mark.parametrize("starts,ends", [

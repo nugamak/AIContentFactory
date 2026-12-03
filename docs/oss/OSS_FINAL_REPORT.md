@@ -2,6 +2,8 @@
 
 **LOCAL_VOICE_TO_REVIEW_VERIFIED. PORTFOLIO_AUDIT_PARTIAL.**
 
+Five changed editing components received current review. OpenScene's tested subtitle format is now available in the local English speech tool. SupoClip's current license requires a separate business permission. The [updated evidence](EDIT_COMPONENT_REFRESH.md) distinguishes 18 runtime-qualified repository components from 10 additional source reviews, 37 documentation-only reviews and 217 historical reviews with refreshed metadata.
+
 RHVoice SLT now has a measured English trial on both OSes. The two platforms produced identical speech and word timing for the five reference prompts. On the original Tavi rig, six captioned 5- or 15-second files also passed a directed eye-closure, subtitle timing and audio alignment check. The new operator tools run separately from the production voice profiles. [Samples and provenance](RHVOICE_SLT_TRIAL.md)
 
 The Daily editor exported two complete 15-second speaking performances using Denis and Joe in a local listening trial. An operator can now assemble three aligned Piper recordings in one command. On each operating system the resulting masters matched the source shapes on all 360 frames and showed zero measured delay on every utterance. Windows Edge also verified the downloaded files and transferred them into the Ingest form. [Procedure](../../tools/voice-listening/README.md#assemble-several-lines-for-a-daily-video) · [Measurements and negative controls](DAILY_SPOKEN_RESULTS.json)

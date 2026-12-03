@@ -1,5 +1,7 @@
 # Code, models and assets
 
+The reviewed SupoClip revision now has its own noncommercial license. It expressly requires permission for business evaluation outside its individual-creator exception. The inventory records this current restriction separately from earlier source pins. [Current notice and decision](EDIT_COMPONENT_REFRESH.md)
+
 The named English RHVoice SLT package assigns CMU terms to its voice and recordings. The trial uses the separately provided RHVoice engine and language data. Keep their distinct notices and packaging decision with the component record. [SLT evidence and exact pins](RHVOICE_SLT_TRIAL.md#what-ran)
 
 The [pinned portfolio snapshot and notice review](UPSTREAM_IDENTITY_CHECK.md) identify 55 repositories with an unspecified or undetected GitHub license classification. Six directly inspected notices cover model restrictions, a dual-license choice and separately licensed assets. Component-specific evidence below governs adoption.

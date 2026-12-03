@@ -50,13 +50,17 @@ def check_resources(root):
         raise ValueError("Expected the pinned SLT voice and English language directory")
 
 
-def captions(prompt, starts, ends, rate, count):
-    """Combine the engine's word events into short, single-line WebVTT cues."""
+def captions(prompt, starts, ends, rate, count, *, format="vtt"):
+    """Combine native word events into single-line WebVTT or SubRip cues."""
+    if format not in ("vtt", "srt"):
+        raise ValueError("Choose WebVTT or SubRip")
+    separator = "," if format == "srt" else "."
+
     def timestamp(sample):
         seconds, ms = divmod(round(sample * 1000 / rate), 1000)
         minutes, seconds = divmod(seconds, 60)
         hours, minutes = divmod(minutes, 60)
-        return f"{hours:02}:{minutes:02}:{seconds:02}.{ms:03}"
+        return f"{hours:02}:{minutes:02}:{seconds:02}{separator}{ms:03}"
 
     cues = []
     phrase = []
@@ -80,8 +84,14 @@ def captions(prompt, starts, ends, rate, count):
         cues.append((first, previous_end, " ".join(phrase)))
     if " ".join(line for _, _, line in cues) != prompt or any(a >= b for a,b,_ in cues):
         raise ValueError("Caption cues do not cover the original prompt")
-    return "WEBVTT\n\n" + "\n\n".join(f"{timestamp(a)} --> {timestamp(b)}\n{escape(line, quote=False)}"
-                                      for a, b, line in cues) + "\n"
+    # SubRip serialization adapted from OpenScene under its MIT license.
+    # See licenses/OpenScene-MIT.txt. Escape literal markup in both formats.
+    blocks = []
+    for index, (a, b, line) in enumerate(cues, 1):
+        prefix = f"{index}\n" if format == "srt" else ""
+        blocks.append(f"{prefix}{timestamp(a)} --> {timestamp(b)}\n{escape(line, quote=False)}")
+    header = "WEBVTT\n\n" if format == "vtt" else ""
+    return header + "\n\n".join(blocks) + "\n"
 
 
 def run(binding, data, config, output, prompts):
@@ -146,9 +156,12 @@ def run(binding, data, config, output, prompts):
             track = captions(prompt, starts, ends, rates[0], len(pcm)//2)
             vtt = output / f"{name}.vtt"
             vtt.write_bytes(track.encode("utf-8"))
+            srt = output / f"{name}.srt"
+            srt.write_bytes(captions(prompt, starts, ends, rates[0], len(pcm)//2, format="srt").encode("utf-8"))
             report["samples"][name] = {"prompt": prompt, "sample_rate": rates[0], "frames": len(pcm)//2, "synthesis_s": round(elapsed, 4),
                                        "wav_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                        "vtt_sha256": hashlib.sha256(vtt.read_bytes()).hexdigest(),
+                                       "srt_sha256": hashlib.sha256(srt.read_bytes()).hexdigest(),
                                        "word_starts": starts.copy(), "word_ends": ends.copy()}
     finally:
         lib.RHVoice_delete_tts_engine(engine)

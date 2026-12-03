@@ -10,7 +10,7 @@ The authored Beacon [head and mouth renderer](../../tools/pose-motion/fixtures/R
 
 The FFmpeg camera move is now available in the daily assembly form and in `factory creative-cut`. Use it for a centered zoom on an owned still. Independent modeled movement remains a separate video-quality gate. [Operator instructions](../CREATIVE_REFERENCE_CUT.md) · [Measured CPU/GPU comparison](STILL_CAMERA_RESULTS.json)
 
-The [upstream refresh](UPSTREAM_IDENTITY_CHECK.md) verified 282 public repository IDs and pinned all default branches. Current semantic reviews cover 61 projects at documentation, source or component-runtime depth. Prioritize refreshed source reviews by the product gaps below. All observed candidates and historical mentions are indexed in the [inventory](OSS_COMPLETE_INVENTORY.csv). The [capability matrix](OSS_CAPABILITY_EXTRACTION_MATRIX.md) relates the candidates to Factory areas. Exclude unresolved rows from counts of confirmed repositories.
+The [upstream refresh](UPSTREAM_IDENTITY_CHECK.md) verified 282 public repository IDs and pinned all default branches. Current semantic reviews cover 65 projects at documentation, source or component-runtime depth after the [editing component refresh](EDIT_COMPONENT_REFRESH.md). Prioritize further reviews by the product gaps below. All observed candidates and historical mentions are indexed in the [inventory](OSS_COMPLETE_INVENTORY.csv). The [capability matrix](OSS_CAPABILITY_EXTRACTION_MATRIX.md) relates the candidates to Factory areas. Exclude unresolved rows from counts of confirmed repositories.
 
 | Priority | Candidate or work | Benefit | Resource or rights gate | Acceptance | Current result |
 |---|---|---|---|---|---|
