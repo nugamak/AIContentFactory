@@ -1,5 +1,13 @@
 # Autonomous OSS backlog
 
+## Current release priority — reuse-first connected MVP, 2026-12-04
+
+The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
+
+Qualify Postiz publishing, useful OpenShorts components, a ComfyUI workflow, a configurable local/external text provider and one ready avatar backend against existing Factory behavior. These are candidates, not completed integrations. Deliver a normal UI workflow and representative real evidence. The primary application chat alone integrates main.
+
+Defer further custom generator/rig, advanced OpenEdit/color and editable Blender-overlay experiments unless they block this release. A simple partner graphic in the final master remains in scope. Preserve the earlier work. Older next-step instructions and priority tables below are historical/portfolio backlog and do not override this release priority.
+
 The [selective-take milestone](OPEN_STORY_AND_TAKES.md) now supports a saved alternate and new camera/dialogue take with separate Review masters. ShotPlan now saves [cast, prop, target and camera placement](OPEN_STORY_AND_TAKES.md#stage-placement-in-saved-storyboards). Next evaluate subject facing and a projected framing guide against the pinned stage model. Blender 5.3 passed [native import, edit, save/reopen and rendered export](EDITABLE_TIMELINE.md#desktop-editor-qualification). Separate source layers and dialogue stems require retained source artifacts. 42 attributed FXI duration ranges are available during authoring. Compare Three.js camera bounds with the stage model next. Neural voice selection and listening results remain open. The register has a revisable ranked selection; the earlier 20-project list was the first working set.
 
 The storyboard preview now shows per-shot changes against its saved version. Next connect a selected changed shot to a new take and demonstrate that a previously rendered take remains reusable after unrelated edits. The neural voice selector can proceed independently. [Two-shot and three-shot checks](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
