@@ -1,7 +1,10 @@
 """Account-scoped daily content preparation. Publication remains an explicit Social Hub action."""
+import json
 from datetime import date
+from io import BytesIO
 from typing import Annotated, Literal
 from uuid import UUID
+from zipfile import ZipFile, ZipInfo
 
 from fastapi import APIRouter, Request, Response
 from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_validator
@@ -130,17 +133,31 @@ def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: I
 
 @router.get(ASSEMBLY + "/video")
 def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
-    data = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=True)
+    _, data = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
     return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
                     "Content-Disposition": f'attachment; filename="reference-cut-{job_id}.mp4"'})
 
 
 @router.get(ASSEMBLY + "/receipt")
 def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, response: Response):
-    receipt = _call(daily_assembly.download, request.app.state.engine, slug, entry_id, job_id, video=False)
+    receipt, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
     response.headers["Content-Disposition"] = f'attachment; filename="reference-cut-{job_id}.json"'
     response.headers["Cache-Control"] = "private, no-store"
     return receipt
+
+
+@router.get(ASSEMBLY + "/edit-source.zip")
+def assembly_edit_source(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+    receipt, video = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
+    with BytesIO() as data:
+        with ZipFile(data, "w") as archive:
+            # ZipInfo uses a fixed timestamp and stored bytes for repeatable downloads.
+            archive.writestr(ZipInfo("reference-cut.mp4"), video)
+            archive.writestr(ZipInfo("receipt.json"), json.dumps(receipt, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+        return Response(data.getvalue(), media_type="application/zip", headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f'attachment; filename="edit-source-{job_id}.zip"',
+        })
 
 
 class WholeReview(Body):

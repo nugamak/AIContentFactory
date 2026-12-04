@@ -221,10 +221,11 @@ def output(conn, account, receipt):
     return data
 
 
-def download(engine, slug, entry_id, job_id, *, video):
+def download_parts(engine, slug, entry_id, job_id):
+    """Read the completed job's receipt and its verified picture for this account."""
     with engine.connect() as conn:
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
         account = daily._account(conn, slug)
         receipt = result(conn, account, packet, job_id)
         data = output(conn, account, receipt)
-        return data if video else receipt
+        return receipt, data

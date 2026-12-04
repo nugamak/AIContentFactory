@@ -15,6 +15,7 @@ for (const en of [true, false]) {
     const bytes = Buffer.from("isolated UI transfer fixture");
     const render = social+"/daily/entries/b/assembly", job = "fixture-edit";
     const writes: string[] = [];
+    const bundleGets: string[] = [];
     await page.route("**/api/**", route => {
       const req=route.request(), path=new URL(req.url()).pathname;
       if (req.method() !== "GET") {writes.push(req.method()+" "+path); return route.fulfill({status:403,json:{}});}
@@ -24,6 +25,11 @@ for (const en of [true, false]) {
         receipt:{sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.byteLength}}});
       if (path===render+"/video" && new URL(req.url()).searchParams.get("job_id")===job) {
         return route.fulfill({contentType:"video/mp4", body:bytes});
+      }
+      if (path===render+"/edit-source.zip" && new URL(req.url()).searchParams.get("job_id")===job) {
+        bundleGets.push(req.url());
+        if (bundleGets.length === 2) return route.fulfill({status:409,json:{detail:{code:"CUT_REFERENCE_PERMISSION_REQUIRED"}}});
+        return route.fulfill({contentType:"application/zip",headers:{"Content-Disposition":'attachment; filename="edit-source-fixture-edit.zip"'},body:Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary")});
       }
       if (path===social+"/daily") return route.fulfill({json:{timezone:"UTC",profile:null,plan_options:[],source_runs:[],current_clip_min_ms:28000,
         entries:[{...entry,id:"a",plan_name:"Bound",stage:"IN_REVIEW",run_id:failed.id,run_result:failed},
@@ -52,6 +58,17 @@ for (const en of [true, false]) {
     await fresh.getByRole("button",{name:en?"Use in Ingest":"Использовать в Ingest"}).press("Enter");
     await expect(fresh.getByText(en?/15-second edit is shorter/:/15-секундный монтаж короче/)).toBeVisible();
     await expect(fresh.getByRole("link",{name:en?"Download video":"Скачать видео"})).toHaveAttribute("href",render+"/video?job_id="+job);
+    const bundle=fresh.getByRole("button",{name:en?"Download editing source bundle (ZIP)":"Скачать комплект для монтажа (ZIP)"});
+    const [download]=await Promise.all([page.waitForEvent("download"),bundle.press("Enter")]);
+    expect(download.suggestedFilename()).toBe("edit-source-fixture-edit.zip");
+    const stream=await download.createReadStream();
+    const chunks: Buffer[]=[];
+    for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks)).toEqual(Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary"));
+    expect(bundleGets).toHaveLength(1);
+    await bundle.press("Enter");
+    await expect(fresh.getByRole("alert")).toContainText(en?"Could not download the editing bundle.":"Не удалось скачать комплект.");
+    expect(bundleGets).toHaveLength(2);
     expect(writes).toEqual([]);
   });
 }
