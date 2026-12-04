@@ -11,13 +11,15 @@ Secrets are never read into responses: only where a key comes from is reported.
 
 from __future__ import annotations
 
-from typing import Any
+import asyncio
+import json
+from typing import Any, Literal
 
 import httpx
 from sqlalchemy import Engine
 
 from factory.backend.ai import budget
-from factory.backend.ai.providers import FUTURE_DIRECT_PROVIDERS, FUTURE_LOCAL_PROVIDERS, AnyModelProvider
+from factory.backend.ai.providers import FUTURE_DIRECT_PROVIDERS, FUTURE_LOCAL_PROVIDERS, AnyModelProvider, read_credential
 from factory.backend.ai.registry import available
 from factory.backend.ai.roles import load_routing_file, routing_view
 from factory.backend.database.base import write_transaction
@@ -48,15 +50,52 @@ def credential_store() -> str:
         return "unavailable"
 
 
-def probe_ollama(timeout_s: float = 0.4) -> dict[str, Any]:
-    """Read-only check for a local Ollama server. Not called on page load (local AI is 'later')."""
+async def model_catalog(settings: Settings, provider: Literal["ollama", "anymodel"],
+                        transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
+    """One explicit metadata request. Never runs a model or changes routing."""
+    headers = {"Accept": "application/json", "Accept-Encoding": "identity"}
+    key = None
+    if provider == "ollama":
+        url, field, model_id = f"{OLLAMA_URL}/api/tags", "models", "name"
+    else:
+        key = await asyncio.to_thread(read_credential, "anymodel", AnyModelProvider.env_var)
+        if not key:
+            return {"state": "KEY_REQUIRED"}
+        headers["Authorization"] = f"Bearer {key}"
+        url, field, model_id = settings.anymodel_base_url.rstrip("/") + "/models", "data", "id"
     try:
-        response = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=timeout_s)
-        response.raise_for_status()
-        models = [m.get("name") for m in response.json().get("models", []) if isinstance(m, dict)]
-        return {"running": True, "models": [m for m in models if m][:20]}
-    except (httpx.HTTPError, ValueError):
-        return {"running": False, "models": []}
+        async with asyncio.timeout(6), httpx.AsyncClient(
+            trust_env=False, follow_redirects=False, timeout=4, transport=transport,
+        ) as client:
+            async with client.stream("GET", url, headers=headers) as response:
+                if response.status_code in {401, 403}:
+                    return {"state": "ACCESS_DENIED"}
+                if response.status_code in {404, 405}:
+                    return {"state": "UNSUPPORTED"}
+                if response.status_code != 200:
+                    return {"state": "UNAVAILABLE"}
+                if response.headers.get("content-encoding", "identity").lower() != "identity":
+                    return {"state": "INVALID_CATALOG"}
+                raw = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=16384):
+                    raw.extend(chunk)
+                    if len(raw) > 512 * 1024:
+                        return {"state": "INVALID_CATALOG"}
+        payload = json.loads(raw)
+        rows = payload.get(field) if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            return {"state": "INVALID_CATALOG"}
+        names = []
+        for row in rows:
+            name = row.get(model_id) if isinstance(row, dict) else None
+            if not isinstance(name, str) or not 1 <= len(name) <= 256 or not name.isprintable() or (key and key in name):
+                return {"state": "INVALID_CATALOG"}
+            names.append(name)
+        return {"state": "LISTED", "total": len(rows), "models": names[:20]}
+    except (OSError, TimeoutError, httpx.HTTPError):
+        return {"state": "UNAVAILABLE"}
+    except (ValueError, RecursionError):
+        return {"state": "INVALID_CATALOG"}
 
 
 def connections(accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:

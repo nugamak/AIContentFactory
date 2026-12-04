@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
+import httpx
 import pytest
 from sqlalchemy import event, select
 from fastapi.testclient import TestClient
@@ -16,6 +18,7 @@ from factory.backend.database.models import AuditLog
 from factory.backend.jobs.queue import JobQueue, JobSpec
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.services.config_service import seed_from_files
+from factory.backend.services import integrations_service as integrations
 
 UI = {"X-Factory-Request": "1"}
 
@@ -283,6 +286,47 @@ def test_connections_are_platforms_only(client):
     assert [i["id"] for i in items] == ["YOUTUBE", "TIKTOK", "INSTAGRAM"]   # AI lives on the providers page
     assert all(i["state"] == "NOT_CONNECTED" for i in items)
     assert set(items[0]["used_by"]) == {"Gaming", "Food"}
+
+
+@pytest.mark.parametrize(("provider", "path", "payload", "expected"), [
+    ("ollama", "/api/tags", {"models": [{"name": "local:7b"}]}, ["local:7b"]),
+    ("anymodel", "/v1/models", {"data": [{"id": f"model-{i}"} for i in range(25)]}, [f"model-{i}" for i in range(20)]),
+])
+def test_catalog_is_a_single_metadata_get(migrated, monkeypatch, provider, path, payload, expected):
+    seen = []
+    def credential(instance, var):
+        assert provider == "anymodel" and instance == provider
+        return "example-test-credential"
+    monkeypatch.setattr(integrations, "read_credential", credential)
+    def request(req):
+        seen.append((req.method, req.url.path, req.url.host, req.headers.get("authorization")))
+        return httpx.Response(200, json=payload)
+    data = asyncio.run(integrations.model_catalog(migrated, provider, httpx.MockTransport(request)))
+    assert data == {"state":"LISTED", "total": len(next(iter(payload.values()))), "models":expected}
+    assert seen == [("GET", path, "127.0.0.1" if provider == "ollama" else "anymodel.org",
+                     None if provider == "ollama" else "Bearer example-test-credential")]
+
+
+@pytest.mark.parametrize(("status", "data", "state"), [
+    (200, {"models":[]}, "LISTED"), (200, {"data":[]}, "INVALID_CATALOG"),
+    (200, {"models":[{"name":"a" * 530000}]}, "INVALID_CATALOG"),
+    (403, {}, "ACCESS_DENIED"), (404, {}, "UNSUPPORTED"), (302, {}, "UNAVAILABLE"),
+])
+def test_catalog_distinguishes_empty_invalid_and_unavailable(migrated, status, data, state):
+    calls = []
+    def respond(req):
+        calls.append(req.url)
+        return httpx.Response(status, json=data, headers={"location":"https://unused.invalid/other"})
+    result = asyncio.run(integrations.model_catalog(migrated, "ollama", httpx.MockTransport(respond)))
+    assert result["state"] == state and len(calls) == 1
+
+
+def test_catalog_requires_explicit_ui_request_and_configured_gateway_key(client, monkeypatch):
+    monkeypatch.setattr(integrations, "read_credential", lambda *_: None)
+    path = "/api/providers/anymodel/model-catalog"
+    assert client.post(path).status_code == 403
+    assert client.post(path, headers=UI).json() == {"state":"KEY_REQUIRED"}
+    assert client.post(path.replace("anymodel", "custom"), headers=UI).status_code == 422
 
 
 def test_providers_put_anymodel_first_and_cloud_only_by_default(client):
