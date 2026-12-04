@@ -15,6 +15,7 @@ type Rights = "OWN" | "LICENSED";
 type Job = { id: string; state: string; character: string; seconds: number; profile: Profile;
   sha256: string | null; error: string | null; metrics: { wall_s: number } | null };
 type Studio = { available: boolean; reason: string | null; openedit_configured: boolean; speech_configured: boolean;
+  speech_profiles?: VoiceProfile[];
   profiles: Record<Profile, [number, number, number]>; vram_admission_mb: number; jobs: Job[] };
 type Character = { id: string; name: string; versions: number[]; rigs?: Record<string, string>;
   voices?: Record<string, VoiceProfile> };
@@ -39,8 +40,9 @@ const explanations: Record<string, [string, string]> = {
   AVATAR_TTS_WAV_INVALID: ["Сократите текст или выберите более длинный дубль.", "Shorten the text or choose a longer take."],
   AVATAR_TTS_TEXT_INVALID: ["Введите текст для озвучки.", "Enter text to synthesize."],
   AVATAR_TTS_PROFILE_REQUIRED: ["Сохраните голос в версии персонажа.", "Save a voice on the character revision."],
-  AVATAR_TTS_UNCONFIGURED: ["Требуется настроить локальный eSpeak NG.", "Configure the local eSpeak NG executable."],
-  AVATAR_TTS_RUNTIME_CHANGED: ["Файл eSpeak NG отличается от закреплённого.", "The eSpeak NG executable differs from its pin."],
+  AVATAR_TTS_UNCONFIGURED: ["Настройте локальный синтез для выбранного голоса.", "Configure the local synthesizer for this voice."],
+  AVATAR_TTS_RUNTIME_CHANGED: ["Файлы синтезатора или голоса отличаются от закреплённых.", "The configured synthesizer or voice files differ from their pins."],
+  AVATAR_TTS_BUSY: ["Piper озвучивает другую реплику. Повторите после её завершения.", "Piper is generating another line. Try again when it finishes."],
   AVATAR_TTS_FAILED: ["Локальный синтез завершился ошибкой.", "Local speech synthesis failed."],
   AVATAR_AUDIO_SILENT: ["В записи недостаточно слышимого звука.", "The recording has too little audible sound."],
   AVATAR_ARTIFACT_CHANGED: ["Файл видео не совпадает с квитанцией.", "The video file differs from its receipt."],
@@ -110,6 +112,7 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
   const job = records.find(job => job.id === selected) ?? records[0];
   const chosen = characters.data?.find(row => row.id === character);
   const voice = chosen?.voices?.[version];
+  const speechConfigured = voice && (data?.speech_profiles?.includes(voice) ?? (voice.startsWith("espeak-") && data?.speech_configured));
   const usingSpeech = source === "text" && Boolean(voice);
   const file = usingSpeech ? speech : recording;
   const [width, height, cadence] = data?.profiles[profile] ?? [];
@@ -179,7 +182,7 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
               setRecording(null); setConsent(false);
             }}>
               <option value="recording">{t("Запись WAV", "WAV recording")}</option>
-              <option value="text">{voice === "espeak-ru/1" ? t("Текст · русский", "Text · Russian") : t("Текст · английский (США)", "Text · English (US)")}</option>
+              <option value="text">{voice.endsWith("-ru/1") ? t("Текст · русский", "Text · Russian") : t("Текст · английский (США)", "Text · English (US)")}</option>
             </select>
           </label>}
           {usingSpeech ? <div className="field avatar-span">
@@ -188,9 +191,9 @@ function StudioForm({ slug, name }: { slug: string; name: string }) {
                 setText(event.target.value); setSpeech(null); setConsent(false);
               }} />
             </label>
-            {!data?.speech_configured && <p>{explain(t, "AVATAR_TTS_UNCONFIGURED")}</p>}
+            {!speechConfigured && <p>{explain(t, "AVATAR_TTS_UNCONFIGURED")}</p>}
             <div className="btn-row">
-              <Button type="button" disabled={!data?.speech_configured || !text.trim()} onClick={() => void act(async signal => {
+              <Button type="button" disabled={!speechConfigured || !text.trim()} onClick={() => void act(async signal => {
                 const wav = await postWav(root + "/speech", {
                   character_id: character, character_version: version, seconds, text: text.trim(),
                 }, signal);

@@ -5,9 +5,40 @@ from pathlib import Path
 import pytest
 
 from factory.backend.avatar import service, speech
+from factory.backend.avatar import speech_paths
 from factory.backend.avatar.audio import pcm
 from factory.backend.core.atomic import sha256_file
 from test_avatar_studio import AVATAR, ROOT, UI, body, ready, start, studio, wav  # noqa: F401
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows drive and reparse semantics")
+def test_speech_dashboard_never_probes_network_paths(settings, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import stat
+
+    binary = tmp_path / "piper.exe"
+    binary.write_bytes(b"test runtime")
+    base = settings.model_copy(update={"avatar_espeak_bin":None, "avatar_piper_bin":binary,
+                                       "avatar_piper_sha256":sha256_file(binary)})
+    # All drive classifications and reparse attributes below are synthetic. No network target is contacted.
+    junction = tmp_path / "linked-directory"
+    original = Path.lstat
+    def safe_stat(path):
+        assert path.drive == tmp_path.drive and junction not in path.parents
+        if path == junction:
+            return SimpleNamespace(st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT, st_mode=stat.S_IFDIR)
+        return original(path)
+    monkeypatch.setattr(Path, "lstat", safe_stat)
+    monkeypatch.setattr(speech_paths, "_drive_type", lambda root: 3 if root == tmp_path.anchor else 4)
+    mapped = Path("Z:/voices" if tmp_path.drive.upper() != "Z:" else "Y:/voices")
+    for folder in (Path(r"\\fixture.invalid\voices"), mapped, junction):
+        configured = base.model_copy(update={"avatar_piper_models":folder})
+        assert speech.configured_profiles(configured) == []
+        with pytest.raises(service.AvatarError, match="AVATAR_TTS_UNCONFIGURED"):
+            speech.piper_speech.paths(configured, "piper-denis-ru/1")
+        for field in ("avatar_espeak_bin", "avatar_piper_bin"):
+            redirected = configured.model_copy(update={field:folder / "speech.exe", "avatar_espeak_sha256":"a"*64})
+            assert speech.configured_profiles(redirected) == []
 
 
 @pytest.mark.parametrize(("profile", "text"), [
@@ -27,19 +58,20 @@ def test_real_espeak_generates_repeatable_speech(settings, profile, text):
     assert speech.synthesize(settings, profile, text, 5) == first
 
 
-def test_speech_uses_saved_profile_and_feeds_existing_avatar_job(ready, monkeypatch):
+@pytest.mark.parametrize("profile", ["espeak-ru/1", "piper-denis-ru/1", "piper-joe-en-us/1"])
+def test_speech_uses_saved_profile_and_feeds_existing_avatar_job(ready, monkeypatch, profile):
     api, _, _ = ready
     original = body(api)
     key = original["character_id"]
-    bible = {"name": "Test", "person": "fictional", "traits": {}, "avatar_voice": "espeak-ru/1"}
+    bible = {"name": "Test", "person": "fictional", "traits": {}, "avatar_voice": profile}
     url = f"{ROOT}/characters/{key}?expected=1"
     assert api.put(url, headers=UI, json={**bible, "person": "real"}).status_code == 422
     assert api.put(url, headers=UI, json=bible).status_code == 200
-    assert api.get(AVATAR + "/characters").json()[0]["voices"] == {"2": "espeak-ru/1"}
+    assert api.get(AVATAR + "/characters").json()[0]["voices"] == {"2": profile}
     request = {"character_id": key, "character_version": 2, "text": "Привет", "seconds": 5}
 
     def generate(_settings, voice, text, seconds):
-        assert (voice, text, seconds) == ("espeak-ru/1", "Привет", 5)
+        assert (voice, text, seconds) == (profile, "Привет", 5)
         return wav()
 
     monkeypatch.setattr(speech, "synthesize", generate)
@@ -57,6 +89,30 @@ def test_speech_uses_saved_profile_and_feeds_existing_avatar_job(ready, monkeypa
     payload = {**original, "character_version": 2, "seconds": 5, "audio_sha256": saved.json()["digest"]}
     assert start(api, payload)["replayed"] is False
     assert start(api, payload)["replayed"] is True
+
+
+def test_piper_checks_each_voice_and_refuses_a_modified_config(settings, tmp_path, monkeypatch):
+    piper = speech.piper_speech
+    profile = "piper-denis-ru/1"
+    binary, model, config = (tmp_path / name for name in ("piper.exe", "denis.onnx", "denis.onnx.json"))
+    for path in (binary, model, config):
+        path.write_bytes(path.name.encode())
+    settings = settings.model_copy(update={"avatar_piper_bin": binary, "avatar_piper_sha256": sha256_file(binary),
+                                            "avatar_piper_models": tmp_path})
+    monkeypatch.setitem(piper.VOICES, profile, ("denis", sha256_file(model), sha256_file(config)))
+    assert speech.configured_profiles(settings) == [profile]
+    def generate(exe, args, *, cwd, timeout):
+        assert exe == binary and args == ["--model", str(model), "--input-file", "line.txt", "--output-file", "speech.wav"]
+        assert (cwd / "line.txt").read_text(encoding="utf-8") == "Привет"
+        (cwd / "speech.wav").write_bytes(wav())
+        return piper.ffmpeg.RunResult(0, "", "")
+    monkeypatch.setattr(piper.ffmpeg, "run", generate)
+    assert speech.synthesize(settings, profile, "Привет", 5) == wav()
+    config.write_bytes(b"changed")
+    with pytest.raises(service.AvatarError, match="AVATAR_TTS_RUNTIME_CHANGED"):
+        speech.synthesize(settings, profile, "Привет", 5)
+    config.unlink()
+    assert profile not in speech.configured_profiles(settings)
 
 
 def test_external_runtime_receives_utf8_and_rejects_bad_wav_or_changed_pin(settings, tmp_path, monkeypatch):

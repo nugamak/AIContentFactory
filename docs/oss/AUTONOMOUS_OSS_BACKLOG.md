@@ -20,6 +20,8 @@ The storyboard preview now shows per-shot changes against its saved version. Nex
 
 The current [20 product priorities](PRODUCT_PRIORITIES.md) supersede earlier sequencing below. A finished Daily cut now exports as an [editable timeline with media](EDITABLE_TIMELINE.md). Next, identify the individual shots affected by a change to a character revision or recorded dialogue. Demonstrate two shots with one dependency changed, preserve the unaffected take and let the operator select the revision. The neural voice selector and listening results remain the next voice milestone. Resume phoneme work only for a blocking defect or a demonstrated perceptual improvement.
 
+The neural voice selector now reaches a [real Review master](PIPER_AVATAR.md) for both Denis and Joe. Obtain human judgments with the existing paired listening material before changing a default voice.
+
 Completed the [tongue-tip and DD/nn master comparisons](MAKEHUMAN_SPEECH_TRIAL.md#tongue-tip-and-coronal-contacts), following the [15-event FF comparison](MAKEHUMAN_SPEECH_TRIAL.md#compare-the-consonant-contacts). The full optional profile is ready for human motion review. The previous held/blended ballot still identifies its original masters. Independent upstream source reviews remain open.
 
 Completed the [CC0 teeth and tongue trial](MAKEHUMAN_SPEECH_TRIAL.md#teeth-and-tongue) and the [offline motion ballot](../../tools/voice-listening/README.md#compare-portrait-motion). The graphics pass open/closed visibility checks and the original RU/EN speech clock survives the final export in both motion modes. Collect listener scores on lip sync and naturalness before choosing a preferred motion. The existing upstream source-review queue can progress independently.

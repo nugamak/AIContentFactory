@@ -70,6 +70,8 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
           <option value="">{t("Использовать запись WAV", "Use a WAV recording")}</option>
           <option value="espeak-ru/1">{t("Русский · eSpeak NG v1", "Russian · eSpeak NG v1")}</option>
           <option value="espeak-en-us/1">{t("Английский (США) · eSpeak NG v1", "English (US) · eSpeak NG v1")}</option>
+          <option value="piper-denis-ru/1">{t("Русский · Денис (Piper)", "Russian · Denis (Piper)")}</option>
+          <option value="piper-joe-en-us/1">{t("Английский (США) · Джо (Piper)", "English (US) · Joe (Piper)")}</option>
         </select>
       </label>}
       {!refsOnly && lib.groups.map(g=><details key={g.en}><summary>{g[lang]}</summary><div className="creative-grid">{g.fields.map(f=><label key={f.id}>{f[lang]}<input maxLength={1000} placeholder={t("Не указано","Not specified")} value={person.traits[f.id]??""} onChange={e=>setPerson({...person,traits:{...person.traits,[f.id]:e.target.value}})}/></label>)}</div></details>)}

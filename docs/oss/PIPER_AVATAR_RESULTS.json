@@ -1,0 +1,171 @@
+{
+  "runtime": "piper-tts==1.8.0",
+  "openedit": "0.11.2",
+  "fixtures": "Factory-authored synthetic lines and fictional Mira",
+  "voices": [
+    {
+      "voice": "piper-denis-ru/1",
+      "character": "a5df6fd5-70ae-40f4-95fc-14000951380e",
+      "character_version": 1,
+      "character_sha256": "52517cba69a7b5b8189d61ff92a2c4c6401b29b9743b884e89ec7961da05b73a",
+      "wav_sha256": "7170226ce96910561a95b15b3eb3b2db7d6b57f82f2856015509563d5f9b0369",
+      "wav_bytes": 165932,
+      "job": "01M907TPTDBFCEP53XK3CSY0W9",
+      "video_sha256": "ec65f1e885ac92e07a339e86d9dfef76c8957672438161e56e6fd26a683863ba",
+      "metrics": {
+        "preparation_s": 3.172000000005937,
+        "inference_s": 3.6710000000020955,
+        "neural_frames": 225,
+        "neural_fps": 15,
+        "inference_observed_fps": 61.29120130751064,
+        "execution_provider": "CUDAExecutionProvider",
+        "cuda_heavy": true,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 1179648000,
+        "gpu_device_peak_bytes": 694095872,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": 31,
+        "gpu_device_initial_bytes": 434585600,
+        "cpu_seconds": 12.859375,
+        "retarget_s": 0.8280000000086147,
+        "render_s": 5.061999999990803,
+        "wall_s": 12.796999999991385,
+        "output_frames": 450,
+        "jaw_peak": 0.1662403873496327
+      },
+      "review": {
+        "run_id": "01M90841YDCCTR7DAK4JZ6BYR6",
+        "item_id": "01M90841YDCCTR7DAK4JZ6BYR7",
+        "edit_version_id": "01M90841YDCCTR7DAK4JZ6BYR8",
+        "replayed": false
+      },
+      "master": {
+        "id": "01M9085C8JN1BSV9XT0X6P6CPR",
+        "sha256": "0f7f508c17e95b930b7dd6e86f5fb139e1b273b6c92f9fddeec451176f5a5aea",
+        "bytes": 288376,
+        "state": "READY",
+        "played_to_end": true
+      },
+      "speech_seconds": 3.762,
+      "speech_sample_rate": 22050,
+      "source_audio_correlation_at_zero_lag": 0.9986,
+      "source_streams": [
+        {
+          "codec_name": "h264",
+          "width": 360,
+          "height": 640,
+          "avg_frame_rate": "30/1",
+          "duration": "15.000000",
+          "nb_frames": "450"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "avg_frame_rate": "0/0",
+          "duration": "15.000000",
+          "nb_frames": "705"
+        }
+      ],
+      "master_audio_correlation_at_zero_lag": 0.9986,
+      "master_streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "30/1",
+          "duration": "15.000000",
+          "nb_frames": "450"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "avg_frame_rate": "0/0",
+          "duration": "15.000000",
+          "nb_frames": "705"
+        }
+      ]
+    },
+    {
+      "voice": "piper-joe-en-us/1",
+      "character": "3e863aba-d075-469f-870d-cd268c5a253c",
+      "character_version": 1,
+      "character_sha256": "190740458d5e54c630d467a2d3f760fd278439838b24423a5ff4ff14ef81bcd7",
+      "wav_sha256": "6fb7c824824a4179fb1ac75a94b9b0dffecb04ef9cf5cec2500500fbeb3b26c0",
+      "wav_bytes": 151596,
+      "job": "01M90838FAKTP5T26WPNNVS4K4",
+      "video_sha256": "6c74be93bf24139d4bc3a03206104c4f63781b04b50effa2a0c43e6c7380f4b6",
+      "metrics": {
+        "preparation_s": 2.125,
+        "inference_s": 4.437999999994645,
+        "neural_frames": 225,
+        "neural_fps": 15,
+        "inference_observed_fps": 50.698512843684426,
+        "execution_provider": "CUDAExecutionProvider",
+        "cuda_heavy": true,
+        "cpu_auxiliary": true,
+        "rss_peak_bytes": 1186328576,
+        "gpu_device_peak_bytes": 694095872,
+        "gpu_process_peak_bytes": null,
+        "gpu_utilization_peak": 32,
+        "gpu_device_initial_bytes": 435961856,
+        "cpu_seconds": 13.21875,
+        "retarget_s": 1,
+        "render_s": 4.735000000000582,
+        "wall_s": 12.360000000000582,
+        "output_frames": 450,
+        "jaw_peak": 0.3159995441736257
+      },
+      "review": {
+        "run_id": "01M90861ASYQ2WCCSB8SZ3QFPJ",
+        "item_id": "01M90861ASYQ2WCCSB8SZ3QFPK",
+        "edit_version_id": "01M90861ASYQ2WCCSB8SZ3QFPM",
+        "replayed": false
+      },
+      "master": {
+        "id": "01M9087EYKDD536F5GRFT559MP",
+        "sha256": "174b83a56dd73221124f5d097319ef31083593866c15d71bdd698f433596f7c7",
+        "bytes": 283472,
+        "state": "READY",
+        "played_to_end": true
+      },
+      "speech_seconds": 3.437,
+      "speech_sample_rate": 22050,
+      "source_audio_correlation_at_zero_lag": 0.9977,
+      "source_streams": [
+        {
+          "codec_name": "h264",
+          "width": 360,
+          "height": 640,
+          "avg_frame_rate": "30/1",
+          "duration": "15.000000",
+          "nb_frames": "450"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "avg_frame_rate": "0/0",
+          "duration": "15.000000",
+          "nb_frames": "705"
+        }
+      ],
+      "master_audio_correlation_at_zero_lag": 0.9977,
+      "master_streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "30/1",
+          "duration": "15.000000",
+          "nb_frames": "450"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "avg_frame_rate": "0/0",
+          "duration": "15.000000",
+          "nb_frames": "705"
+        }
+      ]
+    }
+  ]
+}
