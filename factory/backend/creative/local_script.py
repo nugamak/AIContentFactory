@@ -172,13 +172,18 @@ class LocalServer:
         if not isinstance(seed,int) or not 0 <= seed < 2**32:
             refuse("SCRIPT_SEED_INVALID")
         actor = packet["cast"][0]
-        directions = {"задание":packet["scenario"], "персонаж":actor["name"],"постоянные черты":actor["traits"],
+        with engine.connect() as conn:
+            account = social_daily._account(conn, slug)
+            plan = social_daily._plan(conn, account, packet["plan_id"], packet["plan_version"])
+        directions = {"задание":packet["scenario"], "цель раскадровки":plan["document"]["plan"]["goal"],
+                      "персонаж":actor["name"],"постоянные черты":actor["traits"],
                       "площадки и секунды":[{k:r[k] for k in ("scene","start_s","end_s")} for r in packet["shots"]]}
         context = json.dumps(directions, ensure_ascii=False)
         if len(context) > 5000:
             refuse("SCRIPT_CONTEXT_TOO_LARGE")
         system = ("Ты редактор короткого авторского ролика. Получишь тему дня, вымышленного героя, площадки и тайминг. "
-                  "Придумай новый конкретный маленький сюжет по теме с этим героем. У действия есть видимый итог. "
+                  "Придумай новый конкретный маленький сюжет по теме с этим героем. "
+                  "Сохрани предмет и цель раскадровки. Покажи результат действия в последнем кадре. "
                   "Три последовательных кадра по пять секунд: начало, изменение, развязка. Верни только JSON "
                   "с shots из трех объектов. В каждом scene — место действия, action — конкретное видимое движение, "
                   "dialogue — короткая естественная реплика из 2–7 русских слов. Каждое поле короче 90 символов. "
