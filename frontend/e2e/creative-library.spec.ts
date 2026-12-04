@@ -227,6 +227,79 @@ test("a delayed character save cannot fill the lead of a different storyboard", 
   await expect(lead).toHaveValue("");
 });
 
+test("camera duration suggestions follow the selected move and preserve the author's timing", async ({page}) => {
+  await page.request.put("/api/ui/preferences", {headers:{"X-Factory-Request":"1"},data:{language:"en"}});
+  await page.goto("/a/gaming/creative-library");
+  await page.getByRole("button",{name:"Storyboard",exact:true}).click();
+  const camera=page.getByRole("combobox",{name:"Camera",exact:true});
+  const duration=page.getByRole("spinbutton",{name:"Duration, s",exact:true});
+  await duration.fill("9");
+  for(const [id,range] of [["camera.static","4–6"],["camera.crash_zoom_in","2–3"],["camera.orbit_clockwise","6–10"]]){
+    await camera.selectOption(id);
+    await expect(page.getByText("Suggested camera move duration "+range+" s.",{exact:false})).toBeVisible();
+    await expect(duration).toHaveValue("9");
+  }
+  await expect(page.getByRole("link",{name:"CC BY 4.0",exact:true})).toHaveAttribute("href","https://creativecommons.org/licenses/by/4.0/");
+  await camera.selectOption("camera.cam_top_down_product");
+  await expect(page.getByText("Suggested camera move duration",{exact:false})).toHaveCount(0);
+  await expect(duration).toHaveValue("9");
+});
+
+test("stage placement survives dragging, revision comparison and reopening either take", async ({page}) => {
+  const root = "/api/accounts/gaming/creative-library";
+  const headers = {"X-Factory-Request": "1"};
+  await page.request.put("/api/ui/preferences", {headers, data: {language: "en"}});
+  const actors = [randomUUID(), randomUUID()];
+  for (const [i,id] of actors.entries()) {
+    expect((await page.request.put(root + "/characters/" + id + "?expected=0", {
+      headers, data: {name: ["Mira","Tavi"][i], person: "fictional", traits: {}}
+    })).ok()).toBe(true);
+  }
+  await page.goto("/a/gaming/creative-library");
+  await page.getByRole("button", {name: "Storyboard", exact: true}).click();
+  await page.getByLabel("Video title").fill("Lamp rehearsal");
+  await page.getByLabel("Video goal").fill("Find the lamp");
+  await page.getByLabel("Character and version").selectOption(actors[0]);
+  await page.getByRole("combobox",{name:"Second character",exact:true}).selectOption(actors[1]);
+  await page.getByLabel("Location", {exact:true}).fill("Workshop");
+  await page.getByLabel("Main action", {exact:true}).fill("Tavi finds the lamp");
+  await page.getByRole("button", {name:"Add stage placement"}).click();
+  await page.getByLabel("Camera focus").selectOption("secondary");
+  async function freeze() {
+    const response=page.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes(root+"/plans/"));
+    await page.getByRole("button",{name:"Freeze storyboard"}).click();
+    const saved=await response;
+    expect(saved.ok()).toBe(true);
+    return saved.json();
+  }
+  const first=await freeze();
+  const map=page.getByLabel("Stage plan from above");
+  await map.scrollIntoViewIfNeeded();
+  const camera=await map.locator('[data-marker="camera"] circle').boundingBox();
+  const bounds=await map.boundingBox();
+  if(!camera || !bounds)throw new Error("Stage markers must be visible");
+  await page.mouse.move(camera.x+camera.width/2,camera.y+camera.height/2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width*0.725,bounds.y+bounds.height/2,{steps:5});
+  await page.mouse.up();
+  await expect(page.getByLabel("Move marker")).toHaveValue("camera");
+  await expect(page.getByLabel("X metres")).toHaveValue("2");
+  await page.getByLabel("Z metres").fill("2");
+  await page.getByRole("button",{name:"Compile prompt"}).click();
+  await expect(page.getByRole("region",{name:"Revision comparison"})).toContainText("stage placement");
+  const next=await freeze();
+  expect(next.payload.document.shots[0].stage_plan.yaw_deg).toBe(0);
+  expect(first.payload.sha256).not.toBe(next.payload.sha256);
+  for(const [version,x] of [["1","0"],["2","2"]]) {
+    await page.getByRole("combobox",{name:"Version",exact:true}).selectOption(version);
+    await expect(page.getByLabel("X metres")).toHaveValue(x);
+  }
+  if(process.env.CREATIVE_EVIDENCE_DIR){
+    await mkdir(process.env.CREATIVE_EVIDENCE_DIR,{recursive:true});
+    await map.screenshot({path:path.join(process.env.CREATIVE_EVIDENCE_DIR,"stage-revision-2.png")});
+  }
+});
+
 test("director cues are optional, keyboard-operable and saved with the storyboard", async ({page}) => {
   const root = "/api/accounts/gaming/creative-library";
   const headers = {"X-Factory-Request": "1"};

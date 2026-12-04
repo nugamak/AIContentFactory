@@ -41,6 +41,28 @@ def plan(key):
             "ratio":"9:16","language":"en","profile":"ark25","shots":[dict(shot) for _ in range(3)]}
 
 
+def test_stage_constraints_and_legacy_digest(studio):
+    api, _ = studio
+    actor, _ = character(api)
+    body = plan(actor)
+    preview = lambda: api.post(ROOT + "/preview", headers=UI, json=body)
+    original = preview().json()
+    body["shots"][0]["stage"] = None
+    assert preview().json() == original
+    stage = {"primary": {"x": -1, "z": 0}, "prop": {"x": 1, "z": 0}, "prop_name": "Lamp",
+             "camera": {"x": 1, "z": 0}, "focus": "prop"}
+    body["shots"][0]["stage"] = stage
+    assert 400 <= preview().status_code < 500
+    stage["focus"] = "secondary"
+    assert 400 <= preview().status_code < 500
+    stage["secondary"] = {"x": -2, "z": 2}
+    assert 400 <= preview().status_code < 500
+    del stage["secondary"]
+    stage["focus"] = "primary"
+    stage["camera"]["z"] = 5
+    assert preview().status_code == 422
+
+
 def test_read_only_catalog_and_account_bounds(studio):
     api,engine=studio
     data=api.get(ROOT).json()

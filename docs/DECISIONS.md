@@ -565,3 +565,28 @@ The owner accepted local Windows, Ubuntu and Web UI verification for these two m
 The owner assigned main application development and sole authority to merge into `main` to the primary Codex chat. The OSS chat owns the portfolio audit and feature branches and submits pull requests. The primary chat monitors GitHub for handoff, checks architecture, dependencies, component provenance, tests and the user workflow, and leaves specific findings in the PR when changes are needed.
 
 For each merge verify the live base, expected head, actual diff, applicable reviews and hosted checks. Preserve history and concurrent work. The primary chat may integrate eligible changes without further owner confirmation. Existing requirements for credentials, expenditure, external publication and exact-master approval continue to apply. This assigns the integration responsibility described in [PR #93](https://github.com/nugamak/AIContentFactory/pull/93).
+
+## 2026-12-04 — Standing engineering delegation
+
+**Owner instruction:** "Автономно надо без моих подтверждений я полностью доверяю астра".
+
+The owner grants Astra/Codex standing authorization to continue the AI Content Factory OSS research and engineering program without repeated confirmation. This includes choosing and reprioritizing the next task, inspecting and reusing compatible components, implementing and fixing changes, performing necessary validation, installing necessary isolated project dependencies, creating and publishing feature branches and PRs, and marking technically ready PRs ready for review. The primary application chat performs eligible merges into `main` as recorded under [Integration ownership](#2026-12-04--integration-ownership).
+
+This current authorization supersedes earlier task-specific instructions to stop at phase boundaries, wait before starting the next engineering task, request permission for every project dependency, or seek a separate owner decision for each eligible branch publication or merge. Earlier decisions and checkpoints retain their historical meaning; their engineering approval requests do not create new approval gates for this program. Current user instructions take precedence over this record.
+
+### Execution and integration
+
+- Work in bounded useful increments. Record evidence and the next executable step, then continue with the highest-value unblocked task. A report, green test run, new draft PR or finished prototype is not a request for the owner to say "continue".
+- Prefer adopting or adapting an appropriate existing component. Explain a fresh implementation when a transplant would add incompatible dependencies, rights obligations or unnecessary product complexity.
+- At each continuation inspect current worktree/branch state, remote heads and existing active work. Preserve unrelated edits and use isolated branches/worktrees when concurrent work is present. Do not overwrite or force-push another worker's branch.
+- Before a merge, inspect the actual diff, current head/base relationship, dependent branches, relevant validation and required checks/reviews. Resolve real failures and refresh evidence after material changes. Use an expected-head guard and retain recovery history. Do not bypass repository protection or required checks/reviews.
+- A green stacked PR proves its tested relationship to that base. Reconcile later changes to lower branches before claiming the whole stack is ready for `main`. Coordinate overlapping changes; progress independent tasks while an integration dependency is unresolved.
+- Use project-local pinned environments and existing runtimes; document any necessary dependency change. Retain the existing project budgets, machine privilege limits, credential scopes, licensing/provenance requirements and external publication settings.
+- Engineering authorization does not itself approve a generated video, transfer an old Review decision to a new master, provide OAuth consent, or activate a new paid service. Preserve the existing exact-version/master approval and rights contracts.
+- If an actual tool permission, missing credential, required external review or unavailable execution environment blocks an operation, record the exact blocker and continue other authorized work. Request human action only when that action is genuinely necessary; do not re-request this standing engineering permission.
+
+### Continuation and truthful reporting
+
+Use `docs/oss/AUTONOMOUS_STATE.md` and `docs/oss/AUTONOMOUS_OSS_BACKLOG.md` for current OSS work, and keep applicable task records accurate. Preserve historical checkpoints instead of rewriting their old acceptance status. Report the concrete delivered capability, reused component, exact source revision, completed validation, remaining limitations and next work.
+
+This repository guidance is durable authorization, not a running process. A scheduled continuation must use an actually configured runner or task and its available environment. Do not claim that a separate Desktop session received a command, that local GPU work ran, or that background work is active without direct evidence.

@@ -81,6 +81,35 @@ def cmd_export_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_unpack_timeline(args: argparse.Namespace) -> int:
+    from factory.backend.creative.edit_timeline import unpack_timeline
+
+    try:
+        project = unpack_timeline(args.bundle, args.out)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(project)
+    return 0
+
+
+def cmd_compare_encodes(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.review.encode_comparison import compare
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        print("compare-encodes requires a configured FFmpeg with libvmaf and FFprobe", file=sys.stderr)
+        return 1
+    try:
+        result = compare(tools, args.reference, args.candidate, args.model)
+    except (ValueError, OSError) as exc:
+        print(f"compare-encodes: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def _copy_ffmpeg(source: Path, target: Path) -> None:
     exe = ".exe" if sys.platform == "win32" else ""
     if not (source / f"ffmpeg{exe}").is_file():
@@ -740,6 +769,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("job_id")
     p.set_defaults(func=cmd_queue_retry)
 
+    p = sub.add_parser("compare-encodes", help="measure aligned BT.709 SDR video encodes with libvmaf")
+    p.add_argument("reference", type=Path)
+    p.add_argument("candidate", type=Path)
+    p.add_argument("--model", type=Path, required=True, help="local pinned Netflix vmaf_v0.6.1.json")
+    p.set_defaults(func=cmd_compare_encodes)
+
     p = sub.add_parser("kill-switch", help="STOP ALL: block new leases (spec §148)")
     p.add_argument("action", choices=["on", "off", "status"])
     p.add_argument("--reason")
@@ -764,6 +799,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cut", type=Path, required=True, help="directory containing receipt.json and reference-cut.mp4")
     p.add_argument("--out", type=Path, required=True, help="new .otioz project file")
     p.set_defaults(func=cmd_export_timeline)
+
+    p = sub.add_parser("unpack-timeline", help="prepare a Factory OTIOZ for a local desktop editor")
+    p.add_argument("--bundle", type=Path, required=True, help="Factory .otioz project file")
+    p.add_argument("--out", type=Path, required=True, help="new directory for the editor timeline and media")
+    p.set_defaults(func=cmd_unpack_timeline)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

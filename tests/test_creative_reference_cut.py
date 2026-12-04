@@ -3,8 +3,10 @@ import math
 import struct
 import wave
 import zlib
+from zipfile import ZipFile
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
@@ -13,7 +15,7 @@ import pytest
 from factory import cli
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
-from factory.backend.creative import reference_cut as cuts
+from factory.backend.creative import edit_timeline, reference_cut as cuts
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
 from test_creative_library import ROOT, UI, character, plan, studio
@@ -135,6 +137,34 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
     for clip in project.find_clips():
         assert clip.media_reference.target_url in {"media/picture.mp4", "media/mix.m4a"}
         assert (received / clip.media_reference.target_url).is_file()
+    desktop = tmp_path / "Desktop project"
+    unpack = ["unpack-timeline", "--bundle", str(output), "--out", str(desktop)]
+    assert cli.main(unpack) == 0
+    editor = otio.adapters.read_from_file(str(desktop/"project/edit.otio"))
+    assert editor.global_start_time == otio.opentime.RationalTime(0,24)
+    assert [clip.source_range for clip in editor.find_clips()] == [clip.source_range for clip in project.find_clips()]
+    for clip in editor.find_clips():
+        media = Path(clip.media_reference.target_url)
+        assert media.is_absolute() and media.parent == desktop/"project/media"
+        assert sha256_file(media) == sha256_file(received/"media"/media.name)
+    assert cli.main(unpack) == 1 and sha256_file(output) == digest
+    with ZipFile(output) as archive:
+        media_bytes = sum(archive.getinfo(name).file_size for name in ("media/picture.mp4", "media/mix.m4a"))
+    bounded = tmp_path / "bounded"
+    with monkeypatch.context() as limits:
+        limits.setattr(edit_timeline, "MAX_PROJECT_MEDIA_BYTES", media_bytes - 1)
+        with pytest.raises(ValueError, match="project size limit"):
+            edit_timeline.unpack_timeline(output, bounded)
+        assert not bounded.exists()
+        limits.setattr(edit_timeline, "MAX_PROJECT_MEDIA_BYTES", media_bytes)
+        assert edit_timeline.unpack_timeline(output, bounded).is_file()
+    broken = tmp_path / "missing-mix.otioz"
+    with ZipFile(output) as original, ZipFile(broken, "w") as archive:
+        for name in original.namelist():
+            if name != "media/mix.m4a":
+                archive.writestr(name, original.read(name))
+    assert cli.main(["unpack-timeline","--bundle",str(broken),"--out",str(tmp_path/"broken")]) == 1
+    assert not (tmp_path/"broken").exists()
     receipt = json.loads((cut / "receipt.json").read_bytes())
     new = tmp_path / "invalid.otioz"
     bad_args = [*args[:-1], str(new)]
@@ -143,6 +173,16 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
                     {**receipt, "fps": 30}):
         (cut / "receipt.json").write_text(json.dumps(invalid), encoding="utf-8")
         assert cli.main(bad_args) == 1 and not new.exists()
+
+
+def test_portable_edit_project_shares_stream_budget_between_tracks():
+    picture, mix = BytesIO(), BytesIO()
+    remaining = edit_timeline._copy_project_media(BytesIO(b"video"), picture, 7)
+    assert remaining == 2 and picture.getvalue() == b"video"
+    with pytest.raises(ValueError, match="project size limit"):
+        edit_timeline._copy_project_media(BytesIO(b"mix"), mix, remaining)
+    assert mix.getvalue() == b""
+    assert edit_timeline._copy_project_media(BytesIO(b"ok"), mix, remaining) == 0
 
 
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):

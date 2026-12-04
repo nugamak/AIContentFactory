@@ -1,0 +1,85 @@
+{
+  "upstream": "6a0652dd21fd44cfa6d316bb759ec42f3347d527",
+  "viewport": "Edge / Playwright",
+  "stage_preview_sha256": "749b98f4cf9a406335af44c5052da7fc37be2f16405d1b8b886d5caee2ed5a67",
+  "revisions": [
+    {
+      "plan_id": "2387f898-9cb0-484d-9320-8d09e1dc8ac4",
+      "version": 1,
+      "sha256": "583ff517f3ba0a161d7935588caef96f5244b2dab21831cd99a82ddcbc8ec540",
+      "stage": {
+        "units": "m",
+        "layout": {
+          "primary": {
+            "x": -1.0,
+            "z": -1.0
+          },
+          "secondary": {
+            "x": 2.0,
+            "z": -2.0
+          },
+          "prop": {
+            "x": 1.0,
+            "z": 0.0
+          },
+          "prop_name": "Lamp",
+          "camera": {
+            "x": 0.0,
+            "z": 3.0
+          },
+          "focus": "secondary"
+        },
+        "cast": {
+          "primary": {
+            "id": "c1bfaf83-b578-4872-ba86-caf9cbafbe1e",
+            "version": 1
+          },
+          "secondary": {
+            "id": "6a1550b6-947a-4a02-a12b-dfab5a48b78d",
+            "version": 1
+          }
+        },
+        "yaw_deg": 21.8014
+      }
+    },
+    {
+      "plan_id": "2387f898-9cb0-484d-9320-8d09e1dc8ac4",
+      "version": 2,
+      "sha256": "ab6e1494dcc61a6ef0a4ac3e185374f46d22d829b976d54d61a7ec733e6bcfd7",
+      "stage": {
+        "units": "m",
+        "layout": {
+          "primary": {
+            "x": -1.0,
+            "z": -1.0
+          },
+          "secondary": {
+            "x": 2.0,
+            "z": -2.0
+          },
+          "prop": {
+            "x": 1.0,
+            "z": 0.0
+          },
+          "prop_name": "Lamp",
+          "camera": {
+            "x": 2.0,
+            "z": 2.0
+          },
+          "focus": "secondary"
+        },
+        "cast": {
+          "primary": {
+            "id": "c1bfaf83-b578-4872-ba86-caf9cbafbe1e",
+            "version": 1
+          },
+          "secondary": {
+            "id": "6a1550b6-947a-4a02-a12b-dfab5a48b78d",
+            "version": 1
+          }
+        },
+        "yaw_deg": 0.0
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Autonomous OSS backlog
 
-The [selective-take milestone](OPEN_STORY_AND_TAKES.md) now supports a saved alternate and new camera/dialogue take with separate Review masters. Next evaluate open-story stage coordinates and frustum against two Factory subjects and one prop. Check facing, camera orientation, aspect changes and repeatability before integrating a stage preview. Qualify an actual OTIO-capable desktop editor independently. FXI duration recommendations can extend cards with attribution. Neural voice selection and listening results remain open. The register has a revisable ranked selection; the earlier 20-project list was the first working set.
+The [selective-take milestone](OPEN_STORY_AND_TAKES.md) now supports a saved alternate and new camera/dialogue take with separate Review masters. ShotPlan now saves [cast, prop, target and camera placement](OPEN_STORY_AND_TAKES.md#stage-placement-in-saved-storyboards). Next evaluate subject facing and a projected framing guide against the pinned stage model. Blender 5.3 passed [native import, edit, save/reopen and rendered export](EDITABLE_TIMELINE.md#desktop-editor-qualification). Separate source layers and dialogue stems require retained source artifacts. 42 attributed FXI duration ranges are available during authoring. Compare Three.js camera bounds with the stage model next. Neural voice selection and listening results remain open. The register has a revisable ranked selection; the earlier 20-project list was the first working set.
 
 The storyboard preview now shows per-shot changes against its saved version. Next connect a selected changed shot to a new take and demonstrate that a previously rendered take remains reusable after unrelated edits. The neural voice selector can proceed independently. [Two-shot and three-shot checks](PRODUCT_PRIORITIES.md#decisions-across-product-areas)
 
@@ -57,3 +57,11 @@ Piper's native timing now drives the same seven drawings. Each platform reproduc
 The voice listening packet now has a level-matched version. A two-platform trial identified a 4.0–6.0 LU difference in the original Russian pairs, reproduced all ten corrected pairs and checked all four masters. Share the offline HTML with listeners and score returned ballots with its matching key. Keep pyloudnorm as an optional diagnostic. [Measures and replay](LOUDNESS_QUALIFICATION.md)
 
 For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-supplied points through the optional standalone tool. A Beacon PNG reached an account-scoped 15-second cut on both OSes. The YuNet detector has separate checkpoint and training-data evidence. Full photoreal inference and the human voice ballot remain open. [Portrait qualification](PORTRAIT_CROP_QUALIFICATION.md)
+
+## Independent graphics and speech review
+
+[Nine pinned component decisions](GRAPHICS_AND_SPEECH_COMPONENTS.md) add one offline Lottie runtime trial and cover eight formerly inherited entries. Next compare a transparent Factory overlay against a real Daily master, checking unchanged pixels, timing and audio. Keep the remaining repository queue open alongside that experiment.
+
+## Portfolio coverage and encode measurements
+
+All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.
