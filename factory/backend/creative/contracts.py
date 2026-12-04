@@ -7,7 +7,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,79}$")]
-VoiceProfile = Literal["espeak-ru/1", "espeak-en-us/1"]
+VoiceProfile = Literal["espeak-ru/1", "espeak-en-us/1", "piper-denis-ru/1", "piper-joe-en-us/1"]
 
 
 class Document(BaseModel):

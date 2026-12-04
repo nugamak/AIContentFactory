@@ -46,6 +46,7 @@ def dashboard(slug: str, request: Request):
                             .order_by(Job.created_at.desc(),Job.id.desc()).limit(30)).mappings().all()
         return {"available":unavailable is None,"reason":unavailable,
                 "speech_configured": speech.available(settings),
+                "speech_profiles": speech.configured_profiles(settings),
                 "openedit_configured":runtime_sha(settings.openedit_manifest) is not None,
                 "profiles":PROFILES,"vram_admission_mb":VRAM_MB,"jobs":[service.summary(conn,account,j) for j in jobs]}
 

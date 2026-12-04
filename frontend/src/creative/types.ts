@@ -6,7 +6,7 @@ export interface Summary {id:string; version:number; name:string; kind:"characte
 export interface Library {cards:Card[]; groups:(Pair & {fields:(Pair & {id:string})[]})[]; origins:Record<string,string>;
   profiles:Record<string,{numeric_camera:string; model?:string; provider?:string}>; documents:Summary[]}
 export interface Ref {role:string; media:string; digest:string; rights:string; evidence:string; exclusions:string; depicts_real_person?:boolean; duration_s:number|null}
-export type VoiceProfile = "espeak-ru/1" | "espeak-en-us/1";
+export type VoiceProfile = "espeak-ru/1" | "espeak-en-us/1" | "piper-denis-ru/1" | "piper-joe-en-us/1";
 export interface Person {avatar_rig?:"mira/1"|"tavi/1";avatar_voice?:VoiceProfile;name:string;person:"fictional"|"real";consent:string|null;traits:Record<string,string>;references:Ref[]}
 export interface Revision<T> {id:string; version:number;sha256:string;payload:T}
 export type DirectorGroup = "camera" | "frame" | "light" | "performance" | "edit" | "world";
