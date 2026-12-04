@@ -1,0 +1,27 @@
+# CPU speech on the saved Avatar Studio lines
+
+Factory already renders versioned Denis and Joe profiles through standalone Piper. This trial evaluated sherpa-onnx as a second local engine for the same two lines used in the original Avatar Studio acceptance. Keep the existing profiles and their exact model pins. The alternative required separate model packages and a phonemizer, took longer to return its first audio on this machine and used more memory. It produced usable WAVs in an isolated trial. [Avatar Studio workflow](PIPER_AVATAR.md) · [Measured runs](SHERPA_PIPER_TRIAL.json)
+
+## What ran
+
+- Inspected `k2-fsa/sherpa-onnx@f1a4ab137394009666e4e0dd18bd143c0f4bd22f`, including the VITS model loader, token reader, Piper metadata converter and Python example. Used the released Windows CPU wheels `sherpa-onnx==2.0.3` and `sherpa-onnx-core==2.0.3`. The library is Apache-2.0. [Source license](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/LICENSE) · [VITS implementation](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/sherpa-onnx/csrc/offline-tts-vits-impl.h)
+- Ran the upstream converter on copies of Factory's verified ONNX files. Each voice config has five multi-codepoint symbols. The generated tokens file fails the VITS token reader on the first such symbol. The reference English line actually uses two of them. A reduced vocabulary would change the phonemes passed to the saved Joe voice. [Converter](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/scripts/piper/add_meta_data.py) · [Token reader](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/sherpa-onnx/csrc/offline-tts-frontend.cc)
+- Downloaded both ready packages from the upstream `tts-models` release. The receipt pins the archive, model and token-file digests. Both graphs differ from Factory's saved profiles. For each voice, the packaged graph contains 396 initializers and the pinned Factory graph contains 405. Only 27 named serialized initializers matched. Each package card identifies a CC0 dataset and training from Lessac medium. Weight redistribution and named-voice use require separate review. The trial retained all model files locally. The eSpeak NG phonemizer and accompanying data have separate GPL terms. [Joe package](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-joe-medium.tar.bz2) · [Denis package](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-denis-medium.tar.bz2) · [Voice provenance in Factory](PIPER_AVATAR.md)
+- The ready models loaded, but the tested Windows wheel alone returned empty audio from ordinary text input. Following the upstream Python example, supplied per-sentence Unicode codepoints through `GenerationConfig.phoneme_codepoints`. The installed Piper 1.8.0 eSpeak frontend supplied them. Native sherpa used two CPU inference threads. The baseline used Piper 1.8.0's Python generator with its existing saved weights and defaults. Both paths wrote mono PCM16 at 22,050 Hz. [Upstream phonemizer example](https://github.com/k2-fsa/sherpa-onnx/blob/f1a4ab137394009666e4e0dd18bd143c0f4bd22f/python-api-examples/test-offline-tts-piper-phonemize.py)
+
+## Cold process comparison on Windows
+
+The timer started before process launch and included imports, loading, text processing and inference. First audio was the first yielded Piper chunk or sherpa callback. Three fresh processes per engine per voice alternated execution order. File caches were allowed to warm. Peak memory is sampled process-tree working set, including the launcher, at roughly 25 ms intervals. The table gives medians. These figures compare the available configurations on an i7-10870H, including their different model releases. Human voice preference and word-level timing remain unmeasured.
+
+| Saved character line | Engine | First audio | Finished WAV | Peak working set |
+|---|---|---:|---:|---:|
+| Denis, Russian | Piper | 2.62 s | 2.81 s | 204.23 MiB |
+| Denis, Russian | sherpa with external phonemes | 3.79 s | 4.17 s | 213.05 MiB |
+| Joe, English | Piper | 2.70 s | 2.88 s | 186.48 MiB |
+| Joe, English | sherpa with external phonemes | 3.66 s | 3.95 s | 195.83 MiB |
+
+Each WAV was checked with the same five-second PCM validator used by Avatar Studio. An independent, locally hash-verified faster-whisper-small model transcribed all twelve files on CPU. The receipt includes each transcript, word-edit count and exact audio digest. These two short lines support a bounded intelligibility check. [Measurements and model identities](SHERPA_PIPER_TRIAL.json)
+
+## Local-path acceptance on the integrated revision
+
+Verified the fix from PR #115 on `5cd103dfb0ed64c275c41e21aac9e18cfe7c034b`. Both installed Piper profiles appeared with ordinary local paths. For both launcher and model directory, the dashboard and worker path selector refused a UNC path, a mocked remote drive and a real NTFS junction pointing to a local fixture. No remote file or junction descendant received a probe. Windows must inspect the local junction entry itself to detect its reparse flag. All eight Avatar speech tests passed with the local eSpeak executable configured. [Integrator finding and verification](https://github.com/nugamak/AIContentFactory/pull/107) · [Integration CI](https://github.com/nugamak/AIContentFactory/actions/runs/47327215952)
