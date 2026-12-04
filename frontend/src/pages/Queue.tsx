@@ -168,7 +168,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
           {accountSlug && <Link to={"/a/" + encodeURIComponent(accountSlug) + "/social"}>{social.open}</Link>}
         </div>}
         {xPost && <div role="status" aria-atomic="true">
-          {postId ? <p>{x.xPostConfirmed} <code translate="no">{postId}</code></p>
+          {postId ? <p>{x.xPostConfirmed} <a href={"https://x.com/i/web/status/" + postId} target="_blank"
+            rel="noopener noreferrer"><code translate="no">{postId}</code></a></p>
             : <p>{mediaUnknown ? x.xMediaUnknown
               : job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED" ? x.xPostUnknown : x.xPostNoReceipt}</p>}
         </div>}

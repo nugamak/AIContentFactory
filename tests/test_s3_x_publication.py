@@ -176,6 +176,25 @@ def test_review_reserves_one_native_x_job_for_the_exact_master(s2, manifest):
     assert actual["phase"] == "PREPARED" and actual["post_id"] is None
 
 
+def test_review_can_request_only_the_bound_operator_window(s2, manifest, run_args, monkeypatch):
+    from factory import x_operator
+    launched = []
+    monkeypatch.setattr(x_operator, "launch", lambda settings, slug, row: launched.append((slug, row["job_id"])))
+    path = (f"/api/accounts/gaming/content-items/{manifest['item_id']}/x-preparation/"
+            f"{run_args['job_id']}/operator-window")
+    body = {"manifest_sha256":run_args["manifest_sha256"]}
+    headers = {"X-Factory-Request":"1"}
+    with TestClient(create_app(s2.settings)) as client:
+        assert client.post(path, json=body).status_code == 403
+        assert client.post(path.replace("/gaming/","/food/"), headers=headers, json=body).status_code == 404
+        assert client.post(path, headers=headers, json={"manifest_sha256":"0"*64}).status_code == 409
+        assert client.post(path, headers=headers, json={**body,"confirm":True}).status_code == 422
+        assert not launched
+        assert client.post(path, headers=headers, json=body).json() == {**body,"job_id":run_args["job_id"],"window_requested":True}
+        assert launched == [("gaming", run_args["job_id"])]
+    assert pilot.status(s2.engine,account=s2.account,job_id=run_args["job_id"])["phase"] == "PREPARED"
+
+
 def test_original_master_posts_once_and_replay_survives_restart(s2, approved, manifest, run_args, monkeypatch):
     monkeypatch.setattr(pilot, "CHUNK_SIZE", 16 * 1024)
     provider = MockX()

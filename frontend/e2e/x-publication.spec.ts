@@ -54,7 +54,11 @@ for (const language of ["ru", "en"] as const) {
       await expect(details.getByRole("status")).toContainText(messages[item.label]);
       await expect(details.getByText(id, { exact: true })).toHaveCount(item.label === "confirmed" ? 1 : 0);
       await expect(toggle).toBeFocused();
-      await expect(details.getByRole("link")).toHaveCount(0);
+      if (item.label === "confirmed") {
+        await expect(details.getByRole("link", { name: id, exact: true })).toHaveAttribute("href", "https://x.com/i/web/status/" + id);
+      } else {
+        await expect(details.getByRole("link")).toHaveCount(0);
+      }
     }
     await expect(page.getByRole("button", { name: /^(Retry|Повторить|Cancel|Отменить)$/ })).toHaveCount(0);
     expect(calls).toEqual([]);
