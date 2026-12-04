@@ -35,7 +35,9 @@ test("a local script changes only the three shot texts after an explicit save",a
   const after=await saved();
   expect(after.version).toBe(original.version+1);
   const source=original.payload.document.plan;
-  const expected=source.shots.map((s:object,i:number)=>({...s,scene:draft.shots[i].scene,action:draft.shots[i].action,dialogue:draft.shots[i].dialogue}));
+  const expected=source.shots.map((s:{scene_id?:string},i:number)=>({...s,
+    scene_id:s.scene_id??`legacy:${draft.plan_id}:${original.version}:${i+1}`,
+    scene:draft.shots[i].scene.trim(),action:draft.shots[i].action.trim(),dialogue:draft.shots[i].dialogue.trim()}));
   expect(after.payload.document.plan).toEqual({...source,shots:expected});
   expect((await (await page.request.get(revision+"?version="+original.version)).json())).toEqual(original);
   expect(saves).toBe(1);

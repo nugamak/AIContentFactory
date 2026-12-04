@@ -73,8 +73,9 @@ function Studio({slug}:{slug:string}) {
     api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
       .then(row=>{
         if(ctl.signal.aborted)return;
-        setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-        setSaved({compiled:row.payload,plan:row.payload.document.plan});
+        const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
+        setPlan(loaded);setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+        setSaved({compiled:row.payload,plan:loaded});
       }).catch(e=>{if(!ctl.signal.aborted)setProblem(String(e));})
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
@@ -153,8 +154,9 @@ function Studio({slug}:{slug:string}) {
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
     const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
-    setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-    setSaved({compiled:row.payload,plan:row.payload.document.plan});
+    const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
+    setPlan(loaded);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+    setSaved({compiled:row.payload,plan:loaded});
   })}
   const current=plan.shots[position]!;
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;

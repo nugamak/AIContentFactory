@@ -35,6 +35,7 @@ def test_proposal_records_only_verified_snapshot_and_model_response(script,monke
     def answer(path,body,timeout):
         assert path=="/v1/chat/completions" and timeout==120 and body["seed"]==27
         assert body["model"]==scripts.ALIAS and packet["scenario"] in json.loads(body["messages"][1]["content"]).values()
+        assert json.loads(body["messages"][1]["content"])["цель раскадровки"] == "Показать шорох риса"
         assert "dialogue" not in json.loads(body["messages"][1]["content"])["площадки и секунды"][0]
         return 200, {"model":scripts.ALIAS,"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"shots":scenes})}}]}
     server=scripts.LocalServer(SimpleNamespace(poll=lambda:None),1,"local")
