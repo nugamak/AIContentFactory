@@ -218,10 +218,28 @@ def prepare_x(slug: str, item_id: ID, body: XPreparationBody, request: Request, 
     response.headers["Cache-Control"] = "no-store"
     row = _call(lambda: x_publication.prepare(engine, paths, account=account, item_id=item_id,
                 edit_id=body.edit_version_id, **body.model_dump(exclude={"edit_version_id"})))
-    receipt = {key: row[key] for key in ("job_id", "manifest_sha256", "content_item_id", "edit_version_id",
+    return _x_receipt(row)
+
+
+def _x_receipt(row: dict) -> dict:
+    receipt = {key: row[key] for key in ("job_id", "manifest_sha256", "run_id", "content_item_id", "edit_version_id",
                "artifact_id", "decision_id", "rights_version", "sha256", "user_id", "text")}
     return {**receipt, "operator_window_available": x_operator.available() and row["state"] == "QUEUED"
-            and row["phase"] == "PREPARED"}
+            and row["phase"] == "PREPARED" and not row["inflight"]}
+
+
+@router.get("/content-items/{item_id}/x-preparation/{job_id}")
+def read_x_preparation(slug: str, item_id: ID, job_id: ID, request: Request, response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    row = _call(lambda: x_publication.status(engine, account=account, job_id=job_id))
+    if row["content_item_id"] != item_id:
+        raise _error("X_JOB_NOT_FOUND", "This clip has no such X job.", 404)
+    row = _call(lambda: x_publication.preflight(engine, paths, account=account, job_id=job_id,
+                                                manifest_sha256=row["manifest_sha256"]))
+    if row["state"] != "QUEUED" or row["phase"] != "PREPARED" or row["inflight"]:
+        raise _error("X_OPERATOR_CHECK_QUEUE", "Check the current state in Queue.", 409)
+    response.headers["Cache-Control"] = "no-store"
+    return _x_receipt(row)
 
 
 class OperatorWindowBody(BaseModel):

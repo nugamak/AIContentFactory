@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause
 import { Fragment, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
+import { PreparedXJob } from "./PreparedXJob";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
 import type { Job, JobState, UploadObservation } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
@@ -173,6 +174,10 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             : <p>{mediaUnknown ? x.xMediaUnknown
               : job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED" ? x.xPostUnknown : x.xPostNoReceipt}</p>}
         </div>}
+        {xPost && job.state === "QUEUED" && accountSlug && job.pipeline_id &&
+          typeof result?.prepared_item_id === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(result.prepared_item_id) &&
+          <PreparedXJob key={[accountSlug,job.id,job.pipeline_id,result.prepared_item_id].join(":")}
+            slug={accountSlug} job={job.id} item={result.prepared_item_id} run={job.pipeline_id}/>}
         {upload && (
           <div role="status" aria-atomic="true">
             {job.state === "PUBLISH_STATUS_UNKNOWN" && <>

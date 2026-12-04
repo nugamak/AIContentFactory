@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { Button } from "../components/primitives";
 import { useI18n } from "../i18n";
+import { XOperatorWindow } from "./XOperatorWindow";
 import type { PreparationBinding } from "./PublicationPreparation";
 
 type Props = PreparationBinding & { slug: string; path: string; itemId: string; editId: string; artifactId: string };
@@ -20,7 +21,6 @@ export function XPreparation(props: Props) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [windowNotice, setWindowNotice] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
@@ -60,28 +60,6 @@ export function XPreparation(props: Props) {
       if (!controller.signal.aborted) setPending(false);
     }
   }
-  async function openWindow() {
-    if (!receipt?.operator_window_available || active.current) return;
-    const control = new AbortController();
-    active.current = control;
-    setPending(true);
-    setWindowNotice("");
-    try {
-      const reply = await api<{job_id:string; manifest_sha256:string; window_requested:boolean}>(
-        props.path + "/x-preparation/" + receipt.job_id + "/operator-window", "POST",
-        {manifest_sha256:receipt.manifest_sha256}, {signal:AbortSignal.any([control.signal, AbortSignal.timeout(30_000)])});
-      if (control.signal.aborted) return;
-      if (!reply.window_requested || reply.job_id !== receipt.job_id || reply.manifest_sha256 !== receipt.manifest_sha256)
-        throw new Error("Unconfirmed handoff");
-      setWindowNotice(ru ? "Продолжите в отдельном окне Windows. Там вы проверите расходы и подтвердите точный пост."
-        : "Continue in the Windows window to review charges and confirm the exact post.");
-    } catch (e) {
-      if (!control.signal.aborted) setWindowNotice(e instanceof ApiError && e.code === "X_OPERATOR_WINDOW_OPEN"
-        ? (ru ? "Окно оператора уже открыто." : "An operator window is already open.")
-        : (ru ? "Открытие окна не подтверждено. Проверьте окна Windows и состояние задания в очереди."
-          : "Window opening is unconfirmed. Check your Windows desktop and the job in Queue."));
-    } finally { active.current = null; if (!control.signal.aborted) setPending(false); }
-  }
   return <details>
     <summary>{ru ? "Подготовить публикацию в X" : "Prepare an X post"}</summary>
     <p>{ru ? "В очередь попадёт выбранный master. Для отправки оператор отдельно подтверждает аккаунт и расходы."
@@ -96,10 +74,6 @@ export function XPreparation(props: Props) {
       (receipt && <>{ru ? "Задание X" : "X job"} <code>{receipt.job_id}</code> · {ru ? "Манифест" : "Manifest"} <code>{receipt.manifest_sha256}</code></>)}</p>
     {(receipt || error) && <Link to={"/queue?account=" + encodeURIComponent(props.slug)}>
       {ru ? "Открыть очередь аккаунта" : "Open account queue"}</Link>}
-    {receipt?.operator_window_available && <div>
-      <Button disabled={pending} onClick={() => void openWindow()}>
-        {ru ? "Открыть окно подтверждения X в Windows" : "Open Windows X confirmation window"}</Button>
-      <p role="status">{windowNotice}</p>
-    </div>}
+    {receipt?.operator_window_available && <XOperatorWindow path={props.path} job={receipt.job_id} manifest={receipt.manifest_sha256}/>}
   </details>;
 }

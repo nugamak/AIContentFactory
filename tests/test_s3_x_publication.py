@@ -187,6 +187,17 @@ def test_review_can_request_only_the_bound_operator_window(s2, manifest, run_arg
     with TestClient(create_app(s2.settings)) as client:
         assert client.post(path, json=body).status_code == 403
         assert client.post(path.replace("/gaming/","/food/"), headers=headers, json=body).status_code == 404
+        read = path.removesuffix("/operator-window")
+        restored = client.get(read)
+        assert restored.status_code == 200 and restored.headers["Cache-Control"] == "no-store"
+        assert restored.json()["manifest_sha256"] == run_args["manifest_sha256"]
+        assert restored.json()["text"] == manifest["text"] and restored.json()["user_id"] == manifest["user_id"]
+        assert client.get(read.replace("/gaming/", "/food/")).status_code == 404
+        assert client.get(read.replace(manifest["item_id"], "0"*26)).status_code == 404
+        queue = client.get("/api/queue/jobs", params={"account":"gaming"}).json()["jobs"]
+        listed = next(j for j in queue if j["id"] == run_args["job_id"])
+        assert listed["result"] == {"prepared_item_id": manifest["item_id"]}
+        assert restored.json()["run_id"] == listed["pipeline_id"]
         assert client.post(path, headers=headers, json={"manifest_sha256":"0"*64}).status_code == 409
         assert client.post(path, headers=headers, json={**body,"confirm":True}).status_code == 422
         assert not launched

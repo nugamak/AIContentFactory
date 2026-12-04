@@ -77,6 +77,12 @@ def job_view(row: Any) -> dict[str, Any]:
         receipt = row["result"] if isinstance(row["result"], dict) else {}
         post_id = receipt.get("post_id")
         result["result"] = {}
+        if row["state"] == JobState.QUEUED and receipt.get("phase", "PREPARED") == "PREPARED" and not receipt.get("inflight"):
+            item = (row["payload"] or {}).get("content_item_id")
+            run = (row["payload"] or {}).get("run_id")
+            if (isinstance(run, str) and run == row["pipeline_id"] and isinstance(item, str)
+                    and all(re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", value) for value in (run, item))):
+                result["result"]["prepared_item_id"] = item
         if (row["state"] == JobState.COMPLETED and receipt.get("phase") == "POST_CONFIRMED"
                 and isinstance(post_id, str) and re.fullmatch(r"[1-9][0-9]{0,18}", post_id)):
             result["result"] = {"phase": "POST_CONFIRMED", "post_id": post_id}
