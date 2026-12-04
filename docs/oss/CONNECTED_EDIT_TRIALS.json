@@ -1,0 +1,152 @@
+{
+  "sources": {
+    "kleZ799/clipmint": {
+      "revision": "7651497d58ca96b2228ec8c14b8d55e60426a397",
+      "license": "MIT",
+      "blobs": {
+        "LICENSE": "35ce759ae3f20757107dec88d85571200690564b",
+        "shorts_generator/boundaries.py": "bd3fab547cb45a5b906a361b030ea343509bbe77",
+        "shorts_generator/signals.py": "cb2668cf92130a7cc6cc4c2cc27dedf3d84f0044"
+      }
+    },
+    "MakeMyClip/editor": {
+      "revision": "285876bdf8f98f7042201c271362476a91713bae",
+      "license": "MIT",
+      "blobs": {
+        "LICENSE": "a60b94f2233e034579593f40fb42d1818ac4b6ad",
+        "src/ffmpeg/args/trim.ts": "2db8674ad3684e01f203fac7c4bb1f8d8faf4bc6",
+        "src/tools/highlight-reel.ts": "15ae2e62b66724d373d9ebfabe696376dad09f12"
+      }
+    },
+    "omni-media/omniclip": {
+      "revision": "cbe581a4a788d9982ffd4a10025c678f9e8707d6",
+      "license": "MIT",
+      "blobs": {
+        "LICENSE": "19b0e1095cab1fad4ce8c98d7d696ae669001cdf",
+        "s/components/omni-timeline/utils/calculate_closest_track_place.ts": "9f3a2b0b31265bbeacf20435f6b5f10a58f672c9"
+      }
+    },
+    "samolubukun/NovaClip": {
+      "revision": "70e561e4e0fab68ab65ffa7e26c09c8f33e411e9",
+      "license": "MIT",
+      "blobs": {
+        "LICENSE": "9b4c82c1e7e1d5ba011669fd0ac7da29ca43050a",
+        "backend/crates/worker/src/pipeline/crop.rs": "e32587953b2e8d3248303fb7c19ba9c078006eec"
+      }
+    }
+  },
+  "clipmint": {
+    "source_sha256": "d5fcaa95e23117706bbac90d1894ab8782f9dbe64523c7c78a50b5e817fda08e",
+    "factory_candidate_count": 30,
+    "segments": 512,
+    "envelope_seconds": 10.609,
+    "compared": [
+      {
+        "factory": {
+          "start_time": 955.79,
+          "end_time": 992.78
+        },
+        "clipmint": [
+          949.75,
+          981.25
+        ],
+        "within_a_timed_word": [
+          false,
+          true
+        ],
+        "seconds": 31.5
+      },
+      {
+        "factory": {
+          "start_time": 248.34,
+          "end_time": 279.53
+        },
+        "clipmint": [
+          242.25,
+          279.25
+        ],
+        "within_a_timed_word": [
+          false,
+          false
+        ],
+        "seconds": 37.0
+      },
+      {
+        "factory": {
+          "start_time": 2455.3,
+          "end_time": 2497.74
+        },
+        "clipmint": [
+          2451.91,
+          2490.75
+        ],
+        "within_a_timed_word": [
+          false,
+          true
+        ],
+        "seconds": 38.84
+      }
+    ],
+    "hook_tokens": {
+      "ru": [],
+      "en": [
+        "today",
+        "we",
+        "hear",
+        "speech"
+      ]
+    }
+  },
+  "makemyclip": {
+    "segments": [
+      {
+        "startSec": 248.34,
+        "endSec": 252.43
+      },
+      {
+        "startSec": 284.31,
+        "endSec": 287.31
+      }
+    ],
+    "segmentCount": 2,
+    "transitionCount": 0,
+    "durationMs": 544,
+    "streams": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "avg_frame_rate": "685440000/18547201",
+          "duration": "8.327710",
+          "nb_frames": "357"
+        },
+        {
+          "codec_name": "aac",
+          "avg_frame_rate": "0/0",
+          "duration": "8.241429",
+          "nb_frames": "393"
+        }
+      ],
+      "format": {
+        "duration": "8.327710"
+      }
+    },
+    "expected_seconds": 7.09,
+    "sha256": "15a46b73816638de61b3ba8b3402366e0c5ea1a9256653932b7df874e69cffb1"
+  },
+  "meta_offline_get_shapes": [
+    [
+      "GET",
+      "10001/?fields=business_discovery.username%28factoryexample%29%7Busername%2Cmedia_count%2Cmedia.limit%283%29%7Bid%2Cpermalink%2Cmedia_type%7D%7D"
+    ],
+    [
+      "GET",
+      "20002/recent_media?user_id=10001&fields=id%2Cpermalink%2Cmedia_type"
+    ],
+    [
+      "GET",
+      "20002/top_media?user_id=10001&fields=id%2Cpermalink%2Cmedia_type"
+    ]
+  ]
+}

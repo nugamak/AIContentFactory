@@ -385,7 +385,8 @@ class _Attempt:
                 color: m.SourceColor, start: int, end: int, need: int) -> None:
         burn = version["payload"]["captions"]["enabled"] and not version["payload"].get("openedit")
         args = m.render_args(src.resolve(), out.resolve(), start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
-                             video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn)
+                             video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn,
+                             whole_cfr=version["kind"] == editdoc.WHOLE_KIND and not version["payload"].get("openedit"))
         started = self.deps.clock()
         cwd = captions.libass_workdir(self.workdir) if burn else None
         try:

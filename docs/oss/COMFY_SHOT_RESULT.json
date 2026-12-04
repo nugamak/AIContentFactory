@@ -1,0 +1,259 @@
+{
+  "scope": "Pinned external service with offline weights, browser export, manual submission and returned take selected in Factory.",
+  "cpu_video_slice": {
+    "prompt_id": "5951896c-cc65-4bc0-9415-0d2381c88d9c",
+    "submitted_source_sha256": "6c74be93bf24139d4bc3a03206104c4f63781b04b50effa2a0c43e6c7380f4b6",
+    "returned_sha256": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
+    "returned_bytes": 114822,
+    "seconds": 1.046,
+    "runtime": "0.47.0"
+  },
+  "cpu_video_slice_return": {
+    "account": "gaming",
+    "entry": "01M909BPRSB0094EV4XFW5AQ1B",
+    "shot_ids": [
+      "74fc69c4-4c6a-4137-9315-8f7df45c6527",
+      "37aa6459-95d3-41d3-bc6c-c4f2081f1d1e",
+      "54826b6d-48ce-4c0e-98c0-c0c70e4ff292"
+    ],
+    "per_shot_choices": [
+      [],
+      [
+        "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3"
+      ],
+      []
+    ],
+    "packet_sha256": "c5e508add6b8fde9143765fdd5f0b5ce90a46bb60feccf25f7d08c3013a25ce0",
+    "reference": {
+      "digest": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
+      "media": "video",
+      "bytes": 114822,
+      "rights": "LICENSED"
+    },
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 360,
+        "height": 640,
+        "avg_frame_rate": "30/1",
+        "duration": "5.000000",
+        "nb_frames": "150"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "avg_frame_rate": "0/0",
+        "duration": "5.000000",
+        "nb_frames": "236"
+      }
+    ]
+  },
+  "cpu_text_to_video": {
+    "prompt_id": "b0dd56ba-9171-4e57-a7b1-c3c6d13b8b50",
+    "returned_sha256": "53c76a4113ef05f7f2a9ad0b58d9538a3137c8705516232b042a749a7eced60a",
+    "returned_bytes": 18028,
+    "seconds": 474.282
+  },
+  "gpu_text_to_video": {
+    "prompt_id": "5b621187-9c86-4e74-9701-433c73938453",
+    "download_sha256": "1a89381968b495540a5e5c4cab8da350f30803e6ba942953e8a36ad612fdeb5f",
+    "export": "comfy-shot-1-v1-d1c99df47347.json",
+    "queued_at": 1796381339.287933,
+    "returned_sha256": "8dc89e72c1211b97e6e5633e69025f5b7ae21fe088e784563c52ead1118794ba",
+    "bytes": 23625,
+    "wall_seconds": 87.88,
+    "comfyui": "0.47.0",
+    "polling_process_restarted": true,
+    "post_requests": 1,
+    "device": "cuda:0 NVIDIA GeForce RTX 3060 Laptop GPU : cudaMallocAsync",
+    "runtime": "2.10.0+cu130",
+    "sample_interval_s": 2,
+    "baseline_device_MiB": 357,
+    "peak_device_MiB": 2415,
+    "peak_gpu_percent": 100,
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 144,
+        "height": 256,
+        "avg_frame_rate": "5/1",
+        "duration": "5.000000",
+        "nb_frames": "25"
+      }
+    ]
+  },
+  "daily_assembly": {
+    "source_request": {
+      "plan_id": "ee8c707f-e6a5-459d-881c-767d3417c08e",
+      "plan_version": 1,
+      "plan_sha256": "d1c99df47347085ac17d2c5c01475cbd050295d1ebe91ae1e822adccee9a2b6a",
+      "scene_id": "31168132-fcb7-43c2-9759-615c9bb9a56a"
+    },
+    "source_revision_unchanged": true,
+    "new_plan_revision": 2,
+    "new_plan_sha256": "4c3d68854508118feeb97df38a700ffefb4b356098fd835bd41672e12bf93d47",
+    "scene_id": "31168132-fcb7-43c2-9759-615c9bb9a56a",
+    "entry_id": "01M90AVTFDP1FDW4YXVV24H236",
+    "job_id": "01M90AVTGRG9NFMH73TC8373ZT",
+    "per_scene_digests": [
+      "8dc89e72c1211b97e6e5633e69025f5b7ae21fe088e784563c52ead1118794ba",
+      "ea4d4b857d890c21d3719c4a023fb40cadc3853769a67c5004d35b153bae9ac2",
+      "ea4d4b857d890c21d3719c4a023fb40cadc3853769a67c5004d35b153bae9ac2"
+    ],
+    "video_sha256": "33a82d0c7e753122ae7d9d0bb8bf63cf082fba2c5a100f383f81c2180fb680dd",
+    "audio": "silent_aac",
+    "bytes": 190534,
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 720,
+        "height": 1280,
+        "avg_frame_rate": "24/1",
+        "duration": "15.000000",
+        "nb_frames": "360"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 1,
+        "avg_frame_rate": "0/0",
+        "duration": "15.000000",
+        "nb_frames": "705"
+      }
+    ]
+  },
+  "review": {
+    "run": "01M90AY0J1S8EEPCPTCJXDMPK7",
+    "item": "01M90AY0J1S8EEPCPTCJXDMPK8",
+    "edit": "01M90AY0J1S8EEPCPTCJXDMPK9",
+    "artifact": "01M90BF108KW2YFE69N4WHBEPX",
+    "state": "READY",
+    "sha256": "0bafe2b0f81c2335b0c253ec8a12a433ec17786f4dc7341c26b8fdae7452698b",
+    "bytes": 679200,
+    "played_to_end": true,
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "avg_frame_rate": "30/1",
+        "duration": "15.000000",
+        "nb_frames": "450"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "15.000000",
+        "nb_frames": "705"
+      }
+    ]
+  },
+  "worker_events": [
+    {
+      "job": "01M90AY7KFVQ6R1EB77ZYFF8A4",
+      "event": "job.started",
+      "stage": "s2.approval_render",
+      "timestamp": "2026-12-04T10:52:32.400888Z"
+    },
+    {
+      "job": "01M90AY7KFVQ6R1EB77ZYFF8A4",
+      "event": "master.failed",
+      "code": "QA_FAILED",
+      "timestamp": "2026-12-04T10:52:56.278539Z"
+    },
+    {
+      "job": "01M90AY7KFVQ6R1EB77ZYFF8A4",
+      "event": "job.failed",
+      "stage": "s2.approval_render",
+      "error": "PermanentJobError: QA_FAILED: MEDIA_FORMAT_MISMATCH",
+      "timestamp": "2026-12-04T10:52:56.284550Z"
+    },
+    {
+      "job": "01M90BE480RXMBFGF26M2WYPPG",
+      "event": "job.started",
+      "stage": "s2.approval_render",
+      "timestamp": "2026-12-04T11:01:13.395674Z"
+    },
+    {
+      "job": "01M90BE480RXMBFGF26M2WYPPG",
+      "event": "master.committed",
+      "artifact": "01M90BF108KW2YFE69N4WHBEPX",
+      "timestamp": "2026-12-04T11:01:38.482244Z"
+    },
+    {
+      "job": "01M90BE480RXMBFGF26M2WYPPG",
+      "event": "job.completed",
+      "stage": "s2.approval_render",
+      "timestamp": "2026-12-04T11:01:38.487242Z"
+    }
+  ],
+  "failed_recipe_reproduction": [
+    {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1920,
+      "avg_frame_rate": "449/15",
+      "duration": "15.000000",
+      "nb_frames": "449"
+    },
+    {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "avg_frame_rate": "0/0",
+      "duration": "15.000000",
+      "nb_frames": "705"
+    }
+  ],
+  "single_source_control": {
+    "source_sha256": "8e3451f2659daf0c3d4dba45165a967f7eb62260181fecb42de50b90d06f4f6f",
+    "tested_range_s": [
+      0,
+      2
+    ],
+    "previous": {
+      "sha256": "3d29d819031fa3601d66106656b55522a7bd95c309f20d5893a81094f3ba98a0",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "30/1",
+          "duration": "2.000000",
+          "nb_frames": "60"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "duration": "2.000000",
+          "nb_frames": "95"
+        }
+      ]
+    },
+    "whole_cfr": {
+      "sha256": "3d29d819031fa3601d66106656b55522a7bd95c309f20d5893a81094f3ba98a0",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "30/1",
+          "duration": "2.000000",
+          "nb_frames": "60"
+        },
+        {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "duration": "2.000000",
+          "nb_frames": "95"
+        }
+      ]
+    }
+  }
+}

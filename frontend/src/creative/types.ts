@@ -31,7 +31,8 @@ export interface Shot {stage?:StageLayout|null;scene_id?:string;sensor?:"full_fr
 export interface Pointer {id:string;version:number}
 export interface Plan {director?:DirectorSettings|null;name:string;goal:string;character:Pointer;second_character:Pointer|null;workflow:string|null;
   ratio:string;resolution:string;language:Language;profile:string;music:string;captions:string;shots:Shot[]}
-export interface Compiled {sha256:string;document:{plan:Plan;duration_s:number;shots:{number:number;start_s:number;end_s:number;prompt:string;camera_status:string;warnings:string[];
+export interface Compiled {sha256:string;document:{plan:Plan;duration_s:number;character?:{payload:{person:string}};second_character?:unknown;
+  shots:{number:number;start_s:number;end_s:number;prompt:string;camera_status:string;warnings:string[];operation?:string;references?:unknown[];
   camera_plan?:{optics?:{horizontal_fov_deg:number;vertical_fov_deg:number}}}[]}}
 export type Message = (ru:string,en:string)=>string;
 export function shot(scene="",action=""):Shot {

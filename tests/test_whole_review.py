@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import json
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,7 +27,8 @@ from test_pipeline_prepare import media_settings, tools_or_skip
 from test_social_daily import ok
 
 
-def test_whole_cut_approval_and_revoked_source(story, migrated):
+@pytest.mark.parametrize("legacy_master", [False, True])
+def test_whole_cut_approval_and_revoked_source(story, migrated, monkeypatch, legacy_master):
     _, engine, _, _, actor, character = story
     assembly, body = request_for(story)
     settings = media_settings(migrated)
@@ -55,12 +57,19 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
             assert item["suggestion_qa_state"] == "NOT_RUN"
         request = {"edit_version_id": link["edit_version_id"]}
         render_path = path + "/approval-render"
-        first = ok(api.post(render_path, headers=UI, json=request))
-        assert first == ok(api.post(render_path, headers=UI, json=request))
-        assert runner() == 0
+        with monkeypatch.context() as previous:
+            if legacy_master:
+                # Produce this master with the pre-CFR identity and encoder argv.
+                original_args = master.render_args
+                previous.setattr(master, "caption_identity", lambda payload: {})
+                previous.setattr(master, "render_args", lambda *a, **kw: original_args(*a, **{**kw, "whole_cfr": False}))
+            first = ok(api.post(render_path, headers=UI, json=request))
+            assert first == ok(api.post(render_path, headers=UI, json=request))
+            assert runner() == 0
         status = ok(api.get(render_path))
         assert status["approval_render"]["state"] == "READY", status
         master_id = status["approval_render"]["artifact_id"]
+        assert ok(api.post(render_path, headers=UI, json=request))["approval_render"]["artifact_id"] == master_id
         decision = {**request, "decision": "APPROVED", "expected_item_version": status["item_version"],
                     "subject_artifact_id": master_id}
         assert ok(api.post(path + "/review", headers=UI, json=decision))["item"]["review_state"] == "APPROVED"
@@ -171,3 +180,28 @@ def test_qa_distinguishes_silence_audible_and_absent_stream(migrated, tmp_path):
                                ("missing", "AUDIBLE", "AUDIO_STREAM_MISSING")]:
         with pytest.raises(master.MasterFailed, match=code):
             attempt._checked(rt, clips[kind], params, 1_000_000, audio_intent=intent)
+
+
+def test_whole_master_keeps_one_frame_per_tick_across_colour_tag_changes(migrated, tmp_path):
+    tools = tools_or_skip(media_settings(migrated))
+
+    def encode(*args):
+        result = ffmpeg.run(tools.ffmpeg, ["-hide_banner", "-loglevel", "error", *args], cwd=tmp_path)
+        assert result.ok, result.stderr
+
+    for name, colour, tags in [("tagged", "red", ["-colorspace", "bt709"]), ("untagged", "blue", [])]:
+        encode("-f", "lavfi", "-i", f"color=c={colour}:s=144x256:r=24:d=1", "-threads", "1",
+               "-c:v", "libx264", *tags, f"{name}.mp4")
+    (tmp_path / "list.txt").write_text("file tagged.mp4\nfile untagged.mp4\n", encoding="ascii")
+    encode("-f", "concat", "-i", "list.txt", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+           "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-t", "2", "source.mp4")
+    out = tmp_path / "master.mp4"
+    args = master.render_args(tmp_path / "source.mp4", out, start_us=0, end_us=2_000_000, framing_policy="CENTER",
+                              video_index=0, audio_index=1, color=master.SourceColor("bt709", "limited", {}),
+                              whole_cfr=True)
+    encoded = ffmpeg.run(tools.ffmpeg, args)
+    assert encoded.ok, encoded.stderr
+    probe = ffmpeg.run(tools.ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries",
+                                       "stream=avg_frame_rate,nb_frames,duration", "-of", "json", str(out)])
+    assert json.loads(probe.stdout)["streams"][0] == {
+        "avg_frame_rate": "30/1", "nb_frames": "60", "duration": "2.000000"}
