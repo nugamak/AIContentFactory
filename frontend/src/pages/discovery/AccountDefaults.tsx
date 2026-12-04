@@ -270,7 +270,7 @@ function ManualSearchForm({ account }: { account: Account }) {
         </Field>
         <div className="chip-list">
           {x.examples.map((example) => (
-            <button key={example} type="button" className="chip" onClick={() => setText(example)} style={{ cursor: "pointer" }}>
+            <button key={example} type="button" className="chip chip--example" onClick={() => setText(example)}>
               <Wand2 /> {example}
             </button>
           ))}

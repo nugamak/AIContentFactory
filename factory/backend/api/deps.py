@@ -8,6 +8,7 @@ from fastapi import Request
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from factory.backend.database.base import write_transaction
 from factory.backend.jobs.queue import JobQueue
 from factory.backend.services.telemetry import Telemetry
 from factory.backend.settings import Settings
@@ -40,3 +41,10 @@ def write_session(request: Request) -> Iterator[Session]:
     """One short transaction per request; committed only if the handler succeeds."""
     with request.app.state.session_factory.begin() as session:
         yield session
+
+
+def short_write_session(request: Request) -> Iterator[Session]:
+    """Reserve the writer before reading state for a short database mutation."""
+    with write_transaction(engine(request)) as connection:
+        with Session(connection) as session, session.begin():
+            yield session
