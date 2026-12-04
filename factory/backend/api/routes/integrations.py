@@ -70,6 +70,11 @@ def providers(settings: SettingsDep, engine: EngineDep) -> dict[str, Any]:
     return integ.providers(settings, engine)
 
 
+@router.post("/providers/{provider}/model-catalog")
+async def provider_catalog(provider: Literal["ollama", "anymodel"], settings: SettingsDep) -> dict[str, Any]:
+    return await integ.model_catalog(settings, provider)
+
+
 @router.put("/providers/routing")
 def set_routing(body: RoutingRequest, engine: EngineDep) -> dict[str, Any]:
     return integ.set_routing_mode(engine, body.mode, actor="ui")
