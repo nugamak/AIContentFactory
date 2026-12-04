@@ -255,7 +255,10 @@ function Studio({slug}:{slug:string}) {
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
         {saved?.compiled.sha256===compiled.sha256 && supportsComfyShot(compiled,row) &&
-          <button type="button" onClick={()=>exportFile(`comfy-shot-${row.number}-v${version}-${compiled.sha256.slice(0,12)}.json`,comfyShotRequest(compiled,row,planId,version))}>
+          <button type="button" onClick={()=>{
+            const request = comfyShotRequest(compiled,row,planId,version);
+            exportFile(`comfy-shot-${row.number}-v${version}-${request.prompt_id}.json`,request);
+          }}>
             {t("Скачать запрос для локального ComfyUI · 5 с","Download local ComfyUI request · 5 s")}</button>}</section>)}
         <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
         <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></article>}</fieldset>}
