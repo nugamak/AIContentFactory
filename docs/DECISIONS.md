@@ -590,3 +590,13 @@ This current authorization supersedes earlier task-specific instructions to stop
 Use `docs/oss/AUTONOMOUS_STATE.md` and `docs/oss/AUTONOMOUS_OSS_BACKLOG.md` for current OSS work, and keep applicable task records accurate. Preserve historical checkpoints instead of rewriting their old acceptance status. Report the concrete delivered capability, reused component, exact source revision, completed validation, remaining limitations and next work.
 
 This repository guidance is durable authorization, not a running process. A scheduled continuation must use an actually configured runner or task and its available environment. Do not claim that a separate Desktop session received a command, that local GPU work ran, or that background work is active without direct evidence.
+
+## 2026-12-04 — Reuse-first connected MVP
+
+The owner reprioritized the next release around a usable application connecting local and external AI services, daily presenter videos, discovery, clips from authorized long recordings, affiliate graphics and scheduled social publication. The owner clarified: "надо анализировать проверить oss проекты и взять от туда уже готовое решение".
+
+The OSS portfolio audit continues to select and qualify ready solutions for those workflows. Broad audit completion is not a release prerequisite. Defer additional custom video-generation, facial-rig, advanced OpenEdit/color and editable Blender-graphics research unless a demonstrated defect blocks the release. Preserve completed work and historical evidence.
+
+Follow [Reuse-first connected MVP](REUSE_FIRST_MVP.md) for the inspected baseline, candidate modules, evidence limits, workflow acceptance and two-chat ownership. Postiz, OpenShorts, ComfyUI, Ollama and LiveTalking are qualification candidates, not newly accepted production dependencies. Prefer existing API/CLI/service/module boundaries and retain working Factory infrastructure.
+
+The primary application chat owns complete workflows and main integration. The OSS chat qualifies and adapts ready components through isolated PRs. Standing engineering delegation remains effective. Existing OAuth, expenditure, rights and exact-master Review/publication contracts remain effective; this priority decision does not itself publish media or spend service credits.
