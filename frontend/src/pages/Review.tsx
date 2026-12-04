@@ -106,6 +106,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const client = useQueryClient();
   const { lang, locale } = useI18n();
   const whole = item.kind === "WHOLE_COMPOSITION";
+  const framingLabels = { FIT_BLUR: c.blur, CENTER: c.center, GENERAL_SHOT: c.generalShot };
   const mobile = useReviewMobile();
   const uiId = useId();
   const [view, setView] = useState<"preview" | "edit" | "history">("edit");
@@ -153,7 +154,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       if (stored && typeof stored === "object") {
         const d = stored as Partial<Draft>;
         if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
-          (d.framing === "FIT_BLUR" || d.framing === "CENTER") && (d.based === null || typeof d.based === "string") &&
+          (d.framing === "FIT_BLUR" || d.framing === "CENTER" || d.framing === "GENERAL_SHOT") && (d.based === null || typeof d.based === "string") &&
           (d.overrides === undefined || isCaptionDraft(d.overrides)) &&
           (d.openedit == null || isOpenEditDraft(d.openedit)) &&
           (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d, overrides: d.overrides ?? {} } as Draft;
@@ -444,7 +445,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           </div>
           {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
-          <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}><option value="FIT_BLUR">{c.blur}</option><option value="CENTER">{c.center}</option></select></label>
+          <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}>{Object.entries(framingLabels).map(([policy, label]) => <option key={policy} value={policy}>{label}</option>)}</select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
           <label><input type="checkbox" checked={draft.captions} disabled={!canWrite} aria-describedby={uiId + "-captions-help"}
             onChange={e => setDraft({ ...draft, captions: e.target.checked, openedit: e.target.checked ? draft.openedit : null })} /> {c.captions}</label>
@@ -500,7 +501,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <Card title={c.history} icon={<HistoryIcon />} meta={<span className="mono">{history.data.versions.length}</span>}>
         <p className="review-muted">{c.historyHint}</p>
         {!history.data.versions.length ? <p>{c.noHistory}</p> : <ol className="review-history">
-          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {v.framing === "FIT_BLUR" ? c.blur : c.center}{v.captions?.enabled && ` · ${c.captions}`}{v.openedit && " · OpenEdit"}</small>
+          {[...history.data.versions].reverse().map(v => <li key={v.id}><div><strong>v{v.version_no}</strong> {v.is_current && <Badge>{c.current}</Badge>}<span className="mono">{time(v.range.start_us)} → {time(v.range.end_us)}</span><small><time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString(locale)}</time> · {framingLabels[v.framing]}{v.captions?.enabled && ` · ${c.captions}`}{v.openedit && " · OpenEdit"}</small>
             {v.reviews.map((r, index) => <small className="review-history-decision" key={index}>{r.decision === "CLEARED" ? c.cleared : r.decision === "APPROVED" ? c.APPROVED : c.REJECTED}{r.reason_code ? ` · ${selectReason(r.reason_code)}` : ""}<time dateTime={r.decided_at}>{new Date(r.decided_at).toLocaleString(locale)}</time></small>)}
             {v.captions?.enabled && <Button disabled={busy} aria-label={`${c.downloadSrt} · v${v.version_no}`}
               onClick={() => void action(() => downloadSrt(`${path}/edit/versions/${v.id}/captions.srt`, `captions-v${v.version_no}-${v.id}.srt`))}>{c.downloadSrt}</Button>}</div>

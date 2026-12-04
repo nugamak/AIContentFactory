@@ -1,0 +1,129 @@
+{
+  "source_sha256": "d5fcaa95e23117706bbac90d1894ab8782f9dbe64523c7c78a50b5e817fda08e",
+  "source_rights_class": "LICENSED",
+  "source_video_seconds": 3596.266667,
+  "source_pixels": [
+    1108,
+    720
+  ],
+  "scope": "Real local Review edit on a retained ASR/ranking result. No new ASR, automatic subject detection or public upload.",
+  "upstream_revision": "ef99346820be1e72b29b35e3be23406a7e9bc015",
+  "upstream_decoded_frame_sha256": "7ce8778e4b5b910d4003e8370b8e230457e46e32e0eb620eebbe6757881480eb",
+  "upstream_control": "Pinned original general_filtergraph and blurred_backdrop on the first frame of the selected range.",
+  "results": [
+    {
+      "policy": "FIT_BLUR",
+      "version": "01M906Y81PKJJ2BN5CTSZTQD6E",
+      "artifact": "01M906Z95K6R2VZEE2RH08AFF1",
+      "range": {
+        "first_word": 798,
+        "last_word": 807,
+        "start_us": 248340000,
+        "end_us": 252430000,
+        "duration_us": 4090000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "playback": [
+        1080,
+        1920,
+        4.133333
+      ],
+      "sha256": "7686a840a541a329a71f67e83fc5f1d2366257a0983b47968d60aed1e4487027",
+      "qa": "PASS",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 1080,
+          "height": 1920,
+          "duration": "4.100000",
+          "nb_frames": "123"
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "duration": "4.090000",
+          "nb_frames": "193"
+        }
+      ],
+      "audio": "SHA256=fac85211c9a050402885f3bc5c608198272ccccb224cc775058415cf94fb602b",
+      "video_frames_hash": "70a3508f02eb763e7928f73ad3a9571bc6a94171cf5f7f1ed497924ff37db957"
+    },
+    {
+      "policy": "CENTER",
+      "version": "01M906ZENJKZ70REWN63939D77",
+      "artifact": "01M9070D7YD6MV37CF472Y46K4",
+      "range": {
+        "first_word": 798,
+        "last_word": 807,
+        "start_us": 248340000,
+        "end_us": 252430000,
+        "duration_us": 4090000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "playback": [
+        1080,
+        1920,
+        4.133333
+      ],
+      "sha256": "6ae10f06d024eac86045154adb0f305d75ac2888a26033ec7c2cd0f102712d60",
+      "qa": "PASS",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 1080,
+          "height": 1920,
+          "duration": "4.100000",
+          "nb_frames": "123"
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "duration": "4.090000",
+          "nb_frames": "193"
+        }
+      ],
+      "audio": "SHA256=fac85211c9a050402885f3bc5c608198272ccccb224cc775058415cf94fb602b",
+      "video_frames_hash": "09f9495998ec46aa3d65f70e4d11469a3524f20c271723d4dc72afa1f21c2e0c"
+    },
+    {
+      "policy": "GENERAL_SHOT",
+      "version": "01M9070HCWYN38VFB404QD2A9M",
+      "artifact": "01M9071KM8X0102YJSSYFCE4Y9",
+      "range": {
+        "first_word": 798,
+        "last_word": 807,
+        "start_us": 248340000,
+        "end_us": 252430000,
+        "duration_us": 4090000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "playback": [
+        1080,
+        1920,
+        4.133333
+      ],
+      "sha256": "b3c49883b028b9f5644dd561c39c0b1ba44bca3db3723a5f283680a244caf82c",
+      "qa": "PASS",
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 1080,
+          "height": 1920,
+          "duration": "4.100000",
+          "nb_frames": "123"
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "duration": "4.090000",
+          "nb_frames": "193"
+        }
+      ],
+      "audio": "SHA256=fac85211c9a050402885f3bc5c608198272ccccb224cc775058415cf94fb602b",
+      "video_frames_hash": "2a08bff8139877d84f713af7ac94f3bc3fde61f96e12d8be3956ee671b5afb84"
+    }
+  ]
+}

@@ -11,16 +11,26 @@ caller whose graph changes.
 from __future__ import annotations
 
 POLICIES = ("CENTER", "FIT_BLUR")
+CLIP_EDIT_POLICIES = (*POLICIES, "GENERAL_SHOT")
 
 
 def graphs(width: int, height: int, fps: int, blur: str, *, convert: str | None = None,
-           tag: str | None = None) -> dict[str, str]:
+           tag: str | None = None, clip_edit: bool = False) -> dict[str, str]:
     """{policy: graph} for a ``width`` x ``height`` output at ``fps``, the FIT_BLUR background blurred by ``blur``."""
     square = "scale='trunc(iw*sar/2)*2':ih" + (f":{convert}" if convert else "") + ",setsar=1"
     cover = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
     fit = f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     out = f"setsar=1,fps={fps},format=yuv420p" + (f",{tag}" if tag else "")
-    return {
+    result = {
         "CENTER": f"{square},{cover},{out}",
         "FIT_BLUR": f"{square},split=2[bg][fg];[bg]{cover},{blur}[b];[fg]{fit}[f];[b][f]overlay=(W-w)/2:(H-h)/2,{out}",
     }
+    if clip_edit:
+        # OpenShorts general_filtergraph at ef993468, MIT (tools/oss-probes/licenses/OpenShorts-MIT.txt).
+        # Grow wide shots to 42% of the canvas height. Preserve the full-width floor for
+        # square/portrait footage and bound the intermediate height for extra-tall sources.
+        fg_h = f"'min({height},2*ceil(max({int(height * 0.42)},{width}*ih/iw)/2))'"
+        foreground = f"scale=-2:{fg_h},crop=w='min(iw,{width})':h=ih"
+        result["GENERAL_SHOT"] = (f"{square},split=2[bg][fg];[bg]{cover},{blur}[b];"
+                                  f"[fg]{foreground}[f];[b][f]overlay=(W-w)/2:(H-h)/2,{out}")
+    return result
