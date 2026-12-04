@@ -1,0 +1,280 @@
+{
+  "integrated_revision": "5cd103dfb0ed64c275c41e21aac9e18cfe7c034b",
+  "sherpa_revision": "f1a4ab137394009666e4e0dd18bd143c0f4bd22f",
+  "wheel": "sherpa-onnx==2.0.3",
+  "model_packages": {
+    "en_US-joe-medium": {
+      "original_sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+      "archive_sha256": "261b903a1fb2ce621e2b5b14233cd41223c3b9f9590f896c11daee4df22d9bd3",
+      "packaged_model_sha256": "5c262f54364ad8c75e5c536c2fba9a54a7375b605fcb14a3876013247a1caa6c",
+      "packaged_tokens_sha256": "da19d3f9a439574f66c072baafced1d1c79f42d8c5981619ea9274a7ab0dbba5",
+      "original_tensor_count": 405,
+      "packaged_tensor_count": 396,
+      "matching_tensors": 27,
+      "same_graph": false,
+      "original_compound_tokens": [
+        "aɪ",
+        "aʊ",
+        "ɔɪ",
+        "eɪ",
+        "oʊ"
+      ],
+      "packaged_compound_tokens": []
+    },
+    "ru_RU-denis-medium": {
+      "original_sha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841",
+      "archive_sha256": "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300",
+      "packaged_model_sha256": "75c9f1117d5e4a620a20cb665408adc0828699f4a7a2eb44a233f8c34096be04",
+      "packaged_tokens_sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+      "original_tensor_count": 405,
+      "packaged_tensor_count": 396,
+      "matching_tensors": 27,
+      "same_graph": false,
+      "original_compound_tokens": [
+        "aɪ",
+        "aʊ",
+        "ɔɪ",
+        "eɪ",
+        "oʊ"
+      ],
+      "packaged_compound_tokens": []
+    }
+  },
+  "asr_model": {
+    "role": "small",
+    "repo": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "hashes_verified": true,
+    "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+    "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+  },
+  "asr_protocol": "CPU int8, 4 threads, beam 5, temperature zero, explicit language, no VAD, zero pad to 15 seconds; casefold and word tokens for edit distance",
+  "trials": [
+    {
+      "engine": "sherpa",
+      "voice": "denis",
+      "take": 0,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 3.6668,
+      "completed_s": 3.9927,
+      "duration_s": 3.0779,
+      "sha256": "84a66933e87985ca84bba2a09d3461281803b6691b457deb36063e09b881f85a",
+      "peak_process_tree_rss_mib": 213.32,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "denis",
+      "take": 0,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 2.5342,
+      "completed_s": 2.7099,
+      "duration_s": 3.7268,
+      "sha256": "7b5fb411a984e379e46af3a65416a6d996d53bed713abb420629413efc2b497c",
+      "peak_process_tree_rss_mib": 204.23,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "sherpa",
+      "voice": "joe",
+      "take": 0,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 3.5527,
+      "completed_s": 3.8028,
+      "duration_s": 2.731,
+      "sha256": "922963c5d41ef2c32fa7bc348f320ec74775f9deb5e0bdfa4544e74382b34933",
+      "peak_process_tree_rss_mib": 195.23,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "joe",
+      "take": 0,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 2.5851,
+      "completed_s": 2.7437,
+      "duration_s": 3.4017,
+      "sha256": "9562dd28beb18bba334235828d57463680a14d7b90caea6c590f68654124d719",
+      "peak_process_tree_rss_mib": 186.48,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "denis",
+      "take": 1,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 2.6577,
+      "completed_s": 2.8586,
+      "duration_s": 3.7616,
+      "sha256": "f3453efc20e8fce36c9c7f7f93e1c3bd705bad31311b447880266f3a8a81fdd0",
+      "peak_process_tree_rss_mib": 204.92,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "sherpa",
+      "voice": "denis",
+      "take": 1,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 3.7937,
+      "completed_s": 4.1657,
+      "duration_s": 3.0937,
+      "sha256": "a018bc66ead161bd501d723cd7d9ff4678e01cd7ce57da00b48420ec4966cd11",
+      "peak_process_tree_rss_mib": 211.67,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "joe",
+      "take": 1,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 2.9633,
+      "completed_s": 3.1697,
+      "duration_s": 3.4249,
+      "sha256": "d676a3fbe1bd20d91925a9543a0945589ae607e248ccee8d952454aa9d8dd74d",
+      "peak_process_tree_rss_mib": 186.75,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "sherpa",
+      "voice": "joe",
+      "take": 1,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 4.0084,
+      "completed_s": 4.2666,
+      "duration_s": 2.6957,
+      "sha256": "06f2f91f99bb20e95165a69f45aa1c450dd00a669a1c52f901205df65da8698b",
+      "peak_process_tree_rss_mib": 195.83,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "sherpa",
+      "voice": "denis",
+      "take": 2,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 4.3564,
+      "completed_s": 4.7015,
+      "duration_s": 3.039,
+      "sha256": "c184629aa971644ca7acc335f01582e7ec5a0944553a96dcfb4e2e275e86b9e7",
+      "peak_process_tree_rss_mib": 213.05,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "denis",
+      "take": 2,
+      "text": "Привет! Сегодня мы записываем новую реплику.",
+      "first_audio_s": 2.6166,
+      "completed_s": 2.808,
+      "duration_s": 3.7036,
+      "sha256": "8ff3e25c9435f01bd32945abdecbef2fe6f84222a89bb69d4dac49c188f999a8",
+      "peak_process_tree_rss_mib": 203.82,
+      "recognized": "Привет! Сегодня мы записываем новую реплику.",
+      "words": 6,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "sherpa",
+      "voice": "joe",
+      "take": 2,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 3.6615,
+      "completed_s": 3.9535,
+      "duration_s": 2.8089,
+      "sha256": "a5950f1b8bdd0bee78cc3e028ffba1bc6c6487999d7db79f65d9928b54da9299",
+      "peak_process_tree_rss_mib": 196.69,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    },
+    {
+      "engine": "piper",
+      "voice": "joe",
+      "take": 2,
+      "text": "Welcome back. Today we are recording a new line.",
+      "first_audio_s": 2.7042,
+      "completed_s": 2.8754,
+      "duration_s": 3.3669,
+      "sha256": "6d0a8311ecedcdf34fda588a9b2ef4c06a9d2997740580dfeb5848b5cb06e35b",
+      "peak_process_tree_rss_mib": 186.44,
+      "recognized": "Welcome back. Today we are recording a new line.",
+      "words": 9,
+      "word_edits": 0,
+      "passed_factory_pcm": true
+    }
+  ],
+  "integrated_path_checks": {
+    "revision": "5cd103dfb0ed64c275c41e21aac9e18cfe7c034b",
+    "guard_commit": "ee785fa1",
+    "real_local_profiles": [
+      "piper-denis-ru/1",
+      "piper-joe-en-us/1"
+    ],
+    "cases": [
+      {
+        "field": "avatar_piper_models",
+        "path_kind": "UNC",
+        "target_file_probes": 0,
+        "junction_entry_inspected": false
+      },
+      {
+        "field": "avatar_piper_bin",
+        "path_kind": "UNC",
+        "target_file_probes": 0,
+        "junction_entry_inspected": false
+      },
+      {
+        "field": "avatar_piper_models",
+        "path_kind": "remote_drive",
+        "target_file_probes": 0,
+        "junction_entry_inspected": false
+      },
+      {
+        "field": "avatar_piper_bin",
+        "path_kind": "remote_drive",
+        "target_file_probes": 0,
+        "junction_entry_inspected": false
+      },
+      {
+        "field": "avatar_piper_models",
+        "path_kind": "real_local_junction",
+        "target_file_probes": 0,
+        "junction_entry_inspected": true
+      },
+      {
+        "field": "avatar_piper_bin",
+        "path_kind": "real_local_junction",
+        "target_file_probes": 0,
+        "junction_entry_inspected": true
+      }
+    ]
+  }
+}
