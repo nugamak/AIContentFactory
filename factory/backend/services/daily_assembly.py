@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from factory.backend.core.ids import sha256_hex
 from factory.backend.creative import reference_cut as cuts
+from factory.backend.creative import returned_take
 from factory.backend.creative.models import CreativeReference
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -39,15 +40,21 @@ def _grant(payload):
     return None
 
 
-def _validate(conn, packet, payload):
+def _validate(conn, packet, payload, *, prepare=False):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
-    cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
+    imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
                             push_in_shots=payload.get("push_in_shots", ()), lines=payload.get("lines", ()),
                             partner_banner=payload.get("partner_banner"))
+    if prepare and imported:
+        payload["returned_takes"] = imported
+    elif imported != payload.get("returned_takes", {}):
+        daily.fail("CUT_TAKE_CHANGED")
 
 
 def _verify_binding(receipt, packet, payload):
+    if returned_take.bindings(receipt.get("frames", [])) != payload.get("returned_takes", {}):
+        daily.fail("CUT_OUTPUT_CHANGED")
     banner = payload.get("partner_banner")
     if receipt.get("partner_banner") != (cuts.banner_receipt(banner) if banner else None):
         daily.fail("CUT_OUTPUT_CHANGED")
@@ -112,6 +119,25 @@ def options(engine, slug, entry_id):
     return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
 
 
+def attach_take(engine, slug, entry_id, grant):
+    with write_transaction(engine) as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        shots = cuts.selection_options(conn, slug, packet)
+        shot = next((s for s in shots if s["scene_id"] == grant["scene_id"]), None)
+        if not shot:
+            daily.fail("CUT_PACKET_STALE")
+        return returned_take.attach(conn, daily._account(conn, slug), packet["packet_sha256"], shot, grant)
+
+
+def withdraw_take(engine, slug, entry_id, body):
+    with write_transaction(engine) as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        if packet["packet_sha256"] != body["packet_sha256"]:
+            daily.fail("CUT_PACKET_STALE")
+        return returned_take.withdraw(conn, daily._account(conn, slug), packet["packet_sha256"],
+                                      body["scene_id"], body["digest"], body["grant_sha256"])
+
+
 def status(engine, slug, entry_id, job_id=None):
     packet = daily.production_packet(engine, slug, entry_id)
     with engine.connect() as conn:
@@ -146,7 +172,7 @@ def enqueue(engine, slug, entry_id, body):
         previous = body.get("previous_job_id")
         if previous:
             payload["previous_job_id"] = previous
-        _validate(conn, packet, payload)
+        _validate(conn, packet, payload, prepare=True)
         spec = JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account)
         query = _jobs(account, entry_id)
         existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()

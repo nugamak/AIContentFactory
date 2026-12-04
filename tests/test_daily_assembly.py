@@ -86,6 +86,62 @@ def add_recording(api, body):
     return {**body, "narration": {"digest": response["digest"], "rights": "OWN", "evidence": "Test recording"}}
 
 
+def test_returned_mp4_stays_on_its_frozen_shot_and_requires_current_permission(story, migrated, tmp_path):
+    api, engine, _, selected, _, _ = story
+    root, body = request_for(story)
+    options = ok(api.get(root + "-options"))
+    shot, other = options["shots"][:2]
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    path = tmp_path / "synthetic-provider-output.mp4"
+    subprocess.run([encoding_binary(tools.ffmpeg, "ffmpeg"), "-v", "error", "-f", "lavfi", "-i",
+        "testsrc2=size=128x96:rate=24:duration=6", "-c:v", "libx264", "-threads", "1", str(path)],
+        check=True, timeout=30)
+    data = path.read_bytes()
+    digest = sha256(data).hexdigest()
+    upload = "/creative-library/references?media=video&rights=LICENSED"
+    grant = {"packet_sha256": body["packet_sha256"], "scene_id": shot["scene_id"], "direction_sha256": shot["direction_sha256"],
+             "digest": digest, "rights": "LICENSED", "evidence": "Original synthetic footage for a local edit",
+             "provider": "Offline test renderer", "fictional_visual_only": True}
+    def attach(**changes):
+        return api.post(root + "/returned-takes", headers=UI, json={**grant, **changes})
+    ok(api.post("/api/accounts/food" + upload, headers=UI, content=data))
+    assert attach().json()["detail"]["code"] == "CUT_TAKE_UNAVAILABLE"
+    ok(api.post("/api/accounts/gaming" + upload, headers=UI, content=data))
+    assert attach(packet_sha256="0"*64).status_code == 409
+    assert attach(direction_sha256="0"*64).status_code == 409
+    assert attach(fictional_visual_only=False).status_code == 422
+    assert attach(digest=selected[0]).json()["detail"]["code"] == "CUT_TAKE_CHARACTER_REFERENCE"
+    identity = ok(attach())["grant_sha256"]
+    assert ok(attach())["grant_sha256"] == identity
+    assert attach(rights="OWN").status_code == 409
+    shots = ok(api.get(root + "-options"))["shots"]
+    assert shot["prompt"] and [o["grant_sha256"] for o in shots[0]["options"] if o["digest"] == digest] == [identity]
+    assert not any(o["digest"] == digest for s in shots[1:] for o in s["options"])
+    choices = [digest, *selected[1:]]
+    def queue(items):
+        return api.post(root, headers=UI, json={**body, "choices": items})
+    assert queue([selected[0],digest,*selected[2:]]).status_code == 409
+    job = ok(queue(choices))["job_id"]
+    assert ok(queue(choices))["job_id"] == job
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    with TestClient(create_app(settings)) as restarted:
+        params = {"job_id": job}
+        receipt = ok(restarted.get(root + "/receipt", params=params))
+        frame = receipt["frames"][0]
+        assert (frame["scene_id"], frame["sha256"], frame["grant_sha256"], frame["rights"], frame["provider"]) == (
+            shot["scene_id"], digest, identity, "LICENSED", grant["provider"])
+        assert receipt["audio"] == "silent_aac" and receipt["duration_s"] == 15
+        withdraw = {"packet_sha256":body["packet_sha256"], "scene_id":shot["scene_id"], "digest":digest, "grant_sha256":identity}
+        url = root + "/returned-takes/withdraw"
+        assert restarted.post(url, headers=UI, json={**withdraw,"scene_id":other["scene_id"]}).status_code == 404
+        assert ok(restarted.post(url, headers=UI, json=withdraw)) == {"withdrawn": True}
+        assert ok(restarted.post(url, headers=UI, json=withdraw)) == {"withdrawn": True}
+        assert restarted.get(root + "/receipt", params=params).status_code == 409
+        assert not any(o["digest"] == digest for s in ok(restarted.get(root + "-options"))["shots"] for o in s["options"])
+    assert attach().status_code == 409
+
+
 @pytest.mark.parametrize("moving", [False, True])
 def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, migrated, moving):
     api, engine, packet, selected, actor, character = story

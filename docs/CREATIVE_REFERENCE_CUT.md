@@ -2,6 +2,14 @@
 
 Export the production packet from an account's daily entry. In each shot choose a pinned PNG, JPEG or H.264 MP4 from that account. The editor uses the frozen shot timing and checks the current character version for withdrawal or changed permissions. Selections require a fictional cast and documented OWN or LICENSED rights with no exclusions or real-person likeness.
 
+### Bring a shot back from a provider
+
+In the account’s Daily assignment, expand **Edit a video from references**. Open **Import a take from a provider** under the intended shot to read its frozen prompt. If you have already made a take with an external application or website, choose the local H.264 MP4 (up to 4 MiB), identify the provider, record your editing permission and confirm that no real person appears. Factory sends no prompt or reference to the provider.
+
+Choose **Attach to this shot**, then select that take in the shot’s source list. The edit uses the picture track. Add narration separately when needed. The existing assembly job pins the account, frozen packet, shot direction, source SHA-256 and permission record. Its receipt identifies the provider as reported by the operator. **Withdraw for this shot** removes that permission and prevents further assembly or retrieval through the Daily edit. Previously exported copies remain with their recipients.
+
+The completed edit can be played in Daily and handed to a new Review. Permission for local editing does not grant publishing rights or approve a master.
+
 Run from the same installation and data directory as the account. Repeat `--shot` once per shot in storyboard order.
 
 For detailed motion references, an operator can set `FACTORY_REFERENCE_CUT_VIDEO_CRF=18` in the worker or CLI environment before rendering a new cut. The value controls libx264 quality when recompressing video shots. Smaller values preserve more detail and increase file size. The allowed range is 0 through 51. The receipt of a cut using this setting records `reference_video_crf`. An unset value uses the encoder's default. Reopening an existing Daily export retrieves its original media and receipt.

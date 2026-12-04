@@ -16,6 +16,7 @@ from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.core.ids import hash_payload, sha256_hex
 from factory.backend.creative.models import CreativeReference, CreativeVersion
+from factory.backend.creative import returned_take
 from factory.backend.creative.still_camera import push_in_filter
 from factory.backend.database.base import write_transaction
 from factory.backend.review.service import ReviewError
@@ -79,12 +80,16 @@ def selection_options(conn, slug, packet):
         CreativeReference.account_id == account, CreativeReference.digest.in_(digests),
         CreativeReference.media_type.in_(FORMATS))))
     choices = []
+    imported = returned_take.eligible(conn, account, packet["packet_sha256"])
     for shot in shots:
         refs = shot["references"]
         options = [{k: ref[k] for k in ("digest", "role", "media")} for ref in refs
                    if ref["digest"] in available and _eligible(ref, current)
                    and sum(r["digest"] == ref["digest"] for r in refs) == 1]
-        choices.append({"number": shot["number"], "scene_id": shot["scene_id"],
+        options.extend({"digest": digest, "role": "returned_take", "media": "video", "provider": grant["provider"],
+                        "grant_sha256": identity}
+                       for (scene, digest), (grant, identity) in imported.items() if scene == shot["scene_id"])
+        choices.append({"number": shot["number"], "scene_id": shot["scene_id"], "prompt": shot["prompt"],
                         "direction_sha256": _direction_key(shot), "options": options})
     return choices
 
@@ -100,6 +105,7 @@ def validate_selection(conn, slug, packet, choices, narration_grant=None, *, pus
     _narration(conn, slug, narration_grant, with_bytes=False)
     if partner_banner:
         _banner(conn, slug, partner_banner, with_bytes=False)
+    return returned_take.bindings(frames)
 
 
 def banner_receipt(grant):
@@ -136,7 +142,18 @@ def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
     if len(choices) != len(shots):
         refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
     frames = []
+    imported = returned_take.eligible(conn, account, packet["packet_sha256"])
     for shot, digest in zip(shots, choices, strict=True):
+        bound = imported.get((shot["scene_id"], digest))
+        if bound:
+            grant, identity = bound
+            if grant["direction_sha256"] != _direction_key(shot):
+                refuse("CUT_PACKET_STALE")
+            frames.append({"shot": shot["number"], "scene_id": shot["scene_id"], "start_s": shot["start_s"],
+                           "end_s": shot["end_s"], "direction_sha256": grant["direction_sha256"], "sha256": digest,
+                           "role": "returned_take", "provider": grant["provider"], "grant_sha256": identity,
+                           "rights": grant["rights"], "rights_evidence_sha256": sha256_hex(grant["evidence"])})
+            continue
         matches = [r for r in shot["references"] if r["digest"] == digest]
         if len(matches) != 1 or matches[0]["media"] not in ("image", "video"):
             refuse("CUT_SELECT_ONE_PINNED_VISUAL_REFERENCE")
