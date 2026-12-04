@@ -33,11 +33,27 @@ Inspect the current versions before implementing:
 [discovery](../factory/backend/discovery/ranking.py),
 [branding UI](../frontend/src/pages/Branding.tsx).
 
+## Unattended operation after one-time setup
+
+The owner's next clarification is that Factory should find videos, obtain them and produce clips automatically after the computer and profile are configured. Treat unattended operation as a release requirement. A permanent Codex conversation is not the application scheduler.
+
+A saved account profile defines topics/language, allowed source channels or queries, acquisition permissions, clip length/count, caption and partner-graphic templates, destination accounts, cadence/time zone, disk limits and any already authorized spending limit. Discovery, acquisition and processing then run without per-video prompts. A blocked source or rejected candidate must not stop independent eligible work.
+
+Qualify **yt-dlp** for supported recordings/playlists and **Streamlink** for supported live captures. Their existence does not prove that every source is downloadable. yt-dlp provides a download archive and partial-download continuation; Factory still owns the durable source/artifact/job/publication identities. Live recording needs a time/disk bound and cannot recover a missed interval unless a source recording or DVR is available. Preserve existing source-rights requirements.
+
+Expose automatic processing and automatic publication as separate profile settings. Fully unattended publication requires an explicitly enabled account policy with eligible sources, output checks, destination and volume limits. Extend the current Review/publication contract deliberately: record a policy decision for the exact final master, account and policy version; do not fabricate a human approval or reuse an earlier master's APPROVED state. Re-rendering invalidates the previous decision. Items outside the policy enter an exceptions queue while eligible items continue. This describes the requested product capability; no live account, spending or publication is activated by this document.
+
+The Windows runner must start through a configured startup mechanism, retain its queue across restarts, wait for the configured network connection, and resume interrupted work where the upstream supports it. Reconcile ambiguous external submission results before retrying. Enforce one active job per protected resource, bounded retries, disk retention and a visible Pause control. The local machine must be powered on and awake; 24/7 execution needs an always-on machine or an independently deployed runner.
+
+Acceptance must demonstrate a new permitted source item being discovered, downloaded, clipped, rendered and evaluated through the normal application, followed by a repeat scan and an interruption/restart without duplicate outputs. Publication acceptance is separate for the selected destination and configured policy. Include a sustained scheduled run and at least one source failure that leaves the rest of the queue progressing. Report ordinary operation without manual clicks and the exact exceptional cases that still need owner action, such as renewed account consent.
+
+Official acquisition references: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Streamlink capture options](https://streamlink.github.io/cli.html), [Streamlink Windows installation](https://streamlink.github.io/install.html). Documentation and the yt-dlp archive implementation were reviewed; a Windows download or live-recording acceptance has not been run in this pass.
+
 ## Three product workflows
 
 ### A. Long recording to publishable clips
 
-Owned or otherwise authorized recording/import -> transcription and meaningful candidate ranges -> operator adjusts boundaries and vertical framing -> captions and optional partner graphic -> new reviewed master -> connected publisher -> external publication ID and URL.
+Owned or otherwise authorized recording/import -> automatic transcription, meaningful candidate selection and vertical framing under the saved profile -> captions and optional partner graphic -> exact-master policy or human Review decision -> connected publisher -> external publication ID and URL. Operator correction is optional; candidates outside the configured policy enter the exceptions queue.
 
 Qualify dialogue/interview and recorded-stream cases separately. Film excerpts require appropriate source rights; transcript-based selection alone is not demonstrated understanding of silent action. Live capture is a later input capability unless a ready component can pass the required bounded test.
 
@@ -59,6 +75,8 @@ These are candidates with stated evidence, not adopted production dependencies. 
 
 | Need | First candidates | Evidence checked in this pass | Next practical gate |
 |---|---|---|---|
+| Automatic source acquisition | yt-dlp; existing Discovery for candidate selection | Official download/archive/resume and Windows documentation; selected archive implementation | One permitted source -> new item -> complete local file with provenance; repeat scan and interrupted download without duplicate ingestion |
+| Live-stream input | Streamlink | Official capture/wait/duration and Windows documentation | One permitted supported stream, bounded recording, playable file, orderly handoff and explicit treatment of unavailable intervals |
 | Multi-platform publishing | Postiz; existing native YouTube/X paths as comparison | Selected current Postiz public API controller, post service, Instagram providers and settings DTO; official scheduling/media/self-host documentation | One pinned deployment, connected target account, media upload, draft, scheduled approved publication, returned platform ID/URL, interrupted-response recovery without duplicate publication |
 | Better clips and vertical framing | OpenShorts plus existing Factory S1 | Current selection, reframing and LLM adapter source; root and cloud licenses | Compare the existing S1 result and selected ready component on the same permitted interview and stream recording. Adopt only the needed improvement or a supported service boundary. |
 | Local generation | ComfyUI; Freefield workflow manifests as secondary candidates | ComfyUI server API; existing Factory inventory for Freefield | One pinned graph, supported local models/nodes, a real scene result, persisted prompt ID and recovery after interrupted waiting; measure the owner's GPU use |
