@@ -1,5 +1,4 @@
 """Account-scoped offline authoring. Only explicit writes append creative revisions."""
-from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
@@ -14,7 +13,6 @@ from factory.backend.core.ids import hash_payload, sha256_hex
 from factory.backend.creative.compiler import catalog, compile_plan, groups, profiles
 from factory.backend.creative.contracts import Character, Consent, Plan
 from factory.backend.creative.models import CreativeReference, CreativeVersion
-from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Account
 
 router = APIRouter(prefix="/api/accounts/{slug}/creative-library", tags=["creative-library"])
@@ -23,14 +21,7 @@ Write = Annotated[Session, Depends(deps.write_session)]
 Kind = Literal["character","consent","plan"]
 
 
-def version_session(request: Request) -> Iterator[Session]:
-    # Pin the writer before reading the expected version or its references.
-    with write_transaction(deps.engine(request)) as connection:
-        with Session(connection) as session, session.begin():
-            yield session
-
-
-VersionWrite = Annotated[Session, Depends(version_session)]
+VersionWrite = Annotated[Session, Depends(deps.short_write_session)]
 
 
 def fail(status, code):

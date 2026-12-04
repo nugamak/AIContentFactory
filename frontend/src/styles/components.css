@@ -172,6 +172,17 @@
   white-space: nowrap;
 }
 
+.chip--example {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  white-space: normal;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chip--example svg { flex-shrink: 0; }
+
 .chip svg {
   width: 12px;
   height: 12px;

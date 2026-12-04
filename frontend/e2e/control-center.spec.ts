@@ -144,7 +144,8 @@ test("gaming defaults to auto discovery and a topic is optional and temporary", 
 
   await active.getByRole("button", { name: "End now" }).click();
   await active.getByRole("button", { name: "End", exact: true }).click();
-  await expect(active.getByText("Auto discovery")).toBeVisible();
+  await expect(active.getByRole("button", { name: "End now" })).toHaveCount(0);
+  await expect(active.getByText("Auto discovery", { exact: true })).toBeVisible();
 });
 
 test("discovery settings are saved as a new config version", async ({ page }) => {
@@ -161,16 +162,24 @@ test("discovery settings are saved as a new config version", async ({ page }) =>
 });
 
 test("manual search is a one-time request", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/a/gaming/discovery?view=settings");
   await page.getByRole("radiogroup", { name: "Discovery mode" }).getByLabel(/Manual search/).check();
-  await page.getByLabel("What do you want the factory to find?").fill("Find recent completed streams with funny moments.");
+  const example = page.getByRole("button", { name: "Completed streams from the last 3 days with big reactions" });
+  await expect(example).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await example.click();
+  const instruction = page.getByLabel("What do you want the factory to find?");
+  await expect(instruction).toHaveValue("Completed streams from the last 3 days with big reactions");
+  await instruction.fill("Find recent completed streams with funny moments.");
   await page.getByRole("button", { name: "Save for next run" }).click();
   await expect(page.getByText("Request saved for the next run")).toBeVisible();
   const active = page.getByRole("region", { name: "Active now" });
   await expect(active.getByText("One-time request")).toBeVisible();
   await active.getByRole("button", { name: "End now" }).click();
   await active.getByRole("button", { name: "End", exact: true }).click();
-  await expect(active.getByText("Auto discovery")).toBeVisible();
+  await expect(active.getByRole("button", { name: "End now" })).toHaveCount(0);
+  await expect(active.getByText("Auto discovery", { exact: true })).toBeVisible();
 });
 
 test("queue reflects the backend and accepts a self-test", async ({ page }) => {

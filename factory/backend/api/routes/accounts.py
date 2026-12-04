@@ -20,7 +20,7 @@ from factory.backend.services.youtube_verification import ChannelVerification
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
 ReadSession = Annotated[Session, Depends(deps.read_session)]
-WriteSession = Annotated[Session, Depends(deps.write_session)]
+WriteSession = Annotated[Session, Depends(deps.short_write_session)]
 
 Words = list[Annotated[str, Field(min_length=1, max_length=80)]]
 

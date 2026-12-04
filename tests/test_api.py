@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
 import pytest
+from sqlalchemy import event, select
 from fastapi.testclient import TestClient
 
 from factory.backend.api.app import create_app
-from factory.backend.database.base import make_engine, make_session_factory
+from factory.backend.database.base import make_engine, make_session_factory, write_transaction
+from factory.backend.database.models import AuditLog
 from factory.backend.jobs.queue import JobQueue, JobSpec
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.services.config_service import seed_from_files
@@ -100,6 +106,45 @@ def test_specific_topic_is_optional_and_falls_back_to_auto(client):
     assert r.status_code == 200
     assert r.json()["discovery"]["mode"] == "AUTO_DISCOVERY"
     assert r.json()["overrides"] == []
+
+
+def test_end_override_waits_for_another_writer_and_audits_once(client):
+    created = client.post("/api/accounts/gaming/topic", headers=UI, json={"topic": "Test"})
+    assert created.status_code == 200
+    [override] = created.json()["overrides"]
+    url = f"/api/accounts/gaming/overrides/{override['id']}"
+    engine = client.app.state.engine
+    boundary = Event()
+
+    def before_execute(conn, cursor, statement, params, context, many):
+        if statement == "BEGIN IMMEDIATE":
+            boundary.set()
+
+    def on_error(context):
+        if getattr(context.original_exception, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_BUSY:
+            boundary.set()
+
+    writer = make_engine(str(engine.url))
+    event.listen(engine, "before_cursor_execute", before_execute)
+    event.listen(engine, "handle_error", on_error)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with write_transaction(writer):
+                pending = pool.submit(client.delete, url, headers=UI)
+                assert boundary.wait(timeout=10)
+            response = pending.result(timeout=10)
+    finally:
+        event.remove(engine, "before_cursor_execute", before_execute)
+        event.remove(engine, "handle_error", on_error)
+        writer.dispose()
+    assert response.status_code == 200
+    assert response.json()["overrides"] == []
+    assert response.json()["discovery"]["mode"] == "AUTO_DISCOVERY"
+    assert client.delete(url, headers=UI).status_code == 200
+    with engine.connect() as conn:
+        assert conn.scalars(select(AuditLog.detail).where(
+            AuditLog.action == "discovery.override.disable"
+        )).all() == [{"override_id": override["id"]}]
 
 
 def test_empty_topic_is_rejected(client):
