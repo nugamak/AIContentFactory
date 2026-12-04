@@ -485,7 +485,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
       (videoMode === "master" && masterSelected
         ? <PublicationReadiness key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
-            accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact}
+            slug={slug} accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact}
             sourceId={editData.source?.id} c={c} />
         : <p className="review-muted">{c.readinessSelect}</p>)}
     {editData.source?.id && <SourceRights key={editData.source.id} accountPath={base(slug)}

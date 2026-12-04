@@ -21,7 +21,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import openedit, service
 from factory.backend.review.openedit import Options as OpenEditOptions
-from factory.backend.services import publication_attempts, publications, youtube_markers
+from factory.backend.services import publication_attempts, publications, x_publication, youtube_markers
 from factory.backend.services.youtube_reconciliation import MARKER_PATTERN
 from factory.backend.services.youtube_google import VerificationError
 
@@ -198,6 +198,27 @@ def publication_readiness(slug: str, item_id: ID, body: PublicationReadinessBody
     return _call(lambda: service.publication_readiness(engine, paths, account, item_id,
                                                        edit_version_id=body.edit_version_id,
                                                        artifact_id=body.artifact_id))
+
+
+class XPreparationBody(PublicationReadinessBody):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    decision_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
+    rights_version: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    user_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
+    text: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/content-items/{item_id}/x-preparation")
+def prepare_x(slug: str, item_id: ID, body: XPreparationBody, request: Request, response: Response) -> dict:
+    """Reserve the native operator job locally. Execution has a separate operator gate."""
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    row = _call(lambda: x_publication.prepare(engine, paths, account=account, item_id=item_id,
+                edit_id=body.edit_version_id, **body.model_dump(exclude={"edit_version_id"})))
+    return {key: row[key] for key in ("job_id", "manifest_sha256", "content_item_id", "edit_version_id",
+            "artifact_id", "decision_id", "rights_version", "sha256", "user_id", "text")}
 
 
 class PublicationPreparationBody(BaseModel):
