@@ -18,7 +18,7 @@ from factory.backend.jobs import social_journal
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import master, render
-from factory.backend.services import social_providers
+from factory.backend.services import social_hub, social_providers
 from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, studio
 from test_creative_reference_cut import story
@@ -80,7 +80,7 @@ def test_whole_cut_approval_and_revoked_source(story, migrated, monkeypatch, leg
                 .where(ReviewDecision.content_item_id == link["item_id"])).one()
             assert approval[0] == approval[1]
             assert approval[2]["qa"]["audio_intent"] == "INTENTIONAL_SILENCE"
-        _check_mock_publication(api, engine, settings, assembly, path, link, master_id, approval[0])
+        _check_mock_publication(api, engine, settings, assembly, path, link, master_id, approval[0], monkeypatch)
         assert ok(api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI,
                           json={**character, "references": []}))["version"] == 2
         revoked = api.post(path + "/review", headers=UI, json=decision)
@@ -102,7 +102,7 @@ def test_whole_cut_approval_and_revoked_source(story, migrated, monkeypatch, leg
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
-def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest):
+def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest, monkeypatch):
     social = "/api/accounts/gaming/social"
     hub = ok(api.get(social))
     choice, = [candidate for candidate in hub["masters"] if candidate["artifact_id"] == master_id]
@@ -114,16 +114,20 @@ def _check_mock_publication(api, engine, settings, assembly, path, link, master_
     api_path = social + "/connections"
     destination = ok(api.put(api_path, headers=UI, json={"platform": "X", "external_id": "301",
                      "label": "Offline fixture", "scopes": social_providers.CATALOG["X"]["required_scopes"]}))
-    plan = {"request_id": str(uuid4()), "master": binding, "timezone": hub["timezone"],
-            "local_time": utcnow().astimezone(ZoneInfo(hub["timezone"])).strftime("%Y-%m-%dT%H:%M"),
-            "targets": [{"connection_id": destination["id"], "version": destination["version"], "text": "Test cut"}]}
-    refused = api.post(social + "/plans", headers=UI, json=plan)
-    assert refused.json()["detail"]["code"] == "DAILY_MASTER_HANDOFF_REQUIRED"
-    assert ok(api.post(assembly.removesuffix("/assembly") + "/bind-master", headers=UI, json=binding))["master"] == binding
-    wrong = {**plan, "master": {**binding, "sha256": "0"*64}}
-    assert api.post(social + "/plans", headers=UI, json=wrong).json()["detail"]["code"] == "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
-    scheduled = ok(api.post(social + "/plans", headers=UI, json=plan))
-    assert ok(api.post(social + "/plans", headers=UI, json=plan)) == scheduled
+    # These requests exercise approval and handoff using one due slot, even across a wall-clock minute boundary.
+    slot = utcnow()
+    with monkeypatch.context() as clock:
+        clock.setattr(social_hub, "utcnow", lambda: slot)
+        plan = {"request_id": str(uuid4()), "master": binding, "timezone": hub["timezone"],
+                "local_time": slot.astimezone(ZoneInfo(hub["timezone"])).strftime("%Y-%m-%dT%H:%M"),
+                "targets": [{"connection_id": destination["id"], "version": destination["version"], "text": "Test cut"}]}
+        refused = api.post(social + "/plans", headers=UI, json=plan)
+        assert refused.json()["detail"]["code"] == "DAILY_MASTER_HANDOFF_REQUIRED"
+        assert ok(api.post(assembly.removesuffix("/assembly") + "/bind-master", headers=UI, json=binding))["master"] == binding
+        wrong = {**plan, "master": {**binding, "sha256": "0"*64}}
+        assert api.post(social + "/plans", headers=UI, json=wrong).json()["detail"]["code"] == "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
+        scheduled = ok(api.post(social + "/plans", headers=UI, json=plan))
+        assert ok(api.post(social + "/plans", headers=UI, json=plan)) == scheduled
     job_id, = scheduled["jobs"]
     with engine.connect() as conn:
         job = conn.execute(select(Job.__table__).where(Job.stage == social_journal.STAGE)).mappings().one()
