@@ -258,6 +258,10 @@ function Studio({slug}:{slug:string}) {
           <button type="button" onClick={()=>{
             const request = comfyShotRequest(compiled,row,planId,version);
             exportFile(`comfy-shot-${row.number}-v${version}-${request.prompt_id}.json`,request);
+            setMessage(t(
+              `ID попытки в JSON: ${request.prompt_id}. Если после отправки нет ответа, проверьте историю ComfyUI по этому ID. Повторная отправка может запустить второй дубль.`,
+              `Attempt ID in the JSON: ${request.prompt_id}. If submission receives no response, check ComfyUI history for this ID. Sending it again can start a second take.`
+            ));
           }}>
             {t("Скачать запрос для локального ComfyUI · 5 с","Download local ComfyUI request · 5 s")}</button>}</section>)}
         <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
