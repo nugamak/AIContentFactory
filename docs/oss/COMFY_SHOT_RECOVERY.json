@@ -1,0 +1,79 @@
+{
+  "gpu_lost_response": {
+    "request_file": "comfy-shot-1-v1-1c51d01f-656f-4ba3-af62-ef13b44429a0.json",
+    "prompt_id": "1c51d01f-656f-4ba3-af62-ef13b44429a0",
+    "request_sha256": "ee70980d3804bb1e2a524d9f47ee7797edbd8d386aff273c2483be86b19eb1af",
+    "shot": {
+      "plan_id": "b19557db-3749-454e-9f9d-eabbd25f6764",
+      "plan_version": 1,
+      "plan_sha256": "98bf423315de8929d700ccc48f0ded985bc6b2bc772ba0e0455d93cf59c902be",
+      "scene_id": "790dcabf-cb25-4028-b62c-b4a59667e5c4"
+    },
+    "source_revision": "9e7bef501473f86a55fa6a2a6b8eb651e0f1ceac",
+    "device": "cuda:0 NVIDIA GeForce RTX 3060 Laptop GPU : cudaMallocAsync",
+    "ack_discarded": true,
+    "post_requests": 1,
+    "scene_metadata_matches": true,
+    "output": {
+      "filename": "98bf423315de-shot-1-1c51d01f-656f-4ba3-af62-ef13b44429a0_00001_.mp4",
+      "subfolder": "factory",
+      "type": "output"
+    },
+    "sha256_before": "751b3a4499c06b2a555fe220bc26d6dad00aee719b797c94358befa5fcf04fc7",
+    "bytes": 23769,
+    "wall_seconds": 94.953,
+    "history_after_server_restart": {},
+    "job_status_http_after_server_restart": 404,
+    "sha256_after": "751b3a4499c06b2a555fe220bc26d6dad00aee719b797c94358befa5fcf04fc7"
+  },
+  "gpu_streams": [
+    {
+      "codec_name": "h264",
+      "width": 144,
+      "height": 256,
+      "avg_frame_rate": "5/1",
+      "duration": "5.000000",
+      "nb_frames": "25"
+    }
+  ],
+  "factory_daily": {
+    "entry_id": "01M90HW2CET6R4HQ2TVWJM9W1T",
+    "plan_id": "b19557db-3749-454e-9f9d-eabbd25f6764",
+    "plan_version": 1,
+    "packet_sha256": "4fe63c8eef595a6e0e69dac9c311eb3cf5788dbbb71363629e658a58d6f33d9c",
+    "grant": {
+      "digest": "751b3a4499c06b2a555fe220bc26d6dad00aee719b797c94358befa5fcf04fc7",
+      "scene_id": "790dcabf-cb25-4028-b62c-b4a59667e5c4",
+      "grant_sha256": "f483227fd31ce83e3865bbf953e1d17a22b3b8308f1580c8be6785d16999b534"
+    },
+    "replayed": true,
+    "matching_options_after_restart": [
+      1,
+      0,
+      0
+    ]
+  },
+  "cpu_deliberate_duplicate": {
+    "sha256_source": "6c74be93bf24139d4bc3a03206104c4f63781b04b50effa2a0c43e6c7380f4b6",
+    "upstream_revision": "9e7bef501473f86a55fa6a2a6b8eb651e0f1ceac",
+    "request_sha256": "161f1cefba97a749f66be55bbb2452e4c26fae96d27aafb9d50aaa3613e64c53",
+    "persisted_prompt_id_before_post": "2902b3fc-27ad-4d95-b243-8dc5123988a4",
+    "ack_lost_collected": true,
+    "job_before_restart": 200,
+    "output": {
+      "filename": "joe_00001_.mp4",
+      "subfolder": "factory",
+      "type": "output"
+    },
+    "sha256_before": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
+    "first_queue_number": 0,
+    "deliberate_duplicate_ack": {
+      "number": 1,
+      "prompt_id": "2902b3fc-27ad-4d95-b243-8dc5123988a4"
+    },
+    "observed_second_queue_number": 1,
+    "history_after_server_restart": {},
+    "job_status_http_after_server_restart": 404,
+    "sha256_after": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3"
+  }
+}
