@@ -1,3 +1,19 @@
+# Current release — reuse-first connected MVP (2026-12-04)
+
+See [the owner decision](DECISIONS.md#2026-12-04--reuse-first-connected-mvp) and [execution handoff](REUSE_FIRST_MVP.md). The OSS audit continues to supply ready solutions for these workflows. Existing historical checklists below do not set the new release order.
+
+- [ ] Qualify a ready publishing backend (Postiz versus the existing native paths) and connect a real target account when the required access is available.
+- [ ] Complete the normal long-recording -> clip selection -> vertical framing -> captions/partner graphic -> exact reviewed master workflow; compare useful OpenShorts components with existing S1.
+- [ ] Add actual local/external AI connection checks and result import, beginning with a bounded ready executor rather than a new generation engine.
+- [ ] Complete daily topic -> script -> saved voice/avatar -> video -> Review -> configured publication, using existing queue/artifact contracts.
+- [ ] Qualify Instagram discovery for actual supported accounts/hashtags or an explicitly identified data source; retain the distinction between reference links and authorized source files.
+- [ ] Prove publication identity/status, scheduled behavior and interruption recovery with real receipts; keep mocks, drafts/private uploads and public posts distinct.
+- [ ] Reconcile the remaining owner-access steps and expand the verified path to the intended accounts and YouTube/Instagram scenarios.
+
+All items are implementation/acceptance work, not claims that this documentation change completes them. The primary application chat owns main integration; the OSS chat implements isolated, evidence-backed adoption PRs.
+
+## Earlier implementation checklists
+
 # S3 — YouTube
 
 ## S3-A — Local publication readiness (accepted)

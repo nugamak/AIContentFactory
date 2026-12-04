@@ -1,5 +1,13 @@
 # Autonomous continuation state
 
+## Current release priority — reuse-first connected MVP, 2026-12-04
+
+The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
+
+Qualify Postiz publishing, useful OpenShorts components, a ComfyUI workflow, a configurable local/external text provider and one ready avatar backend against existing Factory behavior. These are candidates, not completed integrations. Deliver a normal UI workflow and representative real evidence. The primary application chat alone integrates main.
+
+Defer further custom generator/rig, advanced OpenEdit/color and editable Blender-overlay experiments unless they block this release. A simple partner graphic in the final master remains in scope. Preserve the earlier work. Older next-step instructions and priority tables below are historical/portfolio backlog and do not override this release priority.
+
 ## Current authorization — 2026-12-04
 
 The reuse-first workstream qualified the [OpenShorts Review framing option](OPENSHORTS_REVIEW.md) with three local browser-to-master renders. The Postiz integration lookup reached the hosted authentication boundary. A real destination and ambiguous-submission reconciliation remain open.
