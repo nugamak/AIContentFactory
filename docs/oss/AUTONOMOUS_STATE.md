@@ -10,6 +10,8 @@ Defer further custom generator/rig, advanced OpenEdit/color and editable Blender
 
 ## Current authorization — 2026-12-04
 
+The reuse-first workstream qualified the [OpenShorts Review framing option](OPENSHORTS_REVIEW.md) with three local browser-to-master renders. The Postiz integration lookup reached the hosted authentication boundary. A real destination and ambiguous-submission reconciliation remain open.
+
 The OSS chat owns autonomous portfolio research and implements useful changes on its own branches. The primary application chat reviews these PRs and is the sole integrator into `main`. Read [AGENTS.md](../../AGENTS.md) and the [dated decision](../DECISIONS.md#2026-12-04--standing-engineering-delegation). Earlier phase-stop, branch-publication and separate merge-permission statements below are historical and are superseded for ordinary engineering work. Technical checks, real external access requirements and the product's exact-master Review/rights contracts remain effective.
 
 Continue the stage-placement/ShotPlan integration and independent portfolio research from the latest verified checkpoint. Before integration, refresh the current PR/base graph: lower branches may have advanced since the latest upper-branch CI. Preserve concurrent work, reconcile actual dependencies and integrate only technically ready changes. Record progress, then continue the next unblocked task.

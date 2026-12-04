@@ -286,7 +286,7 @@ def test_a_master_is_rendered_checked_and_committed_and_the_s1_run_is_untouched(
     assert not (s2.settings.temp_dir / ctx.lease.job_id / ctx.lease.token[:8]).exists()
 
 
-@pytest.mark.parametrize("framing_policy", ["FIT_BLUR", "CENTER"])
+@pytest.mark.parametrize("framing_policy", ["FIT_BLUR", "CENTER", "GENERAL_SHOT"])
 def test_the_same_inputs_render_the_same_bytes_on_this_build(s2, framing_policy):
     """Proved by a re-render: the first master is damaged, the next request's own G2 demotes it, the next generation
     renders under the same key, and the new file has the recorded sha256 of the first."""

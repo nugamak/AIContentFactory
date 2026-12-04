@@ -284,10 +284,11 @@ def seconds(us: int) -> str:
 def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_policy: str, video_index: int,
                 audio_index: int, color: SourceColor, burn_captions: bool = False) -> list[str]:
     """The exact FFmpeg argv: an explicit list, never a shell string; only numbers and fixed names."""
-    if framing_policy not in framing.POLICIES:
+    if framing_policy not in framing.CLIP_EDIT_POLICIES:
         raise MasterFailed(RENDER_INPUT_INVALID, "the edit's framing policy has no graph")
     p = PROFILE
-    graph = framing.graphs(WIDTH, HEIGHT, FPS, BLUR, convert=convert_options(color), tag=TAG)[framing_policy]
+    graph = framing.graphs(WIDTH, HEIGHT, FPS, BLUR, convert=convert_options(color), tag=TAG,
+                           clip_edit=True)[framing_policy]
     if burn_captions:
         graph += ",ass=filename=captions.ass:fontsdir=fonts"
     return ["-hide_banner", "-nostdin", "-y", "-loglevel", "info" if burn_captions else "error",

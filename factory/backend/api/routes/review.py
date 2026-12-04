@@ -39,7 +39,7 @@ class NewVersionBody(BaseModel):
     based_on_version_id: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
     first_word: int = Field(ge=0)
     last_word: int = Field(ge=0)
-    framing_policy: Literal["FIT_BLUR", "CENTER"]
+    framing_policy: Literal["FIT_BLUR", "CENTER", "GENERAL_SHOT"]
     captions_enabled: StrictBool | None = None
     caption_overrides: dict[str, StrictStr] | None = None
     openedit: OpenEditOptions | Literal["OFF"] | None = None

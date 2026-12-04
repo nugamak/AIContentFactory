@@ -1,4 +1,4 @@
-export type Framing = "FIT_BLUR" | "CENTER";
+export type Framing = "FIT_BLUR" | "CENTER" | "GENERAL_SHOT";
 export type ReviewState = "NEW" | "APPROVED" | "REJECTED";
 export interface Range {
   first_word?: number; last_word?: number; start_us: number; end_us: number;

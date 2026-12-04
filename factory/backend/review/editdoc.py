@@ -27,6 +27,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from factory.backend.pipeline.framing import CLIP_EDIT_POLICIES
 from factory.backend.review import captions as subtitles, openedit
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.transcript_view import TranscriptView
@@ -41,7 +42,7 @@ AUDIO_INTENTS = ("INTENTIONAL_SILENCE", "AUDIBLE")
 SEED_ALGO = "s1.seed/1"
 EDIT_ALGO = "s2.editdoc/1"    # names derive_range with LEAD_US / TAIL_US / MIN_US / MAX_US: any change is s2.editdoc/2
 TIME_ALGOS = (SEED_ALGO, EDIT_ALGO)
-FRAMING_POLICIES = ("FIT_BLUR", "CENTER")             # the content_items CHECK (migration 0006)
+FRAMING_POLICIES = CLIP_EDIT_POLICIES
 # s2.editdoc/1: frozen padding (the S1 lattice defaults) and the length band of a person's edit.
 LEAD_US = 350_000
 TAIL_US = 450_000
