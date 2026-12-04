@@ -80,12 +80,18 @@ class TakeLine(Narration):
     caption: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
 
 
+class PartnerBanner(Narration):
+    start_s: int = Field(strict=True, ge=0, le=14)
+    end_s: int = Field(strict=True, ge=1, le=15)
+
+
 class Assembly(Body):
     packet_sha256: Digest
     choices: list[Digest] = Field(min_length=1, max_length=15)
     push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)
     confirmed: StrictBool
     narration: Narration | None = None
+    partner_banner: PartnerBanner | None = None
     previous_job_id: Identifier | None = None
     lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 
@@ -132,10 +138,10 @@ def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: I
 
 
 @router.get(ASSEMBLY + "/video")
-def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, inline: bool = False):
     _, data = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
     return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
-                    "Content-Disposition": f'attachment; filename="reference-cut-{job_id}.mp4"'})
+                    "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="reference-cut-{job_id}.mp4"'})
 
 
 @router.get(ASSEMBLY + "/receipt")

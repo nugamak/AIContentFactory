@@ -1067,7 +1067,7 @@ export const en = {
     futureOptional: "Future / optional",
     directText: "Not required. The primary AI provider already reaches these vendors' models.",
     local: "Local AI — later",
-    localText: "Not part of the initial setup. Nothing is installed or probed.",
+    localText: "Inspect models on an Ollama server already running on this computer.",
     notAvailable: "not available here",
     paid: {
       title: "Paid AI",

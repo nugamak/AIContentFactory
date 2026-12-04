@@ -13,8 +13,10 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
+from factory.backend.api.app import create_app
 from factory.backend.core.ids import utcnow
 from factory.backend.database.base import make_engine, make_session_factory, write_transaction
 from factory.backend.database.migrate import upgrade
@@ -149,6 +151,29 @@ def manifest(s2, approved):
 def run_args(s2, manifest):
     record = pilot.prepare(s2.engine, s2.paths, **manifest)
     return {"account": s2.account, "job_id": record["job_id"], "manifest_sha256": record["manifest_sha256"]}
+
+
+def test_review_reserves_one_native_x_job_for_the_exact_master(s2, manifest):
+    fields = ("artifact_id", "decision_id", "rights_version", "sha256", "user_id", "text")
+    body = {key: manifest[key] for key in fields}
+    body["edit_version_id"] = manifest["edit_id"]
+    path = f"/api/accounts/gaming/content-items/{manifest['item_id']}/x-preparation"
+    headers = {"X-Factory-Request": "1"}
+    with TestClient(create_app(s2.settings)) as client:
+        assert client.post(path, json=body).status_code == 403
+        assert client.post(path.replace("/gaming/", "/food/"), headers=headers, json=body).status_code == 404
+        changed = client.post(path, headers=headers, json={**body, "sha256": "0" * 64})
+        assert changed.json()["detail"]["code"] == "X_BINDING_CHANGED"
+        reply = client.post(path, headers=headers, json=body)
+        assert reply.status_code == 200, reply.text
+        row = reply.json()
+        assert all(row[k] == v for k, v in body.items())
+        assert client.post(path, headers=headers, json=body).json() == row
+        alternate = client.post(path, headers=headers, json={**body, "text": "Changed"})
+        assert alternate.json()["detail"]["code"] == "X_ATTEMPT_EXISTS"
+    actual = pilot.status(s2.engine, account=s2.account, job_id=row["job_id"])
+    assert actual["manifest_sha256"] == row["manifest_sha256"]
+    assert actual["phase"] == "PREPARED" and actual["post_id"] is None
 
 
 def test_original_master_posts_once_and_replay_survives_restart(s2, approved, manifest, run_args, monkeypatch):

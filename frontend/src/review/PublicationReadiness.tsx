@@ -4,6 +4,7 @@ import { currentRights } from "../ingest/types";
 import { Button } from "../components/primitives";
 import type { reviewCopy } from "./messages";
 import { PublicationPreparation, type PreparationBinding } from "./PublicationPreparation";
+import { XPreparation } from "./XPreparation";
 
 type Result = "readinessPending" | "readinessPassed" | "readinessRights" | "readinessChanged" | "readinessFailed";
 type Reply = { ready: boolean; content_item_id: string; edit_version_id: string; artifact_id: string;
@@ -26,12 +27,12 @@ function failure(error: unknown): Result {
   }
 }
 
-export function PublicationReadiness({ accountPath, path, itemId, editId, artifactId, sourceId, c }: {
-  accountPath: string; path: string; itemId: string; editId: string; artifactId: string; sourceId?: string; c: ReturnType<typeof reviewCopy>;
+export function PublicationReadiness({ slug, accountPath, path, itemId, editId, artifactId, sourceId, c }: {
+  slug: string; accountPath: string; path: string; itemId: string; editId: string; artifactId: string; sourceId?: string; c: ReturnType<typeof reviewCopy>;
 }) {
   const request = useRef<AbortController | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const [binding, setBinding] = useState<PreparationBinding | null>(null);
+  const [binding, setBinding] = useState<(PreparationBinding & { rightsClass: string }) | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
   async function check() {
@@ -53,7 +54,7 @@ export function PublicationReadiness({ accountPath, path, itemId, editId, artifa
         setResult("readinessFailed");
         return;
       }
-      setBinding({ decision_id: reply.decision_id, rights_version: rights.version, sha256: reply.sha256 });
+      setBinding({ decision_id: reply.decision_id, rights_version: rights.version, sha256: reply.sha256, rightsClass: rights.class });
       setResult("readinessPassed");
     } catch (error) {
       if (!controller.signal.aborted) setResult(failure(error));
@@ -67,5 +68,7 @@ export function PublicationReadiness({ accountPath, path, itemId, editId, artifa
     <p role="status" aria-atomic="true" className="review-muted">{result && c[result]}</p>
     {binding && <PublicationPreparation accountPath={accountPath} path={path} itemId={itemId} editId={editId}
       artifactId={artifactId} binding={binding} c={c} />}
+    {binding?.rightsClass === "OWN" && <XPreparation slug={slug} path={path} itemId={itemId} editId={editId}
+      artifactId={artifactId} {...binding} />}
   </div>;
 }

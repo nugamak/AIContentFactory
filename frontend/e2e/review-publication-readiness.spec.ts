@@ -25,7 +25,7 @@ async function setup(page: Page, respond: (route: Route) => Promise<void>, langu
       posts.push({ path, body: req.postDataJSON(), guard: req.headers()["x-factory-request"] });
       if (path === f.path + "/publication-readiness") return respond(route);
     }
-    if (prepare && (path.endsWith("/youtube-channels") || path.includes("/publication-preparations/"))) {
+    if (prepare && (path.endsWith("/youtube-channels") || path.includes("/publication-preparations/") || path.endsWith("/x-preparation"))) {
       return prepare(route, path);
     }
     if (path.includes("/approval-renders/")) return route.fulfill({ status: 204 });
@@ -105,6 +105,30 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
 const channel = { id: "connection-A", channel_id: "UC" + "a".repeat(22), selected: true };
 const sha256 = "c".repeat(64);
 const binding = { decision_id: "decision-A", rights_version: 3, rights_class: "LICENSED", source_artifact_id: "source-A", sha256 };
+
+for (const language of ["ru", "en"]) {
+  test("FIXTURE exact approved clip enters the native X queue only on request (" + language + ")", async ({ page }) => {
+    const f = reviewFixture();
+    const ru = language === "ru";
+    const ready = { ...binding, rights_class: "OWN", ready: true, content_item_id: f.item.id,
+      edit_version_id: f.edit.version!.id, artifact_id: "master-A" };
+    const { check, posts } = await setup(page, route => route.fulfill({ json: ready }), language, async (route, path) => {
+      if (path.endsWith("/youtube-channels")) return route.fulfill({ json: { channels: [] } });
+      return route.fulfill({ json: { ...ready, user_id: "123", text: "Original", job_id: "01J00000000000000000000011", manifest_sha256: "d".repeat(64) } });
+    });
+    await check.click();
+    await page.getByText(ru ? "Подготовить публикацию в X" : "Prepare an X post", { exact: true }).click();
+    const reserve = page.getByRole("button", { name: ru ? "Подготовить задание X" : "Reserve X job" });
+    await expect(reserve).toBeDisabled();
+    await page.getByLabel(ru ? "Числовой ID получателя в X" : "Destination X user ID").fill("123");
+    await page.getByLabel(ru ? /Текст публикации/ : /Post text/).fill("Original");
+    await reserve.dblclick();
+    await expect(page.getByRole("link", { name: ru ? "Открыть очередь аккаунта" : "Open account queue" })).toHaveAttribute("href", "/queue?account=gaming");
+    await expect(reserve).toBeDisabled();
+    expect(posts.filter(p => p.path.endsWith("/x-preparation"))).toEqual([{path:f.path + "/x-preparation", guard:"1",
+      body:{edit_version_id:ready.edit_version_id,artifact_id:ready.artifact_id,rights_version:3,sha256,decision_id:binding.decision_id,user_id:"123",text:"Original"}}]);
+  });
+}
 
 for (const [reason, override] of Object.entries({
   "missing approval": { decision_id: undefined },

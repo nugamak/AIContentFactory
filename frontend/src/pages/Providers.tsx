@@ -1,11 +1,12 @@
-import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, PlugZap, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
+import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
+import { ModelCatalog } from "../components/ModelCatalog";
 import { errorMessage } from "../api/client";
 import { useProviders, useSetPaidAI, useSetRoleModel, useSetRouting } from "../api/hooks";
 import type { ProvidersResponse, RoutingMode } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { PageHeader } from "../components/PageHeader";
 import { Popover } from "../components/Popover";
-import { Badge, Button, Callout, Card, Chip, Segmented, SkeletonRows, Tooltip } from "../components/primitives";
+import { Badge, Button, Callout, Card, Chip, Segmented, SkeletonRows } from "../components/primitives";
 import { Fill, QueryView } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
@@ -60,11 +61,7 @@ function Gateway({ p }: { p: ProvidersResponse }) {
               </div>
             )}
           </Popover>
-          <Tooltip content={x.testTip} align="end">
-            <Button icon={<PlugZap />} disabled>
-              {x.testConnection}
-            </Button>
-          </Tooltip>
+          <ModelCatalog provider="anymodel" />
         </div>
       </div>
     </Card>
@@ -317,6 +314,7 @@ export function Providers() {
                     <Badge tone="neutral">{t.enums.connState[l.state]}</Badge>
                   </div>
                 ))}
+                <div className="form-section"><ModelCatalog provider="ollama" /></div>
               </Card>
             </div>
           </div>

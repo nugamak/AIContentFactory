@@ -130,6 +130,8 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
     now = utcnow()
     digest = receipt["sha256"]
     rights = [frame["rights"] for frame in receipt["frames"]]
+    if receipt.get("partner_banner"):
+        rights.append(receipt["partner_banner"]["rights"])
     rights.extend(line["rights"] for line in receipt.get("lines", {}).values())
     if receipt["narration"]:
         rights.append(receipt["narration"]["rights"])
