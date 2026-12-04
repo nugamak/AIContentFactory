@@ -93,11 +93,42 @@ def _direction_key(shot):
     return hash_payload({k: v for k, v in shot.items() if k not in ("number", "start_s", "end_s", "references", "scene_id")})
 
 
-def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=(), lines=()):
+def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=(), lines=(), partner_banner=None):
     """Validate operator choices against current rows without reading the media blobs."""
     frames, _, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
     _lines(conn, slug, frames, lines, with_bytes=False)
     _narration(conn, slug, narration_grant, with_bytes=False)
+    if partner_banner:
+        _banner(conn, slug, partner_banner, with_bytes=False)
+
+
+def banner_receipt(grant):
+    return {"sha256": grant["digest"], "rights": grant["rights"], "start_s": grant["start_s"], "end_s": grant["end_s"],
+            "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
+
+
+def _banner(conn, slug, grant, *, with_bytes):
+    start, end = grant["start_s"], grant["end_s"]
+    if (type(start) is not int or type(end) is not int or not 0 <= start < end <= 15
+            or grant["rights"] not in {"OWN", "LICENSED"} or not 1 <= len(grant["evidence"].strip()) <= 300):
+        refuse("CUT_BANNER_GRANT_INVALID")
+    account = social_daily._account(conn, slug)
+    digest = grant["digest"]
+    # Character planning references have their own permissions. Do not repurpose them for advertising.
+    refs = select(CreativeVersion.payload["references"]).where(CreativeVersion.account_id == account,
+                                                               CreativeVersion.kind == "character")
+    if any(ref["digest"] == digest for references in conn.scalars(refs) for ref in references):
+        refuse("CUT_BANNER_CHARACTER_REFERENCE")
+    column = CreativeReference.data if with_bytes else CreativeReference.digest
+    data = conn.scalar(select(column).where(CreativeReference.account_id == account,
+                       CreativeReference.digest == digest, CreativeReference.media_type == "image/png"))
+    if data is None:
+        refuse("CUT_BANNER_UNAVAILABLE")
+    if with_bytes and (not 24 <= len(data) <= 4 * 1024 * 1024 or sha256_hex(data) != digest
+                       or not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR"
+                       or not 0 < int.from_bytes(data[16:20], "big") * int.from_bytes(data[20:24], "big") <= 4194304):
+        refuse("CUT_BANNER_INVALID_PNG")
+    return data, banner_receipt(grant)
 
 
 def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
@@ -221,7 +252,7 @@ def _lines(conn, slug, frames, lines, *, with_bytes):
     return result
 
 
-def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *, cache=None, lines=None):
+def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *, cache=None, lines=None, banner=None):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -230,6 +261,10 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     if encoder is None or probe is None:
         refuse("CUT_FFMPEG_REQUIRED")
     width, height = size
+    if banner:
+        graphic, label = banner
+        graphic_name = label["sha256"] + "-banner.png"
+        (work / graphic_name).write_bytes(graphic)
     build = ffmpeg.fingerprint(tools) if cache else None
     if cache and not build:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -272,9 +307,18 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             caption_input = [wrapped, sha256_file(captions_font)]
             filters += (f",drawtext=fontfile=caption.ttf:textfile=caption.txt:expansion=none:fontsize={max(14,width//25)}:"
                         f"fontcolor=white:box=1:boxcolor=black@0.75:x=(w-tw)/2:y=h*0.88-th:enable='lt(t,{until:.9f})'")
-        args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name, "-map", "0:v:0", "-an",
-                 "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters,
-                 "-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
+        args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name]
+        if banner and label["start_s"] < frame["end_s"] and label["end_s"] > frame["start_s"]:
+            first = max(0, label["start_s"] - frame["start_s"]) * 24
+            stop = min(duration, label["end_s"] - frame["start_s"]) * 24
+            graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={width * 3 // 5}:{height // 6}:"
+                     f"force_original_aspect_ratio=decrease[logo];[scene][logo]overlay=x=(W-w)/2:y=H/12:"
+                     f"enable='gte(n,{first})*lt(n,{stop})'[branded]")
+            args += ["-f", "image2", "-pattern_type", "none", "-max_pixels", "4194304", "-i", graphic_name,
+                     "-map", "[branded]", "-an", "-map_metadata", "-1", "-filter_complex_threads", "1", "-filter_complex", graph]
+        else:
+            args += ["-map", "0:v:0", "-an", "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters]
+        args += ["-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
         if demuxer == "mov" and settings.reference_cut_video_crf is not None:
             args += ["-crf", str(settings.reference_cut_video_crf)]
         args += ["-pix_fmt", "yuv420p", name]
@@ -333,7 +377,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     return output
 
 
-def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None, push_in_shots=(), lines=(), cache=None):
+def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None, push_in_shots=(), lines=(), cache=None, partner_banner=None):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if (not isinstance(packet, dict) or packet.get("schema") != "factory.daily-production.v1"
@@ -347,6 +391,7 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True, push_in_shots=push_in_shots)
         narration = _narration(conn, slug, narration_grant, with_bytes=True)
         local_lines = _lines(conn, slug, frames, lines, with_bytes=True)
+        banner = _banner(conn, slug, partner_banner, with_bytes=True) if partner_banner else None
     out = Path(out).absolute()
     if out.exists() or not out.parent.is_dir():
         refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
@@ -355,6 +400,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         result = work / "result"
         result.mkdir()
         extra = {"cache": cache, "lines": local_lines} if cache or local_lines else {}
+        if banner:
+            extra["banner"] = banner
         output = _render(settings, frames, size, media, work, result, narration, cancel, **extra)
         receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
@@ -366,6 +413,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "model": None, "approval": None}
         if cache:
             receipt["segments"] = cache.events
+        if banner:
+            receipt["partner_banner"] = banner[1]
         if local_lines:
             receipt["audio"] = "take_dialogue_mix"
             receipt["lines"] = {key: {**audio[1], "caption": caption} for key, (audio, caption) in local_lines.items()}
@@ -376,6 +425,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
             final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
             _narration(conn, slug, narration_grant, with_bytes=False)
             _lines(conn, slug, final, lines, with_bytes=False)
+            if partner_banner:
+                _banner(conn, slug, partner_banner, with_bytes=False)
             _check_cancel(cancel)
             if frames != final or size != final_size:
                 refuse("CUT_PACKET_STALE")

@@ -3,6 +3,7 @@ from datetime import timedelta
 from hashlib import sha256
 from io import BytesIO
 import json
+import subprocess
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
@@ -14,15 +15,16 @@ from sqlalchemy import func, select
 
 from factory.backend.api.app import create_app
 from factory.backend.core.ids import new_ulid
+from factory.backend.core.ffmpeg import encoding_binary
 from factory.backend.creative.models import CreativeReference
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import Job
+from factory.backend.database.models import Artifact, ContentItem, Job
 from factory.backend.jobs.queue import JobQueue, LeaseLost
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import daily_assembly as assembly
 from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, studio
-from test_creative_reference_cut import owned_wave, story
+from test_creative_reference_cut import owned_wave, png, story
 from test_pipeline_prepare import media_settings, tools_or_skip
 from test_social_daily import DAY, api_daily, ok, prepare
 
@@ -31,6 +33,52 @@ def request_for(story):
     _, _, packet, selected, _, _ = story
     return (api_daily("gaming") + f"/entries/{packet['entry_id']}/assembly",
             {"packet_sha256": packet["packet_sha256"], "choices": selected, "confirmed": True})
+
+
+def test_timed_partner_graphic_reaches_review_on_the_exact_licensed_cut(story, migrated, tmp_path):
+    api, engine, _, selected, _, _ = story
+    root, body = request_for(story)
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    graphic = png((255, 255, 255))
+    digest = sha256(graphic).hexdigest()
+    grant = {"digest": digest, "rights": "LICENSED", "evidence": "Synthetic partner PNG granted for this test",
+             "start_s": 4, "end_s": 6}
+    def stage():
+        return api.post(root, headers=UI, json={**body, "partner_banner": grant})
+    upload = "/creative-library/references?media=image&rights=LICENSED"
+    ok(api.post("/api/accounts/food" + upload, headers=UI, content=graphic))
+    assert stage().json()["detail"]["code"] == "CUT_BANNER_UNAVAILABLE"
+    ok(api.post("/api/accounts/gaming" + upload, headers=UI, content=graphic))
+    assert api.post(root, headers=UI, json={**body, "partner_banner":{**grant,"end_s":3}}).json()["detail"]["code"] == "CUT_BANNER_GRANT_INVALID"
+    assert api.post(root, headers=UI, json={**body, "partner_banner":{**grant,"digest":selected[0]}}).json()["detail"]["code"] == "CUT_BANNER_CHARACTER_REFERENCE"
+    job = ok(stage())["job_id"]
+    assert ok(stage())["job_id"] == job
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    with TestClient(create_app(settings)) as restarted:
+        receipt = ok(restarted.get(root + "/receipt", params={"job_id":job}))
+        assert receipt["partner_banner"] == {"sha256":digest,"rights":"LICENSED","start_s":4,"end_s":6,
+            "preset":"top-center-v1","permission_evidence_sha256":sha256(grant["evidence"].encode()).hexdigest()}
+        assert ok(restarted.get(root + "-options"))["history"][0]["partner_banner"] == grant
+        path = tmp_path / "partner.mp4"
+        preview = restarted.get(root + "/video", params={"job_id":job, "inline":"true"})
+        assert preview.status_code == 200 and preview.headers["content-disposition"].startswith("inline;")
+        path.write_bytes(preview.content)
+        assert sha256(path.read_bytes()).hexdigest() == receipt["sha256"]
+        width, height = receipt["dimensions"]
+        for frame, white in [(95, False), (96, True), (120, True), (143, True), (144, False)]:
+            args = [encoding_binary(tools.ffmpeg, "ffmpeg"), "-v", "error", "-i", str(path),
+                    "-vf", f"select='eq(n,{frame})',format=rgb24,crop=1:1:{width//2}:{height//7}",
+                    "-frames:v", "1", "-f", "rawvideo", "-"]
+            pixel = subprocess.run(args, capture_output=True, check=True, timeout=30).stdout
+            assert len(pixel) == 3 and (min(pixel) > 235) == white, (frame, pixel)
+        handoff = ok(restarted.post(root + "/review", headers=UI, json={"job_id":job,"sha256":receipt["sha256"],
+                     "audio_intent":"INTENTIONAL_SILENCE","rights_confirmed":True}))
+        with engine.connect() as conn:
+            assert conn.execute(select(ContentItem.rights_class_snapshot, ContentItem.current_review_decision_id)
+                                .where(ContentItem.id == handoff["item_id"])).one() == ("LICENSED", None)
+            assert conn.execute(select(Artifact.sha256, Artifact.rights_class)
+                                .where(Artifact.id == job)).one() == (receipt["sha256"], "LICENSED")
 
 
 def add_recording(api, body):

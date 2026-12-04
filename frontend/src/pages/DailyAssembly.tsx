@@ -4,14 +4,16 @@ import { Link } from "react-router-dom";
 import { api, downloadEditSource, errorMessage } from "../api/client";
 import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
+import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 
 type Choice = {digest:string; role:string; media:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
-interface Edition {job_id:string; narration:Grant|null; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
+interface Edition {job_id:string; narration:Grant|null; partner_banner?:BannerGrant; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
 interface Options { packet_sha256:string; shots:{number:number;scene_id:string;options:Choice[]}[];history?:Edition[] }
-interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration" }
+interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
+  partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
 interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean }
@@ -68,6 +70,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const [pushIn,setPushIn]=useState<Record<string,boolean>>({});
   const [local,setLocal]=useState<Record<string,LineDraft>>({});
   const [bed,setBed]=useState<Grant|null>(null);
+  const [banner,setBanner]=useState<BannerDraft|null>(null);
   const [edition,setEdition]=useState("");
   const [inputVersion,setInputVersion]=useState(0);
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
@@ -89,6 +92,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   function restore(value:string) {
     const saved=options.data?.history?.find(h=>h.job_id===value);
     if(!saved)return;
+    setBanner(saved.partner_banner ?? null);
     setEdition(value);setConfirmed(false);setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
     const entries=Object.entries(saved.takes);
     setChoices(Object.fromEntries(entries.map(([id,take])=>[id,take.digest])));
@@ -103,7 +107,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   }
   const submit=useMutation({retry:false,mutationFn:async()=>{
     const data=options.data;
-    if(!data || !complete || !confirmed || (wav && !evidence.trim())) throw new Error(t("Проверьте выбор кадров и права.","Check your selected media and rights."));
+    if(!data || !complete || !confirmed || !validBanner(banner) || (wav && !evidence.trim())) throw new Error(t("Проверьте выбор кадров и права.","Check your selected media and rights."));
     const control=new AbortController(); submitting.current=control;
     let narration=bed;
     if(wav) {
@@ -121,7 +125,16 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       if(!digest||!draft.evidence.trim())throw new Error(t("Укажите запись и права на реплику.","Select a recording and enter its rights basis."));
       lines.push({scene_id:id,visual_sha256:choices[id]!,push_in:!!pushIn[id],caption:draft.caption,digest,rights:draft.rights,evidence:draft.evidence});
     }
+    let partner: BannerGrant | undefined;
+    if (banner) {
+      const {file, digest: savedDigest, ...grant} = banner;
+      const digest = file ? (await api<{digest:string}>(`/api/accounts/${encodeURIComponent(slug)}/creative-library/references?media=image&rights=${grant.rights}`,
+        "POST",undefined,{raw:file,signal:control.signal})).digest : savedDigest;
+      if (!digest) throw new Error(t("Выберите баннер PNG.", "Choose a banner PNG."));
+      partner={...grant,digest};
+    }
     const queued=await api<Assembly>(root+"/assembly","POST",{packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
+      ...(partner ? {partner_banner:partner} : {}),
       push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
       ...(retryable(job.data?.state)?{previous_job_id:job.data?.job_id}:{}),
       ...(narration?{narration}:{})},{signal:control.signal});
@@ -204,9 +217,11 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
       <label>{t("Основание использования записи","Basis for using this recording")}
         <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);setConfirmed(false);}}/></label></>}
-    <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete}
+    <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled}
+      onChange={next=>{setBanner(next);setConfirmed(false);setRightsForJob(null);}}/>
+    <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete||!validBanner(banner)}
       onChange={e=>setConfirmed(e.target.checked)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
-    <div><Button disabled={disabled||!complete||!confirmed||!!(wav&&!evidence.trim())} onClick={()=>{
+    <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
       if(lock.current)return;lock.current=true;submit.mutate();
     }}>{retryable(record?.state)?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
     {record?.state && <p role="status">{t("Состояние сборки","Edit status")} · {record.state} {record.error_code}</p>}
@@ -214,6 +229,15 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     {(job.isError||options.isError) && <Button variant="ghost" onClick={()=>{void job.refetch();void options.refetch();}}>
       {t("Обновить сведения","Refresh details")}</Button>}
     {problem && <p role="alert">{problem}</p>}
+    {ready && receipt && <details key={record.job_id}>
+      <summary>{t("Посмотреть готовую сборку", "Play the completed edit")}</summary>
+      <p>{receipt.partner_banner
+        ? t(`Баннер в готовом видео: ${receipt.partner_banner.start_s}–${receipt.partner_banner.end_s} с.`,
+            `Banner in this video: ${receipt.partner_banner.start_s}–${receipt.partner_banner.end_s} s.`)
+        : t("В этой сборке нет партнёрского баннера.", "This edit has no partner banner.")}</p>
+      <video controls preload="none" style={{maxWidth:"100%",maxHeight:420}}
+        aria-label={t("Предпросмотр готовой сборки","Completed edit preview")} src={url("video")+"&inline=true"}/>
+    </details>}
     {ready && <div className="btn-row">
       <a download href={url("video")}>{t("Скачать видео","Download video")}</a>
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
