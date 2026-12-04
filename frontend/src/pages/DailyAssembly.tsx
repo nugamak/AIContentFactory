@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, errorMessage } from "../api/client";
+import { api, downloadEditSource, errorMessage } from "../api/client";
 import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
@@ -17,6 +17,36 @@ export interface PreparedSource {file:File; sha256:string}
 interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean }
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
+
+function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
+  const t = useLocalCopy();
+  const activeRequest = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  useLayoutEffect(() => () => activeRequest.current?.abort(), []);
+  async function download() {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setBusy(true);
+    setProblem("");
+    try {
+      await downloadEditSource(path, `edit-source-${jobId}.zip`,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]));
+    } catch (error) {
+      if (!controller.signal.aborted) setProblem(errorMessage(error));
+    } finally {
+      activeRequest.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return <div>
+    <Button variant="ghost" disabled={busy} onClick={() => void download()}>
+      {t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
+    </Button>
+    {problem && <p role="alert">{t("Не удалось скачать комплект.", "Could not download the editing bundle.")} {problem}</p>}
+  </div>;
+}
 
 export function DailyAssembly(props: Props) {
   const t=useLocalCopy(), [visited,setVisited]=useState(false);
@@ -187,6 +217,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     {ready && <div className="btn-row">
       <a download href={url("video")}>{t("Скачать видео","Download video")}</a>
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
+      {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")} jobId={record.job_id}/>}
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
     {ready && canReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">

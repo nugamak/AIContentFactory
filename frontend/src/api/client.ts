@@ -87,7 +87,21 @@ export async function postWav(path: string, body: unknown, signal: AbortSignal):
 
 export async function downloadSrt(path: string, filename: string): Promise<void> {
   const response = await request(path, "GET", undefined, {}, "application/x-subrip");
-  const url = URL.createObjectURL(await response.blob());
+  saveAttachment(await response.blob(), filename);
+}
+
+export async function downloadEditSource(path: string, filename: string, signal: AbortSignal): Promise<void> {
+  const response = await request(path, "GET", undefined, {signal}, "application/zip");
+  if (response.headers.get("content-type")?.split(";")[0] !== "application/zip") {
+    throw new ApiError(response.status, "Expected a ZIP attachment.");
+  }
+  const bytes = await response.blob();
+  signal.throwIfAborted();
+  saveAttachment(bytes, filename);
+}
+
+function saveAttachment(bytes: Blob, filename: string): void {
+  const url = URL.createObjectURL(bytes);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

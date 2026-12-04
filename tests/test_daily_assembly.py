@@ -1,9 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from hashlib import sha256
+from io import BytesIO
+import json
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -53,6 +56,7 @@ def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, mi
     assert queued["state"] == "QUEUED"
     exact = {"job_id": queued["job_id"]}
     assert api.get(root + "/video", params=exact).status_code == 409
+    assert api.get(root + "/edit-source.zip", params=exact).status_code == 409
     assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
     with TestClient(create_app(settings)) as restarted:
         finished = ok(restarted.get(root, params=exact))
@@ -64,10 +68,19 @@ def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, mi
         assert [f["shot"] for f in receipt["frames"] if f.get("camera_effect") == "push_in_2d"] == ([1, 3] if moving else [])
         video = restarted.get(root + "/video", params=exact)
         assert sha256(video.content).hexdigest() == receipt["sha256"] and len(video.content) == receipt["size_bytes"]
+        bundle = restarted.get(root + "/edit-source.zip", params=exact)
+        assert bundle.status_code == 200 and bundle.headers["content-type"] == "application/zip"
+        assert bundle.headers["cache-control"] == "private, no-store"
+        assert bundle.headers["content-disposition"] == f'attachment; filename="edit-source-{queued["job_id"]}.zip"'
+        with ZipFile(BytesIO(bundle.content)) as archive:
+            assert archive.namelist() == ["reference-cut.mp4", "receipt.json"]
+            assert archive.read("reference-cut.mp4") == video.content
+            assert json.loads(archive.read("receipt.json")) == receipt
+        assert restarted.get(root + "/edit-source.zip", params=exact).content == bundle.content
         blob = CreativeReference.__table__
         with write_transaction(engine) as conn:
             conn.execute(blob.update().where(blob.c.digest == receipt["sha256"]).values(data=b"?" * len(video.content)))
-        for suffix in ("/video", "/receipt"):
+        for suffix in ("/video", "/receipt", "/edit-source.zip"):
             assert restarted.get(root + suffix, params=exact).json()["detail"]["code"] == "CUT_OUTPUT_CHANGED"
         with write_transaction(engine) as conn:
             conn.execute(blob.update().where(blob.c.digest == receipt["sha256"]).values(data=video.content))
@@ -76,12 +89,13 @@ def test_exact_job_real_cut_wav_restart_scoped_download_and_revocation(story, mi
         second = prepare(restarted, "gaming", DAY + timedelta(days=1))
         for other in (root.replace("/gaming/", "/food/"), root.replace(packet["entry_id"], second["id"])):
             assert restarted.get(other + "/video", params=exact).status_code == 404
+            assert restarted.get(other + "/edit-source.zip", params=exact).status_code == 404
         assert restarted.get(root + "/receipt", params={"job_id": new_ulid()}).status_code == 404
         ok(restarted.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={**character, "references": []}))
         assert ok(restarted.get(root))["receipt"] is None
         queued_receipts = ok(restarted.get("/api/queue/jobs", params={"account": "gaming"}))["jobs"]
         assert next(j for j in queued_receipts if j["id"] == queued["job_id"])["result"] is None
-        for suffix in ("/video", "/receipt"):
+        for suffix in ("/video", "/receipt", "/edit-source.zip"):
             denied = restarted.get(root + suffix, params=exact)
             assert denied.status_code == 409 and denied.json()["detail"]["code"] == "CUT_REFERENCE_PERMISSION_REQUIRED"
 

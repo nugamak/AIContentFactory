@@ -175,6 +175,36 @@ def test_portable_edit_project_reopens_with_exact_ranges(story, migrated, tmp_pa
         assert cli.main(bad_args) == 1 and not new.exists()
 
 
+def test_portable_edit_project_from_daily_download(story, migrated, tmp_path, monkeypatch):
+    otio = pytest.importorskip("opentimelineio")
+    from factory.backend.jobs.states import ResourceClass
+    from factory.backend.workers.runner import Worker
+
+    api, engine, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools_or_skip(settings)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    root = f"/api/accounts/gaming/social/daily/entries/{packet['entry_id']}/assembly"
+    queued = api.post(root, headers=UI, json={
+        "packet_sha256": packet["packet_sha256"], "choices": selected, "confirmed": True,
+    })
+    queued.raise_for_status()
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    bundle = api.get(root + "/edit-source.zip", params={"job_id": queued.json()["job_id"]})
+    bundle.raise_for_status()
+    cut = tmp_path / "edit-source"
+    cut.mkdir()
+    with ZipFile(BytesIO(bundle.content)) as archive:
+        for name in ("receipt.json", "reference-cut.mp4"):
+            (cut / name).write_bytes(archive.read(name))
+    editor_file = tmp_path / "daily.otioz"
+    assert cli.main(["export-timeline", "--cut", str(cut), "--out", str(editor_file)]) == 0
+    timeline = otio.adapters.read_from_file(str(editor_file))
+    assert timeline.metadata["factory"]["master_sha256"] == sha256_file(cut / "reference-cut.mp4")
+    assert [clip.duration().to_frames() for clip in timeline.tracks[0]] == [120, 120, 120]
+    assert timeline.tracks[1][0].duration().to_frames() == 360
+
+
 def test_portable_edit_project_shares_stream_budget_between_tracks():
     picture, mix = BytesIO(), BytesIO()
     remaining = edit_timeline._copy_project_media(BytesIO(b"video"), picture, 7)
