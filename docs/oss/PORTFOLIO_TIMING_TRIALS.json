@@ -1,0 +1,368 @@
+{
+  "firered": {
+    "revision": "c9e945215586f45c12a61c1951ee9a8e9c43a027",
+    "source_sha256": "ce1b202b0f41f0accd5687025d1df53143abe85250ee339ed58bd687ddac427e",
+    "fixture": "Two Factory fictional Avatar Studio source masters with original voice WAVs; synthetic 120 BPM grid.",
+    "scope": "Ran the original standalone TimelinePlanner and its original config defaults without the application/LLM node wrapper.",
+    "cold_plan_ms": 0.39,
+    "seed": 42,
+    "deterministic_replay": true,
+    "baselines": [
+      {
+        "voice": "piper-denis-ru",
+        "source_sha256": "ec65f1e885ac92e07a339e86d9dfef76c8957672438161e56e6fd26a683863ba",
+        "wav_sha256": "7170226ce96910561a95b15b3eb3b2db7d6b57f82f2856015509563d5f9b0369",
+        "embedded_line_start_ms": 0.0,
+        "correlation": 0.9986,
+        "line_duration_ms": 3762,
+        "planned_source_time_at_first_word_ms": 7013.0,
+        "offset_from_embedded_voice_ms": 7013.0
+      },
+      {
+        "voice": "piper-joe-en-us",
+        "source_sha256": "6c74be93bf24139d4bc3a03206104c4f63781b04b50effa2a0c43e6c7380f4b6",
+        "wav_sha256": "6fb7c824824a4179fb1ac75a94b9b0dffecb04ef9cf5cec2500500fbeb3b26c0",
+        "embedded_line_start_ms": 0.0,
+        "correlation": 0.99772,
+        "line_duration_ms": 3437,
+        "planned_source_time_at_first_word_ms": 793.5,
+        "offset_from_embedded_voice_ms": 793.5
+      }
+    ],
+    "tracks": {
+      "video": [
+        {
+          "clip_id": "clip-0",
+          "group_id": "a5df6fd5-70ae-40f4-95fc-14000951380e",
+          "kind": "video",
+          "path": "piper-denis-ru.mp4",
+          "orig_path": null,
+          "fps": null,
+          "size": null,
+          "source_path": "piper-denis-ru.mp4",
+          "source_window": {
+            "start": 6394,
+            "end": 11394,
+            "duration": 5000
+          },
+          "timeline_window": {
+            "start": 0,
+            "end": 5000,
+            "duration": 5000
+          },
+          "playback_rate": 1.0
+        },
+        {
+          "clip_id": "clip-1",
+          "group_id": "3e863aba-d075-469f-870d-cd268c5a253c",
+          "kind": "video",
+          "path": "piper-joe-en-us.mp4",
+          "orig_path": null,
+          "fps": null,
+          "size": null,
+          "source_path": "piper-joe-en-us.mp4",
+          "source_window": {
+            "start": 262,
+            "end": 4762,
+            "duration": 4500
+          },
+          "timeline_window": {
+            "start": 5000,
+            "end": 9500,
+            "duration": 4500
+          },
+          "playback_rate": 1.0
+        }
+      ],
+      "subtitles": [
+        {
+          "group_id": "a5df6fd5-70ae-40f4-95fc-14000951380e",
+          "unit_id": "a5df6fd5-70ae-40f4-95fc-14000951380e",
+          "index_in_group": 0,
+          "text": "Привет! Сегодня мы записываем новую реплику.",
+          "timeline_window": {
+            "start": 309,
+            "end": 4690
+          }
+        },
+        {
+          "group_id": "3e863aba-d075-469f-870d-cd268c5a253c",
+          "unit_id": "3e863aba-d075-469f-870d-cd268c5a253c",
+          "index_in_group": 0,
+          "text": "Welcome back. Today we are recording a new line.",
+          "timeline_window": {
+            "start": 5265,
+            "end": 9234
+          }
+        }
+      ],
+      "voiceover": [
+        {
+          "group_id": "a5df6fd5-70ae-40f4-95fc-14000951380e",
+          "voiceover_id": "piper-denis-ru/1",
+          "path": "piper-denis-ru.wav",
+          "source_window": {
+            "start": 0,
+            "end": 3762,
+            "duration": 3762
+          },
+          "timeline_window": {
+            "start": 619.0,
+            "end": 4381.0,
+            "duration": 3762
+          }
+        },
+        {
+          "group_id": "3e863aba-d075-469f-870d-cd268c5a253c",
+          "voiceover_id": "piper-joe-en-us/1",
+          "path": "piper-joe-en-us.wav",
+          "source_window": {
+            "start": 0,
+            "end": 3437,
+            "duration": 3437
+          },
+          "timeline_window": {
+            "start": 5531.5,
+            "end": 8968.5,
+            "duration": 3437
+          }
+        }
+      ],
+      "bgm": [
+        {
+          "bgm_id": null,
+          "path": "synthetic-beat-grid",
+          "source_window": {
+            "start": 0,
+            "end": 9500
+          },
+          "loop_idx": 0
+        }
+      ]
+    },
+    "prototype_render": {
+      "sha256": "5cff72b10169e0d5777caced62af89af425d9a3935aa3c4dcbdc5c8eee5da95b",
+      "bytes": 133508,
+      "nominal_duration_s": 9.5,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 360,
+          "height": 640,
+          "duration": "9.500000",
+          "nb_frames": "285"
+        },
+        {
+          "codec_name": "aac",
+          "duration": "9.500000",
+          "nb_frames": "447"
+        },
+        {
+          "codec_name": "mov_text",
+          "duration": "9.234000",
+          "nb_frames": "5"
+        }
+      ],
+      "implemented_by": "Local FFmpeg witness of the upstream planned windows and tracks; no Factory feature."
+    }
+  },
+  "short_video_factory": {
+    "revision": "b7f9ad5e105cb6aee1a15bb45309d1100c5ad86b",
+    "source_sha256": "46a87734516aa7bdb3e89a1b759550c2233eaad5de3531d4570456f3e7912561",
+    "cases": [
+      {
+        "path": "data/review-srt-acceptance-2/test_tavi_versioned_subtitle_d0/v2.srt",
+        "sha256": "7aaf613ef1f4a195defa26be2191f10175e7dbda31032fc153e1e0dc4e690f96",
+        "cues": [
+          {
+            "id": "cue-1",
+            "text": "Watch my right eye",
+            "startMs": 130,
+            "endMs": 1030
+          },
+          {
+            "id": "cue-2",
+            "text": "as I link and",
+            "startMs": 1030,
+            "endMs": 1830
+          },
+          {
+            "id": "cue-3",
+            "text": "keep speaking.",
+            "startMs": 1830,
+            "endMs": 2740
+          }
+        ]
+      },
+      {
+        "path": "data/review-srt-acceptance-2/test_tavi_versioned_subtitle_d0/v3.srt",
+        "sha256": "7f39c70d0995efea0fd684a5fb498f1a4bed37c4ad298ea075c8f596b28a40b6",
+        "cues": [
+          {
+            "id": "cue-1",
+            "text": "Watch my right eye",
+            "startMs": 130,
+            "endMs": 1030
+          },
+          {
+            "id": "cue-2",
+            "text": "as I wink and",
+            "startMs": 1030,
+            "endMs": 1830
+          },
+          {
+            "id": "cue-3",
+            "text": "keep speaking.",
+            "startMs": 1830,
+            "endMs": 2740
+          }
+        ]
+      },
+      {
+        "path": "data/oss-firered-timeline/captions.srt",
+        "sha256": "a5359db45e4547ab2209f2472f76d2a6fd371eec71d558b62b460f74505fa01e",
+        "cues": [
+          {
+            "id": "cue-1",
+            "text": "Привет! Сегодня мы записываем новую реплику.",
+            "startMs": 309,
+            "endMs": 4690
+          },
+          {
+            "id": "cue-2",
+            "text": "Welcome back. Today we are recording a new line.",
+            "startMs": 5265,
+            "endMs": 9234
+          }
+        ]
+      }
+    ],
+    "malformed_timestamps": [
+      {
+        "id": "cue-1",
+        "text": "Original text",
+        "startMs": 0,
+        "endMs": 1
+      }
+    ]
+  },
+  "voicestudio_revision": "5deb3f6bcb4e5f9d9efc63a02013fcc16dcbcb5c",
+  "patter_source": {
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha": "ddcacf80b3e5c47cc6b4e91f62354496bff68762"
+      },
+      {
+        "path": "libraries/python/getpatter/services/sentence_chunker.py",
+        "sha": "5f88619d855b5f7ca69f5ed4361e4a8858f1c574"
+      }
+    ],
+    "revision": "f01875136816c953151a0e61dcf3a0057027b2b4",
+    "repository": "PatterAI/Patter"
+  },
+  "speech_chunkers": {
+    "voicestudio": {
+      "sha256": "1b7dbfcbf4850aea08b43e881adf4f1d4dd1765d556b3f35cb8736474391234b",
+      "cases": [
+        {
+          "language": "ru",
+          "text": "Привет! Сегодня мы записываем новую реплику.",
+          "chunks": [
+            "Привет!",
+            "Сегодня мы записываем новую реплику."
+          ],
+          "emitted_at_characters": [
+            7
+          ]
+        },
+        {
+          "language": "en",
+          "text": "Welcome back. Today we are recording a new line.",
+          "chunks": [
+            "Welcome back.",
+            "Today we are recording a new line."
+          ],
+          "emitted_at_characters": [
+            13
+          ]
+        },
+        {
+          "language": "ru",
+          "text": "Цена 2.5 руб. в г. Уфе. Съёмка началась.",
+          "chunks": [
+            "Цена 2.5 руб. в г. Уфе.",
+            "Съёмка началась."
+          ],
+          "emitted_at_characters": [
+            25,
+            40
+          ]
+        },
+        {
+          "language": "en",
+          "text": "Dr. Lee paid 2.50 dollars. The camera rolled.",
+          "chunks": [
+            "Dr. Lee paid 2.50 dollars.",
+            "The camera rolled."
+          ],
+          "emitted_at_characters": [
+            28,
+            45
+          ]
+        }
+      ]
+    },
+    "patter": {
+      "sha256": "6817b411479d726e505a8dc1352e77c2f5dfccbfa70caf3732c240deb30f59f0",
+      "cases": [
+        {
+          "language": "ru",
+          "text": "Привет! Сегодня мы записываем новую реплику.",
+          "chunks": [
+            "Привет!",
+            "Сегодня мы записываем новую реплику."
+          ],
+          "emitted_at_characters": [
+            7
+          ]
+        },
+        {
+          "language": "en",
+          "text": "Welcome back. Today we are recording a new line.",
+          "chunks": [
+            "Welcome back.",
+            "Today we are recording a new line."
+          ],
+          "emitted_at_characters": [
+            13
+          ]
+        },
+        {
+          "language": "ru",
+          "text": "Цена 2.5 руб. в г. Уфе. Съёмка началась.",
+          "chunks": [
+            "Цена 2.5 руб. в г. Уфе.",
+            "Съёмка началась."
+          ],
+          "emitted_at_characters": [
+            25,
+            40
+          ]
+        },
+        {
+          "language": "en",
+          "text": "Dr. Lee paid 2.50 dollars. The camera rolled.",
+          "chunks": [
+            "Dr. Lee paid 2.50 dollars.",
+            "The camera rolled."
+          ],
+          "emitted_at_characters": [
+            28,
+            45
+          ]
+        }
+      ]
+    }
+  }
+}
