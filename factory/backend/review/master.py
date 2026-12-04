@@ -33,6 +33,7 @@ ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
 RENDER_ALGO = "s2.approval.render/1"      # names the graphs, the colour path and PROFILE: any byte change is /2
 QA_ALGO = "s2.approval.qa/1"
+WHOLE_CFR_ALGO = "s2.approval.whole.cfr/1"
 WHOLE_QA_ALGO = "s2.approval.whole.qa/1"
 PRIORITY = 10                             # ahead of the batch S1 CPU stages (S2.2-JOB)
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
@@ -177,6 +178,8 @@ def caption_identity(payload: Mapping[str, Any]) -> dict:
     if frozen == {"enabled": False} and frozen["enabled"] is False:
         if payload.get("kind") == editdoc.WHOLE_KIND and (finish := payload.get("openedit")):
             return {"algo": openedit.WHOLE_ALGO, "openedit": openedit.validate(finish)}
+        if payload.get("kind") == editdoc.WHOLE_KIND:
+            return {"algo": WHOLE_CFR_ALGO}
         return {}
     if not captions.valid(frozen):
         raise MasterFailed(RENDER_INPUT_INVALID, "invalid frozen caption style")
@@ -212,7 +215,9 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
         intent = audio_intent(version["payload"])
     except MasterFailed:
         return "the edit contains an invalid caption style"
-    if (params.get("algo") != caption.get("algo", RENDER_ALGO) or params.get("profile") != PROFILE
+    expected_algo = caption.get("algo", RENDER_ALGO)
+    compatible = (expected_algo, RENDER_ALGO) if expected_algo == WHOLE_CFR_ALGO else (expected_algo,)
+    if (params.get("algo") not in compatible or params.get("profile") != PROFILE
             or params.get("font_sha256") != caption.get("font_sha256")
             or params.get("openedit") != caption.get("openedit")):
         return "the master was rendered by another render algorithm"
@@ -282,7 +287,7 @@ def seconds(us: int) -> str:
 
 
 def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_policy: str, video_index: int,
-                audio_index: int, color: SourceColor, burn_captions: bool = False) -> list[str]:
+                audio_index: int, color: SourceColor, burn_captions: bool = False, whole_cfr: bool = False) -> list[str]:
     """The exact FFmpeg argv: an explicit list, never a shell string; only numbers and fixed names."""
     if framing_policy not in framing.POLICIES:
         raise MasterFailed(RENDER_INPUT_INVALID, "the edit's framing policy has no graph")
@@ -294,6 +299,8 @@ def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_pol
             "-ss", seconds(start_us), "-t", seconds(end_us - start_us), "-i", str(src),
             "-filter_complex", f"[0:{video_index}]{graph}[v]", "-map", "[v]", "-map", f"0:{audio_index}",
             "-af", AUDIO_FILTER,
+            # The fps filter can lose its buffered frame when a scene changes colour tags.
+            *(["-fps_mode:v", "cfr"] if whole_cfr else []),
             "-c:v", p["video_codec"], "-preset", p["preset"], "-crf", str(p["crf"]), "-profile:v", p["profile"],
             "-g", str(p["gop"]), "-threads", str(p["threads"]),
             "-colorspace", OUTPUT_COLOR["color_space"], "-color_primaries", OUTPUT_COLOR["color_primaries"],

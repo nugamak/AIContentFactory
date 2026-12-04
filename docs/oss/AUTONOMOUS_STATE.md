@@ -2,6 +2,10 @@
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
+The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)
+
+The [connected-source trials](CONNECTED_SOURCE_TRIALS.md) record additional clipping runs, the official Instagram discovery request shapes and actual anonymous provider responses. The register still has 226 rows with documentation as their current method, including 225 GitHub repositories. Next qualify durable ComfyUI job submission and recovery by stable scene ID. The first account-backed Postiz delivery and Instagram read depend on an authorized workspace or channel.
+
 The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
 
 Qualify Postiz publishing, useful OpenShorts components, a ComfyUI workflow, a configurable local/external text provider and one ready avatar backend against existing Factory behavior. These are candidates, not completed integrations. Deliver a normal UI workflow and representative real evidence. The primary application chat alone integrates main.
