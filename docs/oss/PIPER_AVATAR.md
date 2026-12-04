@@ -12,6 +12,8 @@ Factory already offered eSpeak NG for both languages. RHVoice SLT produced Engli
 
 ## Operator configuration
 
+On Windows, put the executable and voice files on a local drive without junctions or other reparse points along their paths. Avatar Studio checks this before inspecting files so that opening the voice selector cannot access an SMB share. Linux operators should provision the local directories themselves.
+
 1. Provision the trusted Piper CLI and its dependencies in a dedicated environment. The tested environment used `piper-tts==1.8.0` and `pathvalidate==3.3.1`. Retain the applicable notices.
 2. Set `FACTORY_AVATAR_PIPER_BIN` to the absolute launcher path and `FACTORY_AVATAR_PIPER_SHA256` to its lowercase SHA-256. The launcher hash covers that file. Keep its interpreter and installed dependencies under operator control.
 3. Set `FACTORY_AVATAR_PIPER_MODELS` to an absolute directory. Place each approved `ru_RU-denis-medium.onnx` or `en_US-joe-medium.onnx` and its matching `.onnx.json` there. Each installed pair is advertised independently. The engine and both files for the selected voice are hash-checked before synthesis. Restart the API with these settings.

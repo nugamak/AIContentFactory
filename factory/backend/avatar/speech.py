@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from factory.backend.avatar import piper_speech, service
 from factory.backend.avatar.audio import MAX_WAV_BYTES, pcm
+from factory.backend.avatar.speech_paths import local_speech_file
 from factory.backend.core.atomic import sha256_file
 from factory.backend.creative.contracts import VoiceProfile
 from factory.backend.settings import Settings
@@ -33,7 +34,7 @@ def executable(settings: Settings) -> Path:
     expected = settings.avatar_espeak_sha256 or ""
     if path is None or not path.is_absolute() or not re.fullmatch(r"[a-f0-9]{64}", expected):
         raise service.AvatarError("AVATAR_TTS_UNCONFIGURED", 503)
-    if (os.name == "nt" and path.suffix.lower() != ".exe") or not path.is_file():
+    if (os.name == "nt" and path.suffix.lower() != ".exe") or not local_speech_file(path):
         raise service.AvatarError("AVATAR_TTS_UNCONFIGURED", 503)
     return path
 

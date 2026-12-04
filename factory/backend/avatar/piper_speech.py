@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Lock
 
 from factory.backend.avatar.service import AvatarError
+from factory.backend.avatar.speech_paths import local_speech_file
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.settings import Settings
@@ -27,7 +28,7 @@ def paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
         raise AvatarError("AVATAR_TTS_UNCONFIGURED", 503)
     stem = VOICES[profile][0]
     model, config = folder / (stem + ".onnx"), folder / (stem + ".onnx.json")
-    if not all(p.is_file() for p in (exe, model, config)):
+    if not all(local_speech_file(p) for p in (exe, model, config)):
         raise AvatarError("AVATAR_TTS_UNCONFIGURED", 503)
     return exe, model, config
 

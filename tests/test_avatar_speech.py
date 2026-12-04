@@ -5,9 +5,40 @@ from pathlib import Path
 import pytest
 
 from factory.backend.avatar import service, speech
+from factory.backend.avatar import speech_paths
 from factory.backend.avatar.audio import pcm
 from factory.backend.core.atomic import sha256_file
 from test_avatar_studio import AVATAR, ROOT, UI, body, ready, start, studio, wav  # noqa: F401
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows drive and reparse semantics")
+def test_speech_dashboard_never_probes_network_paths(settings, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import stat
+
+    binary = tmp_path / "piper.exe"
+    binary.write_bytes(b"test runtime")
+    base = settings.model_copy(update={"avatar_espeak_bin":None, "avatar_piper_bin":binary,
+                                       "avatar_piper_sha256":sha256_file(binary)})
+    # All drive classifications and reparse attributes below are synthetic. No network target is contacted.
+    junction = tmp_path / "linked-directory"
+    original = Path.lstat
+    def safe_stat(path):
+        assert path.drive == tmp_path.drive and junction not in path.parents
+        if path == junction:
+            return SimpleNamespace(st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT, st_mode=stat.S_IFDIR)
+        return original(path)
+    monkeypatch.setattr(Path, "lstat", safe_stat)
+    monkeypatch.setattr(speech_paths, "_drive_type", lambda root: 3 if root == tmp_path.anchor else 4)
+    mapped = Path("Z:/voices" if tmp_path.drive.upper() != "Z:" else "Y:/voices")
+    for folder in (Path(r"\\fixture.invalid\voices"), mapped, junction):
+        configured = base.model_copy(update={"avatar_piper_models":folder})
+        assert speech.configured_profiles(configured) == []
+        with pytest.raises(service.AvatarError, match="AVATAR_TTS_UNCONFIGURED"):
+            speech.piper_speech.paths(configured, "piper-denis-ru/1")
+        for field in ("avatar_espeak_bin", "avatar_piper_bin"):
+            redirected = configured.model_copy(update={field:folder / "speech.exe", "avatar_espeak_sha256":"a"*64})
+            assert speech.configured_profiles(redirected) == []
 
 
 @pytest.mark.parametrize(("profile", "text"), [
