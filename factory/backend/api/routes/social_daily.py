@@ -80,6 +80,21 @@ class TakeLine(Narration):
     caption: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
 
 
+class ReturnedTake(Narration):
+    packet_sha256: Digest
+    direction_sha256: Digest
+    scene_id: Annotated[str, Field(min_length=1, max_length=100)]
+    provider: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    fictional_visual_only: StrictBool
+
+
+class WithdrawTake(Body):
+    packet_sha256: Digest
+    scene_id: Annotated[str, Field(min_length=1, max_length=100)]
+    digest: Digest
+    grant_sha256: Digest
+
+
 class PartnerBanner(Narration):
     start_s: int = Field(strict=True, ge=0, le=14)
     end_s: int = Field(strict=True, ge=1, le=15)
@@ -125,6 +140,16 @@ def validate_script_import(slug: str, entry_id: Identifier, body: dict, request:
 @router.get(ASSEMBLY + "-options")
 def assembly_options(slug: str, entry_id: Identifier, request: Request):
     return _call(daily_assembly.options, request.app.state.engine, slug, entry_id)
+
+
+@router.post(ASSEMBLY + "/returned-takes")
+def attach_returned_take(slug: str, entry_id: Identifier, body: ReturnedTake, request: Request):
+    return _call(daily_assembly.attach_take, request.app.state.engine, slug, entry_id, body.model_dump())
+
+
+@router.post(ASSEMBLY + "/returned-takes/withdraw")
+def withdraw_returned_take(slug: str, entry_id: Identifier, body: WithdrawTake, request: Request):
+    return _call(daily_assembly.withdraw_take, request.app.state.engine, slug, entry_id, body.model_dump())
 
 
 @router.post(ASSEMBLY)

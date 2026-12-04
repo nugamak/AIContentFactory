@@ -2,6 +2,10 @@
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
+- Connect the [qualified ComfyUI request](COMFY_SHOT.md) to a persistent local service job. Exercise cancellation, ambiguous submission, collection after restarting Factory and selection of the returned take for its original saved scene.
+- Qualify one authorized Postiz test channel and one Instagram professional-account read. Capture platform delivery IDs and discovery provenance. Record external model runs separately from catalog access. [Source comparisons and observed responses](CONNECTED_SOURCE_TRIALS.md)
+- Keep the complete register open. Compare further candidates against the same licensed recording and saved voice scenarios. Clipmint timing and MakeMyClip stream-copy boundaries currently miss Factory's word-level requirement. [Editing measurements](CONNECTED_EDIT_TRIALS.json)
+
 The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
 
 Qualify Postiz publishing, useful OpenShorts components, a ComfyUI workflow, a configurable local/external text provider and one ready avatar backend against existing Factory behavior. These are candidates, not completed integrations. Deliver a normal UI workflow and representative real evidence. The primary application chat alone integrates main.
@@ -75,3 +79,5 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 ## Portfolio coverage and encode measurements
 
 All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.
+
+The [Daily script goal and editor handoff](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff) have a measured local result. Check grounding and natural dialogue across further authored topics before promoting automatically generated wording.

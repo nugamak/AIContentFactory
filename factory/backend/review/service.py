@@ -742,6 +742,16 @@ def _render_target(conn: Connection, paths: MediaPaths, account: str, item: Mapp
     return current["payload"]
 
 
+def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], source_sha: str,
+                      params: Mapping[str, Any], key: str) -> dict[str, Any] | None:
+    winner = _master_under(conn, account, item, key)
+    if winner is None and params["algo"] == master.WHOLE_CFR_ALGO:
+        # An intact earlier master already passed the same 30 fps and audio checks.
+        legacy = master.master_key(source_sha, {**params, "algo": master.RENDER_ALGO}, item["id"])
+        winner = _master_under(conn, account, item, legacy)
+    return winner
+
+
 def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, edit_version_id: str | None,
                    tools: ff.FFmpegTools | None, actor: str = "ui") -> dict[str, Any]:
     """POST approval-render: READY with an intact master of the version, or the one job that renders it. Idempotent by
@@ -760,8 +770,8 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
                 raise ReviewError("TRANSCRIPT_CHANGED", "The transcript of this clip is no longer the one it was made "
                                   "from.")
             payload_sha = editdoc.payload_sha256(payload)
-            _params, key = _identity(payload, payload_sha, inputs.source, item["id"], rt)
-            winner = _master_under(conn, account, item, key)
+            params, key = _identity(payload, payload_sha, inputs.source, item["id"], rt)
+            winner = _qualified_master(conn, account, item, payload["source"]["sha256"], params, key)
         if inputs.transcript is not None:
             _transcript_view(paths, account, inputs.transcript)   # full SHA for every CLIP_EDIT request round
         if winner is not None and (checked is None or checked.artifact_id != winner["id"]):
@@ -769,7 +779,7 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
         try:
             with write_transaction(engine) as conn:
                 done = _request_in(conn, account, item_id, edit_version_id=edit_version_id, payload=payload,
-                                   payload_sha=payload_sha, inputs=inputs, key=key, checked=checked, rt=rt, actor=actor)
+                                   payload_sha=payload_sha, inputs=inputs, params=params, key=key, checked=checked, rt=rt, actor=actor)
         except family.FamilyInvariant as exc:                # S2.2-STATES: loud, never adopted as a live job
             log.error("review.render_family_invalid", item=item_id, error=str(exc))
             raise ReviewError("RENDER_JOB_INVALID", "The render job of this clip is in an unexpected state; see the "
@@ -780,7 +790,7 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
 
 
 def _request_in(conn: Connection, account: str, item_id: str, *, edit_version_id: str | None, payload: dict[str, Any],
-                payload_sha: str, inputs: Inputs, key: str, checked: _Checked | None, rt: master.Runtime,
+                payload_sha: str, inputs: Inputs, params: Mapping[str, Any], key: str, checked: _Checked | None, rt: master.Runtime,
                 actor: str) -> dict[str, Any] | None:
     """The request's ONE transaction; None: validate the master it found outside the transaction, then again."""
     _inputs_unchanged(conn, account, inputs)
@@ -801,7 +811,7 @@ def _request_in(conn: Connection, account: str, item_id: str, *, edit_version_id
         raise ReviewError("VERSION_SUPERSEDED", "A newer edit of this clip exists; reload it.")
     if version["payload_sha256"] != payload_sha:
         raise ReviewError("STALE_VERSION", "This clip changed in another window; reload it.")
-    winner = _master_under(conn, account, item, key)
+    winner = _qualified_master(conn, account, item, payload["source"]["sha256"], params, key)
     if winner is not None:
         if checked is None or checked.artifact_id != winner["id"]:
             return None                                       # a master this request has not validated: never demoted
@@ -851,11 +861,11 @@ def _render_status(conn: Connection, account: str, item: Mapping[str, Any], run:
         return {**base, "state": "UNAVAILABLE", "failure": {"code": "FFMPEG_MISSING"}}
     source = _artifact(conn, account, run["source_artifact_id"])
     try:
-        _params, key = master.identity(version["payload"], version["payload_sha256"],
+        params, key = master.identity(version["payload"], version["payload_sha256"],
                                        source["media_info"] if source else None, item["id"], rt)
     except master.MasterFailed as exc:
         return {**base, "state": "UNAVAILABLE", "failure": {"code": exc.code}}
-    winner = _master_under(conn, account, item, key)
+    winner = _qualified_master(conn, account, item, version["payload"]["source"]["sha256"], params, key)
     if winner is not None:
         return {**base, "state": "READY", "artifact_id": winner["id"]}
     try:

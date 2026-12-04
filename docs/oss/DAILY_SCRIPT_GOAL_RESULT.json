@@ -1,0 +1,110 @@
+{
+  "before": {
+    "wall_seconds": 44.7,
+    "job_id": "01M9085HQYGTS3THVDAHPQREJ4",
+    "repeat_job_id": "01M9085HQYGTS3THVDAHPQREJ4",
+    "packet_sha256": "dc6607301b330eaf0ab03de3bc65971bda0d95dd1495538a80530f9fc4a19c45",
+    "proposal_sha256": "580fc9e03a42aa84e7d1a22f1051919d40f3b78ead8f2763ad709d0562b3f6c6",
+    "provenance": {
+      "model": "DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF",
+      "model_revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+      "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+      "runner_sha256": "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04",
+      "runner_build": "llama.cpp CUDA12 AVX2 2.42.0",
+      "seed": 1550190384
+    },
+    "shots": [
+      {
+        "scene": "Мастерская",
+        "action": "МИРА, 25, входит, свет включается",
+        "dialogue": "Привет, я — Мира."
+      },
+      {
+        "scene": "Мастерская",
+        "action": "МИРА смотрит на старый чайник, касается скул",
+        "dialogue": "Этот чайник — моя первая работа."
+      },
+      {
+        "scene": "Мастерская",
+        "action": "МИРА поворачивает чайник — из него выливается свет",
+        "dialogue": "Первый свет — начинается."
+      }
+    ]
+  },
+  "after": {
+    "wall_seconds": 41.8,
+    "job_id": null,
+    "repeat_job_id": null,
+    "packet_sha256": "dc6607301b330eaf0ab03de3bc65971bda0d95dd1495538a80530f9fc4a19c45",
+    "proposal_sha256": "90169c304871136b436a80cbc22ab3880008c794f06d9ea7eb4bc162d91196c0",
+    "provenance": {
+      "model": "DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF",
+      "model_revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+      "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+      "runner_sha256": "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04",
+      "runner_build": "llama.cpp CUDA12 AVX2 2.42.0",
+      "seed": 1550190384
+    },
+    "shots": [
+      {
+        "scene": "Мастерская",
+        "action": "Мира стоит перед висящим фонарём",
+        "dialogue": "Опять гаснет"
+      },
+      {
+        "scene": "Мастерская",
+        "action": "Она достает батарейки, вставляет",
+        "dialogue": "Где-то включилось"
+      },
+      {
+        "scene": "Мастерпрофессионал",
+        "action": "Мира поворачивает ручку, свет загорается",
+        "dialogue": "Теперь видно"
+      }
+    ]
+  },
+  "next_daily_job": {
+    "wall_seconds": 41.97,
+    "job_id": "01M908R9WF3PF0ZEZAYHX88BZ8",
+    "repeat_job_id": "01M908R9WF3PF0ZEZAYHX88BZ8",
+    "packet_sha256": "c8ed5cdde45317aaea155d73b2a2f5994ed282b5970452394c62668fc8f6bc3e",
+    "proposal_sha256": "bbc27d1b5570bddb90c6e8134fc99f7960dd28b192a6530c91949de87635dd72",
+    "provenance": {
+      "model": "DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF",
+      "model_revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+      "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+      "runner_sha256": "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04",
+      "runner_build": "llama.cpp CUDA12 AVX2 2.42.0",
+      "seed": 1223515357
+    },
+    "shots": [
+      {
+        "scene": "Мастерская",
+        "action": "Мира смотрит на фонарь, вспоминает, как он работал вчера",
+        "dialogue": " Почем он загорелся?"
+      },
+      {
+        "scene": "Мастерская",
+        "action": "Мира снимает стекло, видит грязь внутри",
+        "dialogue": " Вижу, что внутри пепел."
+      },
+      {
+        "scene": "Мастерская",
+        "action": "Мира чистит вспомогательный винт, фонарь светит",
+        "dialogue": " Теперь светит!"
+      }
+    ]
+  },
+  "saved_plan_goal": "Показать, как Мира чинит фонарь",
+  "storyboard": {
+    "entry": "01M908R9SWNCRK8SQP45ZDHAH8",
+    "job": "01M908R9WF3PF0ZEZAYHX88BZ8",
+    "browser": "Edge",
+    "read_job_and_apply": true,
+    "freeze_submissions": 1,
+    "old_version": 1,
+    "new_version": 2,
+    "old_compiled_sha256": "0d9c09356a7f86942448a2baed8d386522e3a80766b7579c1f12bcb6c630ff91",
+    "new_compiled_sha256": "3029e236ffa6cb87972680670147232e420a96796fc8f127b90151c558badd02"
+  }
+}

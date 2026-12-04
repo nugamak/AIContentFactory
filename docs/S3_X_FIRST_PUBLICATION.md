@@ -1,5 +1,13 @@
 # Первая публикация в X
 
+## Starting from Review
+
+After restarting Factory, expand the reservation in the account's Queue and choose **View prepared X post**. Factory rechecks the approved master, current rights and stored manifest. Inspect the saved destination, text and SHA-256, return to that clip in Review or open the Windows confirmation window. Opening the details only reads local state.
+
+Select the current approved clip master, check publication readiness, enter the numeric destination X user ID and the exact post text, then reserve the job. Queue lists the attempt under the selected Factory account. For a fresh reservation on a standard Windows desktop, **Open Windows X confirmation window** starts the installed interactive pilot. The browser sends the job and manifest identity. The operator enters the rates file, approved cap, public app ID and registered loopback URI in the local window. Leaving a field blank exits before authorization.
+
+The pilot shows the exact reservation and requires its typed confirmation before it can open X OAuth. A window request only acknowledges opening the local process. Queue shows a publication receipt only after the native publisher has confirmed the post ID. On a headless installation or for an interrupted attempt, use the commands and recovery rules below.
+
 Пилот привязывает один оригинальный MP4 и точный текст поста к числовому ID одного тестового аккаунта X. Ручной запуск выполняется через `factory x-pilot`. Результат появляется рядом с заданием в Queue. Порядок для первой публикации — X, затем отдельно YouTube. Подготовить задание можно полностью офлайн.
 
 ## 1. Выбрать материал и аккаунт

@@ -10,6 +10,7 @@ import cameraDurations from "./camera-durations.json";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
+import { comfyShotRequest, supportsComfyShot } from "./comfyShot";
 import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
 import "./creative.css";
 
@@ -73,8 +74,9 @@ function Studio({slug}:{slug:string}) {
     api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
       .then(row=>{
         if(ctl.signal.aborted)return;
-        setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-        setSaved({compiled:row.payload,plan:row.payload.document.plan});
+        const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
+        setPlan(loaded);setPlanId(row.id);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+        setSaved({compiled:row.payload,plan:loaded});
       }).catch(e=>{if(!ctl.signal.aborted)setProblem(String(e));})
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
@@ -153,8 +155,9 @@ function Studio({slug}:{slug:string}) {
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
     const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
-    setPlan(identifiedPlan(row.payload.document.plan,row.id,row.version));setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
-    setSaved({compiled:row.payload,plan:row.payload.document.plan});
+    const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
+    setPlan(loaded);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
+    setSaved({compiled:row.payload,plan:loaded});
   })}
   const current=plan.shots[position]!;
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
@@ -250,7 +253,10 @@ function Studio({slug}:{slug:string}) {
       {compiled && saved && <ShotRevisionPreview saved={saved.compiled} preview={compiled} version={version} planId={planId} t={t}/>}
       {compiled&&<article><h2>{t("Предпросмотр промпта","Prompt preview")}</h2><p>{compiled.document.duration_s}s · {t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{compiled.document.shots.map(row=><section key={row.number}><h3>{row.start_s}–{row.end_s}s · {row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</h3>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
-        {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre></section>)}
+        {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
+        {saved?.compiled.sha256===compiled.sha256 && supportsComfyShot(compiled,row) &&
+          <button type="button" onClick={()=>exportFile(`comfy-shot-${row.number}-v${version}-${compiled.sha256.slice(0,12)}.json`,comfyShotRequest(compiled,row,planId,version))}>
+            {t("Скачать запрос для локального ComfyUI · 5 с","Download local ComfyUI request · 5 s")}</button>}</section>)}
         <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
         <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></article>}</fieldset>}
     <p role="status">{message}</p></>}

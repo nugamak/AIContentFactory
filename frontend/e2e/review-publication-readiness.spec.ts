@@ -25,7 +25,7 @@ async function setup(page: Page, respond: (route: Route) => Promise<void>, langu
       posts.push({ path, body: req.postDataJSON(), guard: req.headers()["x-factory-request"] });
       if (path === f.path + "/publication-readiness") return respond(route);
     }
-    if (prepare && (path.endsWith("/youtube-channels") || path.includes("/publication-preparations/") || path.endsWith("/x-preparation"))) {
+    if (prepare && (path.endsWith("/youtube-channels") || path.includes("/publication-preparations/") || path.endsWith("/x-preparation") || path.endsWith("/operator-window"))) {
       return prepare(route, path);
     }
     if (path.includes("/approval-renders/")) return route.fulfill({ status: 204 });
@@ -114,7 +114,9 @@ for (const language of ["ru", "en"]) {
       edit_version_id: f.edit.version!.id, artifact_id: "master-A" };
     const { check, posts } = await setup(page, route => route.fulfill({ json: ready }), language, async (route, path) => {
       if (path.endsWith("/youtube-channels")) return route.fulfill({ json: { channels: [] } });
-      return route.fulfill({ json: { ...ready, user_id: "123", text: "Original", job_id: "01J00000000000000000000011", manifest_sha256: "d".repeat(64) } });
+      if (path.endsWith("/operator-window")) return route.fulfill({json:{job_id:"01J00000000000000000000011",
+        manifest_sha256:"d".repeat(64),window_requested:true}});
+      return route.fulfill({ json: { ...ready, user_id: "123", text: "Original", job_id: "01J00000000000000000000011", manifest_sha256: "d".repeat(64), operator_window_available:true } });
     });
     await check.click();
     await page.getByText(ru ? "Подготовить публикацию в X" : "Prepare an X post", { exact: true }).click();
@@ -127,6 +129,11 @@ for (const language of ["ru", "en"]) {
     await expect(reserve).toBeDisabled();
     expect(posts.filter(p => p.path.endsWith("/x-preparation"))).toEqual([{path:f.path + "/x-preparation", guard:"1",
       body:{edit_version_id:ready.edit_version_id,artifact_id:ready.artifact_id,rights_version:3,sha256,decision_id:binding.decision_id,user_id:"123",text:"Original"}}]);
+    expect(posts.filter(p => p.path.endsWith("/operator-window"))).toHaveLength(0);
+    await page.getByRole("button",{name:ru ? "Открыть окно подтверждения X в Windows" : "Open Windows X confirmation window"}).click();
+    await expect(page.getByText(ru ? /Продолжите в отдельном окне Windows/ : /Continue in the Windows window/)).toBeVisible();
+    expect(posts.filter(p => p.path.endsWith("/operator-window"))).toEqual([{path:f.path +
+      "/x-preparation/01J00000000000000000000011/operator-window",guard:"1",body:{manifest_sha256:"d".repeat(64)}}]);
   });
 }
 

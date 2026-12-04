@@ -5,13 +5,14 @@ import { api, downloadEditSource, errorMessage } from "../api/client";
 import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
+import { DailyReturnedTake } from "./DailyReturnedTake";
 
-type Choice = {digest:string; role:string; media:string};
+type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 interface Edition {job_id:string; narration:Grant|null; partner_banner?:BannerGrant; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; shots:{number:number;scene_id:string;options:Choice[]}[];history?:Edition[] }
+interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[]}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
@@ -183,8 +184,12 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
           setChoices({...choices,[shot.scene_id]:e.target.value});setPushIn({...pushIn,[shot.scene_id]:false});clearLine(shot.scene_id);
         }}>
         <option value="">{shot.options.length?t("Выберите кадр","Choose a source"):t("Нет подходящего референса","No eligible reference")}</option>
-        {shot.options.map(o=><option key={o.digest} value={o.digest}>{o.role} · {o.media} · {o.digest.slice(0,12)}</option>)}
+        {shot.options.map(o=><option key={o.digest} value={o.digest}>{o.provider ?? o.role} · {o.media} · {o.digest.slice(0,12)}</option>)}
       </select>
+      {options.data && shot.direction_sha256 && <DailyReturnedTake key={options.data.packet_sha256 + shot.scene_id}
+        root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id}
+        direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
+        imported={shot.options.filter(o => o.grant_sha256)}/>}
       {shot.options.some(o=>o.digest===choices[shot.scene_id] && o.media==="image") &&
         <label><input type="checkbox" checked={!!pushIn[shot.scene_id]} disabled={disabled}
           onChange={e=>{setPushIn({...pushIn,[shot.scene_id]:e.target.checked});clearLine(shot.scene_id);}}/>

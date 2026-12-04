@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { Button } from "../components/primitives";
 import { useI18n } from "../i18n";
+import { XOperatorWindow } from "./XOperatorWindow";
 import type { PreparationBinding } from "./PublicationPreparation";
 
 type Props = PreparationBinding & { slug: string; path: string; itemId: string; editId: string; artifactId: string };
 type Receipt = PreparationBinding & {
   content_item_id: string; edit_version_id: string; artifact_id: string; job_id: string;
   manifest_sha256: string; user_id: string; text: string;
+  operator_window_available?: boolean;
 };
 
 export function XPreparation(props: Props) {
@@ -72,5 +74,6 @@ export function XPreparation(props: Props) {
       (receipt && <>{ru ? "Задание X" : "X job"} <code>{receipt.job_id}</code> · {ru ? "Манифест" : "Manifest"} <code>{receipt.manifest_sha256}</code></>)}</p>
     {(receipt || error) && <Link to={"/queue?account=" + encodeURIComponent(props.slug)}>
       {ru ? "Открыть очередь аккаунта" : "Open account queue"}</Link>}
+    {receipt?.operator_window_available && <XOperatorWindow path={props.path} job={receipt.job_id} manifest={receipt.manifest_sha256}/>}
   </details>;
 }

@@ -24,6 +24,7 @@ from factory.backend.review.openedit import Options as OpenEditOptions
 from factory.backend.services import publication_attempts, publications, x_publication, youtube_markers
 from factory.backend.services.youtube_reconciliation import MARKER_PATTERN
 from factory.backend.services.youtube_google import VerificationError
+from factory import x_operator
 
 router = APIRouter(prefix="/api/accounts/{slug}", tags=["review"])
 
@@ -217,8 +218,46 @@ def prepare_x(slug: str, item_id: ID, body: XPreparationBody, request: Request, 
     response.headers["Cache-Control"] = "no-store"
     row = _call(lambda: x_publication.prepare(engine, paths, account=account, item_id=item_id,
                 edit_id=body.edit_version_id, **body.model_dump(exclude={"edit_version_id"})))
-    return {key: row[key] for key in ("job_id", "manifest_sha256", "content_item_id", "edit_version_id",
-            "artifact_id", "decision_id", "rights_version", "sha256", "user_id", "text")}
+    return _x_receipt(row)
+
+
+def _x_receipt(row: dict) -> dict:
+    receipt = {key: row[key] for key in ("job_id", "manifest_sha256", "run_id", "content_item_id", "edit_version_id",
+               "artifact_id", "decision_id", "rights_version", "sha256", "user_id", "text")}
+    return {**receipt, "operator_window_available": x_operator.available() and row["state"] == "QUEUED"
+            and row["phase"] == "PREPARED" and not row["inflight"]}
+
+
+@router.get("/content-items/{item_id}/x-preparation/{job_id}")
+def read_x_preparation(slug: str, item_id: ID, job_id: ID, request: Request, response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    row = _call(lambda: x_publication.status(engine, account=account, job_id=job_id))
+    if row["content_item_id"] != item_id:
+        raise _error("X_JOB_NOT_FOUND", "This clip has no such X job.", 404)
+    row = _call(lambda: x_publication.preflight(engine, paths, account=account, job_id=job_id,
+                                                manifest_sha256=row["manifest_sha256"]))
+    if row["state"] != "QUEUED" or row["phase"] != "PREPARED" or row["inflight"]:
+        raise _error("X_OPERATOR_CHECK_QUEUE", "Check the current state in Queue.", 409)
+    response.headers["Cache-Control"] = "no-store"
+    return _x_receipt(row)
+
+
+class OperatorWindowBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    manifest_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@router.post("/content-items/{item_id}/x-preparation/{job_id}/operator-window")
+def open_x_window(slug: str, item_id: ID, job_id: ID, body: OperatorWindowBody, request: Request,
+                  response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    row = _call(lambda: x_publication.preflight(engine, paths, account=account, job_id=job_id,
+                                                manifest_sha256=body.manifest_sha256))
+    if row["content_item_id"] != item_id:
+        raise _error("X_JOB_NOT_FOUND", "This clip has no such X job.", 404)
+    _call(lambda: x_operator.launch(request.app.state.settings, slug, row))
+    response.headers["Cache-Control"] = "no-store"
+    return {"job_id": job_id, "manifest_sha256": body.manifest_sha256, "window_requested": True}
 
 
 class PublicationPreparationBody(BaseModel):

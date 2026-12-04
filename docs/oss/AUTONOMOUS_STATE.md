@@ -2,6 +2,10 @@
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
+The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)
+
+The [connected-source trials](CONNECTED_SOURCE_TRIALS.md) record additional clipping runs, the official Instagram discovery request shapes and actual anonymous provider responses. The register still has 226 rows with documentation as their current method, including 225 GitHub repositories. Next qualify durable ComfyUI job submission and recovery by stable scene ID. The first account-backed Postiz delivery and Instagram read depend on an authorized workspace or channel.
+
 The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
 
 Qualify Postiz publishing, useful OpenShorts components, a ComfyUI workflow, a configurable local/external text provider and one ready avatar backend against existing Factory behavior. These are candidates, not completed integrations. Deliver a normal UI workflow and representative real evidence. The primary application chat alone integrates main.
@@ -154,3 +158,5 @@ The portfolio document pass and native encode experiment are on the OSS branch b
 The [versioned stage](https://github.com/nugamak/AIContentFactory/pull/94) includes the existing Creative Library writer fix from #87 after the initial hosted run reproduced a SQLite insert conflict. [FXI guidance](https://github.com/nugamak/AIContentFactory/pull/95) follows #94. The [overlay audit](https://github.com/nugamak/AIContentFactory/pull/98) and [repository document pass](https://github.com/nugamak/AIContentFactory/pull/99) form a separate chain on #92. A lossless local test placed the Factory overlay on the original Daily master: only frames 150–209 changed; all 450 preserved pixels outside its rectangle, video PTS and decoded audio. This remains a prototype.
 
 The [operator encode comparison](https://github.com/nugamak/AIContentFactory/pull/100) is independent of the stack and starts at main commit `0459027`. The real CLI located a blur limited to frames 150–179 at frame 150 (5.000 seconds). The editable overlay layer and subsequent source-level portfolio reviews remain open. The OSS workstream handles its own PR review and readiness marker. The main application chat handles integration.
+
+Daily text now uses the frozen storyboard goal and opens the saved job result in the storyboard editor. The paired real llama.cpp runs and separate job-to-version-2 browser check are recorded in [the text qualification](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff).

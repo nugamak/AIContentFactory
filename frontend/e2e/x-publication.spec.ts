@@ -4,6 +4,44 @@ import { fixtureResponses } from "./fixtures/review-r409";
 
 test.use({ serviceWorkers: "block" });
 
+test("FIXTURE reopen the exact prepared post without writing or starting OAuth", async ({page}) => {
+  const data = fixtureResponses();
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  data["/api/ui/preferences"] = {language:"en"};
+  const id = "01K00000000000000000000001", run = "01K00000000000000000000002", item = "01K00000000000000000000003";
+  const job = {id, stage:"s3.x.publish", resource_class:"PUB", pipeline_step:"publish", state:"QUEUED",
+    result:{prepared_item_id:item}, account_id:"fixture-account", pipeline_id:run, priority:0,
+    attempts:0, max_attempts:3, created_at:"2026-12-04T00:00:00Z", next_attempt_at:"2026-12-04T00:00:00Z"};
+  const path = "/api/accounts/gaming/content-items/" + item + "/x-preparation/" + id;
+  const reads: string[] = [], writes: string[] = [];
+  let observedRun = item;
+  await page.route("**/api/**", route => {
+    const url = new URL(route.request().url()).pathname;
+    if (route.request().method() !== "GET") {writes.push(url);return route.fulfill({status:403,json:{}});}
+    if (url === "/api/queue/jobs") return route.fulfill({json:{jobs:[job],pipeline:["publish"]}});
+    if (url === path) {
+      reads.push(url);
+      return route.fulfill({json:{job_id:id, content_item_id:item, run_id:observedRun, manifest_sha256:"a".repeat(64),
+        sha256:"b".repeat(64), user_id:"1900000000000000543", text:"Exact reserved text", operator_window_available:true}});
+    }
+    return route.fulfill(url in data ? {json:data[url]} : {status:404,json:{}});
+  });
+  await page.goto("/queue?account=gaming");
+  await page.getByRole("button",{name:new RegExp(id)}).click();
+  expect(reads).toEqual([]);
+  const view = page.getByRole("button",{name:"View prepared X post"});
+  await view.focus();await view.press("Enter");
+  await expect(page.getByText("The reservation could not be verified.",{exact:false})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Open Windows X confirmation window"})).toHaveCount(0);
+  observedRun = run;
+  await view.click();
+  const section = page.getByRole("region",{name:"Prepared X post"});
+  await expect(section).toContainText("Exact reserved text");
+  await expect(section.getByRole("link")).toHaveAttribute("href", "/a/gaming/review?run=" + run + "&clip=" + item);
+  await expect(section.getByRole("button",{name:"Open Windows X confirmation window"})).toBeVisible();
+  expect(reads).toEqual([path,path]);expect(writes).toEqual([]);
+});
+
 for (const language of ["ru", "en"] as const) {
   test(`FIXTURE X Queue shows only the current attempt's confirmed receipt · ${language}`, async ({ context, page }) => {
     await page.setViewportSize({ width: language === "ru" ? 390 : 1280, height: 900 });
@@ -54,7 +92,11 @@ for (const language of ["ru", "en"] as const) {
       await expect(details.getByRole("status")).toContainText(messages[item.label]);
       await expect(details.getByText(id, { exact: true })).toHaveCount(item.label === "confirmed" ? 1 : 0);
       await expect(toggle).toBeFocused();
-      await expect(details.getByRole("link")).toHaveCount(0);
+      if (item.label === "confirmed") {
+        await expect(details.getByRole("link", { name: id, exact: true })).toHaveAttribute("href", "https://x.com/i/web/status/" + id);
+      } else {
+        await expect(details.getByRole("link")).toHaveCount(0);
+      }
     }
     await expect(page.getByRole("button", { name: /^(Retry|Повторить|Cancel|Отменить)$/ })).toHaveCount(0);
     expect(calls).toEqual([]);

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from factory import x_pilot_cli as cli
+from factory import x_operator
 from factory.backend.services import x_wire
 from factory.cli import build_parser
 
@@ -66,6 +67,44 @@ def test_registers_local_status_without_oauth_args():
 class Console(io.StringIO):
     def isatty(self):
         return True
+
+
+def test_window_launch_uses_one_fixed_command_and_the_same_database(monkeypatch, tmp_path):
+    starts = []
+    def popen(argv, **options):
+        starts.append((argv, options))
+        return SimpleNamespace(poll=lambda:None)
+    monkeypatch.setattr(x_operator, "available", lambda:True)
+    monkeypatch.setattr(x_operator, "_window", None)
+    monkeypatch.setattr(x_operator.subprocess, "CREATE_NEW_CONSOLE", 16, raising=False)
+    monkeypatch.setattr(x_operator.subprocess, "Popen", popen)
+    settings = SimpleNamespace(data_dir=tmp_path, configs_dir=tmp_path/"configs")
+    receipt = {"state":"QUEUED", "phase":"PREPARED", "job_id":"job", "manifest_sha256":"a"*64, "user_id":"123"}
+    for field, value in [("state","PUBLISH_STATUS_UNKNOWN"),("phase","UPLOADING")]:
+        with pytest.raises(x_operator.ReviewError, match="Check the existing attempt"):
+            x_operator.launch(settings,"gaming",{**receipt,field:value})
+    assert not starts
+    x_operator.launch(settings, "gaming", receipt)
+    with pytest.raises(x_operator.ReviewError, match="already open"):
+        x_operator.launch(settings, "gaming", receipt)
+    assert len(starts) == 1
+    argv, options = starts[0]
+    assert argv == [cli.sys.executable,"-m","factory.cli","x-pilot","operator-window","--account","gaming",
+                    "--job-id","job","--manifest-sha256","a"*64,"--user-id","123"]
+    assert options["creationflags"] == 16 and options["env"]["FACTORY_DATA_DIR"] == str(tmp_path.resolve())
+
+
+def test_dismissed_desktop_window_never_enters_publish(monkeypatch):
+    monkeypatch.setattr(cli, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(cli.sys,"stdin",Console())
+    monkeypatch.setattr(cli.sys,"stdout",Console())
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    monkeypatch.setattr(cli, "_publish", lambda *_: pytest.fail("No publication consent"))
+    service = SimpleNamespace(preflight=lambda *args,**kw: {"user_id":"42", "state":"QUEUED",
+                              "phase":"PREPARED","text":"Example","sha256":"0"*64})
+    args = Namespace(account="gaming",user_id="42",job_id="job",manifest_sha256="a"*64)
+    with pytest.raises(cli.OperatorError, match="without authorizing"):
+        cli._operator_window(args,None,None,"account",service)
 
 
 @pytest.mark.parametrize("scenario", ["wrong_user", "wrong_confirmation", "low_cap", "noninteractive", "no_claim", "run"])

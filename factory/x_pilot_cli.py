@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from contextlib import ExitStack
@@ -71,10 +72,11 @@ def register(commands) -> None:
     status = sub.add_parser("status", help="read the attempt locally")
     cancel = sub.add_parser("cancel", help="request local cancellation of this exact job")
     publish = sub.add_parser("publish", help="authorize a single real X post interactively")
-    for parser in (prepare, status, cancel, publish):
+    window = sub.add_parser("operator-window", help="complete a prepared job in the local Windows operator console")
+    for parser in (prepare, status, cancel, publish, window):
         parser.add_argument("--account", required=True, help="Factory account slug")
         parser.set_defaults(func=run)
-    for parser in (status, cancel, publish):
+    for parser in (status, cancel, publish, window):
         parser.add_argument("--job-id", required=True)
     publish.add_argument("--manifest-sha256", required=True)
     publish.add_argument("--user-id", required=True)
@@ -83,6 +85,26 @@ def register(commands) -> None:
                          help="local JSON with maximum USD per request: " + ", ".join(MAX_CALLS))
     publish.add_argument("--client-id", required=True, help="public native X application's client ID")
     publish.add_argument("--redirect-uri", required=True, help="exact registered loopback redirect URI")
+    window.add_argument("--manifest-sha256", required=True)
+    window.add_argument("--user-id", required=True)
+
+
+def _operator_window(args, engine, paths, account, service):
+    if os.name != "nt" or not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise OperatorError("A live Windows operator console is required.")
+    bound = service.preflight(engine, paths, account=account, job_id=args.job_id, manifest_sha256=args.manifest_sha256)
+    if bound["user_id"] != args.user_id or bound["state"] != "QUEUED" or bound["phase"] != "PREPARED":
+        raise OperatorError("The X reservation has changed. Check Queue.")
+    print(f"Factory account {args.account} · X {args.user_id}\n{bound['text']}\nMaster SHA-256 {bound['sha256']}")
+    print("Press Enter on an empty field to leave before authorization.")
+    for name, prompt in [("console_rates", "Verified X Developer Console rates JSON file"),
+                         ("max_cost_usd", "Maximum approved amount in USD"), ("client_id", "Public X app client ID"),
+                         ("redirect_uri", "Registered loopback redirect URI")]:
+        value = input(prompt + ": ").strip()
+        if not value:
+            raise OperatorError("Operator left without authorizing the post.")
+        setattr(args, name, Path(value) if name == "console_rates" else value)
+    return _publish(args, engine, paths, account, service)
 
 
 def _publish(args, engine, paths, account, service):
@@ -136,6 +158,8 @@ def run(args: argparse.Namespace) -> int:
                                      artifact_id=args.artifact_id, decision_id=args.decision_id,
                                      rights_version=args.rights_version, sha256=args.sha256,
                                      user_id=args.user_id, text=args.text)
+        elif args.x_action == "operator-window":
+            result = _operator_window(args, engine, paths, account, service)
         elif args.x_action == "publish":
             result = _publish(args, engine, paths, account, service)
         elif args.x_action == "cancel":
@@ -143,7 +167,7 @@ def run(args: argparse.Namespace) -> int:
         else:
             result = service.status(engine, account=account, job_id=args.job_id)
         print(json.dumps(result, ensure_ascii=True))
-        return 2 if args.x_action == "publish" and result["state"] != "COMPLETED" else 0
+        return 2 if args.x_action in {"publish", "operator-window"} and result["state"] != "COMPLETED" else 0
     except (ReviewError, XWireError) as exc:
         print(exc.code, file=sys.stderr)
         return 2

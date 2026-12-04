@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import json
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from factory.backend.jobs import social_journal
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import master, render
-from factory.backend.services import social_providers
+from factory.backend.services import social_hub, social_providers
 from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, studio
 from test_creative_reference_cut import story
@@ -26,7 +27,8 @@ from test_pipeline_prepare import media_settings, tools_or_skip
 from test_social_daily import ok
 
 
-def test_whole_cut_approval_and_revoked_source(story, migrated):
+@pytest.mark.parametrize("legacy_master", [False, True])
+def test_whole_cut_approval_and_revoked_source(story, migrated, monkeypatch, legacy_master):
     _, engine, _, _, actor, character = story
     assembly, body = request_for(story)
     settings = media_settings(migrated)
@@ -55,12 +57,19 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
             assert item["suggestion_qa_state"] == "NOT_RUN"
         request = {"edit_version_id": link["edit_version_id"]}
         render_path = path + "/approval-render"
-        first = ok(api.post(render_path, headers=UI, json=request))
-        assert first == ok(api.post(render_path, headers=UI, json=request))
-        assert runner() == 0
+        with monkeypatch.context() as previous:
+            if legacy_master:
+                # Produce this master with the pre-CFR identity and encoder argv.
+                original_args = master.render_args
+                previous.setattr(master, "caption_identity", lambda payload: {})
+                previous.setattr(master, "render_args", lambda *a, **kw: original_args(*a, **{**kw, "whole_cfr": False}))
+            first = ok(api.post(render_path, headers=UI, json=request))
+            assert first == ok(api.post(render_path, headers=UI, json=request))
+            assert runner() == 0
         status = ok(api.get(render_path))
         assert status["approval_render"]["state"] == "READY", status
         master_id = status["approval_render"]["artifact_id"]
+        assert ok(api.post(render_path, headers=UI, json=request))["approval_render"]["artifact_id"] == master_id
         decision = {**request, "decision": "APPROVED", "expected_item_version": status["item_version"],
                     "subject_artifact_id": master_id}
         assert ok(api.post(path + "/review", headers=UI, json=decision))["item"]["review_state"] == "APPROVED"
@@ -71,7 +80,7 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
                 .where(ReviewDecision.content_item_id == link["item_id"])).one()
             assert approval[0] == approval[1]
             assert approval[2]["qa"]["audio_intent"] == "INTENTIONAL_SILENCE"
-        _check_mock_publication(api, engine, settings, assembly, path, link, master_id, approval[0])
+        _check_mock_publication(api, engine, settings, assembly, path, link, master_id, approval[0], monkeypatch)
         assert ok(api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI,
                           json={**character, "references": []}))["version"] == 2
         revoked = api.post(path + "/review", headers=UI, json=decision)
@@ -93,7 +102,7 @@ def test_whole_cut_approval_and_revoked_source(story, migrated):
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
-def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest):
+def _check_mock_publication(api, engine, settings, assembly, path, link, master_id, digest, monkeypatch):
     social = "/api/accounts/gaming/social"
     hub = ok(api.get(social))
     choice, = [candidate for candidate in hub["masters"] if candidate["artifact_id"] == master_id]
@@ -105,16 +114,20 @@ def _check_mock_publication(api, engine, settings, assembly, path, link, master_
     api_path = social + "/connections"
     destination = ok(api.put(api_path, headers=UI, json={"platform": "X", "external_id": "301",
                      "label": "Offline fixture", "scopes": social_providers.CATALOG["X"]["required_scopes"]}))
-    plan = {"request_id": str(uuid4()), "master": binding, "timezone": hub["timezone"],
-            "local_time": utcnow().astimezone(ZoneInfo(hub["timezone"])).strftime("%Y-%m-%dT%H:%M"),
-            "targets": [{"connection_id": destination["id"], "version": destination["version"], "text": "Test cut"}]}
-    refused = api.post(social + "/plans", headers=UI, json=plan)
-    assert refused.json()["detail"]["code"] == "DAILY_MASTER_HANDOFF_REQUIRED"
-    assert ok(api.post(assembly.removesuffix("/assembly") + "/bind-master", headers=UI, json=binding))["master"] == binding
-    wrong = {**plan, "master": {**binding, "sha256": "0"*64}}
-    assert api.post(social + "/plans", headers=UI, json=wrong).json()["detail"]["code"] == "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
-    scheduled = ok(api.post(social + "/plans", headers=UI, json=plan))
-    assert ok(api.post(social + "/plans", headers=UI, json=plan)) == scheduled
+    # These requests exercise approval and handoff using one due slot, even across a wall-clock minute boundary.
+    slot = utcnow()
+    with monkeypatch.context() as clock:
+        clock.setattr(social_hub, "utcnow", lambda: slot)
+        plan = {"request_id": str(uuid4()), "master": binding, "timezone": hub["timezone"],
+                "local_time": slot.astimezone(ZoneInfo(hub["timezone"])).strftime("%Y-%m-%dT%H:%M"),
+                "targets": [{"connection_id": destination["id"], "version": destination["version"], "text": "Test cut"}]}
+        refused = api.post(social + "/plans", headers=UI, json=plan)
+        assert refused.json()["detail"]["code"] == "DAILY_MASTER_HANDOFF_REQUIRED"
+        assert ok(api.post(assembly.removesuffix("/assembly") + "/bind-master", headers=UI, json=binding))["master"] == binding
+        wrong = {**plan, "master": {**binding, "sha256": "0"*64}}
+        assert api.post(social + "/plans", headers=UI, json=wrong).json()["detail"]["code"] == "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
+        scheduled = ok(api.post(social + "/plans", headers=UI, json=plan))
+        assert ok(api.post(social + "/plans", headers=UI, json=plan)) == scheduled
     job_id, = scheduled["jobs"]
     with engine.connect() as conn:
         job = conn.execute(select(Job.__table__).where(Job.stage == social_journal.STAGE)).mappings().one()
@@ -171,3 +184,28 @@ def test_qa_distinguishes_silence_audible_and_absent_stream(migrated, tmp_path):
                                ("missing", "AUDIBLE", "AUDIO_STREAM_MISSING")]:
         with pytest.raises(master.MasterFailed, match=code):
             attempt._checked(rt, clips[kind], params, 1_000_000, audio_intent=intent)
+
+
+def test_whole_master_keeps_one_frame_per_tick_across_colour_tag_changes(migrated, tmp_path):
+    tools = tools_or_skip(media_settings(migrated))
+
+    def encode(*args):
+        result = ffmpeg.run(tools.ffmpeg, ["-hide_banner", "-loglevel", "error", *args], cwd=tmp_path)
+        assert result.ok, result.stderr
+
+    for name, colour, tags in [("tagged", "red", ["-colorspace", "bt709"]), ("untagged", "blue", [])]:
+        encode("-f", "lavfi", "-i", f"color=c={colour}:s=144x256:r=24:d=1", "-threads", "1",
+               "-c:v", "libx264", *tags, f"{name}.mp4")
+    (tmp_path / "list.txt").write_text("file tagged.mp4\nfile untagged.mp4\n", encoding="ascii")
+    encode("-f", "concat", "-i", "list.txt", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+           "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-t", "2", "source.mp4")
+    out = tmp_path / "master.mp4"
+    args = master.render_args(tmp_path / "source.mp4", out, start_us=0, end_us=2_000_000, framing_policy="CENTER",
+                              video_index=0, audio_index=1, color=master.SourceColor("bt709", "limited", {}),
+                              whole_cfr=True)
+    encoded = ffmpeg.run(tools.ffmpeg, args)
+    assert encoded.ok, encoded.stderr
+    probe = ffmpeg.run(tools.ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries",
+                                       "stream=avg_frame_rate,nb_frames,duration", "-of", "json", str(out)])
+    assert json.loads(probe.stdout)["streams"][0] == {
+        "avg_frame_rate": "30/1", "nb_frames": "60", "duration": "2.000000"}
