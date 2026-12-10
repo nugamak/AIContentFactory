@@ -190,6 +190,12 @@ def test_completed_history_is_usable_without_reading_the_queue():
     assert list(daily_comfy._observe(ctx, service, prompt, "fixture", {})) == [filename]
 
 
+def test_provider_revision_must_be_an_integer():
+    shot = {"plan_version": 1}
+    for wrong in (True, 1.0, "1"):
+        assert not comfy_wire.matching_shot([0, "job", {}, {"factory_shot": {"plan_version": wrong}}], "job", shot)
+
+
 def test_provider_output_must_match_the_local_job_name():
     with comfy_wire.Comfy(18787) as upstream:
         for filename in ("../outside.mp4", "another-prompt_00001_.mp4", "our-prompt_00001_.webm"):

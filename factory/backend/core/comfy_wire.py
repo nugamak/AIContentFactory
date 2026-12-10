@@ -25,8 +25,10 @@ def matching_video_name(filename: object, prefix: str) -> bool:
 
 def matching_shot(record: object, prompt_id: str, shot: dict) -> bool:
     """Match the prompt tuple shared by the queue and completed history records."""
-    return (isinstance(record, list) and len(record) >= 4 and record[1] == prompt_id
-            and isinstance(record[3], dict) and record[3].get("factory_shot") == shot)
+    if not isinstance(record, list) or len(record) < 4 or record[1] != prompt_id or not isinstance(record[3], dict):
+        return False
+    actual = record[3].get("factory_shot")
+    return isinstance(actual, dict) and type(actual.get("plan_version")) is int and actual == shot
 
 
 class Comfy:
