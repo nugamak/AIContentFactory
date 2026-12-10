@@ -23,6 +23,12 @@ def matching_video_name(filename: object, prefix: str) -> bool:
     return isinstance(filename, str) and re.fullmatch(re.escape(prefix) + r"_[0-9]{5,}_.mp4", filename) is not None
 
 
+def matching_shot(record: object, prompt_id: str, shot: dict) -> bool:
+    """Match the prompt tuple shared by the queue and completed history records."""
+    return (isinstance(record, list) and len(record) >= 4 and record[1] == prompt_id
+            and isinstance(record[3], dict) and record[3].get("factory_shot") == shot)
+
+
 class Comfy:
     def __init__(self, port: int):
         self.client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=5,
