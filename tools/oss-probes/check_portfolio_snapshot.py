@@ -17,7 +17,7 @@ def keyed_rows(path, key):
 
 
 def git_id(value):
-    return re.fullmatch(r"[a-f0-9]{40}", value) is not None
+    return re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", value) is not None
 
 
 def check(inventory, snapshot):
@@ -91,6 +91,13 @@ def check(inventory, snapshot):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
-    parser.add_argument("snapshot", type=Path)
+    parser.add_argument("snapshot", type=Path, nargs="+")
     args = parser.parse_args()
-    print(json.dumps(check(keyed_rows(args.inventory, "key"), keyed_rows(args.snapshot, "inventory_key")), indent=2))
+    snapshot = {}
+    for path in args.snapshot:
+        rows = keyed_rows(path, "inventory_key")
+        repeated = snapshot.keys() & rows.keys()
+        if repeated:
+            parser.error(f"repositories repeated across snapshots: {', '.join(sorted(repeated))}")
+        snapshot.update(rows)
+    print(json.dumps(check(keyed_rows(args.inventory, "key"), snapshot), indent=2))

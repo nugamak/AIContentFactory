@@ -1,5 +1,11 @@
 # Autonomous OSS backlog
 
+## December 10 additions
+
+- [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.
+- Compare fframes and Factory on the same caption/alpha inputs before proposing a renderer. Qualify native Magnitude and Strata through the same provider contract and measure memory, timings and structured RU/EN output on the same model.
+- Evaluate Scene's attributed camera prompts and normalized gate math for the existing Creative Library. Share Unslop evidence with the design chat. Leave HAMi for a Linux GPU cluster and Vidu-S3 for separately authorized infrastructure and license review.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 - The [sherpa-onnx CPU trial](SHERPA_PIPER_TRIAL.md) is complete for the existing Denis and Joe assignments. Reopen for a new versioned voice or constrained device with a measured advantage. The original profiles use Piper in Avatar Studio.
