@@ -7,13 +7,15 @@ import { useLocalCopy } from "./socialTools";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyReturnedTake } from "./DailyReturnedTake";
 import { DailyComfyTake } from "./DailyComfyTake";
+import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
 
 type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 interface Edition {job_id:string; narration:Grant|null; partner_banner?:BannerGrant; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[]}[];history?:Edition[] }
+interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
+  speech?:SavedSpeech}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
@@ -205,6 +207,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
           {" "}{t(`Плавно приблизить изображение в сцене ${shot.number} (1,25×)`,`Zoom in on shot ${shot.number} (1.25×)`)}</label>}
       {choices[shot.scene_id] && <details key={inputVersion+choices[shot.scene_id]!+!!pushIn[shot.scene_id]}>
         <summary>{t("Реплика выбранного дубля","Selected take dialogue")}</summary>
+        {options.data && shot.speech && <DailyShotVoice root={root} packet={options.data.packet_sha256}
+          scene={shot.scene_id} speech={shot.speech} disabled={disabled}
+          useLine={file => lineChange(shot.scene_id,{file,grant:undefined,rights:"OWN",evidence:"",caption:""})}/>}
         <input aria-label={t("Реплика WAV","Dialogue WAV")} type="file" accept=".wav" disabled={disabled}
           onChange={e=>{const file=e.target.files?.[0];if(file)lineChange(shot.scene_id,{file,grant:undefined});}}/>
         {local[shot.scene_id] && <><label>{t("Права на реплику","Dialogue rights")}<select disabled={disabled} value={local[shot.scene_id]!.rights}
