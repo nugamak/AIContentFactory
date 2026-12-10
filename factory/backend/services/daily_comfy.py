@@ -61,7 +61,7 @@ def _graph(packet, shot, goal, prompt_id):
                       width=144, height=256, length=25, batch_size=1, strength=1),
             "7": node("ModelSamplingSD3", model=["1", 0], shift=8),
             "8": node("KSampler", model=["7", 0], seed=int(digest[:8], 16) + number, steps=4, cfg=4,
-                      sampler_name="euler", scheduler="simple", positive=["6", 0], negative=["6", 0],
+                      sampler_name="euler", scheduler="simple", positive=["6", 0], negative=["6", 1],
                       latent_image=["6", 2], denoise=1),
             "9": node("VAEDecode", samples=["8", 0], vae=["3", 0]),
             "10": node("CreateVideo", images=["9", 0], fps=5),
