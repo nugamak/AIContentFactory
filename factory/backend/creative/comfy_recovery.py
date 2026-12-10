@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from uuid import UUID
 
-from factory.backend.core.comfy_wire import Comfy, Unavailable, matching_video_name
+from factory.backend.core.comfy_wire import Comfy, Unavailable, matching_shot, matching_video_name
 
 MAX_RECORD_BYTES = 2 * 1024 * 1024
 SHOT_FIELDS = {"plan_id", "plan_version", "plan_sha256", "scene_id"}
@@ -49,7 +49,7 @@ def _finished(entry: object, attempt: str, shot: dict, prefix: str) -> dict:
     try:
         record = entry["prompt"]
         status = entry["status"]
-        if record[1] != attempt or record[3].get("factory_shot") != shot:
+        if not matching_shot(record, attempt, shot):
             return {"state": "IDENTITY_MISMATCH"}
         if status["status_str"] != "success" or status.get("completed") is not True:
             return {"state": "FAILED"}
@@ -81,8 +81,7 @@ def reconcile(client: Comfy, attempt: str, shot: dict, prefix: str) -> dict:
             if item[1] == attempt:
                 if len(item) < 4:
                     return {"state": "UNKNOWN"}
-                matches = isinstance(item[3], dict) and item[3].get("factory_shot") == shot
-                return {"state": state if matches else "IDENTITY_MISMATCH"}
+                return {"state": state if matching_shot(item, attempt, shot) else "IDENTITY_MISMATCH"}
     # A running request may leave the queue between the first history read and the snapshot.
     entry = client.history(attempt)
     return _finished(entry, attempt, shot, prefix) if entry is not None else {"state": "NOT_FOUND"}
