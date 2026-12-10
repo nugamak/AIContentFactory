@@ -33,6 +33,20 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if any(c.status == FAIL for c in checks) else 0
 
 
+def cmd_comfy_status(args: argparse.Namespace) -> int:
+    from http.client import HTTPException
+
+    from factory.backend.creative.comfy_recovery import inspect_attempt
+
+    try:
+        result = inspect_attempt(args.request, args.port)
+    except (OSError, ValueError, HTTPException) as exc:
+        print(f"Cannot read the local ComfyUI attempt ({type(exc).__name__}): {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def cmd_creative_cut(args: argparse.Namespace) -> int:
     from factory.backend.creative.reference_cut import create_cut
     from factory.backend.database.base import make_engine
@@ -782,6 +796,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_kill_switch)
 
     sub.add_parser("recover", help="run crash recovery now").set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("comfy-status", help="check a saved shot attempt on the local ComfyUI service")
+    p.add_argument("request", type=Path, help="JSON downloaded from the saved scene in Creative Library")
+    p.add_argument("--port", type=int, default=8188, help="local ComfyUI port (default: 8188)")
+    p.set_defaults(func=cmd_comfy_status)
 
     p = sub.add_parser("creative-cut", help="assemble a local 15-second cut from pinned, permitted visual references")
     p.add_argument("--account", required=True, help="the owning Factory account slug")
