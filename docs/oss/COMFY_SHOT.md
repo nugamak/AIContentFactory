@@ -1,5 +1,17 @@
 # Run a saved storyboard shot with local ComfyUI
 
+## Generate from Daily
+
+Provision the pinned local service and its models independently. Run the service on loopback with only the reviewed nodes and no external network, dedicate its queue and output directory to Factory, then set `FACTORY_COMFY_LOCAL_PORT` to its port and restart Factory with its GPU worker enabled. The adapter uses `127.0.0.1` and sends no credentials. Keep this port and output directory across service restarts so unresolved work can be reconciled.
+
+Open an entry in **Daily**, expand **Edit a video from references**, then open **Generate a take** on an eligible scene. Confirm the basis for using the fictional take. The supported provider is the local five-second Wan preview. The exact scene, account, storyboard revision, provider ID and full graph digest are persisted before submission. The GPU worker checks for at least 3,072 MiB free plus Factory's configured margin. A lost acknowledgement triggers reads by the original ID. It never triggers a second submission. If no evidence appears, leave this job pending and restore the same service/output directory. A different storyboard revision is a different operation and should be created only deliberately.
+
+While ComfyUI can still be rendering after a Factory worker exits, the GPU lock checks the service queue before admitting another job. This protection assumes the dedicated service receives no other submissions. If the service is unreachable, the pending GPU reservation is treated as uncertain. Cancelling the Factory job stops local collection, while the independent service may finish its current task. Open Queue to see the Factory job and the scene to see its ComfyUI ID and result.
+
+The worker verifies the returned H.264 MP4, 25 frames, dimensions, duration and absence of an audio track before attaching it to the saved scene. Choose **Use this take in the edit**, select the remaining scenes, then assemble and send the full cut to Review. The regular exact-master decision remains explicit. The profile does not perform reference-conditioned generation.
+
+## Export and run a request manually
+
 Creative Library can export a native ComfyUI `POST /prompt` request for a frozen five-second vertical shot. Open the saved storyboard and choose **Download local ComfyUI request · 5 s** under the shot prompt. The request uses the saved goal and compiled shot directions. It includes a reproducible seed, the plan version and digest, and the stable scene ID. The available profile uses one fictional character, a direct text-only shot, no bound media and a 9:16 plan. It produces a silent 144×256 motion preview at 5 fps.
 
 Run the request on an independently provisioned local service. A standard submission for a downloaded file named `shot.json` is:
@@ -14,7 +26,7 @@ On the machine running the service, use `uv run factory comfy-status shot.json -
 
 If the submission response is lost, look up the UUID from the download with `GET /api/jobs/{prompt_id}` or `GET /history/{prompt_id}`. Reposting the same JSON can enqueue a second execution under the same ID. When history reports success, save the output's filename, subfolder and type, then retrieve the MP4 with `GET /view`. After a service restart the tested version returned empty history and a 404 for the job. The stored output locator still returned the original bytes. If the locator is missing, inspect the operator's output directory for the attempt UUID before deciding whether to start another generation. [Server job admission](https://github.com/Comfy-Org/ComfyUI/blob/9e7bef501473f86a55fa6a2a6b8eb651e0f1ceac/server.py) · [Measured lost-response and restart trials](COMFY_SHOT_RECOVERY.json)
 
-In the Daily entry for the same frozen storyboard, open **Import a take from a provider** on its scene, select the returned MP4 and record the provider and rights evidence. The take becomes available for that scene. Creative Library's versioned reference workflow also remains available. The operator handles service submission and retrieval. A persistent Factory service job, cancellation and automatic collection remain open.
+For a manually executed request, open **Import a take from a provider** on the exact scene in Daily, select the returned MP4 and record the provider and rights evidence. The take becomes available for that scene. Creative Library's versioned reference workflow also remains available.
 
 On the RTX 3060 Laptop, the exact Edge download returned a five-second, 25-frame shot in 94.953 seconds after its single HTTP acknowledgement was deliberately discarded. The digest matched after stopping and restarting the server. Daily reused the same rights grant on repeat import. After restarting Factory, the three scene option lists contained the recovered take once, zero times and zero times respectively. A separate CPU experiment submitted the same UUID twice and recorded two queue numbers. [Artifact and queue receipts](COMFY_SHOT_RECOVERY.json)
 

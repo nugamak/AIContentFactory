@@ -32,12 +32,13 @@ from typing import Any
 
 from sqlalchemy import Engine, insert, select, update
 
+from factory.backend.core import comfy_wire
 from factory.backend.core.gpu import GpuInfo, query_gpu
 from factory.backend.core.ids import utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.core.process import is_alive
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import GpuLockRecord
+from factory.backend.database.models import GpuLockRecord, Job
 from factory.backend.settings import Settings
 
 log = get_logger(__name__)
@@ -241,6 +242,21 @@ class GpuLock:
                     return AcquireOutcome(False, "GPU is recovering from its previous job", dead_owner,
                                           code=RECOVERING)
                 self.sleep(remaining)                                  # spec §54 cooldown
+
+        # An independent ComfyUI process can outlive the worker's mutex owner. Inspect its queue before
+        # admitting another GPU job if a durable submission is unresolved. The original owner may reconcile it.
+        with self.engine.connect() as conn:
+            ports = conn.scalars(select(Job.payload["port"].as_integer()).distinct().where(
+                Job.stage == comfy_wire.STAGE, Job.id != owner.job_id,
+                Job.result["phase"].as_string().in_(comfy_wire.GPU_PHASES))).all()
+        for port in ports:
+            try:
+                with comfy_wire.Comfy(port) as service:
+                    if not any(service.queue().values()):
+                        continue
+            except comfy_wire.Unavailable:
+                pass
+            return AcquireOutcome(False, "A ComfyUI GPU task may still be running", dead_owner, code=BUSY)
 
         need = (owner.est_vram_mb or 0) + self.settings.gpu_vram_margin_mb
         wait_s = self.settings.gpu_recovery_timeout_s if state is GpuLockState.RECOVERING and wait else 0.0

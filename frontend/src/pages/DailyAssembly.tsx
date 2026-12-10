@@ -6,6 +6,7 @@ import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyReturnedTake } from "./DailyReturnedTake";
+import { DailyComfyTake } from "./DailyComfyTake";
 
 type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
@@ -190,6 +191,14 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
         root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id}
         direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
         imported={shot.options.filter(o => o.grant_sha256)}/>}
+      {options.data && <DailyComfyTake key={options.data.packet_sha256 + ":comfy:" + shot.scene_id}
+        root={root} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
+        attached={sha => void refreshOptions().then(result => {
+          if (!result.data?.shots.find(s => s.scene_id === shot.scene_id)?.options.some(o => o.digest === sha)) return;
+          setChoices(current => ({...current, [shot.scene_id]:sha}));
+          setPushIn(current => ({...current, [shot.scene_id]:false}));
+          clearLine(shot.scene_id);
+        })}/>}
       {shot.options.some(o=>o.digest===choices[shot.scene_id] && o.media==="image") &&
         <label><input type="checkbox" checked={!!pushIn[shot.scene_id]} disabled={disabled}
           onChange={e=>{setPushIn({...pushIn,[shot.scene_id]:e.target.checked});clearLine(shot.scene_id);}}/>
