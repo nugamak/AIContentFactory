@@ -1,0 +1,164 @@
+from contextlib import contextmanager, nullcontext
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select
+
+from factory.backend.core import comfy_wire, ffmpeg
+from factory.backend.core.gpu import GpuInfo
+from factory.backend.core.ids import sha256_hex
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Job
+from factory.backend.jobs.queue import JobQueue
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.services import daily_comfy
+from factory.backend.workers.context import JobContext, ResourceUnavailable
+from factory.backend.workers.gpu_lock import GpuLock
+from test_creative_library import ROOT, UI, character, plan, studio  # noqa: F401
+from test_gpu_lock import owner
+from test_pipeline_prepare import media_settings, tools_or_skip
+from test_social_daily import configure, prepare
+
+
+def saved_scene(api):
+    actor, _ = character(api)
+    sheet = str(uuid4())
+    description = plan(actor)
+    description["goal"] = "A red paper lantern glows on a wooden studio table"
+    response = api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=description)
+    assert response.status_code == 200, response.text
+    configure(api, "gaming", sheet)
+    entry = prepare(api, "gaming")
+    root = f"/api/accounts/gaming/social/daily/entries/{entry['id']}"
+    options = api.get(root + "/assembly-options").json()
+    return root, dict(packet_sha256=options["packet_sha256"], scene_id=options["shots"][0]["scene_id"],
+                      provider="COMFYUI_LOCAL", rights="OWN", evidence="Fictional local trial", confirmed=True)
+
+
+@pytest.fixture
+def ready(studio, migrated):
+    api, engine = studio
+    settings = media_settings(migrated.model_copy(update={"comfy_local_port": 18787}))
+    api.app.state.settings = settings
+    root, body = saved_scene(api)
+    path = root + "/assembly/comfy"
+    lookup = {name:body[name] for name in ("packet_sha256", "scene_id")}
+    read = api.get(path, params=lookup)
+    assert read.status_code == 200 and read.json()["eligible"], read.text
+    assert api.post(path, headers=UI, json={**body, "confirmed": False}).status_code == 422
+    assert api.post(path, headers=UI, json={**body, "packet_sha256": "a" * 64}).status_code == 409
+    first = api.post(path, headers=UI, json=body)
+    assert first.status_code == 200, first.text
+    assert api.post(path, headers=UI, json=body).json() == first.json()
+    assert api.get(path, params=lookup).json() == first.json()
+    assert api.post(path, headers=UI, json={**body, "evidence": "changed"}).status_code == 409
+    assert api.post(path.replace("/gaming/", "/food/"), headers=UI, json=body).status_code == 404
+    return api, engine, settings, root, first.json()
+
+
+def test_dropped_ack_restart_and_verified_scene_attachment(ready, tmp_path, monkeypatch):
+    api, engine, settings, root, initial = ready
+    tools = tools_or_skip(settings)
+    file = tmp_path / "take.mp4"
+    output = ffmpeg.run(tools.ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=144x256:r=5",
+                        "-frames:v", "25", "-c:v", "libx264", str(file)], timeout=25)
+    assert output.ok, output.stderr
+    data = file.read_bytes()
+    queue = JobQueue(engine, retry_base_s=0)
+    job = queue.lease("first", ResourceClass.GPU, job_id=initial["job_id"])
+    queue.start(job)
+    ctx = JobContext(job, settings, engine, "first", None)
+    resource = SimpleNamespace(gpu=GpuInfo("GPU", "test", 6144, 420, 5724))
+    monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext(resource))
+    monkeypatch.setattr(JobContext, "report_progress", lambda self, **_: None)
+    prompt = initial["prompt_id"]
+    sent = []
+
+    @contextmanager
+    def service(port):
+        assert port == settings.comfy_local_port
+        yield upstream
+
+    class Service:
+        def queue(self):
+            return {"queue_running": set(), "queue_pending": set()}
+
+        def json(self, method, route, *, json):
+            with engine.connect() as conn:
+                journal = conn.scalar(select(Job.result).where(Job.id == initial["job_id"]))
+            assert journal == {"phase": "SUBMITTING"}
+            assert (method, route, json["prompt_id"]) == ("POST", "/prompt", prompt)
+            sent.append(json)
+            raise SystemExit("worker terminated after ComfyUI accepted the request")
+
+        def history(self, prompt_id):
+            assert prompt_id == prompt
+            return None  # The provider's volatile history was also lost.
+
+        def video(self, filename, prefix):
+            assert filename == prefix + "_00001_.mp4" and prompt in prefix
+            return data
+
+    upstream = Service()
+    monkeypatch.setattr(comfy_wire, "Comfy", service)
+    with pytest.raises(SystemExit):
+        daily_comfy.run(ctx)
+    assert queue.reclaim_owned_by("first", reason="worker process gone") == [job.job_id]
+    resumed = queue.lease("replacement", ResourceClass.GPU, job_id=initial["job_id"])
+    queue.start(resumed)
+    result = daily_comfy.run(JobContext(resumed, settings, engine, "replacement", None))
+    assert result["digest"] == sha256_hex(data) and result["phase"] == "ATTACHED"
+    queue.complete(resumed, result)
+    assert len(sent) == 1
+    assert sent[0]["extra_data"]["factory_shot"]["scene_id"] == result["scene_id"]
+    options = api.get(root + "/assembly-options").json()["shots"]
+    assert [[take["digest"] for take in shot["options"]] for shot in options] == [[result["digest"]], [], []]
+
+
+def test_ambiguous_submission_and_vram_guard(ready, monkeypatch):
+    _, engine, settings, _, first = ready
+    queue = JobQueue(engine)
+    lease = queue.lease("current", ResourceClass.GPU, job_id=first["job_id"])
+    queue.start(lease)
+    ctx = JobContext(lease, settings, engine, "current", None)
+    monkeypatch.setattr(JobContext, "report_progress", lambda self, **_: None)
+    monkeypatch.setattr(JobContext, "wait", lambda self, _: None)
+    resource = SimpleNamespace(gpu=GpuInfo("GPU", "test", 6144, 5700, 444))
+    monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext(resource))
+    sent = []
+    upstream = SimpleNamespace(queue=lambda: {"queue_pending": set(), "queue_running": set()},
+        history=lambda prompt: None, video=lambda *_: None,
+        json=lambda *_, **kw: sent.append(kw) or {})
+    monkeypatch.setattr(comfy_wire, "Comfy", lambda _: nullcontext(upstream))
+    with pytest.raises(ResourceUnavailable, match="COMFY_WAITING_FOR_VRAM"):
+        daily_comfy.run(ctx)
+    assert sent == []
+    resource.gpu = GpuInfo("GPU", "test", 6144, 420, 5724)
+    for _ in range(2):
+        with pytest.raises(ResourceUnavailable, match="COMFY_AWAITING_EVIDENCE"):
+            daily_comfy.run(ctx)
+    assert len(sent) == 1
+    with engine.connect() as conn:
+        assert conn.scalar(select(Job.result).where(Job.id == first["job_id"])) == {"phase": "OUTCOME_UNKNOWN"}
+
+
+def test_abandoned_remote_task_blocks_another_gpu_owner(ready, monkeypatch):
+    _, engine, settings, _, first = ready
+    with write_transaction(engine) as conn:
+        conn.execute(Job.__table__.update().where(Job.id == first["job_id"]).values(result={"phase": "SUBMITTING"}))
+    upstream = SimpleNamespace(queue=lambda: {"queue_running": {first["prompt_id"]}, "queue_pending": set()})
+    monkeypatch.setattr(comfy_wire, "Comfy", lambda _: nullcontext(upstream))
+    lock = GpuLock(settings, engine, vram_query=lambda: None)
+    try:
+        assert not lock.acquire(owner("another"), timeout_s=0.1).acquired
+        assert lock.acquire(owner(first["job_id"]), timeout_s=0.1).acquired
+    finally:
+        lock.close()
+
+
+def test_provider_output_must_match_the_local_job_name():
+    with comfy_wire.Comfy(18787) as upstream:
+        for filename in ("../outside.mp4", "another-prompt_00001_.mp4", "our-prompt_00001_.webm"):
+            with pytest.raises(ValueError, match="COMFY_OUTPUT_IDENTITY_CHANGED"):
+                upstream.video(filename, "our-prompt")

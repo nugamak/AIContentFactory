@@ -12,7 +12,7 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
-from factory.backend.services import daily_assembly, daily_script, whole_review
+from factory.backend.services import daily_assembly, daily_comfy, daily_script, whole_review
 from factory.backend.services import social_daily as daily
 
 router = APIRouter(tags=["daily content"])
@@ -114,6 +114,33 @@ class Assembly(Body):
 class ScriptRequest(Body):
     packet_sha256: Digest
     previous_job_id: Identifier | None = None
+
+
+SceneId = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ComfyRequest(Body):
+    packet_sha256: Digest
+    scene_id: SceneId
+    provider: Literal["COMFYUI_LOCAL"]
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    confirmed: StrictBool
+
+
+@router.get(ASSEMBLY + "/comfy")
+def comfy_status(slug: str, entry_id: Identifier, packet_sha256: Digest, scene_id: SceneId,
+                 request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_comfy.status, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, packet_sha256, scene_id)
+
+
+@router.post(ASSEMBLY + "/comfy")
+def comfy_enqueue(slug: str, entry_id: Identifier, body: ComfyRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(daily_comfy.enqueue, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
 
 
 @router.get(ROOT + "/entries/{entry_id}/script-proposal")
