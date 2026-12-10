@@ -34,13 +34,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_comfy_status(args: argparse.Namespace) -> int:
-    from http.client import HTTPException
-
+    from factory.backend.core.comfy_wire import Unavailable
     from factory.backend.creative.comfy_recovery import inspect_attempt
 
     try:
         result = inspect_attempt(args.request, args.port)
-    except (OSError, ValueError, HTTPException) as exc:
+    except Unavailable:
+        print("Cannot read the local ComfyUI service. Verify that it is listening on the requested port.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
         print(f"Cannot read the local ComfyUI attempt ({type(exc).__name__}): {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False))

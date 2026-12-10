@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from factory.backend.creative import comfy_recovery as comfy
+from factory.backend.core.comfy_wire import Comfy, Unavailable
 from factory.cli import main
 
 
@@ -28,12 +29,12 @@ def test_cli_checks_history_again_after_the_job_leaves_the_queue(attempt, monkey
     responses = iter([(f"/history/{job}", {}), ("/queue", {"queue_running": [], "queue_pending": []}),
                       (f"/history/{job}", {job: entry})])
 
-    def read(self, path):
+    def read(self, method, path, **kwargs):
         expected, response = next(responses)
-        assert self.port == 8189 and path == expected
+        assert self.client.base_url.port == 8189 and method == "GET" and path == expected
         return response
 
-    monkeypatch.setattr(comfy.LocalComfy, "read", read)
+    monkeypatch.setattr(Comfy, "json", read)
     assert main(["comfy-status", str(request), "--port", "8189"]) == 0
     parsed = json.loads(capsys.readouterr().out)
     assert parsed["state"] == "COMPLETE" and parsed["shot"] == shot and parsed["output"] == output
@@ -44,19 +45,33 @@ def test_a_known_attempt_for_another_scene_is_never_collectable(attempt):
     job, shot, prefix = attempt
 
     class Client:
-        def read(self, path):
-            assert path == f"/history/{job}"
-            return {job: {"prompt": [0, job, {}, {"factory_shot": {**shot, "scene_id": str(uuid4())}}],
-                          "status": {"status_str": "success", "completed": True}}}
+        def history(self, prompt):
+            assert prompt == job
+            return {"prompt": [0, job, {}, {"factory_shot": {**shot, "scene_id": str(uuid4())}}],
+                    "status": {"status_str": "success", "completed": True}}
 
     assert comfy.reconcile(Client(), job, shot, prefix) == {"state": "IDENTITY_MISMATCH"}
 
 
 def test_a_missing_queue_is_unknown_even_with_empty_history(attempt):
     class Client:
-        def read(self, path):
-            if path == "/queue":
-                raise OSError("the queue could not be read")
-            return {}
+        def history(self, prompt):
+            return None
+
+        def queue_records(self):
+            raise Unavailable()
 
     assert comfy.reconcile(Client(), *attempt) == {"state": "UNKNOWN"}
+
+
+def test_two_matching_saved_files_are_ambiguous(attempt):
+    job, shot, prefix = attempt
+
+    class Client:
+        def history(self, prompt):
+            output = [{"filename": f"{prefix.split('/')[-1]}_{number:05}_.mp4", "type": "output", "subfolder": "factory"}
+                      for number in (1, 2)]
+            return {"prompt": [0, job, {}, {"factory_shot": shot}],
+                    "status": {"status_str": "success", "completed": True}, "outputs": {"11": {"images": output}}}
+
+    assert comfy.reconcile(Client(), *attempt) == {"state": "AMBIGUOUS_OUTPUT"}

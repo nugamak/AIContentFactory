@@ -22,5 +22,29 @@
   "mp4_sha256": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
   "mp4_bytes": 114822,
   "posts": 1,
-  "scope": "Edge-exported storyboard identity with native CPU LoadVideo/Video Slice/SaveVideo fixture; discarded POST response; real loopback service."
+  "scope": "Edge-exported storyboard identity with native CPU LoadVideo/Video Slice/SaveVideo fixture; discarded POST response; real loopback service.",
+  "shared_wire_rerun": {
+    "factory_status": {
+      "prompt_id": "1c51d01f-656f-4ba3-af62-ef13b44429a0",
+      "shot": {
+        "plan_id": "b19557db-3749-454e-9f9d-eabbd25f6764",
+        "plan_version": 1,
+        "plan_sha256": "98bf423315de8929d700ccc48f0ded985bc6b2bc772ba0e0455d93cf59c902be",
+        "scene_id": "790dcabf-cb25-4028-b62c-b4a59667e5c4"
+      },
+      "state": "COMPLETE",
+      "output": {
+        "filename": "98bf423315de-shot-1-1c51d01f-656f-4ba3-af62-ef13b44429a0_00001_.mp4",
+        "subfolder": "factory",
+        "type": "output"
+      },
+      "view_url": "http://127.0.0.1:52248/view?filename=98bf423315de-shot-1-1c51d01f-656f-4ba3-af62-ef13b44429a0_00001_.mp4&subfolder=factory&type=output"
+    },
+    "after_comfy_restart": "NOT_FOUND",
+    "view_still_works": true,
+    "mp4_bytes": 114822,
+    "mp4_sha256": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
+    "posts": 1,
+    "worker_base": "e6b4bc6cefb7aa7d50cfc5c02c14d41efc34dee0"
+  }
 }

@@ -19,6 +19,10 @@ class Rejected(Exception):
     """ComfyUI confirmed that validation refused the prompt before admission."""
 
 
+def matching_video_name(filename: object, prefix: str) -> bool:
+    return isinstance(filename, str) and re.fullmatch(re.escape(prefix) + r"_[0-9]{5,}_.mp4", filename) is not None
+
+
 class Comfy:
     def __init__(self, port: int):
         self.client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=5,
@@ -67,21 +71,24 @@ class Comfy:
             raise Unavailable()
         return result
 
-    def queue(self):
+    def queue_records(self):
         data = self.json("GET", "/queue")
         for key in ("queue_running", "queue_pending"):
             rows = data.get(key)
             if not isinstance(rows, list) or not all(isinstance(row, list) and len(row) >= 2
                                                       and isinstance(row[1], str) for row in rows):
                 raise Unavailable()
-        return {key: {row[1] for row in data[key]} for key in ("queue_running", "queue_pending")}
+        return {key: data[key] for key in ("queue_running", "queue_pending")}
+
+    def queue(self):
+        return {key: {row[1] for row in rows} for key, rows in self.queue_records().items()}
 
     def history(self, prompt_id):
         return self.json("GET", f"/history/{prompt_id}").get(prompt_id)
 
     def video(self, filename, prefix):
         # Only the output from our fixed SaveVideo node can be downloaded.
-        if not re.fullmatch(re.escape(prefix) + r"_[0-9]{5,}_.mp4", filename):
+        if not matching_video_name(filename, prefix):
             raise ValueError("COMFY_OUTPUT_IDENTITY_CHANGED")
         return self._read("GET", "/view", params={"filename": filename, "subfolder": "factory", "type": "output"},
                           limit=VIDEO_LIMIT, allow_missing=True)
