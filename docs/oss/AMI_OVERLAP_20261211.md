@@ -10,7 +10,7 @@ The official download supplied `ami_public_manual_1.6.2.zip`. The audio came fro
 
 ## Comparison
 
-The [Windows benchmark](../../tools/oss-probes/ami_overlap.py) divides the first ten minutes of each meeting into disjoint 30-second windows. It uses reference timing to choose two eligible windows with the most overlap and one eligible low-overlap control per recording. Eligible windows have at least ten seconds of annotated speech and a 600 ms reference gap. The audio and cut rules are identical across the modes. The third meeting, `TS3003a`, was added after the initial two-meeting comparison as a held-out check of the fixed rules.
+The [Windows benchmark](../../tools/oss-probes/ami_overlap.py) divides the first ten minutes of each meeting into disjoint 30-second windows. It uses reference timing to choose two eligible windows with the most overlap and one eligible low-overlap control per recording. Eligible windows have at least ten seconds of annotated speech and a 600 ms reference gap. The modes all receive the same audio and baseline cut proposal. The third meeting, `TS3003a`, was added after the initial two-meeting comparison as a held-out check of the fixed rules.
 
 The baseline runs the installed Factory CPU `small` int8 model with its existing coverage recovery and transcript conversion. Then it calls the Pause Cuts planner from #142. Two diagnostic variants cap removal to this same proposal and apply an additional veto.
 
@@ -36,6 +36,8 @@ The `IS1009a` control had a 1.373-second intersection between a Factory cut and 
 ## Decision
 
 **TEST_FIRST** for a Silero veto in Review. It lowered the labelled loss count by about 79% while preserving about 60% of the current time savings, and it can use the transcript's existing speech spans. The FFmpeg signal veto recovered more reference speech in the first two meetings at a larger cost in missed shortening. Its held-out loss count was the same as Silero alone. The next qualification should compare the same diagnostics on independently reviewed Russian conversation and stereo inputs with a quiet speaker. A follow-up should also exercise the chosen behaviour through saved Review versions.
+
+Two controlled stereo files used the same 1.2-second AMI excerpt, inserted at 1.0 seconds into four seconds of silence. One placed it only in the right channel with a −38 dBFS peak. The other put opposite-polarity copies in both channels with −12 dBFS peaks. FFmpeg detected activity from the original stereo in both cases. Applying `pan=mono|c0=0.5*c0+0.5*c1` before detection classified all four seconds as quiet in both files. This is a reason to run any future acoustic veto on the source channels. The receipt includes fixture hashes and exact detected intervals. [FFmpeg silence detection](https://ffmpeg.org/ffmpeg-filters.html#silencedetect)
 
 ## Reproduce
 
