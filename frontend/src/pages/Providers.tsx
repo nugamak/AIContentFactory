@@ -289,7 +289,7 @@ export function Providers() {
       <PageHeader title={x.title} description={x.description} />
       <QueryView query={providers} loading={<Card><SkeletonRows rows={8} /></Card>}>
         {(p) => (
-          <div className="stack">
+          <div className="stack providers-page">
             <nav className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
               <a className="studio-setup-link" href="#provider-local">
                 <strong>{copy("Локальные инструменты", "Local tools")}</strong>
