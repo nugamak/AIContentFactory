@@ -80,10 +80,11 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const [edition,setEdition]=useState("");
   const [inputVersion,setInputVersion]=useState(0);
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
-  const [evidence,setEvidence]=useState(""), [confirmed,setConfirmed]=useState(false);
+  const [evidence,setEvidence]=useState("");
+  const [confirmedPacket,setConfirmedPacket]=useState<string|null>(null);
   const [importing,setImporting]=useState(false), [problem,setProblem]=useState("");
   const [rightsForJob,setRightsForJob]=useState<string|null>(null);
-  const [sendToReview,setSendToReview]=useState(false);
+  const [reviewConsentPacket,setReviewConsentPacket]=useState<string|null>(null);
   const [queuedThroughReview,setQueuedThroughReview]=useState(false);
   const reviewLock=useRef(false);
   const transfer=useRef<AbortController|null>(null);
@@ -94,6 +95,10 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     if(!canUse && transfer.current){transfer.current.abort();setImporting(false);}
   },[canUse]);
   useEffect(()=>()=>{transfer.current?.abort();submitting.current?.abort();},[]);
+  const packet=options.data?.packet_sha256;
+  const confirmed=!!packet && confirmedPacket===packet;
+  const sendToReview=!!packet && reviewConsentPacket===packet;
+  const record=job.data, running=active(record?.state), manualRetry=retryable(record?.state);
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
@@ -102,22 +107,26 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
       !!s.saved_dialogue && line?.caption.trim()===s.saved_dialogue && !!line.evidence.trim() && !!(line.file || line.grant);
   });
-  const automatic=canSendAutomatically && sendToReview;
+  const automatic=canSendAutomatically && !manualRetry && sendToReview;
+  function resetConfirmations() {
+    setConfirmedPacket(null);
+    setReviewConsentPacket(null);
+  }
   function restore(value:string) {
     const saved=options.data?.history?.find(h=>h.job_id===value);
     if(!saved)return;
     setBanner(saved.partner_banner ?? null);
-    setEdition(value);setConfirmed(false);setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
+    setEdition(value);resetConfirmations();setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
     const entries=Object.entries(saved.takes);
     setChoices(Object.fromEntries(entries.map(([id,take])=>[id,take.digest])));
     setPushIn(Object.fromEntries(entries.map(([id,take])=>[id,take.push_in])));
     setLocal(Object.fromEntries(entries.flatMap(([id,take])=>take.line?[[id,{...take.line,grant:take.line}]]:[])));
   }
   function lineChange(id:string,patch:Partial<LineDraft>) {
-    setLocal(current=>({...current,[id]:{rights:"OWN",evidence:"",caption:"",...current[id],...patch}}));setConfirmed(false);
+    setLocal(current=>({...current,[id]:{rights:"OWN",evidence:"",caption:"",...current[id],...patch}}));resetConfirmations();
   }
   function clearLine(id:string) {
-    setLocal(current=>Object.fromEntries(Object.entries(current).filter(([key])=>key!==id)));setConfirmed(false);
+    setLocal(current=>Object.fromEntries(Object.entries(current).filter(([key])=>key!==id)));resetConfirmations();
   }
   const submit=useMutation({retry:false,mutationFn:async(throughReview:boolean)=>{
     const data=options.data;
@@ -150,7 +159,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
       ...(partner ? {partner_banner:partner} : {}),
       push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
-      ...(retryable(job.data?.state)?{previous_job_id:job.data?.job_id}:{}),
+      ...(manualRetry?{previous_job_id:record?.job_id}:{}),
       ...(narration?{narration}:{})};
     if(throughReview) {
       const queued=await api<{assembly_job_id:string}>(root+"/approved-episode","POST",
@@ -164,7 +173,6 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       setQueuedThroughReview(false);
     }
   },onSettled:async()=>{try {if(!submitting.current?.signal.aborted)await job.refetch();} finally {submitting.current=null;lock.current=false;}}});
-  const record=job.data, running=active(record?.state);
   const {refetch: refreshOptions}=options;
   useEffect(()=>{
     if(record?.state==="COMPLETED")void refreshOptions();
@@ -245,29 +253,31 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       "For a new assignment, save a storyboard version in Creative Library with an eligible reference for every shot.")}</p>}
     <label className="field">{t("Запись диктора (WAV, необязательно)","Narration recording (optional WAV)")}
       <input key={inputVersion} type="file" accept=".wav,audio/wav" disabled={disabled} onChange={e=>{
-        const file=e.currentTarget.files?.[0]??null;setConfirmed(false);setProblem("");
+        const file=e.currentTarget.files?.[0]??null;resetConfirmations();setProblem("");
         if(file && file.size>4*1024*1024){e.currentTarget.value="";setWav(null);setProblem(t("WAV должен быть не более 4 МиБ.","WAV must be at most 4 MiB."));}
         else setWav(file);
       }}/></label>
-    {bed && !wav && <button type="button" disabled={disabled} onClick={()=>{setBed(null);setConfirmed(false);}}>
+    {bed && !wav && <button type="button" disabled={disabled} onClick={()=>{setBed(null);resetConfirmations();}}>
       {t("Убрать общий закадровый звук","Remove shared narration")} · {bed.digest.slice(0,12)}</button>}
     {wav && <><label>{t("Права на озвучку","Narration rights")}
-      <select className="input" value={rights} disabled={disabled} onChange={e=>{setRights(e.target.value as typeof rights);setConfirmed(false);}}>
+      <select className="input" value={rights} disabled={disabled} onChange={e=>{setRights(e.target.value as typeof rights);resetConfirmations();}}>
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
       <label>{t("Основание использования записи","Basis for using this recording")}
-        <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);setConfirmed(false);}}/></label></>}
+        <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);resetConfirmations();}}/></label></>}
     <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled}
-      onChange={next=>{setBanner(next);setConfirmed(false);setRightsForJob(null);}}/>
+      onChange={next=>{setBanner(next);resetConfirmations();setRightsForJob(null);}}/>
     <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete||!validBanner(banner)}
-      onChange={e=>setConfirmed(e.target.checked)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
-    {canSendAutomatically && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
-      onChange={e=>setSendToReview(e.target.checked)}/>{t(" Подтверждаю права на весь ролик, включая звук, и хочу передать его в Review после сборки.",
+      onChange={e=>setConfirmedPacket(e.target.checked?packet??null:null)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
+    {canSendAutomatically && !manualRetry && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
+      onChange={e=>setReviewConsentPacket(e.target.checked?packet??null:null)}/>{t(" Подтверждаю права на весь ролик, включая звук, и хочу передать его в Review после сборки.",
         " I confirm rights to the whole video, including its audio, and want to send it to Review after assembly.")}</label>}
+    {manualRetry && <p>{t("Повторите локальную сборку. Когда ролик готов, подтвердите права и отправьте его в Review.",
+      "Retry the local edit. When it is ready, confirm rights and send the video to Review.")}</p>}
     <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
       if(lock.current)return;lock.current=true;submit.mutate(automatic);
     }}>{automatic?t("Собрать и передать в Review","Assemble and send to Review"):
-      retryable(record?.state)?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
-    {queuedThroughReview && <p role="status">{t("Прогресс сборки и ссылка на мастер появятся в разделе «Автоматические выпуски».",
+      manualRetry?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
+    {queuedThroughReview && !manualRetry && <p role="status">{t("Прогресс сборки и ссылка на мастер появятся в разделе «Автоматические выпуски».",
       "Assembly progress and the master link are in Automatic episodes.")}</p>}
     {record?.state && <p role="status">{t("Состояние сборки","Edit status")} · {record.state} {record.error_code}</p>}
     {(submit.error||job.error) && <p role="alert">{errorMessage(submit.error??job.error)}</p>}

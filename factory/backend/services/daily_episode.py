@@ -66,6 +66,8 @@ def start(engine, slug, day, version):
 def start_approved(engine, slug, entry_id, body):
     if body["rights_confirmed"] is not True:
         daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
+    if body.get("previous_job_id"):
+        daily.fail("EPISODE_APPROVED_RETRY_MANUAL", 422)
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         row = daily._entry(conn, account, entry_id)

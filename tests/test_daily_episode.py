@@ -11,7 +11,7 @@ from factory.backend.core.ids import hash_payload, utcnow
 from factory.backend.database.models import ContentItem, Job
 from factory.backend.database.migrate import alembic_config
 from factory.backend.jobs.queue import JobQueue, LeaseLost
-from factory.backend.jobs.states import ResourceClass
+from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.services import daily_episode, social_daily
 from factory.backend.workers.context import JobContext, ResourceUnavailable
 from factory.backend.workers.runner import Worker
@@ -157,7 +157,8 @@ def test_downgrade_preserves_saved_episode_policy(studio, migrated):
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0024"
 
 
-def test_approved_episode_pins_recorded_lines_and_reaches_review_without_generation(studio, migrated, tmp_path):
+@pytest.mark.parametrize("terminal_failure", [False, True])
+def test_approved_episode_pins_inputs_and_distinguishes_replay_from_recovery(studio, migrated, tmp_path, terminal_failure):
     api, engine = studio
     settings = media_settings(migrated).model_copy(update={"gpu_enabled": False, "comfy_local_port": None})
     ffmpeg = encoding_binary(tools_or_skip(settings).ffmpeg, "ffmpeg")
@@ -205,10 +206,22 @@ def test_approved_episode_pins_recorded_lines_and_reaches_review_without_generat
     started = ok(api.post(start, json=body, headers=UI))
     assert ok(api.post(start, json=body, headers=UI)) == started
     parent, child = started["job_id"], started["assembly_job_id"]
+    queue = JobQueue(engine, retry_base_s=0)
+    if terminal_failure:
+        failed = queue.lease("failed-assembly", ResourceClass.CPU, job_id=child)
+        queue.start(failed)
+        assert queue.fail(failed, "CUT_REFERENCE_TOO_SHORT") == JobState.FAILED
+        assert ok(api.post(start, json=body, headers=UI)) == started
+        retry = {**body, "previous_job_id": child}
+        refused = api.post(start, json=retry, headers=UI)
+        assert refused.status_code == 422 and refused.json()["detail"]["code"] == "EPISODE_APPROVED_RETRY_MANUAL"
+        manual = ok(api.post(root + "/assembly", json={k: v for k, v in retry.items() if k != "rights_confirmed"}, headers=UI))
+        assert manual["job_id"] != child
+        assert queue.get(parent)["payload"]["approved_assembly_job"] == child
+        return
 
     sheet["shots"][2]["dialogue"] = "Новая версия реплики."
     ok(api.put(f"{ROOT}/plans/{plan_id}?expected=1", json=sheet, headers=UI))
-    queue = JobQueue(engine, retry_base_s=0)
     lease = queue.lease("before-restart", ResourceClass.CPU, job_id=parent)
     queue.start(lease)
     with pytest.raises(ResourceUnavailable, match="EPISODE_WAITING_ASSEMBLY"):

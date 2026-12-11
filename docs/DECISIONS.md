@@ -608,3 +608,5 @@ Use the owner-approved Gunmetal Night, Fog Silver and Molten Orange palette for 
 ## 2026-12-11 — Daily handoff with approved takes and dialogue
 
 For one prepared Daily assignment, the operator can confirm the selected returned MP4 takes and recorded lines and start assembly through Review in one request. The assignment's frozen storyboard supplies the exact dialogue text. Media, scene directions and rights are bound by the existing local assembly contract. A durable episode references that exact assembly and uses the existing Review handoff and master QA. Review still requires a human decision on the exact master. This option belongs to the prepared assignment. Scheduled text generation keeps its own profile and provider path.
+
+Changing selected media or rights evidence requires new confirmation for that selection. After an assembly reaches a terminal failure, the operator can retry the local edit and confirm rights on the completed video before handing it to Review. The original automated episode retains its original assembly binding.
