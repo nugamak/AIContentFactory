@@ -36,7 +36,7 @@ export interface OpenEditOptions {
 }
 export interface Version {
   openedit?: OpenEditOptions;
-  pause_cuts?: { count: number; output_duration_us: number };
+  pause_cuts?: { count: number; output_duration_us: number; protect_dialogue?: true };
   captions: Captions;
   id: string; version_no: number; created_at: string; created_by: string; payload_sha256: string;
   based_on_version_id: string | null; is_current: boolean; range: Range; framing: Framing;
@@ -84,11 +84,23 @@ export function sameOpenEdit(a: OpenEditOptions | null | undefined, b: OpenEditO
   return !a || !b ? !a && !b : a.quality === b.quality && a.preset === b.preset && a.safe_zone === b.safe_zone;
 }
 
-export interface Draft { openedit?: OpenEditOptions | null; shortenPauses: boolean; captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
+export interface Draft {
+  openedit?: OpenEditOptions | null;
+  shortenPauses: boolean;
+  protectDialogue: boolean;
+  captions: boolean;
+  overrides: CaptionWords;
+  first: number;
+  last: number;
+  framing: Framing;
+  expected: number;
+  based: string | null;
+}
 export const draftOf = (edit: EditView): Draft => ({
   first: edit.range.first_word ?? 0, last: edit.range.last_word ?? 0, framing: edit.framing,
   openedit: edit.version?.openedit ?? null,
-  shortenPauses: !!edit.pause_cuts, captions: edit.captions.enabled, overrides: captionWords(edit.captions),
+  shortenPauses: !!edit.pause_cuts, protectDialogue: !!edit.pause_cuts?.protect_dialogue,
+  captions: edit.captions.enabled, overrides: captionWords(edit.captions),
   expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {

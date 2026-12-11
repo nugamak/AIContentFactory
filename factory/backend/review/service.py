@@ -51,7 +51,7 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, family, master, openedit, pause_cuts
+from factory.backend.review import captions, dialogue_vad, editdoc, family, master, openedit, pause_cuts
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
@@ -288,7 +288,8 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
                    framing_policy: str, captions_enabled: bool | None = None,
                    caption_overrides: dict[str, str] | None = None, actor: str = "ui",
                    finish: openedit.Options | str | None = None, finish_manifest: Path | None = None,
-                   shorten_pauses: bool | None = None) -> dict[str, Any]:
+                   shorten_pauses: bool | None = None, protect_dialogue: bool | None = None,
+                   tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
     if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
@@ -301,6 +302,8 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         body["openedit"] = finish.model_dump() if isinstance(finish, openedit.Options) else finish
     if shorten_pauses is not None:
         body["shorten_pauses"] = shorten_pauses
+    if protect_dialogue is not None:
+        body["protect_dialogue"] = protect_dialogue
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
@@ -352,8 +355,13 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "Confirm the current source rights before saving OpenEdit.", 422)
     rng = base["range"]
     compacting = "pause_cuts" in base if shorten_pauses is None else shorten_pauses
+    old_dialogue = editdoc.timeline(base).dialogue
+    if protect_dialogue is True and not compacting:
+        raise ReviewError("DIALOGUE_REQUIRES_PAUSE_SHORTENING", "Enable pause shortening to protect dialogue.", 422)
+    dialogue_selected = old_dialogue is not None if protect_dialogue is None else protect_dialogue
+    protecting = compacting and dialogue_selected
     settings_changed = (frozen != base["captions"] or finishing != base.get("openedit")
-                        or compacting != ("pause_cuts" in base))
+                        or compacting != ("pause_cuts" in base) or protecting != (old_dialogue is not None))
     if settings_changed and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
         start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]
     else:
@@ -364,9 +372,19 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         algo = editdoc.EDIT_ALGO
     if finishing is not None and end - start > openedit.MAX_LENGTH_US:
         raise ReviewError("OPENEDIT_DURATION_UNSUPPORTED", "OpenEdit supports clips of up to 30 seconds.", 422)
+    compact = None
+    if protecting:
+        if end - start > editdoc.MAX_US:
+            raise ReviewError("INVALID_EDIT_RANGE", "The protected clip may last at most 180 seconds.", 422)
+        protection = old_dialogue if (start, end) == (rng["start_us"], rng["end_us"]) else None
+        if protection is None:
+            protection = _dialogue_protection(paths, account, inputs.source, tools, start, end)
+        compact = pause_cuts.plan_dialogue(view, start, end, protection)
+    elif compacting:
+        compact = pause_cuts.plan(view, start, end)
     payload = editdoc.build(source=source_ref, transcript=transcript_ref, first_word=first_word, last_word=last_word,
                             start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen,
-                            finish=finishing, compact=pause_cuts.plan(view, start, end) if compacting else None)
+                            finish=finishing, compact=compact)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
         replay = _replayed_version(conn, item, client_request_id, digest)      # authoritative, before the stale check
@@ -394,6 +412,27 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
                    "item_version": item["version"] + 1}
     cancel_superseded_renders(engine, account, item_id)
     return created
+
+
+def _dialogue_protection(paths: MediaPaths, account: str, source: dict, tools: ff.FFmpegTools | None,
+                         start_us: int, end_us: int) -> pause_cuts.DialogueProtection:
+    info = source["media_info"] if isinstance(source["media_info"], dict) else {}
+    if not dialogue_vad.has_stereo_audio(info):
+        return pause_cuts.DialogueProtection()
+    duration_us = info.get("duration_us")
+    if type(duration_us) is not int or not 0 <= start_us < end_us <= duration_us:
+        raise ReviewError("INVALID_EDIT_RANGE", "The protected clip must be inside the source duration.", 422)
+    if tools is None:
+        raise ReviewError("DIALOGUE_VAD_UNAVAILABLE", "Stereo dialogue protection requires local FFmpeg.", 503)
+    if not _g2(paths, account, source).intact:
+        raise ReviewError("SOURCE_MISSING", "The source video of this clip changed or is no longer available.")
+    source_path = paths.resolve_rel(account, source["rel_path"])
+    try:
+        return dialogue_vad.analyze_stereo(tools, source_path, info, start_us, end_us)
+    except dialogue_vad.AnalysisUnavailable as exc:
+        raise ReviewError("DIALOGUE_VAD_UNAVAILABLE", str(exc), 503) from None
+    except OSError:
+        raise ReviewError("STORAGE_UNAVAILABLE", "The audio could not be read; try again.", 503) from None
 
 
 def cancel_superseded_renders(engine: Engine, account: str, item_id: str) -> list[str]:
@@ -923,7 +962,10 @@ def _pause_dto(payload: Mapping[str, Any]) -> dict[str, Any]:
         return {}
     source_duration = payload["range"]["end_us"] - payload["range"]["start_us"]
     timeline = editdoc.timeline(payload)
-    return {"pause_cuts": {"count": len(timeline.cuts), "output_duration_us": timeline.relative_us(source_duration)}}
+    summary = {"count": len(timeline.cuts), "output_duration_us": timeline.relative_us(source_duration)}
+    if timeline.dialogue is not None:
+        summary["protect_dialogue"] = True
+    return {"pause_cuts": summary}
 
 
 def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:

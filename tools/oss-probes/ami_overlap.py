@@ -26,6 +26,7 @@ from factory.backend.asr.faster_whisper_backend import EngineSpec, open_backend
 from factory.backend.asr.models import validate_local_model
 from factory.backend.asr.words import flag_hallucinations, sanitize_segments
 from factory.backend.review import pause_cuts
+from factory.backend.review.pause_cuts import veto_frames
 from factory.backend.selection.transcript_view import token_of, view_of
 
 US = 1_000_000
@@ -193,31 +194,6 @@ def outside_silence(ffmpeg, path):
     if last < WINDOW:
         protected.append((last, WINDOW))
     return tuple(protected)
-
-
-def veto_frames(timeline, intervals):
-    """Keep the original cut proposal as an upper bound on removed footage."""
-    fps = pause_cuts.FPS
-    pad = pause_cuts.PAD_US
-    protected = union(((begin-pad)*fps//US, ((end+pad)*fps+US-1)//US) for begin, end in intervals)
-    remaining = []
-    minimum = (pause_cuts.LONG_PAUSE_US - 2*pad) * fps // US
-    for start, end in timeline.cuts:
-        cursor = start
-        for left, right in protected:
-            if right <= cursor:
-                continue
-            if left >= end:
-                break
-            if left - cursor >= minimum:
-                remaining.append((cursor, left))
-            cursor = max(cursor, right)
-            if cursor >= end:
-                break
-        if end - cursor >= minimum:
-            remaining.append((cursor, end))
-    strongest = sorted(remaining, key=lambda span: span[0] - span[1])[:pause_cuts.MAX_CUTS]
-    return pause_cuts.Timeline(tuple(sorted(strongest)))
 
 
 def score_edges(view, reference):
