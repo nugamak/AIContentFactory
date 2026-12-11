@@ -1,0 +1,247 @@
+{
+  "upstream_revision": "7be934292534c0e4c0e9deb44a2467dc935643d2",
+  "input_sha256": {
+    "media/planned-cut.mp4": "5cff72b10169e0d5777caced62af89af425d9a3935aa3c4dcbdc5c8eee5da95b",
+    "corpus/data/oss-dec10/fframes/same-cues.srt": "a5359db45e4547ab2209f2472f76d2a6fd371eec71d558b62b460f74505fa01e",
+    "media/graphics.png": "3620203a53f76be237fc10aa7ee95c62c9b489d0eb197ea2bd3bdd65433ce9ef",
+    "media/Inter-Regular.ttf": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+  },
+  "ass_sha256": "59196176bcb670b424f3b06e6e84d5cb1d54bf04195a3e4cc5259a69221d6c89",
+  "vtt_sha256": "f4496b71cb2864b3cf8e362d0f03303dc4a3e8e0e812227291b14af906495595",
+  "local_contact_sheet_sha256": "9017f333d2bd8acf8587e798046ca3e99bff1305dba2d5a58964a9ec7c297015",
+  "audio_packet_sha256": "SHA256=ff72e3c1be20e96f50def433168c0e85d8e17689e000f9ed4e2da8fdef50a2e8",
+  "frames_sampled": [
+    6,
+    9,
+    10,
+    29,
+    30,
+    60,
+    90,
+    91,
+    140,
+    141,
+    157,
+    158,
+    162,
+    277,
+    278
+  ],
+  "expected_caption_frames_inclusive": [
+    [
+      10,
+      140
+    ],
+    [
+      158,
+      277
+    ]
+  ],
+  "expected_graphic_frames_inclusive": [
+    30,
+    90
+  ],
+  "ffmpeg_version": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "results": {
+    "factory": {
+      "file_sha256": "7e402713c3ef8e8285bcef363befa9ffdb322e5f36a15cc478ed0c91828b6930",
+      "bytes": 221563,
+      "seconds": [
+        1.2161,
+        1.2479,
+        1.2776,
+        1.2005,
+        1.1982
+      ],
+      "median_seconds": 1.2161,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "High",
+          "codec_type": "video",
+          "width": 360,
+          "height": 640,
+          "pix_fmt": "yuv420p",
+          "color_range": "tv",
+          "color_space": "bt709",
+          "r_frame_rate": "30/1",
+          "duration": "9.500000",
+          "nb_frames": "285"
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "codec_type": "audio",
+          "r_frame_rate": "0/0",
+          "duration": "9.500000",
+          "nb_frames": "447"
+        }
+      ],
+      "background_only_psnr_db": 47.978,
+      "graphic_active_rgb_mae_vs_alpha_formula": 0.58,
+      "graphic_center_each_frame_rgb_mae_vs_bare": [
+        0.0091,
+        0.0091,
+        0.0091,
+        0.0091,
+        46.523,
+        46.4269,
+        46.4213,
+        0.0968,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "caption_band_changed_pixels_gt_50_each_frame": [
+        0,
+        2223,
+        2223,
+        2223,
+        2223,
+        2227,
+        2223,
+        2223,
+        2220,
+        0,
+        0,
+        2047,
+        2050,
+        2069,
+        0
+      ],
+      "alpha_values": [
+        0,
+        128
+      ],
+      "alpha_changed_pixels": 0,
+      "rgba_center": [
+        227,
+        55,
+        61,
+        128
+      ],
+      "rgba_pixels_changed": 0
+    },
+    "fframes": {
+      "file_sha256": "c4893fe88ee7feacf9090d1f00f077f70996c7e2b38cfb0d2acf0850cb6f9be2",
+      "bytes": 213141,
+      "seconds": [
+        2.1085,
+        2.3553,
+        2.0721,
+        2.1429,
+        2.0736
+      ],
+      "median_seconds": 2.1085,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "High",
+          "codec_type": "video",
+          "width": 360,
+          "height": 640,
+          "pix_fmt": "yuv420p",
+          "color_range": "tv",
+          "color_space": "bt709",
+          "r_frame_rate": "30/1",
+          "duration": "9.500000",
+          "nb_frames": "285"
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "codec_type": "audio",
+          "r_frame_rate": "0/0",
+          "duration": "9.500000",
+          "nb_frames": "447"
+        }
+      ],
+      "background_only_psnr_db": 42.68,
+      "graphic_active_rgb_mae_vs_alpha_formula": 0.967,
+      "graphic_center_each_frame_rgb_mae_vs_bare": [
+        0,
+        0,
+        0,
+        0,
+        47.1836,
+        47.0861,
+        47.0671,
+        0.1074,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "caption_band_changed_pixels_gt_50_each_frame": [
+        0,
+        0,
+        3827,
+        3826,
+        3826,
+        3826,
+        3824,
+        3824,
+        3828,
+        0,
+        0,
+        3528,
+        3528,
+        3534,
+        0
+      ],
+      "render_before_remux_seconds": [
+        1.9814,
+        2.2213,
+        1.9478,
+        2.0036,
+        1.9384
+      ],
+      "render_before_remux_median_seconds": 1.9814,
+      "alpha_values": [
+        0,
+        128
+      ],
+      "alpha_changed_pixels": 0,
+      "rgba_center": [
+        227,
+        56,
+        62,
+        128
+      ],
+      "rgba_pixels_changed": 3196
+    }
+  },
+  "source_status": "SOURCE_REVIEWED",
+  "runtime_status": "RUNTIME_TESTED",
+  "factory_integration_status": "NONE",
+  "karaoke": {
+    "word_timing_method": "Evenly split the SRT cues into words. Diagnostic timings for animation only.",
+    "input_json_sha256": "1c5179714fbc7624a187a512d20eb090167ee327a845e9035582e752fda5e206",
+    "local_contact_sheet_sha256": "acbe4d04357f69809473530dce997265e97960156d30750bf45c74a1e0c58546",
+    "highlight_pixels_by_frame": {
+      "9": 0,
+      "12": 50,
+      "27": 451,
+      "140": 2565,
+      "157": 0,
+      "162": 211,
+      "213": 1204,
+      "277": 2325,
+      "278": 0
+    }
+  }
+}
