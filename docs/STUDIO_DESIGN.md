@@ -31,7 +31,7 @@ These are static color measurements. The browser suite also verifies computed si
 | Accounts | Account cards link to Daily alongside the existing account, Discovery and Branding actions. First-time setup and empty-state copy describe the config and seed process. |
 | Daily production | The account-scoped page shows the storyboard profile and dated assignment side by side or stacked on mobile. The missing-storyboard and empty-assignment states point to the existing Creative Library and Review handoff. |
 | Discovery | Profiles, results and account settings remain in one view. Tabs support arrow keys, Home and End with visible focus. Credential and result states continue to come from the API. |
-| Creative Library | Added a direct account navigation link. The storyboard editor retains version and provider status, including ComfyUI export, explicit recovery and take import. |
+| Creative Library | Added a direct account navigation link. The storyboard editor retains version and provider status, including ComfyUI export and take import alongside the supported Daily queue path. |
 | Avatar Studio | Added a direct account navigation link. Voice and source requirements and queue state remain in the account workflow. |
 | Providers and Connections | Retained the separate operational screens and the catalog, routing, budget and credential states. Shared input and button styling applies to both. |
 | Clips & Editor / Review | The same Review route shows clips, cut boundaries, transcript and exact-master actions. Form boundaries and focus are easier to distinguish. Narrow layouts continue to stack the editor controls. |
@@ -44,7 +44,7 @@ These are static color measurements. The browser suite also verifies computed si
 - The bilingual copy lives in [landing/copy.ts](../frontend/src/landing/copy.ts).
 - The product image is a WebP capture of the React Review UI running in Playwright. It uses synthetic project metadata and a frame from Factory’s original Tavi acceptance sample. The Factory rig is recorded in [the asset provenance](oss/OSS_ADOPTED_CODE_PROVENANCE.md). The asset contains no audio, user footage, provider credentials or live account data.
 - Figma composes the Review visual from editable layers and uses the original Tavi still only inside the video canvas.
-- Verify public capability descriptions against the [connected MVP handoff](REUSE_FIRST_MVP.md) and [qualified workflow state](oss/AUTONOMOUS_STATE.md). ComfyUI uses a tested operator handoff. The normal Social Hub schedule is a rehearsal. Private YouTube and the X pilot require supported, authorized connections.
+- Verify public capability descriptions against the [connected MVP handoff](REUSE_FIRST_MVP.md) and [qualified workflow state](oss/AUTONOMOUS_STATE.md). [ComfyUI](oss/COMFY_SHOT.md) supports a five-second local preview profile through the configured Daily GPU queue and retains manual export/import. The normal Social Hub schedule is a rehearsal. Private YouTube and the X pilot require supported, authorized connections.
 
 ## Validation and release
 
