@@ -85,3 +85,7 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.
 
 The [Daily script goal and editor handoff](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff) have a measured local result. Check grounding and natural dialogue across further authored topics before promoting automatically generated wording.
+
+## Automatic selection and word timing
+
+The [three-recording benchmark](WORD_BOUNDARY_BENCHMARK_20261211.md) keeps Factory's existing word-gap picker. The hard 250 ms guard narrowed the option pool while preserving the fifteen top clip ranges and the first-ranked playback on each recording. Revisit with annotated cases of audible cutoff or overlapping speech. Continue testing useful editing signals independently of the Postiz and Discovery access boundaries.
