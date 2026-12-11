@@ -31,6 +31,7 @@ export interface Attempt {
   manifest_sha256?: string; settings?: Record<string,string>;
 }
 export interface Hub { mode: "MOCK"; timezone: string; providers: Provider[]; connections: Destination[]; masters: Master[]; jobs: Attempt[];
+  socpublic_enabled?: boolean;
   templates?: Template[]; existing: {platform:string; external_id:string | null; job_id:string | null; state:string; post_id:string | null;
     post_url?:string | null; mode:"OPERATOR" | "FIXTURE"; provenance:string}[] }
 export type Change = {method:"POST" | "PUT"; path:string; body:unknown; notice:string};
