@@ -89,9 +89,11 @@ def options(engine, settings, slug, entry_id):
     with engine.connect() as conn:
         shots = cuts.selection_options(conn, slug, packet)
         speech = daily_dialogue.directions(conn, settings, slug, packet)
-        for shot in shots:
+        for shot, direction in zip(shots, packet["shots"], strict=True):
             if shot["scene_id"] in speech:
                 shot["speech"] = speech[shot["scene_id"]]
+            if dialogue := direction["dialogue"].strip():
+                shot["saved_dialogue"] = dialogue
         account = daily._account(conn, slug)
         current = {shot["scene_id"]: shot for shot in shots}
         history = []
@@ -167,33 +169,53 @@ def enqueue(engine, slug, entry_id, body, *, fence=None):
     with write_transaction(engine) as conn:
         if fence is not None:
             fence(conn)
-        account = daily._account(conn, slug)
-        payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
-                   "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
-        if body.get("push_in_shots"):
-            payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
-        if body.get("lines"):
-            payload["lines"] = sorted(body["lines"], key=lambda line: line["scene_id"])
-        if body.get("partner_banner"):
-            payload["partner_banner"] = body["partner_banner"]
-        previous = body.get("previous_job_id")
-        if previous:
-            payload["previous_job_id"] = previous
-        _validate(conn, packet, payload, prepare=True)
-        spec = JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account)
-        query = _jobs(account, entry_id)
-        existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()
-        if existing:
-            if existing.state == JobState.COMPLETED and existing.result:
-                _verify_binding(existing.result, packet, payload)
-            return _dto(existing)
-        latest = _latest(conn, query)
-        if latest and latest.state not in UNSUCCESSFUL | {JobState.COMPLETED}:
-            daily.fail("CUT_JOB_IN_PROGRESS")
-        if previous and (not latest or latest.id != previous or latest.state not in UNSUCCESSFUL):
-            daily.fail("CUT_JOB_CHANGED")
-        job = enqueue_in(conn, spec)
-        return _dto(conn.execute(query.where(Job.id == job.job_id)).one())
+        return request_in(conn, packet, body)
+
+
+def request_in(conn, packet, body, *, approved=False):
+    if body["confirmed"] is not True:
+        daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
+    slug, entry_id = packet["account_slug"], packet["entry_id"]
+    account = daily._account(conn, slug)
+    payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
+               "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
+    if body.get("push_in_shots"):
+        payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
+    if body.get("lines"):
+        payload["lines"] = sorted(body["lines"], key=lambda line: line["scene_id"])
+    if body.get("partner_banner"):
+        payload["partner_banner"] = body["partner_banner"]
+    previous = body.get("previous_job_id")
+    if previous:
+        payload["previous_job_id"] = previous
+    _validate(conn, packet, payload, prepare=True)
+    if approved:
+        _check_approved(conn, slug, packet, payload)
+    spec = JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account)
+    query = _jobs(account, entry_id)
+    existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()
+    if existing:
+        if existing.state == JobState.COMPLETED and existing.result:
+            _verify_binding(existing.result, packet, payload)
+        return _dto(existing)
+    latest = _latest(conn, query)
+    if latest and latest.state not in UNSUCCESSFUL | {JobState.COMPLETED}:
+        daily.fail("CUT_JOB_IN_PROGRESS")
+    if previous and (not latest or latest.id != previous or latest.state not in UNSUCCESSFUL):
+        daily.fail("CUT_JOB_CHANGED")
+    job = enqueue_in(conn, spec)
+    return _dto(conn.execute(query.where(Job.id == job.job_id)).one())
+
+
+def _check_approved(conn, slug, packet, payload):
+    _, shots, _, _ = cuts._context(conn, slug, packet)
+    expected = {shot["scene_id"]: direction["dialogue"].strip()
+                for shot, direction in zip(shots, packet["shots"], strict=True)}
+    if set(payload.get("returned_takes", {})) != expected.keys():
+        daily.fail("EPISODE_APPROVED_TAKES_REQUIRED", 422)
+    captions = {line["scene_id"]: line["caption"] for line in payload.get("lines", ())}
+    if not all(expected.values()) or expected != captions or payload["narration"]:
+        daily.fail("EPISODE_APPROVED_DIALOGUE_REQUIRED", 422)
 
 
 def _space(settings, directory):

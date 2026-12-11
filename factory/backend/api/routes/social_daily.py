@@ -123,6 +123,10 @@ class Assembly(Body):
     lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 
 
+class ApprovedAssembly(Assembly):
+    rights_confirmed: StrictBool
+
+
 class ScriptRequest(Body):
     packet_sha256: Digest
     previous_job_id: Identifier | None = None
@@ -214,6 +218,11 @@ def withdraw_returned_take(slug: str, entry_id: Identifier, body: WithdrawTake, 
 @router.post(ASSEMBLY)
 def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
     return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump())
+
+
+@router.post(ROOT + "/entries/{entry_id}/approved-episode")
+def assemble_through_review(slug: str, entry_id: Identifier, body: ApprovedAssembly, request: Request):
+    return _call(daily_episode.start_approved, request.app.state.engine, slug, entry_id, body.model_dump())
 
 
 @router.get(ASSEMBLY)
