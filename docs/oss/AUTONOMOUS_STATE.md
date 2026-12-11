@@ -2,7 +2,7 @@
 
 ## December 11 audit intake and Magnitude
 
-The [source and Windows control receipts](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md) add Gitingest and GitDiagram to the 299-repository register. Gitingest prepared pinned, filtered local source contexts. A public GitDiagram map led to the worker-release code, which was inspected at the current Magnitude SHA. Both installed text GGUFs are `qwen3`, an unsupported architecture at that SHA. Keep llama.cpp. The native control reclaimed 5,167 MiB before a second Factory GPU job ran a model-free ComfyUI prompt. Reopen native Magnitude when the exact model is supported or an approved common model is available. Continue with the pinned Scene optics against the saved Factory stage and framing gates.
+The [source and Windows control receipts](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md) add Gitingest and GitDiagram to the 299-repository register. Gitingest prepared pinned, filtered local source contexts. A public GitDiagram map led to the worker-release code, which was inspected at the current Magnitude SHA. Both installed text GGUFs are `qwen3`, an unsupported architecture at that SHA. Keep llama.cpp. The native control reclaimed 5,167 MiB before a second Factory GPU job ran a model-free ComfyUI prompt. Reopen native Magnitude when the exact model is supported or an approved common model is available. The next optics control reproduced an off-axis marker crossing the crop edge when changing aspect ratio. Qualify a framing hint in StageEditor after checking the integration branch's current version.
 
 ## December 11 paired fframes benchmark
 

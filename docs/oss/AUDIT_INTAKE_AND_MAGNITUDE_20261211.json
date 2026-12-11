@@ -620,5 +620,91 @@
         "job.completed"
       ]
     ]
+  },
+  "scene_optics_control": {
+    "threeVersion": "0.187.0",
+    "sceneSource": "643bd4c62cd939c9cdd7315838cac0a3b002673f2055e91237692d7f14659d2f",
+    "factoryGateEvidence": "eeaef62330dad605066d64c06664a2a7aaa37072cfa3f918b9d2011c1793d632",
+    "note": "Numerical control for stage point centers. No actor bounds or height in this trial.",
+    "results": [
+      {
+        "ratio": "16:9",
+        "lens": 89,
+        "activeGateMm": [
+          36,
+          20.25
+        ],
+        "frameMeters": [
+          1.8606741573033705,
+          1.046629213483146
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 0.69867,
+            "inside": true
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      },
+      {
+        "ratio": "9:16",
+        "lens": 89,
+        "activeGateMm": [
+          13.5,
+          24
+        ],
+        "frameMeters": [
+          0.697752808988764,
+          1.2404494382022468
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 1.86312,
+            "inside": false
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      },
+      {
+        "ratio": "1:1",
+        "lens": 89,
+        "activeGateMm": [
+          24,
+          24
+        ],
+        "frameMeters": [
+          1.240449438202247,
+          1.240449438202247
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 1.04801,
+            "inside": false
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      }
+    ]
   }
 }
