@@ -81,6 +81,9 @@ for (const language of ["RU","EN"]) {
       const metadata=await video.evaluate((v: HTMLVideoElement)=>({width:v.videoWidth,height:v.videoHeight,duration:v.duration}));
       expect(metadata.height).toBe(1920);
       expect(Math.abs(metadata.duration*1e6-version.pause_cuts!.output_duration_us)).toBeLessThan(160_000);
+      await video.evaluate((v: HTMLVideoElement)=>{ v.muted=true; return v.play(); });
+      await expect.poll(()=>video.evaluate((v: HTMLVideoElement)=>v.currentTime)).toBeGreaterThan(0.15);
+      await video.evaluate((v: HTMLVideoElement)=>v.pause());
       const artifactPath=await video.getAttribute("src");
       const artifact=await page.request.get(artifactPath!,{headers:{Range:"bytes=0-63"}});
       expect(artifact.status()).toBe(206);

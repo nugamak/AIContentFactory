@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Frame-aligned transcript pause cuts for Factory's existing Review renderer.
 
 Adapted from keep_ranges, retime and audio_cut in Purffle clipper.py at
