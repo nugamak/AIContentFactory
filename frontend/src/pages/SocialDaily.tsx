@@ -31,6 +31,15 @@ type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
 const dateInput=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 
+function textEpisodeIssue({ document }: Compiled) {
+  const {plan, shots} = document;
+  if (shots.some(shot => shot.references?.length || shot.operation !== "direct")) return "sources";
+  if (plan.language !== "ru" || plan.ratio !== "9:16" || shots.length !== 3 ||
+      shots.some(shot => shot.end_s - shot.start_s !== 5) ||
+      document.character?.payload.person !== "fictional" || document.second_character) return "structure";
+  return null;
+}
+
 export function SocialDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), [open,setOpen]=useState(false);
   if(dedicated) return <AccountDaily slug={slug} masters={masters} dedicated />;
@@ -44,7 +53,8 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
   const pinned=q.data?.profile;
   const template=useQuery({
-    queryKey:["daily-launch-template",slug,pinned?.plan_id,pinned?.plan_version], enabled:dedicated&&!!pinned?.automation, retry:false,
+    queryKey:["daily-launch-template",slug,pinned?.plan_id,pinned?.plan_version],
+    enabled:!!pinned && (dedicated || !!pinned.automation), retry:false,
     queryFn:({signal})=>api<Revision<Compiled>>("/api/accounts/"+encodeURIComponent(slug)+"/creative-library/documents/plan/"+
       encodeURIComponent(pinned!.plan_id)+"?version="+pinned!.plan_version,"GET",undefined,{signal}),
   });
@@ -64,6 +74,8 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const localDay=day||dateInput(data.timezone);
   const saved = data.profile;
   const automatic = Boolean(saved?.automation);
+  const issue = automatic && template.data ? textEpisodeIssue(template.data.payload) : null;
+  const launchBlocked = automatic && (!template.isSuccess || !!issue);
   const profile = <ProfileEditor data={data} slug={slug} send={send} busy={busy}/>;
   const schedule = <div className="stack-sm">
     <div className="daily-schedule" role="group" aria-label={t("Сохранённое расписание", "Saved schedule")}>
@@ -73,22 +85,38 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
       {saved && <p><strong className="mono">{saved.local_time}</strong> · {data.timezone}</p>}
       <p className="muted">{automatic
         ? t("Выпуск готовится до ручной проверки в Review. Выберите дату для разового запуска.", "An episode runs through to human review. Select a date to run it once.")
+        : saved ? t("Выберите дату задания.", "Select a production day.")
         : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>
     </div>
-    {dedicated && automatic && <div className="daily-launch-facts">
+    {saved && (dedicated || automatic) && <div className="daily-launch-facts">
       <dl aria-label={t("Задание к запуску", "Episode to launch")}>
         {template.data && <div><dt>{t("Раскадровка", "Storyboard")}</dt><dd>{template.data.payload.document.plan.name} · v{template.data.version}</dd></div>}
         <div><dt>{t("Формат и длительность", "Format and length")}</dt><dd>{template.data
           ? `${template.data.payload.document.plan.ratio} · ${template.data.payload.document.duration_s} ${t("с","s")}`
           : template.isError ? t("Не удалось прочитать", "Could not load") : t("Загрузка…", "Loading…")}</dd></div>
-        <div><dt>{t("Исполнитель сцен", "Scene generator")}</dt><dd>{t("Локальный ComfyUI · Wan", "Local ComfyUI · Wan")}</dd></div>
+        <div><dt>{t("Исполнитель сцен", "Scene generator")}</dt><dd>{automatic
+          ? t("Локальный ComfyUI · Wan", "Local ComfyUI · Wan") : t("Выбираете при сборке", "Chosen during assembly")}</dd></div>
       </dl>
-      <p className="muted">{t("llama.cpp подготавливает сценарий. Wan генерирует сцены по тексту, Piper озвучивает выпуск.",
-        "llama.cpp drafts the script. Wan generates scenes from text and Piper narrates the episode.")}</p>
+      {issue && <div id="daily-launch-blocker" role="status" className="daily-launch-blocker">
+        <p>{issue === "sources"
+          ? t("У раскадровки есть референсы или особый режим сцены. Wan в автоматическом Daily принимает только текст.",
+            "This storyboard uses references or a special shot mode. Wan in automatic Daily only accepts text.")
+          : t("Для автоматического запуска нужны 9:16, русский язык, один вымышленный персонаж и три сцены по 5 секунд.",
+            "Automatic episodes require 9:16, Russian, one fictional character and three five-second shots.")}</p>
+        <p>{t("Чтобы собрать выпуск из выбранных дублей, выключите автоматическую сборку в профиле, сохраните его и подготовьте задание.",
+          "To assemble an episode from selected takes, turn off automatic assembly in the profile, save it and prepare an assignment.")}</p>
+      </div>}
+      {template.isError && <p><Button variant="ghost" onClick={()=>void template.refetch()}>
+        {t("Повторить загрузку раскадровки", "Retry loading storyboard")}</Button></p>}
+      {automatic && !issue && <p className="muted">{t("llama.cpp пишет новый сценарий. Wan генерирует сцены по тексту, Piper озвучивает выпуск.",
+        "llama.cpp writes a new script. Wan generates shots from text and Piper narrates the episode.")}</p>}
+      {!automatic && <p className="muted">{t("Подготовьте задание, чтобы выбрать дубли и озвучить реплики из раскадровки.",
+        "Prepare an assignment to select takes and voice the saved storyboard dialogue.")}</p>}
     </div>}
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
       <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
-      <Button variant="primary" disabled={busy||!saved?.enabled||!localDay} onClick={()=>send(automatic?"/episodes":"/prepare",
+      <Button variant="primary" disabled={busy||!saved?.enabled||!localDay||launchBlocked}
+        aria-describedby={issue ? "daily-launch-blocker" : undefined} onClick={()=>send(automatic?"/episodes":"/prepare",
         "POST",{day:localDay,expected_version:saved?.version})}>
         {automatic?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>

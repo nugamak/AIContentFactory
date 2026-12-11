@@ -25,6 +25,7 @@
 .daily-launch-facts dt { color:var(--text-2); font-size:var(--fs-sm); }
 .daily-launch-facts dd { margin:0; overflow-wrap:anywhere; font-weight:550; }
 .daily-launch-facts p { margin:var(--s-2) 0 0; }
+.daily-launch-blocker > p:first-child { color:var(--warn); }
 .daily-episodes { border-top: 1px solid var(--line); padding-block-start: var(--s-3); }
 .daily-episodes h3 { font-size: var(--fs-lg); }
 .daily-episode {

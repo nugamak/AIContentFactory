@@ -1,14 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) => {
+const checkEpisode = (dedicated: boolean, withReference = false) => async ({ page }: { page: Page }) => {
+  const language = withReference ? "ru" : "en";
   const fixtures = fixtureResponses();
-  fixtures["/api/ui/preferences"] = { language: "en" };
+  fixtures["/api/ui/preferences"] = { language };
   fixtures["/api/accounts"] = [{ slug: "gaming", name: "Gaming", id: "one", status: "ACTIVE" }];
   const root = "/api/accounts/gaming/social";
   const request = root + "/daily/episodes";
   const savedStoryboard = "/api/accounts/gaming/creative-library/documents/plan/plan";
   const starts: unknown[] = [];
+  const prepared: unknown[] = [];
+  let templateReads = 0;
+  let profile = { version: 3, enabled: true, timezone: "UTC", local_time: "08:00", plan_id: "plan",
+    plan_version: 2, topics: [], automation: { rights: "OWN", evidence: "Test", captions: true, partner_banner: null },
+  };
   let releaseStart: () => void = () => {};
   const start = new Promise<void>(resolve => { releaseStart = resolve; });
   let state = "RUNNING";
@@ -18,15 +24,27 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
     const url = new URL(req.url());
     const path = url.pathname;
     if (path === savedStoryboard && url.searchParams.get("version") === "2") {
+      if (++templateReads === 1 && withReference) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { version: 2, payload: { document: {
-        plan: { name: "Workshop lighting", ratio: "9:16" }, duration_s: 15,
+        plan: { name: "Workshop lighting", ratio: "9:16", language: "ru" }, duration_s: 15,
+        character: { payload: { person: "fictional" } },
+        shots: [0,5,10].map((start_s, index)=>({ start_s, end_s: start_s+5, operation: "direct",
+          references: withReference && index === 1 ? [{ role: "character" }] : [],
+        })),
       } } } });
     }
     if (path === root + "/daily") {
-      return route.fulfill({ json: { timezone: "UTC", source_runs: [], entries: [], plan_options: [],
-        profile: { version: 3, enabled: true, timezone: "UTC", local_time: "08:00", plan_id: "plan",
-          plan_version: 2, topics: [], automation: { rights: "OWN", evidence: "Test", captions: true, partner_banner: null } },
+      return route.fulfill({ json: { timezone: "UTC", source_runs: [], entries: [], profile,
+        plan_options: [{ id: "plan", version: 2, name: "Workshop lighting", duration_s: 15 }],
       } });
+    }
+    if (path === root + "/daily/profile" && req.method() === "PUT") {
+      profile = { ...profile, automation: req.postDataJSON().automation, version: 4 };
+      return route.fulfill({ json: profile });
+    }
+    if (path === root + "/daily/prepare" && req.method() === "POST") {
+      prepared.push(req.postDataJSON());
+      return route.fulfill({ json: { id: "entry" } });
     }
     if (path === request && req.method() === "POST") {
       starts.push(req.postDataJSON());
@@ -45,10 +63,32 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
     }
     return route.fulfill(path in fixtures ? { json: fixtures[path] } : { status: 404, json: {} });
   });
-  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  if (withReference) await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript((lang)=>localStorage.setItem("aicf.lang", lang), language);
   await page.goto(dedicated ? "/a/gaming/daily" : "/a/gaming/social");
   if (!dedicated) await page.getByText("Profile, assignments and Review handoff", { exact: true }).click();
   const daily = dedicated ? page.getByRole("main") : page.getByRole("region", { name: "Daily production", exact: true });
+  if (withReference) {
+    const launch = daily.getByRole("button", { name: "Создать выпуск", exact: true });
+    await expect(launch).toBeDisabled();
+    const retry = daily.getByRole("button", { name: "Повторить загрузку раскадровки" });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(launch).toHaveAccessibleDescription(/Wan в автоматическом Daily принимает только текст/);
+    await expect(launch).toBeDisabled();
+    await expect(daily.getByText(/выключите автоматическую сборку в профиле/)).toBeVisible();
+
+    const auto = daily.getByRole("checkbox", { name: "Автоматически собирать выпуск до Review" });
+    await auto.focus();
+    await page.keyboard.press("Space");
+    await daily.getByRole("button", { name: "Сохранить профиль", exact: true }).click();
+    await expect(daily.getByLabel("Задание к запуску")).toContainText("Выбираете при сборке");
+    await daily.getByLabel("Дата задания · UTC").fill("2026-12-11");
+    await daily.getByRole("button", { name: "Подготовить задание", exact: true }).click();
+    await expect.poll(()=>prepared).toEqual([{ day: "2026-12-11", expected_version: 4 }]);
+    expect(starts).toHaveLength(0);
+    return;
+  }
   await expect(daily.getByRole("checkbox", { name: "Build the episode automatically through Review" })).toBeChecked();
   if (dedicated) {
     const launch = daily.getByLabel("Episode to launch");
@@ -85,3 +125,4 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
 
 test("FIXTURE Social Hub Daily starts one episode and links its exact Review item", checkEpisode(false));
 test("FIXTURE the dedicated Daily page starts one episode and links its exact Review item", checkEpisode(true));
+test("FIXTURE a storyboard with references guides the operator to manual assembly", checkEpisode(true, true));
