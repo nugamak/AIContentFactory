@@ -36,6 +36,7 @@ export interface OpenEditOptions {
 }
 export interface Version {
   openedit?: OpenEditOptions;
+  pause_cuts?: { count: number; output_duration_us: number };
   captions: Captions;
   id: string; version_no: number; created_at: string; created_by: string; payload_sha256: string;
   based_on_version_id: string | null; is_current: boolean; range: Range; framing: Framing;
@@ -48,9 +49,10 @@ export interface EditView {
   source?: { id: string; name: string | null };
   item_id: string; item_version: number; persisted: boolean; version: Version | null;
   based_on_version_id: string | null; range: Range; framing: Framing;
-  captions: Captions; words: { index: number; text: string; start_us: number; end_us: number }[];
+  captions: Captions; words: { index: number; text: string; start_us: number; end_us: number; output_start_us?: number }[];
   word_count: number; media_duration_us: number;
   audio_intent?: "AUDIBLE" | "INTENTIONAL_SILENCE";
+  pause_cuts?: Version["pause_cuts"];
 }
 export interface History { item_id: string; item_version: number; versions: HistoryVersion[] }
 export function captionWords(captions: Captions): CaptionWords {
@@ -82,11 +84,12 @@ export function sameOpenEdit(a: OpenEditOptions | null | undefined, b: OpenEditO
   return !a || !b ? !a && !b : a.quality === b.quality && a.preset === b.preset && a.safe_zone === b.safe_zone;
 }
 
-export interface Draft { openedit?: OpenEditOptions | null; captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
+export interface Draft { openedit?: OpenEditOptions | null; shortenPauses: boolean; captions: boolean; overrides: CaptionWords; first: number; last: number; framing: Framing; expected: number; based: string | null }
 export const draftOf = (edit: EditView): Draft => ({
   first: edit.range.first_word ?? 0, last: edit.range.last_word ?? 0, framing: edit.framing,
   openedit: edit.version?.openedit ?? null,
-  captions: edit.captions.enabled, overrides: captionWords(edit.captions), expected: edit.item_version, based: edit.based_on_version_id,
+  shortenPauses: !!edit.pause_cuts, captions: edit.captions.enabled, overrides: captionWords(edit.captions),
+  expected: edit.item_version, based: edit.based_on_version_id,
 });
 export function time(us: number): string {
   const ms = Math.max(0, Math.round(us / 1000));
