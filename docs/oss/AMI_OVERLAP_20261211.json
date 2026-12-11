@@ -1207,5 +1207,66 @@
         }
       }
     }
+  },
+  "saved_narration_control_replay": {
+    "scope": "Saved Factory Review edits on LibriVox narration from the earlier Purffle acceptance. This replay measures duration tradeoffs from bound ASR spans.",
+    "items": [
+      {
+        "language": "RU",
+        "version": "01M9JM4SW8TKKF0RC6SK9AWKWF",
+        "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe",
+        "source_duration_us": 41340000,
+        "factory": {
+          "cuts": 3,
+          "removed_us": 1433334
+        },
+        "silero_veto": {
+          "cuts": 0,
+          "removed_us": 0
+        }
+      },
+      {
+        "language": "RU",
+        "version": "01M9JM7PTX8G130NXW4A8QTXF0",
+        "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe",
+        "source_duration_us": 32670000,
+        "factory": {
+          "cuts": 3,
+          "removed_us": 1300000
+        },
+        "silero_veto": {
+          "cuts": 0,
+          "removed_us": 0
+        }
+      },
+      {
+        "language": "EN",
+        "version": "01M9JMHV2EHTFG3X0S81HY9HDK",
+        "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78",
+        "source_duration_us": 31720000,
+        "factory": {
+          "cuts": 3,
+          "removed_us": 2366667
+        },
+        "silero_veto": {
+          "cuts": 0,
+          "removed_us": 0
+        }
+      },
+      {
+        "language": "EN",
+        "version": "01M9JMQKYKCB8BNCRRJGWWS8WG",
+        "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78",
+        "source_duration_us": 45960000,
+        "factory": {
+          "cuts": 6,
+          "removed_us": 3666667
+        },
+        "silero_veto": {
+          "cuts": 1,
+          "removed_us": 600000
+        }
+      }
+    ]
   }
 }
