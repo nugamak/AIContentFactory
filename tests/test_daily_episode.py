@@ -8,7 +8,7 @@ from sqlalchemy import select
 from factory.backend.core.ids import hash_payload
 from factory.backend.database.migrate import alembic_config
 from factory.backend.database.models import Job
-from factory.backend.jobs.queue import JobQueue
+from factory.backend.jobs.queue import JobQueue, LeaseLost
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import daily_episode, social_daily
 from factory.backend.workers.context import JobContext, ResourceUnavailable
@@ -55,7 +55,8 @@ def test_scheduled_episode_reuses_same_job_after_lost_start_response(studio, mig
     assert api.get(ROOT_DAILY.replace("gaming", "food") + "/episodes").json() == {"episodes": []}
 
 
-def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, migrated):
+@pytest.mark.parametrize("interrupt", [None, "cancel", "pause"])
+def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, migrated, monkeypatch, interrupt):
     api, engine = studio
     build_profile(api)
     body = {"day": "2026-12-11", "expected_version": 1}
@@ -77,6 +78,26 @@ def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, mig
     assert queue.reclaim_owned_by("first", reason="verified process went away") == [job]
     resumed = queue.lease("second", ResourceClass.CPU, job_id=job)
     queue.start(resumed)
+    if interrupt:
+        original_enqueue = daily_episode.daily_comfy.enqueue
+
+        def enqueue_after_interrupt(*args, **kwargs):
+            if interrupt == "cancel":
+                assert queue.cancel(job)
+            else:
+                profile = api.get(ROOT_DAILY).json()["profile"]
+                settings = {key: profile[key] for key in ("plan_id", "plan_version", "local_time", "automation")}
+                assert api.put(ROOT_DAILY + "/profile", headers=UI, json={
+                    **settings, "enabled": False, "expected_version": 1,
+                }).status_code == 200
+            return original_enqueue(*args, **kwargs)
+
+        monkeypatch.setattr(daily_episode.daily_comfy, "enqueue", enqueue_after_interrupt)
+        with pytest.raises(LeaseLost if interrupt == "cancel" else ResourceUnavailable):
+            daily_episode.run(JobContext(resumed, settings, engine, "second", None))
+        with engine.connect() as conn:
+            assert conn.scalar(select(Job.id).where(Job.stage == "creative.daily.comfy")) is None
+        return
     # No provider response has been generated. The real queue persists three distinct jobs and waits.
     with pytest.raises(ResourceUnavailable, match="EPISODE_WAITING_SCENES"):
         daily_episode.run(JobContext(resumed, settings, engine, "second", None))

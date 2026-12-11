@@ -160,11 +160,13 @@ def status(engine, slug, entry_id, job_id=None):
         return dto
 
 
-def enqueue(engine, slug, entry_id, body):
+def enqueue(engine, slug, entry_id, body, *, fence=None):
     if body["confirmed"] is not True:
         daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
     packet = daily.production_packet(engine, slug, entry_id)
     with write_transaction(engine) as conn:
+        if fence is not None:
+            fence(conn)
         account = daily._account(conn, slug)
         payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
                    "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}

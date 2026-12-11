@@ -1,6 +1,7 @@
 """Orchestrate one local Daily episode on the existing durable jobs table."""
 
 from datetime import date
+from functools import partial
 import re
 from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid5
@@ -179,7 +180,7 @@ def _line(ctx, packet, scene):
     return direction, audio
 
 
-def _prepare_assembly(ctx, state, packet, shots, choices):
+def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
     p = ctx.payload
     rights = p["policy"]["rights"]
     evidence = p["policy"]["evidence"]
@@ -202,7 +203,7 @@ def _prepare_assembly(ctx, state, packet, shots, choices):
     body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
             "choices": [choices[s["scene_id"]] for s in shots], "narration": None,
             "lines": list(state["lines"].values()), "partner_banner": p["policy"].get("partner_banner")}
-    return daily_assembly.enqueue(ctx.engine, p["slug"], p["entry_id"], body)["job_id"]
+    return daily_assembly.enqueue(ctx.engine, p["slug"], p["entry_id"], body, fence=fence)["job_id"]
 
 
 @register(STAGE)
@@ -210,6 +211,7 @@ def run(ctx):
     p = ctx.payload
     settings = ctx.settings
     slug, entry = p["slug"], p["entry_id"]
+    fence = partial(_fence, ctx)
     with ctx.engine.connect() as conn:
         _fence(ctx, conn)
         state = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id)) or {
@@ -225,7 +227,8 @@ def run(ctx):
         if "script_job" not in state:
             _preflight(ctx, packet)
             body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
-            state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True)["job_id"]
+            state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
+                                                       fence=fence)["job_id"]
             _save(ctx, state)
         proposal = _child(ctx, state["script_job"], daily_script.STAGE, "SCRIPT")
         if proposal is None:
@@ -243,7 +246,7 @@ def run(ctx):
             ctx.check_cancelled()
             body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
                     "rights": p["policy"]["rights"], "evidence": p["policy"]["evidence"]}
-            state["scenes"][scene] = daily_comfy.enqueue(ctx.engine, settings, slug, entry, body)["job_id"]
+            state["scenes"][scene] = daily_comfy.enqueue(ctx.engine, settings, slug, entry, body, fence=fence)["job_id"]
             _save(ctx, state)
     choices = {}
     for scene, job in state["scenes"].items():
@@ -257,7 +260,7 @@ def run(ctx):
     if "assembly_job" not in state:
         state["phase"] = "DIALOGUE"
         _save(ctx, state)
-        state["assembly_job"] = _prepare_assembly(ctx, state, packet, shots, choices)
+        state["assembly_job"] = _prepare_assembly(ctx, state, packet, shots, choices, fence=fence)
         state["phase"] = "ASSEMBLY"
         _save(ctx, state)
     receipt = _child(ctx, state["assembly_job"], daily_assembly.STAGE, "ASSEMBLY")
@@ -266,7 +269,8 @@ def run(ctx):
     if "review" not in state:
         ctx.check_cancelled()
         state["review"] = whole_review.handoff(ctx.engine, settings, slug, entry, state["assembly_job"],
-                                             receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR)
+                                             receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR,
+                                             fence=fence)
         state["phase"] = "MASTER"
         _save(ctx, state)
     ref = state["review"]
@@ -274,7 +278,7 @@ def run(ctx):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     paths = MediaPaths(settings.media_dir)
     result = review.request_render(ctx.engine, paths, p["account"], ref["item_id"], edit_version_id=ref["edit_version_id"],
-                                   tools=tools, actor=ACTOR)
+                                   tools=tools, actor=ACTOR, fence=fence)
     render = result["approval_render"]
     if render["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
         daily.fail("EPISODE_MASTER_FAILED")

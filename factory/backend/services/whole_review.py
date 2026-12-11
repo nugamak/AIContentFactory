@@ -78,7 +78,7 @@ def _stage(paths, settings, account, job_id, existing, data, receipt):
     return rel, media
 
 
-def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, rights_confirmed, actor="ui"):
+def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, rights_confirmed, actor="ui", fence=None):
     if rights_confirmed is not True:
         daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
     paths = MediaPaths(settings.media_dir)
@@ -96,6 +96,8 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
         data = daily_assembly.output(conn, account, receipt)
     rel, media = _stage(paths, settings, account, job_id, existing, data, receipt)
     with write_transaction(engine) as conn:
+        if fence is not None:
+            fence(conn)
         if daily._account(conn, slug) != account:
             daily.fail("ACCOUNT_NOT_FOUND", 404)
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
