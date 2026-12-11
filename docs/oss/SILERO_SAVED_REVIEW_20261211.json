@@ -1,0 +1,1327 @@
+{
+  "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+  "trial_only": true,
+  "cases": [
+    {
+      "label": "interruption",
+      "kind": "dialogue",
+      "item": "01M9JVP2TWC7E2BJV3XEBA7CXF",
+      "source_sha256": "d2c73b9b991a6ad134c37f3bf221fe59a092716b8b0bc7a569ab096d3c5194fe",
+      "transcript_sha256": "f3bafa183fef17bb848a143f0cd653711d569cbc5aeabdbd7ef18c9fc7fea0dd",
+      "range": {
+        "first_word": 80,
+        "last_word": 115,
+        "start_us": 51980000,
+        "end_us": 86570000,
+        "duration_us": 34590000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "baseline": {
+        "version": "01M9JVXJTSF2C6TQE5TH9DM9Z2",
+        "payload_sha256": "837e45acb7fd8f31a32eebe27b4b957a97c00c61c50851a17a901842f855c3ff",
+        "job": "01M9JVXN5Y7FNW8MM7NV120VBY",
+        "artifact": "01M9JVZ4BKYPNXWTK3XB3K5H97",
+        "master_sha256": "a1467f49fc8b1e25c186d728c6917cdfd9cfad950ab09144707a538390c65bd0",
+        "stream": "/api/accounts/gaming/content-items/01M9JVP2TWC7E2BJV3XEBA7CXF/approval-renders/01M9JVZ4BKYPNXWTK3XB3K5H97",
+        "cut_frames": [
+          [
+            15,
+            87
+          ],
+          [
+            144,
+            205
+          ],
+          [
+            251,
+            377
+          ],
+          [
+            433,
+            498
+          ],
+          [
+            574,
+            688
+          ],
+          [
+            762,
+            941
+          ],
+          [
+            1014,
+            1023
+          ]
+        ],
+        "planned_us": 13723333,
+        "video_us": 13766667,
+        "audio_us": 13723333,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 53.403,
+        "caption": {
+          "text_sha256": "25c499ab35dfe206e4b9b544afd947778856aba6cfe5b704489586a6b39e4968",
+          "srt_sha256": "5bef5b14159c8dff172d6fb192f1b1122ccc5a3295dcabc90f33ee17de627e24",
+          "last_cue_end_ms": 13723
+        }
+      },
+      "guarded": {
+        "version": "01M9JVZEPCCS3EYBQHTWSJE4QB",
+        "payload_sha256": "dd5e4f34911edce7d6f4dad2738f681c305d851d4ce0ea167bd710a6d17959d2",
+        "job": "01M9JVZH5E3XSXC2P5BK46X1RY",
+        "artifact": "01M9JW14W9BZKVCBX8XJDEN1WG",
+        "master_sha256": "78e96ae7b1bb7ad4f036f0ca609e9c2ed731db375b67c83cbb30a56732d12ce3",
+        "stream": "/api/accounts/gaming/content-items/01M9JVP2TWC7E2BJV3XEBA7CXF/approval-renders/01M9JW14W9BZKVCBX8XJDEN1WG",
+        "cut_frames": [
+          [
+            30,
+            78
+          ],
+          [
+            155,
+            195
+          ],
+          [
+            293,
+            351
+          ],
+          [
+            454,
+            498
+          ],
+          [
+            581,
+            685
+          ],
+          [
+            827,
+            847
+          ],
+          [
+            897,
+            927
+          ]
+        ],
+        "planned_us": 23123333,
+        "video_us": 23166667,
+        "audio_us": 23123333,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 58.24,
+        "caption": {
+          "text_sha256": "25c499ab35dfe206e4b9b544afd947778856aba6cfe5b704489586a6b39e4968",
+          "srt_sha256": "8c8bdfdc09b6c355ca857475b459e2792a6b2f09bc3953fad67f44b34aaba949",
+          "last_cue_end_ms": 23123
+        }
+      },
+      "mono_planned_us": 17856666,
+      "mono_cuts_frames": [
+        [
+          30,
+          78
+        ],
+        [
+          154,
+          195
+        ],
+        [
+          276,
+          374
+        ],
+        [
+          454,
+          498
+        ],
+        [
+          574,
+          685
+        ],
+        [
+          778,
+          938
+        ]
+      ],
+      "per_channel_vad_elapsed_s": 7.625,
+      "guard": "mono plus source channels",
+      "previous_approval_preserved": true,
+      "guarded_approval_count": 0
+    },
+    {
+      "label": "residual",
+      "kind": "dialogue",
+      "item": "01M9JVV2ZSP8RJDW894YHNKEMJ",
+      "source_sha256": "ca992aec61df2702a172b9f9f2a8a58a65754026f620469c7bef7d803a57cfbc",
+      "transcript_sha256": "4a6aae219a3ae52754c80eb17087d6873e3c29dd244e23b2c47fa79aed6794e8",
+      "range": {
+        "first_word": 102,
+        "last_word": 107,
+        "start_us": 56190000,
+        "end_us": 89100000,
+        "duration_us": 32910000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "baseline": {
+        "version": "01M9JW17NF2ZT8CTCKFY3C2TVB",
+        "payload_sha256": "2a1faaf6d544af4c0f674c1344fde2e6049325612a825bca098358631b4ed74a",
+        "job": "01M9JW1A682F5RVVF5T2YB8P7F",
+        "artifact": "01M9JW2QJK58M5NSQS5SVX67SB",
+        "master_sha256": "5913c229fbd3c476fb59f4ff8a3fb32f15914d1f343a49822625e2224d22f53e",
+        "stream": "/api/accounts/gaming/content-items/01M9JVV2ZSP8RJDW894YHNKEMJ/approval-renders/01M9JW2QJK58M5NSQS5SVX67SB",
+        "cut_frames": [
+          [
+            10,
+            263
+          ],
+          [
+            310,
+            603
+          ],
+          [
+            630,
+            908
+          ],
+          [
+            942,
+            973
+          ]
+        ],
+        "planned_us": 4410000,
+        "video_us": 4433333,
+        "audio_us": 4410000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 51.812,
+        "caption": {
+          "text_sha256": "ebc079aadcd18451454f40d2d0559d236bf7663cab1da03b25d34bc880e834e0",
+          "srt_sha256": "c516c4aa587c3c528e846d65f9a22e4b1cddec8e8ec53bc3a2b532e9a831045e",
+          "last_cue_end_ms": 4360
+        }
+      },
+      "guarded": {
+        "version": "01M9JW31KG1EC0V222HV7ERWH6",
+        "payload_sha256": "325243655f327becac9a2e4e81cfccd6cc29636bd236b888305eb13209e274b1",
+        "job": "01M9JW33ZK884PNQZ8X6S7EHT1",
+        "artifact": "01M9JW4E1ARF4MCJ0JQ10W7EKQ",
+        "master_sha256": "759d25350f84ccf68ed7c5c4ccbc48eaf44c491f9bb0694ea18284f5d296d4f8",
+        "stream": "/api/accounts/gaming/content-items/01M9JVV2ZSP8RJDW894YHNKEMJ/approval-renders/01M9JW4E1ARF4MCJ0JQ10W7EKQ",
+        "cut_frames": [
+          [
+            24,
+            263
+          ],
+          [
+            325,
+            599
+          ],
+          [
+            646,
+            900
+          ]
+        ],
+        "planned_us": 7343333,
+        "video_us": 7366667,
+        "audio_us": 7343333,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 48.113,
+        "caption": {
+          "text_sha256": "ebc079aadcd18451454f40d2d0559d236bf7663cab1da03b25d34bc880e834e0",
+          "srt_sha256": "465eb44774fd1006d13ae8df331cbafb0b0564831288e9bb5fdc64424174fff0",
+          "last_cue_end_ms": 7300
+        }
+      },
+      "mono_planned_us": 7243333,
+      "mono_cuts_frames": [
+        [
+          24,
+          263
+        ],
+        [
+          324,
+          600
+        ],
+        [
+          646,
+          901
+        ]
+      ],
+      "per_channel_vad_elapsed_s": 7.289,
+      "guard": "mono plus source channels",
+      "previous_approval_preserved": true,
+      "guarded_approval_count": 0
+    },
+    {
+      "label": "narration-ru-2",
+      "kind": "narration",
+      "item": "01M9JM1JX6DW3RVA5ZMZ4PG17N",
+      "source_sha256": "2c5fd167d9de373b2b5fc569464ff5ebdf64eecb765ced5974f1fabc77b65b86",
+      "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe",
+      "range": {
+        "first_word": 419,
+        "last_word": 483,
+        "start_us": 210570000,
+        "end_us": 243240000,
+        "duration_us": 32670000,
+        "time_derivation_algo": "s1.seed/1"
+      },
+      "baseline": {
+        "version": "01M9JM7PTX8G130NXW4A8QTXF0",
+        "payload_sha256": "1c3f6e3dcefb82ee8f09f4069fc6dfdb6f786407a9b3a6c55b5a598034868147",
+        "job": null,
+        "artifact": "01M9JMV2DNAGAADCEEJVTFA5V8",
+        "master_sha256": "d966f9b1312398ab4824e9b0c95b8bdd3554778564ac81c5626c82e8fe17464a",
+        "stream": "/api/accounts/gaming/content-items/01M9JM1JX6DW3RVA5ZMZ4PG17N/approval-renders/01M9JMV2DNAGAADCEEJVTFA5V8",
+        "cut_frames": [
+          [
+            450,
+            465
+          ],
+          [
+            560,
+            575
+          ],
+          [
+            808,
+            817
+          ]
+        ],
+        "planned_us": 31370000,
+        "video_us": 31433333,
+        "audio_us": 31370000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 5.288,
+        "caption": {
+          "text_sha256": "231ea75f71d450f7eb8d93c1848f28da564ac77a1fe6d2f9de5b0d3d9a32239c",
+          "srt_sha256": "87bc4813b1ef0095213ca708ea134a80d579d3a1353e9ab08318021234451c0a",
+          "last_cue_end_ms": 30920
+        }
+      },
+      "guarded": {
+        "version": "01M9JW7MVVR93XSQEH15QPFB0Z",
+        "payload_sha256": "de7d9016861bd33a5607e702b74e1622e0f620beb51caa5863af8d41e05814c6",
+        "job": "01M9JW7Q8MRPYWMDA72A0W9T11",
+        "artifact": "01M9JW9GD1SRHVE160R3QBWSHK",
+        "master_sha256": "f663434e3dafdc80a37082058446a83667ac66256b88400f74645c22030978e8",
+        "stream": "/api/accounts/gaming/content-items/01M9JM1JX6DW3RVA5ZMZ4PG17N/approval-renders/01M9JW9GD1SRHVE160R3QBWSHK",
+        "cut_frames": [],
+        "planned_us": 32670000,
+        "video_us": 32700000,
+        "audio_us": 32670000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 63.885,
+        "caption": {
+          "text_sha256": "231ea75f71d450f7eb8d93c1848f28da564ac77a1fe6d2f9de5b0d3d9a32239c",
+          "srt_sha256": "e1192c5f2f9abab78bf7136c73b6efa1bd83f2076548068b7b86bae8f822f0b2",
+          "last_cue_end_ms": 32220
+        }
+      },
+      "mono_planned_us": 32670000,
+      "mono_cuts_frames": [],
+      "per_channel_vad_elapsed_s": null,
+      "guard": "forced mono for narration control",
+      "previous_approval_preserved": false,
+      "guarded_approval_count": 0
+    },
+    {
+      "label": "narration-en-1",
+      "kind": "narration",
+      "item": "01M9JME3EXX3RVA4FTSA895PAJ",
+      "source_sha256": "1313f77c8860f76e101599dd6b8392921005a2f27ac01116dfaecca4a1bd78a4",
+      "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78",
+      "range": {
+        "first_word": 218,
+        "last_word": 290,
+        "start_us": 101220000,
+        "end_us": 132940000,
+        "duration_us": 31720000,
+        "time_derivation_algo": "s1.seed/1"
+      },
+      "baseline": {
+        "version": "01M9JMHV2EHTFG3X0S81HY9HDK",
+        "payload_sha256": "cf87d784642326c5854f4a658524b1c775605e8d4f43361a041f76cf3f2ddc9c",
+        "job": null,
+        "artifact": "01M9JMQ6FAX4454192DGX6SSNW",
+        "master_sha256": "4df9bf4629f789f02d5f60622c06d22a2f3d1243cebc6ebcbe5ac893ebd1a696",
+        "stream": "/api/accounts/gaming/content-items/01M9JME3EXX3RVA4FTSA895PAJ/approval-renders/01M9JMQ6FAX4454192DGX6SSNW",
+        "cut_frames": [
+          [
+            276,
+            292
+          ],
+          [
+            596,
+            626
+          ],
+          [
+            717,
+            742
+          ]
+        ],
+        "planned_us": 29353333,
+        "video_us": 29366667,
+        "audio_us": 29353333,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 5.285,
+        "caption": {
+          "text_sha256": "14bf1c1e95661de2b59f31c3f75693483d4e1eea2e7c2812e26186ae581bbcbf",
+          "srt_sha256": "ba0b8665b52193111695328a8d984905e3596dcabb38b11fb61cd19722d9e00d",
+          "last_cue_end_ms": 28920
+        }
+      },
+      "guarded": {
+        "version": "01M9JW9RXAEV89GM8WVHJ1V7H7",
+        "payload_sha256": "93516cf99b2dc4476771c89fab11ae7027ea773d9ec85a2f596ebb585a2b3fd7",
+        "job": "01M9JW9V9FN2ZR9AH19HXCG2M4",
+        "artifact": "01M9JWBK71YM35S7SX80FA9HQW",
+        "master_sha256": "5f930cbc69fdad5e9dbba11fcfccd7504a8b49d0f6425543fc0f1636bb4f48e8",
+        "stream": "/api/accounts/gaming/content-items/01M9JME3EXX3RVA4FTSA895PAJ/approval-renders/01M9JWBK71YM35S7SX80FA9HQW",
+        "cut_frames": [],
+        "planned_us": 31720000,
+        "video_us": 31733333,
+        "audio_us": 31720000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 63.435,
+        "caption": {
+          "text_sha256": "14bf1c1e95661de2b59f31c3f75693483d4e1eea2e7c2812e26186ae581bbcbf",
+          "srt_sha256": "dc8b87101fea9373d56be1b795ab979c7bb0560e64a99183c8164b3db0fb0bfe",
+          "last_cue_end_ms": 31280
+        }
+      },
+      "mono_planned_us": 31720000,
+      "mono_cuts_frames": [],
+      "per_channel_vad_elapsed_s": null,
+      "guard": "forced mono for narration control",
+      "previous_approval_preserved": false,
+      "guarded_approval_count": 0
+    },
+    {
+      "label": "narration-en-2",
+      "kind": "narration",
+      "item": "01M9JME3EXX3RVA4FTSA895PAK",
+      "source_sha256": "1313f77c8860f76e101599dd6b8392921005a2f27ac01116dfaecca4a1bd78a4",
+      "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78",
+      "range": {
+        "first_word": 105,
+        "last_word": 217,
+        "start_us": 54970000,
+        "end_us": 100930000,
+        "duration_us": 45960000,
+        "time_derivation_algo": "s1.seed/1"
+      },
+      "baseline": {
+        "version": "01M9JMQKYKCB8BNCRRJGWWS8WG",
+        "payload_sha256": "8be3bd3c363c6b1ab0d154bec63357bd3bb1ea0bf16b3b9e3cc3776bf7d6d2dd",
+        "job": null,
+        "artifact": "01M9JMVCHJ2J0FXP7MTWGTMCYA",
+        "master_sha256": "eaf38b181ff732e34076e50b93f8bb6c93b9e6de739e37d886ddf100cefe1295",
+        "stream": "/api/accounts/gaming/content-items/01M9JME3EXX3RVA4FTSA895PAK/approval-renders/01M9JMVCHJ2J0FXP7MTWGTMCYA",
+        "cut_frames": [
+          [
+            284,
+            295
+          ],
+          [
+            519,
+            562
+          ],
+          [
+            707,
+            721
+          ],
+          [
+            758,
+            769
+          ],
+          [
+            802,
+            822
+          ],
+          [
+            924,
+            935
+          ]
+        ],
+        "planned_us": 42293333,
+        "video_us": 42333333,
+        "audio_us": 42293333,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 8.493,
+        "caption": {
+          "text_sha256": "faa2500b1237374d7088b9c57fd90bcf0cb0f953938a3f542d1e00b49d72ede0",
+          "srt_sha256": "e59a1f0ab48f1dbe38d9463fdeb6baa318e4aac66414ba6488a3afb33536981a",
+          "last_cue_end_ms": 41850
+        }
+      },
+      "guarded": {
+        "version": "01M9JWBZPX3BSG4VYAW8P2WCY8",
+        "payload_sha256": "f1f42af0a4b3d2452238a1457c52c5c94632255eff92a2773f5441e5233f012d",
+        "job": "01M9JWC3CQ6MMBMZRTJY7ZYM59",
+        "artifact": "01M9JWF3DP9D88CBG4QP91G3N5",
+        "master_sha256": "8e8254c5e71d5639dce04df885fd80c77ac3e73a938dfd22a6f3659fdd9920ef",
+        "stream": "/api/accounts/gaming/content-items/01M9JME3EXX3RVA4FTSA895PAK/approval-renders/01M9JWF3DP9D88CBG4QP91G3N5",
+        "cut_frames": [
+          [
+            537,
+            555
+          ]
+        ],
+        "planned_us": 45360000,
+        "video_us": 45400000,
+        "audio_us": 45360000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 105.548,
+        "caption": {
+          "text_sha256": "faa2500b1237374d7088b9c57fd90bcf0cb0f953938a3f542d1e00b49d72ede0",
+          "srt_sha256": "a473375a008b3dcd2341291d9645bd2d6e7f11d7659ee845a256977bde9085bc",
+          "last_cue_end_ms": 44910
+        }
+      },
+      "mono_planned_us": 45360000,
+      "mono_cuts_frames": [
+        [
+          537,
+          555
+        ]
+      ],
+      "per_channel_vad_elapsed_s": null,
+      "guard": "forced mono for narration control",
+      "previous_approval_preserved": false,
+      "guarded_approval_count": 0
+    },
+    {
+      "label": "narration-ru-1",
+      "kind": "narration",
+      "item": "01M9JM1JX6DW3RVA5ZMZ4PG17M",
+      "source_sha256": "2c5fd167d9de373b2b5fc569464ff5ebdf64eecb765ced5974f1fabc77b65b86",
+      "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe",
+      "range": {
+        "first_word": 165,
+        "last_word": 260,
+        "start_us": 78110000,
+        "end_us": 119450000,
+        "duration_us": 41340000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "baseline": {
+        "version": "01M9JWB0Q2MPB91JGXT99PPR8K",
+        "payload_sha256": "96ee3f2db467319ac8fa2d7e1fc0c0983196f25961f66fa5a15abdba4b75cbbc",
+        "job": null,
+        "artifact": "01M9JWE9Q5AP60T1Q1C3QZ48D4",
+        "master_sha256": "2be63be66ed36d12c0f1289926f000a0e1fc30e20e51c735a584ce726a0528aa",
+        "stream": "/api/accounts/gaming/content-items/01M9JM1JX6DW3RVA5ZMZ4PG17M/approval-renders/01M9JWE9Q5AP60T1Q1C3QZ48D4",
+        "cut_frames": [
+          [
+            420,
+            439
+          ],
+          [
+            626,
+            638
+          ],
+          [
+            769,
+            781
+          ]
+        ],
+        "planned_us": 39906666,
+        "video_us": 39966667,
+        "audio_us": 39906667,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 6.098,
+        "caption": {
+          "text_sha256": "9740bf8e5cfa4c2fd4af501736eb2b949105b609bef77dbe3396a870b626fe28",
+          "srt_sha256": "8dbd2c4ed0b8113dedc58fd943c9a8497287a9c63836ff83b00aa0a41442b275",
+          "last_cue_end_ms": 39460
+        }
+      },
+      "guarded": {
+        "version": "01M9JWG2PPTJ0B44TZYNJGKKXB",
+        "payload_sha256": "e90caef68464280e776883ac7031a4b5bdafcf8e0aab39d09bde7b068111b8c3",
+        "job": "01M9JWG58NW0B4DN8BQ9XRVKSF",
+        "artifact": "01M9JWJB66GJVHRQF5WBYHJ721",
+        "master_sha256": "1929e2ddf3d6a2df917de1670050697342f0ca5ac03c9bcab29427199303af03",
+        "stream": "/api/accounts/gaming/content-items/01M9JM1JX6DW3RVA5ZMZ4PG17M/approval-renders/01M9JWJB66GJVHRQF5WBYHJ721",
+        "cut_frames": [],
+        "planned_us": 41340000,
+        "video_us": 41366667,
+        "audio_us": 41340000,
+        "channels": 2,
+        "qa": "PASS",
+        "elapsed_s": 77.195,
+        "caption": {
+          "text_sha256": "9740bf8e5cfa4c2fd4af501736eb2b949105b609bef77dbe3396a870b626fe28",
+          "srt_sha256": "f83c3deeed98d51e55877ac0243f903dbaf82bb2066a5274d67cc9b1cdafe9db",
+          "last_cue_end_ms": 40890
+        }
+      },
+      "mono_planned_us": 41340000,
+      "mono_cuts_frames": [],
+      "per_channel_vad_elapsed_s": null,
+      "guard": "forced mono for narration control",
+      "previous_approval_preserved": false,
+      "guarded_approval_count": 0
+    }
+  ],
+  "restored_narration": {
+    "archived_version": "01M9JM4SW8TKKF0RC6SK9AWKWF",
+    "archived_payload_sha256": "484314bf70b7fd936ca868490c690c00eec5257e48c3b9e3ddd0e46cd21ea441",
+    "restored_version": "01M9JWB0Q2MPB91JGXT99PPR8K",
+    "restored_payload_sha256": "96ee3f2db467319ac8fa2d7e1fc0c0983196f25961f66fa5a15abdba4b75cbbc",
+    "same_source_range_captions_and_pause_summary": true,
+    "original_openedit_control": "skipped after external runtime was unavailable"
+  },
+  "manual_spectrogram_boundaries": [
+    {
+      "name": "outlier-first-start",
+      "window": "ru_000004-180",
+      "seconds": 7.066667,
+      "dbfs_left_right_before": [
+        -54.24,
+        -54.86
+      ],
+      "dbfs_left_right_after": [
+        -63.24,
+        -93.0
+      ]
+    },
+    {
+      "name": "outlier-first-end",
+      "window": "ru_000004-180",
+      "seconds": 16.066667,
+      "dbfs_left_right_before": [
+        -51.67,
+        null
+      ],
+      "dbfs_left_right_after": [
+        -31.28,
+        null
+      ]
+    },
+    {
+      "name": "outlier-second-start",
+      "window": "ru_000004-180",
+      "seconds": 17.733333,
+      "dbfs_left_right_before": [
+        -54.7,
+        null
+      ],
+      "dbfs_left_right_after": [
+        -58.46,
+        null
+      ]
+    },
+    {
+      "name": "outlier-second-end",
+      "window": "ru_000004-180",
+      "seconds": 26.2,
+      "dbfs_left_right_before": [
+        -49.26,
+        null
+      ],
+      "dbfs_left_right_after": [
+        -46.56,
+        -26.76
+      ]
+    },
+    {
+      "name": "candidate-word",
+      "window": "ru_000002-90",
+      "seconds": 17.9,
+      "dbfs_left_right_before": [
+        -62.64,
+        -59.29
+      ],
+      "dbfs_left_right_after": [
+        -40.91,
+        -89.22
+      ]
+    },
+    {
+      "name": "overlap",
+      "window": "ru_000002-90",
+      "seconds": 6.32,
+      "dbfs_left_right_before": [
+        -15.18,
+        -34.83
+      ],
+      "dbfs_left_right_after": [
+        -28.45,
+        -26.31
+      ]
+    }
+  ],
+  "residual_reference_frames": [
+    {
+      "start_us": 7066666,
+      "end_us": 16066666,
+      "flagged_left_only_ms": 5600,
+      "flagged_left_only_below_minus65_dbfs_ms": 2580,
+      "flagged_left_only_digital_zero_ms": 0
+    },
+    {
+      "start_us": 17733333,
+      "end_us": 26200000,
+      "flagged_left_only_ms": 5980,
+      "flagged_left_only_below_minus65_dbfs_ms": 2580,
+      "flagged_left_only_digital_zero_ms": 0
+    }
+  ],
+  "wrong_master_approval_check": [
+    {
+      "label": "interruption",
+      "status": 409,
+      "code": "RENDER_MISMATCH"
+    },
+    {
+      "label": "residual",
+      "status": 409,
+      "code": "RENDER_MISMATCH"
+    }
+  ],
+  "edge_playback": [
+    {
+      "label": "interruption",
+      "item": "01M9JVP2TWC7E2BJV3XEBA7CXF",
+      "address": "/a/gaming/review?run=01M9JVMFA1G2ETPS4H98GMP8M9&clip=01M9JVP2TWC7E2BJV3XEBA7CXF",
+      "guarded": "01M9JVZEPCCS3EYBQHTWSJE4QB",
+      "original": "01M9JVXJTSF2C6TQE5TH9DM9Z2",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 23.166667,
+      "decoded_s": 23.166667,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    },
+    {
+      "label": "residual",
+      "item": "01M9JVV2ZSP8RJDW894YHNKEMJ",
+      "address": "/a/gaming/review?run=01M9JVSMMZZP4JTW3KRR04NAY8&clip=01M9JVV2ZSP8RJDW894YHNKEMJ",
+      "guarded": "01M9JW31KG1EC0V222HV7ERWH6",
+      "original": "01M9JW17NF2ZT8CTCKFY3C2TVB",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 7.366667,
+      "decoded_s": 7.366667,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    },
+    {
+      "label": "narration-ru-2",
+      "item": "01M9JM1JX6DW3RVA5ZMZ4PG17N",
+      "address": "/a/gaming/review?run=01M9JKTZTSJZZ1A1NVBS5WKFFB&clip=01M9JM1JX6DW3RVA5ZMZ4PG17N",
+      "guarded": "01M9JW7MVVR93XSQEH15QPFB0Z",
+      "original": "01M9JM7PTX8G130NXW4A8QTXF0",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 32.733333,
+      "decoded_s": 32.733333,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    },
+    {
+      "label": "narration-en-1",
+      "item": "01M9JME3EXX3RVA4FTSA895PAJ",
+      "address": "/a/gaming/review?run=01M9JMA9MKB2G083WBEJ0RJSKQ&clip=01M9JME3EXX3RVA4FTSA895PAJ",
+      "guarded": "01M9JW9RXAEV89GM8WVHJ1V7H7",
+      "original": "01M9JMHV2EHTFG3X0S81HY9HDK",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 31.733333,
+      "decoded_s": 31.733333,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    },
+    {
+      "label": "narration-en-2",
+      "item": "01M9JME3EXX3RVA4FTSA895PAK",
+      "address": "/a/gaming/review?run=01M9JMA9MKB2G083WBEJ0RJSKQ&clip=01M9JME3EXX3RVA4FTSA895PAK",
+      "guarded": "01M9JWBZPX3BSG4VYAW8P2WCY8",
+      "original": "01M9JMQKYKCB8BNCRRJGWWS8WG",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 45.4,
+      "decoded_s": 45.4,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    },
+    {
+      "label": "narration-ru-1",
+      "item": "01M9JM1JX6DW3RVA5ZMZ4PG17M",
+      "address": "/a/gaming/review?run=01M9JKTZTSJZZ1A1NVBS5WKFFB&clip=01M9JM1JX6DW3RVA5ZMZ4PG17M",
+      "guarded": "01M9JWG2PPTJ0B44TZYNJGKKXB",
+      "original": "01M9JWB0Q2MPB91JGXT99PPR8K",
+      "width": 1080,
+      "height": 1920,
+      "duration_s": 41.4,
+      "decoded_s": 41.4,
+      "audio_muted_for_browser_check": true,
+      "played_to_end": true
+    }
+  ],
+  "join_correlation": [
+    {
+      "case": "interruption",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 2519040,
+          "source_right_sample": 2634240,
+          "edited_join_sample": 24000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99856,
+              "output_active_rms_dbfs": -49.25,
+              "channel": "R"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 2725440,
+          "source_right_sample": 2823040,
+          "edited_join_sample": 115200,
+          "matching": {
+            "before": null,
+            "after": {
+              "lag_samples": 0,
+              "correlation": 1.0,
+              "output_active_rms_dbfs": -18.69,
+              "channel": "R"
+            }
+          }
+        },
+        {
+          "source_left_sample": 2896640,
+          "source_right_sample": 3098240,
+          "edited_join_sample": 188800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99969,
+              "output_active_rms_dbfs": -15.87,
+              "channel": "R"
+            },
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -24.54,
+              "channel": "L"
+            }
+          }
+        },
+        {
+          "source_left_sample": 3187840,
+          "source_right_sample": 3291840,
+          "edited_join_sample": 278400,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99991,
+              "output_active_rms_dbfs": -20.57,
+              "channel": "R"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3413440,
+          "source_right_sample": 3595840,
+          "edited_join_sample": 400000,
+          "matching": {
+            "before": null,
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99953,
+              "output_active_rms_dbfs": -49.92,
+              "channel": "R"
+            }
+          }
+        },
+        {
+          "source_left_sample": 3714240,
+          "source_right_sample": 4000640,
+          "edited_join_sample": 518400,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -28.4,
+              "channel": "R"
+            },
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -19.3,
+              "channel": "R"
+            }
+          }
+        },
+        {
+          "source_left_sample": 4117440,
+          "source_right_sample": 4131840,
+          "edited_join_sample": 635200,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "interruption",
+      "mode": "guarded",
+      "joins": [
+        {
+          "source_left_sample": 2543040,
+          "source_right_sample": 2619840,
+          "edited_join_sample": 48000,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 2743040,
+          "source_right_sample": 2807040,
+          "edited_join_sample": 171200,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 2963840,
+          "source_right_sample": 3056640,
+          "edited_join_sample": 328000,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3221440,
+          "source_right_sample": 3291840,
+          "edited_join_sample": 492800,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3424640,
+          "source_right_sample": 3591040,
+          "edited_join_sample": 625600,
+          "matching": {
+            "before": null,
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99993,
+              "output_active_rms_dbfs": -39.6,
+              "channel": "R"
+            }
+          }
+        },
+        {
+          "source_left_sample": 3818240,
+          "source_right_sample": 3850240,
+          "edited_join_sample": 852800,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3930240,
+          "source_right_sample": 3978240,
+          "edited_join_sample": 932800,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "residual",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 2713120,
+          "source_right_sample": 3117920,
+          "edited_join_sample": 16000,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3193120,
+          "source_right_sample": 3661920,
+          "edited_join_sample": 91200,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3705120,
+          "source_right_sample": 4149920,
+          "edited_join_sample": 134400,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99996,
+              "output_active_rms_dbfs": -43.61,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 4204320,
+          "source_right_sample": 4253920,
+          "edited_join_sample": 188800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99944,
+              "output_active_rms_dbfs": -44.3,
+              "channel": "R"
+            },
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99714,
+              "output_active_rms_dbfs": -57.38,
+              "channel": "R"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "residual",
+      "mode": "guarded",
+      "joins": [
+        {
+          "source_left_sample": 2735520,
+          "source_right_sample": 3117920,
+          "edited_join_sample": 38400,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3217120,
+          "source_right_sample": 3655520,
+          "edited_join_sample": 137600,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.9999,
+              "output_active_rms_dbfs": -48.08,
+              "channel": "R"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3730720,
+          "source_right_sample": 4137120,
+          "edited_join_sample": 212800,
+          "matching": {
+            "before": null,
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99997,
+              "output_active_rms_dbfs": -59.78,
+              "channel": "L"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-ru-2",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 10827360,
+          "source_right_sample": 10851360,
+          "edited_join_sample": 720000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99995,
+              "output_active_rms_dbfs": -37.47,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 11003360,
+          "source_right_sample": 11027360,
+          "edited_join_sample": 872000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99988,
+              "output_active_rms_dbfs": -56.56,
+              "channel": "L"
+            },
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99976,
+              "output_active_rms_dbfs": -59.85,
+              "channel": "L"
+            }
+          }
+        },
+        {
+          "source_left_sample": 11400160,
+          "source_right_sample": 11414560,
+          "edited_join_sample": 1244800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99992,
+              "output_active_rms_dbfs": -43.84,
+              "channel": "L"
+            },
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-ru-2",
+      "mode": "guarded",
+      "joins": []
+    },
+    {
+      "case": "narration-en-1",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 5300160,
+          "source_right_sample": 5325760,
+          "edited_join_sample": 441600,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -30.34,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 5812160,
+          "source_right_sample": 5860160,
+          "edited_join_sample": 928000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -28.79,
+              "channel": "L"
+            },
+            "after": {
+              "lag_samples": 0,
+              "correlation": 0.99993,
+              "output_active_rms_dbfs": -46.36,
+              "channel": "L"
+            }
+          }
+        },
+        {
+          "source_left_sample": 6005760,
+          "source_right_sample": 6045760,
+          "edited_join_sample": 1073600,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99983,
+              "output_active_rms_dbfs": -46.49,
+              "channel": "L"
+            },
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-en-1",
+      "mode": "guarded",
+      "joins": []
+    },
+    {
+      "case": "narration-en-2",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 3092960,
+          "source_right_sample": 3110560,
+          "edited_join_sample": 454400,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99995,
+              "output_active_rms_dbfs": -27.85,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3468960,
+          "source_right_sample": 3537760,
+          "edited_join_sample": 812800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99996,
+              "output_active_rms_dbfs": -32.72,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3769760,
+          "source_right_sample": 3792160,
+          "edited_join_sample": 1044800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99999,
+              "output_active_rms_dbfs": -21.68,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3851360,
+          "source_right_sample": 3868960,
+          "edited_join_sample": 1104000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99998,
+              "output_active_rms_dbfs": -22.66,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 3921760,
+          "source_right_sample": 3953760,
+          "edited_join_sample": 1156800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99997,
+              "output_active_rms_dbfs": -34.83,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 4116960,
+          "source_right_sample": 4134560,
+          "edited_join_sample": 1320000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99731,
+              "output_active_rms_dbfs": -56.54,
+              "channel": "L"
+            },
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-en-2",
+      "mode": "guarded",
+      "joins": [
+        {
+          "source_left_sample": 3497760,
+          "source_right_sample": 3526560,
+          "edited_join_sample": 859200,
+          "matching": {
+            "before": null,
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-ru-1",
+      "mode": "baseline",
+      "joins": [
+        {
+          "source_left_sample": 4421280,
+          "source_right_sample": 4451680,
+          "edited_join_sample": 672000,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99966,
+              "output_active_rms_dbfs": -45.54,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 4750880,
+          "source_right_sample": 4770080,
+          "edited_join_sample": 971200,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.99997,
+              "output_active_rms_dbfs": -29.68,
+              "channel": "L"
+            },
+            "after": null
+          }
+        },
+        {
+          "source_left_sample": 4979680,
+          "source_right_sample": 4998880,
+          "edited_join_sample": 1180800,
+          "matching": {
+            "before": {
+              "lag_samples": 0,
+              "correlation": 0.9899,
+              "output_active_rms_dbfs": -29.86,
+              "channel": "L"
+            },
+            "after": null
+          }
+        }
+      ]
+    },
+    {
+      "case": "narration-ru-1",
+      "mode": "guarded",
+      "joins": []
+    }
+  ]
+}
