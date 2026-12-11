@@ -1,0 +1,62 @@
+import {test, expect} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+
+test("the stage reports an off-axis marker after switching crop and reopening the saved shot", async ({page}) => {
+  const root="/api/accounts/gaming/creative-library";
+  const headers={"X-Factory-Request":"1"};
+  const [id,partner]=[randomUUID(),randomUUID()];
+  await page.request.put("/api/ui/preferences",{headers,data:{language:"en"}});
+  for(const [actor,name] of [[id,"Mira"],[partner,"Tavi"]]) {
+    expect((await page.request.put(root+"/characters/"+actor+"?expected=0",{
+      headers,data:{name,person:"fictional",traits:{}},
+    })).ok()).toBe(true);
+  }
+  await page.goto("/a/gaming/creative-library");
+  await page.getByRole("button",{name:"Storyboard",exact:true}).click();
+  await page.getByLabel("Video title").fill("Lamp framing");
+  await page.getByLabel("Video goal").fill("Keep the lamp visible");
+  await page.getByLabel("Character and version").selectOption(id);
+  await page.getByRole("combobox",{name:"Second character",exact:true}).selectOption(partner);
+  await page.getByLabel("Location",{exact:true}).fill("Workshop");
+  await page.getByLabel("Main action",{exact:true}).fill("Mira finds the lamp");
+  await page.getByLabel("Output profile").selectOption("structured_previs");
+  await page.getByLabel("Focal length, mm").fill("89");
+  await page.getByLabel(/Calculate field of view/).check();
+  await page.getByRole("button",{name:"Add stage placement"}).click();
+
+  const stage=page.getByRole("group",{name:"Stage placement"});
+  async function place(marker:string,x:string,z:string) {
+    await stage.getByLabel("Move marker").selectOption(marker);
+    await stage.getByLabel("X metres").fill(x);
+    await stage.getByLabel("Z metres").fill(z);
+  }
+  await place("primary","0","-1.6");
+  await place("secondary","0.1","-1.6");
+  await place("prop","0.6","-1.6");
+  const hint=stage.getByRole("status");
+  const ratio=page.getByLabel("Aspect ratio");
+  await ratio.selectOption("16:9");
+  await expect(hint).toBeEmpty();
+  await ratio.selectOption("9:16");
+  await expect(hint).toContainText("Lamp");
+  await stage.getByLabel("Camera focus").selectOption("prop");
+  await expect(hint).toContainText("Primary character");
+  await expect(hint).not.toContainText("Lamp");
+  await stage.getByLabel("Camera focus").selectOption("secondary");
+  await expect(hint).toContainText("Lamp");
+  await expect(hint).not.toContainText("Primary character");
+  await stage.getByLabel("Camera focus").selectOption("primary");
+  await ratio.selectOption("adaptive");
+  await expect(hint).toBeEmpty();
+  await ratio.selectOption("9:16");
+  const response=page.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes(root+"/plans/"));
+  await page.getByRole("button",{name:"Freeze storyboard"}).click();
+  const saved=await response;
+  expect(saved.ok()).toBe(true);
+  const {id:planId}=await saved.json();
+  await page.reload();
+  await page.getByRole("button",{name:"Storyboard",exact:true}).click();
+  await page.getByLabel("Saved storyboards").selectOption(planId);
+  await expect(ratio).toHaveValue("9:16");
+  await expect(hint).toContainText("Lamp");
+});

@@ -24,7 +24,17 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
   const yaw=Math.atan2(target.x-camera.x,camera.z-target.z);
   const [rw,rh]=ratio.split(":").map(Number);
   const gate=rw&&rh?Math.min(36,24*rw/rh):0;
-  const half=shot.sensor && shot.lens_mm && gate?Math.atan(gate/(2*shot.lens_mm)):0;
+  const lens=shot.lens_mm??0;
+  const slope=shot.sensor && lens>0 && (target.x!==camera.x || target.z!==camera.z)?gate/(2*lens):0;
+  const half=Math.atan(slope);
+  const outside=slope>0?markers.filter((marker):marker is StageTarget=>{
+    if(marker==="camera")return false;
+    const point=stage[marker]!;
+    const dx=point.x-camera.x, dz=point.z-camera.z;
+    const depth=dx*Math.sin(yaw)-dz*Math.cos(yaw);
+    const lateral=dx*Math.cos(yaw)+dz*Math.sin(yaw);
+    return depth<=0 || Math.abs(lateral)>depth*slope+1e-9;
+  }):[];
   const ray=(angle:number)=>[pixel(camera.x+5*Math.sin(angle)),pixel(camera.z-5*Math.cos(angle))].join(",");
   const move=(next:StagePoint)=>onChange({...stage,[active]:next});
   function movePointer(event:PointerEvent<SVGSVGElement>, marker:Marker){
@@ -55,6 +65,11 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
         <text x={pixel(p.x)+(p.x>0?-9:9)} y={pixel(p.z)-8} textAnchor={p.x>0?"end":"start"} fill="white" fontSize="12">
           {k==="prop"?stage.prop_name:labels[k]}</text></g>})}
     </svg>
+    <div role="status">{outside.length>0&&<p>
+      {t("Метки вне горизонтального угла обзора","Markers outside the horizontal field of view")} · {outside.map(
+        marker=>marker==="prop"?stage.prop_name||labels.prop:labels[marker]
+      ).join(", ")}
+    </p>}</div>
     <p>{t("Выберите метку и точку на плане или задайте координаты в метрах.","Select a marker and a spot on the plan, or enter its coordinates in metres.")}</p>
     {(["x","z"] as const).map(axis=><label key={axis}>{axis.toUpperCase()} {t("метры","metres")}
       <input type="number" min={-4} max={4} step="0.1" value={point[axis]} onChange={e=>{
