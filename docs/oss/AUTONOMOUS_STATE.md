@@ -163,4 +163,8 @@ The [operator encode comparison](https://github.com/nugamak/AIContentFactory/pul
 
 Daily text now uses the frozen storyboard goal and opens the saved job result in the storyboard editor. The paired real llama.cpp runs and separate job-to-version-2 browser check are recorded in [the text qualification](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff).
 
+## Word-boundary qualification on three recordings
+
+The [matched automatic-selection comparison](WORD_BOUNDARY_BENCHMARK_20261211.md) reproduced the licensed recording's saved pool and retained the same top fifteen exact clip ranges with all three transcript guards. A 250 ms hard margin removed 398 eligible windows. Keep the current Factory picker. Source material with an independently annotated audible cutoff is the next useful test for boundary protection.
+
 The [ComfyUI restart trial](COMFY_SHOT_RECOVERY.json) recovered the GPU take using the UUID in the browser download after a lost submission response. Its output locator and digest survived a service restart. Daily retained the grant only on the matching scene. For the future persistent worker, record the attempt UUID before sending, save the output locator on completion and reconcile uncertain submissions with a read before offering a new attempt.

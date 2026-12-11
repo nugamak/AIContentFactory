@@ -1,0 +1,1290 @@
+{
+  "factory_base": "c1dcbf06100aa6ea848f0f4182738c753c291825",
+  "fixture_sources": {
+    "licensed_screen_recording": "OPENSHORTS_REVIEW.md",
+    "ru_librivox_radost": "https://librivox.org/multilingual-short-works-collection-037-poetry-prose-by-various/",
+    "en_librivox_story": "https://en.wikisource.org/wiki/File:Shortstory022_storywithoutatitle_add.ogg"
+  },
+  "original_comparison_sha256": "51d1c34c0d2ad286110b2d3720839585a7a371a7576a10cd6d562182dd4d180c",
+  "runner_sha256": {
+    "compare.py": "c78bd14f44ac5769bc296117dc03c1f9b0ec16e842e7ca329f7e1d8a7ac904a1",
+    "transcribe_recordings.py": "3cfe5586b7ab1b858eda82abdba190dffb50d628227a63991efd444d9d82033a",
+    "render_audio.py": "20ed7f9e180c282099fdc9195eaed7688a451c7dfef62d2c90cf09a3230e437e"
+  },
+  "picks_tuple": [
+    "start_us",
+    "end_us",
+    "first_word_inclusive",
+    "last_word_inclusive"
+  ],
+  "comparison": {
+    "config_sha256": "01f0ecec20a8a6c022447fb4f59d80cb5db92babde413914081846457db7317b",
+    "config_file_sha256": "358d4b7f5d2c4efd8f84e25067bf4786816efd608c9348d9fa6d1fbd4041acfb",
+    "factory_algo": "s1.select/1",
+    "sampled_repeats": 3,
+    "requested_top_k": 5,
+    "guard_margins_us": {
+      "factory": null,
+      "exact_words": 0,
+      "buffer_100ms": 100000,
+      "buffer_250ms": 250000
+    },
+    "sources": {
+      "licensed_screen_recording": {
+        "language": "en",
+        "duration_us": 3596469125,
+        "source_sha256": "d5fcaa95e23117706bbac90d1894ab8782f9dbe64523c7c78a50b5e817fda08e",
+        "transcript_sha256": "28d6b8429a43f9d8b10a3ab1bff3d00657a300e3fa9c3c2c96e815c5ce201f2f",
+        "words": 10257,
+        "adjacent_timing_overlaps": 0,
+        "uncovered_speech_spans": 0,
+        "scenes_sha256": null,
+        "scene_boundaries": 0,
+        "saved_pool_sha256": "8027c8238fdc86fd22cd0ffff4e57bb3e5f73572a63897d02e6cd0ae7e9c45f9",
+        "saved_pool_config_sha256": "01f0ecec20a8a6c022447fb4f59d80cb5db92babde413914081846457db7317b",
+        "factory_rebuild_matches_saved_pool": true,
+        "modes": {
+          "factory": {
+            "attempts": [],
+            "stats": {
+              "words": 10257,
+              "boundaries": 190,
+              "boundary_level": 1,
+              "windows": 454,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 210,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 15,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 30,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 82,
+              "sentence_end_permille": 0,
+              "speech_permille": 932
+            },
+            "pool_sha256": "8027c8238fdc86fd22cd0ffff4e57bb3e5f73572a63897d02e6cd0ae7e9c45f9",
+            "picks": [
+              [
+                955790000,
+                992780000,
+                2752,
+                2851
+              ],
+              [
+                248340000,
+                279530000,
+                798,
+                884
+              ],
+              [
+                2455300000,
+                2497740000,
+                7085,
+                7180
+              ],
+              [
+                2110540000,
+                2155420000,
+                6144,
+                6279
+              ],
+              [
+                1105470000,
+                1134670000,
+                3171,
+                3246
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 30,
+              "edge_count": 60,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 1,
+              "edges_inside_vad": 40,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 38.4842,
+              "mean_factory_score": 496.73333333333335
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 7,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 36.94,
+            "mean_factory_score": 524.6,
+            "median_seconds": 0.24243,
+            "samples_s": [
+              0.21138,
+              0.24243,
+              0.27942
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 30,
+            "exact_ranges_as_factory": 5
+          },
+          "exact_words": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 454,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 10257,
+              "boundaries": 190,
+              "boundary_level": 1,
+              "windows": 454,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 210,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 15,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 30,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 82,
+              "sentence_end_permille": 0,
+              "speech_permille": 932
+            },
+            "pool_sha256": "e3b25be3f3fc5f327d45c2150093e798d27b17ea42fa303aba3851b4adcf2333",
+            "picks": [
+              [
+                955790000,
+                992780000,
+                2752,
+                2851
+              ],
+              [
+                248340000,
+                279530000,
+                798,
+                884
+              ],
+              [
+                2455300000,
+                2497740000,
+                7085,
+                7180
+              ],
+              [
+                2110540000,
+                2155420000,
+                6144,
+                6279
+              ],
+              [
+                1105470000,
+                1134670000,
+                3171,
+                3246
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 30,
+              "edge_count": 60,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 1,
+              "edges_inside_vad": 40,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 38.4842,
+              "mean_factory_score": 496.73333333333335
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 7,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 36.94,
+            "mean_factory_score": 524.6,
+            "median_seconds": 0.21332,
+            "samples_s": [
+              0.21165,
+              0.21332,
+              0.22509
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 30,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_100ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 454,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 10257,
+              "boundaries": 190,
+              "boundary_level": 1,
+              "windows": 454,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 210,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 15,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 30,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 82,
+              "sentence_end_permille": 0,
+              "speech_permille": 932
+            },
+            "pool_sha256": "c71adf5e6c1ae65428e87de2e86f637f81dc8479574fae7ab6fe349ef7108507",
+            "picks": [
+              [
+                955790000,
+                992780000,
+                2752,
+                2851
+              ],
+              [
+                248340000,
+                279530000,
+                798,
+                884
+              ],
+              [
+                2455300000,
+                2497740000,
+                7085,
+                7180
+              ],
+              [
+                2110540000,
+                2155420000,
+                6144,
+                6279
+              ],
+              [
+                1105470000,
+                1134670000,
+                3171,
+                3246
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 30,
+              "edge_count": 60,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 1,
+              "edges_inside_vad": 40,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 38.4842,
+              "mean_factory_score": 496.73333333333335
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 7,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 36.94,
+            "mean_factory_score": 524.6,
+            "median_seconds": 0.21407,
+            "samples_s": [
+              0.20925,
+              0.21512,
+              0.21407
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 30,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_250ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 454,
+                "moved_windows": 0,
+                "no_safe_gap": 125,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 10257,
+              "boundaries": 190,
+              "boundary_level": 1,
+              "windows": 329,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 210,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 15,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 30,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 82,
+              "sentence_end_permille": 0,
+              "speech_permille": 932
+            },
+            "pool_sha256": "432e34d90933a0963b98ce537c51a50d0af44def2d2f8f7bdf6ac713db65407c",
+            "picks": [
+              [
+                955790000,
+                992780000,
+                2752,
+                2851
+              ],
+              [
+                248340000,
+                279530000,
+                798,
+                884
+              ],
+              [
+                2455300000,
+                2497740000,
+                7085,
+                7180
+              ],
+              [
+                2110540000,
+                2155420000,
+                6144,
+                6279
+              ],
+              [
+                1105470000,
+                1134670000,
+                3171,
+                3246
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 30,
+              "edge_count": 60,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 39,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 38.481,
+              "mean_factory_score": 496.6333333333333
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 7,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 36.94,
+            "mean_factory_score": 524.6,
+            "median_seconds": 0.19291,
+            "samples_s": [
+              0.19291,
+              0.19363,
+              0.19275
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 29,
+            "exact_ranges_as_factory": 5
+          }
+        }
+      },
+      "ru_librivox_radost": {
+        "language": "ru",
+        "duration_us": 254068062,
+        "source_sha256": "a7eb325011c444781ddda30cbd001512f5cb9fc3e16f0f333a33ccea959673a4",
+        "transcript_sha256": "2218cbb4e843e87eff070266807c10212238720df6bd2d3741e0ae2b9caf8bb1",
+        "words": 490,
+        "adjacent_timing_overlaps": 0,
+        "uncovered_speech_spans": 0,
+        "scenes_sha256": null,
+        "scene_boundaries": 0,
+        "saved_pool_sha256": null,
+        "saved_pool_config_sha256": null,
+        "factory_rebuild_matches_saved_pool": null,
+        "modes": {
+          "factory": {
+            "attempts": [],
+            "stats": {
+              "words": 490,
+              "boundaries": 62,
+              "boundary_level": 1,
+              "windows": 492,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 271,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 7,
+              "lexicon": "ru",
+              "scenes": "none",
+              "topic_boundaries": 4,
+              "sentence_end_permille": 153,
+              "speech_permille": 958
+            },
+            "pool_sha256": "5174fb237fd9862222e315ac123b60bb998cacab382f2ea1396d3fe9e99b95bf",
+            "picks": [
+              [
+                78100000,
+                119440000,
+                163,
+                258
+              ],
+              [
+                48130000,
+                77880000,
+                91,
+                162
+              ],
+              [
+                119570000,
+                153150000,
+                259,
+                316
+              ],
+              [
+                7590000,
+                47980000,
+                10,
+                90
+              ],
+              [
+                145280000,
+                194430000,
+                303,
+                386
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 7,
+              "edge_count": 14,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 9,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.0707,
+              "mean_factory_score": 400.14285714285717
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 6,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 38.842,
+            "mean_factory_score": 431.8,
+            "median_seconds": 0.10581,
+            "samples_s": [
+              0.08162,
+              0.10581,
+              0.10585
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 7,
+            "exact_ranges_as_factory": 5
+          },
+          "exact_words": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 492,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 490,
+              "boundaries": 62,
+              "boundary_level": 1,
+              "windows": 492,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 271,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 7,
+              "lexicon": "ru",
+              "scenes": "none",
+              "topic_boundaries": 4,
+              "sentence_end_permille": 153,
+              "speech_permille": 958
+            },
+            "pool_sha256": "54584f39f1d716c5576557b2631e97cdffb700a9f7f62ed02466624efc4762f8",
+            "picks": [
+              [
+                78100000,
+                119440000,
+                163,
+                258
+              ],
+              [
+                48130000,
+                77880000,
+                91,
+                162
+              ],
+              [
+                119570000,
+                153150000,
+                259,
+                316
+              ],
+              [
+                7590000,
+                47980000,
+                10,
+                90
+              ],
+              [
+                145280000,
+                194430000,
+                303,
+                386
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 7,
+              "edge_count": 14,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 9,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.0707,
+              "mean_factory_score": 400.14285714285717
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 6,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 38.842,
+            "mean_factory_score": 431.8,
+            "median_seconds": 0.08745,
+            "samples_s": [
+              0.09328,
+              0.08489,
+              0.08745
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 7,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_100ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 492,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 490,
+              "boundaries": 62,
+              "boundary_level": 1,
+              "windows": 492,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 271,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 7,
+              "lexicon": "ru",
+              "scenes": "none",
+              "topic_boundaries": 4,
+              "sentence_end_permille": 153,
+              "speech_permille": 958
+            },
+            "pool_sha256": "b64b70850cd99495f2f29915c9809454d79367cc9d04708b985887f7a5f861c4",
+            "picks": [
+              [
+                78100000,
+                119440000,
+                163,
+                258
+              ],
+              [
+                48130000,
+                77880000,
+                91,
+                162
+              ],
+              [
+                119570000,
+                153150000,
+                259,
+                316
+              ],
+              [
+                7590000,
+                47980000,
+                10,
+                90
+              ],
+              [
+                145280000,
+                194430000,
+                303,
+                386
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 7,
+              "edge_count": 14,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 9,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.0707,
+              "mean_factory_score": 400.14285714285717
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 6,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 38.842,
+            "mean_factory_score": 431.8,
+            "median_seconds": 0.08588,
+            "samples_s": [
+              0.08598,
+              0.08588,
+              0.08578
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 7,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_250ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 492,
+                "moved_windows": 0,
+                "no_safe_gap": 273,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 490,
+              "boundaries": 62,
+              "boundary_level": 1,
+              "windows": 219,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 271,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 7,
+              "lexicon": "ru",
+              "scenes": "none",
+              "topic_boundaries": 4,
+              "sentence_end_permille": 153,
+              "speech_permille": 958
+            },
+            "pool_sha256": "004160450fe0e749f2eaa54b73f5194ba2344d101d516a81b141c94c9653bad7",
+            "picks": [
+              [
+                78100000,
+                119440000,
+                163,
+                258
+              ],
+              [
+                48130000,
+                77880000,
+                91,
+                162
+              ],
+              [
+                119570000,
+                153150000,
+                259,
+                316
+              ],
+              [
+                7590000,
+                47980000,
+                10,
+                90
+              ],
+              [
+                145280000,
+                194430000,
+                303,
+                386
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 7,
+              "edge_count": 14,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 9,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.0707,
+              "mean_factory_score": 400.14285714285717
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 6,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 38.842,
+            "mean_factory_score": 431.8,
+            "median_seconds": 0.04665,
+            "samples_s": [
+              0.04596,
+              0.04674,
+              0.04665
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 7,
+            "exact_ranges_as_factory": 5
+          }
+        }
+      },
+      "en_librivox_story": {
+        "language": "en",
+        "duration_us": 740833750,
+        "source_sha256": "58cbacf9261898b979312ce9c74d15cb89a8d06e3e38d1b6935747cc2732e27b",
+        "transcript_sha256": "9438954f28764022a6b9994e0bef632b6ea6b1f86bc5b243eb71b37410b9005f",
+        "words": 1680,
+        "adjacent_timing_overlaps": 0,
+        "uncovered_speech_spans": 0,
+        "scenes_sha256": null,
+        "scene_boundaries": 0,
+        "saved_pool_sha256": null,
+        "saved_pool_config_sha256": null,
+        "factory_rebuild_matches_saved_pool": null,
+        "modes": {
+          "factory": {
+            "attempts": [],
+            "stats": {
+              "words": 1680,
+              "boundaries": 158,
+              "boundary_level": 1,
+              "windows": 1313,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 629,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 19,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 13,
+              "sentence_end_permille": 56,
+              "speech_permille": 945
+            },
+            "pool_sha256": "fb3f0b9262b5228806dc80c5a4f0f750f5445b3d448b69c278785749c119c5c4",
+            "picks": [
+              [
+                101230000,
+                132940000,
+                218,
+                290
+              ],
+              [
+                276390000,
+                308450000,
+                635,
+                714
+              ],
+              [
+                537250000,
+                567130000,
+                1253,
+                1321
+              ],
+              [
+                415890000,
+                445510000,
+                955,
+                1025
+              ],
+              [
+                676660000,
+                711800000,
+                1564,
+                1639
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 19,
+              "edge_count": 38,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 25,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.3376,
+              "mean_factory_score": 448.4736842105263
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 8,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 31.682,
+            "mean_factory_score": 475.6,
+            "median_seconds": 0.24861,
+            "samples_s": [
+              0.24076,
+              0.25006,
+              0.24861
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 19,
+            "exact_ranges_as_factory": 5
+          },
+          "exact_words": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 1313,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 1680,
+              "boundaries": 158,
+              "boundary_level": 1,
+              "windows": 1313,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 629,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 19,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 13,
+              "sentence_end_permille": 56,
+              "speech_permille": 945
+            },
+            "pool_sha256": "c82cefbe73ed7dac310491a6bae95ce76af639a1e67f6a06bde527f8616f47e0",
+            "picks": [
+              [
+                101230000,
+                132940000,
+                218,
+                290
+              ],
+              [
+                276390000,
+                308450000,
+                635,
+                714
+              ],
+              [
+                537250000,
+                567130000,
+                1253,
+                1321
+              ],
+              [
+                415890000,
+                445510000,
+                955,
+                1025
+              ],
+              [
+                676660000,
+                711800000,
+                1564,
+                1639
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 19,
+              "edge_count": 38,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 25,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.3376,
+              "mean_factory_score": 448.4736842105263
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 8,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 31.682,
+            "mean_factory_score": 475.6,
+            "median_seconds": 0.25903,
+            "samples_s": [
+              0.25825,
+              0.25903,
+              0.31081
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 19,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_100ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 1313,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 1680,
+              "boundaries": 158,
+              "boundary_level": 1,
+              "windows": 1313,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 629,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 19,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 13,
+              "sentence_end_permille": 56,
+              "speech_permille": 945
+            },
+            "pool_sha256": "fcc115740bfe8aa63e68e5da08c98bb2b06ff5824b7fba621d9a424f15bc1031",
+            "picks": [
+              [
+                101230000,
+                132940000,
+                218,
+                290
+              ],
+              [
+                276390000,
+                308450000,
+                635,
+                714
+              ],
+              [
+                537250000,
+                567130000,
+                1253,
+                1321
+              ],
+              [
+                415890000,
+                445510000,
+                955,
+                1025
+              ],
+              [
+                676660000,
+                711800000,
+                1564,
+                1639
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 19,
+              "edge_count": 38,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 25,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.3376,
+              "mean_factory_score": 448.4736842105263
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 8,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 31.682,
+            "mean_factory_score": 475.6,
+            "median_seconds": 0.25588,
+            "samples_s": [
+              0.24764,
+              0.25588,
+              0.25968
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 19,
+            "exact_ranges_as_factory": 5
+          },
+          "buffer_250ms": {
+            "attempts": [
+              {
+                "stock_valid_at_same_level": 1313,
+                "moved_windows": 0,
+                "no_safe_gap": 0,
+                "duration_after_adjustment": 0,
+                "uncovered_after_adjustment": 0
+              }
+            ],
+            "stats": {
+              "words": 1680,
+              "boundaries": 158,
+              "boundary_level": 1,
+              "windows": 1313,
+              "excluded": {
+                "DURATION_OUT_OF_BOUNDS": 629,
+                "BOUNDARY_HALLUCINATED": 0,
+                "UNCOVERED_SPEECH": 0,
+                "INVALID_TIMING": 0,
+                "TOO_FEW_WORDS": 24,
+                "ASR_BELOW_FLOOR": 0
+              },
+              "pool_size": 19,
+              "lexicon": "en",
+              "scenes": "none",
+              "topic_boundaries": 13,
+              "sentence_end_permille": 56,
+              "speech_permille": 945
+            },
+            "pool_sha256": "386161a5b6fa6aadf1b17d38231dd9d8280d560be178d884468a04f93460319d",
+            "picks": [
+              [
+                101230000,
+                132940000,
+                218,
+                290
+              ],
+              [
+                276390000,
+                308450000,
+                635,
+                714
+              ],
+              [
+                537250000,
+                567130000,
+                1253,
+                1321
+              ],
+              [
+                415890000,
+                445510000,
+                955,
+                1025
+              ],
+              [
+                676660000,
+                711800000,
+                1564,
+                1639
+              ]
+            ],
+            "pool_boundary_metrics": {
+              "pick_count": 19,
+              "edge_count": 38,
+              "exact_word_intersections": 0,
+              "edges_under_100ms": 0,
+              "edges_under_250ms": 0,
+              "edges_inside_vad": 25,
+              "edges_inside_uncovered_vad": 0,
+              "mean_length_s": 36.3376,
+              "mean_factory_score": 448.4736842105263
+            },
+            "pick_count": 5,
+            "edge_count": 10,
+            "exact_word_intersections": 0,
+            "edges_under_100ms": 0,
+            "edges_under_250ms": 0,
+            "edges_inside_vad": 8,
+            "edges_inside_uncovered_vad": 0,
+            "mean_length_s": 31.682,
+            "mean_factory_score": 475.6,
+            "median_seconds": 0.25338,
+            "samples_s": [
+              0.25475,
+              0.25338,
+              0.24875
+            ],
+            "same_word_range_as_factory": 5,
+            "same_pool_word_ranges_as_factory": 19,
+            "exact_ranges_as_factory": 5
+          }
+        }
+      }
+    }
+  },
+  "independent_source_asr": {
+    "model_repo": "Systran/faster-whisper-small",
+    "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "versions": {
+      "backend": "1",
+      "ctranslate2": "4.8.3",
+      "faster_whisper": "1.2.1",
+      "onnxruntime": "1.31.0",
+      "numpy": "2.4.6",
+      "tokenizers": "0.23.3"
+    },
+    "model_file_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+    "backend_load_s": 4.952,
+    "sources": {
+      "ru-radost": {
+        "source_sha256": "a7eb325011c444781ddda30cbd001512f5cb9fc3e16f0f333a33ccea959673a4",
+        "pcm_sha256": "763938fe5dcfa87e484a7a0f6a6ef000a7b51d72523a9607642228a27727924b",
+        "transcript_sha256": "2218cbb4e843e87eff070266807c10212238720df6bd2d3741e0ae2b9caf8bb1",
+        "duration_us": 254068062,
+        "asr_s": 158.288,
+        "words": 490,
+        "warning_count": 0
+      },
+      "en-story": {
+        "source_sha256": "58cbacf9261898b979312ce9c74d15cb89a8d06e3e38d1b6935747cc2732e27b",
+        "pcm_sha256": "6afb10e68266cfa32ab448a1ebe6288d9d193626f813e2aaa30575c8d712cd32",
+        "transcript_sha256": "9438954f28764022a6b9994e0bef632b6ea6b1f86bc5b243eb71b37410b9005f",
+        "duration_us": 740833750,
+        "asr_s": 358.004,
+        "words": 1680,
+        "warning_count": 0
+      }
+    }
+  },
+  "real_playback": [
+    {
+      "source": "licensed_screen_recording",
+      "source_pcm_sha256": "e7d41fc5c47f844a6a357cfc15ec362ae1e3e71b263d2503c52249def2d33948",
+      "samples": [
+        {
+          "mode": "factory",
+          "source_start_sample": 15292640,
+          "source_end_sample_exclusive": 15884480,
+          "frames": 591840,
+          "pcm_sha256": "6e83a95458debf14138e735e80795fce653ff6def9c9d52c31c09b6a855c9889",
+          "file_sha256": "d80c99a731c8eb4b1da8df637dc27fadca5fffb12decbe23229e49d0081cfb5a",
+          "expected_source_slice_matches": true
+        },
+        {
+          "mode": "buffer_250ms",
+          "source_start_sample": 15292640,
+          "source_end_sample_exclusive": 15884480,
+          "frames": 591840,
+          "pcm_sha256": "6e83a95458debf14138e735e80795fce653ff6def9c9d52c31c09b6a855c9889",
+          "file_sha256": "d80c99a731c8eb4b1da8df637dc27fadca5fffb12decbe23229e49d0081cfb5a",
+          "expected_source_slice_matches": true
+        }
+      ],
+      "both_rendered_samples_identical": true
+    },
+    {
+      "source": "ru_librivox_radost",
+      "source_pcm_sha256": "0bdc9ca6875b9e82310a84c7de18d58d203cbecf1c1ae5f0e57331fbdc83f57f",
+      "samples": [
+        {
+          "mode": "factory",
+          "source_start_sample": 1249600,
+          "source_end_sample_exclusive": 1911040,
+          "frames": 661440,
+          "pcm_sha256": "abf3c067bbfa518bd3a03d0935f5e51e82db1d48ffc60d4db50cb35b688ff3b4",
+          "file_sha256": "84bf33f75ae7e00c815e87ef46c43c6dfa90e17b6170d72698b1f5826f08e4f1",
+          "expected_source_slice_matches": true
+        },
+        {
+          "mode": "buffer_250ms",
+          "source_start_sample": 1249600,
+          "source_end_sample_exclusive": 1911040,
+          "frames": 661440,
+          "pcm_sha256": "abf3c067bbfa518bd3a03d0935f5e51e82db1d48ffc60d4db50cb35b688ff3b4",
+          "file_sha256": "84bf33f75ae7e00c815e87ef46c43c6dfa90e17b6170d72698b1f5826f08e4f1",
+          "expected_source_slice_matches": true
+        }
+      ],
+      "both_rendered_samples_identical": true
+    },
+    {
+      "source": "en_librivox_story",
+      "source_pcm_sha256": "be9a94e8881028bdd540099c66ca555a81c3d6c4839f74e65af8067eb478d764",
+      "samples": [
+        {
+          "mode": "factory",
+          "source_start_sample": 1619680,
+          "source_end_sample_exclusive": 2127040,
+          "frames": 507360,
+          "pcm_sha256": "48c337fef89d3a85bf18aaeaf2ebeed7ff736860eeca278dba9a7443640a6db8",
+          "file_sha256": "dc278e74c709bf84eeb03b2d20e68da1a600a4ae0ae95e58318721103097c8e3",
+          "expected_source_slice_matches": true
+        },
+        {
+          "mode": "buffer_250ms",
+          "source_start_sample": 1619680,
+          "source_end_sample_exclusive": 2127040,
+          "frames": 507360,
+          "pcm_sha256": "48c337fef89d3a85bf18aaeaf2ebeed7ff736860eeca278dba9a7443640a6db8",
+          "file_sha256": "dc278e74c709bf84eeb03b2d20e68da1a600a4ae0ae95e58318721103097c8e3",
+          "expected_source_slice_matches": true
+        }
+      ],
+      "both_rendered_samples_identical": true
+    }
+  ],
+  "render_engine": "FFmpeg 9.0.2, exact 16 kHz PCM sample selection",
+  "windows_existing_tests_passed": 370,
+  "new_factory_runtime_integrations": [],
+  "decision": "DEFER the hard guard and retain Factory default. Reopen with independently annotated audible failures."
+}
