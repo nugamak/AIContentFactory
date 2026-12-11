@@ -1,0 +1,289 @@
+"""Orchestrate one local Daily episode on the existing durable jobs table."""
+
+from datetime import date
+from functools import partial
+import re
+from types import SimpleNamespace
+from uuid import NAMESPACE_URL, uuid5
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from factory.backend.api.routes.creative import compile_checked
+from factory.backend.avatar import service as avatar, speech
+from factory.backend.core import comfy_wire, ffmpeg
+from factory.backend.core.ids import hash_payload, sha256_hex
+from factory.backend.creative import reference_cut
+from factory.backend.creative.contracts import Plan
+from factory.backend.creative.models import CreativeReference, CreativeVersion
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import Job
+from factory.backend.jobs.queue import JobSpec, enqueue_in
+from factory.backend.jobs.states import JobState, ResourceClass
+from factory.backend.pipeline.storage import MediaPaths
+from factory.backend.review import service as review
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
+from factory.backend.services import social_daily as daily
+from factory.backend.workers.context import ResourceUnavailable
+from factory.backend.workers.handlers import register
+
+STAGE = "creative.daily.episode"
+ACTOR = "policy:daily"
+ERROR = {JobState.FAILED, JobState.DEAD_LETTER, JobState.CANCELLED}
+jobs = Job.__table__
+
+
+def _query(account, entry=None):
+    q = select(jobs).where(jobs.c.account_id == account, jobs.c.stage == STAGE)
+    return q.where(jobs.c.payload["entry_id"].as_string() == entry) if entry else q
+
+
+def enqueue_in_profile(conn, account, slug, row, profile):
+    existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
+    if existing:
+        return existing["id"]
+    if row["run_id"] or row["job_id"]:
+        daily.fail("EPISODE_ENTRY_IN_USE")
+    payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
+               "template_id": row["plan_id"], "template_version": row["plan_version"],
+               "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
+    return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
+        idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
+
+
+def start(engine, slug, day, version):
+    with write_transaction(engine) as conn:
+        account = daily._account(conn, slug)
+        profile = daily._profile(conn, account)
+        if not profile or profile["version"] != version:
+            daily.fail("DAILY_STALE_PROFILE")
+        if not profile["automation"]:
+            daily.fail("EPISODE_POLICY_REQUIRED", 422)
+        row = daily._new_entry(conn, account, profile, day, daily._timezone(conn, slug))
+        return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
+
+
+def status(engine, slug):
+    with engine.connect() as conn:
+        account = daily._account(conn, slug, active=False)
+        rows = conn.execute(_query(account).order_by(jobs.c.created_at.desc(), jobs.c.id.desc()).limit(30)).mappings().all()
+        scenes = {job for row in rows for job in (row["result"] or {}).get("scenes", {}).values()}
+        states = dict(conn.execute(select(jobs.c.id, jobs.c.state).where(jobs.c.account_id == account,
+            jobs.c.stage == comfy_wire.STAGE, jobs.c.id.in_(scenes))).all()) if scenes else {}
+        return {"episodes": [_view(row, states) for row in rows]}
+
+
+def _preflight(ctx, packet):
+    p = ctx.payload
+    with ctx.engine.connect() as conn:
+        _, shots, _, _ = reference_cut._context(conn, p["slug"], packet)
+        document = daily._plan(conn, p["account"], packet["plan_id"], packet["plan_version"])["document"]
+        if (packet["language"] != "ru" or packet["ratio"] != "9:16" or len(shots) != 3
+                or any(s["end_s"] - s["start_s"] != 5 or s["operation"] != "direct" or s["references"] for s in shots)
+                or not document["character"] or document.get("second_character")):
+            daily.fail("EPISODE_UNSUPPORTED_TEMPLATE")
+        voice = document["character"]["payload"].get("avatar_voice")
+        if not voice or not voice.startswith("piper-") or voice not in speech.configured_profiles(ctx.settings):
+            daily.fail("EPISODE_PINNED_PIPER_REQUIRED")
+        banner = p["policy"].get("partner_banner")
+        if banner:
+            reference_cut._banner(conn, p["slug"], banner, with_bytes=True)
+    daily_assembly._space(ctx.settings, ctx.temp_dir)
+    daily_assembly._space(ctx.settings, ctx.settings.db_path.parent)
+
+
+def _view(row, states):
+    progress = row["result"] or {}
+    reason = re.fullmatch(r"(?:[A-Za-z]+: )?((?:EPISODE|DAILY|SCRIPT|AVATAR|CUT|COMFY|WHOLE)_[A-Z0-9_]+)",
+                          row["last_error"] or "")
+    checks = {scene: states.get(job) for scene, job in progress.get("scenes", {}).items()}
+    return {"job_id": row["id"], "entry_id": row["payload"]["entry_id"], "state": row["state"], "scenes": checks,
+            "progress": {k: progress[k] for k in ("phase", "review", "master") if k in progress},
+            "reason": reason[1] if reason else "EPISODE_FAILED" if row["state"] in ERROR else None}
+
+
+def _fence(ctx, conn):
+    ctx.check_cancelled()
+    daily._fenced(conn, ctx.lease)
+    p = ctx.payload
+    if daily._account(conn, p["slug"]) != p["account"]:
+        daily.fail("EPISODE_ACCOUNT_CHANGED")
+    profile = daily._profile(conn, p["account"])
+    if not profile or not profile["enabled"]:
+        raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
+    if profile["automation"] != p["policy"]:
+        daily.fail("EPISODE_POLICY_CHANGED")
+
+
+def _save(ctx, state):
+    with write_transaction(ctx.engine) as conn:
+        _fence(ctx, conn)
+        conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
+
+
+def _child(ctx, job_id, stage, label):
+    with ctx.engine.connect() as conn:
+        row = conn.execute(select(jobs).where(jobs.c.id == job_id, jobs.c.account_id == ctx.payload["account"],
+                                             jobs.c.stage == stage)).mappings().one_or_none()
+    if not row or row["payload"]["entry_id"] != ctx.payload["entry_id"]:
+        daily.fail("EPISODE_CHILD_CHANGED")
+    if row["state"] in ERROR:
+        daily.fail("EPISODE_" + label + "_" + row["state"])
+    return row["result"] if row["state"] == JobState.COMPLETED else None
+
+
+def _freeze(ctx, state, packet, proposal):
+    p = ctx.payload
+    local = daily_script.local_script
+    shots = local.validate_shots({"shots": proposal["shots"]})
+    local.validate_variation(packet, shots)
+    with write_transaction(ctx.engine) as conn:
+        _fence(ctx, conn)
+        row = daily._entry(conn, p["account"], p["entry_id"])
+        if row["plan_sha256"] != p["template_sha256"] or row["run_id"] or row["job_id"]:
+            daily.fail("EPISODE_ENTRY_IN_USE")
+        # Manual downstream tasks may already have pinned the template. Do not silently move them.
+        started = conn.scalar(select(jobs.c.id).where(jobs.c.account_id == p["account"],
+            jobs.c.stage.in_((comfy_wire.STAGE, daily_assembly.STAGE)),
+            jobs.c.payload["entry_id"].as_string() == p["entry_id"]).limit(1))
+        if started:
+            daily.fail("EPISODE_ENTRY_IN_USE")
+        template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
+        plan = dict(template["document"]["plan"])
+        plan["goal"] = p["brief"]["topic"]
+        plan["name"] = ("Daily " + row["day"] + " · " + p["brief"]["topic"])[:100]
+        plan["shots"] = [{**original, **generated} for original, generated in zip(plan["shots"], shots, strict=True)]
+        with Session(conn) as session:
+            frozen = compile_checked(session, p["account"], p["slug"], Plan.model_validate(plan))
+        key = str(uuid5(NAMESPACE_URL, ctx.lease.job_id))
+        blob = CreativeVersion.__table__
+        conn.execute(blob.insert().values(account_id=p["account"], kind="plan", document_id=key, version=1,
+                                          payload=frozen, digest=hash_payload(frozen)))
+        brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
+                                 p["brief"]["timezone"])
+        conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
+            brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
+        state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")
+        conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
+
+
+def _line(ctx, packet, scene):
+    p = ctx.payload
+    with ctx.engine.connect() as conn:
+        direction = daily_dialogue.directions(conn, ctx.settings, p["slug"], packet).get(scene)
+    if not direction or not direction["available"] or not direction["voice"].startswith("piper-"):
+        daily.fail("EPISODE_PINNED_PIPER_REQUIRED")
+    try:
+        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"])
+    except avatar.AvatarError as exc:
+        daily.fail(exc.code, exc.status)
+    return direction, audio
+
+
+def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
+    p = ctx.payload
+    rights = p["policy"]["rights"]
+    evidence = p["policy"]["evidence"]
+    for shot in shots:
+        ctx.check_cancelled()
+        scene = shot["scene_id"]
+        if scene in state["lines"]:
+            continue
+        direction, audio = _line(ctx, packet, scene)
+        line = {"digest": sha256_hex(audio), "scene_id": scene, "visual_sha256": choices[scene], "push_in": False,
+                "rights": rights, "evidence": evidence, "caption": direction["text"] if p["policy"]["captions"] else ""}
+        with write_transaction(ctx.engine) as conn:
+            _fence(ctx, conn)
+            blob = CreativeReference.__table__
+            if not conn.scalar(select(blob.c.digest).where(blob.c.account_id == p["account"], blob.c.digest == line["digest"])):
+                conn.execute(blob.insert().values(account_id=p["account"], digest=line["digest"],
+                                                   data=audio, media_type="audio/wav"))
+            state["lines"][scene] = line
+            conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
+    body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
+            "choices": [choices[s["scene_id"]] for s in shots], "narration": None,
+            "lines": list(state["lines"].values()), "partner_banner": p["policy"].get("partner_banner")}
+    return daily_assembly.enqueue(ctx.engine, p["slug"], p["entry_id"], body, fence=fence)["job_id"]
+
+
+@register(STAGE)
+def run(ctx):
+    p = ctx.payload
+    settings = ctx.settings
+    slug, entry = p["slug"], p["entry_id"]
+    fence = partial(_fence, ctx)
+    with ctx.engine.connect() as conn:
+        _fence(ctx, conn)
+        state = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id)) or {
+            "phase": "SCRIPT", "scenes": {}, "lines": {}}
+        packet = daily.production_packet(ctx.engine, slug, entry, connection=conn)
+    if state["phase"] == "READY":
+        return state
+    if not settings.gpu_enabled or settings.comfy_local_port is None:
+        raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
+    if packet["plan_sha256"] != state.get("plan_sha256", p["template_sha256"]):
+        daily.fail("EPISODE_PLAN_CHANGED")
+    if not state.get("plan_id"):
+        if "script_job" not in state:
+            _preflight(ctx, packet)
+            body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
+            state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
+                                                       fence=fence)["job_id"]
+            _save(ctx, state)
+        proposal = _child(ctx, state["script_job"], daily_script.STAGE, "SCRIPT")
+        if proposal is None:
+            raise ResourceUnavailable("EPISODE_WAITING_SCRIPT", retry_after_s=3)
+        daily_script.validate_import(ctx.engine, slug, entry, proposal)
+        _freeze(ctx, state, packet, proposal)
+        packet = daily.production_packet(ctx.engine, slug, entry)
+    with ctx.engine.connect() as conn:
+        _, shots, _, _ = reference_cut._context(conn, slug, packet)
+    if len(state["scenes"]) < len(shots):
+        for shot in shots:
+            scene = shot["scene_id"]
+            if scene in state["scenes"]:
+                continue
+            ctx.check_cancelled()
+            body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
+                    "rights": p["policy"]["rights"], "evidence": p["policy"]["evidence"]}
+            state["scenes"][scene] = daily_comfy.enqueue(ctx.engine, settings, slug, entry, body, fence=fence)["job_id"]
+            _save(ctx, state)
+    choices = {}
+    for scene, job in state["scenes"].items():
+        take = _child(ctx, job, comfy_wire.STAGE, "SCENE")
+        if take:
+            if take["scene_id"] != scene:
+                daily.fail("EPISODE_SCENE_CHANGED")
+            choices[scene] = take["digest"]
+    if len(choices) != len(shots):
+        raise ResourceUnavailable("EPISODE_WAITING_SCENES", retry_after_s=3)
+    if "assembly_job" not in state:
+        state["phase"] = "DIALOGUE"
+        _save(ctx, state)
+        state["assembly_job"] = _prepare_assembly(ctx, state, packet, shots, choices, fence=fence)
+        state["phase"] = "ASSEMBLY"
+        _save(ctx, state)
+    receipt = _child(ctx, state["assembly_job"], daily_assembly.STAGE, "ASSEMBLY")
+    if receipt is None:
+        raise ResourceUnavailable("EPISODE_WAITING_ASSEMBLY", retry_after_s=3)
+    if "review" not in state:
+        ctx.check_cancelled()
+        state["review"] = whole_review.handoff(ctx.engine, settings, slug, entry, state["assembly_job"],
+                                             receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR,
+                                             fence=fence)
+        state["phase"] = "MASTER"
+        _save(ctx, state)
+    ref = state["review"]
+    ctx.check_cancelled()
+    tools = ffmpeg.locate(settings.ffmpeg_candidates())
+    paths = MediaPaths(settings.media_dir)
+    result = review.request_render(ctx.engine, paths, p["account"], ref["item_id"], edit_version_id=ref["edit_version_id"],
+                                   tools=tools, actor=ACTOR, fence=fence)
+    render = result["approval_render"]
+    if render["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
+        daily.fail("EPISODE_MASTER_FAILED")
+    if render["state"] != "READY":
+        raise ResourceUnavailable("EPISODE_WAITING_MASTER", retry_after_s=3)
+    state.update(phase="READY", master=render["artifact_id"])
+    _save(ctx, state)
+    return state

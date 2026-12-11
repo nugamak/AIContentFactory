@@ -110,6 +110,18 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.factory-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+.factory-mark svg { width: 20px; height: 20px; }
+
 .muted {
   color: var(--text-2);
 }

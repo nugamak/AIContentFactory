@@ -106,8 +106,10 @@ def status(engine, slug, entry_id, job_id=None, *, gpu_enabled):
         return _dto(row, packet, *_profile(engine, slug, packet, gpu_enabled))
 
 
-def enqueue(engine, slug, entry_id, body, *, gpu_enabled):
+def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None):
     with write_transaction(engine) as conn:
+        if fence is not None:
+            fence(conn)
         account = daily._account(conn, slug)
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
         if body.packet_sha256 != packet["packet_sha256"]:

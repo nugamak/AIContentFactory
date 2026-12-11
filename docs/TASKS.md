@@ -1,5 +1,7 @@
 # Current release — reuse-first connected MVP (2026-12-04)
 
+The [Factory Studio design handoff](STUDIO_DESIGN.md) records the product page, shared design system, dedicated Daily entry point and screen audit for integration.
+
 See [the owner decision](DECISIONS.md#2026-12-04--reuse-first-connected-mvp) and [execution handoff](REUSE_FIRST_MVP.md). The OSS audit continues to supply ready solutions for these workflows. Existing historical checklists below do not set the new release order.
 
 - [ ] Qualify a ready publishing backend (Postiz versus the existing native paths) and connect a real target account when the required access is available.

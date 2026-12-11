@@ -54,7 +54,8 @@ def _profile(conn, account_id):
 def _profile_dto(row):
     if row is None:
         return None
-    return {k: row[k] for k in ("version", "plan_id", "plan_version", "local_time", "enabled", "topics", "timezone", "tick_job_id")}
+    return {k: row[k] for k in ("version", "plan_id", "plan_version", "local_time", "enabled", "topics", "timezone",
+                               "tick_job_id", "automation")}
 
 
 def _plan(conn, account, key, version):
@@ -101,6 +102,7 @@ def configure(engine, slug, body):
         old = _profile(conn, account)
         attrs = {k: body[k] for k in ("plan_id", "plan_version", "local_time", "enabled")}
         attrs["topics"] = body.get("topics", [])
+        attrs["automation"] = body.get("automation")
         attrs["timezone"] = timezone
         version = old["version"] if old else 0
         same = old and all(old[k] == v for k, v in attrs.items())
@@ -151,6 +153,15 @@ def _new_entry(conn, account, profile, day, timezone):
             fail("DAILY_DAY_ALREADY_PINNED")
         return existing
     frozen = _plan(conn, account, profile["plan_id"], profile["plan_version"])
+    brief = make_brief(account, day, frozen, profile["topics"], timezone)
+    key = new_ulid()
+    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), profile_version=profile["version"],
+        plan_id=profile["plan_id"], plan_version=profile["plan_version"], plan_sha256=frozen["sha256"],
+        scheduled_at=instant, brief=brief))
+    return _entry(conn, account, key)
+
+
+def make_brief(account, day, frozen, configured_topics, timezone):
     doc = frozen["document"]
     cast = [a for a in (doc["character"], doc.get("second_character")) if a]
     script = []
@@ -161,21 +172,16 @@ def _new_entry(conn, account, profile, day, timezone):
         "en": ("Show one practical example.", "Compare two outcomes.", "Demonstrate the first step."),
         "ru": ("Покажите один практический пример.", "Сравните два результата.", "Покажите первый шаг."),
     }[doc["plan"]["language"]]
-    topics = profile["topics"] or [doc["plan"]["goal"]]
+    topics = configured_topics or [doc["plan"]["goal"]]
     slot = day.toordinal()
     topic = topics[slot % len(topics)]
     angle = angles[(slot // len(topics)) % len(angles)]
-    brief = {"key": hash_payload([account, str(day), frozen["sha256"], topic, angle]), "name": doc["plan"]["name"],
+    return {"key": hash_payload([account, str(day), frozen["sha256"], topic, angle]), "name": doc["plan"]["name"],
              "scenario": f"{topic} — {angle}", "topic": topic, "goal": doc["plan"]["goal"], "shots": script, "duration_s": 15,
              "language": doc["plan"]["language"], "timezone": timezone, "mode": "MOCK_TIMING",
              "cast": [{k: actor[k] for k in ("id", "version", "sha256")} |
                       {"name": actor["payload"]["name"]} for actor in cast],
              "cards": {k: _card_pin(v) for k, v in doc["cards"].items()}}
-    key = new_ulid()
-    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), profile_version=profile["version"],
-        plan_id=profile["plan_id"], plan_version=profile["plan_version"], plan_sha256=frozen["sha256"],
-        scheduled_at=instant, brief=brief))
-    return _entry(conn, account, key)
 
 
 def _fenced(conn, lease):
@@ -202,8 +208,13 @@ def tick(ctx):
             if active_slug is None:
                 fail("SOCIAL_ACCOUNT_INACTIVE")
             row = _new_entry(conn, account, profile, date.fromisoformat(payload["day"]), _timezone(conn, active_slug))
-            job = _enqueue_preview(conn, account, row)
-            result = {"entry_id": row["id"], "preview_job_id": job}
+            if profile["automation"]:
+                from factory.backend.services.daily_episode import enqueue_in_profile
+
+                result = {"entry_id": row["id"], "episode_job_id": enqueue_in_profile(conn, account, active_slug, row, profile)}
+            else:
+                job = _enqueue_preview(conn, account, row)
+                result = {"entry_id": row["id"], "preview_job_id": job}
         except ReviewError as exc:
             result = {"outcome": "BLOCKED", "reason": exc.code}
         next_job = _next_tick(conn, account, profile, utcnow())

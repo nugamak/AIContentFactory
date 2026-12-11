@@ -12,6 +12,7 @@ profiles = Table(
     Column("local_time", String(5), nullable=False),
     Column("enabled", Boolean, nullable=False),
     Column("topics", JSON, nullable=False),
+    Column("automation", JSON),
     Column("tick_job_id", String(26), ForeignKey("jobs.id")),
 )
 
