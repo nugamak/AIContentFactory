@@ -250,7 +250,7 @@ def test_legacy_attempt_upgrades_with_backup_and_cannot_use_an_unpinned_vault_re
         old = conn.exec_driver_sql("SELECT * FROM publication_attempts").mappings().one()
         assert "session_uri_sha256" not in old
     saved = upgrade(s2.settings.db_url, s2.settings.db_path, s2.settings.backups_dir)
-    assert saved is not None and saved.is_file() and current_revision(s2.settings.db_url) == "0023"
+    assert saved is not None and saved.is_file() and current_revision(s2.settings.db_url) == "0024"
     with s2.engine.connect() as conn:
         current = dict(conn.exec_driver_sql("SELECT * FROM publication_attempts").mappings().one())
         assert current.pop("session_uri_sha256") is None and current == dict(old)
