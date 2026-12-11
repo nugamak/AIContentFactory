@@ -1,0 +1,219 @@
+{
+  "dataset": "datahiveai/russian-conversations-sample",
+  "dataset_revision": "1d22534f5a9ef4a377bc42faeb456d456ce29850",
+  "audio_sha256": {
+    "ru_000002": "89fa89a61b8564b6261498f4c1ee3cf8cc5982f122caa126ca9cae0a2a64415d",
+    "ru_000005": "c86ceb01cef6337f2738d45fcca703ddc88c82bceab5be8195d7dbff0cad4a45",
+    "ru_000004": "52cd538d26671160492657e54b4cb70dc7f454e15cdd3dd01f679afd7a4b5d21"
+  },
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.14",
+  "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+  "asr_repo": "Systran/faster-whisper-small",
+  "asr_revision": "536b0662742c02347bc0e980a01041f333bce120",
+  "asr_versions": {
+    "backend": "1",
+    "ctranslate2": "4.8.3",
+    "faster_whisper": "1.2.1",
+    "onnxruntime": "1.31.0",
+    "numpy": "2.4.6",
+    "tokenizers": "0.23.3"
+  },
+  "asr_device": "CPU int8, 4 threads, seed 0, ru",
+  "reference_vad": "2.0.14",
+  "selection": "first 240 s, complete 30 s windows, lowest overlap with 600 ms gap and top two remaining",
+  "input_hz": 48000,
+  "quiet_gain_db": -18,
+  "cut_fps": 30,
+  "aggregate": {
+    "original": {
+      "factory": {
+        "cuts": 41,
+        "removed_us": 69300002,
+        "reference_speech_removed_us": 47339998,
+        "reference_overlap_removed_us": 11266666,
+        "quiet_side_speech_removed_us": 42166664,
+        "quiet_side_solitary_speech_removed_us": 30899998,
+        "cuts_touching_ge_100ms_quiet_side": 40
+      },
+      "mono_veto": {
+        "cuts": 15,
+        "removed_us": 38566669,
+        "reference_speech_removed_us": 21426667,
+        "reference_overlap_removed_us": 1406667,
+        "quiet_side_speech_removed_us": 20860000,
+        "quiet_side_solitary_speech_removed_us": 19453333,
+        "cuts_touching_ge_100ms_quiet_side": 13
+      },
+      "stereo_veto": {
+        "cuts": 15,
+        "removed_us": 36466668,
+        "reference_speech_removed_us": 19840000,
+        "reference_overlap_removed_us": 1406667,
+        "quiet_side_speech_removed_us": 19293333,
+        "quiet_side_solitary_speech_removed_us": 17886666,
+        "cuts_touching_ge_100ms_quiet_side": 13
+      }
+    },
+    "quieter": {
+      "factory": {
+        "cuts": 47,
+        "removed_us": 80533337,
+        "reference_speech_removed_us": 58573331,
+        "reference_overlap_removed_us": 15639998,
+        "quiet_side_speech_removed_us": 51839997,
+        "quiet_side_solitary_speech_removed_us": 36199999,
+        "cuts_touching_ge_100ms_quiet_side": 46
+      },
+      "mono_veto": {
+        "cuts": 16,
+        "removed_us": 43700001,
+        "reference_speech_removed_us": 26666667,
+        "reference_overlap_removed_us": 2140000,
+        "quiet_side_speech_removed_us": 26020000,
+        "quiet_side_solitary_speech_removed_us": 23880000,
+        "cuts_touching_ge_100ms_quiet_side": 14
+      },
+      "stereo_veto": {
+        "cuts": 17,
+        "removed_us": 39500002,
+        "reference_speech_removed_us": 23060001,
+        "reference_overlap_removed_us": 2126666,
+        "quiet_side_speech_removed_us": 22413334,
+        "quiet_side_solitary_speech_removed_us": 20286668,
+        "cuts_touching_ge_100ms_quiet_side": 15
+      }
+    }
+  },
+  "reference_overlap_us": 105140000,
+  "reference_speech_us": 238320000,
+  "rendered_pcm_verified": 54,
+  "repeat_transcripts_cuts_and_wavs_verified": 6,
+  "median_two_channel_vad_seconds": 0.538,
+  "spot_check": [
+    {
+      "window": "ru_000002-60",
+      "sides": [
+        {
+          "asr_wav_sha256": "df01f5730d23acbe5ab6916fc4ce19a26c3dadfacd79945f06b5c3f90bd0e4d2",
+          "transcript_sha256": "de35b0f69884c399c465f0df5c41bd7e78bfa665c2363fd4baaec75d55dc5fac",
+          "words": 13
+        },
+        {
+          "asr_wav_sha256": "3d26dfb1a9edebadc3a4017883e088ece068c3f3c59e01b029f4f17ec8ffb0c6",
+          "transcript_sha256": "6280f46bdc78fca37aab8e6bb1f680315e904f7f0128dcf9dd478441a6813068",
+          "words": 22
+        }
+      ],
+      "distinct_pairs_40ms": 0,
+      "simultaneous_examples_us": []
+    },
+    {
+      "window": "ru_000002-90",
+      "sides": [
+        {
+          "asr_wav_sha256": "6ffbbe591fb71b7f06ebce6a6cda18ec165736f21599d4d5857acb1bfabfd55f",
+          "transcript_sha256": "c444fccbff2df5ce3ce9a34382bbf9289c51f7f64aa1d892a9178a0fc39fc009",
+          "words": 6
+        },
+        {
+          "asr_wav_sha256": "4d0208ee1f14f2ee2535f6a78c39f75762e32550d0bf8808c0a25a451b8db4ef",
+          "transcript_sha256": "d250f1cee149ca9cc444e69a31684382629a5679e21eb189e7f2bf751a3a7785",
+          "words": 19
+        }
+      ],
+      "distinct_pairs_40ms": 2,
+      "simultaneous_examples_us": [
+        {
+          "overlap_us": 150000,
+          "l": [
+            23660000,
+            24220000
+          ],
+          "r": [
+            24070000,
+            24310000
+          ]
+        },
+        {
+          "overlap_us": 140000,
+          "l": [
+            5650000,
+            6390000
+          ],
+          "r": [
+            6250000,
+            6730000
+          ]
+        }
+      ]
+    },
+    {
+      "window": "ru_000002-30",
+      "sides": [
+        {
+          "asr_wav_sha256": "8ab3eea7f29467dd4084451ea5af8e80baffb8980d1debc4e1da5670b84c883d",
+          "transcript_sha256": "6a878a2796e2398ce6273aa4e99a4dbe112c8f7d1f319e341548cc3f858618ac",
+          "words": 13
+        },
+        {
+          "asr_wav_sha256": "baced94e705d50b2d6312c057a251aabd6af3d55ea0124b3751759d77886157b",
+          "transcript_sha256": "ac2be222eef7cf52516112015bd815b4ec0a94f5ee4a67f9431d55240bb9115f",
+          "words": 24
+        }
+      ],
+      "distinct_pairs_40ms": 0,
+      "simultaneous_examples_us": []
+    }
+  ],
+  "quiet_word_spot": {
+    "recording": "ru_000002",
+    "start_s": 90,
+    "asr_wav_sha256": [
+      "6ffbbe591fb71b7f06ebce6a6cda18ec165736f21599d4d5857acb1bfabfd55f",
+      "4d0208ee1f14f2ee2535f6a78c39f75762e32550d0bf8808c0a25a451b8db4ef"
+    ],
+    "transcript_sha256": [
+      "c444fccbff2df5ce3ce9a34382bbf9289c51f7f64aa1d892a9178a0fc39fc009",
+      "d250f1cee149ca9cc444e69a31684382629a5679e21eb189e7f2bf751a3a7785"
+    ],
+    "distinct_simultaneous_pairs_80ms": 0,
+    "simultaneous_examples_us": [],
+    "left_spot_words_us": [
+      [
+        17800000,
+        18360000
+      ]
+    ]
+  },
+  "residual_spot_check": {
+    "recording": "ru_000004",
+    "start_s": 180,
+    "side": "L",
+    "asr_wav_sha256": "e441a2ea04ca0e38d914a0b7931e2f948fbbc8990cb6533be052426a4c3b5e0d",
+    "transcript_sha256": "ff050cd1df45a6fb4fad309b139a877e3e61dfe31c77a4926b1e5fd96251fa96",
+    "cut_frames": [
+      [
+        212,
+        482
+      ],
+      [
+        532,
+        786
+      ]
+    ],
+    "isolated_words": 1,
+    "isolated_words_losing_ge_100ms": []
+  },
+  "windows": [
+    {"recording":"ru_000002","start_s":60,"role":"overlap","quiet_side":"L","reference_overlap_us":10380000,"reference_speech_us":24720000,"reference_side_activity_us":[[[100000,820000],[1020000,1440000],[1680000,2220000],[2620000,2740000],[3500000,6000000],[7540000,8220000],[8800000,15200000],[15460000,16320000],[16440000,16540000],[16700000,17200000],[17460000,18160000],[18320000,18740000],[19380000,19900000],[20060000,20320000],[20540000,23380000],[23780000,23880000],[24000000,24180000],[24720000,26640000],[26980000,27440000],[27620000,28500000],[29020000,30000000]],[[1680000,2240000],[3020000,3800000],[8660000,10040000],[10460000,10560000],[13760000,15660000],[16020000,19280000],[19600000,19740000],[21200000,22800000],[24080000,24320000],[24680000,24840000],[25040000,26780000],[28860000,30000000]]],"original":{"source_pcm_sha256":"e813d8f7f4a444d186795b3fd06901df97e86e0ed207d94efff1b779c29975fe","mono_wav_sha256":"b4e5a75c63751417b125743aab571bbeddab83b82ea4fc25596799c0efa02603","transcript_sha256":"2a88fc2885f214dac4870c4fea70851821da82b9d8d889940b34d6b132cca534","asr_words":39,"asr_s":17.972,"separate_channel_vad_s":0.523,"active_rms_dbfs":[-18.92,-13.53],"modes":{"factory":{"cuts_frames":[[18,38],[64,129],[177,282],[579,608],[701,744]],"cuts":5,"removed_us":8733334,"reference_speech_removed_us":4773333,"reference_overlap_removed_us":1306667,"quiet_side_speech_removed_us":3953333,"quiet_side_solitary_speech_removed_us":2646666,"cuts_touching_ge_100ms_quiet_side":5,"stereo_wav_sha256":"d539bde2812f8ed2919e0db1874072acc057db8bedf7ebac429254795c8d586d"},"mono_veto":{"cuts_frames":[[191,282],[592,608],[701,735]],"cuts":3,"removed_us":4700000,"reference_speech_removed_us":2226667,"reference_overlap_removed_us":706667,"quiet_side_speech_removed_us":1946667,"quiet_side_solitary_speech_removed_us":1240000,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"2515004eeba7a2bc4ed3ad9a36614798454db7f3c1b948b55f11e6b517cdb520"},"stereo_veto":{"cuts_frames":[[191,282],[592,608],[701,735]],"cuts":3,"removed_us":4700000,"reference_speech_removed_us":2226667,"reference_overlap_removed_us":706667,"quiet_side_speech_removed_us":1946667,"quiet_side_solitary_speech_removed_us":1240000,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"2515004eeba7a2bc4ed3ad9a36614798454db7f3c1b948b55f11e6b517cdb520"}}},"quieter":{"source_pcm_sha256":"a1e805a2d8de25b3b96191d408f09719229c39802948c6c3a9fb51bd73807a07","mono_wav_sha256":"7f9e88b02aeca6620a666282d50fdf68b47eecb14081cefa26c812df733e46df","transcript_sha256":"4c418a97e978c5f00d04052471b55da6ff3f0a3f5a643268df898bb8fe52d1ed","asr_words":42,"asr_s":17.749,"separate_channel_vad_s":0.575,"active_rms_dbfs":[-36.92,-13.53],"modes":{"factory":{"cuts_frames":[[17,38],[65,84],[113,135],[177,283],[579,630],[675,747],[803,863]],"cuts":7,"removed_us":11700000,"reference_speech_removed_us":7093335,"reference_overlap_removed_us":1380001,"quiet_side_speech_removed_us":6740001,"quiet_side_solitary_speech_removed_us":5360000,"cuts_touching_ge_100ms_quiet_side":7,"stereo_wav_sha256":"0aa3d8ebae9c4eaae4828431fc3215577de81838c6482d26b53a050483ab95eb"},"mono_veto":{"cuts_frames":[[190,283],[592,620],[690,735],[814,855]],"cuts":4,"removed_us":6900000,"reference_speech_removed_us":3993333,"reference_overlap_removed_us":740000,"quiet_side_speech_removed_us":3713333,"quiet_side_solitary_speech_removed_us":2973333,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"fbe28e5e0dd67da2e591e288c726813057ac3ea8c0f3608cb8469b6ed1320d6e"},"stereo_veto":{"cuts_frames":[[190,283],[592,620],[690,735],[814,855]],"cuts":4,"removed_us":6900000,"reference_speech_removed_us":3993333,"reference_overlap_removed_us":740000,"quiet_side_speech_removed_us":3713333,"quiet_side_solitary_speech_removed_us":2973333,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"fbe28e5e0dd67da2e591e288c726813057ac3ea8c0f3608cb8469b6ed1320d6e"}}}},
+    {"recording":"ru_000002","start_s":90,"role":"overlap","quiet_side":"L","reference_overlap_us":8840000,"reference_speech_us":23440000,"reference_side_activity_us":[[[0,1300000],[2240000,2460000],[3400000,7040000],[8180000,8280000],[8920000,11280000],[13120000,14940000],[15640000,16900000],[17440000,21600000],[21900000,22380000],[22500000,24680000],[24880000,25220000],[25840000,25940000],[26080000,26180000],[26340000,28740000],[29080000,30000000]],[[0,580000],[5100000,5960000],[6240000,6680000],[8960000,10480000],[14900000,17480000],[22500000,22880000],[23420000,25940000],[26400000,27380000],[27540000,28580000]]],"original":{"source_pcm_sha256":"5e2abe5f86a2ec63ad7c94c18cfb7c9f5ded158487e5810a8b32fd1d9c86a84b","mono_wav_sha256":"01afc48dcd39c3d1c4c20c08351e22289c727eaa3c2de087ae0ef83ec491ba2d","transcript_sha256":"daa03f104cb26824206d76b05237edaac4bf9cfcd3ab80e54d148fedff2fe306","asr_words":36,"asr_s":28.606,"separate_channel_vad_s":0.523,"active_rms_dbfs":[-18.1,-14.27],"modes":{"factory":{"cuts_frames":[[16,109],[195,263],[343,445],[520,545],[566,663],[685,695]],"cuts":6,"removed_us":13166667,"reference_speech_removed_us":7673333,"reference_overlap_removed_us":313334,"quiet_side_speech_removed_us":7566666,"quiet_side_solitary_speech_removed_us":7253332,"cuts_touching_ge_100ms_quiet_side":6,"stereo_wav_sha256":"63e840812cc3c413f198269d6e0cf4e39d5f470f467260f6e837ff7bbb9dfbb6"},"mono_veto":{"cuts_frames":[[53,109],[214,252],[343,440],[586,663]],"cuts":4,"removed_us":8933334,"reference_speech_removed_us":4366666,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":4366666,"quiet_side_solitary_speech_removed_us":4366666,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"bf475068b761d5525c2c9afd9998d9031777c9f7b92529b5a50c0e4236bcf56c"},"stereo_veto":{"cuts_frames":[[56,109],[215,252],[345,440],[586,607]],"cuts":4,"removed_us":6866667,"reference_speech_removed_us":2799999,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":2799999,"quiet_side_solitary_speech_removed_us":2799999,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"2d4fbd412744d457c9adbceaea05a27c719030fb6dd3cd6dfdc6f6584451586e"}}},"quieter":{"source_pcm_sha256":"3c009a4208a38b4e1448a07b73dc3b62ff0f53b34b391713ed544f4b2aae76cc","mono_wav_sha256":"0611edf96b1115093d669273e90dcfe1d30f9a71d1d033175487deaaa2467af4","transcript_sha256":"b9b32fcc58e4723e575731eb9ae7840f769e2a3e33a613953335df6ffe2db8b8","asr_words":29,"asr_s":10.598,"separate_channel_vad_s":0.52,"active_rms_dbfs":[-36.1,-14.27],"modes":{"factory":{"cuts_frames":[[195,264],[314,438],[523,708],[774,788]],"cuts":4,"removed_us":13066667,"reference_speech_removed_us":8920001,"reference_overlap_removed_us":893334,"quiet_side_speech_removed_us":8873334,"quiet_side_solitary_speech_removed_us":7980000,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"9f5f94a0fe2095f1debc581c46922ec97478101ac27bb543d90f169daec9a0f9"},"mono_veto":{"cuts_frames":[[214,253],[335,438],[537,697]],"cuts":3,"removed_us":10066667,"reference_speech_removed_us":6606667,"reference_overlap_removed_us":380000,"quiet_side_speech_removed_us":6606667,"quiet_side_solitary_speech_removed_us":6226667,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"70279de5cac1a18eed25acf470fdf2c7cd7646a56b20ccbe6198ff7d01a8cd70"},"stereo_veto":{"cuts_frames":[[215,253],[341,438],[586,606],[656,686]],"cuts":4,"removed_us":6166667,"reference_speech_removed_us":3093333,"reference_overlap_removed_us":366666,"quiet_side_speech_removed_us":3093333,"quiet_side_solitary_speech_removed_us":2726667,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"17815267e26f9cd1a5f35342781395d3928180bd927081bb75d65033dd2c8446"}}}},
+    {"recording":"ru_000002","start_s":30,"role":"control","quiet_side":"L","reference_overlap_us":7000000,"reference_speech_us":22400000,"reference_side_activity_us":[[[0,1060000],[2340000,3020000],[3140000,4400000],[4880000,6860000],[7020000,7260000],[8880000,9000000],[9180000,10800000],[13000000,14020000],[14760000,15320000],[15980000,16240000],[16960000,17700000],[17940000,18340000],[18780000,20500000],[21280000,25720000],[26340000,26840000],[27200000,27300000],[28440000,28620000],[28800000,29100000]],[[1000000,1600000],[1820000,1980000],[3500000,4300000],[9200000,10520000],[11120000,11280000],[11480000,15920000],[16100000,16220000],[17300000,17460000],[19480000,22700000],[22900000,23160000],[25020000,25140000],[27720000,28580000]]],"original":{"source_pcm_sha256":"c59101532d0a88c8d54af5b4f49dc81d366a9c7151c30751213803f968ae7b4a","mono_wav_sha256":"cc03f8f417c6a72eb1404fdef2a42dbef2946a15ff8b11ad8389d42af0668fbf","transcript_sha256":"206597f4726bc2fb0c11cb2ce6085eba4b26cab8e03e14f4074d49905ee201a5","asr_words":45,"asr_s":9.538,"separate_channel_vad_s":0.558,"active_rms_dbfs":[-18.97,-18.25],"modes":{"factory":{"cuts_frames":[[30,118],[204,268],[307,336],[475,580],[736,749],[768,823]],"cuts":6,"removed_us":11800000,"reference_speech_removed_us":6426666,"reference_overlap_removed_us":1060000,"quiet_side_speech_removed_us":5559999,"quiet_side_solitary_speech_removed_us":4499999,"cuts_touching_ge_100ms_quiet_side":6,"stereo_wav_sha256":"deb56fb67aaed5d0863927397aa9192cd2e6e97fcc144ebc81143ae788c1bdda"},"mono_veto":{"cuts_frames":[[49,81],[220,267],[491,571],[783,820]],"cuts":4,"removed_us":6533334,"reference_speech_removed_us":2533333,"reference_overlap_removed_us":160000,"quiet_side_speech_removed_us":2373333,"quiet_side_solitary_speech_removed_us":2213333,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"f2446b6ffd015d5ec80165d9ef4001a16f7c80807cb51d7bfa6b5bfd5f07e68b"},"stereo_veto":{"cuts_frames":[[49,81],[220,267],[491,571],[783,820]],"cuts":4,"removed_us":6533334,"reference_speech_removed_us":2533333,"reference_overlap_removed_us":160000,"quiet_side_speech_removed_us":2373333,"quiet_side_solitary_speech_removed_us":2213333,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"f2446b6ffd015d5ec80165d9ef4001a16f7c80807cb51d7bfa6b5bfd5f07e68b"}}},"quieter":{"source_pcm_sha256":"f273b73a77b07f7de4fcc21b2ba4f712324ca46d3b0aef9c88e5f29fb30f6309","mono_wav_sha256":"da16caff395622996d556583102aa6de374cf92f1dd554addcc30eb5c9cec266","transcript_sha256":"ccd6783d4581becf4f88f23823cad7dde2f357a2678fc33ef3e7b5df4962aa91","asr_words":49,"asr_s":13.104,"separate_channel_vad_s":0.544,"active_rms_dbfs":[-36.97,-18.25],"modes":{"factory":{"cuts_frames":[[28,117],[204,269],[307,338],[474,583],[736,749],[768,825]],"cuts":6,"removed_us":12133334,"reference_speech_removed_us":6693332,"reference_overlap_removed_us":1026667,"quiet_side_speech_removed_us":5726666,"quiet_side_solitary_speech_removed_us":4699999,"cuts_touching_ge_100ms_quiet_side":6,"stereo_wav_sha256":"c98fde34ef161f128c5083dcb317a67fb47098d0cbf640000f0e94ef0fe6a3b3"},"mono_veto":{"cuts_frames":[[49,95],[220,266],[491,571],[783,820]],"cuts":4,"removed_us":6966667,"reference_speech_removed_us":2859999,"reference_overlap_removed_us":160000,"quiet_side_speech_removed_us":2699999,"quiet_side_solitary_speech_removed_us":2539999,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"0262e574fc451f1723b8e8116e06e12ae374d7b4b2da58cc190d6425d8f6fb4e"},"stereo_veto":{"cuts_frames":[[49,94],[220,266],[491,571],[783,820]],"cuts":4,"removed_us":6933334,"reference_speech_removed_us":2833333,"reference_overlap_removed_us":160000,"quiet_side_speech_removed_us":2673333,"quiet_side_solitary_speech_removed_us":2513333,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"d56034844a1e76315946d03f2af6fa196e18330ac105c490c873607eb5da77b1"}}}},
+    {"recording":"ru_000005","start_s":210,"role":"overlap","quiet_side":"R","reference_overlap_us":20360000,"reference_speech_us":29680000,"reference_side_activity_us":[[[0,540000],[1900000,5160000],[5560000,6560000],[7000000,10920000],[11220000,16500000],[16820000,21240000],[21700000,22740000],[23080000,23340000],[23620000,30000000]],[[0,100000],[260000,1180000],[1400000,3180000],[3820000,6900000],[7440000,7920000],[8240000,8500000],[8720000,8860000],[9020000,9480000],[9740000,10440000],[10900000,11360000],[11540000,12140000],[12260000,12380000],[13000000,15140000],[15320000,25880000],[26040000,26760000],[26940000,27060000],[27420000,27840000],[28180000,29060000]]],"original":{"source_pcm_sha256":"12a31001cc275359a0bbbdc7945ee6aa1937c86b189438158ca589f6b47f1511","mono_wav_sha256":"1e32481cf026c478bb7038407f76df84051609b5671b55b9f8014bbd8ff541e4","transcript_sha256":"589696ef80be84e2594ef75e93a9e8bbcbfb1155b0f3642234faab8f5dfcd5ff","asr_words":47,"asr_s":9.069,"separate_channel_vad_s":0.522,"active_rms_dbfs":[-17.42,-22.02],"modes":{"factory":{"cuts_frames":[[136,159],[426,449],[537,554],[630,645],[675,705]],"cuts":5,"removed_us":3600000,"reference_speech_removed_us":3599999,"reference_overlap_removed_us":2699999,"quiet_side_speech_removed_us":3599999,"quiet_side_solitary_speech_removed_us":900000,"cuts_touching_ge_100ms_quiet_side":5,"stereo_wav_sha256":"beda4df8d80f2e05272685089a5f6fd8982141bc94722d51180a32a323734ad0"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"b71bf6646e8aea647f933fe2a00a8f538a908951555e6458e45be8d1b4aa04d5"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"b71bf6646e8aea647f933fe2a00a8f538a908951555e6458e45be8d1b4aa04d5"}}},"quieter":{"source_pcm_sha256":"006128bb488f8dbb3bef15af38411cf0428d33d81c8c8c43789d91196690ffa9","mono_wav_sha256":"8d05e43ef430f31694682c7a150036b2cbc3e90efc6069e3e947dfd6db9803a5","transcript_sha256":"7908312a7f50d5d1deb5207e4afa13d341033aea7a203d8fcd45db58b1f9ee97","asr_words":51,"asr_s":9.479,"separate_channel_vad_s":0.652,"active_rms_dbfs":[-17.42,-40.02],"modes":{"factory":{"cuts_frames":[[137,151],[432,450],[543,560],[630,646],[675,705]],"cuts":5,"removed_us":3166667,"reference_speech_removed_us":3166666,"reference_overlap_removed_us":2373333,"quiet_side_speech_removed_us":3166666,"quiet_side_solitary_speech_removed_us":793333,"cuts_touching_ge_100ms_quiet_side":5,"stereo_wav_sha256":"a424ab01bd9f33b16ab18151863e88d9c02657ea46e4841552b8927a691f69ff"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"b20efdf78fe229d4c365e8823d30e8068699d8092f83b024f7c06946532add42"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"b20efdf78fe229d4c365e8823d30e8068699d8092f83b024f7c06946532add42"}}}},
+    {"recording":"ru_000005","start_s":60,"role":"overlap","quiet_side":"R","reference_overlap_us":16580000,"reference_speech_us":29000000,"reference_side_activity_us":[[[0,660000],[940000,2960000],[3180000,3700000],[3860000,4300000],[5300000,7480000],[7980000,8780000],[9380000,9500000],[10760000,11080000],[11320000,11640000],[11800000,16380000],[16820000,25380000],[25520000,27980000],[28120000,30000000]],[[1000000,1260000],[1500000,1680000],[2640000,2760000],[2900000,5140000],[5540000,7140000],[8020000,11260000],[11500000,12760000],[13140000,14240000],[14960000,15220000],[15560000,17940000],[18200000,18340000],[19160000,22840000],[24860000,27080000],[27960000,30000000]]],"original":{"source_pcm_sha256":"884f69db5c2ca78b92ddf2aa0dec69cc41795d0c315007d85366733491505644","mono_wav_sha256":"c03b04bb9f40f61d5799b93ea7f7ca58f2b2ce7269a11ae43950486cab3caca6","transcript_sha256":"13a80d919235998651e2ec956b398cffdcfed77ce53a5de33d404ca1d84d6d53","asr_words":43,"asr_s":15.28,"separate_channel_vad_s":0.617,"active_rms_dbfs":[-18.46,-21.61],"modes":{"factory":{"cuts_frames":[[79,104],[289,315],[396,405],[744,759]],"cuts":4,"removed_us":2500000,"reference_speech_removed_us":2500000,"reference_overlap_removed_us":1206666,"quiet_side_speech_removed_us":2293333,"quiet_side_solitary_speech_removed_us":1086667,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"966a84a76465274f9f4a06c88e50d8a28ff59c782555429a11b5b662743ce37c"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"04b4623773841edee43272c57ef46720560acadaa0fc2cfaaab401a8173c16bf"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"04b4623773841edee43272c57ef46720560acadaa0fc2cfaaab401a8173c16bf"}}},"quieter":{"source_pcm_sha256":"e21f1eaf4f381bffbfff8c23607469749fc0ed359a48570f7e26a21aa4d02185","mono_wav_sha256":"b950fb884e9a0c58ed05dffa6bdde8062e3b47fef3db40b718763b4dbc860cb6","transcript_sha256":"827484c1c31aedab70de1e602af6726e4713987d498930315c5a738d05732182","asr_words":43,"asr_s":15.483,"separate_channel_vad_s":0.605,"active_rms_dbfs":[-18.46,-39.61],"modes":{"factory":{"cuts_frames":[[79,147],[273,339],[394,406],[741,758]],"cuts":4,"removed_us":5433334,"reference_speech_removed_us":5393333,"reference_overlap_removed_us":2379999,"quiet_side_speech_removed_us":5079999,"quiet_side_solitary_speech_removed_us":2700000,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"3f2c8619f1180f1ba30cacc36286f0f11ef9606b4c952fb15f3ef507db0247c2"},"mono_veto":{"cuts_frames":[[312,339]],"cuts":1,"removed_us":900000,"reference_speech_removed_us":860000,"reference_overlap_removed_us":320000,"quiet_side_speech_removed_us":860000,"quiet_side_solitary_speech_removed_us":540000,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"20725041b9fa04ec4f582a7178fb85a67258bab40e6f25537c3d793414efbede"},"stereo_veto":{"cuts_frames":[[314,339]],"cuts":1,"removed_us":833334,"reference_speech_removed_us":793334,"reference_overlap_removed_us":320000,"quiet_side_speech_removed_us":793334,"quiet_side_solitary_speech_removed_us":473334,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"513ea59043bdee146d719962b068acd74a30f43341c7166d8cff6ad5bda4f027"}}}},
+    {"recording":"ru_000005","start_s":150,"role":"control","quiet_side":"L","reference_overlap_us":12180000,"reference_speech_us":28000000,"reference_side_activity_us":[[[640000,1660000],[2500000,4420000],[5340000,6540000],[7340000,9080000],[9600000,10940000],[11800000,12580000],[12880000,13060000],[13760000,16160000],[18500000,19600000],[19860000,19960000],[20200000,20620000],[21240000,21640000],[22480000,27120000],[27860000,28240000]],[[20000,2960000],[3920000,4020000],[4280000,4620000],[5680000,6200000],[6440000,6620000],[6800000,7700000],[8100000,8780000],[10600000,13100000],[13600000,13700000],[14480000,14600000],[15280000,23540000],[23860000,25560000],[25780000,30000000]]],"original":{"source_pcm_sha256":"6af9834e1e0dd6ab5bab30a4176b72e8932d6ec4aac208830fe73c654b6df993","mono_wav_sha256":"003cbd8101735919c966d1b569762febf2c687984e74b3732a3f4dc1f8fb6d14","transcript_sha256":"71b3e7ff29f777934b315d2344ecf348bf9da5dc75e2f5aa7d3f007d4848ac6b","asr_words":34,"asr_s":16.357,"separate_channel_vad_s":0.536,"active_rms_dbfs":[-21.26,-18.38],"modes":{"factory":{"cuts_frames":[[26,50],[125,165],[185,244],[312,336],[374,411],[454,466],[539,565],[669,683]],"cuts":8,"removed_us":7866667,"reference_speech_removed_us":6466668,"reference_overlap_removed_us":2966667,"quiet_side_speech_removed_us":4226668,"quiet_side_solitary_speech_removed_us":1260001,"cuts_touching_ge_100ms_quiet_side":8,"stereo_wav_sha256":"aaa5bacebea94c51cb802d47173e632ebe8a8496795d6188816c2533191e938b"},"mono_veto":{"cuts_frames":[[138,149],[385,402]],"cuts":2,"removed_us":933334,"reference_speech_removed_us":286667,"reference_overlap_removed_us":180000,"quiet_side_speech_removed_us":180000,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"a7ba070b4d585ed4f9c8de4348d2186fc41ae99ddfa70d40d7ded855b61de5c4"},"stereo_veto":{"cuts_frames":[[139,149],[385,402]],"cuts":2,"removed_us":900000,"reference_speech_removed_us":266667,"reference_overlap_removed_us":180000,"quiet_side_speech_removed_us":180000,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"16c8ec7d2e7f519de83d086d725ee5c4a63fd6eb0fc718d91fea6959cfb61ecd"}}},"quieter":{"source_pcm_sha256":"2c7b0dbe6955959076e5b17cd456da855c64530d3c38bdf87bf3492f05d581a3","mono_wav_sha256":"e652cee7e3e3429fbec3924b598f2634e630ab5916a6fcae73e924e7a8e354d3","transcript_sha256":"5951702a85640d70371599a527fa454ebcb817bc23c21d5872141643b29343fb","asr_words":31,"asr_s":8.904,"separate_channel_vad_s":0.524,"active_rms_dbfs":[-39.26,-18.38],"modes":{"factory":{"cuts_frames":[[27,64],[126,165],[186,246],[313,336],[372,411],[453,468],[539,566],[762,812]],"cuts":8,"removed_us":9666667,"reference_speech_removed_us":8266666,"reference_overlap_removed_us":4293332,"quiet_side_speech_removed_us":5739999,"quiet_side_solitary_speech_removed_us":1446667,"cuts_touching_ge_100ms_quiet_side":8,"stereo_wav_sha256":"2060e54056d53f5ef9f96be84ccf4eec0edb7d3bd3763a25b9c66f6025f68501"},"mono_veto":{"cuts_frames":[[139,156],[382,407]],"cuts":2,"removed_us":1400000,"reference_speech_removed_us":366667,"reference_overlap_removed_us":180000,"quiet_side_speech_removed_us":180000,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"e3362208405fc3fe7f5ce71ff30435acec8631ec8fb9ae1d978f3e49c5694c53"},"stereo_veto":{"cuts_frames":[[139,151],[382,406]],"cuts":2,"removed_us":1200000,"reference_speech_removed_us":366667,"reference_overlap_removed_us":180000,"quiet_side_speech_removed_us":180000,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":1,"stereo_wav_sha256":"21fa68abb0f9b4098486a3ff92714fcb9bcc1c49b9d10c2a566afaf45c813e75"}}}},
+    {"recording":"ru_000004","start_s":120,"role":"overlap","quiet_side":"L","reference_overlap_us":13540000,"reference_speech_us":29440000,"reference_side_activity_us":[[[160000,260000],[560000,1260000],[1420000,1520000],[2480000,3040000],[4600000,4700000],[4920000,8160000],[8500000,8600000],[8980000,9360000],[9940000,10960000],[11840000,14360000],[15320000,15920000],[16180000,16620000],[16760000,17040000],[17400000,18760000],[20120000,20260000],[22040000,22320000],[22660000,22780000],[24220000,24660000],[25160000,25280000],[25880000,27240000],[28040000,28160000],[28640000,29040000],[29480000,29740000]],[[0,1580000],[2140000,6240000],[6580000,6840000],[6980000,7200000],[7360000,13720000],[13940000,17880000],[18220000,30000000]]],"original":{"source_pcm_sha256":"570b1bd62193e580205034ed17573b9e6305571e0dc1b70f857d3307ca20bd07","mono_wav_sha256":"10559489eb5e5a240ce2f3eed2be7fff653e793be6e077ba7704392a6b0ad8c5","transcript_sha256":"b3f1e4ff4420c39ebc20b68d62d618ac71a2686826221a961b1d1fe648c47938","asr_words":29,"asr_s":10.367,"separate_channel_vad_s":0.54,"active_rms_dbfs":[-18.79,-15.43],"modes":{"factory":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"e01dbde3a2d4362ab5ebf4f9b7c4aa3f35db92de9b9082888ab45a37b3f2e949"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"e01dbde3a2d4362ab5ebf4f9b7c4aa3f35db92de9b9082888ab45a37b3f2e949"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"e01dbde3a2d4362ab5ebf4f9b7c4aa3f35db92de9b9082888ab45a37b3f2e949"}}},"quieter":{"source_pcm_sha256":"3eb3a834c848d771df8d110ebfd9e90538f48bf06badf34213f9e77d294ea905","mono_wav_sha256":"516699ece3145b9c3febe73d9b13330701f2411f2e2b846dc26b4f6867da6ffa","transcript_sha256":"2576f4e38a617e7dbc48daa4f0bd573951098dd03553c41556ca434e5902cd0b","asr_words":45,"asr_s":20.512,"separate_channel_vad_s":0.521,"active_rms_dbfs":[-36.79,-15.43],"modes":{"factory":{"cuts_frames":[[30,68],[134,144],[463,473],[507,528],[669,684],[823,839]],"cuts":6,"removed_us":3666667,"reference_speech_removed_us":3106666,"reference_overlap_removed_us":1273333,"quiet_side_speech_removed_us":1273333,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":5,"stereo_wav_sha256":"9541dd69597f07c94dc24ccd2e46ddd84a2a9d9460baf93619b581acc56d6993"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"bd1dd46c2c68731eb82a6f040d324b5b91c6e959f916ccceb3391ebe05ae0bd3"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"bd1dd46c2c68731eb82a6f040d324b5b91c6e959f916ccceb3391ebe05ae0bd3"}}}},
+    {"recording":"ru_000004","start_s":150,"role":"overlap","quiet_side":"L","reference_overlap_us":13340000,"reference_speech_us":28920000,"reference_side_activity_us":[[[0,120000],[960000,1100000],[2160000,2280000],[2740000,2880000],[3160000,3280000],[4380000,4500000],[4700000,5660000],[5800000,6300000],[6460000,6940000],[7340000,7460000],[7780000,7900000],[8180000,8300000],[8980000,9460000],[9680000,9980000],[10140000,10620000],[11000000,12080000],[12200000,12480000],[12640000,13880000],[14200000,14680000],[15120000,15260000],[15760000,16900000],[17020000,17460000],[17820000,19000000],[19500000,19600000],[19960000,20340000],[20620000,20860000],[20980000,21500000],[21800000,21940000],[22520000,23420000],[23640000,23820000],[24220000,25160000],[25760000,25880000],[26460000,26560000],[26720000,26860000],[27100000,27220000],[27660000,30000000]],[[0,6240000],[7020000,26520000]]],"original":{"source_pcm_sha256":"28c3f0d1dcf408188ec71af2a6884dcef1cc8718c36bcabaa37fab9667ed313b","mono_wav_sha256":"fd5623137be2e904ad501ebf30e9582b0cdd360422b4fede2e76f99fd4b79b76","transcript_sha256":"0bc24b83aee5a75e0acc6dd0098188e1603a8a22bd960d27278e958baa04c295","asr_words":56,"asr_s":14.402,"separate_channel_vad_s":0.542,"active_rms_dbfs":[-23.14,-15.37],"modes":{"factory":{"cuts_frames":[[102,114],[188,205],[487,497],[684,699]],"cuts":4,"removed_us":1800000,"reference_speech_removed_us":1640000,"reference_overlap_removed_us":833333,"quiet_side_speech_removed_us":1240000,"quiet_side_solitary_speech_removed_us":406667,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"74a418a9933707a20b916b598c7c7c34cc5fe503913e32838d275f6029d2bbdf"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"cebd0582b2aa982d8b0783f2a916520306e9d9b0c115a6cfcc2bdb23a9ef614c"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"cebd0582b2aa982d8b0783f2a916520306e9d9b0c115a6cfcc2bdb23a9ef614c"}}},"quieter":{"source_pcm_sha256":"bece929ae6751a3a71924d2c59ae702492c84b8ae1e78a2127d9f443ff155d13","mono_wav_sha256":"34a5891703b8b489aa14802d6bd50d0d6613a3f7b98de703ddf027ab26c0e81d","transcript_sha256":"880b26cd70276ac1826523b87953c42e4638db47bb94386f1b8d75c7356193ca","asr_words":59,"asr_s":13.952,"separate_channel_vad_s":0.527,"active_rms_dbfs":[-41.14,-15.37],"modes":{"factory":{"cuts_frames":[[188,205],[372,387],[487,497],[684,698]],"cuts":4,"removed_us":1866667,"reference_speech_removed_us":1706666,"reference_overlap_removed_us":1139999,"quiet_side_speech_removed_us":1546666,"quiet_side_solitary_speech_removed_us":406667,"cuts_touching_ge_100ms_quiet_side":4,"stereo_wav_sha256":"744df199dca00a3704cd51c41e841fec90583cb86731129f100ccec3fa39758a"},"mono_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"44f5d555c9f3dd06cfa74908966ba5bf5e315739c22bc84a23c079d1ff7b0261"},"stereo_veto":{"cuts_frames":[],"cuts":0,"removed_us":0,"reference_speech_removed_us":0,"reference_overlap_removed_us":0,"quiet_side_speech_removed_us":0,"quiet_side_solitary_speech_removed_us":0,"cuts_touching_ge_100ms_quiet_side":0,"stereo_wav_sha256":"44f5d555c9f3dd06cfa74908966ba5bf5e315739c22bc84a23c079d1ff7b0261"}}}},
+    {"recording":"ru_000004","start_s":180,"role":"control","quiet_side":"L","reference_overlap_us":2920000,"reference_speech_us":22720000,"reference_side_activity_us":[[[80000,520000],[1020000,1180000],[1380000,1500000],[1780000,4480000],[4760000,4860000],[5120000,6620000],[6740000,7320000],[7580000,7720000],[7960000,8540000],[8920000,9340000],[9600000,9780000],[9980000,10380000],[10640000,11900000],[12580000,13440000],[13740000,13920000],[14120000,14900000],[15100000,16020000],[16140000,17940000],[18060000,19060000],[19840000,20300000],[20520000,21300000],[21460000,22200000],[22580000,23780000],[23940000,24700000],[24940000,25720000],[26140000,27280000],[27560000,27940000],[28200000,28380000],[28660000,30000000]],[[10620000,11000000],[26620000,30000000]]],"original":{"source_pcm_sha256":"8cf71057c1ca1585907bbb055abd62813dbbc527b72ff81e2de670b2400b8d8e","mono_wav_sha256":"27bb3d837970d2cc14ec9e48c79a3013e228ee35870a6c9c1446faf583036deb","transcript_sha256":"a454add6c210b7a817975c2603ca8a50d0cf81e705482950321f47bcc45215d4","asr_words":7,"asr_s":4.907,"separate_channel_vad_s":0.522,"active_rms_dbfs":[-19.47,-19.19],"modes":{"factory":{"cuts_frames":[[195,481],[516,794],[828,859]],"cuts":3,"removed_us":19833334,"reference_speech_removed_us":14259999,"reference_overlap_removed_us":880000,"quiet_side_speech_removed_us":13726666,"quiet_side_solitary_speech_removed_us":12846666,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"f56d5d57d0af4fe21e9ed97f39aea21da5d128c4f96f1290c417aa40e8e7e561"},"mono_veto":{"cuts_frames":[[212,481],[532,787]],"cuts":2,"removed_us":17466667,"reference_speech_removed_us":12013334,"reference_overlap_removed_us":360000,"quiet_side_speech_removed_us":11993334,"quiet_side_solitary_speech_removed_us":11633334,"cuts_touching_ge_100ms_quiet_side":2,"stereo_wav_sha256":"3ade613809572213474cd81edf391c60ba0acadd818b403e1bed9dfc912dea07"},"stereo_veto":{"cuts_frames":[[212,481],[532,787]],"cuts":2,"removed_us":17466667,"reference_speech_removed_us":12013334,"reference_overlap_removed_us":360000,"quiet_side_speech_removed_us":11993334,"quiet_side_solitary_speech_removed_us":11633334,"cuts_touching_ge_100ms_quiet_side":2,"stereo_wav_sha256":"3ade613809572213474cd81edf391c60ba0acadd818b403e1bed9dfc912dea07"}}},"quieter":{"source_pcm_sha256":"53b72f4299335479e4b19c11bc1336f691cfce3538bf3d37cdde19082708df83","mono_wav_sha256":"d5bbd40508d8314e194c1d393ab0f0abb96b088852f705fecb674b035fd588cf","transcript_sha256":"d834f49ef2d28cbbd8c74a6ca77db1f969590655ab5f85b34144cc5a0c86709d","asr_words":5,"asr_s":5.388,"separate_channel_vad_s":0.556,"active_rms_dbfs":[-37.47,-19.19],"modes":{"factory":{"cuts_frames":[[195,482],[516,793],[828,859]],"cuts":3,"removed_us":19833334,"reference_speech_removed_us":14226666,"reference_overlap_removed_us":880000,"quiet_side_speech_removed_us":13693333,"quiet_side_solitary_speech_removed_us":12813333,"cuts_touching_ge_100ms_quiet_side":3,"stereo_wav_sha256":"be15bc1fbc28b967cf222079f6d3a9d027bba24d89b3823751c1214464aa66a2"},"mono_veto":{"cuts_frames":[[212,482],[532,786]],"cuts":2,"removed_us":17466667,"reference_speech_removed_us":11980001,"reference_overlap_removed_us":360000,"quiet_side_speech_removed_us":11960001,"quiet_side_solitary_speech_removed_us":11600001,"cuts_touching_ge_100ms_quiet_side":2,"stereo_wav_sha256":"b0a77f630428a69d3d78ee642cc25fcc220b5d0237d1eac095435185a4ca4100"},"stereo_veto":{"cuts_frames":[[212,482],[532,786]],"cuts":2,"removed_us":17466667,"reference_speech_removed_us":11980001,"reference_overlap_removed_us":360000,"quiet_side_speech_removed_us":11960001,"quiet_side_solitary_speech_removed_us":11600001,"cuts_touching_ge_100ms_quiet_side":2,"stereo_wav_sha256":"b0a77f630428a69d3d78ee642cc25fcc220b5d0237d1eac095435185a4ca4100"}}}}
+  ]
+}

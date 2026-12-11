@@ -150,11 +150,11 @@ def write_wav(path, data):
         wav.writeframes(data)
 
 
-def asr(engine, config, options, path):
+def asr(engine, config, options, path, *, language="en"):
     pcm = read_asr_audio(path, expected_frames=None)
     samples = engine.samples(pcm)
     speech = engine.detect_speech(samples, options)
-    result = engine.transcribe(samples, options, language="en", on_segment=lambda _: None)
+    result = engine.transcribe(samples, options, language=language, on_segment=lambda _: None)
     segments, sanitisation = sanitize_segments(result.segments, duration_us=pcm.duration_us,
                                                min_word_us=config.ar1.min_word_ms * 1000)
     segments = flag_hallucinations(segments, config.hallucination, audio_end_us=pcm.duration_us)
