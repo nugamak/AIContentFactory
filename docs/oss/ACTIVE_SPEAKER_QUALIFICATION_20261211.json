@@ -1,0 +1,452 @@
+{
+  "openshorts_revision": "ef99346820be1e72b29b35e3be23406a7e9bc015",
+  "factory_revision": "e3f9f4c1f45c4a93df01f96f15e673061a6a5b4e",
+  "upstream_signal_sha256": "c67dc079f788c0c555ca829df3a34d2f9d1c8d12f83aa318157dfd9450188595",
+  "reference_sha256": "fe4ca160cedf98464501dab968457932ec34e940da6b84158bdbdc884fd8c49d",
+  "sources": {
+    "wikimania": {
+      "sha256": "f4da1d84fc8024293c88eab5b473660feb8794fd62ac60e7c411f7c7369e7bb1",
+      "source_start_s": 0,
+      "source_width": 426,
+      "source_height": 240,
+      "frames": 1259,
+      "boxes": [
+        [
+          78,
+          42,
+          45,
+          54
+        ],
+        [
+          216,
+          52,
+          40,
+          50
+        ]
+      ],
+      "labelled_windows": 89,
+      "raw": {
+        "correct": 59,
+        "wrong": 13,
+        "abstained": 17
+      },
+      "held": {
+        "correct": 78,
+        "wrong": 11,
+        "abstained": 0
+      },
+      "windows": 105,
+      "raw_attributed": 81,
+      "raw_switches_ignoring_gaps": 26,
+      "held_switches": 4,
+      "would_route_as_conversation": true,
+      "speaker_shares": [
+        0.49382716049382713,
+        0.5061728395061729
+      ],
+      "verdicts": [
+        null, null, null, 0, 1, 1, 1, 1, 0, 0, 0, null,
+        null, 1, 1, 1, 1, 0, null, 1, 1, 1, 1, 1,
+        1, null, 0, null, 0, 1, 1, null, 0, 1, 1, 1,
+        null, 0, 1, 1, 1, 1, null, 0, 1, null, 0, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, null, 0,
+        null, null, 1, null, null, 0, 0, 0, 0, 0, null, 0,
+        0, 0, 1, 0, 0, 0, 0, null, 0, null, null, 0,
+        1, 0, 1, null, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, null, null, 0, 0, 0, 1, 1, 0
+      ],
+      "held_verdicts": [
+        0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0,
+        0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0
+      ],
+      "label_windows": {
+        "3": 1, "4": 1, "5": 1, "6": 1, "7": 1, "8": 1, "9": 1, "10": 1, "11": 1, "12": 1, "13": 1, "14": 1,
+        "15": 1, "16": 1, "17": 1, "18": 1, "19": 1, "20": 1, "21": 1, "22": 1, "23": 1, "27": 1, "28": 1, "29": 1,
+        "30": 1, "31": 1, "32": 1, "33": 1, "34": 1, "35": 1, "36": 1, "37": 1, "38": 1, "39": 1, "40": 1, "41": 1,
+        "42": 1, "43": 1, "47": 1, "48": 1, "49": 1, "50": 1, "51": 1, "52": 1, "53": 1, "54": 1, "55": 1, "56": 1,
+        "57": 1, "58": 1, "59": 1, "60": 1, "61": 1, "64": 0, "65": 0, "66": 0, "67": 0, "68": 0, "69": 0, "70": 0,
+        "71": 0, "72": 0, "73": 0, "74": 0, "75": 0, "76": 0, "77": 0, "78": 0, "79": 0, "82": 0, "83": 0, "84": 0,
+        "85": 0, "86": 0, "87": 0, "88": 0, "89": 0, "90": 0, "91": 0, "92": 0, "93": 0, "94": 0, "95": 0, "96": 0,
+        "97": 0, "98": 0, "99": 0, "100": 0, "101": 0
+      },
+      "analysis_s": 0.9288,
+      "coverage": {
+        "center": {
+          "fully_visible_windows": 53,
+          "labelled_windows": 89,
+          "estimated_face_height_px_when_visible": 100.0
+        },
+        "fit_blur": {
+          "fully_visible_windows": 89,
+          "labelled_windows": 89,
+          "estimated_face_height_px_when_visible": 32.72
+        },
+        "general_shot": {
+          "fully_visible_windows": 89,
+          "labelled_windows": 89,
+          "estimated_face_height_px_when_visible": 43.45
+        },
+        "speaker_forced": {
+          "fully_visible_windows": 78,
+          "labelled_windows": 89,
+          "estimated_face_height_px_when_visible": 103.38
+        }
+      },
+      "audio_controls": {
+        "muted_audio": {
+          "audio_windows": 104,
+          "attributed": 1,
+          "would_route_as_conversation": false
+        },
+        "missing_audio": {
+          "audio_windows": 0,
+          "attributed": 100,
+          "would_route_as_conversation": true
+        }
+      },
+      "playback": {
+        "CENTER": {
+          "file": "center-panel.mp4",
+          "sha256": "ea74082b3dfd8baa1f021c3e47a69f0a7faca8b342c4a7e3020878170d944176",
+          "frames": 1259,
+          "audio_packet_hash": "SHA256=1e5df498ff6f1254151d209c810ea4f6e53e48543b24e3120a7f4b10471e1680",
+          "audio_packet_hash_matches": true,
+          "audio_start_pts": 896,
+          "audio_duration_ts": 2015232,
+          "audio_packets": 1968,
+          "per_packet_timestamps_and_sha256_matches": true
+        },
+        "FIT_BLUR": {
+          "file": "fit_blur-panel.mp4",
+          "sha256": "df39d09619f2d6fb5b5c96967076af85556e0995bc10452a5974e140d8a0241c",
+          "frames": 1259,
+          "audio_packet_hash": "SHA256=1e5df498ff6f1254151d209c810ea4f6e53e48543b24e3120a7f4b10471e1680",
+          "audio_packet_hash_matches": true,
+          "audio_start_pts": 896,
+          "audio_duration_ts": 2015232,
+          "audio_packets": 1968,
+          "per_packet_timestamps_and_sha256_matches": true
+        },
+        "GENERAL_SHOT": {
+          "file": "general_shot-panel.mp4",
+          "sha256": "da638f991fdceebcb1b6dc932a13df4382fb82ff09f2b59e9a17aa56553d3b53",
+          "frames": 1259,
+          "audio_packet_hash": "SHA256=1e5df498ff6f1254151d209c810ea4f6e53e48543b24e3120a7f4b10471e1680",
+          "audio_packet_hash_matches": true,
+          "audio_start_pts": 896,
+          "audio_duration_ts": 2015232,
+          "audio_packets": 1968,
+          "per_packet_timestamps_and_sha256_matches": true
+        },
+        "OPENSHORTS_FORCED": {
+          "file": "openshorts_forced-panel.mp4",
+          "sha256": "76242b342b3bafd1c8e44419e73db4f0440ba999a7ae19635a2fc40664a79e9a",
+          "frames": 1259,
+          "audio_packet_hash": "SHA256=1e5df498ff6f1254151d209c810ea4f6e53e48543b24e3120a7f4b10471e1680",
+          "audio_packet_hash_matches": true,
+          "audio_start_pts": 896,
+          "audio_duration_ts": 2015232,
+          "audio_packets": 1968,
+          "per_packet_timestamps_and_sha256_matches": true
+        }
+      }
+    },
+    "steel": {
+      "sha256": "bb051a12cdd14d41a76a724eb9efb5536837f4deb5ce205b51fbb58a8f9d4a34",
+      "source_start_s": 28,
+      "source_width": 640,
+      "source_height": 266,
+      "frames": 432,
+      "boxes": [
+        [
+          197,
+          20,
+          47,
+          63
+        ],
+        [
+          355,
+          30,
+          43,
+          61
+        ]
+      ],
+      "labelled_windows": 24,
+      "raw": {
+        "correct": 14,
+        "wrong": 4,
+        "abstained": 6
+      },
+      "held": {
+        "correct": 15,
+        "wrong": 9,
+        "abstained": 0
+      },
+      "windows": 36,
+      "raw_attributed": 25,
+      "raw_switches_ignoring_gaps": 3,
+      "held_switches": 3,
+      "would_route_as_conversation": true,
+      "speaker_shares": [
+        0.4,
+        0.6
+      ],
+      "verdicts": [
+        null, null, 0, 0, 0, null, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, null, 1, 1, 1, 1, null, null, null, null,
+        0, null, null, 0, 0, 0, null, 0, 1, 1, 1, 1
+      ],
+      "held_verdicts": [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1
+      ],
+      "label_windows": {
+        "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "8": 1, "9": 1, "10": 1, "11": 1, "12": 1, "13": 1, "17": 0,
+        "18": 0, "23": 0, "24": 0, "25": 0, "26": 0, "27": 0, "28": 0, "29": 0, "30": 0, "31": 0, "32": 0, "33": 0
+      },
+      "analysis_s": 0.4356,
+      "coverage": {
+        "center": {
+          "fully_visible_windows": 6,
+          "labelled_windows": 24,
+          "estimated_face_height_px_when_visible": 110.08
+        },
+        "fit_blur": {
+          "fully_visible_windows": 24,
+          "labelled_windows": 24,
+          "estimated_face_height_px_when_visible": 26.37
+        },
+        "general_shot": {
+          "fully_visible_windows": 24,
+          "labelled_windows": 24,
+          "estimated_face_height_px_when_visible": 47.46
+        },
+        "speaker_forced": {
+          "fully_visible_windows": 15,
+          "labelled_windows": 24,
+          "estimated_face_height_px_when_visible": 112.72
+        }
+      }
+    },
+    "interview": {
+      "sha256": "cab04514ebb113470934f45aff2c015fcb9ced26ee257d148e9cadade2eb025b",
+      "source_start_s": 0,
+      "source_width": 640,
+      "source_height": 352,
+      "frames": 600,
+      "boxes": [
+        [
+          132,
+          124,
+          102,
+          108
+        ],
+        [
+          407,
+          35,
+          102,
+          129
+        ]
+      ],
+      "labelled_windows": 0,
+      "raw": {
+        "correct": 0,
+        "wrong": 0,
+        "abstained": 0
+      },
+      "held": {
+        "correct": 0,
+        "wrong": 0,
+        "abstained": 0
+      },
+      "windows": 50,
+      "raw_attributed": 39,
+      "raw_switches_ignoring_gaps": 8,
+      "held_switches": 4,
+      "would_route_as_conversation": true,
+      "speaker_shares": [
+        0.4358974358974359,
+        0.5641025641025641
+      ],
+      "verdicts": [
+        null, null, 0, 0, 1, 0, 1, 1, 1, null, 0, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, null,
+        1, 1, null, 1, 0, 0, 0, 0, 0, null, 1, 1,
+        1, 0, 0, 0, 0, 0, 0, null, null, null, null, null,
+        0, 0
+      ],
+      "held_verdicts": [
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+        1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0
+      ],
+      "label_windows": {},
+      "analysis_s": 0.6801,
+      "coverage": {
+        "center": {
+          "fully_visible_windows": 0,
+          "labelled_windows": 0,
+          "estimated_face_height_px_when_visible": null
+        },
+        "fit_blur": {
+          "fully_visible_windows": 0,
+          "labelled_windows": 0,
+          "estimated_face_height_px_when_visible": null
+        },
+        "general_shot": {
+          "fully_visible_windows": 0,
+          "labelled_windows": 0,
+          "estimated_face_height_px_when_visible": null
+        },
+        "speaker_forced": {
+          "fully_visible_windows": 0,
+          "labelled_windows": 0,
+          "estimated_face_height_px_when_visible": null
+        }
+      }
+    }
+  },
+  "video_input_sha256": {
+    "wikimania": "186a13b008230379bcf3e3f6a29513a379ac4f5348e5a5d6e5d7d7795997a7fc",
+    "steel": "4a787dcd18245b5741e8fb1484de28aa157b9ff5ea4f6aa879d51673b9672b4a",
+    "interview": "423672a6e0e8f53e8548858f976643d3dc1166041924f9a59c1a670a7fd36fed"
+  },
+  "runtime": {
+    "os": "Windows",
+    "device": "CPU",
+    "python": "3.11.14",
+    "opencv": "5.0.0",
+    "numpy": "2.4.6",
+    "ffmpeg": "9.0.2"
+  },
+  "reference": {
+    "clock": "seconds in prepared 30-fps excerpt",
+    "box_format": "x, y, width, height in prepared source pixels",
+    "wikimania": {
+      "source_start_s": 0,
+      "boxes": [
+        [
+          78,
+          42,
+          45,
+          54
+        ],
+        [
+          216,
+          52,
+          40,
+          50
+        ]
+      ],
+      "label_source": "reviewed source frames and the locally timed dialogue guide, excluding pauses and turns",
+      "speech": [
+        [
+          1.2,
+          9.7,
+          1
+        ],
+        [
+          10.7,
+          17.9,
+          1
+        ],
+        [
+          18.5,
+          24.9,
+          1
+        ],
+        [
+          25.4,
+          32.1,
+          0
+        ],
+        [
+          32.6,
+          40.8,
+          0
+        ]
+      ]
+    },
+    "steel": {
+      "source_start_s": 28,
+      "boxes": [
+        [
+          197,
+          20,
+          47,
+          63
+        ],
+        [
+          355,
+          30,
+          43,
+          61
+        ]
+      ],
+      "label_source": "official English caption timings and the source two-shot, excluding turn boundaries and pauses",
+      "speech": [
+        [
+          0.2,
+          2.4,
+          0
+        ],
+        [
+          3.0,
+          5.75,
+          1
+        ],
+        [
+          6.7,
+          7.8,
+          0
+        ],
+        [
+          9.2,
+          13.8,
+          0
+        ]
+      ]
+    },
+    "interview": {
+      "source_start_s": 0,
+      "boxes": [
+        [
+          132,
+          124,
+          102,
+          108
+        ],
+        [
+          407,
+          35,
+          102,
+          129
+        ]
+      ],
+      "label_source": "control: both mouths are covered and the camera moves. Test routing behavior without assigning speaker truth.",
+      "speech": []
+    }
+  },
+  "source_file_urls": {
+    "wikimania": "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5b/Wikimania_2026_%E2%80%93_Virtual_room_Interviews.webm/Wikimania_2026_%E2%80%93_Virtual_room_Interviews.webm.240p.vp9.webm",
+    "steel": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cb/Tears_of_Steel_1080p.webm/Tears_of_Steel_1080p.webm.360p.vp9.webm",
+    "interview": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Entrevista_1.webm"
+  },
+  "steel_en_srt_sha256": "ce9578f6fe098a5821045a38884b229160f9e7ba27890448a92f5be330c6e6fe",
+  "local_factory_regressions": {
+    "tests": "tests/test_s2_approval_render.py",
+    "selector": "shared or same_inputs_render",
+    "passed": 3,
+    "deselected": 52
+  }
+}
