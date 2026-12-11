@@ -252,3 +252,8 @@
 
 .review-source-rights { min-inline-size:0; overflow-wrap:anywhere; }
 .review-source-rights fieldset { min-inline-size:0; }
+.review-video[data-playable=false] { aspect-ratio:auto; min-block-size:clamp(170px, 26vh, 256px); display:grid; }
+.review-video[data-playable=false] .review-video__tag:empty { display:none; }
+.review-caption-settings { display:grid; gap:var(--s-2); padding-block-start:var(--s-3); border-top:1px solid var(--line); }
+.review-caption-settings > h3 { font-size:var(--fs-md); }
+.review-caption-settings > label:has(input[type=checkbox]) { display:flex; align-items:center; min-block-size:32px; }

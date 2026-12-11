@@ -385,7 +385,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             setSelectedMaster(playbackIdentity); setVideoMode("master");
           }}>{c.master}<span className={ready ? "review-live-dot" : ""} /></button>
         </div>
-        <div className="review-video">
+        <div className="review-video" data-playable={Boolean(src && !mediaFailed)}>
           {src && !mediaFailed ? <video key={videoMode === "master" ? playbackIdentity : src} ref={video} src={src} controls preload="metadata" playsInline aria-label={c.player}
             onError={() => setMediaFailed(true)} onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
             <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
@@ -447,6 +447,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}>{Object.entries(framingLabels).map(([policy, label]) => <option key={policy} value={policy}>{label}</option>)}</select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
+          <section className="review-caption-settings" aria-labelledby={uiId + "-captions-title"}>
+          <h3 id={uiId + "-captions-title"}>{lang === "ru" ? "Настройки субтитров" : "Caption settings"}</h3>
           <label><input type="checkbox" checked={draft.captions} disabled={!canWrite} aria-describedby={uiId + "-captions-help"}
             onChange={e => setDraft({ ...draft, captions: e.target.checked, openedit: e.target.checked ? draft.openedit : null })} /> {c.captions}</label>
           <p id={uiId + "-captions-help"} className="review-muted">{c.captionsHelp}</p>
@@ -467,6 +469,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             </> : <p className="review-muted">{c.selectCaptionWord}</p>}
             {invalidCaption && <p id={uiId + "-word-error"} className="review-alert">{c.invalidCaptionWord}</p>}
           </>}
+          </section>
           </>}
         </div>
       </div>

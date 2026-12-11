@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import { Button, Card, Field } from "../components/primitives";
+import { Badge, Button, Card, Field } from "../components/primitives";
 import { ErrorState } from "../components/states";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
@@ -55,23 +55,34 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const data=q.data, busy=mutation.isPending;
   const send:Send=(path,method,body)=>{if(lock.current) return;lock.current=true;setNotice("");mutation.mutate({path,method,body});};
   const localDay=day||dateInput(data.timezone);
+  const saved = data.profile;
+  const automatic = Boolean(saved?.automation);
   const profile = <ProfileEditor data={data} slug={slug} send={send} busy={busy}/>;
   const schedule = <div className="stack-sm">
+    <div className="daily-schedule" role="group" aria-label={t("Сохранённое расписание", "Saved schedule")}>
+      <Badge tone={saved?.enabled ? "ok" : "neutral"}>
+        {saved?.enabled ? t("Расписание включено", "Schedule enabled") : saved ? t("Приостановлено", "Paused") : t("Профиль не настроен", "Profile needs setup")}
+      </Badge>
+      {saved && <p><strong className="mono">{saved.local_time}</strong> · {data.timezone}</p>}
+      <p className="muted">{automatic
+        ? t("Выпуск готовится до ручной проверки в Review. Выберите дату для разового запуска.", "An episode runs through to human review. Select a date to run it once.")
+        : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>
+    </div>
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
       <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
-      <Button disabled={busy||!data.profile?.enabled||!localDay} onClick={()=>send(data.profile?.automation?"/episodes":"/prepare",
-        "POST",{day:localDay,expected_version:data.profile?.version})}>
-        {data.profile?.automation?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
+      <Button variant="primary" disabled={busy||!saved?.enabled||!localDay} onClick={()=>send(automatic?"/episodes":"/prepare",
+        "POST",{day:localDay,expected_version:saved?.version})}>
+        {automatic?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>
-    <DailyEpisodes root={root} slug={slug}/>
-    {!data.profile?.automation && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
+    <DailyEpisodes root={root} slug={slug} automatic={automatic}/>
+    {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
   const entries = data.entries.length > 0 && <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
     sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul>;
   return <div className="stack social-daily">
     {dedicated ? <div className="social-grid">
-      <Card title={t("Профиль выпусков", "Daily profile")}>{profile}</Card>
       <Card title={t("Подготовка задания", "Assignment")}>{schedule}</Card>
+      <Card title={t("Профиль выпусков", "Daily profile")}>{profile}</Card>
     </div> : <>{profile}{schedule}</>}
     {entries}
   </div>;
@@ -127,16 +138,16 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
     <label><input type="checkbox" checked={!!policy} onChange={e=>setDraft({...values,automation:e.target.checked ?
         {rights:"OWN",evidence:"",captions:true,partner_banner:null} : null})}/>
       {t("Автоматически собирать выпуск до Review","Build the episode automatically through Review")}</label>
-    {policy && <fieldset className="stack-sm" disabled={uploading||busy}>
+    {policy && <fieldset className="stack-sm daily-profile-fields" disabled={uploading||busy}>
       <legend>{t("Локальная подготовка выпуска","Local episode production")}</legend>
       <p>{t("Русский шаблон, один вымышленный персонаж, три сцены по 5 с. Используются настроенные локальные llama.cpp, Piper и ComfyUI.",
         "Use a Russian template with one fictional character and three five-second shots. Requires local llama.cpp, Piper and ComfyUI.")}</p>
-      <label>{t("Права на монтаж","Editing rights")} <select value={policy.rights}
+      <label>{t("Права на монтаж","Editing rights")} <select className="input" value={policy.rights}
         onChange={e=>setDraft({...values,automation:{...policy,rights:e.target.value as AutoPolicy["rights"]}})}>
         <option value="OWN">{t("Собственные материалы","Owned materials")}</option>
         <option value="LICENSED">{t("По лицензии","Licensed")}</option></select></label>
       <label>{t("Основание для локального выпуска","Permission for local episode production")}
-        <input maxLength={300} value={policy.evidence} onChange={e=>setDraft({...values,automation:{...policy,evidence:e.target.value}})}/></label>
+        <input className="input" maxLength={300} value={policy.evidence} onChange={e=>setDraft({...values,automation:{...policy,evidence:e.target.value}})}/></label>
       <label><input type="checkbox" checked={policy.captions}
         onChange={e=>setDraft({...values,automation:{...policy,captions:e.target.checked}})}/>{t("Добавить субтитры","Add subtitles")}</label>
       <DailyPartnerBanner value={policy.partner_banner} disabled={uploading||busy}

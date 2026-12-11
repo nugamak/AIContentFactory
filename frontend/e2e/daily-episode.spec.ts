@@ -11,6 +11,7 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
   let releaseStart: () => void = () => {};
   const start = new Promise<void>(resolve => { releaseStart = resolve; });
   let state = "RUNNING";
+  let reason: string | null = null;
   await page.route("**/api/**", route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
@@ -25,9 +26,9 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
       return start.then(() => route.fulfill({ json: { job_id: "episode" } }));
     }
     if (path === request) {
-      return route.fulfill({ json: { episodes: starts.length ? [{ job_id: "episode", entry_id: "entry", state,
+      return route.fulfill({ json: { episodes: starts.length ? [{ job_id: "episode", entry_id: "entry", state, reason,
         scenes: { a: "COMPLETED", b: "RUNNING", c: "QUEUED" },
-        progress: state === "RUNNING" ? { phase: "SCENES" } : {
+        progress: state !== "COMPLETED" ? { phase: "SCENES" } : {
           phase: "READY", review: { run_id: "run", item_id: "item" }, master: "master",
         } }] : [] } });
     }
@@ -56,7 +57,15 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
   }
   const link = daily.getByRole("link", { name: "Open episode in Review", exact: true });
   await expect(daily.getByText("Technically verified shots 1 / 3")).toBeVisible();
+  await expect(daily.getByRole("link", { name: "Open job queue" })).toHaveAttribute("href", "/queue?account=gaming");
   await expect(link).toHaveCount(0);
+  if (dedicated) {
+    state = "WAITING_RESOURCE";
+    reason = "EPISODE_LOCAL_GPU_REQUIRED";
+    await expect(daily.getByText(/Waiting for a GPU\. Check the GPU worker/)).toBeVisible();
+    await expect(link).toHaveCount(0);
+    reason = null;
+  }
   state = "COMPLETED";
   await expect(link).toHaveAttribute("href", "/a/gaming/review?run=run&clip=item");
 };

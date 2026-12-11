@@ -363,7 +363,8 @@ function RecentErrors() {
 
 export function Dashboard() {
   const { t, lang } = useI18n();
-  const { target } = useCurrentAccount();
+  const { accounts, target } = useCurrentAccount();
+  const productionAccount = accounts.find((account) => account.slug === target);
   const fmt = useFmt();
   const d = t.dashboard;
   return (
@@ -378,11 +379,14 @@ export function Dashboard() {
         <div className="btn-row">
           <ButtonLink to="/accounts" icon={<Users />} variant={target ? "default" : "primary"}>{t.nav.items.accounts}</ButtonLink>
           <ButtonLink to="/providers" icon={<Cpu />}>{t.nav.items.providers}</ButtonLink>
-          {target && <>
-            <ButtonLink to={accountPath(target, "daily")} icon={<CalendarDays />} variant="primary">{t.nav.items.daily}</ButtonLink>
-            <ButtonLink to={accountPath(target, "review")} icon={<Clapperboard />}>{t.nav.items.review}</ButtonLink>
-          </>}
         </div>
+        {productionAccount && <div className="studio-start__account">
+          <p>{lang === "ru" ? "Рабочий аккаунт" : "Production account"} <strong>{productionAccount.name}</strong></p>
+          <div className="btn-row">
+            <ButtonLink to={accountPath(productionAccount.slug, "daily")} icon={<CalendarDays />} variant="primary">{t.nav.items.daily}</ButtonLink>
+            <ButtonLink to={accountPath(productionAccount.slug, "review")} icon={<Clapperboard />}>{t.nav.items.review}</ButtonLink>
+          </div>
+        </div>}
       </section>
       <div className="dash-hero"><NowCard /><WorkersSummary /></div>
       <div className="dash-grid">

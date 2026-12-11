@@ -1,18 +1,19 @@
-import { FileCode2, Users } from "lucide-react";
+import { Cpu, Users } from "lucide-react";
 import { useAccounts } from "../api/hooks";
 import { AccountCard } from "../components/AccountCard";
 import { PageHeader } from "../components/PageHeader";
-import { Callout, Card, SkeletonRows } from "../components/primitives";
+import { ButtonLink, Card, SkeletonRows } from "../components/primitives";
 import { EmptyState, Fill, QueryView } from "../components/states";
 import { useI18n } from "../i18n";
 
 export function Accounts() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const accounts = useAccounts();
   const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
     <>
-      <PageHeader title={t.accounts.title} description={t.accounts.description} />
+      <PageHeader title={t.accounts.title} description={t.accounts.description}
+        actions={<ButtonLink to="/providers" icon={<Cpu />}>{t.nav.items.providers}</ButtonLink>} />
       <QueryView
         query={accounts}
         loading={
@@ -38,12 +39,18 @@ export function Accounts() {
                 <AccountCard key={a.slug} account={a} />
               ))}
             </div>
-            <Callout icon={<FileCode2 />}>
-              <Fill text={t.accounts.addHint} values={{ dir: code("configs\\accounts\\"), cmd: code("factory db seed") }} />
-            </Callout>
           </div>
         )}
       </QueryView>
+      <details className="studio-setup-guide" open={accounts.isSuccess && accounts.data.length === 0 ? true : undefined}>
+        <summary>{lang === "ru" ? "Как добавить аккаунт" : "How to add an account"}</summary>
+        <ol>
+          <li>{lang === "ru" ? "Возьмите один из файлов в" : "Use an existing profile in"} {code("configs/accounts/")}
+            {" "}{lang === "ru" ? "как шаблон для нового канала." : "as the template for the new channel."}</li>
+          <li>{lang === "ru" ? "Сохраните профиль с новым slug и выполните" : "Save the profile with a new slug and run"} {code(".\\factory.cmd db seed")}.</li>
+          <li>{lang === "ru" ? "Обновите страницу. Подключения площадок находятся в настройках аккаунта." : "Refresh the page. Destination connections are under the new account’s settings."}</li>
+        </ol>
+      </details>
     </>
   );
 }
