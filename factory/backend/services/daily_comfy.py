@@ -61,7 +61,7 @@ def _graph(packet, shot, goal, prompt_id):
                       width=144, height=256, length=25, batch_size=1, strength=1),
             "7": node("ModelSamplingSD3", model=["1", 0], shift=8),
             "8": node("KSampler", model=["7", 0], seed=int(digest[:8], 16) + number, steps=4, cfg=4,
-                      sampler_name="euler", scheduler="simple", positive=["6", 0], negative=["6", 0],
+                      sampler_name="euler", scheduler="simple", positive=["6", 0], negative=["6", 1],
                       latent_image=["6", 2], denoise=1),
             "9": node("VAEDecode", samples=["8", 0], vae=["3", 0]),
             "10": node("CreateVideo", images=["9", 0], fps=5),
@@ -148,13 +148,26 @@ def _observe(ctx, service, prompt, prefix, saved):
     end = monotonic() + OBSERVE_SECONDS
     absent = 0
     phase = saved.get("phase")
+    shot = ctx.payload["request"]["extra_data"]["factory_shot"]
     while monotonic() < end:
         ctx.check_cancelled()
         ctx.report_progress(deadline_in_s=55)
-        queue = service.queue()
         history = service.history(prompt)
+        current = "OUTCOME_UNKNOWN"
+        if history is None:
+            queue = service.queue_records()
+            for key, state in (("queue_pending", "QUEUED_REMOTE"), ("queue_running", "RUNNING_REMOTE")):
+                records = [record for record in queue[key] if record[1] == prompt]
+                if any(not comfy_wire.matching_shot(record, prompt, shot) for record in records):
+                    raise PermanentJobError("COMFY_OUTPUT_IDENTITY_CHANGED")
+                if records:
+                    current = state
+            if current == "OUTCOME_UNKNOWN":
+                # The prompt can finish after the initial history check and leave the queue.
+                history = service.history(prompt)
         if history is not None:
-            if not isinstance(history, dict) or not isinstance(history.get("status"), dict):
+            if (not isinstance(history, dict) or not isinstance(history.get("status"), dict)
+                    or not comfy_wire.matching_shot(history.get("prompt"), prompt, shot)):
                 raise PermanentJobError("COMFY_OUTPUT_IDENTITY_CHANGED")
             status = history["status"]
             if status.get("status_str") != "success" or status.get("completed") is not True:
@@ -169,8 +182,6 @@ def _observe(ctx, service, prompt, prefix, saved):
                 raise PermanentJobError("COMFY_OUTPUT_IDENTITY_CHANGED")
             yield output[0]["filename"]
             return
-        current = ("RUNNING_REMOTE" if prompt in queue["queue_running"] else
-                   "QUEUED_REMOTE" if prompt in queue["queue_pending"] else "OUTCOME_UNKNOWN")
         if current != phase:
             _save(ctx, current)
             phase = current
