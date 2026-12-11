@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, Captions, Clapperboard, Compass, Cpu, FileText, Film, Layers, Plug, Radio, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, Captions, Clapperboard, Compass, Cpu, FileText, Film, Layers, Maximize2, Plug, Radio, Users } from "lucide-react";
 import { useEffect } from "react";
 import { copy } from "./copy";
 import preview from "./review-preview.webp";
@@ -63,7 +63,10 @@ export default function Landing() {
           <figure className="landing-preview">
             <div className="landing-preview__bar"><Film aria-hidden />{t.hero.preview}<span>REVIEW</span></div>
             <img src={preview} width={1100} height={940} alt={t.hero.alt} fetchPriority="high" />
-            <figcaption>{t.hero.sample}</figcaption>
+            <figcaption>
+              <span>{t.hero.sample}</span>
+              <a href={preview}><Maximize2 aria-hidden />{t.hero.enlarge}</a>
+            </figcaption>
           </figure>
         </section>
 
@@ -78,6 +81,10 @@ export default function Landing() {
                 return <li key={title}><Icon aria-hidden /><h3>{title}</h3><p>{description}</p></li>;
               })}
             </ol>
+            <aside className="landing-daily" aria-labelledby="landing-daily-title">
+              <CalendarClock aria-hidden />
+              <div><h3 id="landing-daily-title">{t.workflow.daily.title}</h3><p>{t.workflow.daily.description}</p></div>
+            </aside>
           </div>
         </section>
 

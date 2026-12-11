@@ -62,5 +62,5 @@ Use the [SLT instructions](RHVOICE_SLT_TRIAL.md) to create the five recordings w
 ```text
 node tools/oss-probes/compare_spoken_sidecars.mjs OPENSCENE_SOURCE_DIRECTORY SLT_CORPUS
 python tools/oss-probes/compare_spoken_boundaries.py PINNED_OPENSHORTS/clip_selection.py SLT_CORPUS/receipt.json
-python tools/oss-probes/check_portfolio_snapshot.py docs/oss/OSS_COMPLETE_INVENTORY.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261203.csv
+python tools/oss-probes/check_portfolio_snapshot.py docs/oss/OSS_COMPLETE_INVENTORY.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261203.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261210_ADDITIONS.csv
 ```
