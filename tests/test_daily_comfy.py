@@ -11,6 +11,7 @@ from factory.backend.core.ids import sha256_hex
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
 from factory.backend.jobs.queue import JobQueue
+from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import daily_comfy
 from factory.backend.workers.context import JobContext, ResourceUnavailable
@@ -84,6 +85,9 @@ def test_dropped_ack_restart_and_verified_scene_attachment(ready, tmp_path, monk
         def queue(self):
             return {"queue_running": set(), "queue_pending": set()}
 
+        def queue_records(self):
+            return {"queue_running": [], "queue_pending": []}
+
         def json(self, method, route, *, json):
             with engine.connect() as conn:
                 journal = conn.scalar(select(Job.result).where(Job.id == initial["job_id"]))
@@ -130,6 +134,7 @@ def test_ambiguous_submission_and_vram_guard(ready, monkeypatch):
     monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext(resource))
     sent = []
     upstream = SimpleNamespace(queue=lambda: {"queue_pending": set(), "queue_running": set()},
+        queue_records=lambda: {"queue_pending": [], "queue_running": []},
         history=lambda prompt: None, video=lambda *_: None,
         json=lambda *_, **kw: sent.append(kw) or {})
     monkeypatch.setattr(comfy_wire, "Comfy", lambda _: nullcontext(upstream))
@@ -157,6 +162,40 @@ def test_abandoned_remote_task_blocks_another_gpu_owner(ready, monkeypatch):
         assert lock.acquire(owner(first["job_id"]), timeout_s=0.1).acquired
     finally:
         lock.close()
+
+
+@pytest.mark.parametrize("source", ["history", "queue", "queue_to_history"])
+def test_observation_rejects_a_provider_record_for_another_frozen_scene(source):
+    prompt = str(uuid4())
+    shot = {"plan_id": str(uuid4()), "plan_version": 1, "plan_sha256": "a" * 64, "scene_id": str(uuid4())}
+    wrong = [0, prompt, {}, {"factory_shot": {**shot, "scene_id": str(uuid4())}}]
+    terminal = {"prompt": wrong, "status": {"status_str": "success", "completed": True}}
+    history = iter({"history": [terminal], "queue": [None], "queue_to_history": [None, terminal]}[source])
+    service = SimpleNamespace(history=lambda _: next(history), queue_records=lambda: {
+        "queue_running": [wrong] if source == "queue" else [], "queue_pending": []})
+    ctx = SimpleNamespace(payload={"request": {"extra_data": {"factory_shot": shot}}},
+                          check_cancelled=lambda: None, report_progress=lambda **_: None)
+    with pytest.raises(PermanentJobError, match="COMFY_OUTPUT_IDENTITY_CHANGED"):
+        next(daily_comfy._observe(ctx, service, prompt, "fixture", {}))
+
+
+def test_completed_history_is_usable_without_reading_the_queue():
+    prompt = str(uuid4())
+    shot = {"plan_id": str(uuid4()), "plan_version": 1, "plan_sha256": "a" * 64, "scene_id": str(uuid4())}
+    filename = f"aaaaaaaaaaaa-shot-1-{prompt}_00001_.mp4"
+    terminal = {"prompt": [0, prompt, {}, {"factory_shot": shot}],
+                "status": {"status_str": "success", "completed": True},
+                "outputs": {"11": {"images": [{"filename": filename, "type": "output", "subfolder": "factory"}]}}}
+    service = SimpleNamespace(history=lambda _: terminal)  # There is no auxiliary queue route.
+    ctx = SimpleNamespace(payload={"request": {"extra_data": {"factory_shot": shot}}},
+                          check_cancelled=lambda: None, report_progress=lambda **_: None)
+    assert list(daily_comfy._observe(ctx, service, prompt, "fixture", {})) == [filename]
+
+
+def test_provider_revision_must_be_an_integer():
+    shot = {"plan_version": 1}
+    for wrong in (True, 1.0, "1"):
+        assert not comfy_wire.matching_shot([0, "job", {}, {"factory_shot": {"plan_version": wrong}}], "job", shot)
 
 
 def test_provider_output_must_match_the_local_job_name():
