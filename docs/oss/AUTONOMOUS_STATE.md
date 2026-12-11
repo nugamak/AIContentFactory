@@ -32,6 +32,8 @@ Continue the stage-placement/ShotPlan integration and independent portfolio rese
 
 The [Purffle shorts qualification](PURFFLE_SHORTS_20261211.md) connects optional internal pause shortening to the existing long-video S1 and Review flow. The trial uses Russian and English recordings, a shared output clock, stereo and a recovered render job. The independent next quality trial should compare overlapping speech against manually annotated word edges before changing candidate selection or automatic framing.
 
+The [AMI overlap benchmark](AMI_OVERLAP_20261211.md) measured nine real English meeting windows and compared the current pause planner with two conservative vetoes. A Silero veto reduced labelled words losing at least 100 ms from 52 to 11. Continue with manually reviewed Russian conversation and quieter stereo speakers before adopting a Review guard.
+
 The [Piper character voice qualification](PIPER_AVATAR.md) completed two saved voice versions through Avatar Studio, the GPU worker, OpenEdit and Review playback. The JSON receipt identifies both masters. Continue with supplied executor and Discovery sources and the comparative listening ballot.
 
 December 4 checkpoint on `codex/oss-selective-takes`: the exact supplied open-story is pinned separately, nine optics cases run against structured previs, and three whole Review masters exist for the original, saved alternate and new take. [Source decisions, queue measurements and reproducible checks](OPEN_STORY_AND_TAKES.md). Next evaluate stage-to-world placement and camera frustum using Factory cast/props, after the [native Blender import and export](EDITABLE_TIMELINE.md#desktop-editor-qualification). The portfolio now includes 287 GitHub repositories. The entries below record earlier checkpoints.

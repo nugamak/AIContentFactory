@@ -1,0 +1,1141 @@
+{
+  "annotation_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+  "audio_mirror_sha": "722d8891643e1e4dc62cfd0d198fa05a1646c3cc",
+  "audio_sha256": {
+    "ES2004a": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+    "IS1009a": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1",
+    "TS3003a": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d"
+  },
+  "asr_model": "Systran/faster-whisper-small",
+  "asr_revision": "536b0662742c02347bc0e980a01041f333bce120",
+  "asr_versions": {
+    "backend": "1",
+    "ctranslate2": "4.8.3",
+    "faster_whisper": "1.2.1",
+    "onnxruntime": "1.31.0",
+    "numpy": "2.4.6",
+    "tokenizers": "0.23.3"
+  },
+  "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+  "silence_gate": "-42 dB, at least 0.3 s",
+  "window_us": 30000000,
+  "windows": [
+    {
+      "meeting": "ES2004a",
+      "start_us": 480000000,
+      "role": "overlap",
+      "annotated_words": 89,
+      "annotated_overlap_us": 8380000,
+      "asr_words": 59,
+      "asr_elapsed_s": 8.744,
+      "edges": {
+        "unique_word_matches": 54,
+        "edge_error_ge_100ms": 21,
+        "p90_edge_error_us": 320000
+      },
+      "input_pcm_sha256": "ed2d00fbac7293c4c842ac476ab9a93b943b0a8524c5c126e01ac07934893b0d",
+      "transcript_sha256": "6360bb0441c46073f96956b361f8e50c0cdc751ef36099b77777ede31446716d",
+      "factory": {
+        "cuts_us": [
+          [
+            3366666,
+            8300000
+          ],
+          [
+            10166666,
+            13033333
+          ],
+          [
+            14700000,
+            17666666
+          ],
+          [
+            21566666,
+            22100000
+          ],
+          [
+            24600000,
+            25233333
+          ],
+          [
+            28633333,
+            28966666
+          ]
+        ],
+        "count": 6,
+        "removed_us": 12266667,
+        "annotated_speech_removed_us": 7916667,
+        "annotated_overlap_removed_us": 2513334,
+        "annotated_words_touched": 23,
+        "annotated_words_losing_ge_100ms": 20,
+        "most_affected_words": [
+          {
+            "channel": "D",
+            "start_us": 14250000,
+            "end_us": 17780000,
+            "removed_us": 2966666
+          },
+          {
+            "channel": "D",
+            "start_us": 3020000,
+            "end_us": 4680000,
+            "removed_us": 1313334
+          },
+          {
+            "channel": "D",
+            "start_us": 9700000,
+            "end_us": 11410000,
+            "removed_us": 1243334
+          },
+          {
+            "channel": "B",
+            "start_us": 10470000,
+            "end_us": 11340000,
+            "removed_us": 870000
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            4300000,
+            8300000
+          ],
+          [
+            11566666,
+            13033333
+          ],
+          [
+            15300000,
+            17433333
+          ]
+        ],
+        "count": 3,
+        "removed_us": 7600000,
+        "annotated_speech_removed_us": 3406666,
+        "annotated_overlap_removed_us": 513333,
+        "annotated_words_touched": 7,
+        "annotated_words_losing_ge_100ms": 6,
+        "most_affected_words": [
+          {
+            "channel": "D",
+            "start_us": 14250000,
+            "end_us": 17780000,
+            "removed_us": 2133333
+          },
+          {
+            "channel": "D",
+            "start_us": 7100000,
+            "end_us": 7710000,
+            "removed_us": 610000
+          },
+          {
+            "channel": "C",
+            "start_us": 7430000,
+            "end_us": 7820000,
+            "removed_us": 390000
+          },
+          {
+            "channel": "D",
+            "start_us": 3020000,
+            "end_us": 4680000,
+            "removed_us": 380000
+          }
+        ]
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            4300000,
+            6933333
+          ],
+          [
+            7900000,
+            8300000
+          ],
+          [
+            11566666,
+            12766666
+          ],
+          [
+            15300000,
+            17200000
+          ]
+        ],
+        "count": 4,
+        "removed_us": 6133334,
+        "annotated_speech_removed_us": 2320000,
+        "annotated_overlap_removed_us": 200000,
+        "annotated_words_touched": 3,
+        "annotated_words_losing_ge_100ms": 3,
+        "most_affected_words": [
+          {
+            "channel": "D",
+            "start_us": 14250000,
+            "end_us": 17780000,
+            "removed_us": 1900000
+          },
+          {
+            "channel": "D",
+            "start_us": 3020000,
+            "end_us": 4680000,
+            "removed_us": 380000
+          },
+          {
+            "channel": "C",
+            "start_us": 4480000,
+            "end_us": 4720000,
+            "removed_us": 240000
+          }
+        ]
+      }
+    },
+    {
+      "meeting": "ES2004a",
+      "start_us": 360000000,
+      "role": "overlap",
+      "annotated_words": 88,
+      "annotated_overlap_us": 6600000,
+      "asr_words": 75,
+      "asr_elapsed_s": 8.409,
+      "edges": {
+        "unique_word_matches": 63,
+        "edge_error_ge_100ms": 32,
+        "p90_edge_error_us": 240000
+      },
+      "input_pcm_sha256": "1464636c13a033fc47b0323fc379b0953620ad68681a3120b07d838264a9264f",
+      "transcript_sha256": "444474966c58d643afd1586da51a55d624756960df5fb7468772b1bf30a6e57d",
+      "factory": {
+        "cuts_us": [
+          [
+            7166666,
+            11333333
+          ],
+          [
+            18233333,
+            19266666
+          ]
+        ],
+        "count": 2,
+        "removed_us": 5200000,
+        "annotated_speech_removed_us": 1380001,
+        "annotated_overlap_removed_us": 483334,
+        "annotated_words_touched": 3,
+        "annotated_words_losing_ge_100ms": 3,
+        "most_affected_words": [
+          {
+            "channel": "D",
+            "start_us": 17900000,
+            "end_us": 18940000,
+            "removed_us": 706667
+          },
+          {
+            "channel": "A",
+            "start_us": 6840000,
+            "end_us": 7840000,
+            "removed_us": 673334
+          },
+          {
+            "channel": "C",
+            "start_us": 6900000,
+            "end_us": 7650000,
+            "removed_us": 483334
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            7966666,
+            11000000
+          ]
+        ],
+        "count": 1,
+        "removed_us": 3033334,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            7966666,
+            8733333
+          ],
+          [
+            9700000,
+            10000000
+          ],
+          [
+            10366666,
+            11000000
+          ]
+        ],
+        "count": 3,
+        "removed_us": 1700000,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      }
+    },
+    {
+      "meeting": "ES2004a",
+      "start_us": 150000000,
+      "role": "control",
+      "annotated_words": 75,
+      "annotated_overlap_us": 0,
+      "asr_words": 73,
+      "asr_elapsed_s": 7.777,
+      "edges": {
+        "unique_word_matches": 59,
+        "edge_error_ge_100ms": 31,
+        "p90_edge_error_us": 570000
+      },
+      "input_pcm_sha256": "1107e55cbf90d67491bd8bdc32945a1005315fbf21c32e73803acc7203f4bf9e",
+      "transcript_sha256": "e981450106316894f873ed240247ebbf476113b0ed48890476c79098fc6981a1",
+      "factory": {
+        "cuts_us": [
+          [
+            6366666,
+            6800000
+          ],
+          [
+            8766666,
+            9566666
+          ],
+          [
+            10833333,
+            11800000
+          ],
+          [
+            17800000,
+            20300000
+          ],
+          [
+            24166666,
+            24700000
+          ]
+        ],
+        "count": 5,
+        "removed_us": 5233334,
+        "annotated_speech_removed_us": 1973335,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 8,
+        "annotated_words_losing_ge_100ms": 7,
+        "most_affected_words": [
+          {
+            "channel": "B",
+            "start_us": 8280000,
+            "end_us": 9400000,
+            "removed_us": 633334
+          },
+          {
+            "channel": "B",
+            "start_us": 23370000,
+            "end_us": 24480000,
+            "removed_us": 313334
+          },
+          {
+            "channel": "B",
+            "start_us": 5570000,
+            "end_us": 6630000,
+            "removed_us": 263334
+          },
+          {
+            "channel": "B",
+            "start_us": 24480000,
+            "end_us": 25080000,
+            "removed_us": 220000
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            18466666,
+            19866666
+          ]
+        ],
+        "count": 1,
+        "removed_us": 1400000,
+        "annotated_speech_removed_us": 90000,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 1,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 18790000,
+            "end_us": 18880000,
+            "removed_us": 90000
+          }
+        ]
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            18466666,
+            19866666
+          ]
+        ],
+        "count": 1,
+        "removed_us": 1400000,
+        "annotated_speech_removed_us": 90000,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 1,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 18790000,
+            "end_us": 18880000,
+            "removed_us": 90000
+          }
+        ]
+      }
+    },
+    {
+      "meeting": "IS1009a",
+      "start_us": 480000000,
+      "role": "overlap",
+      "annotated_words": 79,
+      "annotated_overlap_us": 7570000,
+      "asr_words": 60,
+      "asr_elapsed_s": 27.992,
+      "edges": {
+        "unique_word_matches": 43,
+        "edge_error_ge_100ms": 27,
+        "p90_edge_error_us": 280000
+      },
+      "input_pcm_sha256": "00fc294caa116d71d9108b4f5dcf3c465b9adead46cb9493341bad4ab91a209e",
+      "transcript_sha256": "cc475225c4472cd4a8261e738ba987efaa8bb45037b3e9c3d4ee1991ede1cd21",
+      "factory": {
+        "cuts_us": [
+          [
+            15666666,
+            16333333
+          ]
+        ],
+        "count": 1,
+        "removed_us": 666667,
+        "annotated_speech_removed_us": 13334,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 1,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": [
+          {
+            "channel": "B",
+            "start_us": 15040000,
+            "end_us": 15680000,
+            "removed_us": 13334
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [],
+        "count": 0,
+        "removed_us": 0,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      },
+      "combined": {
+        "cuts_us": [],
+        "count": 0,
+        "removed_us": 0,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      }
+    },
+    {
+      "meeting": "IS1009a",
+      "start_us": 330000000,
+      "role": "overlap",
+      "annotated_words": 40,
+      "annotated_overlap_us": 3990000,
+      "asr_words": 26,
+      "asr_elapsed_s": 14.515,
+      "edges": {
+        "unique_word_matches": 14,
+        "edge_error_ge_100ms": 7,
+        "p90_edge_error_us": 1180000
+      },
+      "input_pcm_sha256": "8aacfd9786040ac1ab050b0d50e47a9ebe788346f7b89dbb0025b3f092397200",
+      "transcript_sha256": "45a49f5a6d95d5fb4a50a77c9e11cdde6046365fe4df96c6086b90ccbfb50436",
+      "factory": {
+        "cuts_us": [
+          [
+            10966666,
+            18000000
+          ],
+          [
+            19533333,
+            25600000
+          ]
+        ],
+        "count": 2,
+        "removed_us": 13100000,
+        "annotated_speech_removed_us": 576667,
+        "annotated_overlap_removed_us": 10000,
+        "annotated_words_touched": 3,
+        "annotated_words_losing_ge_100ms": 2,
+        "most_affected_words": [
+          {
+            "channel": "C",
+            "start_us": 17670000,
+            "end_us": 18310000,
+            "removed_us": 330000
+          },
+          {
+            "channel": "B",
+            "start_us": 18780000,
+            "end_us": 19780000,
+            "removed_us": 246667
+          },
+          {
+            "channel": "B",
+            "start_us": 17990000,
+            "end_us": 18180000,
+            "removed_us": 10000
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            10966666,
+            17333333
+          ],
+          [
+            20466666,
+            25600000
+          ]
+        ],
+        "count": 2,
+        "removed_us": 11500000,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      },
+      "combined": {
+        "cuts_us": [],
+        "count": 0,
+        "removed_us": 0,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      }
+    },
+    {
+      "meeting": "IS1009a",
+      "start_us": 240000000,
+      "role": "control",
+      "annotated_words": 60,
+      "annotated_overlap_us": 0,
+      "asr_words": 50,
+      "asr_elapsed_s": 7.114,
+      "edges": {
+        "unique_word_matches": 42,
+        "edge_error_ge_100ms": 22,
+        "p90_edge_error_us": 640000
+      },
+      "input_pcm_sha256": "9fe1ebb303143cc44f9eefc69673da29351dec21ff76be55e4db4cab51288a0c",
+      "transcript_sha256": "e42d0a8f01c8801c298242cd7ec24b97c0c68936f66b5f40d295e6cb3d7b5902",
+      "factory": {
+        "cuts_us": [
+          [
+            5200000,
+            7833333
+          ],
+          [
+            9666666,
+            11366666
+          ],
+          [
+            12166666,
+            12600000
+          ],
+          [
+            15566666,
+            19833333
+          ]
+        ],
+        "count": 4,
+        "removed_us": 9033334,
+        "annotated_speech_removed_us": 4230002,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 6,
+        "annotated_words_losing_ge_100ms": 5,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 15440000,
+            "end_us": 17360000,
+            "removed_us": 1793334
+          },
+          {
+            "channel": "D",
+            "start_us": 9220000,
+            "end_us": 11040000,
+            "removed_us": 1373334
+          },
+          {
+            "channel": "A",
+            "start_us": 11800000,
+            "end_us": 12700000,
+            "removed_us": 433334
+          },
+          {
+            "channel": "A",
+            "start_us": 17420000,
+            "end_us": 17740000,
+            "removed_us": 320000
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            6166666,
+            7833333
+          ],
+          [
+            16900000,
+            19533333
+          ]
+        ],
+        "count": 2,
+        "removed_us": 4300000,
+        "annotated_speech_removed_us": 840000,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 3,
+        "annotated_words_losing_ge_100ms": 2,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 15440000,
+            "end_us": 17360000,
+            "removed_us": 460000
+          },
+          {
+            "channel": "A",
+            "start_us": 17420000,
+            "end_us": 17740000,
+            "removed_us": 320000
+          },
+          {
+            "channel": "A",
+            "start_us": 17360000,
+            "end_us": 17420000,
+            "removed_us": 60000
+          }
+        ]
+      },
+      "combined": {
+        "cuts_us": [],
+        "count": 0,
+        "removed_us": 0,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      }
+    },
+    {
+      "meeting": "TS3003a",
+      "start_us": 90000000,
+      "role": "overlap",
+      "annotated_words": 52,
+      "annotated_overlap_us": 2220000,
+      "asr_words": 45,
+      "asr_elapsed_s": 10.694,
+      "edges": {
+        "unique_word_matches": 38,
+        "edge_error_ge_100ms": 23,
+        "p90_edge_error_us": 1210000
+      },
+      "input_pcm_sha256": "c677e3fb7147b7d9fe0b5840f63412a70068293dc984e24ca2d2d1d46a0d326f",
+      "transcript_sha256": "048925d089e9532b4d36b2493059fe67e15972287c536896b203ecc15c8d32eb",
+      "factory": {
+        "cuts_us": [
+          [
+            3366666,
+            3800000
+          ],
+          [
+            7600000,
+            9033333
+          ],
+          [
+            12066666,
+            16800000
+          ],
+          [
+            18633333,
+            18966666
+          ],
+          [
+            23066666,
+            26200000
+          ],
+          [
+            27033333,
+            28100000
+          ]
+        ],
+        "count": 6,
+        "removed_us": 11133334,
+        "annotated_speech_removed_us": 3950001,
+        "annotated_overlap_removed_us": 463334,
+        "annotated_words_touched": 6,
+        "annotated_words_losing_ge_100ms": 6,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 7140000,
+            "end_us": 9190000,
+            "removed_us": 1433333
+          },
+          {
+            "channel": "A",
+            "start_us": 26660000,
+            "end_us": 28320000,
+            "removed_us": 1066667
+          },
+          {
+            "channel": "A",
+            "start_us": 22640000,
+            "end_us": 23750000,
+            "removed_us": 683334
+          },
+          {
+            "channel": "D",
+            "start_us": 22770000,
+            "end_us": 23530000,
+            "removed_us": 463334
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            8300000,
+            8666666
+          ],
+          [
+            12066666,
+            16733333
+          ],
+          [
+            23766666,
+            26200000
+          ]
+        ],
+        "count": 3,
+        "removed_us": 7466667,
+        "annotated_speech_removed_us": 366666,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 1,
+        "annotated_words_losing_ge_100ms": 1,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 7140000,
+            "end_us": 9190000,
+            "removed_us": 366666
+          }
+        ]
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            8300000,
+            8666666
+          ],
+          [
+            12066666,
+            16733333
+          ],
+          [
+            23766666,
+            26200000
+          ]
+        ],
+        "count": 3,
+        "removed_us": 7466667,
+        "annotated_speech_removed_us": 366666,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 1,
+        "annotated_words_losing_ge_100ms": 1,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 7140000,
+            "end_us": 9190000,
+            "removed_us": 366666
+          }
+        ]
+      }
+    },
+    {
+      "meeting": "TS3003a",
+      "start_us": 30000000,
+      "role": "overlap",
+      "annotated_words": 44,
+      "annotated_overlap_us": 1650000,
+      "asr_words": 38,
+      "asr_elapsed_s": 10.657,
+      "edges": {
+        "unique_word_matches": 30,
+        "edge_error_ge_100ms": 20,
+        "p90_edge_error_us": 960000
+      },
+      "input_pcm_sha256": "968dfead5edc82d28345b80eb5643f02678d19a7b5c69bff58f84baf5e11b50c",
+      "transcript_sha256": "55ac4f48011044af44e7c65a114cb10e74438a887521e14998a024ec13c69d85",
+      "factory": {
+        "cuts_us": [
+          [
+            3233333,
+            5800000
+          ],
+          [
+            7500000,
+            7900000
+          ],
+          [
+            11933333,
+            12533333
+          ],
+          [
+            16233333,
+            16633333
+          ],
+          [
+            18566666,
+            21300000
+          ],
+          [
+            22166666,
+            23966666
+          ]
+        ],
+        "count": 6,
+        "removed_us": 8500000,
+        "annotated_speech_removed_us": 4496667,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 6,
+        "annotated_words_losing_ge_100ms": 6,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 21790000,
+            "end_us": 24150000,
+            "removed_us": 1800000
+          },
+          {
+            "channel": "A",
+            "start_us": 20140000,
+            "end_us": 21580000,
+            "removed_us": 1160000
+          },
+          {
+            "channel": "A",
+            "start_us": 11670000,
+            "end_us": 12740000,
+            "removed_us": 600000
+          },
+          {
+            "channel": "A",
+            "start_us": 6960000,
+            "end_us": 8090000,
+            "removed_us": 400000
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            3566666,
+            5600000
+          ],
+          [
+            19166666,
+            21300000
+          ],
+          [
+            22733333,
+            23766666
+          ]
+        ],
+        "count": 3,
+        "removed_us": 5200000,
+        "annotated_speech_removed_us": 2193333,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 2,
+        "annotated_words_losing_ge_100ms": 2,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 20140000,
+            "end_us": 21580000,
+            "removed_us": 1160000
+          },
+          {
+            "channel": "A",
+            "start_us": 21790000,
+            "end_us": 24150000,
+            "removed_us": 1033333
+          }
+        ]
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            3566666,
+            4300000
+          ],
+          [
+            4633333,
+            5600000
+          ],
+          [
+            19166666,
+            21300000
+          ],
+          [
+            22733333,
+            23766666
+          ]
+        ],
+        "count": 4,
+        "removed_us": 4866667,
+        "annotated_speech_removed_us": 2193333,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 2,
+        "annotated_words_losing_ge_100ms": 2,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 20140000,
+            "end_us": 21580000,
+            "removed_us": 1160000
+          },
+          {
+            "channel": "A",
+            "start_us": 21790000,
+            "end_us": 24150000,
+            "removed_us": 1033333
+          }
+        ]
+      }
+    },
+    {
+      "meeting": "TS3003a",
+      "start_us": 120000000,
+      "role": "control",
+      "annotated_words": 67,
+      "annotated_overlap_us": 0,
+      "asr_words": 61,
+      "asr_elapsed_s": 7.053,
+      "edges": {
+        "unique_word_matches": 54,
+        "edge_error_ge_100ms": 33,
+        "p90_edge_error_us": 470000
+      },
+      "input_pcm_sha256": "7be0b948e428e7d5ccf314176065b34b9ec0d6cc0474a9d5ffb4c80696ad06b4",
+      "transcript_sha256": "c45151f0336a58971be921a113b814d936cc9fb53722a7f117637f112a4f41e5",
+      "factory": {
+        "cuts_us": [
+          [
+            1800000,
+            2200000
+          ],
+          [
+            4600000,
+            4966666
+          ],
+          [
+            6733333,
+            7400000
+          ],
+          [
+            19633333,
+            20566666
+          ],
+          [
+            21733333,
+            23200000
+          ]
+        ],
+        "count": 5,
+        "removed_us": 3833334,
+        "annotated_speech_removed_us": 1470000,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 5,
+        "annotated_words_losing_ge_100ms": 3,
+        "most_affected_words": [
+          {
+            "channel": "A",
+            "start_us": 6800000,
+            "end_us": 8050000,
+            "removed_us": 600000
+          },
+          {
+            "channel": "A",
+            "start_us": 1280000,
+            "end_us": 2270000,
+            "removed_us": 400000
+          },
+          {
+            "channel": "A",
+            "start_us": 3980000,
+            "end_us": 5290000,
+            "removed_us": 366666
+          },
+          {
+            "channel": "A",
+            "start_us": 6090000,
+            "end_us": 6800000,
+            "removed_us": 66667
+          }
+        ]
+      },
+      "vad_guard": {
+        "cuts_us": [
+          [
+            19633333,
+            20100000
+          ],
+          [
+            22400000,
+            22900000
+          ]
+        ],
+        "count": 2,
+        "removed_us": 966667,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      },
+      "combined": {
+        "cuts_us": [
+          [
+            19633333,
+            20100000
+          ],
+          [
+            22400000,
+            22900000
+          ]
+        ],
+        "count": 2,
+        "removed_us": 966667,
+        "annotated_speech_removed_us": 0,
+        "annotated_overlap_removed_us": 0,
+        "annotated_words_touched": 0,
+        "annotated_words_losing_ge_100ms": 0,
+        "most_affected_words": []
+      }
+    }
+  ],
+  "totals": {
+    "factory": {
+      "count": 37,
+      "removed_us": 68966670,
+      "annotated_speech_removed_us": 26006674,
+      "annotated_overlap_removed_us": 3470002,
+      "annotated_words_touched": 61,
+      "annotated_words_losing_ge_100ms": 52
+    },
+    "vad_guard": {
+      "count": 17,
+      "removed_us": 41466668,
+      "annotated_speech_removed_us": 6896665,
+      "annotated_overlap_removed_us": 513333,
+      "annotated_words_touched": 14,
+      "annotated_words_losing_ge_100ms": 11
+    },
+    "combined": {
+      "count": 17,
+      "removed_us": 22533335,
+      "annotated_speech_removed_us": 4969999,
+      "annotated_overlap_removed_us": 200000,
+      "annotated_words_touched": 7,
+      "annotated_words_losing_ge_100ms": 6
+    }
+  },
+  "word_timing_totals": {
+    "unique_word_matches": 397,
+    "edge_error_ge_100ms": 216
+  },
+  "annotated_overlap_us": 30410000,
+  "base_factory_sha": "3dfe97f1ecada225903a0f61d90051369c1c333b",
+  "acoustic_spot_checks": [
+    {
+      "sample": "IS1009a-240",
+      "channel": "D",
+      "window_start_source_us": 240000000,
+      "protected_reference_intersection_us": [
+        9666666,
+        11040000
+      ],
+      "duration_us": 1373334,
+      "peak_dbfs": 0.0,
+      "rms_dbfs": -18.56
+    },
+    {
+      "sample": "ES2004a-480",
+      "channel": "D",
+      "window_start_source_us": 480000000,
+      "protected_reference_intersection_us": [
+        10166666,
+        11410000
+      ],
+      "duration_us": 1243334,
+      "peak_dbfs": -8.62,
+      "rms_dbfs": -23.93
+    },
+    {
+      "sample": "TS3003a-120",
+      "channel": "A",
+      "window_start_source_us": 120000000,
+      "protected_reference_intersection_us": [
+        6800000,
+        7400000
+      ],
+      "duration_us": 600000,
+      "peak_dbfs": -35.77,
+      "rms_dbfs": -51.39
+    }
+  ],
+  "listening_package": {
+    "local_filename": "AMI-Review-audition.zip",
+    "audio_windows": [
+      "IS1009a-240",
+      "TS3003a-90"
+    ],
+    "sha256": "1ded07222711767f67f563a8a899f1cc9258626382796d5b6fc4820fbb77b16c"
+  },
+  "verification": {
+    "repeat_native_transcript_and_factory_plan_matches": 6,
+    "guard_interval_subset_windows": 9,
+    "held_out_meeting": "TS3003a",
+    "ffmpeg_gate_fixed_before_held_out": true
+  }
+}
