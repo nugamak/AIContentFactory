@@ -1,10 +1,14 @@
 # Autonomous continuation state
 
+## December 11 paired fframes benchmark
+
+The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engine and the existing Factory FFmpeg/libass path on the same Denis/Joe clip, cues, RGBA graphic and font. Retain the current compositor. Keep fframes as an optional animated-caption candidate pending real word timing, matched native Windows and editor delivery checks. Continue the independent native Magnitude/Strata provider qualification next, against the same installed model and existing Factory contract.
+
 ## December 10 owner priority queue
 
 The [nine-source comparison](REUSE_TRIALS_20261210.md) starts from Factory main `f6d98fb`, which includes #116, #117 and #118. Scene has two supplied URLs and one repository record. The [ArcReel-inspired local ComfyUI status command](https://github.com/nugamak/AIContentFactory/pull/120) is the independent product proposal. New runtime evidence covers the actual component exercised, including limited codecs, validators and the live Scene preview.
 
-Next run the exact fframes caption/alpha comparison on a host with its Windows dependencies, and test the same installed local model natively through the established provider contract before changing providers. Collaborate with the design chat on Unslop guidance. Public TubeHaus reads require a reachable and authorized metadata source. Keep earlier production and portfolio work active.
+The follow-up above closes the paired CPU caption/alpha benchmark. Test the same installed local model natively through the established provider contract before changing providers. Collaborate with the design chat on Unslop guidance. Public TubeHaus reads require a reachable and authorized metadata source. Keep earlier production and portfolio work active.
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
