@@ -24,6 +24,14 @@ type Copy = ReturnType<typeof reviewCopy>;
 const tone = (state: string) => state === "APPROVED" || state === "READY" ? "ok" as const : state === "REJECTED" || state === "FAILED" ? "danger" as const : "neutral" as const;
 const base = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}`;
 
+function boundaryWarning(c: Copy, first?: EditView["words"][number], last?: EditView["words"][number]) {
+  const untimedStart = first && first.start_us === first.end_us;
+  const untimedEnd = last && last.start_us === last.end_us;
+  if (untimedStart && untimedEnd) return c.untimedBoth;
+  if (untimedStart) return c.untimedStart;
+  return untimedEnd ? c.untimedEnd : undefined;
+}
+
 export function Review() {
   const { slug } = useCurrentAccount();
   return <ReviewAccount key={slug} />;
@@ -319,6 +327,14 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const last = editData.words.find(w => w.index === draft.last);
   const approxDuration = first && last ? last.end_us - first.start_us : null;
   const draftRange = !invalidRange && first && last ? { start_us: first.start_us, end_us: last.end_us } : null;
+  const savedFirst = editData.words.find(w => w.index === editData.range.first_word);
+  const savedLast = editData.words.find(w => w.index === editData.range.last_word);
+  const savedBoundaryWarning = boundaryWarning(c, savedFirst, savedLast);
+  const boundariesChanged = draft.first !== editData.range.first_word || draft.last !== editData.range.last_word;
+  const draftBoundaryWarning = boundariesChanged && draftRange ? boundaryWarning(c, first, last) : undefined;
+  const boundaryDescriptions = [uiId + "-boundary-help"];
+  if (draftBoundaryWarning) boundaryDescriptions.push(uiId + "-draft-boundary-warning");
+  if (!boundariesChanged && savedBoundaryWarning) boundaryDescriptions.push(uiId + "-saved-boundary-warning");
   const playbackRange = videoMode === "master" && !masterSelected ? null : shownRange;
   const selectReason = (code: string | null) => code && REASONS.includes(code as typeof REASONS[number]) ? c[code as typeof REASONS[number]] : code;
   const renderHelp = !render ? c.renderWaiting : render.state === "READY" ? c.renderReady : render.state === "QUEUED" || render.state === "RETRYING" ? c.renderQueued : render.state === "RUNNING" ? c.renderRunning : render.state === "NOT_STARTED" ? c.renderIdle : c.renderFailed;
@@ -405,11 +421,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         </section>
         {!whole && <div className="review-range-controls" hidden={mobile && view === "preview"}>
           <p className="review-boundary-help" id={uiId + "-boundary-help"}>{c.boundaryHelp}</p>
-          <label>{c.first}<select aria-label={c.first} aria-describedby={uiId + "-boundary-help"} value={draft.first} disabled={!canWrite} onChange={e => setDraft({ ...draft, first: Number(e.target.value) })}>
+          <label>{c.first}<select aria-label={c.first} aria-describedby={boundaryDescriptions.join(" ")} value={draft.first} disabled={!canWrite} onChange={e => setDraft({ ...draft, first: Number(e.target.value) })}>
             {!first && <option value={draft.first}>#{draft.first}</option>}
             {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.start_us)} · {w.text}</option>)}
           </select></label>
-          <label>{c.last}<select aria-label={c.last} aria-describedby={uiId + "-boundary-help"} value={draft.last} disabled={!canWrite} onChange={e => setDraft({ ...draft, last: Number(e.target.value) })}>
+          <label>{c.last}<select aria-label={c.last} aria-describedby={boundaryDescriptions.join(" ")} value={draft.last} disabled={!canWrite} onChange={e => setDraft({ ...draft, last: Number(e.target.value) })}>
             {!last && <option value={draft.last}>#{draft.last}</option>}
             {editData.words.map(w => <option key={w.index} value={w.index}>{time(w.end_us)} · {w.text}</option>)}
           </select></label>
@@ -426,6 +442,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 <div><dt>{c.boundaryEnd}</dt><dd>{time(editData.range.end_us)}</dd></div>
                 <div><dt>{c.duration}</dt><dd>{time(editData.range.duration_us)}</dd></div>
               </dl>
+              {savedBoundaryWarning && <div className="review-alert" id={uiId + "-saved-boundary-warning"}>{savedBoundaryWarning}</div>}
             </div>
             {changed && <div className="review-draft-cut">
               <h4>{c.draftCut}</h4>
@@ -435,6 +452,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 <div><dt>{c.duration}</dt><dd>{draftRange && approxDuration !== null ? `≈ ${time(approxDuration)}` : "—"}</dd></div>
               </dl>
               <p>{c.draftCutHint}</p>
+              {draftBoundaryWarning && <div className="review-alert" id={uiId + "-draft-boundary-warning"}>{draftBoundaryWarning}</div>}
             </div>}
           </section>
           {whole ? <p>{editData.audio_intent === "INTENTIONAL_SILENCE"
