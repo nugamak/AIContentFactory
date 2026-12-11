@@ -12,11 +12,28 @@ from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_vali
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
-from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, whole_review
 from factory.backend.services import social_daily as daily
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
+
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class BannerPolicy(Body):
+    digest: Digest
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    start_s: int = Field(strict=True, ge=0, le=14)
+    end_s: int = Field(strict=True, ge=1, le=15)
+
+
+class EpisodePolicy(Body):
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    captions: StrictBool
+    partner_banner: BannerPolicy | None = None
 
 
 class Profile(Body):
@@ -25,6 +42,7 @@ class Profile(Body):
     plan_version: Version
     local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
     enabled: StrictBool
+    automation: EpisodePolicy | None = None
     topics: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]] = Field(default_factory=list, max_length=31)
 
     @field_validator("topics")
@@ -63,7 +81,6 @@ class MasterHandoff(Master):
     expected_previous: Master | None = None
 
 
-Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 ASSEMBLY = ROOT + "/entries/{entry_id}/assembly"
 
 
@@ -95,18 +112,13 @@ class WithdrawTake(Body):
     grant_sha256: Digest
 
 
-class PartnerBanner(Narration):
-    start_s: int = Field(strict=True, ge=0, le=14)
-    end_s: int = Field(strict=True, ge=1, le=15)
-
-
 class Assembly(Body):
     packet_sha256: Digest
     choices: list[Digest] = Field(min_length=1, max_length=15)
     push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)
     confirmed: StrictBool
     narration: Narration | None = None
-    partner_banner: PartnerBanner | None = None
+    partner_banner: BannerPolicy | None = None
     previous_job_id: Identifier | None = None
     lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 
@@ -114,6 +126,16 @@ class Assembly(Body):
 class ScriptRequest(Body):
     packet_sha256: Digest
     previous_job_id: Identifier | None = None
+
+
+@router.get(ROOT + "/episodes")
+def episodes(slug: str, request: Request):
+    return _call(daily_episode.status, request.app.state.engine, slug)
+
+
+@router.post(ROOT + "/episodes")
+def start_episode(slug: str, body: Day, request: Request):
+    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version)
 
 
 SceneId = Annotated[str, Field(min_length=1, max_length=100)]

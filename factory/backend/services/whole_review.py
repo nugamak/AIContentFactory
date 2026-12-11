@@ -78,7 +78,7 @@ def _stage(paths, settings, account, job_id, existing, data, receipt):
     return rel, media
 
 
-def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, rights_confirmed):
+def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, rights_confirmed, actor="ui"):
     if rights_confirmed is not True:
         daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
     paths = MediaPaths(settings.media_dir)
@@ -108,7 +108,7 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
         source = _source(conn, account, digest)
         if source != existing:
             daily.fail("WHOLE_SOURCE_CHANGED")
-        return _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source)
+        return _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source, actor=actor)
 
 
 def _replay(conn, account, entry, job_id):
@@ -126,7 +126,7 @@ def _replay(conn, account, entry, job_id):
     return {"run_id": row["pipeline_run_id"], "item_id": row["id"], "edit_version_id": row["edit_version_id"]}
 
 
-def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source):
+def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source, *, actor):
     now = utcnow()
     digest = receipt["sha256"]
     rights = [frame["rights"] for frame in receipt["frames"]]
@@ -148,8 +148,8 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
             rights_class=classification, rights_version=rights_version,
             rights_basis="Operator confirmed rights to the assembly for local review",
             rights_evidence_note=f"Local assembly receipt {job_id}, packet {receipt['packet_sha256']}",
-            rights_attested_by="ui", rights_attested_at=now))
-        audit.record(conn, actor="ui", action="rights.attested", entity_type="artifact", entity_id=source_id,
+            rights_attested_by=actor, rights_attested_at=now))
+        audit.record(conn, actor=actor, action="rights.attested", entity_type="artifact", entity_id=source_id,
                      detail={"class": classification, "version": rights_version})
     else:
         if source["rights_class"] != classification or source["media_info"] != media:
@@ -163,13 +163,13 @@ def _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, sou
         "range": {"start_us": 0, "end_us": editdoc.WHOLE_DURATION_US, "time_derivation_algo": editdoc.WHOLE_ALGO},
         "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
     title = entry["brief"]["scenario"][:200]
-    result = create_whole(conn, account, job_id, title, payload, classification, rights_version)
+    result = create_whole(conn, account, job_id, title, payload, classification, rights_version, actor=actor)
     conn.execute(daily.entries.update().where(daily.entries.c.id == entry["id"]).values(
         run_id=result["run_id"], source_mode="WHOLE", source_sha256=digest, master=None))
     return result
 
 
-def create_whole(conn, account, job_id, title, payload, classification, rights_version):
+def create_whole(conn, account, job_id, title, payload, classification, rights_version, *, actor="ui"):
     """Create the immutable whole-composition Review seed for an admitted source."""
     now = utcnow()
     run_id, item_id, edit_id = new_ulid(), new_ulid(), new_ulid()
@@ -189,9 +189,9 @@ def create_whole(conn, account, job_id, title, payload, classification, rights_v
     conn.execute(_versions.insert().values(
         id=edit_id, account_id=account, content_item_id=item_id, version_no=1, kind=editdoc.WHOLE_KIND,
         schema=editdoc.SCHEMA, payload=payload, payload_sha256=editdoc.payload_sha256(payload),
-        source_artifact_id=source_id, created_by="ui"))
+        source_artifact_id=source_id, created_by=actor))
     conn.execute(_items.update().where(_items.c.id == item_id).values(current_edit_version_id=edit_id))
-    audit.record(conn, actor="ui", action="pipeline_run.created", entity_type="pipeline_run", entity_id=run_id,
+    audit.record(conn, actor=actor, action="pipeline_run.created", entity_type="pipeline_run", entity_id=run_id,
                  detail=origin)
     return {"run_id": run_id, "item_id": item_id, "edit_version_id": edit_id}
 
