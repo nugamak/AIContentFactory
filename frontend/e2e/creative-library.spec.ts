@@ -34,11 +34,15 @@ test("offline creative library binds an immutable character version to a three-s
   await page.getByLabel(/Iris pattern|Рисунок радужки/).fill("UNKNOWN");
   await page.getByRole("button",{name:/Save character version|Сохранить версию персонажа/}).click();
   await expect(page.getByText(/v1 · Identity Locked/)).toBeVisible();
-  await nav.getByRole("button",{name:/Workflow presets|Процессы/}).click();
-  await page.getByRole("button",{name:/Apply three scenes|Применить три сцены/}).click();
+  await nav.getByRole("button",{name:"Storyboard",exact:true}).click();
+  await page.getByLabel("Workflow template").selectOption("workflow.wf_tech_explainer_15s");
+  await page.getByRole("button",{name:"Start from template"}).press("Enter");
+  await expect(page.getByLabel("Video title")).toBeFocused();
+  await expect(page.locator(".creative-advanced")).not.toHaveAttribute("open", "");
   await page.getByLabel(/Video title|Название ролика/).fill("A local test video");
   await page.getByRole("button",{name:/Freeze storyboard|Сохранить раскадровку/}).click();
   await expect(page.getByRole("heading",{name:/Prompt preview|Предпросмотр промпта/})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open Daily to launch"})).toHaveAttribute("href","/a/gaming/daily");
   await expect(page.locator(".creative-studio pre")).toHaveCount(3);
   if(capture)await page.screenshot({path:path.join(capture,"storyboard-360.png")});
   await page.getByRole("button",{name:"Copy prompt",exact:true}).click();
@@ -168,6 +172,7 @@ test("switching character versions preserves eligible explicit shot references o
   await select("Primary character version").selectOption("1");
   await select("Second character").selectOption(b);
   const ref = (actor:string,role:string) => page.getByRole("checkbox",{name:actor+" · "+role+" · "+digest.slice(0,8),exact:true});
+  await page.getByText("Advanced shot settings",{exact:true}).press("Enter");
   await expect(ref("Other actor","front")).toBeChecked();
   await ref("First actor","expression").uncheck();
   const revisionUrl = new URL(root+"/documents/character/"+a, page.url());
@@ -263,6 +268,7 @@ test("stage placement survives dragging, revision comparison and reopening eithe
   await page.getByRole("combobox",{name:"Second character",exact:true}).selectOption(actors[1]);
   await page.getByLabel("Location", {exact:true}).fill("Workshop");
   await page.getByLabel("Main action", {exact:true}).fill("Tavi finds the lamp");
+  await page.getByText("Advanced shot settings",{exact:true}).press("Enter");
   await page.getByRole("button", {name:"Add stage placement"}).click();
   await page.getByLabel("Camera focus").selectOption("secondary");
   async function freeze() {
@@ -315,6 +321,7 @@ test("director cues are optional, keyboard-operable and saved with the storyboar
   await page.getByLabel("Character and version").selectOption(id);
   await page.getByLabel("Location", {exact: true}).fill("Workshop");
   await page.getByLabel("Main action", {exact: true}).fill("Mira opens the case");
+  await page.getByText("Advanced shot settings",{exact:true}).press("Enter");
   const summary = page.getByText("Director cues", {exact: true});
   await summary.press("Enter");
   const enable = page.getByRole("checkbox", {name: "Apply cues to storyboard"});

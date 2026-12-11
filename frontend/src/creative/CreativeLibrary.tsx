@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
@@ -23,6 +23,7 @@ const shotFields: Record<string, [string,string]> = {
   emotion:["Видимые признаки эмоции","Visible emotion cues"],dialogue:["Реплика и голос","Dialogue and voice"],preservation:["Что сохранить","What to preserve"],
   easing:["Ускорение и замедление","Easing"],camera_direction:["Своя инструкция камеры","Custom camera direction"],lighting_direction:["Своя схема света","Custom lighting"],
   style_direction:["Своя инструкция стиля","Custom art direction"],note:["Дополнительная правка","Additional change"]};
+const basicShotFields = ["scene", "action", "dialogue"];
 const detailLabels:Record<string,string>={category:"Категория",direction:"Направление",duration:"Длительность",easing:"Ход движения",end_pose:"Финал",framing:"Композиция",lens_mm:"Объектив, мм",pace:"Темп",start_pose:"Начало",support:"Поддержка",target:"Объект",mode:"Режим",operation:"Операция",scope:"Область применения",contrast:"Контраст",shadows:"Тени",temperature:"Температура",lighting:"Освещение",motion:"Движение",palette:"Палитра",texture:"Фактура",type:"Тип",cameras:"Камеры",recipe:"Рецепт",style:"Стиль",input_schema:"Контракт ввода",requires:"Реквизиты сцены",output:"Результат",compatibility:"Совместимость"};
 const warnings:Record<string,[string,string]>={
   ...directorWarnings,
@@ -60,6 +61,8 @@ function Studio({slug}:{slug:string}) {
   const [problem,setProblem]=useState("");
   const [position,setPosition]=useState(0);
   const [selected,setSelected]=useState("");
+  const [starter,setStarter]=useState("");
+  const titleRef=useRef<HTMLInputElement>(null);
   const [compiled,setCompiled]=useState<Compiled|null>(null);
   const [planId,setPlanId]=useState(()=>crypto.randomUUID() as string);
   const [version,setVersion]=useState(0);
@@ -168,6 +171,14 @@ function Studio({slug}:{slug:string}) {
     &&(c.name.ru+" "+c.name.en+" "+c.id+" "+c.text[lang]).toLowerCase().includes(search.toLowerCase()));
   const card=visible.find(c=>c.id===selected)??visible[0];
   const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
+  const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
+  const starterCard=workflows.find(card=>card.id===starter);
+  const chosenWorkflow=workflows.find(card=>card.id===plan.workflow);
+  const profile=lib?.profiles[plan.profile];
+  const promptShots=compiled ? [...compiled.document.shots.filter(row=>row.number===position+1),
+    ...compiled.document.shots.filter(row=>row.number!==position+1)] : [];
+  const shotInput=([key,label]:[string,[string,string]])=><label key={key}>{t(...label)}<input value={String(current[key as keyof Shot])}
+    maxLength={key==="scene"||key==="action"?100:1000} onChange={event=>editShot({[key]:event.target.value})}/></label>;
   return <section className="creative-studio" aria-labelledby="creative-title">
     <header><Link to={accountPath(slug,"content")}>← {t("Контент аккаунта","Account content")}</Link><h1 id="creative-title">{t("Библиотека создания видео","Creative Library")}</h1>
       <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
@@ -189,13 +200,27 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      {version===0 && !plan.workflow && plan.shots.length===1 && !current.scene && !current.action && workflows.length>0 &&
+        <div className="creative-start">
+          <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>setStarter(event.target.value)}>
+            <option value="">{t("Выберите задачу", "Choose a task")}</option>
+            {workflows.map(card=><option key={card.id} value={card.id}>{card.name[lang]}</option>)}
+          </select></label>
+          <p>{t("Шаблон задаёт три сцены по 5 секунд. Затем можно изменить действие, камеру, свет и стиль.",
+            "A template starts with three five-second shots. You can then change the action, camera, lighting and style.")}</p>
+          <button type="button" className="creative-primary" disabled={!starterCard} onClick={()=>{
+            if (!starterCard) return;
+            apply(starterCard);
+            titleRef.current?.focus();
+          }}>{t("Начать с шаблона", "Start from template")}</button>
+        </div>}
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
         <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.compiled.sha256} plan={plan} t={t}
           job={linked && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
           apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
-      <div className="creative-grid"><label>{t("Название ролика","Video title")}<input value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
+      <div className="creative-grid"><label>{t("Название ролика","Video title")}<input ref={titleRef} value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
       <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
       {(["character","second_character"] as const).map(key => {
         const pointer = plan[key];
@@ -227,31 +252,49 @@ function Studio({slug}:{slug:string}) {
         <button disabled={!position} onClick={()=>moveShot(-1)}>{t("Переместить раньше","Move earlier")}</button>
         <button disabled={position===plan.shots.length-1} onClick={()=>moveShot(1)}>{t("Переместить позже","Move later")}</button>
         <button disabled={plan.shots.length===1} onClick={()=>{setPosition(0);change({...plan,shots:plan.shots.filter((_,i)=>i!==position)})}}>{t("Убрать кадр","Remove shot")}</button></div>
-      <div className="creative-grid">{Object.entries(shotFields).map(([k,label])=><label key={k}>{t(...label)}<input value={String(current[k as keyof Shot])} maxLength={["scene","action"].includes(k)?100:1000} onChange={e=>editShot({[k]:e.target.value})}/></label>)}
-      <label>{t("Фокусное расстояние, мм","Focal length, mm")}<input type="number" min={1} max={1000} value={current.lens_mm??""} onChange={e=>editShot({lens_mm:e.target.value?Number(e.target.value):null})}/></label>
-      {plan.profile==="structured_previs" && <label><input type="checkbox" checked={!!current.sensor}
-        onChange={e=>editShot({sensor:e.target.checked?"full_frame_spherical":null})}/>
-        {t("Рассчитать угол обзора для сенсора 36 × 24 мм и сферического объектива","Calculate field of view for a 36 × 24 mm sensor and spherical lens")}</label>}
+      <div className="creative-workbench">
+      <div>
+      <h2>{t("Настройки кадра", "Shot settings")} {position+1}</h2>
+      <div className="creative-grid">{basicShotFields.map(key=>shotInput([key,shotFields[key]!]))}
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
       {timing && <p>{t("Рекомендуемая длительность движения","Suggested camera move duration")} {timing.min_s}–{timing.max_s} {t("с","s")}.{" "}
         <a href={cameraDurations.source}>Camera movement recipes by FXI Studio (fxi.studio)</a>,{" "}
         <a href={cameraDurations.license}>CC BY 4.0</a></p>}
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      <details className="creative-advanced">
+      <summary>{t("Профессиональные настройки кадра", "Advanced shot settings")}</summary>
+      <div className="creative-grid">{Object.entries(shotFields).filter(([key])=>!basicShotFields.includes(key)).map(shotInput)}
+        <label>{t("Фокусное расстояние, мм","Focal length, mm")}<input type="number" min={1} max={1000} value={current.lens_mm??""} onChange={e=>editShot({lens_mm:e.target.value?Number(e.target.value):null})}/></label>
+        {plan.profile==="structured_previs" && <label><input type="checkbox" checked={!!current.sensor}
+          onChange={e=>editShot({sensor:e.target.checked?"full_frame_spherical":null})}/>
+          {t("Рассчитать угол обзора для сенсора 36 × 24 мм и сферического объектива","Calculate field of view for a 36 × 24 mm sensor and spherical lens")}</label>}
+      </div>
       <StageEditor key={current.scene_id??position} shot={current} ratio={plan.ratio} second={!!plan.second_character}
         t={t} onChange={stage=>editShot({stage})}/>
       <DirectorControls settings={plan.director} direction={current.director} shotNumber={position+1}
         onSettings={director=>change({...plan,director})} onDirection={director=>editShot({director})} t={t}/>
+      <p>{t("В библиотеке референс внешности задаёт облик героя, «Предмет» — внешний вид объекта, «Стиль» — визуальный подход. Для композиции задайте расстановку сцены или привязки крайних кадров.",
+        "In the library, appearance references describe the character, Prop describes an object, and Style describes the visual treatment. Use stage placement or first and last frame bindings for composition.")}</p>
       {references.length>0&&<fieldset><legend>{t("Референсы выбранного кадра","References for this shot")}</legend>{current.bindings&&<button onClick={()=>editShot({bindings:null})}>{t("Использовать референсы выбранных персонажей","Use selected characters’ references")}</button>}{references.map(ref=><label key={ref.key}><input type="checkbox" checked={current.bindings?.includes(ref.key)??true} onChange={e=>{
         const keys=current.bindings??references.map(r=>r.key);editShot({bindings:e.target.checked?[...keys,ref.key]:keys.filter(k=>k!==ref.key)})
       }}/>{ref.label}</label>)}</fieldset>}
-      <p>{t("Здесь можно собрать промпт. Локальный сценарист доступен в ежедневном задании.",
-        "Compile the prompt here. Open a daily assignment to use the local script writer.")}{" "}
-        <Link to={accountPath(slug,"social")}>{t("Ежедневная подготовка","Daily production")}</Link></p>
+      </details>
+      </div>
+      <article className="creative-prompt">
+      <h2>{t("Предпросмотр промпта","Prompt preview")}</h2>
+      <dl className="creative-facts">
+        {chosenWorkflow && <div><dt>{t("Шаблон", "Template")}</dt><dd>{chosenWorkflow.name[lang]}</dd></div>}
+        <div><dt>{t("Формат", "Format")}</dt><dd>{plan.ratio} · {plan.shots.reduce((total,shot)=>total+shot.duration,0)} {t("с","s")}</dd></div>
+        <div><dt>{t("Профиль вывода", "Output profile")}</dt><dd>{profile?.model??profile?.provider??plan.profile.replaceAll("_"," ")}</dd></div>
+      </dl>
+      {!compiled && canCompile && <p>{t("Соберите промпт, чтобы проверить, как параметры кадра попали в задание.",
+        "Compile the prompt to check how the shot settings appear in the instructions.")}</p>}
       {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
-      {compiled && saved && <ShotRevisionPreview saved={saved.compiled} preview={compiled} version={version} planId={planId} t={t}/>}
-      {compiled&&<article><h2>{t("Предпросмотр промпта","Prompt preview")}</h2><p>{compiled.document.duration_s}s · {t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{compiled.document.shots.map(row=><section key={row.number}><h3>{row.start_s}–{row.end_s}s · {row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</h3>
+      {version>0 && saved && plan===saved.plan && saved.compiled.document.duration_s===15 &&
+        <Link to={accountPath(slug,"daily")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
+      {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
         {saved?.compiled.sha256===compiled.sha256 && supportsComfyShot(compiled,row) &&
@@ -265,7 +308,11 @@ function Studio({slug}:{slug:string}) {
           }}>
             {t("Скачать запрос для локального ComfyUI · 5 с","Download local ComfyUI request · 5 s")}</button>}</section>)}
         <div className="creative-row"><button onClick={()=>void act(async()=>{await navigator.clipboard.writeText(compiled.document.shots.map(r=>r.prompt).join("\n\n"));setMessage(t("Скопировано","Copied"))})}>{t("Скопировать","Copy prompt")}</button>
-        <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></article>}</fieldset>}
+        <button onClick={()=>exportFile("storyboard-"+compiled.sha256.slice(0,12)+".json",compiled)}>{t("Экспорт JSON","Export JSON")}</button></div></>}
+      </article>
+      </div>
+      {compiled && saved && <ShotRevisionPreview saved={saved.compiled} preview={compiled} version={version} planId={planId} t={t}/>}
+      </fieldset>}
     <p role="status">{message}</p></>}
   </section>
 }

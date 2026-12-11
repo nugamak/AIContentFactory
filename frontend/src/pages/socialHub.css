@@ -19,6 +19,12 @@
 .social-hub summary { cursor: pointer; color: var(--text-2); }
 .social-hub video { max-width: 100%; }
 .daily-schedule { display: grid; justify-items: start; gap: var(--s-2); padding-block-end: var(--s-3); }
+.daily-launch-facts { background:var(--surface-0); border:1px solid var(--line); border-radius:var(--r-md); padding:var(--s-3); }
+.daily-launch-facts dl { display:flex; flex-wrap:wrap; gap:var(--s-2) var(--s-4); margin:0; }
+.daily-launch-facts dl > div { min-width:0; }
+.daily-launch-facts dt { color:var(--text-2); font-size:var(--fs-sm); }
+.daily-launch-facts dd { margin:0; overflow-wrap:anywhere; font-weight:550; }
+.daily-launch-facts p { margin:var(--s-2) 0 0; }
 .daily-episodes { border-top: 1px solid var(--line); padding-block-start: var(--s-3); }
 .daily-episodes h3 { font-size: var(--fs-lg); }
 .daily-episode {
