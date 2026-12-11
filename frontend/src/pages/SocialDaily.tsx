@@ -83,10 +83,10 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
         {saved?.enabled ? t("Расписание включено", "Schedule enabled") : saved ? t("Приостановлено", "Paused") : t("Профиль не настроен", "Profile needs setup")}
       </Badge>
       {saved && <p><strong className="mono">{saved.local_time}</strong> · {data.timezone}</p>}
-      <p className="muted">{automatic
+      {!launchBlocked && <p className="muted">{automatic
         ? t("Выпуск готовится до ручной проверки в Review. Выберите дату для разового запуска.", "An episode runs through to human review. Select a date to run it once.")
         : saved ? t("Выберите дату задания.", "Select a production day.")
-        : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>
+        : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>}
     </div>
     {saved && (dedicated || automatic) && <div className="daily-launch-facts">
       <dl aria-label={t("Задание к запуску", "Episode to launch")}>
@@ -105,6 +105,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
             "Automatic episodes require 9:16, Russian, one fictional character and three five-second shots.")}</p>
         <p>{t("Чтобы собрать выпуск из выбранных дублей, выключите автоматическую сборку в профиле, сохраните его и подготовьте задание.",
           "To assemble an episode from selected takes, turn off automatic assembly in the profile, save it and prepare an assignment.")}</p>
+        <p><a href="#daily-automatic">{t("К настройке автоматической сборки", "Go to automatic assembly setting")}</a></p>
       </div>}
       {template.isError && <p><Button variant="ghost" onClick={()=>void template.refetch()}>
         {t("Повторить загрузку раскадровки", "Retry loading storyboard")}</Button></p>}
@@ -120,7 +121,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
         "POST",{day:localDay,expected_version:saved?.version})}>
         {automatic?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>
-    <DailyEpisodes root={root} slug={slug} automatic={automatic}/>
+    <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
   const entries = data.entries.length > 0 && <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
@@ -181,7 +182,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
     <Field htmlFor="daily-hour" label={t("Время подготовки","Production time")+" · "+data.timezone}><input className="input"
       type="time" id="daily-hour" value={values.time} onChange={e=>setDraft({...values,time:e.target.value})}/></Field>
     <label><input type="checkbox" checked={values.enabled} onChange={e=>setDraft({...values,enabled:e.target.checked})}/> {t("Включить подготовку заданий","Enable daily assignments")}</label>
-    <label><input type="checkbox" checked={!!policy} onChange={e=>setDraft({...values,automation:e.target.checked ?
+    <label><input id="daily-automatic" type="checkbox" checked={!!policy} onChange={e=>setDraft({...values,automation:e.target.checked ?
         {rights:"OWN",evidence:"",captions:true,partner_banner:null} : null})}/>
       {t("Автоматически собирать выпуск до Review","Build the episode automatically through Review")}</label>
     {policy && <fieldset className="stack-sm daily-profile-fields" disabled={uploading||busy}>

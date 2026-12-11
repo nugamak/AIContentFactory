@@ -30,7 +30,9 @@ function useEpisodeGuidance() {
   };
 }
 
-export function DailyEpisodes({ root, slug, automatic }: { root: string; slug: string; automatic: boolean }) {
+export function DailyEpisodes({ root, slug, automatic, launchBlocked }: {
+  root: string; slug: string; automatic: boolean; launchBlocked: boolean;
+}) {
   const t = useLocalCopy();
   const { t: messages } = useI18n();
   const guidance = useEpisodeGuidance();
@@ -54,7 +56,7 @@ export function DailyEpisodes({ root, slug, automatic }: { root: string; slug: s
     {jobs.isPending && <SkeletonRows rows={2} />}
     {jobs.isError && <ErrorState compact error={jobs.error} onRetry={() => void jobs.refetch()} />}
     {jobs.data?.episodes.length === 0 && <EmptyState compact title={t("Выпусков пока нет", "No episodes yet")}>
-      {t("Выберите дату и создайте первый выпуск или дождитесь времени по расписанию.", "Choose a date and create the first episode, or wait for its scheduled time.")}
+      {!launchBlocked && t("Выберите дату и создайте первый выпуск или дождитесь времени по расписанию.", "Choose a date and create the first episode, or wait for its scheduled time.")}
     </EmptyState>}
     {jobs.data?.episodes.map(job => {
       const progress = job.progress;

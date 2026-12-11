@@ -77,9 +77,12 @@ const checkEpisode = (dedicated: boolean, withReference = false) => async ({ pag
     await expect(launch).toHaveAccessibleDescription(/Wan в автоматическом Daily принимает только текст/);
     await expect(launch).toBeDisabled();
     await expect(daily.getByText(/выключите автоматическую сборку в профиле/)).toBeVisible();
+    await expect(daily.getByText(/Выберите дату и создайте первый выпуск/)).toHaveCount(0);
 
     const auto = daily.getByRole("checkbox", { name: "Автоматически собирать выпуск до Review" });
-    await auto.focus();
+    await daily.getByRole("link", { name: "К настройке автоматической сборки" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(auto).toBeFocused();
     await page.keyboard.press("Space");
     await daily.getByRole("button", { name: "Сохранить профиль", exact: true }).click();
     await expect(daily.getByLabel("Задание к запуску")).toContainText("Выбираете при сборке");
