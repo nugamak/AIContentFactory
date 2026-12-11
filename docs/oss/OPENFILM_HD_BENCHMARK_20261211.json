@@ -1,0 +1,579 @@
+{
+  "factory_head": "e3f9f4c1f45c4a93df01f96f15e673061a6a5b4e",
+  "ffmpeg": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+  "openfilm_blob": "aa28d524231ce103636031d7a11e1e988b3babee",
+  "vmaf_model_blob": "af0f78f261ff5c70b17a7577fdb73118444d5bcf",
+  "seconds": 8,
+  "fps": 30,
+  "match_tolerance": 0.05,
+  "cases": [
+    {
+      "source_name": "blue.webm",
+      "source_sha256": "286df468f39a6375b8e246bafab5f36ed8dcba067910bf3e539519cf7ec01e9b",
+      "reference_sha256": "7e6ce9b41c20941e06bc6174323942172ca8b662823e021a7581ce6180819cf3",
+      "dimensions": [1920, 1080],
+      "frames": 240,
+      "first_pts": "0.000000",
+      "last_pts": "7.966667",
+      "factory": {
+        "file": "factory-x264-1.mp4",
+        "args": ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-g", "60", "-threads", "8"],
+        "seconds": 15.703,
+        "video_bytes": 8886128,
+        "video_bps": 8886128,
+        "file_bytes": 8889850,
+        "sha256": "c818e7738a115721b3df778144ec617d8f4cb1bd9d12c77963f2301fab74ffc1",
+        "vmaf_mean": 96.8623,
+        "vmaf_p05": 89.4611,
+        "vmaf_min": 88.3685,
+        "worst_frame": 194,
+        "ssim_mean": 0.998012,
+        "libvmaf": "f85a8536",
+        "all_seconds": [15.703, 15.203, 15.266],
+        "median_seconds": 15.266,
+        "repeat_hashes": [
+          "c818e7738a115721b3df778144ec617d8f4cb1bd9d12c77963f2301fab74ffc1",
+          "c818e7738a115721b3df778144ec617d8f4cb1bd9d12c77963f2301fab74ffc1",
+          "c818e7738a115721b3df778144ec617d8f4cb1bd9d12c77963f2301fab74ffc1"
+        ]
+      },
+      "factory_repeated_bytes_identical": true,
+      "openfilm": {
+        "chip": "h264_nvenc",
+        "high": true,
+        "records": {
+          "file": "openfilm-nvenc-1.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-b:v",
+            "8039k",
+            "-maxrate",
+            "12058k",
+            "-bufsize",
+            "16078k",
+            "-g",
+            "60"
+          ],
+          "seconds": 6.812,
+          "video_bytes": 8718441,
+          "video_bps": 8718441,
+          "file_bytes": 8722322,
+          "sha256": "333a9026fb47e1322f44a7e2e7d4fd20b2e9fbbeeed50ca4b1241180b034d616",
+          "vmaf_mean": 96.8744,
+          "vmaf_p05": 89.4238,
+          "vmaf_min": 88.293,
+          "worst_frame": 230,
+          "ssim_mean": 0.997541,
+          "libvmaf": "f85a8536",
+          "all_seconds": [6.812, 6.281, 6.453],
+          "median_seconds": 6.453,
+          "repeat_hashes": [
+            "333a9026fb47e1322f44a7e2e7d4fd20b2e9fbbeeed50ca4b1241180b034d616",
+            "333a9026fb47e1322f44a7e2e7d4fd20b2e9fbbeeed50ca4b1241180b034d616",
+            "333a9026fb47e1322f44a7e2e7d4fd20b2e9fbbeeed50ca4b1241180b034d616"
+          ]
+        },
+        "calibration": [
+          {"nominal_bps": 8886128, "actual_bps": 9822591, "fractional_gap": 0.105385},
+          {"nominal_bps": 8038945, "actual_bps": 8718441, "fractional_gap": -0.018871}
+        ],
+        "matched": true,
+        "fractional_gap": 0.018871,
+        "repeated_bytes_identical": true,
+        "cq18": {
+          "file": "openfilm-cq18.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-cq",
+            "18",
+            "-b:v",
+            "0",
+            "-maxrate",
+            "13329k",
+            "-bufsize",
+            "17772k",
+            "-g",
+            "60"
+          ],
+          "seconds": 6.266,
+          "video_bytes": 13698119,
+          "video_bps": 13698119,
+          "file_bytes": 13702080,
+          "sha256": "4539fe970e8f4785da3739cbfed3fa8c125e99a7ef945d70dd84164d9616d6d1",
+          "vmaf_mean": 97.2211,
+          "vmaf_p05": 90.7183,
+          "vmaf_min": 89.71,
+          "worst_frame": 230,
+          "ssim_mean": 0.998186,
+          "libvmaf": "f85a8536"
+        }
+      },
+      "paired": {
+        "vmaf_mean_delta": 0.0121,
+        "vmaf_p05_delta": -0.8214,
+        "vmaf_min_delta": -1.8794,
+        "worst_frame": 219,
+        "frames_below_minus_2_points": 0,
+        "speed_multiplier": 2.366,
+        "cq18_payload_multiplier": 1.542
+      },
+      "interleaved": {"pairs": 3, "cpu_median_seconds": 15.562, "gpu_median_seconds": 6.313, "speed_multiplier": 2.465}
+    },
+    {
+      "source_name": "tractor.webm",
+      "source_sha256": "9aaec0608d7c3128c20061b92f04911c20c4cc85c90d0bb5816b188f65e582d6",
+      "reference_sha256": "5186bb6d146461409f2272f344ba18d90db3d821f3bb2652d666315140356b08",
+      "dimensions": [1920, 1080],
+      "frames": 240,
+      "first_pts": "0.000000",
+      "last_pts": "7.966667",
+      "factory": {
+        "file": "factory-x264-1.mp4",
+        "args": ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-g", "60", "-threads", "8"],
+        "seconds": 21.594,
+        "video_bytes": 11516806,
+        "video_bps": 11516806,
+        "file_bytes": 11520152,
+        "sha256": "d7d99c11ecb11d64d92180126acf013b492d8e1d97f62a8d2d777ec6e77d2bf4",
+        "vmaf_mean": 96.7367,
+        "vmaf_p05": 89.8869,
+        "vmaf_min": 89.2793,
+        "worst_frame": 153,
+        "ssim_mean": 0.994047,
+        "libvmaf": "f85a8536",
+        "all_seconds": [21.594, 24.437, 21.766],
+        "median_seconds": 21.766,
+        "repeat_hashes": [
+          "d7d99c11ecb11d64d92180126acf013b492d8e1d97f62a8d2d777ec6e77d2bf4",
+          "d7d99c11ecb11d64d92180126acf013b492d8e1d97f62a8d2d777ec6e77d2bf4",
+          "d7d99c11ecb11d64d92180126acf013b492d8e1d97f62a8d2d777ec6e77d2bf4"
+        ]
+      },
+      "factory_repeated_bytes_identical": true,
+      "openfilm": {
+        "chip": "h264_nvenc",
+        "high": true,
+        "records": {
+          "file": "openfilm-nvenc-1.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-b:v",
+            "10767k",
+            "-maxrate",
+            "16151k",
+            "-bufsize",
+            "21534k",
+            "-g",
+            "60"
+          ],
+          "seconds": 7.922,
+          "video_bytes": 11234602,
+          "video_bps": 11234602,
+          "file_bytes": 11238543,
+          "sha256": "d910cb8b962a664f2bb0dc6dd4623c8024a97cf663da702ab7cd82ab594c27ab",
+          "vmaf_mean": 96.5442,
+          "vmaf_p05": 88.5607,
+          "vmaf_min": 87.8838,
+          "worst_frame": 230,
+          "ssim_mean": 0.993201,
+          "libvmaf": "f85a8536",
+          "all_seconds": [7.922, 8.062, 8.016],
+          "median_seconds": 8.016,
+          "repeat_hashes": [
+            "d910cb8b962a664f2bb0dc6dd4623c8024a97cf663da702ab7cd82ab594c27ab",
+            "d910cb8b962a664f2bb0dc6dd4623c8024a97cf663da702ab7cd82ab594c27ab",
+            "d910cb8b962a664f2bb0dc6dd4623c8024a97cf663da702ab7cd82ab594c27ab"
+          ]
+        },
+        "calibration": [
+          {"nominal_bps": 11516806, "actual_bps": 12318610, "fractional_gap": 0.06962},
+          {"nominal_bps": 10767190, "actual_bps": 11234602, "fractional_gap": -0.024504}
+        ],
+        "matched": true,
+        "fractional_gap": 0.024504,
+        "repeated_bytes_identical": true,
+        "cq18": {
+          "file": "openfilm-cq18.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-cq",
+            "18",
+            "-b:v",
+            "0",
+            "-maxrate",
+            "17275k",
+            "-bufsize",
+            "23034k",
+            "-g",
+            "60"
+          ],
+          "seconds": 7.844,
+          "video_bytes": 17636881,
+          "video_bps": 17636881,
+          "file_bytes": 17640883,
+          "sha256": "538eb5d50476f37d22a09756d12484a2d5b1ede28f93868ab6b64a78392d9c15",
+          "vmaf_mean": 97.1885,
+          "vmaf_p05": 90.7966,
+          "vmaf_min": 90.2527,
+          "worst_frame": 218,
+          "ssim_mean": 0.994513,
+          "libvmaf": "f85a8536"
+        }
+      },
+      "paired": {
+        "vmaf_mean_delta": -0.1926,
+        "vmaf_p05_delta": -1.856,
+        "vmaf_min_delta": -2.4642,
+        "worst_frame": 62,
+        "frames_below_minus_2_points": 12,
+        "speed_multiplier": 2.715,
+        "cq18_payload_multiplier": 1.531
+      },
+      "interleaved": {"pairs": 3, "cpu_median_seconds": 20.531, "gpu_median_seconds": 9.547, "speed_multiplier": 2.151}
+    },
+    {
+      "source_name": "piper-denis-ru-master.mp4",
+      "source_sha256": "0f7f508c17e95b930b7dd6e86f5fb139e1b273b6c92f9fddeec451176f5a5aea",
+      "reference_sha256": "96afa61f5ee16871626b47b480e2e932f1b2f899a28bf79e9a967de2877fe804",
+      "dimensions": [1080, 1920],
+      "frames": 240,
+      "first_pts": "0.000000",
+      "last_pts": "7.966667",
+      "factory": {
+        "file": "factory-x264-1.mp4",
+        "args": ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-g", "60", "-threads", "8"],
+        "seconds": 3.672,
+        "video_bytes": 315384,
+        "video_bps": 315384,
+        "file_bytes": 319106,
+        "sha256": "693fb432add2dc7c4152d7ed9c234998344b92961305320c4fa8dea2c3410c6d",
+        "vmaf_mean": 96.8041,
+        "vmaf_p05": 96.6445,
+        "vmaf_min": 96.5351,
+        "worst_frame": 4,
+        "ssim_mean": 0.998219,
+        "libvmaf": "f85a8536",
+        "all_seconds": [3.672, 3.531, 3.875],
+        "median_seconds": 3.672,
+        "repeat_hashes": [
+          "693fb432add2dc7c4152d7ed9c234998344b92961305320c4fa8dea2c3410c6d",
+          "693fb432add2dc7c4152d7ed9c234998344b92961305320c4fa8dea2c3410c6d",
+          "693fb432add2dc7c4152d7ed9c234998344b92961305320c4fa8dea2c3410c6d"
+        ]
+      },
+      "factory_repeated_bytes_identical": true,
+      "openfilm": {
+        "chip": "h264_nvenc",
+        "high": true,
+        "records": {
+          "file": "openfilm-nvenc-1.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-b:v",
+            "315k",
+            "-maxrate",
+            "473k",
+            "-bufsize",
+            "631k",
+            "-g",
+            "60"
+          ],
+          "seconds": 2.203,
+          "video_bytes": 270192,
+          "video_bps": 270192,
+          "file_bytes": 273954,
+          "sha256": "7988419574312140b2482acce13ca33e1db96f098e5064d0a6b96fca0c1c8a3a",
+          "vmaf_mean": 86.2486,
+          "vmaf_p05": 67.0435,
+          "vmaf_min": 55.2173,
+          "worst_frame": 0,
+          "ssim_mean": 0.993084,
+          "libvmaf": "f85a8536",
+          "all_seconds": [2.203, 2.157, 2.187],
+          "median_seconds": 2.187,
+          "repeat_hashes": [
+            "7988419574312140b2482acce13ca33e1db96f098e5064d0a6b96fca0c1c8a3a",
+            "7988419574312140b2482acce13ca33e1db96f098e5064d0a6b96fca0c1c8a3a",
+            "7988419574312140b2482acce13ca33e1db96f098e5064d0a6b96fca0c1c8a3a"
+          ]
+        },
+        "calibration": [
+          {"nominal_bps": 315384, "actual_bps": 270192, "fractional_gap": -0.143292},
+          {"nominal_bps": 368135, "actual_bps": 104379, "fractional_gap": -0.669042},
+          {"nominal_bps": 1112330, "actual_bps": 361796, "fractional_gap": 0.14716},
+          {"nominal_bps": 969638, "actual_bps": 240359, "fractional_gap": -0.237885},
+          {"nominal_bps": 1261536, "actual_bps": 366573, "fractional_gap": 0.162307},
+          {"nominal_bps": 1085373, "actual_bps": 361799, "fractional_gap": 0.14717}
+        ],
+        "matched": false,
+        "fractional_gap": 0.143292,
+        "repeated_bytes_identical": true,
+        "cq18": {
+          "file": "openfilm-cq18.mp4",
+          "args": [
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p5",
+            "-rc",
+            "vbr",
+            "-cq",
+            "18",
+            "-b:v",
+            "0",
+            "-maxrate",
+            "473k",
+            "-bufsize",
+            "631k",
+            "-g",
+            "60"
+          ],
+          "seconds": 2.172,
+          "video_bytes": 247826,
+          "video_bps": 247826,
+          "file_bytes": 251589,
+          "sha256": "4f3ff289ec8649859d6db46fe6fb9785a1a4409bd0d05abd759cc7c21ccfc9b3",
+          "vmaf_mean": 85.8774,
+          "vmaf_p05": 65.088,
+          "vmaf_min": 55.2173,
+          "worst_frame": 0,
+          "ssim_mean": 0.992689,
+          "libvmaf": "f85a8536"
+        }
+      },
+      "paired": {
+        "vmaf_mean_delta": -10.5555,
+        "vmaf_p05_delta": -29.7314,
+        "vmaf_min_delta": -41.4272,
+        "worst_frame": 0,
+        "frames_below_minus_2_points": 239,
+        "speed_multiplier": 1.679,
+        "cq18_payload_multiplier": 0.786
+      },
+      "interleaved": {"pairs": 3, "cpu_median_seconds": 3.765, "gpu_median_seconds": 2.453, "speed_multiplier": 1.535}
+    }
+  ],
+  "sources": [
+    {
+      "name": "blue.webm",
+      "licence": "CC0-1.0",
+      "creator": "Taurus Media Technik",
+      "url": "https://commons.wikimedia.org/wiki/File:Video_Codec_Test_blue_sky_1080p25.y4m.webm",
+      "download": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Video_Codec_Test_blue_sky_1080p25.y4m.webm"
+    },
+    {
+      "name": "tractor.webm",
+      "licence": "CC0-1.0",
+      "creator": "Taurus Media Technik",
+      "url": "https://commons.wikimedia.org/wiki/File:Video_Codec_Test_tractor_1080p25.y4m.webm",
+      "download": "https://upload.wikimedia.org/wikipedia/commons/9/99/Video_Codec_Test_tractor_1080p25.y4m.webm"
+    },
+    {
+      "name": "piper-denis-ru-master.mp4",
+      "licence": "Factory-owned character and generated take",
+      "provenance": "PIPER_AVATAR.md"
+    }
+  ],
+  "hardware": {
+    "os": "Windows 11",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "driver": "621.47",
+    "vram_mib": 6144,
+    "coordination": "Factory AIContentFactory.GPU0 mutex"
+  },
+  "portrait_rate_probe": {
+    "target_bps": 315384,
+    "further_trials": [
+      {"nominal_bps": 285000, "actual_bps": 268949, "fractional_gap": -0.1472332141135885},
+      {"nominal_bps": 300000, "actual_bps": 269435, "fractional_gap": -0.14569223549704488},
+      {"nominal_bps": 325000, "actual_bps": 270620, "fractional_gap": -0.14193491109250944},
+      {"nominal_bps": 345000, "actual_bps": 104376, "fractional_gap": -0.669051061563047},
+      {"nominal_bps": 995000, "actual_bps": 282658, "fractional_gap": -0.10376556832306014},
+      {"nominal_bps": 1015000, "actual_bps": 289378, "fractional_gap": -0.08245820967455546},
+      {"nominal_bps": 1045000, "actual_bps": 360869, "fractional_gap": 0.14422101311417193},
+      {"nominal_bps": 1070000, "actual_bps": 361799, "fractional_gap": 0.14716979935570607},
+      {"nominal_bps": 1025000, "actual_bps": 289381, "fractional_gap": -0.08244869746087309},
+      {"nominal_bps": 1035000, "actual_bps": 289381, "fractional_gap": -0.08244869746087309},
+      {"nominal_bps": 1040000, "actual_bps": 289381, "fractional_gap": -0.08244869746087309},
+      {"nominal_bps": 1042000, "actual_bps": 289381, "fractional_gap": -0.08244869746087309},
+      {"nominal_bps": 1043000, "actual_bps": 289381, "fractional_gap": -0.08244869746087309},
+      {"nominal_bps": 1044000, "actual_bps": 289378, "fractional_gap": -0.08245820967455546}
+    ],
+    "matched": false,
+    "refined": null,
+    "cq18_nominal_2Mbps": {
+      "file": "portrait-cq18-cap-2m.mp4",
+      "args": [
+        "-c:v",
+        "h264_nvenc",
+        "-preset",
+        "p5",
+        "-rc",
+        "vbr",
+        "-cq",
+        "18",
+        "-b:v",
+        "0",
+        "-maxrate",
+        "3000k",
+        "-bufsize",
+        "4000k",
+        "-g",
+        "60"
+      ],
+      "seconds": 2.422,
+      "video_bytes": 389260,
+      "video_bps": 389260,
+      "file_bytes": 393024,
+      "sha256": "24ea1b09cf8768d6ccbbc6aad1ddf3eadfd86dde27267a463f60ee7f77862e73",
+      "vmaf_mean": 96.7457,
+      "vmaf_p05": 95.6894,
+      "vmaf_min": 93.629,
+      "worst_frame": 0,
+      "ssim_mean": 0.998083,
+      "libvmaf": "f85a8536"
+    }
+  },
+  "interleaved_timing": [
+    {"sample": 1, "pass": 1, "cpu_seconds": 15.562, "gpu_busy_sample_pct": [8, 8], "gpu_seconds": 6.313},
+    {"sample": 2, "pass": 1, "cpu_seconds": 20.078, "gpu_busy_sample_pct": [2, 8], "gpu_seconds": 11.046},
+    {"sample": 3, "pass": 1, "cpu_seconds": 4.813, "gpu_busy_sample_pct": [8, 6], "gpu_seconds": 3.891},
+    {"sample": 2, "pass": 2, "cpu_seconds": 22.187, "gpu_busy_sample_pct": [3, 9], "gpu_seconds": 8.843},
+    {"sample": 3, "pass": 2, "cpu_seconds": 3.765, "gpu_busy_sample_pct": [9, 7], "gpu_seconds": 2.406},
+    {"sample": 1, "pass": 2, "cpu_seconds": 14.86, "gpu_busy_sample_pct": [3, 8], "gpu_seconds": 6.141},
+    {"sample": 3, "pass": 3, "cpu_seconds": 2.984, "gpu_busy_sample_pct": [3, 8], "gpu_seconds": 2.453},
+    {"sample": 1, "pass": 3, "cpu_seconds": 17.031, "gpu_busy_sample_pct": [3, 8], "gpu_seconds": 6.657},
+    {"sample": 2, "pass": 3, "cpu_seconds": 20.531, "gpu_busy_sample_pct": [4, 8], "gpu_seconds": 9.547}
+  ],
+  "edge_playback": {
+    "edge": "158.0.4370.61",
+    "receipts": [
+      {
+        "sample": 1,
+        "output": "factory-x264-1.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 53,
+        "nativeError": null
+      },
+      {
+        "sample": 1,
+        "output": "openfilm-nvenc-1.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 58,
+        "nativeError": null
+      },
+      {
+        "sample": 1,
+        "output": "openfilm-cq18.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 57,
+        "nativeError": null
+      },
+      {
+        "sample": 2,
+        "output": "factory-x264-1.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 58,
+        "nativeError": null
+      },
+      {
+        "sample": 2,
+        "output": "openfilm-nvenc-1.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 57,
+        "nativeError": null
+      },
+      {
+        "sample": 2,
+        "output": "openfilm-cq18.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 57,
+        "nativeError": null
+      },
+      {
+        "sample": 3,
+        "output": "factory-x264-1.mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 58,
+        "nativeError": null
+      },
+      {
+        "sample": 3,
+        "output": "openfilm-nvenc-1.mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 57,
+        "nativeError": null
+      },
+      {
+        "sample": 3,
+        "output": "openfilm-cq18.mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 58,
+        "nativeError": null
+      },
+      {
+        "sample": 3,
+        "output": "portrait-cq18-cap-2m.mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 8,
+        "seek": 7.5,
+        "decodedFrames": 59,
+        "nativeError": null
+      }
+    ]
+  }
+}
