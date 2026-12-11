@@ -39,8 +39,9 @@ for (const language of ["en", "ru"] as const) {
       await expect(page.locator(".studio-setup-guide")).toHaveAttribute("open", "");
 
       await page.goto("/providers");
-      await fits();
       const links = page.getByRole("navigation", { name: t("Connection setup", "Настройка подключения") });
+      await expect(links).toBeVisible();
+      await fits();
       const local = links.locator('a[href="#provider-local"]');
       expect(await local.evaluate(link => {
         const badge = link.querySelector(".badge")!;
