@@ -13,6 +13,7 @@
 - Connect the [qualified ComfyUI request](COMFY_SHOT.md) to a persistent local service job. Exercise cancellation, ambiguous submission, collection after restarting Factory and selection of the returned take for its original saved scene.
 - Qualify one authorized Postiz test channel and one Instagram professional-account read. Capture platform delivery IDs and discovery provenance. Record external model runs separately from catalog access. [Source comparisons and observed responses](CONNECTED_SOURCE_TRIALS.md)
 - Keep the complete register open. Compare further candidates against the same licensed recording and saved voice scenarios. Clipmint timing and MakeMyClip stream-copy boundaries currently miss Factory's word-level requirement. [Editing measurements](CONNECTED_EDIT_TRIALS.json)
+- The [native speaker-attribution trial](NEURAL_SPEAKER_ATTRIBUTION_20261211.md) compared Light-ASD and LR-ASD with the existing OpenShorts evidence. Keep the wide Review preset. Qualify LR-ASD next with uncertain-track fallback and labelled moving speakers before proposing an optional crop.
 
 The owner clarified that OSS analysis must find ready solutions for a usable application. Follow [the current MVP handoff](../REUSE_FIRST_MVP.md) and [priority decision](../DECISIONS.md#2026-12-04--reuse-first-connected-mvp). Continue the entire portfolio audit with connected-provider, clipping, discovery, affiliate-graphic and publication gaps first.
 
