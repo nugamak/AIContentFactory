@@ -75,3 +75,8 @@
 @media (max-width: 400px) {
   .studio-shell .topbar { gap: 4px; padding-inline: 8px; }
 }
+
+@media (max-width: 380px) {
+  .providers-page .card__head { flex-wrap: wrap; }
+  .providers-page .card__meta { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+}
