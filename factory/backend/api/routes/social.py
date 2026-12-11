@@ -108,7 +108,10 @@ def _call(fn, *args, **kwargs):
 @router.get("")
 def overview(slug: str, request: Request):
     engine, account = _scope(request, slug)
-    return _call(hub.overview, engine, account, _zone(engine, slug))
+    data = _call(hub.overview, engine, account, _zone(engine, slug))
+    if request.app.state.settings.socpublic_enabled:
+        data["socpublic_enabled"] = True
+    return data
 
 
 @router.put("/connections")
