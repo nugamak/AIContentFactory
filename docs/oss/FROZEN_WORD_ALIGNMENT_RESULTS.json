@@ -1,0 +1,356 @@
+{
+  "fixture_sha256": "f653cb42e6dfd514fe24d53129f5b304f0cb62b2481fc376fbea3cb39ff3122b",
+  "model": {
+    "role": "small",
+    "repo": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "hashes_verified": true,
+    "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+    "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+  },
+  "versions": {
+    "backend": "1",
+    "ctranslate2": "4.8.3",
+    "faster_whisper": "1.2.1",
+    "onnxruntime": "1.31.0",
+    "numpy": "2.4.6",
+    "tokenizers": "0.23.3"
+  },
+  "stable_ts": "2.19.1",
+  "torch": "2.9.1+cpu",
+  "absent_word_probe": {
+    "direct": [
+      [
+        320.0,
+        660.0
+      ]
+    ],
+    "stable": [
+      [
+        320.0,
+        660.0
+      ]
+    ]
+  },
+  "raw_local_result_sha256": "3aade347a68ca99b0245ef69e8be1f4850e20c22b237c0c9939b1de96163374c",
+  "audio_seconds": 59.7,
+  "groups": {
+    "slt_unpadded": {
+      "factory": {
+        "reference_words": 56,
+        "matched": 55,
+        "edits": 1,
+        "both_within_one_frame_24fps": 10,
+        "both_within_100_ms": 41,
+        "onset": {
+          "median_signed_ms": 0.0,
+          "median_absolute_ms": 40.0,
+          "p95_absolute_ms": 140.0,
+          "max_absolute_ms": 225.0,
+          "within_one_frame_24fps": 28
+        },
+        "offset": {
+          "median_signed_ms": -40.0,
+          "median_absolute_ms": 70.0,
+          "p95_absolute_ms": 160.0,
+          "max_absolute_ms": 420.0,
+          "within_one_frame_24fps": 22
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 21.78,
+        "runtime_median_s": 4.328
+      },
+      "direct": {
+        "reference_words": 56,
+        "matched": 56,
+        "edits": 0,
+        "both_within_one_frame_24fps": 8,
+        "both_within_100_ms": 31,
+        "onset": {
+          "median_signed_ms": -5.0,
+          "median_absolute_ms": 55.0,
+          "p95_absolute_ms": 140.0,
+          "max_absolute_ms": 305.0,
+          "within_one_frame_24fps": 25
+        },
+        "offset": {
+          "median_signed_ms": -45.0,
+          "median_absolute_ms": 80.0,
+          "p95_absolute_ms": 230.0,
+          "max_absolute_ms": 480.0,
+          "within_one_frame_24fps": 19
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.671,
+        "runtime_median_s": 0.348
+      },
+      "stable": {
+        "reference_words": 56,
+        "matched": 56,
+        "edits": 0,
+        "both_within_one_frame_24fps": 5,
+        "both_within_100_ms": 30,
+        "onset": {
+          "median_signed_ms": 0.0,
+          "median_absolute_ms": 90.0,
+          "p95_absolute_ms": 220.0,
+          "max_absolute_ms": 305.0,
+          "within_one_frame_24fps": 16
+        },
+        "offset": {
+          "median_signed_ms": -20.0,
+          "median_absolute_ms": 60.0,
+          "p95_absolute_ms": 160.0,
+          "max_absolute_ms": 305.0,
+          "within_one_frame_24fps": 21
+        },
+        "violations": {
+          "zero_or_negative": 2,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.827,
+        "runtime_median_s": 0.36
+      }
+    },
+    "slt_500_ms": {
+      "factory": {
+        "reference_words": 56,
+        "matched": 55,
+        "edits": 1,
+        "both_within_one_frame_24fps": 8,
+        "both_within_100_ms": 33,
+        "onset": {
+          "median_signed_ms": -20.0,
+          "median_absolute_ms": 60.0,
+          "p95_absolute_ms": 320.0,
+          "max_absolute_ms": 320.0,
+          "within_one_frame_24fps": 22
+        },
+        "offset": {
+          "median_signed_ms": -30.0,
+          "median_absolute_ms": 60.0,
+          "p95_absolute_ms": 160.0,
+          "max_absolute_ms": 440.0,
+          "within_one_frame_24fps": 22
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 21.338,
+        "runtime_median_s": 4.237
+      },
+      "direct": {
+        "reference_words": 56,
+        "matched": 56,
+        "edits": 0,
+        "both_within_one_frame_24fps": 8,
+        "both_within_100_ms": 32,
+        "onset": {
+          "median_signed_ms": -20.0,
+          "median_absolute_ms": 72.5,
+          "p95_absolute_ms": 500.0,
+          "max_absolute_ms": 500.0,
+          "within_one_frame_24fps": 23
+        },
+        "offset": {
+          "median_signed_ms": -40.0,
+          "median_absolute_ms": 80.0,
+          "p95_absolute_ms": 230.0,
+          "max_absolute_ms": 460.0,
+          "within_one_frame_24fps": 22
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.893,
+        "runtime_median_s": 0.39
+      },
+      "stable": {
+        "reference_words": 56,
+        "matched": 56,
+        "edits": 0,
+        "both_within_one_frame_24fps": 4,
+        "both_within_100_ms": 28,
+        "onset": {
+          "median_signed_ms": -10.0,
+          "median_absolute_ms": 80.0,
+          "p95_absolute_ms": 225.0,
+          "max_absolute_ms": 320.0,
+          "within_one_frame_24fps": 18
+        },
+        "offset": {
+          "median_signed_ms": -20.0,
+          "median_absolute_ms": 62.5,
+          "p95_absolute_ms": 180.0,
+          "max_absolute_ms": 305.0,
+          "within_one_frame_24fps": 21
+        },
+        "violations": {
+          "zero_or_negative": 1,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.962,
+        "runtime_median_s": 0.374
+      }
+    },
+    "ami_publisher_timing": {
+      "factory": {
+        "reference_words": 30,
+        "matched": 25,
+        "edits": 11,
+        "both_within_one_frame_24fps": 4,
+        "both_within_100_ms": 20,
+        "onset": {
+          "median_signed_ms": -40.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 150.0,
+          "max_absolute_ms": 180.0,
+          "within_one_frame_24fps": 12
+        },
+        "offset": {
+          "median_signed_ms": -50.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 150.0,
+          "max_absolute_ms": 180.0,
+          "within_one_frame_24fps": 12
+        },
+        "violations": {
+          "zero_or_negative": 5,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 17.507,
+        "runtime_median_s": 4.508
+      },
+      "direct": {
+        "reference_words": 30,
+        "matched": 30,
+        "edits": 0,
+        "both_within_one_frame_24fps": 6,
+        "both_within_100_ms": 18,
+        "onset": {
+          "median_signed_ms": -50.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 330.0,
+          "max_absolute_ms": 520.0,
+          "within_one_frame_24fps": 14
+        },
+        "offset": {
+          "median_signed_ms": -50.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 290.0,
+          "max_absolute_ms": 330.0,
+          "within_one_frame_24fps": 14
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 0.873,
+        "runtime_median_s": 0.3
+      },
+      "stable": {
+        "reference_words": 30,
+        "matched": 30,
+        "edits": 0,
+        "both_within_one_frame_24fps": 6,
+        "both_within_100_ms": 18,
+        "onset": {
+          "median_signed_ms": -25.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 330.0,
+          "max_absolute_ms": 520.0,
+          "within_one_frame_24fps": 14
+        },
+        "offset": {
+          "median_signed_ms": -50.0,
+          "median_absolute_ms": 50.0,
+          "p95_absolute_ms": 290.0,
+          "max_absolute_ms": 330.0,
+          "within_one_frame_24fps": 14
+        },
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 0.883,
+        "runtime_median_s": 0.288
+      }
+    },
+    "russian_text_only": {
+      "factory": {
+        "reference_words": 19,
+        "matched": 17,
+        "edits": 2,
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 5.55,
+        "runtime_median_s": 5.55
+      },
+      "direct": {
+        "reference_words": 19,
+        "matched": 19,
+        "edits": 0,
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.07,
+        "runtime_median_s": 1.07
+      },
+      "stable": {
+        "reference_words": 19,
+        "matched": 19,
+        "edits": 0,
+        "violations": {
+          "zero_or_negative": 0,
+          "overlapping": 0,
+          "out_of_bounds": 0
+        },
+        "runtime_total_s": 1.137,
+        "runtime_median_s": 1.137
+      }
+    }
+  },
+  "all_methods_runtime_s": {
+    "factory": 66.175,
+    "direct": 5.507,
+    "stable": 5.809
+  },
+  "cases": [
+    {"key": "slt-en-1-0", "pcm_sha256": "912eb1b76bc704641848aaafe2800c735689a48933a5839cfa463b4a4476713a", "samples": 75360, "language": "en", "kind": "native-synthesis", "source_sha256": "8ac76d5983ee916cba55dbf602a77533bcefc66ed72dd4dcc59a388736fa6c6f", "prior_capture_key": "en-1", "pad_ms": 0, "outcome": {"factory": {"metrics": {"reference_words": 14, "matched": 13, "edits": 1, "both_within_one_frame_24fps": 1, "both_within_100_ms": 11}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.657}, "direct": {"metrics": {"reference_words": 14, "matched": 14, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 10}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.442}, "stable": {"metrics": {"reference_words": 14, "matched": 14, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 11}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.471}}},
+    {"key": "slt-en-1-500", "pcm_sha256": "c7386e5e10248bbba7b0c1a8ff25dbd44fbd7f33fb5f4377e004df13596427dd", "samples": 83360, "language": "en", "kind": "native-synthesis", "source_sha256": "8ac76d5983ee916cba55dbf602a77533bcefc66ed72dd4dcc59a388736fa6c6f", "prior_capture_key": "en-1", "pad_ms": 500, "outcome": {"factory": {"metrics": {"reference_words": 14, "matched": 13, "edits": 1, "both_within_one_frame_24fps": 1, "both_within_100_ms": 10}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.391}, "direct": {"metrics": {"reference_words": 14, "matched": 14, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.451}, "stable": {"metrics": {"reference_words": 14, "matched": 14, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.488}}},
+    {"key": "slt-en-2-0", "pcm_sha256": "5e603b9745b47aa5b1f51a7242779dbfc0a357bc80b30f9ea0b0c7e9b92f0138", "samples": 48640, "language": "en", "kind": "native-synthesis", "source_sha256": "5920b7ab0ed9742329cf69c1b8b8bf034e0cfcc6e43f41c8e7639de75f6e243b", "prior_capture_key": "en-2", "pad_ms": 0, "outcome": {"factory": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 6}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.142}, "direct": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.282}, "stable": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.303}}},
+    {"key": "slt-en-2-500", "pcm_sha256": "2ec5b1e1ad9d3789cc44f12a280a0849eec231f810fba705bbe4b0bee8e6e9a0", "samples": 56640, "language": "en", "kind": "native-synthesis", "source_sha256": "5920b7ab0ed9742329cf69c1b8b8bf034e0cfcc6e43f41c8e7639de75f6e243b", "prior_capture_key": "en-2", "pad_ms": 500, "outcome": {"factory": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.208}, "direct": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.35}, "stable": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 3}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.362}}},
+    {"key": "slt-en-3-0", "pcm_sha256": "da362f0735a93a9b34073df22c4c184881775da0273cb70cd369074dbc678ff1", "samples": 49120, "language": "en", "kind": "native-synthesis", "source_sha256": "050502d18eb8bcb1d9755311532159adaec5948fa444dd7e54a41df00c8ee8c9", "prior_capture_key": "en-3", "pad_ms": 0, "outcome": {"factory": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 8}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.375}, "direct": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.239}, "stable": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 3}, "timing_violations": {"zero_or_negative": 1, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.29}}},
+    {"key": "slt-en-3-500", "pcm_sha256": "3ad19c8666674df93bce1f541b71025f6c19243fb15701b45cc16bbd36cd7474", "samples": 57120, "language": "en", "kind": "native-synthesis", "source_sha256": "050502d18eb8bcb1d9755311532159adaec5948fa444dd7e54a41df00c8ee8c9", "prior_capture_key": "en-3", "pad_ms": 500, "outcome": {"factory": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 7}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.037}, "direct": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 5}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.308}, "stable": {"metrics": {"reference_words": 9, "matched": 9, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.311}}},
+    {"key": "slt-en-4-0", "pcm_sha256": "e2f89059caa77384bf57c5005a0df490d069a9b1b0b4e6998163cb73c6905842", "samples": 57280, "language": "en", "kind": "native-synthesis", "source_sha256": "dde51300b4404d0646fea8a78dfbd3058c5e3df44947a55be76ab2978972f9a5", "prior_capture_key": "en-4", "pad_ms": 0, "outcome": {"factory": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 4, "both_within_100_ms": 10}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.328}, "direct": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 7}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.348}, "stable": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 7}, "timing_violations": {"zero_or_negative": 1, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.36}}},
+    {"key": "slt-en-4-500", "pcm_sha256": "052aeb528dfb3b19b960f0eb7c699f6e8c2447ed28799812d4d62ee3824c97b4", "samples": 65280, "language": "en", "kind": "native-synthesis", "source_sha256": "dde51300b4404d0646fea8a78dfbd3058c5e3df44947a55be76ab2978972f9a5", "prior_capture_key": "en-4", "pad_ms": 500, "outcome": {"factory": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.465}, "direct": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.39}, "stable": {"metrics": {"reference_words": 11, "matched": 11, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 8}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.374}}},
+    {"key": "slt-en-5-0", "pcm_sha256": "d2ec401d7c5a2be354896cbef19779894e40650e6c7fa2eb8c489fd4be150043", "samples": 65040, "language": "en", "kind": "native-synthesis", "source_sha256": "69cdb370765af8525611a155b1838f918563a692d8c5590689ffd2aac2407354", "prior_capture_key": "en-5", "pad_ms": 0, "outcome": {"factory": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 6}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.278}, "direct": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 4, "both_within_100_ms": 6}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.36}, "stable": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 5}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.403}}},
+    {"key": "slt-en-5-500", "pcm_sha256": "55edffec0a48177ac899e93681367d1c1e8afe3128f0ee3d8dddf91a36975957", "samples": 73040, "language": "en", "kind": "native-synthesis", "source_sha256": "69cdb370765af8525611a155b1838f918563a692d8c5590689ffd2aac2407354", "prior_capture_key": "en-5", "pad_ms": 500, "outcome": {"factory": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 2, "both_within_100_ms": 3}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.237}, "direct": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 5}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.394}, "stable": {"metrics": {"reference_words": 12, "matched": 12, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 4}, "timing_violations": {"zero_or_negative": 1, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.427}}},
+    {"key": "ES2004a", "pcm_sha256": "a58122eddd66e497861b12915e0ae20ac8964b1b676c45afe40a9601cab4cc62", "samples": 48640, "language": "en", "kind": "natural-forced-reference", "source_in_s": 812.2, "source_out_s": 815.24, "source_sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f", "annotation_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d", "annotation_tier": "words/ES2004a.B.words.xml", "outcome": {"factory": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 1, "both_within_100_ms": 8}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.508}, "direct": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 6}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.3}, "stable": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 0, "both_within_100_ms": 6}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.288}}},
+    {"key": "IS1009a", "pcm_sha256": "4f3e71eff059b5f143d24bf4a2532bbe68db1b43be61ed90752bb3ca55a52450", "samples": 57280, "language": "en", "kind": "natural-forced-reference", "source_in_s": 395.08, "source_out_s": 398.66, "source_sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1", "annotation_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d", "annotation_tier": "words/IS1009a.D.words.xml", "outcome": {"factory": {"metrics": {"reference_words": 10, "matched": 7, "edits": 3, "both_within_one_frame_24fps": 1, "both_within_100_ms": 5}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 4.341}, "direct": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 3}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.316}, "stable": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 3}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.326}}},
+    {"key": "TS3003a", "pcm_sha256": "b1887410baa08cf3c0964f961af7fd61a09bab6fca28d9b2fb490279f6b3de61", "samples": 39200, "language": "en", "kind": "natural-forced-reference", "source_in_s": 452.49, "source_out_s": 454.94, "source_sha256": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d", "annotation_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d", "annotation_tier": "words/TS3003a.A.words.xml", "outcome": {"factory": {"metrics": {"reference_words": 10, "matched": 8, "edits": 8, "both_within_one_frame_24fps": 2, "both_within_100_ms": 7}, "timing_violations": {"zero_or_negative": 5, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 8.658}, "direct": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.257}, "stable": {"metrics": {"reference_words": 10, "matched": 10, "edits": 0, "both_within_one_frame_24fps": 3, "both_within_100_ms": 9}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 0.269}}},
+    {"key": "ru-radost-first-sentences", "pcm_sha256": "67f2e961e984d60b2595eaa3e3b79f594a1ce81ad6db22265778f46b5c14d3f7", "samples": 179200, "language": "ru", "kind": "natural-read-text", "source_in_s": 7.7, "source_out_s": 18.9, "source_sha256": "763938fe5dcfa87e484a7a0f6a6ef000a7b51d72523a9607642228a27727924b", "outcome": {"factory": {"metrics": {"reference_words": 19, "matched": 17, "edits": 2}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 5.55}, "direct": {"metrics": {"reference_words": 19, "matched": 19, "edits": 0}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 1.07}, "stable": {"metrics": {"reference_words": 19, "matched": 19, "edits": 0}, "timing_violations": {"zero_or_negative": 0, "overlapping": 0, "out_of_bounds": 0}, "elapsed_s": 1.137}}}
+  ]
+}
