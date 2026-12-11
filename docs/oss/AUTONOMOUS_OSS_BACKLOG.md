@@ -2,6 +2,8 @@
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
+- The [matched local provider and editor trial](LOCAL_PROVIDER_AND_EDITING_20261211.md) retains llama.cpp and the current FFmpeg scene signal. Separate structural and language acceptance for proposed ShotPlans. Next compare transcript-protected boundary suggestions on an independent authorized recording. Revisit native engines with an already installed, jointly supported model and Postiz with a test workspace and platform channel.
+
 - The [sherpa-onnx CPU trial](SHERPA_PIPER_TRIAL.md) is complete for the existing Denis and Joe assignments. Reopen for a new versioned voice or constrained device with a measured advantage. The original profiles use Piper in Avatar Studio.
 
 - Connect the [qualified ComfyUI request](COMFY_SHOT.md) to a persistent local service job. Exercise cancellation, ambiguous submission, collection after restarting Factory and selection of the returned take for its original saved scene.

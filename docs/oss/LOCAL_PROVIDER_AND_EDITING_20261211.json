@@ -1,0 +1,1186 @@
+{
+  "factory_base": "2955716ac3fe043f9a9813beab872fb6083a490a",
+  "factory_publication_base": "d4dd91e16a52ace433a976be8faa369d1e3ec325",
+  "magnitude_main_at_publication": "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c",
+  "revisions": {
+    "Magnitude": "e2a4a733af01471968ec2025f85c08dc0bac65b0",
+    "Strata": "7db50583baa0cb355bcb156cd51651260c771546",
+    "OpenShorts": "ef99346820be1e72b29b35e3be23406a7e9bc015",
+    "Postiz": "af3c04653f56898080cd530033bc5c4f1a64d443"
+  },
+  "model": {
+    "filename": "Qwen3-8B-Hivemind-Inst-Hrtic-Ablit-Uncensored-Q4_K_M-imat.gguf",
+    "revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+    "sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+    "gguf_version": 3,
+    "architecture": "qwen3",
+    "quantization": "Q4_K_M",
+    "bytes": 4669552000,
+    "tensors": 794,
+    "parameters": 7655977472,
+    "declared_context": 262144,
+    "runtime_context": 2048
+  },
+  "native": {
+    "Magnitude": "UNSUPPORTED_Architecture_SOURCE_REVIEWED",
+    "Strata": "UNSUPPORTED_qwen3_compiled_guard_RUNTIME_TESTED",
+    "Strata_positive_control": "SUPPORTED_qwen4exp_compiled_guard_RUNTIME_TESTED"
+  },
+  "test_machine": {
+    "os": "Windows",
+    "gpu": "RTX 3060 Laptop 6144 MiB",
+    "ram_bytes": 34168614912,
+    "idle_board_vram_mib": 281,
+    "gpu_mutex": "AIContentFactory.GPU0"
+  },
+  "startup_seconds": [
+    31.03,
+    30.448
+  ],
+  "matched_request_sha256": {
+    "ru_script": "afa5bd568528185cf2818e6586c846a01a8e666c1da3397da0e73432035d2a2b",
+    "ru_shotplan": "b0676f9c8715fa61e85fb32129e895b2834b3baa945bec1da2899ee4ed06f6e9",
+    "en_script": "bf3a73f9177416903362f6863a723257374ec2c1a4e37d5477abda4a9c3f5288",
+    "en_shotplan": "4da941d4ee240e32d493fc04a9aec1fe6e82dedbb695590cc9d0e1508b27c0c5"
+  },
+  "matched_request_results": [
+    {
+      "path": "factory_llama_direct",
+      "language": "ru",
+      "kind": "script",
+      "http": 200,
+      "ttft_s": 0.37729529999705846,
+      "elapsed_s": 8.397509399997944,
+      "finish_reason": "stop",
+      "tokens_out": 209,
+      "metrics": {
+        "samples": 18,
+        "peak_process_rss_mib": 4887.57,
+        "peak_board_vram_mib": 5449,
+        "peak_vram_above_idle_mib": 5168,
+        "peak_board_gpu_percent": 98,
+        "mean_board_gpu_percent": 79.33,
+        "cpu_percent_one_core_equivalent": 100.0
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "shots": [
+          {
+            "scene": "Тёмная комната с деревянным столом.",
+            "action": "МИРА (молодая девушка) смотрит на красный бумажный фонарь, лежащий на столе. На бумаге виден разрыв.",
+            "dialogue": " Почем-то не светит..."
+          },
+          {
+            "scene": "Тёмная комната с деревянным столом.",
+            "action": "МИРА берёт ножницы, надрезает разрыв в бумаге.",
+            "dialogue": "Надрезала, должно быть..."
+          },
+          {
+            "scene": "Тёмная комната, стол светлее.",
+            "action": "МИРА вставляет ножницы в фонарь, включает, свет распространяется.",
+            "dialogue": "Теперь свет!"
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    },
+    {
+      "path": "strata_adopted_llama",
+      "language": "ru",
+      "kind": "script",
+      "ttft_s": 0.3765358,
+      "elapsed_s": 8.532712499999999,
+      "finish_reason": "stop",
+      "tokens_out": 209,
+      "metrics": {
+        "samples": 19,
+        "peak_process_rss_mib": 4917.42,
+        "peak_board_vram_mib": 5463,
+        "peak_vram_above_idle_mib": 5182,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 91.58,
+        "cpu_percent_one_core_equivalent": 100.35
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "shots": [
+          {
+            "scene": "Тёмная комната с деревянным столом.",
+            "action": "МИРА (молодая девушка) смотрит на красный бумажный фонарь, лежащий на столе. На бумаге виден разрыв.",
+            "dialogue": " Почем-то не светит..."
+          },
+          {
+            "scene": "Тёмная комната с деревянным столом.",
+            "action": "МИРА берёт ножницы, надрезает разрыв в бумаге.",
+            "dialogue": "Надрезала, должно быть..."
+          },
+          {
+            "scene": "Тёмная комната, стол светлее.",
+            "action": "МИРА вставляет ножницы в фонарь, включает, свет распространяется.",
+            "dialogue": "Теперь свет!"
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    },
+    {
+      "path": "strata_adopted_llama",
+      "language": "ru",
+      "kind": "shotplan",
+      "ttft_s": 0.4003043,
+      "elapsed_s": 23.6345699,
+      "finish_reason": "stop",
+      "tokens_out": 598,
+      "metrics": {
+        "samples": 51,
+        "peak_process_rss_mib": 4906.0,
+        "peak_board_vram_mib": 5463,
+        "peak_vram_above_idle_mib": 5182,
+        "peak_board_gpu_percent": 100,
+        "mean_board_gpu_percent": 93.75,
+        "cpu_percent_one_core_equivalent": 99.77
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "name": "Fixing the Lantern",
+        "goal": "Restore light using a torn paper lantern",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "ru",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "Kitchen counter",
+            "action": "Looks closely at paper lantern seam",
+            "dialogue": "Hmm, tear here.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 2.5,
+                "z": 1.5
+              },
+              "prop_name": "Paper lantern",
+              "camera": {
+                "x": 3.0,
+                "z": 0.5
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "Kitchen counter",
+            "action": "Takes tissue to patch lantern tear",
+            "dialogue": "Patch it with tissue.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 1.0,
+                "z": 0.5
+              },
+              "prop_name": "Tissue",
+              "camera": {
+                "x": 2.0,
+                "z": 1.5
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "Kitchen counter",
+            "action": "Turns lantern switch",
+            "dialogue": "Now shine.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 2.5,
+                "z": 0.5
+              },
+              "prop_name": "Paper lantern",
+              "camera": {
+                "x": 2.5,
+                "z": 0.0
+              },
+              "focus": "primary"
+            }
+          }
+        ]
+      },
+      "all_shots_have_target_language": false,
+      "placeholder_places": 3
+    },
+    {
+      "path": "factory_llama_direct",
+      "language": "ru",
+      "kind": "shotplan",
+      "http": 200,
+      "ttft_s": 0.3871015000004263,
+      "elapsed_s": 23.937547300000006,
+      "finish_reason": "stop",
+      "tokens_out": 598,
+      "metrics": {
+        "samples": 50,
+        "peak_process_rss_mib": 4911.01,
+        "peak_board_vram_mib": 5463,
+        "peak_vram_above_idle_mib": 5182,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 91.4,
+        "cpu_percent_one_core_equivalent": 100.78
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "name": "Fixing the Lantern",
+        "goal": "Restore light using a torn paper lantern",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "ru",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "Kitchen counter",
+            "action": "Looks closely at paper lantern seam",
+            "dialogue": "Hmm, tear here.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 2.5,
+                "z": 1.5
+              },
+              "prop_name": "Paper lantern",
+              "camera": {
+                "x": 3.0,
+                "z": 0.5
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "Kitchen counter",
+            "action": "Takes tissue to patch lantern tear",
+            "dialogue": "Patch it with tissue.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 1.0,
+                "z": 0.5
+              },
+              "prop_name": "Tissue",
+              "camera": {
+                "x": 2.0,
+                "z": 1.5
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "Kitchen counter",
+            "action": "Turns lantern switch",
+            "dialogue": "Now shine.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 1.5,
+                "z": 1.0
+              },
+              "prop": {
+                "x": 2.5,
+                "z": 0.5
+              },
+              "prop_name": "Paper lantern",
+              "camera": {
+                "x": 2.5,
+                "z": 0.0
+              },
+              "focus": "primary"
+            }
+          }
+        ]
+      },
+      "all_shots_have_target_language": false,
+      "placeholder_places": 3
+    },
+    {
+      "path": "factory_llama_direct",
+      "language": "en",
+      "kind": "script",
+      "http": 200,
+      "ttft_s": 0.13070039999729488,
+      "elapsed_s": 7.841238699998939,
+      "finish_reason": "stop",
+      "tokens_out": 196,
+      "metrics": {
+        "samples": 17,
+        "peak_process_rss_mib": 4938.46,
+        "peak_board_vram_mib": 5463,
+        "peak_vram_above_idle_mib": 5182,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 93.12,
+        "cpu_percent_one_core_equivalent": 99.92
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "shots": [
+          {
+            "scene": "A small backyard workshop with tools laid out. Sunlight slants through open curtains.",
+            "action": "Mira kneels beside a red paper lantern resting on a worn wooden table. Her fingers carefully tape over a visible tear in the paper with clear tape.",
+            "dialogue": "Alright, patch it."
+          },
+          {
+            "scene": "Same backyard workshop, afternoon sun.",
+            "action": "Mira straightens the lantern, gently smoothing the taped area. She places it back carefully onto the wooden table.",
+            "dialogue": "Just need to dry now."
+          },
+          {
+            "scene": "Backyard patio at dusk.",
+            "action": "Mira lights the lantern from the side. The flame flickers warmly through the paper, casting dancing shadows across a nearby stone bench.",
+            "dialogue": "There we go."
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    },
+    {
+      "path": "strata_adopted_llama",
+      "language": "en",
+      "kind": "script",
+      "ttft_s": 0.1546076,
+      "elapsed_s": 7.871409000000001,
+      "finish_reason": "stop",
+      "tokens_out": 196,
+      "metrics": {
+        "samples": 17,
+        "peak_process_rss_mib": 4900.29,
+        "peak_board_vram_mib": 5463,
+        "peak_vram_above_idle_mib": 5182,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 94.18,
+        "cpu_percent_one_core_equivalent": 99.25
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "shots": [
+          {
+            "scene": "A small backyard workshop with tools laid out. Sunlight slants through open curtains.",
+            "action": "Mira kneels beside a red paper lantern resting on a worn wooden table. Her fingers carefully tape over a visible tear in the paper with clear tape.",
+            "dialogue": "Alright, patch it."
+          },
+          {
+            "scene": "Same backyard workshop, afternoon sun.",
+            "action": "Mira straightens the lantern, gently smoothing the taped area. She places it back carefully onto the wooden table.",
+            "dialogue": "Just need to dry now."
+          },
+          {
+            "scene": "Backyard patio at dusk.",
+            "action": "Mira lights the lantern from the side. The flame flickers warmly through the paper, casting dancing shadows across a nearby stone bench.",
+            "dialogue": "There we go."
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    },
+    {
+      "path": "strata_adopted_llama",
+      "language": "en",
+      "kind": "shotplan",
+      "ttft_s": 0.31963689999999995,
+      "elapsed_s": 25.024643800000003,
+      "finish_reason": "stop",
+      "tokens_out": 613,
+      "metrics": {
+        "samples": 51,
+        "peak_process_rss_mib": 4916.0,
+        "peak_board_vram_mib": 5465,
+        "peak_vram_above_idle_mib": 5184,
+        "peak_board_gpu_percent": 99,
+        "mean_board_gpu_percent": 92.78,
+        "cpu_percent_one_core_equivalent": 96.19
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "name": "Mira Repairs Lantern",
+        "goal": "Show lantern repair and lighting.",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "en",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "front porch of a small cottage, afternoon sun",
+            "action": "Mira kneels beside a red paper lantern on a wooden table, inspecting it closely.",
+            "dialogue": "This tear's going to need care.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": -2,
+                "z": 1
+              },
+              "prop": {
+                "x": 1,
+                "z": 0
+              },
+              "prop_name": "red paper lantern",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "same porch, close-up",
+            "action": "Mira carefully tapes the tear with tissue paper.",
+            "dialogue": " tissue paper’s the quietest fix.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": -1,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "tissue paper",
+              "camera": {
+                "x": -0.5,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "porch, evening",
+            "action": "Mira lights the lantern, it glows warmly.",
+            "dialogue": "Finally, it dances again.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": -1
+              },
+              "prop": {
+                "x": -1,
+                "z": -2
+              },
+              "prop_name": "lit lantern",
+              "camera": {
+                "x": -1,
+                "z": -3
+              },
+              "focus": "primary"
+            }
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    },
+    {
+      "path": "factory_llama_direct",
+      "language": "en",
+      "kind": "shotplan",
+      "http": 200,
+      "ttft_s": 0.3103812999979709,
+      "elapsed_s": 25.313056799997867,
+      "finish_reason": "stop",
+      "tokens_out": 613,
+      "metrics": {
+        "samples": 53,
+        "peak_process_rss_mib": 4911.59,
+        "peak_board_vram_mib": 5465,
+        "peak_vram_above_idle_mib": 5184,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 91.58,
+        "cpu_percent_one_core_equivalent": 100.12
+      },
+      "strict_valid": true,
+      "errors": [],
+      "document": {
+        "name": "Mira Repairs Lantern",
+        "goal": "Show lantern repair and lighting.",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "en",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "front porch of a small cottage, afternoon sun",
+            "action": "Mira kneels beside a red paper lantern on a wooden table, inspecting it closely.",
+            "dialogue": "This tear's going to need care.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": -2,
+                "z": 1
+              },
+              "prop": {
+                "x": 1,
+                "z": 0
+              },
+              "prop_name": "red paper lantern",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "same porch, close-up",
+            "action": "Mira carefully tapes the tear with tissue paper.",
+            "dialogue": " tissue paper’s the quietest fix.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": -1,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "tissue paper",
+              "camera": {
+                "x": -0.5,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "porch, evening",
+            "action": "Mira lights the lantern, it glows warmly.",
+            "dialogue": "Finally, it dances again.",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": -1
+              },
+              "prop": {
+                "x": -1,
+                "z": -2
+              },
+              "prop_name": "lit lantern",
+              "camera": {
+                "x": -1,
+                "z": -3
+              },
+              "focus": "primary"
+            }
+          }
+        ]
+      },
+      "all_shots_have_target_language": true,
+      "placeholder_places": 0
+    }
+  ],
+  "metadata_and_language_probe": [
+    {
+      "case": "ru_metadata",
+      "path": "factory_llama_direct",
+      "http": 200,
+      "ttft_s": 0.28171540000039386,
+      "elapsed_s": 2.2803834000005736,
+      "finish_reason": "stop",
+      "tokens_out": 52,
+      "metrics": {
+        "samples": 5,
+        "peak_process_rss_mib": 4881.5,
+        "peak_board_vram_mib": 5485,
+        "peak_vram_above_idle_mib": 5161,
+        "peak_board_gpu_percent": 96,
+        "mean_board_gpu_percent": 66.4,
+        "cpu_percent_one_core_equivalent": 93.67
+      },
+      "strict_valid": true,
+      "document": {
+        "title": "Мира заведёт красный бумажный фонарь",
+        "description": "Мира справляется с мелкими, но важно — чинит и включает красный бумажный фонарь"
+      }
+    },
+    {
+      "case": "ru_metadata",
+      "path": "strata_adopted_llama",
+      "ttft_s": 0.148348,
+      "elapsed_s": 2.1331784000000003,
+      "finish_reason": "stop",
+      "tokens_out": 52,
+      "metrics": {
+        "samples": 5,
+        "peak_process_rss_mib": 4874.25,
+        "peak_board_vram_mib": 5485,
+        "peak_vram_above_idle_mib": 5161,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 72.2,
+        "cpu_percent_one_core_equivalent": 96.17
+      },
+      "strict_valid": true,
+      "document": {
+        "title": "Мира заведёт красный бумажный фонарь",
+        "description": "Мира справляется с мелкими, но важно — чинит и включает красный бумажный фонарь"
+      }
+    },
+    {
+      "case": "en_metadata",
+      "path": "factory_llama_direct",
+      "http": 200,
+      "ttft_s": 0.12226889999874402,
+      "elapsed_s": 1.577262899998459,
+      "finish_reason": "stop",
+      "tokens_out": 39,
+      "metrics": {
+        "samples": 4,
+        "peak_process_rss_mib": 4875.91,
+        "peak_board_vram_mib": 5485,
+        "peak_vram_above_idle_mib": 5161,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 75.5,
+        "cpu_percent_one_core_equivalent": 100.21
+      },
+      "strict_valid": true,
+      "document": {
+        "title": "Mira lights the lantern",
+        "description": "Mira carefully repairs a broken red paper lantern, then gently lights its candle, illuminating the room with soft, warm glow."
+      }
+    },
+    {
+      "case": "en_metadata",
+      "path": "strata_adopted_llama",
+      "ttft_s": 0.1256044,
+      "elapsed_s": 1.5995082999999999,
+      "finish_reason": "stop",
+      "tokens_out": 39,
+      "metrics": {
+        "samples": 4,
+        "peak_process_rss_mib": 4878.13,
+        "peak_board_vram_mib": 5485,
+        "peak_vram_above_idle_mib": 5161,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 88.75,
+        "cpu_percent_one_core_equivalent": 94.12
+      },
+      "strict_valid": true,
+      "document": {
+        "title": "Mira lights the lantern",
+        "description": "Mira carefully repairs a broken red paper lantern, then gently lights its candle, illuminating the room with soft, warm glow."
+      }
+    },
+    {
+      "case": "ru_language_bound_shotplan",
+      "path": "factory_llama_direct",
+      "http": 200,
+      "ttft_s": 0.44173980000050506,
+      "elapsed_s": 21.72679219999918,
+      "finish_reason": "stop",
+      "tokens_out": 540,
+      "metrics": {
+        "samples": 46,
+        "peak_process_rss_mib": 4911.12,
+        "peak_board_vram_mib": 5501,
+        "peak_vram_above_idle_mib": 5177,
+        "peak_board_gpu_percent": 98,
+        "mean_board_gpu_percent": 89.37,
+        "cpu_percent_one_core_equivalent": 100.97
+      },
+      "all_text_fields_cyrillic": true,
+      "strict_valid": true,
+      "document": {
+        "name": "Шаг 1: Поиск разрыва",
+        "goal": "Найти разрыв в фонарь",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "ru",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "Главная комната",
+            "action": "Мира рассматривает фонарь",
+            "dialogue": "Где-то здесь...",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "Главная комната",
+            "action": "Мира смотрит на фонарь",
+            "dialogue": "Тут-то...",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "Главная комната",
+            "action": "Мира открывает фонарь",
+            "dialogue": "Тут!",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          }
+        ]
+      },
+      "distinct_stage_points_per_shot": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "case": "ru_language_bound_shotplan",
+      "path": "strata_adopted_llama",
+      "ttft_s": 0.45391719999999997,
+      "elapsed_s": 22.2226464,
+      "finish_reason": "stop",
+      "tokens_out": 540,
+      "metrics": {
+        "samples": 47,
+        "peak_process_rss_mib": 4911.21,
+        "peak_board_vram_mib": 5501,
+        "peak_vram_above_idle_mib": 5177,
+        "peak_board_gpu_percent": 97,
+        "mean_board_gpu_percent": 88.02,
+        "cpu_percent_one_core_equivalent": 100.18
+      },
+      "all_text_fields_cyrillic": true,
+      "strict_valid": true,
+      "document": {
+        "name": "Шаг 1: Поиск разрыва",
+        "goal": "Найти разрыв в фонарь",
+        "character": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "version": 1
+        },
+        "ratio": "9:16",
+        "language": "ru",
+        "profile": "structured_previs",
+        "shots": [
+          {
+            "scene": "Главная комната",
+            "action": "Мира рассматривает фонарь",
+            "dialogue": "Где-то здесь...",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "primary"
+            }
+          },
+          {
+            "scene": "Главная комната",
+            "action": "Мира смотрит на фонарь",
+            "dialogue": "Тут-то...",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          },
+          {
+            "scene": "Главная комната",
+            "action": "Мира открывает фонарь",
+            "dialogue": "Тут!",
+            "duration": 5,
+            "camera": "camera.dolly_in",
+            "light": "light.soft_window",
+            "style": "style.natural_documentary",
+            "recipe": "recipe.video_shot",
+            "stage": {
+              "primary": {
+                "x": 0,
+                "z": 0
+              },
+              "prop": {
+                "x": 0,
+                "z": 0
+              },
+              "prop_name": "фонарь",
+              "camera": {
+                "x": 0,
+                "z": 0
+              },
+              "focus": "prop"
+            }
+          }
+        ]
+      },
+      "distinct_stage_points_per_shot": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "magnitude_llama_evaluation_readiness": {
+    "route": "/props",
+    "http": 200,
+    "method": "unmodified evaluation adapter readiness, existing Factory server",
+    "verified": true
+  },
+  "error_and_cancellation": {
+    "board_vram_before_mib": 281,
+    "invalid_messages_http": 400,
+    "strata_invalid_schema_http": 400,
+    "changed_packet": "SCRIPT_PACKET_CHANGED",
+    "midflight_cancel": "SCRIPT_CANCELLED",
+    "request_to_cancel_s": 1.935,
+    "process_reaped": true,
+    "reusing_cancelled_worker": "SCRIPT_SERVER_EXITED",
+    "restart_models_http": 200,
+    "strata_abort": {
+      "cancelled": true,
+      "partial_chars": 2,
+      "ttft_s": 0.4521557,
+      "elapsed_s": 0.4585004
+    },
+    "empty_messages_http": 200,
+    "same_process_valid_after_strata_abort": true,
+    "new_process_valid_after_restart": true
+  },
+  "editing": {
+    "source_sha256": "d5fcaa95e23117706bbac90d1894ab8782f9dbe64523c7c78a50b5e817fda08e",
+    "source_duration_s": 3596.266667,
+    "excerpts_s": [
+      248.34,
+      284.31,
+      310.0
+    ],
+    "excerpt_length_s": 8,
+    "pyscenedetect_revision": "ef237135a10d0a9573094f218176ff5a792611b8",
+    "owned_fixture_asset": "planned-cut.mp4",
+    "tests": [
+      {
+        "fixture": "planned-cut.mp4",
+        "sha256": "5cff72b10169e0d5777caced62af89af425d9a3935aa3c4dcbdc5c8eee5da95b",
+        "defined_hard_edges": [
+          150
+        ],
+        "results": [
+          {
+            "method": "scdet",
+            "seconds": 0.1507,
+            "cuts": [],
+            "known_edges_detected": [],
+            "known_edges_missed": [
+              150
+            ],
+            "detections_away_from_known_edges": []
+          },
+          {
+            "method": "default",
+            "cuts": [],
+            "seconds": 0.5779,
+            "cv2": "5.0.0",
+            "scenedetect": "0.7.4-dev0",
+            "known_edges_detected": [],
+            "known_edges_missed": [
+              150
+            ],
+            "detections_away_from_known_edges": []
+          },
+          {
+            "method": "three_frames",
+            "cuts": [],
+            "seconds": 0.5528,
+            "cv2": "5.0.0",
+            "scenedetect": "0.7.4-dev0",
+            "known_edges_detected": [],
+            "known_edges_missed": [
+              150
+            ],
+            "detections_away_from_known_edges": []
+          }
+        ]
+      },
+      {
+        "fixture": "long-recording-excerpts.mp4",
+        "sha256": "08c72ff69ae421e7a197c01de189f3b6e655f83eee7ff2ebb242d50880fe0720",
+        "defined_hard_edges": [
+          240,
+          480
+        ],
+        "results": [
+          {
+            "method": "scdet",
+            "seconds": 0.2659,
+            "cuts": [
+              240,
+              480,
+              668
+            ],
+            "known_edges_detected": [
+              240,
+              480
+            ],
+            "known_edges_missed": [],
+            "detections_away_from_known_edges": [
+              668
+            ]
+          },
+          {
+            "method": "default",
+            "cuts": [
+              202,
+              240,
+              480,
+              668
+            ],
+            "seconds": 1.1676,
+            "cv2": "5.0.0",
+            "scenedetect": "0.7.4-dev0",
+            "known_edges_detected": [
+              240,
+              480
+            ],
+            "known_edges_missed": [],
+            "detections_away_from_known_edges": [
+              202,
+              668
+            ]
+          },
+          {
+            "method": "three_frames",
+            "cuts": [
+              202,
+              214,
+              240,
+              480,
+              668
+            ],
+            "seconds": 1.1493,
+            "cv2": "5.0.0",
+            "scenedetect": "0.7.4-dev0",
+            "known_edges_detected": [
+              240,
+              480
+            ],
+            "known_edges_missed": [],
+            "detections_away_from_known_edges": [
+              202,
+              214,
+              668
+            ]
+          }
+        ]
+      }
+    ],
+    "factory_framing_png_sha256": {
+      "FIT_BLUR": "ba94953a047d0e2efa7af122dc131ea6e3ae170e32676c8359f97450b9667dc3",
+      "GENERAL_SHOT": "ddcc09ff5e30e22af6e95defd4913b6d93a7e993200c12e8c88c4094b586990c",
+      "CENTER": "47c54404879b073041af9678b25ddaf3ccbb7b71670f3e56a8b8d72353248cfc"
+    },
+    "scope": "Only authored joins are scored. Other detections may be real transitions inside the excerpts.",
+    "visually_confirmed_long_fixture_view_changes": [
+      214,
+      240,
+      480,
+      668
+    ],
+    "minor_ui_change": [
+      202
+    ],
+    "local_cut_sheet_sha256": "243e397ed0b8359e38a08c90b7c41645c022e8b0fbf0ddc50a07c02cb7737f3d",
+    "local_framing_sheet_sha256": "5cd12ff9e9a355b0d3dd709bb63e10bd7a87e698adbab631a508aebf3395fb2c"
+  },
+  "anonymous_read_only_access": {
+    "postiz_integrations": {
+      "http": 401,
+      "type": "application/json; charset=utf-8",
+      "reason": null
+    },
+    "postiz_posts": {
+      "http": 401,
+      "type": "application/json; charset=utf-8",
+      "reason": null
+    },
+    "youtube_uploads": {
+      "http": 403,
+      "type": "application/json; charset=UTF-8",
+      "reason": "PERMISSION_DENIED"
+    }
+  },
+  "tests": {
+    "windows_targeted_pytest_passed": 154,
+    "windows_gpu_saved_packet_pytest_passed": 1,
+    "ubuntu_native_component": "Original Strata C++ guard under WSL2",
+    "related_hosted_windows_ubuntu_playwright": "https://github.com/nugamak/AIContentFactory/actions/runs/48734308136"
+  },
+  "new_factory_runtime_integrations": []
+}
