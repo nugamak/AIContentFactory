@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { Badge, Button, Card, Field } from "../components/primitives";
 import { ErrorState } from "../components/states";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+import type { Compiled, Revision } from "../creative/types";
 import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
 import { useLocalCopy } from "./socialTools";
 import { DailySourceImport } from "./DailySourceImport";
@@ -41,6 +42,12 @@ export function SocialDaily({slug,masters,dedicated=false}:{slug:string;masters:
 function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), cache=useQueryClient(), key=["social-daily",slug], root=dailyPath(slug);
   const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
+  const pinned=q.data?.profile;
+  const template=useQuery({
+    queryKey:["daily-launch-template",slug,pinned?.plan_id,pinned?.plan_version], enabled:dedicated&&!!pinned?.automation, retry:false,
+    queryFn:({signal})=>api<Revision<Compiled>>("/api/accounts/"+encodeURIComponent(slug)+"/creative-library/documents/plan/"+
+      encodeURIComponent(pinned!.plan_id)+"?version="+pinned!.plan_version,"GET",undefined,{signal}),
+  });
   const lock=useRef(false), [notice,setNotice]=useState("");
   const mutation=useMutation({retry:false,
     mutationFn:(op:{path:string;method:"PUT"|"POST";body:unknown})=>api(root+op.path,op.method,op.body),
@@ -68,6 +75,17 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
         ? t("Выпуск готовится до ручной проверки в Review. Выберите дату для разового запуска.", "An episode runs through to human review. Select a date to run it once.")
         : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>
     </div>
+    {dedicated && automatic && <div className="daily-launch-facts">
+      <dl aria-label={t("Задание к запуску", "Episode to launch")}>
+        {template.data && <div><dt>{t("Раскадровка", "Storyboard")}</dt><dd>{template.data.payload.document.plan.name} · v{template.data.version}</dd></div>}
+        <div><dt>{t("Формат и длительность", "Format and length")}</dt><dd>{template.data
+          ? `${template.data.payload.document.plan.ratio} · ${template.data.payload.document.duration_s} ${t("с","s")}`
+          : template.isError ? t("Не удалось прочитать", "Could not load") : t("Загрузка…", "Loading…")}</dd></div>
+        <div><dt>{t("Исполнитель сцен", "Scene generator")}</dt><dd>{t("Локальный ComfyUI · Wan", "Local ComfyUI · Wan")}</dd></div>
+      </dl>
+      <p className="muted">{t("llama.cpp подготавливает сценарий. Wan генерирует сцены по тексту, Piper озвучивает выпуск.",
+        "llama.cpp drafts the script. Wan generates scenes from text and Piper narrates the episode.")}</p>
+    </div>}
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
       <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
       <Button variant="primary" disabled={busy||!saved?.enabled||!localDay} onClick={()=>send(automatic?"/episodes":"/prepare",

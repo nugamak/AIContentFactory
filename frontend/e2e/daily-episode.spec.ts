@@ -7,6 +7,7 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
   fixtures["/api/accounts"] = [{ slug: "gaming", name: "Gaming", id: "one", status: "ACTIVE" }];
   const root = "/api/accounts/gaming/social";
   const request = root + "/daily/episodes";
+  const savedStoryboard = "/api/accounts/gaming/creative-library/documents/plan/plan";
   const starts: unknown[] = [];
   let releaseStart: () => void = () => {};
   const start = new Promise<void>(resolve => { releaseStart = resolve; });
@@ -14,7 +15,13 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
   let reason: string | null = null;
   await page.route("**/api/**", route => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (path === savedStoryboard && url.searchParams.get("version") === "2") {
+      return route.fulfill({ json: { version: 2, payload: { document: {
+        plan: { name: "Workshop lighting", ratio: "9:16" }, duration_s: 15,
+      } } } });
+    }
     if (path === root + "/daily") {
       return route.fulfill({ json: { timezone: "UTC", source_runs: [], entries: [], plan_options: [],
         profile: { version: 3, enabled: true, timezone: "UTC", local_time: "08:00", plan_id: "plan",
@@ -43,6 +50,12 @@ const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) =>
   if (!dedicated) await page.getByText("Profile, assignments and Review handoff", { exact: true }).click();
   const daily = dedicated ? page.getByRole("main") : page.getByRole("region", { name: "Daily production", exact: true });
   await expect(daily.getByRole("checkbox", { name: "Build the episode automatically through Review" })).toBeChecked();
+  if (dedicated) {
+    const launch = daily.getByLabel("Episode to launch");
+    await expect(launch).toContainText("Workshop lighting · v2");
+    await expect(launch).toContainText("9:16 · 15 s");
+    await expect(launch).toContainText("Local ComfyUI · Wan");
+  }
   await daily.getByLabel("Production day · UTC").fill("2026-12-11");
   const button = daily.getByRole("button", { name: "Create episode", exact: true });
   try {

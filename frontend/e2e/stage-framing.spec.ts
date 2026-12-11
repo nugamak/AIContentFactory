@@ -20,6 +20,8 @@ test("the stage reports an off-axis marker after switching crop and reopening th
   await page.getByLabel("Location",{exact:true}).fill("Workshop");
   await page.getByLabel("Main action",{exact:true}).fill("Mira finds the lamp");
   await page.getByLabel("Output profile").selectOption("structured_previs");
+  const advanced=page.getByText("Advanced shot settings",{exact:true});
+  await advanced.press("Enter");
   await page.getByLabel("Focal length, mm").fill("89");
   await page.getByLabel(/Calculate field of view/).check();
   await page.getByRole("button",{name:"Add stage placement"}).click();
@@ -58,5 +60,6 @@ test("the stage reports an off-axis marker after switching crop and reopening th
   await page.getByRole("button",{name:"Storyboard",exact:true}).click();
   await page.getByLabel("Saved storyboards").selectOption(planId);
   await expect(ratio).toHaveValue("9:16");
+  await advanced.press("Enter");
   await expect(hint).toContainText("Lamp");
 });
