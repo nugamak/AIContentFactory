@@ -1,15 +1,18 @@
-import {useRef,useState} from "react";
+import {useId,useRef,useState} from "react";
 import type {PointerEvent} from "react";
+import {horizontalFraming,STAGE_LIMIT_METRES} from "./stageFraming";
 import type {Message,Shot,StageLayout,StagePoint,StageTarget} from "./types";
 
 type Marker = StageTarget|"camera";
 const pixel=(n:number)=>200+45*n;
-const metre=(n:number)=>Math.max(-4,Math.min(4,Math.round((n-200)/4.5)/10));
+const metre=(n:number)=>Math.max(-STAGE_LIMIT_METRES,Math.min(STAGE_LIMIT_METRES,Math.round((n-200)/4.5)/10));
+const coordinate=(point:StagePoint)=>[pixel(point.x),pixel(point.z)].join(",");
 
 export function StageEditor({shot,ratio,second,onChange,t}:{
   shot:Shot;ratio:string;second:boolean;onChange:(value:StageLayout|null)=>void;t:Message;
 }) {
   const [selected,setSelected]=useState<Marker>("primary");
+  const stageClip=useId();
   const drag=useRef<{id:number;marker:Marker}|null>(null);
   const stage=shot.stage;
   const labels={primary:t("Первый персонаж","Primary character"), secondary:t("Второй персонаж","Secondary character"),
@@ -21,11 +24,12 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
   const active=markers.includes(selected)?selected:"primary";
   const point=stage[active]!;
   const target=stage[stage.focus]!, camera=stage.camera;
-  const yaw=Math.atan2(target.x-camera.x,camera.z-target.z);
-  const [rw,rh]=ratio.split(":").map(Number);
-  const gate=rw&&rh?Math.min(36,24*rw/rh):0;
-  const half=shot.sensor && shot.lens_mm && gate?Math.atan(gate/(2*shot.lens_mm)):0;
-  const ray=(angle:number)=>[pixel(camera.x+5*Math.sin(angle)),pixel(camera.z-5*Math.cos(angle))].join(",");
+  const framing=shot.sensor?horizontalFraming(camera,target,ratio,shot.lens_mm):null;
+  const frameLabels={
+    inside:t("В кадре по горизонтали","Within horizontal frame"),
+    outside:t("За боковой границей","Outside side boundary"),
+    behind:t("На уровне камеры или позади неё","At or behind camera"),
+  };
   const move=(next:StagePoint)=>onChange({...stage,[active]:next});
   function movePointer(event:PointerEvent<SVGSVGElement>, marker:Marker){
     const matrix=event.currentTarget.getScreenCTM();
@@ -48,17 +52,26 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
         if(drag.current?.id===e.pointerId)movePointer(e,drag.current.marker);
       }} onLostPointerCapture={()=>{drag.current=null}}>
       {Array.from({length:9},(_,i)=>{const p=pixel(i-4);return <path key={i} d={`M20 ${p}h360 M${p} 20v360`} stroke="#43606a"/>})}
-      {!!half && <polygon points={`${pixel(camera.x)},${pixel(camera.z)} ${ray(yaw-half)} ${ray(yaw+half)}`} fill="#d9a955" fillOpacity=".25"/>}
+      {framing && <>
+        <defs><clipPath id={stageClip}><rect x="20" y="20" width="360" height="360"/></clipPath></defs>
+        <polygon points={[camera,framing.left,framing.right].map(coordinate).join(" ")}
+          clipPath={`url(#${stageClip})`} fill="#d9a955" fillOpacity=".25"/>
+      </>}
       <line x1={pixel(camera.x)} y1={pixel(camera.z)} x2={pixel(target.x)} y2={pixel(target.z)} stroke="#f8ce81"/>
       {markers.map(k=>{const p=stage[k]!;return <g key={k} data-marker={k}>
         <circle cx={pixel(p.x)} cy={pixel(p.z)} r={7} fill={active===k?"#ffd079":"#8dd7d2"}/>
         <text x={pixel(p.x)+(p.x>0?-9:9)} y={pixel(p.z)-8} textAnchor={p.x>0?"end":"start"} fill="white" fontSize="12">
           {k==="prop"?stage.prop_name:labels[k]}</text></g>})}
     </svg>
+    {framing && <ul aria-label={t("Метки в горизонтальной проекции","Horizontal framing of markers")}>
+      {markers.filter(k=>k!=="camera").map(k=><li key={k}>
+        {k==="prop"?stage.prop_name||labels.prop:labels[k]} · {frameLabels[framing.position(stage[k]!)]}
+      </li>)}
+    </ul>}
     <p>{t("Выберите метку и точку на плане или задайте координаты в метрах.","Select a marker and a spot on the plan, or enter its coordinates in metres.")}</p>
     {(["x","z"] as const).map(axis=><label key={axis}>{axis.toUpperCase()} {t("метры","metres")}
-      <input type="number" min={-4} max={4} step="0.1" value={point[axis]} onChange={e=>{
-        const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=4)move({...point,[axis]:n});
+      <input type="number" min={-STAGE_LIMIT_METRES} max={STAGE_LIMIT_METRES} step="0.1" value={point[axis]} onChange={e=>{
+        const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=STAGE_LIMIT_METRES)move({...point,[axis]:n});
       }}/></label>)}
     <label>{t("Название предмета","Prop name")}<input value={stage.prop_name} maxLength={100}
       onChange={e=>onChange({...stage,prop_name:e.target.value})}/></label>

@@ -265,6 +265,25 @@ test("stage placement survives dragging, revision comparison and reopening eithe
   await page.getByLabel("Main action", {exact:true}).fill("Tavi finds the lamp");
   await page.getByRole("button", {name:"Add stage placement"}).click();
   await page.getByLabel("Camera focus").selectOption("secondary");
+  const aspect = page.getByRole("combobox", {name:"Aspect ratio", exact:true});
+  const framing = page.getByRole("list", {name:"Horizontal framing of markers"});
+  const primary = framing.getByRole("listitem").filter({hasText:"Primary character"});
+  const lamp = framing.getByRole("listitem").filter({hasText:"Lamp"});
+  await expect(framing).toHaveCount(0);
+  await page.getByLabel("Focal length, mm", {exact:true}).fill("24");
+  await page.getByRole("checkbox", {name:/Calculate field of view/}).check();
+  await aspect.selectOption("16:9");
+  await expect(primary).toHaveText("Primary character · Within horizontal frame");
+  await aspect.selectOption("9:16");
+  await expect(primary).toHaveText("Primary character · Outside side boundary");
+  await aspect.selectOption("adaptive");
+  await expect(framing).toHaveCount(0);
+  await aspect.selectOption("16:9");
+  await page.getByLabel("Move marker").selectOption("prop");
+  await page.getByLabel("Z metres").fill("4");
+  await expect(lamp).toHaveText("Lamp · At or behind camera");
+  await page.getByLabel("Z metres").fill("0");
+  await expect(lamp).toHaveText("Lamp · Within horizontal frame");
   async function freeze() {
     const response=page.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes(root+"/plans/"));
     await page.getByRole("button",{name:"Freeze storyboard"}).click();
@@ -290,13 +309,17 @@ test("stage placement survives dragging, revision comparison and reopening eithe
   const next=await freeze();
   expect(next.payload.document.shots[0].stage_plan.yaw_deg).toBe(0);
   expect(first.payload.sha256).not.toBe(next.payload.sha256);
-  for(const [version,x] of [["1","0"],["2","2"]]) {
+  for(const [version,x,status] of [["1","0","Within horizontal frame"],["2","2","Outside side boundary"]]) {
     await page.getByRole("combobox",{name:"Version",exact:true}).selectOption(version);
     await expect(page.getByLabel("X metres")).toHaveValue(x);
+    await expect(primary).toHaveText("Primary character · "+status);
   }
   if(process.env.CREATIVE_EVIDENCE_DIR){
     await mkdir(process.env.CREATIVE_EVIDENCE_DIR,{recursive:true});
-    await map.screenshot({path:path.join(process.env.CREATIVE_EVIDENCE_DIR,"stage-revision-2.png")});
+    const stage = page.getByRole("group",{name:"Stage placement",exact:true});
+    await page.setViewportSize({width:1280,height:1100});
+    await stage.evaluate(element=>element.scrollIntoView({block:"center"}));
+    await stage.screenshot({path:path.join(process.env.CREATIVE_EVIDENCE_DIR,"stage-revision-2.png")});
   }
 });
 
