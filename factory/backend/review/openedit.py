@@ -15,6 +15,7 @@ from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
 from factory.backend.core.ids import hash_payload
 from factory.backend.review.sidecar import serialize
+from factory.backend.review.pause_cuts import Timeline
 from factory.backend.selection.transcript_view import TranscriptView, sanitize_label
 
 ALGO = "s2.approval.openedit/1"
@@ -126,7 +127,7 @@ SAFE_ZONES = {"shorts": (96, 188, 360), "reels": (104, 168, 420), "tiktok": (96,
 CRF = {"balanced": "22", "high": "18"}
 
 
-def timed_words(view: TranscriptView, bounds: dict, overrides: dict) -> dict:
+def timed_words(view: TranscriptView, bounds: dict, overrides: dict, *, timeline: Timeline = Timeline(())) -> dict:
     start, end = bounds["start_us"], bounds["end_us"]
     if not 0 <= bounds["first_word"] <= bounds["last_word"] < len(view.words):
         raise OpenEditError("Caption word range outside the bound transcript")
@@ -137,7 +138,9 @@ def timed_words(view: TranscriptView, bounds: dict, overrides: dict) -> dict:
         text = sanitize_label(overrides.get(str(index), word.text), 128)
         if left < right and text:
             segments.setdefault(word.seg, []).append({
-                "word": " " + text, "start": (left - start) / 1_000_000, "end": (right - start) / 1_000_000,
+                "word": " " + text,
+                "start": timeline.relative_us(left - start) / 1_000_000,
+                "end": timeline.relative_us(right - start) / 1_000_000,
             })
     if not segments:
         raise OpenEditError("Nothing to subtitle in the selected clip")
@@ -148,10 +151,10 @@ def timed_words(view: TranscriptView, bounds: dict, overrides: dict) -> dict:
     ]}
 
 
-def subrip(frozen: dict, view: TranscriptView, bounds: dict) -> str:
+def subrip(frozen: dict, view: TranscriptView, bounds: dict, *, timeline: Timeline = Timeline(())) -> str:
     """Export the word clock supplied to the OpenEdit renderer as plain SubRip cues."""
-    transcript = timed_words(view, bounds, frozen.get("overrides", {}))
-    limit_ms = (bounds["end_us"] - bounds["start_us"]) // 1000
+    transcript = timed_words(view, bounds, frozen.get("overrides", {}), timeline=timeline)
+    limit_ms = timeline.relative_us(bounds["end_us"] - bounds["start_us"]) // 1000
     cues = []
     for segment in transcript["segments"]:
         for word in segment["words"]:

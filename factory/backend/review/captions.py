@@ -9,6 +9,7 @@ from pathlib import Path
 
 from factory.backend.core.ids import canonical_json, hash_payload
 from factory.backend.review.sidecar import serialize
+from factory.backend.review.pause_cuts import Timeline
 from factory.backend.selection.transcript_view import TranscriptView, Word, sanitize_label
 
 # https://github.com/rsms/inter/releases/tag/v4.1 — extras/ttf/Inter-Regular.ttf, SIL OFL 1.1.
@@ -77,7 +78,8 @@ def _literal(text: str) -> str:
     return sanitize_label(text, len(text)).replace("\\", "\\\u2060").replace("{", "\\{").replace("}", "\\}")
 
 
-def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, str] | None = None) -> str:
+def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, str] | None = None,
+             *, timeline: Timeline = Timeline(())) -> str:
     """Restrict to the edit's word indices and source interval; timestamps in the ASS file are clip-relative."""
     header = (
         "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n"
@@ -90,14 +92,14 @@ def document(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, 
         "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
     )
     lines = []
-    for begin, finish, words in _timed_lines(style, view, rng, overrides):
+    for begin, finish, words in _timed_lines(style, view, rng, overrides, timeline):
         text = " ".join(_literal(word.text) for word in words)
         lines.append(f"Dialogue: 0,{_time(begin)},{_time(finish)},Default,,0,0,0,,{text}\n")
     return header + "".join(lines)
 
 
-def _timed_lines(style: dict, view: TranscriptView, rng: dict,
-                 overrides: dict[str, str] | None) -> list[tuple[int, int, list[Word]]]:
+def _timed_lines(style: dict, view: TranscriptView, rng: dict, overrides: dict[str, str] | None,
+                 timeline: Timeline) -> list[tuple[int, int, list[Word]]]:
     """Group corrected words on the plain caption renderer's centisecond clock."""
     if not 0 <= rng["first_word"] <= rng["last_word"] < len(view.words):
         raise ValueError("caption word range outside the bound transcript")
@@ -119,11 +121,11 @@ def _timed_lines(style: dict, view: TranscriptView, rng: dict,
         cues.append(group)
     lines = []
     for i, words in enumerate(cues):
-        begin = max(0, words[0].start_us - start) // 10_000
+        begin = timeline.relative_us(max(0, words[0].start_us - start)) // 10_000
         stop = min(end, max(word.end_us for word in words))
-        finish = (stop - start + 9_999) // 10_000
+        finish = (timeline.relative_us(stop - start) + 9_999) // 10_000
         if i + 1 < len(cues):
-            finish = min(finish, (cues[i + 1][0].start_us - start) // 10_000)
+            finish = min(finish, timeline.relative_us(max(0, cues[i + 1][0].start_us - start)) // 10_000)
         if finish > begin:
             lines.append((begin, finish, words))
     if not lines:
@@ -131,10 +133,10 @@ def _timed_lines(style: dict, view: TranscriptView, rng: dict,
     return lines
 
 
-def subrip(frozen: dict, view: TranscriptView, rng: dict) -> str:
-    limit_ms = (rng["end_us"] - rng["start_us"]) // 1000
+def subrip(frozen: dict, view: TranscriptView, rng: dict, *, timeline: Timeline = Timeline(())) -> str:
+    limit_ms = timeline.relative_us(rng["end_us"] - rng["start_us"]) // 1000
     cues = []
-    for begin, finish, words in _timed_lines(frozen["style"], view, rng, frozen.get("overrides")):
+    for begin, finish, words in _timed_lines(frozen["style"], view, rng, frozen.get("overrides"), timeline):
         start, end = 10 * begin, min(10 * finish, limit_ms)
         text = " ".join(sanitize_label(word.text, len(word.text)) for word in words).strip()
         if start < end and text:
@@ -172,12 +174,12 @@ def libass_workdir(directory: Path) -> Path:
 
 
 def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict,
-                overrides: dict[str, str] | None = None) -> None:
+                overrides: dict[str, str] | None = None, *, timeline: Timeline = Timeline(())) -> None:
     # Hash and pass the very same bytes into this attempt's private fontsdir.
     data = FONT_FILE.read_bytes()
     if hashlib.sha256(data).hexdigest() != style["font_sha256"]:
         raise ValueError("the bundled caption font failed its SHA-256 check")
-    script = document(style, view, rng, overrides)
+    script = document(style, view, rng, overrides, timeline=timeline)
     fonts = directory / "fonts"
     fonts.mkdir()
     (fonts / "Inter-Regular.ttf").write_bytes(data)

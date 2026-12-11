@@ -27,7 +27,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.jobs.queue import JobSpec
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline import artifacts, framing
-from factory.backend.review import captions, editdoc, openedit
+from factory.backend.review import captions, editdoc, openedit, pause_cuts
 
 ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
@@ -36,7 +36,7 @@ QA_ALGO = "s2.approval.qa/1"
 WHOLE_CFR_ALGO = "s2.approval.whole.cfr/1"
 WHOLE_QA_ALGO = "s2.approval.whole.qa/1"
 PRIORITY = 10                             # ahead of the batch S1 CPU stages (S2.2-JOB)
-WIDTH, HEIGHT, FPS = 1080, 1920, 30
+WIDTH, HEIGHT, FPS = 1080, 1920, pause_cuts.FPS
 BLUR = "boxblur=30:2"                     # the S1 preview's radius 20 at 720 px, scaled to 1080 px
 AUDIO_FILTER = "aresample=48000:async=1:first_pts=0"
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")          # HLG, PQ: refused (S2.2-COLOR)
@@ -168,6 +168,8 @@ def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info:
     params = render_params(edit_payload_sha256=payload_sha256, facts=source_facts(source_media_info),
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
     params.update(caption_identity(payload))
+    if "pause_cuts" in payload:
+        params["pause_cut_algo"] = pause_cuts.RENDER_ALGO
     if intent := audio_intent(payload):
         params["qa_identity"] = qa_identity(rt.ffmpeg.sha256, rt.ffprobe.sha256, audio_intent=intent)
     return params, master_key(payload["source"]["sha256"], params, content_item_id)
@@ -219,7 +221,8 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
     compatible = (expected_algo, RENDER_ALGO) if expected_algo == WHOLE_CFR_ALGO else (expected_algo,)
     if (params.get("algo") not in compatible or params.get("profile") != PROFILE
             or params.get("font_sha256") != caption.get("font_sha256")
-            or params.get("openedit") != caption.get("openedit")):
+            or params.get("openedit") != caption.get("openedit")
+            or params.get("pause_cut_algo") != (pause_cuts.RENDER_ALGO if "pause_cuts" in version["payload"] else None)):
         return "the master was rendered by another render algorithm"
     if row.get("producer_key") != master_key(version["payload"]["source"]["sha256"], params, row["content_item_id"]):
         return "the master's identity does not match its recorded parameters"
@@ -287,19 +290,27 @@ def seconds(us: int) -> str:
 
 
 def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_policy: str, video_index: int,
-                audio_index: int, color: SourceColor, burn_captions: bool = False, whole_cfr: bool = False) -> list[str]:
+                audio_index: int, color: SourceColor, burn_captions: bool = False, whole_cfr: bool = False,
+                timeline: pause_cuts.Timeline = pause_cuts.Timeline(())) -> list[str]:
     """The exact FFmpeg argv: an explicit list, never a shell string; only numbers and fixed names."""
     if framing_policy not in framing.CLIP_EDIT_POLICIES:
         raise MasterFailed(RENDER_INPUT_INVALID, "the edit's framing policy has no graph")
     p = PROFILE
     graph = framing.graphs(WIDTH, HEIGHT, FPS, BLUR, convert=convert_options(color), tag=TAG,
-                           clip_edit=True)[framing_policy]
+                           clip_edit=True, start_at_zero=bool(timeline.cuts))[framing_policy]
+    if timeline.cuts:
+        graph += "," + timeline.video_filter()
     if burn_captions:
         graph += ",ass=filename=captions.ass:fontsdir=fonts"
+    graph = f"[0:{video_index}]{graph}[v]"
+    if timeline.cuts:
+        graph += ";" + timeline.audio_graph(audio_index, AUDIO_FILTER)
+        audio = ["-map", "[a]"]
+    else:
+        audio = ["-map", f"0:{audio_index}", "-af", AUDIO_FILTER]
     return ["-hide_banner", "-nostdin", "-y", "-loglevel", "info" if burn_captions else "error",
             "-ss", seconds(start_us), "-t", seconds(end_us - start_us), "-i", str(src),
-            "-filter_complex", f"[0:{video_index}]{graph}[v]", "-map", "[v]", "-map", f"0:{audio_index}",
-            "-af", AUDIO_FILTER,
+            "-filter_complex", graph, "-map", "[v]", *audio,
             # The fps filter can lose its buffered frame when a scene changes colour tags.
             *(["-fps_mode:v", "cfr"] if whole_cfr else []),
             "-c:v", p["video_codec"], "-preset", p["preset"], "-crf", str(p["crf"]), "-profile:v", p["profile"],
