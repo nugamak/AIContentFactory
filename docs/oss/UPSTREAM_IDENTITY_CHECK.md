@@ -24,5 +24,5 @@ To reproduce the timing comparison, provision the pinned OpenFilm `encoders.mjs`
 
 ```text
 node tools/oss-probes/openfilm_encoder_control.mjs PINNED_ENCODERS.mjs BEACON_SPEAKING_MASTER.mp4 PATH_TO_FFMPEG NEW_DIRECTORY
-python tools/oss-probes/check_portfolio_snapshot.py docs/oss/OSS_COMPLETE_INVENTORY.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261203.csv
+python tools/oss-probes/check_portfolio_snapshot.py docs/oss/OSS_COMPLETE_INVENTORY.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261203.csv docs/oss/OSS_UPSTREAM_SNAPSHOT_20261210_ADDITIONS.csv
 ```

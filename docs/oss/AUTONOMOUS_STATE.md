@@ -1,5 +1,11 @@
 # Autonomous continuation state
 
+## December 10 owner priority queue
+
+The [nine-source comparison](REUSE_TRIALS_20261210.md) starts from Factory main `f6d98fb`, which includes #116, #117 and #118. Scene has two supplied URLs and one repository record. The [ArcReel-inspired local ComfyUI status command](https://github.com/nugamak/AIContentFactory/pull/120) is the independent product proposal. New runtime evidence covers the actual component exercised, including limited codecs, validators and the live Scene preview.
+
+Next run the exact fframes caption/alpha comparison on a host with its Windows dependencies, and test the same installed local model natively through the established provider contract before changing providers. Collaborate with the design chat on Unslop guidance. Public TubeHaus reads require a reachable and authorized metadata source. Keep earlier production and portfolio work active.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)
