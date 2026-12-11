@@ -1,0 +1,462 @@
+{
+  "date": "2026-12-11",
+  "factory_base": "cd2947c01aea5d8b9c3f15ce8e52c59ccc119265",
+  "source_intake": {
+    "kind": "local-source-context",
+    "sha": "a9a82460ab2f2612f94b15cc9e3badc44b2233e8",
+    "tool": "gitingest",
+    "tool_version": "0.3.1",
+    "max_file_bytes": 131072,
+    "include": [
+      "LICENSE",
+      "README.md",
+      "purffle_shorts/clipper.py",
+      "purffle_shorts/config.py",
+      "purffle_shorts/timing.py",
+      "purffle_shorts/ffmpeg.py",
+      "tests/test_clip*.py",
+      "tests/test_formats_render.py",
+      "pyproject.toml"
+    ],
+    "exclude": [],
+    "included": [
+      {
+        "path": "LICENSE",
+        "blob": "845a9dd318dee9f53bc63265578654c8a1ce3632",
+        "bytes": 1064,
+        "sha256": "761cf169dc4060c79911560d889b5e3ee20b3df5e9d4bc4645c81ee82bc0067c"
+      },
+      {
+        "path": "README.md",
+        "blob": "5e08b0e17f30b80e158bcbd8487ec499729c3ab1",
+        "bytes": 79461,
+        "sha256": "8beb322965904265a5c81445814fb47ca31328a08e4285249a2cb386df2bbd51"
+      },
+      {
+        "path": "purffle_shorts/clipper.py",
+        "blob": "321844d24fe57915e52d3bf7cb7c2a0c8e46221f",
+        "bytes": 31012,
+        "sha256": "d0f7c34a1440aa90416942c46125510ca14854636b076ee7facb000689ee7bad"
+      },
+      {
+        "path": "purffle_shorts/config.py",
+        "blob": "1ca1e691b9f178892a336d19a800554ab55b2ed8",
+        "bytes": 20965,
+        "sha256": "350eccc40f6f450958c74644f7dce8b0c553fea07e40ec2350116656de22788f"
+      },
+      {
+        "path": "purffle_shorts/ffmpeg.py",
+        "blob": "4256b77b82c1392bc6d5b6609cc4362335ae473b",
+        "bytes": 8664,
+        "sha256": "87a1fe1ef6ae0934a83b0451020d640d9cc29823606148189faf3506af8b2054"
+      },
+      {
+        "path": "purffle_shorts/timing.py",
+        "blob": "4f37b794fd4535dd23bee3a60b41fa79edff8c4c",
+        "bytes": 12395,
+        "sha256": "4215f26ce25e78660b308d5297dd8ceb624d4ebbe4fc8a1b83b9eb1bfeaaa00b"
+      },
+      {
+        "path": "pyproject.toml",
+        "blob": "5790f2ec797570c58aa3895aff8c3b5fa4e2bf37",
+        "bytes": 3449,
+        "sha256": "c25e4207396d61892664a8726fc73d22b123945e8acc2137feebfab599472564"
+      },
+      {
+        "path": "tests/test_clip_editing.py",
+        "blob": "a7db4e2a999eeab79f002feb3ac3142500e7fa03",
+        "bytes": 8228,
+        "sha256": "dc1e4a7d8c26970ca3fdd71dbf19a389624d3087ace82645b449a92f84cdbd8a"
+      },
+      {
+        "path": "tests/test_clip_framing.py",
+        "blob": "69688cdd4470395fef0370e0bd5bc47937b36767",
+        "bytes": 2670,
+        "sha256": "687198dedade5f67c553a519d2ceee8aebf16424b7aa0368e9c01f597f0627c8"
+      },
+      {
+        "path": "tests/test_formats_render.py",
+        "blob": "8752821d641fda21acc7d0ff18d3f8ead4f22eda",
+        "bytes": 12064,
+        "sha256": "a45a6baa9215fa0468a304b55af1184f29e4a9b9fa58b536e924cbec30f54664"
+      }
+    ],
+    "excluded_within_scope": [],
+    "outside_scope": 119,
+    "sha256": "7503f17462e8a12b414c6504f4fa851fcfbe7317bac7a9629e65ec264ce62bb0"
+  },
+  "upstream_component_control": {
+    "source_scope": "unmodified function bodies loaded from the pinned files by AST, no app or network",
+    "pin": "a9a82460ab2f2612f94b15cc9e3badc44b2233e8",
+    "samples": [
+      {
+        "language": "ru",
+        "source_window_us": [
+          30000000,
+          70000000
+        ],
+        "words": 97,
+        "upstream_kept_ranges": 4,
+        "upstream_output_seconds": 38.2,
+        "upstream_retimed_words": 97,
+        "upstream_audio_requests_mono": true,
+        "factory_internal_cuts": 3,
+        "factory_output_us": 38766666
+      },
+      {
+        "language": "en",
+        "source_window_us": [
+          30000000,
+          70000000
+        ],
+        "words": 95,
+        "upstream_kept_ranges": 7,
+        "upstream_output_seconds": 36.633332,
+        "upstream_retimed_words": 95,
+        "upstream_audio_requests_mono": true,
+        "factory_internal_cuts": 6,
+        "factory_output_us": 37033333
+      }
+    ],
+    "oversized_prompt_excludes_late_sentence": true
+  },
+  "recordings": {
+    "RU": {
+      "title": "Chekhov, Радость",
+      "reader": "Виталий",
+      "public_domain_region": "United States",
+      "source_sha256": "a7eb325011c444781ddda30cbd001512f5cb9fc3e16f0f333a33ccea959673a4",
+      "source_url": "https://librivox.org/multilingual-short-works-collection-037-poetry-prose-by-various/",
+      "test_input_seconds": 254
+    },
+    "EN": {
+      "title": "Chekhov, A Story Without a Title",
+      "reader": "Alan Davis Drake",
+      "public_domain_region": "United States",
+      "source_sha256": "58cbacf9261898b979312ce9c74d15cb89a8d06e3e38d1b6935747cc2732e27b",
+      "source_url": "https://en.wikisource.org/wiki/File:Shortstory022_storywithoutatitle_add.ogg",
+      "test_input_seconds": 240
+    }
+  },
+  "asr": {
+    "profile": "CPU_SMALL_INT8",
+    "model": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "bilingual_factory_control": {
+    "RU": {
+      "run_id": "01M9JKTZTSJZZ1A1NVBS5WKFFB",
+      "counts": {
+        "items": 5,
+        "reviewable": 5,
+        "new": 5,
+        "approved": 0,
+        "rejected": 0
+      },
+      "results": [
+        {
+          "item": "01M9JM1JX6DW3RVA5ZMZ4PG17M",
+          "version": "01M9JM4SW8TKKF0RC6SK9AWKWF",
+          "digest": "484314bf70b7fd936ca868490c690c00eec5257e48c3b9e3ddd0e46cd21ea441",
+          "preview": "01M9JM2E63ZKD8YXBHCBJ54Z7B",
+          "sourceDurationUs": 41340000,
+          "plan": {
+            "count": 3,
+            "output_duration_us": 39906666
+          },
+          "master": "01M9JMQMKHZJZDKYJV7CBDZ6HT",
+          "etag": "\"2be63be66ed36d12c0f1289926f000a0e1fc30e20e51c735a584ce726a0528aa\"",
+          "metadata": {
+            "width": 1080,
+            "height": 1920,
+            "duration": 39.966667
+          },
+          "source_sha256": "2c5fd167d9de373b2b5fc569464ff5ebdf64eecb765ced5974f1fabc77b65b86",
+          "artifact_sha256": "2be63be66ed36d12c0f1289926f000a0e1fc30e20e51c735a584ce726a0528aa",
+          "audio_channels": 2,
+          "right_left_rms_ratio": 0.3607,
+          "framing": "FIT_BLUR",
+          "qa": "PASS",
+          "joins": [
+            {
+              "output_join_frame": 420,
+              "source_probe_frame": 456,
+              "output_probe_frame": 437,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99976,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1462
+            },
+            {
+              "output_join_frame": 607,
+              "source_probe_frame": 670,
+              "output_probe_frame": 639,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1329
+            },
+            {
+              "output_join_frame": 738,
+              "source_probe_frame": 795,
+              "output_probe_frame": 752,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.9998,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.136
+            }
+          ],
+          "verified_file_size": 14550876,
+          "video_duration_us": 39966667,
+          "audio_duration_us": 39906667,
+          "srt_sha256": "8dbd2c4ed0b8113dedc58fd943c9a8497287a9c63836ff83b00aa0a41442b275",
+          "local_operator_output": "RU-1.mp4",
+          "local_caption_output": "RU-1.srt"
+        },
+        {
+          "item": "01M9JM1JX6DW3RVA5ZMZ4PG17N",
+          "version": "01M9JM7PTX8G130NXW4A8QTXF0",
+          "digest": "1c3f6e3dcefb82ee8f09f4069fc6dfdb6f786407a9b3a6c55b5a598034868147",
+          "preview": "01M9JM2ESG9XF055SEPBSYG7VA",
+          "sourceDurationUs": 32670000,
+          "plan": {
+            "count": 3,
+            "output_duration_us": 31370000
+          },
+          "master": "01M9JMV2DNAGAADCEEJVTFA5V8",
+          "etag": "\"d966f9b1312398ab4824e9b0c95b8bdd3554778564ac81c5626c82e8fe17464a\"",
+          "metadata": {
+            "width": 1080,
+            "height": 1920,
+            "duration": 31.433333
+          },
+          "source_sha256": "2c5fd167d9de373b2b5fc569464ff5ebdf64eecb765ced5974f1fabc77b65b86",
+          "artifact_sha256": "d966f9b1312398ab4824e9b0c95b8bdd3554778564ac81c5626c82e8fe17464a",
+          "audio_channels": 2,
+          "right_left_rms_ratio": 0.3606,
+          "framing": "FIT_BLUR",
+          "qa": "PASS",
+          "joins": [
+            {
+              "output_join_frame": 450,
+              "source_probe_frame": 485,
+              "output_probe_frame": 470,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99993,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1345
+            },
+            {
+              "output_join_frame": 545,
+              "source_probe_frame": 589,
+              "output_probe_frame": 559,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.9994,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1262
+            },
+            {
+              "output_join_frame": 778,
+              "source_probe_frame": 825,
+              "output_probe_frame": 786,
+              "audio_lag_samples": 0,
+              "audio_correlation": 1.0,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1244
+            }
+          ],
+          "verified_file_size": 11353639,
+          "video_duration_us": 31433333,
+          "audio_duration_us": 31370000,
+          "srt_sha256": "87bc4813b1ef0095213ca708ea134a80d579d3a1353e9ab08318021234451c0a",
+          "local_operator_output": "RU-2.mp4",
+          "local_caption_output": "RU-2.srt"
+        }
+      ],
+      "transcript_artifact_id": "01M9JM1JDK5D6Z1M2RM87KX6Y2",
+      "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe"
+    },
+    "EN": {
+      "run_id": "01M9JMA9MKB2G083WBEJ0RJSKQ",
+      "counts": {
+        "items": 5,
+        "reviewable": 5,
+        "new": 5,
+        "approved": 0,
+        "rejected": 0
+      },
+      "results": [
+        {
+          "item": "01M9JME3EXX3RVA4FTSA895PAJ",
+          "version": "01M9JMHV2EHTFG3X0S81HY9HDK",
+          "digest": "cf87d784642326c5854f4a658524b1c775605e8d4f43361a041f76cf3f2ddc9c",
+          "preview": "01M9JMEM7X9TPVN2VAW2K1J0A7",
+          "sourceDurationUs": 31720000,
+          "plan": {
+            "count": 3,
+            "output_duration_us": 29353333
+          },
+          "master": "01M9JMQ6FAX4454192DGX6SSNW",
+          "etag": "\"4df9bf4629f789f02d5f60622c06d22a2f3d1243cebc6ebcbe5ac893ebd1a696\"",
+          "metadata": {
+            "width": 1080,
+            "height": 1920,
+            "duration": 29.366667
+          },
+          "source_sha256": "1313f77c8860f76e101599dd6b8392921005a2f27ac01116dfaecca4a1bd78a4",
+          "artifact_sha256": "4df9bf4629f789f02d5f60622c06d22a2f3d1243cebc6ebcbe5ac893ebd1a696",
+          "audio_channels": 2,
+          "right_left_rms_ratio": 0.3604,
+          "framing": "FIT_BLUR",
+          "qa": "PASS",
+          "joins": [
+            {
+              "output_join_frame": 276,
+              "source_probe_frame": 312,
+              "output_probe_frame": 296,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99939,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1292
+            },
+            {
+              "output_join_frame": 580,
+              "source_probe_frame": 652,
+              "output_probe_frame": 606,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99992,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1499
+            },
+            {
+              "output_join_frame": 671,
+              "source_probe_frame": 753,
+              "output_probe_frame": 682,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1524
+            }
+          ],
+          "verified_file_size": 10548703,
+          "video_duration_us": 29366667,
+          "audio_duration_us": 29353333,
+          "srt_sha256": "ba0b8665b52193111695328a8d984905e3596dcabb38b11fb61cd19722d9e00d",
+          "local_operator_output": "EN-1.mp4",
+          "local_caption_output": "EN-1.srt"
+        },
+        {
+          "item": "01M9JME3EXX3RVA4FTSA895PAK",
+          "version": "01M9JMQKYKCB8BNCRRJGWWS8WG",
+          "digest": "8be3bd3c363c6b1ab0d154bec63357bd3bb1ea0bf16b3b9e3cc3776bf7d6d2dd",
+          "preview": "01M9JMF0Y55FZ2NAWEDJF3XFXG",
+          "sourceDurationUs": 45960000,
+          "plan": {
+            "count": 6,
+            "output_duration_us": 42293333
+          },
+          "master": "01M9JMVCHJ2J0FXP7MTWGTMCYA",
+          "etag": "\"eaf38b181ff732e34076e50b93f8bb6c93b9e6de739e37d886ddf100cefe1295\"",
+          "metadata": {
+            "width": 1080,
+            "height": 1920,
+            "duration": 42.333333
+          },
+          "source_sha256": "1313f77c8860f76e101599dd6b8392921005a2f27ac01116dfaecca4a1bd78a4",
+          "artifact_sha256": "eaf38b181ff732e34076e50b93f8bb6c93b9e6de739e37d886ddf100cefe1295",
+          "audio_channels": 2,
+          "right_left_rms_ratio": 0.3606,
+          "framing": "FIT_BLUR",
+          "qa": "PASS",
+          "joins": [
+            {
+              "output_join_frame": 284,
+              "source_probe_frame": 327,
+              "output_probe_frame": 316,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.9999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1254
+            },
+            {
+              "output_join_frame": 508,
+              "source_probe_frame": 573,
+              "output_probe_frame": 519,
+              "audio_lag_samples": 0,
+              "audio_correlation": 1.0,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1318
+            },
+            {
+              "output_join_frame": 653,
+              "source_probe_frame": 741,
+              "output_probe_frame": 673,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.146
+            },
+            {
+              "output_join_frame": 690,
+              "source_probe_frame": 789,
+              "output_probe_frame": 710,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.9999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1464
+            },
+            {
+              "output_join_frame": 723,
+              "source_probe_frame": 851,
+              "output_probe_frame": 752,
+              "audio_lag_samples": 0,
+              "audio_correlation": 0.99999,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1597
+            },
+            {
+              "output_join_frame": 825,
+              "source_probe_frame": 955,
+              "output_probe_frame": 845,
+              "audio_lag_samples": 0,
+              "audio_correlation": 1.0,
+              "video_lag_frames": 0,
+              "video_mean_absolute_luma_error": 0.1595
+            }
+          ],
+          "verified_file_size": 15423769,
+          "video_duration_us": 42333333,
+          "audio_duration_us": 42293333,
+          "srt_sha256": "e59a1f0ab48f1dbe38d9463fdeb6baa318e4aac66414ba6488a3afb33536981a",
+          "local_operator_output": "EN-2.mp4",
+          "local_caption_output": "EN-2.srt"
+        }
+      ],
+      "transcript_artifact_id": "01M9JME1P93D4353746PVWZ1CK",
+      "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78"
+    }
+  },
+  "native_worker_restart_control": {
+    "previous_worker_pid": 15612,
+    "exit_code": 73,
+    "queue_recovery_reclaimed_job": true,
+    "job_id": "01M9JMWEF5GYEHJGBXN25F47DF",
+    "version_id": "01M9JMWC3JX6K3QAM97C4M04QS",
+    "content_item": "01M9JM1JX6DW3RVA5ZMZ4PG17M",
+    "artifact_id": "01M9JMZBN1BYFBZ214CE03WAW8",
+    "artifact_sha256": "6524b650b774f5f2227bccfbb1cd2ca98cfd95b6e2a9c8bf1435b9073d4635d4",
+    "attempts": 2,
+    "reused": true,
+    "pause_cuts": {
+      "count": 3,
+      "output_duration_us": 39906666
+    }
+  },
+  "local_checks": {
+    "targeted_legacy_passed": 96,
+    "new_regression_passed": 3,
+    "bilingual_browser_passed": 2,
+    "optional_openedit_live_skipped": 1,
+    "packaged_mit_notice_sha256": "761cf169dc4060c79911560d889b5e3ee20b3df5e9d4bc4645c81ee82bc0067c"
+  }
+}

@@ -43,6 +43,7 @@ class NewVersionBody(BaseModel):
     framing_policy: Literal["FIT_BLUR", "CENTER", "GENERAL_SHOT"]
     captions_enabled: StrictBool | None = None
     caption_overrides: dict[str, StrictStr] | None = None
+    shorten_pauses: StrictBool | None = None
     openedit: OpenEditOptions | Literal["OFF"] | None = None
 
 
@@ -160,7 +161,8 @@ def create_version(slug: str, item_id: ID, body: NewVersionBody, request: Reques
         expected_item_version=body.expected_item_version, based_on_version_id=body.based_on_version_id,
         first_word=body.first_word, last_word=body.last_word, framing_policy=body.framing_policy,
         captions_enabled=body.captions_enabled, caption_overrides=body.caption_overrides,
-        finish=body.openedit, finish_manifest=request.app.state.settings.openedit_manifest))
+        finish=body.openedit, finish_manifest=request.app.state.settings.openedit_manifest,
+        shorten_pauses=body.shorten_pauses))
 
 
 @router.post("/content-items/{item_id}/approval-render")

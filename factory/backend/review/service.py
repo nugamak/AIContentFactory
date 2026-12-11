@@ -51,7 +51,7 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, family, master, openedit
+from factory.backend.review import captions, editdoc, family, master, openedit, pause_cuts
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
@@ -287,7 +287,8 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
                    expected_item_version: int, based_on_version_id: str | None, first_word: int, last_word: int,
                    framing_policy: str, captions_enabled: bool | None = None,
                    caption_overrides: dict[str, str] | None = None, actor: str = "ui",
-                   finish: openedit.Options | str | None = None, finish_manifest: Path | None = None) -> dict[str, Any]:
+                   finish: openedit.Options | str | None = None, finish_manifest: Path | None = None,
+                   shorten_pauses: bool | None = None) -> dict[str, Any]:
     body = {"expected_item_version": expected_item_version, "based_on_version_id": based_on_version_id,
             "first_word": first_word, "last_word": last_word, "framing_policy": framing_policy}
     if captions_enabled is not None:                       # preserve the idempotency digest of legacy requests
@@ -298,6 +299,8 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         body["caption_overrides"] = caption_overrides
     if finish is not None:
         body["openedit"] = finish.model_dump() if isinstance(finish, openedit.Options) else finish
+    if shorten_pauses is not None:
+        body["shorten_pauses"] = shorten_pauses
     digest = request_sha256(body)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
@@ -348,7 +351,10 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
                                   or inputs.source["rights_version"] != finishing["rights_version"]):
         raise ReviewError("OPENEDIT_RIGHTS_CHANGED", "Confirm the current source rights before saving OpenEdit.", 422)
     rng = base["range"]
-    if (frozen != base["captions"] or finishing != base.get("openedit")) and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
+    compacting = "pause_cuts" in base if shorten_pauses is None else shorten_pauses
+    settings_changed = (frozen != base["captions"] or finishing != base.get("openedit")
+                        or compacting != ("pause_cuts" in base))
+    if settings_changed and (first_word, last_word) == (rng["first_word"], rng["last_word"]):
         start, end, algo = rng["start_us"], rng["end_us"], rng["time_derivation_algo"]
     else:
         try:
@@ -360,7 +366,7 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
         raise ReviewError("OPENEDIT_DURATION_UNSUPPORTED", "OpenEdit supports clips of up to 30 seconds.", 422)
     payload = editdoc.build(source=source_ref, transcript=transcript_ref, first_word=first_word, last_word=last_word,
                             start_us=start, end_us=end, algo=algo, framing_policy=framing_policy, captions=frozen,
-                            finish=finishing)
+                            finish=finishing, compact=pause_cuts.plan(view, start, end) if compacting else None)
     with write_transaction(engine) as conn:
         item = _item(conn, account, item_id)
         replay = _replayed_version(conn, item, client_request_id, digest)      # authoritative, before the stale check
@@ -908,8 +914,16 @@ def version_dto(row: Mapping[str, Any], *, current_id: str | None) -> dict[str, 
             "created_by": row["created_by"], "payload_sha256": row["payload_sha256"],
             "based_on_version_id": row["based_on_version_id"], "is_current": row["id"] == current_id,
             "range": _range_dto(rng), "framing": row["payload"]["framing"]["policy"],
-            "captions": row["payload"]["captions"],
+            "captions": row["payload"]["captions"], **_pause_dto(row["payload"]),
             **({"openedit": row["payload"]["openedit"]["options"]} if "openedit" in row["payload"] else {})}
+
+
+def _pause_dto(payload: Mapping[str, Any]) -> dict[str, Any]:
+    if "pause_cuts" not in payload:
+        return {}
+    source_duration = payload["range"]["end_us"] - payload["range"]["start_us"]
+    timeline = editdoc.timeline(payload)
+    return {"pause_cuts": {"count": len(timeline.cuts), "output_duration_us": timeline.relative_us(source_duration)}}
 
 
 def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:
@@ -1011,14 +1025,21 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
     view = _transcript_view(paths, account, inputs.transcript)
     rng = payload["range"]
     low, high = max(0, rng["first_word"] - CONTEXT_WORDS), min(len(view.words), rng["last_word"] + 1 + CONTEXT_WORDS)
+    timeline = editdoc.timeline(payload)
+    words = []
+    for i in range(low, high):
+        word = view.words[i]
+        display = {"index": i, "text": word.text, "start_us": word.start_us, "end_us": word.end_us}
+        if timeline.cuts and rng["start_us"] <= word.start_us < rng["end_us"]:
+            display["output_start_us"] = timeline.relative_us(word.start_us - rng["start_us"])
+        words.append(display)
     return {"item_id": item["id"], "item_version": item["version"], "persisted": current is not None,
             "source": {"id": inputs.source["id"], "name": PureWindowsPath(inputs.source["original_name"] or "").name or None},
             "version": version_dto(current, current_id=current["id"]) if current is not None else None,
             "based_on_version_id": current["id"] if current is not None else None,
             "range": _range_dto(rng), "framing": payload["framing"]["policy"],
-            "captions": payload["captions"],
-            "words": [{"index": i, "text": view.words[i].text, "start_us": view.words[i].start_us,
-                       "end_us": view.words[i].end_us} for i in range(low, high)],
+            "captions": payload["captions"], **_pause_dto(payload),
+            "words": words,
             "word_count": len(view.words), "media_duration_us": view.duration_us}
 
 
@@ -1061,9 +1082,10 @@ def version_subtitles(engine: Engine, paths: MediaPaths, account: str, item_id: 
             raise ReviewError("TRANSCRIPT_CHANGED", "The saved caption transcript binding changed.")
     view = _transcript_view(paths, account, inputs.transcript)
     try:
+        timeline = editdoc.timeline(payload)
         if "openedit" in payload:
-            return openedit.subrip(payload["captions"], view, payload["range"])
-        return captions.subrip(payload["captions"], view, payload["range"])
+            return openedit.subrip(payload["captions"], view, payload["range"], timeline=timeline)
+        return captions.subrip(payload["captions"], view, payload["range"], timeline=timeline)
     except ValueError:
         raise ReviewError("CAPTIONS_UNAVAILABLE", "This edit has no exportable timed captions.") from None
 
