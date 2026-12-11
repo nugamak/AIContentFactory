@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-test("FIXTURE Daily starts one episode and links its exact Review item", async ({ page }) => {
+const checkEpisode = (dedicated: boolean) => async ({ page }: { page: Page }) => {
   const fixtures = fixtureResponses();
   fixtures["/api/ui/preferences"] = { language: "en" };
   fixtures["/api/accounts"] = [{ slug: "gaming", name: "Gaming", id: "one", status: "ACTIVE" }];
@@ -38,9 +38,10 @@ test("FIXTURE Daily starts one episode and links its exact Review item", async (
     return route.fulfill(path in fixtures ? { json: fixtures[path] } : { status: 404, json: {} });
   });
   await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
-  await page.goto("/a/gaming/social");
-  await page.getByText("Profile, assignments and Review handoff", { exact: true }).click();
-  const daily = page.getByRole("region", { name: "Daily production", exact: true });
+  await page.goto(dedicated ? "/a/gaming/daily" : "/a/gaming/social");
+  if (!dedicated) await page.getByText("Profile, assignments and Review handoff", { exact: true }).click();
+  const daily = dedicated ? page.getByRole("main") : page.getByRole("region", { name: "Daily production", exact: true });
+  await expect(daily.getByRole("checkbox", { name: "Build the episode automatically through Review" })).toBeChecked();
   await daily.getByLabel("Production day · UTC").fill("2026-12-11");
   const button = daily.getByRole("button", { name: "Create episode", exact: true });
   try {
@@ -58,4 +59,7 @@ test("FIXTURE Daily starts one episode and links its exact Review item", async (
   await expect(link).toHaveCount(0);
   state = "COMPLETED";
   await expect(link).toHaveAttribute("href", "/a/gaming/review?run=run&clip=item");
-});
+};
+
+test("FIXTURE Social Hub Daily starts one episode and links its exact Review item", checkEpisode(false));
+test("FIXTURE the dedicated Daily page starts one episode and links its exact Review item", checkEpisode(true));

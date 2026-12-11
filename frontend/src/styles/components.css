@@ -623,7 +623,7 @@ button.card:hover {
   height: 32px;
   padding: 0 10px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line-control);
   background: var(--surface-2);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -646,14 +646,14 @@ button.card:hover {
 .input:hover,
 .select:hover,
 .textarea:hover {
-  border-color: var(--line-3);
+  border-color: var(--text-3);
 }
 
 .input:focus-visible,
 .select:focus-visible,
 .textarea:focus-visible {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px var(--accent-dim);
+  border-color: var(--accent-2);
+  box-shadow: var(--focus);
   border-radius: var(--r-sm);
 }
 

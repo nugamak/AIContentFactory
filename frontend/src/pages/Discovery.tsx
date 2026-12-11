@@ -129,9 +129,20 @@ export function Discovery() {
   return (
     <>
       <PageHeader eyebrow={f(x.eyebrow, { name: account.name })} title={x.title} description={x.description} />
-      <div className="tabs" role="tablist" aria-label={x.sections}>
+      <div className="tabs" role="tablist" aria-label={x.sections} onKeyDown={(event) => {
+        const index = VIEWS.indexOf(view);
+        const positions: Record<string, number> = { ArrowLeft: (index + VIEWS.length - 1) % VIEWS.length,
+          ArrowRight: (index + 1) % VIEWS.length, Home: 0, End: VIEWS.length - 1 };
+        const nextIndex = positions[event.key];
+        const next = nextIndex === undefined ? undefined : VIEWS[nextIndex];
+        if (!next) return;
+        event.preventDefault();
+        go(next);
+        document.getElementById(`disc-tab-${next}`)?.focus();
+      }}>
         {VIEWS.map((v) => (
-          <button key={v} id={`disc-tab-${v}`} role="tab" className="tab" aria-selected={view === v} aria-controls="disc-panel" onClick={() => go(v)}>
+          <button key={v} id={`disc-tab-${v}`} type="button" role="tab" className="tab" aria-selected={view === v} aria-controls="disc-panel"
+            tabIndex={view === v ? 0 : -1} onClick={() => go(v)}>
             {x.tabs[v]}
           </button>
         ))}

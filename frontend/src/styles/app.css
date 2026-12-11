@@ -1014,6 +1014,20 @@
 .dash-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+@media (max-width: 480px) {
+  .now__state {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-3);
+    align-items: start;
+  }
+
+  .now__state > .code {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
 /* ---------- Discovery ---------- */
 .discovery-layout {
   display: grid;

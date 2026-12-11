@@ -6,7 +6,7 @@ import type { ReviewRun } from "../src/review/types";
 test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
 const reviewUrl = "/a/gaming/review?run=studio-empty";
-const accountPaths = ["overview", "discovery", "review", "content", "branding"];
+const accountPaths = ["overview", "daily", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
 const factoryPaths = ["/", "/accounts", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security", "/settings"];
 const expectedPaths = (slug = "gaming") => [...accountPaths.map(path => `/a/${slug}/${path}`), ...factoryPaths];
 
@@ -56,11 +56,11 @@ function readOnly(audit: Awaited<ReturnType<typeof shellFixture>>) {
 }
 
 for (const language of ["en", "ru"] as const) {
-  test(`FIXTURE studio preserves 15 account/factory routes and labels (${language})`, async ({ page }) => {
+  test(`FIXTURE studio preserves account/factory routes and labels (${language})`, async ({ page }) => {
     const audit = await shellFixture(page, language);
     await page.goto(reviewUrl);
     const nav = page.locator("#studio-navigation");
-    await expect(nav.getByRole("link")).toHaveCount(15);
+    await expect(nav.getByRole("link")).toHaveCount(expectedPaths().length);
     expect(await nav.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(expectedPaths());
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", "/a/gaming/review");
@@ -93,7 +93,7 @@ test("FIXTURE mobile drawer contains keyboard focus and restores it on dismissal
   await expect(menu).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await expect(nav.getByRole("link")).toHaveCount(15);
+  await expect(nav.getByRole("link")).toHaveCount(expectedPaths().length);
   await expect(close).toBeFocused();
   await expect(page.locator(".shell__main")).toHaveAttribute("inert", "");
   await page.keyboard.press("Shift+Tab");
@@ -133,7 +133,7 @@ test("FIXTURE open drawer releases background and focus when resized to desktop"
   await expect(page.locator(".scrim")).toHaveCount(0);
   await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
   await expect(page.locator("main")).toBeFocused();
-  await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(15);
+  await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(expectedPaths().length);
   await expect(page.locator(".topbar__menu")).toBeHidden();
   await page.locator('#studio-navigation a[href="/settings"]').focus();
   await page.keyboard.press("Tab");
@@ -173,7 +173,7 @@ test("FIXTURE desktop sidebar keyboard focus survives repeated breakpoints witho
     await page.keyboard.press("Enter");
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeFocused();
-    await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(15);
+    await expect(page.locator("#studio-navigation").getByRole("link")).toHaveCount(expectedPaths().length);
     await page.keyboard.press("Shift+Tab");
     await expect(settings).toBeFocused();
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -320,7 +320,7 @@ test("FIXTURE studio geometry keeps navigation and controls reachable at desktop
     await page.setViewportSize({ width, height });
     const nav = page.locator("#studio-navigation");
     if (width <= 960) await page.locator(".topbar__menu").click();
-    await expect(nav.getByRole("link")).toHaveCount(15);
+    await expect(nav.getByRole("link")).toHaveCount(expectedPaths().length);
     const last = nav.locator('a[href="/settings"]');
     await last.scrollIntoViewIfNeeded();
     await last.focus();
