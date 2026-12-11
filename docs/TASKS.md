@@ -796,3 +796,9 @@ Fresh recovery preserves 301 Backend files and the index/diffs; all pre-existing
 Next bounded recommendation: obtain the already-pinned Turbo from an approved local source (or separately authorize
 its explicit model download), then verify GPU real-media operation. Do not silently substitute a model or start this phase.
 No commit, push, merge, deployment or Council call.
+
+### Daily one-off assembly through Review — 2026-12-11
+
+- [x] Bind the exact local assembly job to a prepared assignment after validating every accepted take and recorded line against its frozen storyboard.
+- [x] Expose the opt-in from Daily and use the existing queue, current-rights checks, Review handoff and master QA.
+- [x] Validate duplicate start, worker reclaim and a later storyboard revision on the pinned assembly. Replay the real Mira release with the three accepted GPU takes and exact WAVs in the browser.

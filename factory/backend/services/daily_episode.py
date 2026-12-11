@@ -63,6 +63,29 @@ def start(engine, slug, day, version):
         return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
 
 
+def start_approved(engine, slug, entry_id, body):
+    if body["rights_confirmed"] is not True:
+        daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
+    with write_transaction(engine) as conn:
+        account = daily._account(conn, slug)
+        row = daily._entry(conn, account, entry_id)
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        existing = conn.execute(_query(account, entry_id)).mappings().one_or_none()
+        if (existing and not existing["payload"].get("approved_assembly_job")) or (row["run_id"] and not existing):
+            daily.fail("EPISODE_ENTRY_IN_USE")
+        assembly = daily_assembly.request_in(conn, packet, body, approved=True)
+        assembly_id = assembly["job_id"]
+        if existing:
+            if existing["payload"]["approved_assembly_job"] != assembly_id:
+                daily.fail("EPISODE_APPROVED_ASSEMBLY_CHANGED")
+            return {"job_id": existing["id"], "assembly_job_id": assembly_id}
+        payload = {"account": account, "slug": slug, "entry_id": entry_id, "template_sha256": packet["plan_sha256"],
+                   "approved_assembly_job": assembly_id}
+        job = enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
+                                       idempotency_key=hash_payload([STAGE, account, entry_id])))
+        return {"job_id": job.job_id, "assembly_job_id": assembly_id}
+
+
 def status(engine, slug):
     with engine.connect() as conn:
         account = daily._account(conn, slug, active=False)
@@ -108,6 +131,8 @@ def _fence(ctx, conn):
     p = ctx.payload
     if daily._account(conn, p["slug"]) != p["account"]:
         daily.fail("EPISODE_ACCOUNT_CHANGED")
+    if p.get("approved_assembly_job"):
+        return
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
@@ -212,17 +237,24 @@ def run(ctx):
     settings = ctx.settings
     slug, entry = p["slug"], p["entry_id"]
     fence = partial(_fence, ctx)
+    approved = p.get("approved_assembly_job")
     with ctx.engine.connect() as conn:
         _fence(ctx, conn)
-        state = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id)) or {
-            "phase": "SCRIPT", "scenes": {}, "lines": {}}
+        state = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id))
         packet = daily.production_packet(ctx.engine, slug, entry, connection=conn)
-    if state["phase"] == "READY":
+    if state and state["phase"] == "READY":
         return state
-    if not settings.gpu_enabled or settings.comfy_local_port is None:
+    if not approved and (not settings.gpu_enabled or settings.comfy_local_port is None):
         raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
+    initial = state is None
+    state = state or ({"phase": "ASSEMBLY", "assembly_job": approved} if approved else
+                      {"phase": "SCRIPT", "scenes": {}, "lines": {}})
     if packet["plan_sha256"] != state.get("plan_sha256", p["template_sha256"]):
         daily.fail("EPISODE_PLAN_CHANGED")
+    if approved:
+        if initial:
+            _save(ctx, state)
+        return _finish(ctx, state, fence)
     if not state.get("plan_id"):
         if "script_job" not in state:
             _preflight(ctx, packet)
@@ -263,20 +295,26 @@ def run(ctx):
         state["assembly_job"] = _prepare_assembly(ctx, state, packet, shots, choices, fence=fence)
         state["phase"] = "ASSEMBLY"
         _save(ctx, state)
+    return _finish(ctx, state, fence)
+
+
+def _finish(ctx, state, fence):
+    p = ctx.payload
+    slug, entry = p["slug"], p["entry_id"]
     receipt = _child(ctx, state["assembly_job"], daily_assembly.STAGE, "ASSEMBLY")
     if receipt is None:
         raise ResourceUnavailable("EPISODE_WAITING_ASSEMBLY", retry_after_s=3)
     if "review" not in state:
         ctx.check_cancelled()
-        state["review"] = whole_review.handoff(ctx.engine, settings, slug, entry, state["assembly_job"],
+        state["review"] = whole_review.handoff(ctx.engine, ctx.settings, slug, entry, state["assembly_job"],
                                              receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR,
                                              fence=fence)
         state["phase"] = "MASTER"
         _save(ctx, state)
     ref = state["review"]
     ctx.check_cancelled()
-    tools = ffmpeg.locate(settings.ffmpeg_candidates())
-    paths = MediaPaths(settings.media_dir)
+    tools = ffmpeg.locate(ctx.settings.ffmpeg_candidates())
+    paths = MediaPaths(ctx.settings.media_dir)
     result = review.request_render(ctx.engine, paths, p["account"], ref["item_id"], edit_version_id=ref["edit_version_id"],
                                    tools=tools, actor=ACTOR, fence=fence)
     render = result["approval_render"]

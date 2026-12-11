@@ -1,18 +1,24 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import subprocess
 from uuid import uuid4
 
 import pytest
 from alembic import command
 from sqlalchemy import select
 
-from factory.backend.core.ids import hash_payload
+from factory.backend.core.ffmpeg import encoding_binary
+from factory.backend.core.ids import hash_payload, utcnow
+from factory.backend.database.models import ContentItem, Job
 from factory.backend.database.migrate import alembic_config
-from factory.backend.database.models import Job
 from factory.backend.jobs.queue import JobQueue, LeaseLost
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import daily_episode, social_daily
 from factory.backend.workers.context import JobContext, ResourceUnavailable
+from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, character, plan, studio  # noqa: F401
+from test_creative_reference_cut import owned_wave, png
+from test_pipeline_prepare import media_settings, tools_or_skip
+from test_social_daily import ok
 
 
 ROOT_DAILY = "/api/accounts/gaming/social/daily"
@@ -149,3 +155,93 @@ def test_downgrade_preserves_saved_episode_policy(studio, migrated):
     assert api.get(ROOT_DAILY).json()["profile"] == profile
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0024"
+
+
+def test_approved_episode_pins_recorded_lines_and_reaches_review_without_generation(studio, migrated, tmp_path):
+    api, engine = studio
+    settings = media_settings(migrated).model_copy(update={"gpu_enabled": False, "comfy_local_port": None})
+    ffmpeg = encoding_binary(tools_or_skip(settings).ffmpeg, "ffmpeg")
+
+    def upload(media, data):
+        return ok(api.post(f"{ROOT}/references?media={media}&rights=OWN", content=data, headers=UI))["digest"]
+
+    ref = upload("image", png((85, 110, 142)))
+    actor, _ = character(api, references=[{"role": "front", "digest": ref, "rights": "OWN", "evidence": "Test artwork"}])
+    plan_id = str(uuid4())
+    sheet = {**plan(actor), "language": "ru", "profile": "structured_previs", "resolution": "480p"}
+    dialogue = ["Где свет?", "Вижу доски.", "Теперь всё в порядке."]
+    for shot, text in zip(sheet["shots"], dialogue, strict=True):
+        shot["dialogue"] = text
+    sheet["shots"][1]["bindings"] = [f"{actor}:front:{ref}"]
+    ok(api.put(f"{ROOT}/plans/{plan_id}?expected=0", json=sheet, headers=UI))
+    ok(api.put(ROOT_DAILY + "/profile", headers=UI, json={"expected_version": 0, "plan_id": plan_id, "plan_version": 1,
+        "local_time": "08:00", "enabled": True}))
+    entry = ok(api.post(ROOT_DAILY + "/prepare", headers=UI, json={"day": "2026-12-11", "expected_version": 1}))["id"]
+    root = f"{ROOT_DAILY}/entries/{entry}"
+    options = ok(api.get(root + "/assembly-options"))
+    assert [shot["saved_dialogue"] for shot in options["shots"]] == dialogue
+    wav = upload("audio", owned_wave(seconds=1))
+    choices, lines, grants = [], [], []
+    for shot, color, caption in zip(options["shots"], ("red", "green", "blue"), dialogue, strict=True):
+        path = tmp_path / f"{color}.mp4"
+        subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:size=144x256:rate=24:duration=5",
+                        "-c:v", "libx264", "-threads", "1", str(path)], check=True, timeout=30)
+        digest = upload("video", path.read_bytes())
+        choices.append(digest)
+        identity = {"packet_sha256": options["packet_sha256"], "scene_id": shot["scene_id"],
+                    "digest": digest, "rights": "OWN", "evidence": "Original fictional footage"}
+        grants.append(ok(api.post(root + "/assembly/returned-takes", headers=UI, json={**identity,
+            "direction_sha256": shot["direction_sha256"], "provider": "Test renderer", "fictional_visual_only": True})))
+        lines.append({"scene_id": shot["scene_id"], "digest": wav, "visual_sha256": digest, "caption": caption,
+                      "rights": "OWN", "evidence": "Original test audio"})
+
+    start = root + "/approved-episode"
+    body = {"packet_sha256": options["packet_sha256"], "choices": choices, "lines": lines,
+            "confirmed": True, "rights_confirmed": True}
+    assert api.post(start, json={**body, "rights_confirmed": False}, headers=UI).status_code == 422
+    assert api.post(start.replace("/gaming/", "/food/"), json=body, headers=UI).status_code == 404
+    bad_lines = [{**line, "caption": "Другая реплика."} for line in lines]
+    assert api.post(start, json={**body, "lines": bad_lines}, headers=UI).json()["detail"]["code"] == "EPISODE_APPROVED_DIALOGUE_REQUIRED"
+    started = ok(api.post(start, json=body, headers=UI))
+    assert ok(api.post(start, json=body, headers=UI)) == started
+    parent, child = started["job_id"], started["assembly_job_id"]
+
+    sheet["shots"][2]["dialogue"] = "Новая версия реплики."
+    ok(api.put(f"{ROOT}/plans/{plan_id}?expected=1", json=sheet, headers=UI))
+    queue = JobQueue(engine, retry_base_s=0)
+    lease = queue.lease("before-restart", ResourceClass.CPU, job_id=parent)
+    queue.start(lease)
+    with pytest.raises(ResourceUnavailable, match="EPISODE_WAITING_ASSEMBLY"):
+        daily_episode.run(JobContext(lease, settings, engine, "before-restart", None))
+    assert queue.reclaim_owned_by("before-restart", reason="simulated restart") == [parent]
+
+    def worker(job_id):
+        assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run(job_id=job_id) == 0
+
+    worker(child)
+    worker(parent)
+    with engine.connect() as conn:
+        review_job = conn.scalar(select(Job.id).where(Job.stage == "s2.approval_render"))
+    assert review_job
+    worker(review_job)
+    resumed = queue.lease("after-restart", ResourceClass.CPU, job_id=parent, now=utcnow() + timedelta(seconds=5))
+    queue.start(resumed)
+    result = daily_episode.run(JobContext(resumed, settings, engine, "after-restart", None))
+    queue.complete(resumed, result)
+    assert result["phase"] == "READY"
+    review = result["review"]
+    with engine.connect() as conn:
+        item = conn.execute(select(ContentItem.pipeline_run_id,
+            ContentItem.current_edit_version_id, ContentItem.current_review_decision_id)
+            .where(ContentItem.id == review["item_id"])).one()
+        assert item == (review["run_id"], review["edit_version_id"], None)
+        assert set(conn.scalars(select(Job.stage))) == {social_daily.TICK, daily_episode.STAGE,
+                                                          "creative.daily.assembly", "s2.approval_render"}
+    receipt = ok(api.get(root + "/assembly/receipt", params={"job_id": child}))
+    assert [frame["sha256"] for frame in receipt["frames"]] == choices
+    assert [receipt["lines"][frame["scene_id"]]["caption"] for frame in receipt["frames"]] == dialogue
+    assert all(line["sha256"] == wav for line in receipt["lines"].values())
+    assert ok(api.post(start, json=body, headers=UI)) == started
+    ok(api.post(root + "/assembly/returned-takes/withdraw", headers=UI,
+                json={**grants[1], "packet_sha256": body["packet_sha256"]}))
+    assert api.post(start, json=body, headers=UI).json()["detail"]["code"] == "CUT_SELECT_ONE_PINNED_VISUAL_REFERENCE"

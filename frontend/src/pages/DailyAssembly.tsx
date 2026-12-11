@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, downloadEditSource, errorMessage } from "../api/client";
 import { Button, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
+import { socialPath } from "./socialTypes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyReturnedTake } from "./DailyReturnedTake";
 import { DailyComfyTake } from "./DailyComfyTake";
@@ -15,7 +16,7 @@ type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;ca
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 interface Edition {job_id:string; narration:Grant|null; partner_banner?:BannerGrant; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
 interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
-  speech?:SavedSpeech}[];history?:Edition[] }
+  speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
@@ -64,6 +65,7 @@ export function DailyAssembly(props: Props) {
 
 function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const t=useLocalCopy(), form=useId(), lock=useRef(false);
+  const cache=useQueryClient();
   const [observedId,setObservedId]=useState<string|null>(null);
   const options=useQuery({queryKey:["daily-cut-options",root],retry:false,
     queryFn:({signal})=>api<Options>(root+"/assembly-options","GET",undefined,{signal})});
@@ -81,6 +83,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const [evidence,setEvidence]=useState(""), [confirmed,setConfirmed]=useState(false);
   const [importing,setImporting]=useState(false), [problem,setProblem]=useState("");
   const [rightsForJob,setRightsForJob]=useState<string|null>(null);
+  const [sendToReview,setSendToReview]=useState(false);
+  const [queuedThroughReview,setQueuedThroughReview]=useState(false);
   const reviewLock=useRef(false);
   const transfer=useRef<AbortController|null>(null);
   const submitting=useRef<AbortController|null>(null);
@@ -93,6 +97,12 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
+  const canSendAutomatically=canReview && complete && !wav && !bed && shots.every(s => {
+    const line=local[s.scene_id];
+    return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
+      !!s.saved_dialogue && line?.caption.trim()===s.saved_dialogue && !!line.evidence.trim() && !!(line.file || line.grant);
+  });
+  const automatic=canSendAutomatically && sendToReview;
   function restore(value:string) {
     const saved=options.data?.history?.find(h=>h.job_id===value);
     if(!saved)return;
@@ -109,7 +119,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   function clearLine(id:string) {
     setLocal(current=>Object.fromEntries(Object.entries(current).filter(([key])=>key!==id)));setConfirmed(false);
   }
-  const submit=useMutation({retry:false,mutationFn:async()=>{
+  const submit=useMutation({retry:false,mutationFn:async(throughReview:boolean)=>{
     const data=options.data;
     if(!data || !complete || !confirmed || !validBanner(banner) || (wav && !evidence.trim())) throw new Error(t("Проверьте выбор кадров и права.","Check your selected media and rights."));
     const control=new AbortController(); submitting.current=control;
@@ -137,12 +147,22 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       if (!digest) throw new Error(t("Выберите баннер PNG.", "Choose a banner PNG."));
       partner={...grant,digest};
     }
-    const queued=await api<Assembly>(root+"/assembly","POST",{packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
+    const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
       ...(partner ? {partner_banner:partner} : {}),
       push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
       ...(retryable(job.data?.state)?{previous_job_id:job.data?.job_id}:{}),
-      ...(narration?{narration}:{})},{signal:control.signal});
-    setObservedId(queued.job_id);
+      ...(narration?{narration}:{})};
+    if(throughReview) {
+      const queued=await api<{assembly_job_id:string}>(root+"/approved-episode","POST",
+        {...body,rights_confirmed:true},{signal:control.signal});
+      setObservedId(queued.assembly_job_id);
+      setQueuedThroughReview(true);
+      void cache.invalidateQueries({queryKey:["daily-episodes",socialPath(slug)+"/daily"],exact:true});
+    } else {
+      const queued=await api<Assembly>(root+"/assembly","POST",body,{signal:control.signal});
+      setObservedId(queued.job_id);
+      setQueuedThroughReview(false);
+    }
   },onSettled:async()=>{try {if(!submitting.current?.signal.aborted)await job.refetch();} finally {submitting.current=null;lock.current=false;}}});
   const record=job.data, running=active(record?.state);
   const {refetch: refreshOptions}=options;
@@ -240,9 +260,15 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       onChange={next=>{setBanner(next);setConfirmed(false);setRightsForJob(null);}}/>
     <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete||!validBanner(banner)}
       onChange={e=>setConfirmed(e.target.checked)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
+    {canSendAutomatically && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
+      onChange={e=>setSendToReview(e.target.checked)}/>{t(" Подтверждаю права на весь ролик, включая звук, и хочу передать его в Review после сборки.",
+        " I confirm rights to the whole video, including its audio, and want to send it to Review after assembly.")}</label>}
     <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
-      if(lock.current)return;lock.current=true;submit.mutate();
-    }}>{retryable(record?.state)?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
+      if(lock.current)return;lock.current=true;submit.mutate(automatic);
+    }}>{automatic?t("Собрать и передать в Review","Assemble and send to Review"):
+      retryable(record?.state)?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
+    {queuedThroughReview && <p role="status">{t("Прогресс сборки и ссылка на мастер появятся в разделе «Автоматические выпуски».",
+      "Assembly progress and the master link are in Automatic episodes.")}</p>}
     {record?.state && <p role="status">{t("Состояние сборки","Edit status")} · {record.state} {record.error_code}</p>}
     {(submit.error||job.error) && <p role="alert">{errorMessage(submit.error??job.error)}</p>}
     {(job.isError||options.isError) && <Button variant="ghost" onClick={()=>{void job.refetch();void options.refetch();}}>
@@ -263,7 +289,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")} jobId={record.job_id}/>}
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
-    {ready && canReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">
+    {ready && canReview && !queuedThroughReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">
       <label><input type="checkbox" checked={rightsForJob===record.job_id} disabled={review.isPending}
         onChange={event=>setRightsForJob(event.target.checked?record.job_id:null)}/>
         {" "}{receipt.audio==="silent_aac"

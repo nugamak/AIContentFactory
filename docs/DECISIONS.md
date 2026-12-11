@@ -604,3 +604,7 @@ The primary application chat owns complete workflows and main integration. The O
 ## 2026-12-10 — Factory Studio design initiative
 
 Use the owner-approved Gunmetal Night, Fog Silver and Molten Orange palette for both the application and the product page. Keep the existing dashboard at `/` and all account deep links intact. Serve the bilingual product page at `/landing` with shareable locale query links. Show only workflow capabilities supported by the current release and label manual handoffs, rehearsals and remaining pilots. Use screenshots from a seeded local Factory instance for the product demonstration. Keep the initiative in an isolated branch for the primary application chat to integrate under the existing checks.
+
+## 2026-12-11 — Daily handoff with approved takes and dialogue
+
+For one prepared Daily assignment, the operator can confirm the selected returned MP4 takes and recorded lines and start assembly through Review in one request. The assignment's frozen storyboard supplies the exact dialogue text. Media, scene directions and rights are bound by the existing local assembly contract. A durable episode references that exact assembly and uses the existing Review handoff and master QA. Review still requires a human decision on the exact master. This option belongs to the prepared assignment. Scheduled text generation keeps its own profile and provider path.
