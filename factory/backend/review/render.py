@@ -184,7 +184,7 @@ class _Attempt:
         view = self._transcript(p, version)
         timeline = editdoc.timeline(payload)
         rng = payload["range"]
-        if "pause_cuts" in payload and (view is None or timeline != pause_cuts.plan(view, rng["start_us"], rng["end_us"])):
+        if "pause_cuts" in payload and (view is None or timeline != timeline.rederive(view, rng["start_us"], rng["end_us"])):
             raise m.MasterFailed(m.RENDER_INPUT_INVALID, "pause cuts differ from the bound transcript")
         if version["kind"] == editdoc.WHOLE_KIND:
             src = self._verified_source(p, source)

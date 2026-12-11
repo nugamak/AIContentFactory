@@ -162,14 +162,23 @@ def master_key(source_sha256: str, params: Mapping[str, Any], content_item_id: s
     return artifacts.producer_key(ARTIFACT_CLASS, [source_sha256], dict(params), slot=f"item:{content_item_id}")
 
 
+def pause_render_algorithm(payload: Mapping[str, Any]) -> str | None:
+    policy = payload.get("pause_cuts")
+    if policy is None:
+        return None
+    if isinstance(policy, Mapping) and policy.get("algo") == pause_cuts.DIALOGUE_ALGO:
+        return pause_cuts.DIALOGUE_RENDER_ALGO
+    return pause_cuts.RENDER_ALGO
+
+
 def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info: Any, content_item_id: str,
              rt: Runtime) -> tuple[dict[str, Any], str]:
     """(params, producer key) of the master of ``payload`` on this runtime."""
     params = render_params(edit_payload_sha256=payload_sha256, facts=source_facts(source_media_info),
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
     params.update(caption_identity(payload))
-    if "pause_cuts" in payload:
-        params["pause_cut_algo"] = pause_cuts.RENDER_ALGO
+    if pause_algo := pause_render_algorithm(payload):
+        params["pause_cut_algo"] = pause_algo
     if intent := audio_intent(payload):
         params["qa_identity"] = qa_identity(rt.ffmpeg.sha256, rt.ffprobe.sha256, audio_intent=intent)
     return params, master_key(payload["source"]["sha256"], params, content_item_id)
@@ -222,7 +231,7 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
     if (params.get("algo") not in compatible or params.get("profile") != PROFILE
             or params.get("font_sha256") != caption.get("font_sha256")
             or params.get("openedit") != caption.get("openedit")
-            or params.get("pause_cut_algo") != (pause_cuts.RENDER_ALGO if "pause_cuts" in version["payload"] else None)):
+            or params.get("pause_cut_algo") != pause_render_algorithm(version["payload"])):
         return "the master was rendered by another render algorithm"
     if row.get("producer_key") != master_key(version["payload"]["source"]["sha256"], params, row["content_item_id"]):
         return "the master's identity does not match its recorded parameters"

@@ -1,0 +1,299 @@
+{
+  "parent_benchmark": "d0a5f96790fd2cd6c8659e7afb0c5829c326614f",
+  "input_artifacts": [
+    {
+      "label": "interruption",
+      "source_sha256": "d2c73b9b991a6ad134c37f3bf221fe59a092716b8b0bc7a569ab096d3c5194fe",
+      "transcript_sha256": "f3bafa183fef17bb848a143f0cd653711d569cbc5aeabdbd7ef18c9fc7fea0dd"
+    },
+    {
+      "label": "residual",
+      "source_sha256": "ca992aec61df2702a172b9f9f2a8a58a65754026f620469c7bef7d803a57cfbc",
+      "transcript_sha256": "4a6aae219a3ae52754c80eb17087d6873e3c29dd244e23b2c47fa79aed6794e8"
+    },
+    {
+      "label": "narration-ru-2",
+      "source_sha256": "2c5fd167d9de373b2b5fc569464ff5ebdf64eecb765ced5974f1fabc77b65b86",
+      "transcript_sha256": "9987a1cf2aa05336ddc8cca14b2c54b920e69b969fc8eb5833d03cf4713796fe"
+    },
+    {
+      "label": "narration-en-2",
+      "source_sha256": "1313f77c8860f76e101599dd6b8392921005a2f27ac01116dfaecca4a1bd78a4",
+      "transcript_sha256": "7a49acb9225497394d49f7ee4388ab6208860f32651c85e3630328df034e8d78"
+    }
+  ],
+  "edge_review": [
+    {
+      "label": "interruption",
+      "item": "01M9JVP2TWC7E2BJV3XEBA7CXF",
+      "version": "01M9JYEZZP8CR2KT94SZYFANZP",
+      "payload_sha256": "415938ceb7323a70dba3b619791a68da2df01285dc5346cc6a7b4753b5d6177e",
+      "master": "01M9JYGTGKHFM8Z11BZ8VR76WX",
+      "job": "01M9JYF5A1T6PQ1H4ZGCQNDSN1",
+      "captions_sha256": "8c8bdfdc09b6c355ca857475b459e2792a6b2f09bc3953fad67f44b34aaba949",
+      "etag": "\"78e96ae7b1bb7ad4f036f0ca609e9c2ed731db375b67c83cbb30a56732d12ce3\"",
+      "range": {
+        "first_word": 80,
+        "last_word": 115,
+        "start_us": 51980000,
+        "end_us": 86570000,
+        "duration_us": 34590000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "observed": {
+        "width": 1080,
+        "height": 1920,
+        "duration": 23.166667,
+        "ended": true
+      },
+      "cut_output_us": 23123333,
+      "legacy_output_us": 13723333
+    },
+    {
+      "label": "residual",
+      "item": "01M9JVV2ZSP8RJDW894YHNKEMJ",
+      "version": "01M9JYH83TCQJHP7S97SD7QMGC",
+      "payload_sha256": "6f2ed135c470d9627ebc54ce042b0da63e7b40f3e40f9d452b2283419e622761",
+      "master": "01M9JYJYDB9M5WP6QS2R4QZN10",
+      "job": "01M9JYHE5WJEZKB69HEKAHKCAZ",
+      "captions_sha256": "465eb44774fd1006d13ae8df331cbafb0b0564831288e9bb5fdc64424174fff0",
+      "etag": "\"759d25350f84ccf68ed7c5c4ccbc48eaf44c491f9bb0694ea18284f5d296d4f8\"",
+      "range": {
+        "first_word": 102,
+        "last_word": 107,
+        "start_us": 56190000,
+        "end_us": 89100000,
+        "duration_us": 32910000,
+        "time_derivation_algo": "s2.editdoc/1"
+      },
+      "observed": {
+        "width": 1080,
+        "height": 1920,
+        "duration": 7.366667,
+        "ended": true
+      },
+      "cut_output_us": 7343333,
+      "legacy_output_us": 4410000
+    },
+    {
+      "label": "narration-ru-2",
+      "item": "01M9JM1JX6DW3RVA5ZMZ4PG17N",
+      "narration_default_protection": false,
+      "old_clip_us": 31370000,
+      "plain_clip_us": 31370000
+    },
+    {
+      "label": "narration-en-2",
+      "item": "01M9JME3EXX3RVA4FTSA895PAK",
+      "narration_default_protection": false,
+      "old_clip_us": 42293333,
+      "plain_clip_us": 42293333
+    }
+  ],
+  "fresh_worker_without_original_master_files": [
+    {
+      "label": "interruption",
+      "version": "01M9JYEZZP8CR2KT94SZYFANZP",
+      "payload_sha256": "415938ceb7323a70dba3b619791a68da2df01285dc5346cc6a7b4753b5d6177e",
+      "dialogue_recipe": {
+        "algo": "factory.dialogue-pause-cuts/1",
+        "cuts": [
+          [
+            30,
+            78
+          ],
+          [
+            155,
+            195
+          ],
+          [
+            293,
+            351
+          ],
+          [
+            454,
+            498
+          ],
+          [
+            581,
+            685
+          ],
+          [
+            827,
+            847
+          ],
+          [
+            897,
+            927
+          ]
+        ],
+        "dialogue": {
+          "channel_speech_us": [
+            [
+              [
+                7908000,
+                9604000
+              ],
+              [
+                11876000,
+                14852000
+              ],
+              [
+                17860000,
+                19204000
+              ],
+              [
+                26244000,
+                27396000
+              ],
+              [
+                28388000,
+                29732000
+              ],
+              [
+                31076000,
+                32836000
+              ]
+            ],
+            [
+              [
+                0,
+                804000
+              ],
+              [
+                2756000,
+                4996000
+              ],
+              [
+                6692000,
+                8772000
+              ],
+              [
+                16868000,
+                18724000
+              ],
+              [
+                23108000,
+                25764000
+              ],
+              [
+                32164000,
+                33924000
+              ],
+              [
+                34052000,
+                34590000
+              ]
+            ]
+          ],
+          "model_sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
+        }
+      },
+      "original_master": "01M9JYGTGKHFM8Z11BZ8VR76WX",
+      "master": "01M9JYQQGA06TZ9GJ8T5447BJW",
+      "job": "01M9JYNZZNSADZJSNR30TY2ZHP",
+      "original_job": "01M9JYF5A1T6PQ1H4ZGCQNDSN1",
+      "process_id": 6088,
+      "sha256": "78e96ae7b1bb7ad4f036f0ca609e9c2ed731db375b67c83cbb30a56732d12ce3",
+      "srt_sha256": "8c8bdfdc09b6c355ca857475b459e2792a6b2f09bc3953fad67f44b34aaba949",
+      "qa": "PASS",
+      "new_render": true
+    },
+    {
+      "label": "residual",
+      "version": "01M9JYH83TCQJHP7S97SD7QMGC",
+      "payload_sha256": "6f2ed135c470d9627ebc54ce042b0da63e7b40f3e40f9d452b2283419e622761",
+      "dialogue_recipe": {
+        "algo": "factory.dialogue-pause-cuts/1",
+        "cuts": [
+          [
+            24,
+            263
+          ],
+          [
+            325,
+            599
+          ],
+          [
+            646,
+            900
+          ]
+        ],
+        "dialogue": {
+          "channel_speech_us": [
+            [
+              [
+                9010000,
+                10674000
+              ],
+              [
+                20146000,
+                21362000
+              ],
+              [
+                32370000,
+                32910000
+              ]
+            ],
+            [
+              [
+                0,
+                626000
+              ],
+              [
+                30162000,
+                31730000
+              ]
+            ]
+          ],
+          "model_sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
+        }
+      },
+      "original_master": "01M9JYJYDB9M5WP6QS2R4QZN10",
+      "master": "01M9JYS53V9X1ZEXNTXR9WWZ72",
+      "job": "01M9JYQT44AX09PRH8893CVW6Z",
+      "original_job": "01M9JYHE5WJEZKB69HEKAHKCAZ",
+      "process_id": 6088,
+      "sha256": "759d25350f84ccf68ed7c5c4ccbc48eaf44c491f9bb0694ea18284f5d296d4f8",
+      "srt_sha256": "465eb44774fd1006d13ae8df331cbafb0b0564831288e9bb5fdc64424174fff0",
+      "qa": "PASS",
+      "new_render": true
+    }
+  ],
+  "exact_approval_identity": [
+    {
+      "case": "interruption",
+      "same_master_bytes": true,
+      "previous_trial_master": "01M9JW14W9BZKVCBX8XJDEN1WG",
+      "protected_version": "01M9JYEZZP8CR2KT94SZYFANZP",
+      "approval_http_status": 409,
+      "code": "RENDER_MISMATCH"
+    },
+    {
+      "case": "residual",
+      "same_master_bytes": true,
+      "previous_trial_master": "01M9JW4E1ARF4MCJ0JQ10W7EKQ",
+      "protected_version": "01M9JYH83TCQJHP7S97SD7QMGC",
+      "approval_http_status": 409,
+      "code": "RENDER_MISMATCH"
+    }
+  ],
+  "checked_source_boundaries": [
+    {
+      "label": "interruption",
+      "event_source_us": [
+        77800000,
+        78360000
+      ],
+      "removed_us": 0
+    },
+    {
+      "label": "residual",
+      "event_source_us": [
+        86120000,
+        86200000
+      ],
+      "removed_us": 70000
+    }
+  ]
+}

@@ -604,3 +604,7 @@ The primary application chat owns complete workflows and main integration. The O
 ## 2026-12-10 — Factory Studio design initiative
 
 Use the owner-approved Gunmetal Night, Fog Silver and Molten Orange palette for both the application and the product page. Keep the existing dashboard at `/` and all account deep links intact. Serve the bilingual product page at `/landing` with shareable locale query links. Show only workflow capabilities supported by the current release and label manual handoffs, rehearsals and remaining pilots. Use screenshots from a seeded local Factory instance for the product demonstration. Keep the initiative in an isolated branch for the primary application chat to integrate under the existing checks.
+
+## 2026-12-11 — Versioned dialogue pause protection
+
+Review offers an explicit dialogue-only option within pause shortening. Use the existing transcript activity and pin source-channel evidence inside the immutable pause recipe when the source has stereo audio. Bind the recipe to the source, transcript and edit range. The existing worker validates and renders that recipe from the saved evidence, including when a fresh process rebuilds a missing master. The ordinary pause option retains the existing legacy identity. [Runtime and verification](oss/DIALOGUE_PROTECTION_20261211.md)
