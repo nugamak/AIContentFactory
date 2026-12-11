@@ -1,5 +1,10 @@
 # Autonomous OSS backlog
 
+## December 11 audit intake follow-up
+
+- [Magnitude at the current SHA](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md) is deferred for the installed `qwen3` models. The same-model native comparison stays open until a common approved architecture is available. Keep the existing provider and use the upstream worker-release design as a reference if persistent residency becomes useful.
+- Next compare [Scene's pinned camera math](https://github.com/p10node/scene/blob/643bd4c62cd939c9cdd7315838cac0a3b002673f2055e91237692d7f14659d2f/src/engine/rig.ts) with Factory's saved ShotPlan compiler across landscape, portrait and square gates. Qualify a camera hint only if it preserves the chosen sensor/crop and offers concrete composing feedback. The original source probe and attribution are in the [December 10 trial](REUSE_TRIALS_20261210.md#p4--scene--adapt).
+
 ## December 10 additions
 
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.
