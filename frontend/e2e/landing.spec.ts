@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const language of ["en", "ru"] as const) {
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 768, 390, 320]) {
     test(`landing ${language} at ${width}px works without a studio API`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -17,6 +17,9 @@ for (const language of ["en", "ru"] as const) {
       const asset = page.locator("figure img");
       await expect.poll(() => asset.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await expect(page.getByRole("heading", { name: language === "en" ? "Run Daily on a schedule" : "Запускайте Daily по расписанию" })).toBeVisible();
+      const fullSize = page.getByRole("link", { name: language === "en" ? "Open full-size preview" : "Открыть скриншот целиком" });
+      await expect(fullSize).toHaveAttribute("href", /review-preview/);
       await page.keyboard.press("Tab");
       await expect(page.locator(".skip-link")).toBeFocused();
       await page.keyboard.press("Enter");
