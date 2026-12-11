@@ -112,6 +112,8 @@ def test_dropped_ack_restart_and_verified_scene_attachment(ready, tmp_path, monk
     queue.complete(resumed, result)
     assert len(sent) == 1
     assert sent[0]["extra_data"]["factory_shot"]["scene_id"] == result["scene_id"]
+    sampler = sent[0]["prompt"]["8"]["inputs"]
+    assert sampler["positive"] == ["6", 0] and sampler["negative"] == ["6", 1]
     options = api.get(root + "/assembly-options").json()["shots"]
     assert [[take["digest"] for take in shot["options"]] for shot in options] == [[result["digest"]], [], []]
 
