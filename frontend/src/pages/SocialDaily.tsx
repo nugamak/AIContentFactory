@@ -10,8 +10,13 @@ import { useLocalCopy } from "./socialTools";
 import { DailySourceImport } from "./DailySourceImport";
 import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 import { DailyScriptProposal } from "./DailyScriptProposal";
+import { DailyEpisodes } from "./DailyEpisodes";
+import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 
-type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[]};
+type AutoPolicy={rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
+type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
+  automation?:AutoPolicy|null};
 type Story={id:string;version:number;name:string;duration_s:number};
 type SourceRun={id:string; title:string; state:string;source_sha256?:string};
 type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
@@ -41,7 +46,8 @@ function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
     onSuccess:()=>setNotice(t("Состояние сохранено.","Saved.")),
     onError:()=>setNotice(t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
       "Check the current version, rights and date before trying again.")),
-    onSettled:async()=>{try{await cache.invalidateQueries({queryKey:key,exact:true});}finally{lock.current=false;}}});
+    onSettled:async()=>{try{await Promise.all([cache.invalidateQueries({queryKey:key,exact:true}),
+      cache.invalidateQueries({queryKey:["daily-episodes",root]})]);}finally{lock.current=false;}}});
   const [day,setDay]=useState("");
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
   if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
@@ -51,9 +57,11 @@ function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
   return <div className="stack social-daily"><ProfileEditor data={data} slug={slug} send={send} busy={busy}/>
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
       <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
-      <Button disabled={busy||!data.profile?.enabled||!localDay} onClick={()=>send("/prepare","POST",{day:localDay,expected_version:data.profile?.version})}>
-        {t("Подготовить задание","Prepare assignment")}</Button></div>
+      <Button disabled={busy||!data.profile?.enabled||!localDay} onClick={()=>send(data.profile?.automation?"/episodes":"/prepare",
+        "POST",{day:localDay,expected_version:data.profile?.version})}>
+        {data.profile?.automation?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>
+    <DailyEpisodes root={root} slug={slug}/>
     {!data.entries.length && <p>{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
     <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
       sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul></div>;
@@ -62,16 +70,41 @@ function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
 function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;busy:boolean}) {
   const t=useLocalCopy();
   const saved=data.profile;
+  const uploadLock=useRef(false);
+  const [uploading,setUploading]=useState(false), [uploadError,setUploadError]=useState(false);
   const initial={expected_version:saved?.version??0,choice:saved?saved.plan_id+"@"+saved.plan_version:"",time:saved?.local_time??"09:00",
-    enabled:saved?.enabled??false,topics:(saved?.topics??[]).join("\n")};
+    enabled:saved?.enabled??false,topics:(saved?.topics??[]).join("\n"), automation:(saved?.automation??null) as AutoDraft|null};
   const [draft,setDraft]=useState<typeof initial|null>(null);
-  const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.enabled===initial.enabled && draft.topics===initial.topics);
+  const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.enabled===initial.enabled &&
+    draft.topics===initial.topics && JSON.stringify(draft.automation)===JSON.stringify(initial.automation) &&
+    !draft.automation?.partner_banner?.file);
   const values=same ? initial : draft, story=data.plan_options.find(p=>p.id+"@"+p.version===values.choice);
   const stale=values.expected_version!==initial.expected_version;
   const topics=values.topics.split("\n").map(v=>v.trim()).filter(Boolean);
   const valid=topics.length<=31 && topics.every(v=>v.length<=120) && new Set(topics.map(v=>v.toLowerCase())).size===topics.length;
-  return <form className="stack-sm" onSubmit={e=>{e.preventDefault();if(!story||busy||stale||same||!valid)return;
-    send("/profile","PUT",{expected_version:values.expected_version,plan_id:story.id,plan_version:story.version,local_time:values.time,enabled:values.enabled,topics});
+  const policy=values.automation;
+  const policyValid=!policy || (!!policy.evidence.trim() && validBanner(policy.partner_banner));
+  return <form className="stack-sm" onSubmit={async e=>{
+    e.preventDefault();if(!story||busy||stale||same||!valid||!policyValid||uploadLock.current)return;
+    uploadLock.current=true;setUploading(true);setUploadError(false);
+    try {
+      let automation: AutoPolicy|null=null;
+      if (policy) {
+        const banner=policy.partner_banner;
+        let partner_banner:BannerGrant|null=null;
+        if (banner) {
+          const {file,digest:savedDigest,...grant}=banner;
+          const digest=file ? (await api<{digest:string}>("/api/accounts/"+encodeURIComponent(slug)+
+            "/creative-library/references?media=image&rights="+grant.rights,"POST",undefined,{raw:file})).digest : savedDigest;
+          if (!digest) throw new Error("Missing banner digest");
+          partner_banner={...grant,digest};
+        }
+        automation={...policy,partner_banner};
+      }
+      send("/profile","PUT",{expected_version:values.expected_version,plan_id:story.id,plan_version:story.version,
+        local_time:values.time,enabled:values.enabled,topics,automation});
+    } catch {setUploadError(true);}
+    finally {uploadLock.current=false;setUploading(false);}
   }}>
     {data.plan_options.length===0 && <p>{t("Нужна сохранённая 15-секундная раскадровка с персонажем.","Save a 15-second storyboard with a character first.")}
       {" "}<Link to={accountPath(slug,"creative-library")}>{t("Открыть творческую библиотеку","Open Creative Library")}</Link></p>}
@@ -81,10 +114,29 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
     <Field htmlFor="daily-hour" label={t("Время подготовки","Production time")+" · "+data.timezone}><input className="input"
       type="time" id="daily-hour" value={values.time} onChange={e=>setDraft({...values,time:e.target.value})}/></Field>
     <label><input type="checkbox" checked={values.enabled} onChange={e=>setDraft({...values,enabled:e.target.checked})}/> {t("Включить подготовку заданий","Enable daily assignments")}</label>
+    <label><input type="checkbox" checked={!!policy} onChange={e=>setDraft({...values,automation:e.target.checked ?
+        {rights:"OWN",evidence:"",captions:true,partner_banner:null} : null})}/>
+      {t("Автоматически собирать выпуск до Review","Build the episode automatically through Review")}</label>
+    {policy && <fieldset className="stack-sm" disabled={uploading||busy}>
+      <legend>{t("Локальная подготовка выпуска","Local episode production")}</legend>
+      <p>{t("Русский шаблон, один вымышленный персонаж, три сцены по 5 с. Используются настроенные локальные llama.cpp, Piper и ComfyUI.",
+        "Use a Russian template with one fictional character and three five-second shots. Requires local llama.cpp, Piper and ComfyUI.")}</p>
+      <label>{t("Права на монтаж","Editing rights")} <select value={policy.rights}
+        onChange={e=>setDraft({...values,automation:{...policy,rights:e.target.value as AutoPolicy["rights"]}})}>
+        <option value="OWN">{t("Собственные материалы","Owned materials")}</option>
+        <option value="LICENSED">{t("По лицензии","Licensed")}</option></select></label>
+      <label>{t("Основание для локального выпуска","Permission for local episode production")}
+        <input maxLength={300} value={policy.evidence} onChange={e=>setDraft({...values,automation:{...policy,evidence:e.target.value}})}/></label>
+      <label><input type="checkbox" checked={policy.captions}
+        onChange={e=>setDraft({...values,automation:{...policy,captions:e.target.checked}})}/>{t("Добавить субтитры","Add subtitles")}</label>
+      <DailyPartnerBanner value={policy.partner_banner} disabled={uploading||busy}
+        onChange={partner_banner=>setDraft({...values,automation:{...policy,partner_banner}})}/>
+    </fieldset>}
     <Field htmlFor="daily-topics" label={t("Темы по очереди, по одной на строку","Rotating topics, one per line")}>
       <textarea className="input" id="daily-topics" rows={2} value={values.topics} onChange={e=>setDraft({...values,topics:e.target.value})}/></Field>
     {!valid && <p role="alert">{t("До 31 уникальной темы, не более 120 знаков каждая.","Use up to 31 unique topics of 120 characters each.")}</p>}
-    <div className="btn-row"><Button type="submit" disabled={busy||!story||!values.time||!!stale||same||!valid}>{t("Сохранить профиль","Save profile")}</Button>
+    {uploadError && <p role="alert">{t("Не удалось сохранить баннер.","Could not save the banner.")}</p>}
+    <div className="btn-row"><Button type="submit" disabled={busy||uploading||!story||!values.time||!!stale||same||!valid||!policyValid}>{t("Сохранить профиль","Save profile")}</Button>
       {!!stale && <Button type="button" onClick={()=>setDraft(null)}>{t("Загрузить сохранённый профиль","Load saved profile")}</Button>}</div>
   </form>;
 }

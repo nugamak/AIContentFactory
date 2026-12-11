@@ -101,12 +101,14 @@ def status(engine, settings, slug, entry, packet, scene):
         return _view(conn.execute(_query(account, entry, packet, scene)).one_or_none(), configured)
 
 
-def enqueue(engine, settings, slug, entry, body):
+def enqueue(engine, settings, slug, entry, body, *, fence=None):
     if not settings.gpu_enabled or settings.comfy_local_port is None:
         daily.fail("COMFY_NOT_CONFIGURED", 422)
     if body["confirmed"] is not True:
         daily.fail("CUT_TAKE_PERMISSION_REQUIRED", 422)
     with write_transaction(engine) as conn:
+        if fence is not None:
+            fence(conn)
         account, packet, shot, goal = _scene(engine, conn, slug, entry, body["packet_sha256"], body["scene_id"])
         query = _query(account, entry, packet["packet_sha256"], shot["scene_id"])
         key = hash_payload([comfy_wire.STAGE, account, entry, packet["packet_sha256"], shot["scene_id"]])
