@@ -4,7 +4,8 @@
 .review-eyebrow { text-transform:uppercase; font-size:10px; letter-spacing:.12em; color:var(--text-2); }
 .review-toolbar { display:flex; align-items:end; gap:24px; justify-content:space-between; padding:16px 0 24px; border-top:1px solid var(--line); }
 .review-page label { display:grid; gap:7px; font-size:var(--fs-xs); color:var(--text-2); min-width:0; }
-.review-page select, .review-page textarea { width:100%; border:1px solid var(--line-3); background:var(--surface-2); color:var(--text); border-radius:var(--r-sm); padding:9px 10px; font:inherit; min-width:0; }
+.review-page select, .review-page textarea { width:100%; border:1px solid var(--line-control); background:var(--surface-2); color:var(--text); border-radius:var(--r-sm); padding:9px 10px; font:inherit; min-width:0; }
+.review-page :is(select, textarea):focus-visible { border-color:var(--accent-2); box-shadow:var(--focus); }
 .review-page select { text-overflow:ellipsis; }
 .review-page textarea { min-height:70px; resize:vertical; }
 .review-run { flex:1; max-width:460px; }
@@ -35,6 +36,7 @@
 .review-player-tabs { margin-bottom:14px; justify-content:center; border:0; background:transparent; }
 .review-player-tabs button { display:flex; align-items:center; gap:8px; }
 .review-player-tabs button:disabled { opacity:.4; cursor:not-allowed; }
+.review-player-tabs button:focus-visible, .review-filters button:focus-visible { outline:2px solid var(--accent-2); outline-offset:-2px; box-shadow:none; }
 .review-live-dot { width:5px; height:5px; background:var(--ok); border-radius:50%; }
 .review-video { position:relative; width:100%; aspect-ratio:9/16; max-height:580px; background:#030405; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; }
 .review-video video { width:100%; height:100%; display:block; object-fit:contain; }

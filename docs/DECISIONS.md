@@ -600,3 +600,7 @@ The OSS portfolio audit continues to select and qualify ready solutions for thos
 Follow [Reuse-first connected MVP](REUSE_FIRST_MVP.md) for the inspected baseline, candidate modules, evidence limits, workflow acceptance and two-chat ownership. Postiz, OpenShorts, ComfyUI, Ollama and LiveTalking are qualification candidates, not newly accepted production dependencies. Prefer existing API/CLI/service/module boundaries and retain working Factory infrastructure.
 
 The primary application chat owns complete workflows and main integration. The OSS chat qualifies and adapts ready components through isolated PRs. Standing engineering delegation remains effective. Existing OAuth, expenditure, rights and exact-master Review/publication contracts remain effective; this priority decision does not itself publish media or spend service credits.
+
+## 2026-12-10 — Factory Studio design initiative
+
+Use the owner-approved Gunmetal Night, Fog Silver and Molten Orange palette for both the application and the product page. Keep the existing dashboard at `/` and all account deep links intact. Serve the bilingual product page at `/landing` with shareable locale query links. Show only workflow capabilities supported by the current release and label manual handoffs, rehearsals and remaining pilots. Use screenshots from a seeded local Factory instance for the product demonstration. Keep the initiative in an isolated branch for the primary application chat to integrate under the existing checks.

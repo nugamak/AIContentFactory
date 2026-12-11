@@ -32,6 +32,7 @@ const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m =
 const AvatarStudio = lazy(() => import("./pages/AvatarStudio"));
 const SocialBatch = lazy(() => import("./pages/SocialBatch"));
 const SocialHub = lazy(() => import("./pages/SocialHub").then(m=>({default:m.SocialHub})));
+const DailyProduction = lazy(() => import("./pages/SocialHub").then(m => ({ default: m.DailyProduction })));
 
 /**
  * Every /a/<slug>/ page: the account must be one the factory lists, so an
@@ -89,6 +90,7 @@ export function App() {
         <Route path="a/:slug" element={<AccountScope />}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="discovery" element={<Discovery />} />
+          <Route path="daily" element={<Suspense fallback={<SkeletonRows rows={3} />}><DailyProduction /></Suspense>} />
           <Route path="review" element={<Review />} />
           <Route path="social" element={<Suspense fallback={<SkeletonRows rows={3} />}><SocialHub /></Suspense>} />
           <Route path="content" element={<ContentLibrary />} />

@@ -26,7 +26,7 @@ import hashlib
 import json
 import re
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -753,7 +753,8 @@ def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], s
 
 
 def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, edit_version_id: str | None,
-                   tools: ff.FFmpegTools | None, actor: str = "ui") -> dict[str, Any]:
+                   tools: ff.FFmpegTools | None, actor: str = "ui",
+                   fence: Callable[[Connection], None] | None = None) -> dict[str, Any]:
     """POST approval-render: READY with an intact master of the version, or the one job that renders it. Idempotent by
     producer identity; seeds v1 for the virtual seed in its transaction."""
     rt = master.runtime(tools)
@@ -778,6 +779,8 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
             checked = _g2(paths, account, winner)            # this exact master, before the transaction
         try:
             with write_transaction(engine) as conn:
+                if fence is not None:
+                    fence(conn)
                 done = _request_in(conn, account, item_id, edit_version_id=edit_version_id, payload=payload,
                                    payload_sha=payload_sha, inputs=inputs, params=params, key=key, checked=checked, rt=rt, actor=actor)
         except family.FamilyInvariant as exc:                # S2.2-STATES: loud, never adopted as a live job

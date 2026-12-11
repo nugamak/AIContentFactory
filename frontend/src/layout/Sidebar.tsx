@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Film, X } from "lucide-react";
 import { forwardRef } from "react";
 import { NavLink } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
@@ -52,9 +52,7 @@ export const Sidebar = forwardRef<HTMLElement, { open: boolean; onNavigate: () =
   return (
     <aside ref={ref} id="studio-navigation" className={`sidebar${open ? " is-open" : ""}`} aria-label={t.nav.main}>
       <div className="sidebar__brand">
-        <span className="brand-mark" aria-hidden>
-          CF
-        </span>
+        <span className="brand-mark factory-mark"><Film aria-hidden /></span>
         <div className="sidebar__brand-text">
           <span className="sidebar__product">{t.nav.product}</span>
           <span className="sidebar__version mono">{version ? `v${version}` : t.nav.controlCenter}</span>

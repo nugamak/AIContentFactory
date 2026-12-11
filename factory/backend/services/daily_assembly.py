@@ -16,6 +16,7 @@ from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
+from factory.backend.services import daily_dialogue
 from factory.backend.services.take_cache import TakeCache
 from factory.backend.workers.handlers import register
 
@@ -83,10 +84,14 @@ def _dto(row):
             "error_code": error}
 
 
-def options(engine, slug, entry_id):
+def options(engine, settings, slug, entry_id):
     packet = daily.production_packet(engine, slug, entry_id)
     with engine.connect() as conn:
         shots = cuts.selection_options(conn, slug, packet)
+        speech = daily_dialogue.directions(conn, settings, slug, packet)
+        for shot in shots:
+            if shot["scene_id"] in speech:
+                shot["speech"] = speech[shot["scene_id"]]
         account = daily._account(conn, slug)
         current = {shot["scene_id"]: shot for shot in shots}
         history = []
@@ -155,11 +160,13 @@ def status(engine, slug, entry_id, job_id=None):
         return dto
 
 
-def enqueue(engine, slug, entry_id, body):
+def enqueue(engine, slug, entry_id, body, *, fence=None):
     if body["confirmed"] is not True:
         daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
     packet = daily.production_packet(engine, slug, entry_id)
     with write_transaction(engine) as conn:
+        if fence is not None:
+            fence(conn)
         account = daily._account(conn, slug)
         payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
                    "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}

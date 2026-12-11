@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     pub_workers: int = Field(default=1, ge=0, le=1)
     ai_workers: int = Field(default=1, ge=0, le=2)
     gpu_enabled: bool = True
+    comfy_local_port: int | None = Field(default=None, ge=1024, le=65535)
     worker_max_cores: int = 10          # spec §153: leave cores for the desktop
 
     # AI gateway (Phase 4.1). The key is never a setting: it lives in Windows

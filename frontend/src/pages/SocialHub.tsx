@@ -79,8 +79,9 @@ function Calendar({ hub, slug, submit, busy }: { hub: Hub; slug: string; submit:
   </Card>;
 }
 
-function AccountHub({ slug }: { slug: string }) {
+function AccountHub({ slug, daily = false }: { slug: string; daily?: boolean }) {
   const x = useSocialText();
+  const t = useLocalCopy();
   const { account } = useCurrentAccount();
   const client = useQueryClient();
   const key = ["social", slug];
@@ -106,9 +107,23 @@ function AccountHub({ slug }: { slug: string }) {
   };
   const hub = query.data;
   const code = mutation.error instanceof ApiError ? mutation.error.code : null;
+  if (daily) {
+    return <div className="social-hub stack">
+      <PageHeader title={t("Ежедневные выпуски", "Daily production")} eyebrow={account?.name}
+        description={t("Выберите раскадровку, подготовьте задание и передайте готовый монтаж в Review.",
+          "Choose a storyboard, prepare a dated assignment and send the finished cut to Review.")}
+        actions={<ButtonLink to={accountPath(slug, "creative-library")}>
+          {t("Творческая библиотека", "Creative Library")}
+        </ButtonLink>} />
+      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isPending && <p role="status">{x.busy}</p>}
+      {hub && !query.isError && <SocialDaily key={slug} slug={slug} masters={hub.masters} dedicated />}
+    </div>;
+  }
   return <div className="social-hub stack">
     <PageHeader title={x.hub} eyebrow={account?.name} description={x.description}
-      actions={<Button onClick={() => void query.refetch()} disabled={query.isFetching}>{x.reload}</Button>} />
+      actions={<><ButtonLink to={accountPath(slug, "daily")}>{t("Ежедневные выпуски", "Daily production")}</ButtonLink>
+        <Button onClick={() => void query.refetch()} disabled={query.isFetching}>{x.reload}</Button></>} />
     <p className="social-scope"><strong>{x.local}</strong> · {x.scope}</p>
     {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
     {query.isPending && <p role="status">{x.busy}</p>}
@@ -137,6 +152,11 @@ function AccountHub({ slug }: { slug: string }) {
 export function SocialHub() {
   const { slug } = useCurrentAccount();
   return slug ? <AccountHub key={slug} slug={slug} /> : null;
+}
+
+export function DailyProduction() {
+  const { slug } = useCurrentAccount();
+  return slug ? <AccountHub key={slug} slug={slug} daily /> : null;
 }
 
 function Destinations({ slug, hub, submit, busy }: { slug:string; hub: Hub; submit: Submit; busy: boolean }) {

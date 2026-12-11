@@ -1,45 +1,44 @@
 /*
- * Design tokens — AI Content Factory Control Center.
- * Dark studio: near-black canvas, hairline borders, one controlled indigo accent.
- * Status colours carry meaning only (ok / warn / danger / info / gpu); never decoration.
+ * Factory Studio palette shared by the product page and application.
  */
 :root {
   /* Canvas and surfaces (elevation = lighter, never shadows alone) */
-  --bg: #090a0f;
-  --surface-0: #0d0e13;          /* sidebar, top bar */
-  --surface-1: #121318;          /* cards */
-  --surface-2: #17181f;          /* raised rows, inputs */
-  --surface-3: #1d1f27;          /* hover, pressed */
-  --overlay: rgba(9, 10, 15, 0.72);
+  --bg: #11131B;
+  --surface-0: #151821;
+  --surface-1: #1B1E28;
+  --surface-2: #222632;
+  --surface-3: #292E3A;
+  --overlay: rgba(17, 19, 27, 0.78);
 
   /* Hairlines */
-  --line: rgba(255, 255, 255, 0.07);
-  --line-2: rgba(255, 255, 255, 0.10);
-  --line-3: rgba(255, 255, 255, 0.16);
+  --line: #333848;
+  --line-2: #414758;
+  --line-3: #535B6E;
+  --line-control: #737B90;
 
   /* Text */
-  --text: #e9eaf0;
-  --text-2: #a4a7b3;
-  --text-3: #6f7280;
-  --text-4: #4b4e5a;
-  --text-on-accent: #0b0c14;
+  --text: #E8EAED;
+  --text-2: #AEB5C4;
+  --text-3: #929BAD;
+  --text-4: #929BAD;
+  --text-on-accent: #11131B;
 
-  /* Accent: controlled indigo-blue */
-  --accent: #7c86ff;
-  --accent-2: #9aa2ff;
-  --accent-dim: rgba(124, 134, 255, 0.14);
-  --accent-line: rgba(124, 134, 255, 0.38);
+  /* Molten Orange and its text/focus companion. */
+  --accent: #FF5800;
+  --accent-2: #FF854C;
+  --accent-dim: rgba(255, 88, 0, 0.12);
+  --accent-line: rgba(255, 133, 76, 0.50);
 
   /* Status */
-  --ok: #3ecf8e;
-  --ok-dim: rgba(62, 207, 142, 0.12);
-  --warn: #f0b429;
-  --warn-dim: rgba(240, 180, 41, 0.12);
-  --danger: #f2555a;
-  --danger-dim: rgba(242, 85, 90, 0.13);
-  --info: #4ea1f3;
-  --info-dim: rgba(78, 161, 243, 0.12);
-  --neutral: #8b8e9b;
+  --ok: #68D5A1;
+  --ok-dim: rgba(104, 213, 161, 0.12);
+  --warn: #F4C457;
+  --warn-dim: rgba(244, 196, 87, 0.12);
+  --danger: #FF8188;
+  --danger-dim: rgba(255, 129, 136, 0.12);
+  --info: #85BBFC;
+  --info-dim: rgba(133, 187, 252, 0.12);
+  --neutral: #AEB5C4;
   --neutral-dim: rgba(139, 142, 155, 0.12);
   --demo: #d78cff;
   --demo-dim: rgba(215, 140, 255, 0.10);
