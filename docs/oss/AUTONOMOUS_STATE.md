@@ -6,6 +6,8 @@ The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engin
 
 ## December 10 owner priority queue
 
+The [BlazeFace follow-up](BLAZEFACE_FRAMING_20261211.md) compared pinned MediaPipe and OpenCV components on a panel, film dialogue, a new motion/occlusion excerpt and a masked control. The isolated fallback rendered the existing full-width preset with source AAC untouched. Resume face tracking with a ready association component and a labelled overlap sample. Independently continue the release queue below.
+
 The [nine-source comparison](REUSE_TRIALS_20261210.md) starts from Factory main `f6d98fb`, which includes #116, #117 and #118. Scene has two supplied URLs and one repository record. The [ArcReel-inspired local ComfyUI status command](https://github.com/nugamak/AIContentFactory/pull/120) is the independent product proposal. New runtime evidence covers the actual component exercised, including limited codecs, validators and the live Scene preview.
 
 The follow-up above closes the paired CPU caption/alpha benchmark. Test the same installed local model natively through the established provider contract before changing providers. Collaborate with the design chat on Unslop guidance. Public TubeHaus reads require a reachable and authorized metadata source. Keep earlier production and portfolio work active.

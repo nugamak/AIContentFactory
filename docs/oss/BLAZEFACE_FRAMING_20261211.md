@@ -1,0 +1,37 @@
+# BlazeFace for moving-face framing
+
+**Decision: TEST_FIRST for face boxes.** Keep Factory's full-width `FIT_BLUR` available when a close crop depends on an uncertain pair. BlazeFace detected the faces more often than the OpenCV frontal cascade, but geometry alone still accepted false pairs in the masked control.
+
+## What ran
+
+- **SOURCE_REVIEWED and RUNTIME_TESTED.** MediaPipe `v1.3.0` at `dd1d0716a979cc3c94803df6c65c0cde3c53726e`. The pinned `face_detector.py` and C binding pass monotonically increasing timestamps in `VIDEO` mode. `face_detector_graph.cc` decodes detections, applies weighted NMS and projects the boxes to the input image. This API returns boxes and keypoints. The probe uses boxes and confidence. It does not get persistent participant IDs from the API. [Python task](https://github.com/google-ai-edge/mediapipe/blob/dd1d0716a979cc3c94803df6c65c0cde3c53726e/mediapipe/tasks/python/vision/face_detector.py) · [Graph](https://github.com/google-ai-edge/mediapipe/blob/dd1d0716a979cc3c94803df6c65c0cde3c53726e/mediapipe/tasks/cc/vision/face_detector/face_detector_graph.cc) · [API tests](https://github.com/google-ai-edge/mediapipe/blob/dd1d0716a979cc3c94803df6c65c0cde3c53726e/mediapipe/tasks/python/test/vision/face_detector_test.py)
+- **RUNTIME_TESTED baseline.** The frontal cascade `haarcascade_frontalface_default.xml` comes from OpenCV `4.13.0` at `fe38fc608f6acb8b68953438a62305d8318f4fcd`. The XML includes the Intel notice and redistribution terms. Python OpenCV `4.13.0.92` supplied `CascadeClassifier.detectMultiScale` and decoded the same frames for both paths. The earlier OpenCV 5.0 wheel did not expose this classifier. This comparison used neither YuNet nor a new OpenCV Zoo weight. [Pinned cascade and notice](https://github.com/opencv/opencv/blob/fe38fc608f6acb8b68953438a62305d8318f4fcd/data/haarcascades/haarcascade_frontalface_default.xml)
+- **Weights and runtime.** The 1,083,786-byte BlazeFace Full Range FP16 file is pinned to model revision `6bc74b6a14695b84caafcfb763b14ee633f02f60` and SHA-256 `3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b`. Both MediaPipe and this model use Apache-2.0. The Google model card documents consented training capture, an intended smartphone domain and sensitivity to motion, occlusion and faces turned away. This trial uses Windows x64, Python 3.11.14, the pinned 27.5 MB MediaPipe wheel, NumPy 2.4.6 and the CPU delegate. The combined runtime is isolated from Factory. [Weights and digest](https://huggingface.co/litert-community/MediaPipe-FaceDetector-BlazeFace-Full-Range/tree/6bc74b6a14695b84caafcfb763b14ee633f02f60) · [Google model card](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Full%20Range%29.pdf) · [SDK license](https://github.com/google-ai-edge/mediapipe/blob/dd1d0716a979cc3c94803df6c65c0cde3c53726e/LICENSE)
+
+The paired scan uses the exact earlier 30 fps bridge dialogue and Wikimania panel, plus a new `175–184 s` extract of *Tears of Steel*. In the new extract a second person enters, the participants move across the frame, one occludes the other and then leaves, and the shot cuts to a distant view. The previously licensed *Entrevista 1* masked sequence is a separate negative control. The benchmark reuses the recorded source files, exact rights and attribution from the earlier receipt. Media stays local. [Exact source and attribution register](https://github.com/nugamak/AIContentFactory/blob/013cae8f89687ef1492b1fb71d0d97ab92ae571a/docs/oss/ACTIVE_SPEAKER_QUALIFICATION_20261211.md) · [Manual frame rectangles](BLAZEFACE_FRAMING_FIXTURES.json)
+
+## Detection and fallback
+
+| Fixture | Manually labelled faces found, BlazeFace / cascade | Both faces found, BlazeFace / cascade | Median detector CPU time, BlazeFace / cascade |
+|---|---:|---:|---:|
+| Bridge dialogue | 14/16 / 4/16 | 7/8 / 1/8 | 12.36 ms / 118.75 ms |
+| Wikimania panel | 22/22 / 11/22 | 11/11 / 3/11 | 12.50 ms / 45.45 ms |
+| Moving dialogue | 15/18 / 10/18 | 5/7 / 3/7 | 12.57 ms / 90.17 ms |
+
+Both detectors saw the same frames. For the fresh rectangles a detection matched at intersection-over-union ≥0.35. Separately, across the previous 113 points with old **fixed** crop boxes, BlazeFace matched both boxes at 35 points and the cascade at 6. The old coordinates cover approximate fixed crops. They drift from the actual faces and are unsuitable as detection ground truth. The rerun matched the earlier cascade's 3/24 and 41/89 intersections with the labelled speaker's fixed crop. [Measured receipt](BLAZEFACE_FRAMING_RESULTS.json)
+
+The isolated geometry gate sampled every six frames. It required two distinct visible boxes, an uncropped frame position, horizontal separation and an IoU of at least 0.30 to the preceding position on each side. In the 45 moving-shot samples it returned 17 continuous pairs, 3 starts and 25 unsafe samples. It rejected the observed occlusion and the distant cut. The masked control still produced 13 apparent continuous pairs in 100 samples. A geometric pass therefore supplies a candidate for later attribution with calibrated uncertainty.
+
+The held-out route selected Factory's existing `FIT_BLUR` after the missing pair. A force-centre control used the same media. Both actual 270×480 exports had 270 video frames and unchanged payload hashes, PTS, DTS and durations for all 423 AAC packets. The fitted foreground retains the full source width through the motion. Replaying both exports on the updated Factory base `8209574` reproduced the files and stream receipts byte for byte. There was no Review or worker integration in this trial. The native speaker model was not rerun with detected boxes, and overlapping speech was not labelled here.
+
+## Reproduce
+
+Prepare earlier media from the pinned source receipt. For the additional motion case, use FFmpeg 9.0.2 with `-ss 175 -i steel.webm -t 9 -map 0:v:0 -map 0:a:0 -vf fps=30 -c:v libx264 -preset fast -crf 17 -threads 2 -c:a aac -b:a 160k`. Match the prepared file digests in the fixture. The MediaPipe wheel SHA-256 is `33fc43feb0c4d7d4afbf585493fc6061eb33a202fc2b759d798593f87f44dd93`. Use a local interpreter with MediaPipe `1.3.0`, NumPy `2.4.6` and OpenCV headless `4.13.0.92`. When installed in separate target folders on Windows, put the latter ahead of MediaPipe's bundled OpenCV on `PYTHONPATH`. The earlier baseline argument is the [pinned OpenShorts JSON receipt](https://github.com/nugamak/AIContentFactory/blob/013cae8f89687ef1492b1fb71d0d97ab92ae571a/docs/oss/ACTIVE_SPEAKER_QUALIFICATION_20261211.json).
+
+```powershell
+python tools/oss-probes/blazeface_framing.py --model $BlazeFace --cascade $OpenCVCascade --baseline $OpenShortsReceipt --reference docs/oss/BLAZEFACE_FRAMING_FIXTURES.json --assets $LocalMediaRoot --output $Receipt
+```
+
+For the render, use `framing.graphs(270, 480, 30, "boxblur=24:2", clip_edit=True)`. Select `FIT_BLUR` for the moving sample's unsafe observations and use `CENTER` as the forced comparison. Map the original audio with `-copyts -map 0:a:0 -c:a copy`, and compare per-packet PTS, DTS, duration and SHA-256 via FFprobe.
+
+**Next qualification.** Reuse a ready tracker with stable track IDs to join face positions across frames, test occlusions and scene resets, and rerun the ready speaker signal on labelled exchanges with overlap and single-speaker controls. Keep the wide Factory preset until both stages work on a saved Review candidate.
