@@ -1,0 +1,518 @@
+{
+  "factory_base": "f6d98fb21eca496d8d1e75f904eb24171cff3bbf",
+  "projects": {
+    "ArcReel/ArcReel": {
+      "revision": "548133f2e9a31d04f21e624d4118dc455495e9de",
+      "github_id": 1152014383,
+      "files": {
+        "LICENSE": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+        "lib/custom_provider/comfyui/comfyui_execution.py": "c0276da8ba6e092fdba2c8dcb27262432a717f6b",
+        "lib/custom_provider/comfyui/comfyui_client.py": "8964b3614909d1792696350a2f3cc98e776926e5",
+        "lib/generation/video_resume.py": "5fd598417344298717ac0331d9702fccdea1a59a",
+        "lib/script/reference_video/execution_checkpoint.py": "268c09d9bcba491ff7c0b49695ad6d2dcea1c985",
+        "lib/artifacts/video_artifact_commit.py": "39ed7d3319c14a195f8cf3280ce89bb99914ac37"
+      },
+      "decision": "ADAPT",
+      "local_component_execution": true,
+      "evidence": "Real lost-response run recovered one 114822-byte variant and preserved its digest on restart."
+    },
+    "dmtrKovalenko/fframes": {
+      "revision": "7be934292534c0e4c0e9deb44a2467dc935643d2",
+      "github_id": 430744346,
+      "files": {
+        "LICENSE.txt": "6392c950a8e72d314fd79e8f3a0c2b8b8e1d5ede",
+        "fframes/src/captions/render.rs": "d74e003ff5ffcb93d8f65a1688e61426b0a518c9",
+        "fframes/src/captions/data.rs": "9c4a9561932dea3a5f5d5788557148abf8962dee",
+        "examples/captions/src/lib.rs": "3ba205e105d51ffd6d44c08985c2aa7544d1c2f2",
+        "fframes/src/renderer/encoder.rs": "a56c275e6d5acbb89c67ede818b46dcd633835b0",
+        "fframes/src/renderer/encoder_frame.rs": "3f216efe70d6719a9dca905699ed9a677422faea",
+        ".github/workflows/main.yml": "9f8c4f33ba67d8132d308858aeafec3b9feb3dd5"
+      },
+      "decision": "TEST_FIRST",
+      "local_component_execution": false,
+      "evidence": "Exact upstream Windows frame E2E passed; baseline 285 frames in 1.322 s. Matched native trial pending."
+    },
+    "magnitudedev/magnitude": {
+      "revision": "e2a4a733af01471968ec2025f85c08dc0bac65b0",
+      "github_id": 1267145484,
+      "files": {
+        "LICENSE": "334d9b89cc24d372ee771cdabb54f55fae574bad",
+        "packages/acn/src/local-provider-resolver.ts": "064c96c723a57e346e42f2f26d08970e893b697b",
+        "packages/acn/src/local-provider-offerings.ts": "4b78c63b7047e12c2d430281f5f1ef8656e21394",
+        "inference/engine/chat/src/schema.rs": "213b782fcd541986312ae1685dc1a0169a824d24",
+        "packages/ai/src/codec/native-chat-completions/tool-json-schema.ts": "b16621f18c8e9e5ea602bb48cccbcceba8f4047c"
+      },
+      "decision": "TEST_FIRST",
+      "local_component_execution": true,
+      "evidence": "Original isolated Node codec accepted Factory schema and rejected invalid roots; native inference pending."
+    },
+    "Niko1221/Strata": {
+      "revision": "7db50583baa0cb355bcb156cd51651260c771546",
+      "github_id": 1385946301,
+      "files": {
+        "LICENSE": "6687a423dde6b7aff1b748c07f5ee93ff788089c",
+        "app/host/server/inference.mjs": "c7058a2a35b868016eed908ec413bbac00a81dfd",
+        "terminal/serve/server.py": "74a9c4e13d0632dd6bcabf4c9a07e65d25983a98",
+        "terminal/serve/structured.py": "2ce31e467e319712330f8b07bf5b3688c300d1e1",
+        "terminal/serve/test_structured.py": "40f941f87a902dab8dd7cb1051f7a694bc33479e",
+        "docs/LLAMA_SWAP.md": "5f23d7c54c04f1f82617fa26057d7862b7ef3c98"
+      },
+      "decision": "TEST_FIRST",
+      "local_component_execution": true,
+      "evidence": "Original Python validation accepted both real llama.cpp responses and rejected missing fields. Native Strata weights and inference pending."
+    },
+    "p10node/scene": {
+      "revision": "643bd4c62cd939c9cdd7315838cac0a3b002673f2055e91237692d7f14659d2f",
+      "github_id": 1485210062,
+      "files": {
+        "LICENSE": "c1df611451fc99ef34cd13ee8f28002cfb4fc69870012bb06ed1f66fdfbe5e10",
+        "src/engine/rig.ts": "ab21d2ded71a501a223b7ed25bedbac55ae21fb90e3dc972b3590bb005f95f60",
+        "src/engine/shots.ts": "0a8aa717fb315445c2ce116a9920bf5b541092232871a6a1f005f5480a4e6d7e",
+        "src/demos/Viewfinder.tsx": "deff185db2809334b4a0985612266e72c3b09de0af83579106931d3cd614f28f",
+        "src/content/en/techniques/movement/dolly-zoom.ts": "35f6f88756c11b73a18b07e56dce955a11a7b5c7efd175d5a40039889140d828",
+        "LICENSE-CONTENT.md": "b177dd6977449809dee6669abfa59a5b88b82ddb74f82ddef74238a7d56c7fe7"
+      },
+      "decision": "ADAPT",
+      "local_component_execution": true,
+      "evidence": "Ran the original rig at five points and moved the live dolly-zoom control on Windows."
+    },
+    "biolend83/tubehaus": {
+      "revision": "d793bdd674ddb63e8ef4fec1b1971a150bc736bd",
+      "github_id": 1424230892,
+      "files": {
+        "LICENSE": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+        "server/parts/replayed_dearrow.py": "a8d898a746388283bd358e9e8ed6e61dbeca2c1b",
+        "server/parts/engine_search_channels.py": "1d869c93286c33c8bcb7ab48aa665f99e18856af",
+        "server/parts/engine.py": "1fd7585db477e17aaf7204a1dcd241e44920bbde"
+      },
+      "decision": "DEFER",
+      "local_component_execution": true,
+      "evidence": "Original heat parser passed synthetic and absent markers; two watch requests failed DNS."
+    },
+    "heydamir/unslop": {
+      "revision": "8091f22aaf303843caf45528541f746b4767e3de",
+      "github_id": 1438623288,
+      "files": {
+        "LICENSE": "da6ab6cc8f333d7e89a99812866df8f24374d47c",
+        "skills/unslop/SKILL.md": "aa7d9af98332b4fc088a63d074d50b5a90e815af",
+        "skills/unslop/references/tokens.md": "3d0459a464e6cde9fcf66e27e2c16f41b771b244",
+        "skills/unslop/references/signs.md": "7b6ab40d8684a63c2156ed6910abcc960cf29c42",
+        "skills/unslop/scripts/snapshot.mjs": "e30badcde225bdfc017bc7c342f8fd04fdf88131"
+      },
+      "decision": "ADAPT",
+      "local_component_execution": true,
+      "evidence": "Unmodified snapshot script wrote a marked HTML capture at 960x650."
+    },
+    "Project-HAMi/HAMi": {
+      "revision": "4fd1b56a2314745b5cc3a869701babda436a967c",
+      "github_id": 406346103,
+      "files": {
+        "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "charts/hami/values.yaml": "b425fb13a115393c125cbfe39cb57563e8e47ea2",
+        "charts/hami/templates/device-plugin/daemonsetnvidia.yaml": "e8b60a971893c5a433ca9930217b39f01a80eeb3",
+        "pkg/device/nvidia/device.go": "7ae1483aefe76175c4eee66faeed2dd727de402c",
+        "pkg/device/nvidia/mig_profiles.go": "35a852df82764309be63f56963e44c9a5551a2b0"
+      },
+      "decision": "DEFER",
+      "local_component_execution": false,
+      "evidence": "Source and manifests reviewed; no Kubernetes installed or cluster run."
+    },
+    "shengshu-ai/Vidu-S3": {
+      "revision": "c03189aacaf4aed85d3cb26ef35ddae150c3086f",
+      "github_id": 1487029964,
+      "files": {
+        "LICENSE": "cc486d32747f70b96167916090bc7e6eb741e6b5",
+        "configs/engine/avatar_infer.yaml": "5f890a159c3a0064f076f86b3d3aeb5fda7529fe",
+        "configs/engine/avatar_mini_infer.yaml": "b7061fc05f7e7aa6c0ae03bcaca08de30ed75ba5",
+        "configs/engine/editing_infer.yaml": "9c81eac8686b54c3b48525ce1f8bb094174b76c8",
+        "configs/engine/editing_mini_infer.yaml": "a038c4e6b663acf46392957535897e3f56000a8c",
+        "engine/apps/offline_inference.py": "5f62ceea0edd0ee43946dc805381c86d14eec8c0",
+        "THIRD_PARTY_NOTICES.md": "a5845f25767cc8e66ca3da8c0ae49a20d442a0e8"
+      },
+      "decision": "DEFER",
+      "local_component_execution": false,
+      "evidence": "Read configs and offline entry; no model downloads or generation."
+    }
+  },
+  "tests": {
+    "arcreel": {
+      "arcreel_unmodified_history_or_lost": "JOB_LOST",
+      "prior_to_post": "NOT_FOUND",
+      "factory_status": {
+        "prompt_id": "1c51d01f-656f-4ba3-af62-ef13b44429a0",
+        "shot": {
+          "plan_id": "b19557db-3749-454e-9f9d-eabbd25f6764",
+          "plan_version": 1,
+          "plan_sha256": "98bf423315de8929d700ccc48f0ded985bc6b2bc772ba0e0455d93cf59c902be",
+          "scene_id": "790dcabf-cb25-4028-b62c-b4a59667e5c4"
+        },
+        "state": "COMPLETE",
+        "output": {
+          "filename": "98bf423315de-shot-1-1c51d01f-656f-4ba3-af62-ef13b44429a0_00001_.mp4",
+          "subfolder": "factory",
+          "type": "output"
+        },
+        "view_url": "http://127.0.0.1:59051/view?filename=98bf423315de-shot-1-1c51d01f-656f-4ba3-af62-ef13b44429a0_00001_.mp4&subfolder=factory&type=output"
+      },
+      "after_comfy_restart": "NOT_FOUND",
+      "view_still_works": true,
+      "mp4_sha256": "d182ae7fd14c5b8cfb554757cd4ee2288e24c9ebd0c8e2e888b594d504fea0b3",
+      "mp4_bytes": 114822,
+      "posts": 1,
+      "scope": "Edge-exported storyboard identity with native CPU LoadVideo/Video Slice/SaveVideo fixture; discarded POST response; real loopback service."
+    },
+    "fframes_upstream_windows": [
+      {
+        "name": "E2E frames (windows-latest)",
+        "conclusion": "success",
+        "html_url": "https://github.com/dmtrKovalenko/fframes/actions/runs/48439085593/job/148785642775"
+      },
+      {
+        "name": "Windows build and render test",
+        "conclusion": "skipped",
+        "html_url": "https://github.com/dmtrKovalenko/fframes/actions/runs/48439085593/job/148785645158"
+      }
+    ],
+    "ffmpeg_local_baseline": {
+      "source_sha256": "5cff72b10169e0d5777caced62af89af425d9a3935aa3c4dcbdc5c8eee5da95b",
+      "srt_sha256": "a5359db45e4547ab2209f2472f76d2a6fd371eec71d558b62b460f74505fa01e",
+      "graphic_sha256": "3620203a53f76be237fc10aa7ee95c62c9b489d0eb197ea2bd3bdd65433ce9ef",
+      "input_rgba_alpha_values": [
+        0,
+        128
+      ],
+      "output_sha256": "a9385c0c1da2c7916b1c5971d3c6d6ca717253014e5cc36384c9320dc64fbf6d",
+      "seconds": 1.3218,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 360,
+          "height": 640,
+          "duration": "9.500000",
+          "nb_frames": "285"
+        },
+        {
+          "codec_name": "aac",
+          "duration": "9.500000",
+          "nb_frames": "447"
+        }
+      ],
+      "sample_graphic_region": [
+        {
+          "t": 0.2,
+          "baseline_graphic_region": [
+            14,
+            20,
+            26
+          ],
+          "composited_graphic_region": [
+            14,
+            20,
+            26
+          ]
+        },
+        {
+          "t": 0.5,
+          "baseline_graphic_region": [
+            14,
+            20,
+            26
+          ],
+          "composited_graphic_region": [
+            14,
+            20,
+            26
+          ]
+        },
+        {
+          "t": 2,
+          "baseline_graphic_region": [
+            14,
+            20,
+            26
+          ],
+          "composited_graphic_region": [
+            121,
+            38,
+            44
+          ]
+        },
+        {
+          "t": 3.8,
+          "baseline_graphic_region": [
+            14,
+            20,
+            26
+          ],
+          "composited_graphic_region": [
+            14,
+            20,
+            26
+          ]
+        },
+        {
+          "t": 5.4,
+          "baseline_graphic_region": [
+            14,
+            20,
+            26
+          ],
+          "composited_graphic_region": [
+            14,
+            20,
+            26
+          ]
+        }
+      ],
+      "scope": "Factory-side FFmpeg baseline on the same proposed qualification inputs. No fframes native run on these inputs."
+    },
+    "magnitude_codec": {
+      "scope": "Original pure TypeScript tool parameter adapter running in Node in isolation. Renderer/engine/model not run.",
+      "factory_shot_plan_unchanged": true,
+      "local_reference_accepted": true,
+      "rejected": [
+        {
+          "type": "array"
+        },
+        {
+          "$ref": "https://example.invalid/schema"
+        }
+      ]
+    },
+    "strata_validator_on_factory_outputs": {
+      "backend_readiness": {
+        "available": true,
+        "reason": null,
+        "model": "DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF",
+        "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26"
+      },
+      "scenarios": {
+        "ru": {
+          "seconds": 9.093,
+          "http": 200,
+          "result": {
+            "shots": [
+              {
+                "scene": ":1",
+                "action": "Мира в центре кадра, красный бумажный фонарь лежит на деревянном столе. Она осторожно разворачивает его, смотрит на бумажный виток.",
+                "dialogue": "«Где-то тут разрыв...»"
+              },
+              {
+                "scene": ":2",
+                "action": "Мира прижимает обрезанный конец бумажного витка к остальному с двух сторон, аккуратно складывает.",
+                "dialogue": "«Теперь плотно — не слезет»"
+              },
+              {
+                "scene": ":3",
+                "action": "Мира включает фонарь, бумажный свет загорается. На экране — мгновенный переход в тёмную комнату, где свет растёт.",
+                "dialogue": "«Вперёд, тьма — твоя очередь!»"
+              }
+            ]
+          },
+          "valid": true,
+          "raw": "{\"shots\": [{\"scene\": \":1\", \"action\": \"Мира в центре кадра, красный бумажный фонарь лежит на деревянном столе. Она осторожно разворачивает его, смотрит на бумажный виток.\", \"dialogue\": \"«Где-то тут разрыв...»\"}, {\"scene\": \":2\", \"action\": \"Мира прижимает обрезанный конец бумажного витка к остальному с двух сторон, аккуратно складывает.\", \"dialogue\": \"«Теперь плотно — не слезет»\"}, {\"scene\": \":3\", \"action\": \"Мира включает фонарь, бумажный свет загорается. На экране — мгновенный переход в тёмную комнату, где свет растёт.\", \"dialogue\": \"«Вперёд, тьма — твоя очередь!»\"}]}",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 218,
+            "prompt_tokens": 129,
+            "total_tokens": 347,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "strata_rejected_missing_action": true,
+          "strata_parser_accepted": true
+        },
+        "en": {
+          "seconds": 5.907,
+          "http": 200,
+          "result": {
+            "shots": [
+              {
+                "scene": "Close-up of Mira's hands holding a red paper lantern. Wooden table in background.",
+                "action": "Mira carefully unfolds the lantern fabric, her fingers tracing the edges.",
+                "dialogue": "Hmm, there's a tear near the rim."
+              },
+              {
+                "scene": "Mid-shot of Mira working near the lantern. Table illuminated slightly.",
+                "action": "Mira pulls silk thread from her pocket, gently sewing the tear with a small needle.",
+                "dialogue": "Careful now... one stitch at a time."
+              },
+              {
+                "scene": "Wide shot of the repaired lantern glowing softly atop the table.",
+                "action": "Mira holds the lantern up, then releases it to hang gently.",
+                "dialogue": "There. Fixed as good as new."
+              }
+            ]
+          },
+          "valid": true,
+          "raw": "{\"shots\":[{\"scene\":\"Close-up of Mira's hands holding a red paper lantern. Wooden table in background.\",\"action\":\"Mira carefully unfolds the lantern fabric, her fingers tracing the edges.\",\"dialogue\":\"Hmm, there's a tear near the rim.\"},\n{\"scene\":\"Mid-shot of Mira working near the lantern. Table illuminated slightly.\",\"action\":\"Mira pulls silk thread from her pocket, gently sewing the tear with a small needle.\",\"dialogue\":\"Careful now... one stitch at a time.\"},\n{\"scene\":\"Wide shot of the repaired lantern glowing softly atop the table.\",\"action\":\"Mira holds the lantern up, then releases it to hang gently.\",\"dialogue\":\"There. Fixed as good as new.\"}]}",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 147,
+            "prompt_tokens": 79,
+            "total_tokens": 226,
+            "prompt_tokens_details": {
+              "cached_tokens": 3
+            }
+          },
+          "strata_rejected_missing_action": true,
+          "strata_parser_accepted": true
+        }
+      },
+      "model_ids": [
+        "factory-local-qwen3"
+      ],
+      "strata_fingerprint_http": 404,
+      "strata_rejected_remote_schema_reference": true
+    },
+    "scene_web": [
+      {
+        "url": "https://scene.p10node.org/",
+        "status": 200,
+        "lang": "en",
+        "h1": "How the camera thinks",
+        "links": [
+          [
+            "/techniques/dolly-zoom",
+            "Dolly Zoom Cú máy Vertigo"
+          ]
+        ],
+        "canvases": 1,
+        "sliders": 0
+      },
+      {
+        "url": "https://scene.p10node.org/techniques/dolly-zoom",
+        "status": 200,
+        "lang": "en",
+        "h1": "Dolly Zoom",
+        "links": [
+          [
+            "/vi/ky-thuat/dolly-zoom",
+            "VI"
+          ],
+          [
+            "/history#vertigo-dolly-zoom",
+            "1958 · Vertigo introduces the dolly zoom"
+          ],
+          [
+            "/techniques/zoom",
+            "ZoomThe other half: only the focal length changes, the perspective stays the same, and the frame is merely enlarged or reduced.Camera Movement"
+          ],
+          [
+            "/techniques/crash-zoom",
+            "Crash ZoomThe same goal of shock but cruder and more direct, without bending the perspective.Camera Movement"
+          ],
+          [
+            "/techniques/prime-vs-zoom",
+            "Prime vs. Zoom Lens"
+          ],
+          [
+            "https://en.wikipedia.org/wiki/Dolly_zoom",
+            "Dolly zoom"
+          ],
+          [
+            "/techniques/zoom",
+            "Zoom"
+          ],
+          [
+            "/techniques/crash-zoom",
+            "Crash Zoom"
+          ],
+          [
+            "/techniques/dolly-zoom",
+            "Dolly Zoom"
+          ],
+          [
+            "/techniques/crash-zoom",
+            "← PreviousCrash Zoom"
+          ]
+        ],
+        "canvases": 1,
+        "sliders": 1,
+        "before": "0",
+        "after": "1"
+      }
+    ],
+    "scene_geometry": {
+      "result": [
+        {
+          "t": 0,
+          "z_m": 7.5,
+          "focal_mm": 144.64285714285714,
+          "frame_m": 1.05
+        },
+        {
+          "t": 0.25,
+          "z_m": 6.59375,
+          "focal_mm": 127.16517857142857,
+          "frame_m": 1.05
+        },
+        {
+          "t": 0.5,
+          "z_m": 4.6,
+          "focal_mm": 88.71428571428571,
+          "frame_m": 1.05
+        },
+        {
+          "t": 0.75,
+          "z_m": 2.60625,
+          "focal_mm": 50.26339285714286,
+          "frame_m": 1.05
+        },
+        {
+          "t": 1,
+          "z_m": 1.7000000000000002,
+          "focal_mm": 32.78571428571429,
+          "frame_m": 1.05
+        }
+      ],
+      "scope": "Original MIT camera equations and shot definition, imported in Node with only an updated test import suffix."
+    },
+    "tubehaus": {
+      "synthetic": {
+        "heat": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7,
+          0.8,
+          0.9
+        ],
+        "span": 25.0,
+        "peak": 17.5
+      },
+      "missing": {
+        "heat": [],
+        "span": 0,
+        "peak": null
+      },
+      "live": [
+        {
+          "video_id": "aqz-KE-bpKQ",
+          "response": "URLError",
+          "code": null,
+          "detail": "<urlopen error [Errno 11001] getaddrinfo failed>"
+        },
+        {
+          "video_id": "M7lc1UVf-VE",
+          "response": "URLError",
+          "code": null,
+          "detail": "<urlopen error [Errno 11001] getaddrinfo failed>"
+        }
+      ]
+    },
+    "unslop": {
+      "viewport": [
+        960,
+        650
+      ],
+      "scope": "Windows Edge captured the built Factory HTML shell via original snapshot.mjs",
+      "snapshot_sha256": "c36419a96a45e4187f4a93864faede98ec089d311c4434c85c6dd4e49661419a"
+    }
+  }
+}
