@@ -18,3 +18,41 @@
 .social-options[open] > summary, .social-hub details[open] > summary { margin-block-end: var(--s-2); }
 .social-hub summary { cursor: pointer; color: var(--text-2); }
 .social-hub video { max-width: 100%; }
+.daily-schedule { display: grid; justify-items: start; gap: var(--s-2); padding-block-end: var(--s-3); }
+.daily-episodes { border-top: 1px solid var(--line); padding-block-start: var(--s-3); }
+.daily-episodes h3 { font-size: var(--fs-lg); }
+.daily-episode {
+  min-width: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-0);
+}
+.daily-episode__heading { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.daily-episode__progress label { display: grid; gap: var(--s-2); color: var(--text-2); }
+.daily-episode__progress progress { appearance: none; width: 100%; height: 8px; accent-color: var(--accent); border: 0; border-radius: var(--r-full); background: var(--surface-3); }
+.daily-episode__progress progress::-webkit-progress-bar { background: var(--surface-3); border-radius: var(--r-full); }
+.daily-episode__progress progress::-webkit-progress-value { background: var(--accent); border-radius: var(--r-full); }
+.daily-episode__progress progress::-moz-progress-bar { background: var(--accent); border-radius: var(--r-full); }
+.daily-episode__shots { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-1); }
+.daily-episode__shots li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.daily-episode__reason { display: flex; align-items: flex-start; gap: var(--s-2); color: var(--warn); }
+.daily-episode__reason svg { width: 16px; height: 16px; margin-block-start: 2px; flex: none; }
+.social-daily :is(.btn, .input) { min-height: 40px; }
+.social-daily input[type=checkbox] { accent-color: var(--accent); }
+.daily-profile-fields { min-inline-size: 0; padding: var(--s-3); margin: 0; border: 1px solid var(--line-control); border-radius: var(--r-md); }
+.daily-profile-fields legend { color: var(--text-2); padding-inline: var(--s-1); }
+.daily-profile-fields label:has(.input, .daily-banner-file), .daily-banner-timing { display: grid; gap: var(--s-2); }
+.daily-banner-timing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+.daily-banner-file { width: 100%; }
+.daily-banner-preview { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); margin: 0; }
+.daily-banner-preview > div { width: 76px; aspect-ratio: 9 / 16; border: 1px solid var(--line-control); border-radius: var(--r-sm); background: var(--bg); text-align: center; }
+.daily-banner-preview img { width: 76%; max-height: 36px; object-fit: contain; margin-top: 6%; }
+.daily-banner-preview figcaption { flex: 1 1 8rem; color: var(--text-2); }
+@media (max-width: 480px) {
+  .social-daily :is(.btn, .input) { min-height: 44px; }
+  .daily-profile-fields { padding: var(--s-2); }
+}
+@media (forced-colors: active) {
+  .daily-episode__progress progress { appearance: auto; }
+}

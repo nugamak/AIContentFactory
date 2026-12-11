@@ -280,7 +280,8 @@ function Consensus() {
 }
 
 export function Providers() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const copy = (ru: string, en: string) => lang === "ru" ? ru : en;
   const x = t.providers;
   const providers = useProviders();
   return (
@@ -289,11 +290,32 @@ export function Providers() {
       <QueryView query={providers} loading={<Card><SkeletonRows rows={8} /></Card>}>
         {(p) => (
           <div className="stack">
-            <Gateway p={p} />
+            <nav className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
+              <a className="studio-setup-link" href="#provider-local">
+                <strong>{copy("Локальные инструменты", "Local tools")}</strong>
+                <Badge tone={p.routing_mode.local_configured ? "ok" : "neutral"}>
+                  {p.routing_mode.local_configured ? copy("Маршруты настроены", "Routing configured")
+                    : copy("Нужна настройка маршрутов", "Routing needs setup")}
+                </Badge>
+              </a>
+              <a className="studio-setup-link" href="#provider-gateway">
+                <strong>{p.gateway.name}</strong>
+                <Badge tone={p.gateway.state === "CONNECTED" ? "ok" : "neutral"}>
+                  {t.enums.connState[p.gateway.state]}
+                </Badge>
+              </a>
+              <a className="studio-setup-link" href="#provider-youtube">
+                <strong>{x.youtube.title}</strong>
+                <Badge tone={p.youtube.ready ? (p.youtube.credential === "FIXTURE" ? "demo" : "ok") : "warn"}>
+                  {t.discovery.status.credential[p.youtube.credential]}
+                </Badge>
+              </a>
+            </nav>
+            <div id="provider-gateway" tabIndex={-1}><Gateway p={p} /></div>
             <Routing p={p} />
             <div className="grid grid-2">
               <PaidAI p={p} />
-              <YouTubeCard p={p} />
+              <div id="provider-youtube" tabIndex={-1}><YouTubeCard p={p} /></div>
             </div>
             <Consensus />
             <div className="grid grid-2">
@@ -306,7 +328,7 @@ export function Providers() {
                   </div>
                 ))}
               </Card>
-              <Card title={x.local} icon={<Laptop />} flush>
+              <div id="provider-local" tabIndex={-1}><Card title={copy("Локальные инструменты", "Local tools")} icon={<Laptop />} flush>
                 <p className="faint" style={{ padding: "12px var(--s-4) 0", fontSize: "var(--fs-xs)" }}>{x.localText}</p>
                 {p.local.map((l) => (
                   <div key={l.id} className="provider-row">
@@ -314,8 +336,14 @@ export function Providers() {
                     <Badge tone="neutral">{t.enums.connState[l.state]}</Badge>
                   </div>
                 ))}
-                <div className="form-section"><ModelCatalog provider="ollama" /></div>
-              </Card>
+                <div className="form-section">
+                  <ModelCatalog provider="ollama" />
+                  <p className="muted">{copy(
+                    "Для автоматического Daily отдельно настройте локальные llama.cpp, голос Piper для персонажа и выделенный ComfyUI с GPU-воркером.",
+                    "For automatic Daily, provision local llama.cpp, a Piper voice for the character and a dedicated ComfyUI service with a GPU worker.",
+                  )}</p>
+                </div>
+              </Card></div>
             </div>
           </div>
         )}

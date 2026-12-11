@@ -44,6 +44,17 @@
 .studio-start h2 { font-size: clamp(20px, 2.4vw, 28px); letter-spacing: -.035em; }
 .studio-start p { margin-top: var(--s-2); color: var(--text-2); }
 .studio-start .btn { min-height: 40px; }
+.studio-start__account { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding-block-start: var(--s-3); border-top: 1px solid var(--line); }
+.studio-start__account p { margin: 0; }
+.studio-start__account strong { margin-inline-start: var(--s-1); color: var(--text); overflow-wrap: anywhere; }
+.studio-setup-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s-3); }
+.studio-setup-link { display: grid; justify-items: start; min-inline-size: 0; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line-control); border-radius: var(--r-md); background: var(--surface-1); overflow-wrap: anywhere; }
+.studio-setup-link .badge { max-inline-size: 100%; white-space: normal; }
+.studio-setup-link:hover { background: var(--surface-2); }
+.studio-setup-guide { margin-block-start: var(--s-4); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1); }
+.studio-setup-guide summary { min-height: 32px; cursor: pointer; font-weight: 650; }
+.studio-setup-guide li + li { margin-block-start: var(--s-2); }
+.studio-setup-guide .code { overflow-wrap: anywhere; white-space: normal; }
 
 @media (max-width: 1100px) {
   .studio-shell { --sidebar-w: 232px; }

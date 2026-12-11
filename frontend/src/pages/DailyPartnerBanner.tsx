@@ -23,7 +23,7 @@ export function DailyPartnerBanner({ value, onChange, disabled }: {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <fieldset disabled={disabled} className="stack-sm">
+  return <fieldset disabled={disabled} className="stack-sm daily-profile-fields">
     <legend>{t("Партнёрский баннер", "Partner banner")}</legend>
     <label><input type="checkbox" checked={!!value} onChange={event => {
       setProblem("");
@@ -31,7 +31,7 @@ export function DailyPartnerBanner({ value, onChange, disabled }: {
     }}/> {t("Наложить PNG поверх видео", "Overlay a PNG on the video")}</label>
     {value && <>
       <label>{t("Баннер PNG (до 4 МиБ)", "Banner PNG (up to 4 MiB)")}
-        <input type="file" accept=".png,image/png" onChange={event => {
+        <input className="daily-banner-file" type="file" accept=".png,image/png" onChange={event => {
           const next = event.target.files?.[0];
           if (!next) return;
           if (next.size > 4 * 1024 * 1024 || !/\.png$/i.test(next.name)) {
@@ -42,20 +42,25 @@ export function DailyPartnerBanner({ value, onChange, disabled }: {
             setProblem(""); onChange({...value, file: next, digest: undefined});
           }
         }}/></label>
-      {preview && <img src={preview} alt={t("Выбранный баннер", "Selected banner")} style={{maxWidth:"100%",maxHeight:80,objectFit:"contain"}}/>}
+      {preview && <figure className="daily-banner-preview">
+        <div><img src={preview} alt={t("Выбранный баннер", "Selected banner")} /></div>
+        <figcaption>{t("Положение баннера в вертикальном кадре", "Banner placement in a vertical frame")}</figcaption>
+      </figure>}
       {value.digest && <small>{t("Сохранённый PNG", "Saved PNG")} · <code>{value.digest.slice(0,12)}</code></small>}
       <p>{t("Баннер появится вверху по центру. Маркировка рекламы на площадке задаётся отдельно.",
         "Appears at the top center. Platform advertising disclosure is a separate step.")}</p>
-      <label>{t("Показывать с секунды", "Show from second")} <input type="number" min={0} max={14}
+      <div className="daily-banner-timing">
+      <label>{t("Показывать с секунды", "Show from second")} <input className="input" type="number" min={0} max={14}
         value={Number.isFinite(value.start_s) ? value.start_s : ""} onChange={e => onChange({...value, start_s:e.target.valueAsNumber})}/></label>
-      <label>{t("Скрыть на секунде", "Hide at second")} <input type="number" min={1} max={15}
+      <label>{t("Скрыть на секунде", "Hide at second")} <input className="input" type="number" min={1} max={15}
         value={Number.isFinite(value.end_s) ? value.end_s : ""} onChange={e => onChange({...value, end_s:e.target.valueAsNumber})}/></label>
+      </div>
       {value.start_s >= value.end_s && <p role="status">{t("Конец показа должен быть позже начала.", "The end must be later than the start.")}</p>}
-      <label>{t("Права на баннер", "Banner rights")} <select value={value.rights}
+      <label>{t("Права на баннер", "Banner rights")} <select className="input" value={value.rights}
         onChange={e => onChange({...value, rights:e.target.value as BannerGrant["rights"]})}>
         <option value="OWN">{t("Собственный", "Owned")}</option><option value="LICENSED">{t("По лицензии", "Licensed")}</option></select></label>
       <label>{t("Основание рекламного использования", "Permission for promotional use")}
-        <input maxLength={300} value={value.evidence} onChange={e => onChange({...value, evidence:e.target.value})}/></label>
+        <input className="input" maxLength={300} value={value.evidence} onChange={e => onChange({...value, evidence:e.target.value})}/></label>
       {problem && <p role="alert">{problem}</p>}
     </>}
   </fieldset>;
