@@ -23,6 +23,7 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
   const markers:Marker[]=stage.secondary?["primary","secondary","prop","camera"]:["primary","prop","camera"];
   const active=markers.includes(selected)?selected:"primary";
   const point=stage[active]!;
+  const activeActor=active==="primary"||active==="secondary"?stage[active]:undefined;
   const target=stage[stage.focus]!, camera=stage.camera;
   const framing=shot.sensor?horizontalFraming(camera,target,ratio,shot.lens_mm):null;
   const frameLabels={
@@ -30,12 +31,12 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
     outside:t("За боковой границей","Outside side boundary"),
     behind:t("На уровне камеры или позади неё","At or behind camera"),
   };
-  const move=(next:StagePoint)=>onChange({...stage,[active]:next});
+  const moveMarker=(marker:Marker,next:StagePoint)=>onChange({...stage,[marker]:{...stage[marker],...next}});
   function movePointer(event:PointerEvent<SVGSVGElement>, marker:Marker){
     const matrix=event.currentTarget.getScreenCTM();
     if(!matrix || !stage)return;
     const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
-    onChange({...stage,[marker]:{x:metre(p.x),z:metre(p.y)}});
+    moveMarker(marker,{x:metre(p.x),z:metre(p.y)});
   }
   return <fieldset><legend>{t("Расстановка сцены","Stage placement")}</legend>
     <label>{t("Переместить","Move marker")}<select value={active} onChange={e=>setSelected(e.target.value as Marker)}>
@@ -58,7 +59,12 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
           clipPath={`url(#${stageClip})`} fill="#d9a955" fillOpacity=".25"/>
       </>}
       <line x1={pixel(camera.x)} y1={pixel(camera.z)} x2={pixel(target.x)} y2={pixel(target.z)} stroke="#f8ce81"/>
-      {markers.map(k=>{const p=stage[k]!;return <g key={k} data-marker={k}>
+      {markers.map(k=>{const p=stage[k]!;
+        const facing=k==="primary"||k==="secondary"?stage[k]?.facing_deg:null;
+        return <g key={k} data-marker={k}>
+        {facing!=null&&<path d="M0 5V21m-4-4 4 4 4-4"
+          transform={`translate(${pixel(p.x)} ${pixel(p.z)}) rotate(${-facing})`}
+          data-facing={facing} fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true"/>}
         <circle cx={pixel(p.x)} cy={pixel(p.z)} r={7} fill={active===k?"#ffd079":"#8dd7d2"}/>
         <text x={pixel(p.x)+(p.x>0?-9:9)} y={pixel(p.z)-8} textAnchor={p.x>0?"end":"start"} fill="white" fontSize="12">
           {k==="prop"?stage.prop_name:labels[k]}</text></g>})}
@@ -71,8 +77,21 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
     <p>{t("Выберите метку и точку на плане или задайте координаты в метрах.","Select a marker and a spot on the plan, or enter its coordinates in metres.")}</p>
     {(["x","z"] as const).map(axis=><label key={axis}>{axis.toUpperCase()} {t("метры","metres")}
       <input type="number" min={-STAGE_LIMIT_METRES} max={STAGE_LIMIT_METRES} step="0.1" value={point[axis]} onChange={e=>{
-        const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=STAGE_LIMIT_METRES)move({...point,[axis]:n});
+        const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=STAGE_LIMIT_METRES)moveMarker(active,{...point,[axis]:n});
       }}/></label>)}
+    {activeActor&&<>
+      <label>{t("Разворот, °","Facing, °")}
+        <input type="number" min={0} max={359} step={1} value={activeActor.facing_deg??""}
+          placeholder={t("Не задан","Unspecified")} onChange={event=>{
+            const input=event.currentTarget;
+            const degrees=input.valueAsNumber;
+            if(input.value===""&&!input.validity.badInput)onChange({...stage,[active]:{...activeActor,facing_deg:null}});
+            else if(Number.isInteger(degrees)&&degrees>=0&&degrees<360)
+              onChange({...stage,[active]:{...activeActor,facing_deg:degrees}});
+          }}/>
+      </label>
+      <p>{t("0° — вниз по плану (+Z), 90° — вправо (+X).","0° points down the plan (+Z) and 90° points right (+X).")}</p>
+    </>}
     <label>{t("Название предмета","Prop name")}<input value={stage.prop_name} maxLength={100}
       onChange={e=>onChange({...stage,prop_name:e.target.value})}/></label>
     {second&&!stage.secondary&&<button type="button" onClick={()=>onChange({...stage,secondary:{x:2,z:-2}})}>

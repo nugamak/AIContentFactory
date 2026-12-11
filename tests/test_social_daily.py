@@ -72,24 +72,32 @@ def test_daily_stage_uses_frozen_revision_and_pinned_cast(env):
         body = plan(primary)
         body["second_character"] = {"id": secondary, "version": 1}
         body["shots"][0]["stage"] = {
-            "primary": {"x": -2, "z": 0}, "secondary": {"x": 1, "z": 0},
+            "primary": {"x": -2, "z": 0, "facing_deg": 45}, "secondary": {"x": 1, "z": 0, "facing_deg": 135},
             "camera": {"x": 0, "z": 1}, "prop": {"x": 2, "z": -1},
             "focus": "secondary", "prop_name": "Bookshelf"}
         new = ok(api.put(f"{root}/plans/{sheet}?expected=1", headers=UI, json=body))
         configure(api, "gaming", sheet, plan_version=2)
         entry = prepare(api, "gaming")
-        packet = ok(api.get(api_daily("gaming") + f"/entries/{entry['id']}/production.json"))
+        packet_url = api_daily("gaming") + f"/entries/{entry['id']}/production.json"
+        packet_response = api.get(packet_url)
+        packet = ok(packet_response)
         stage = packet["shots"][0]["stage_plan"]
         assert stage == new["payload"]["document"]["shots"][0]["stage_plan"]
         assert stage["cast"] == {"primary": body["character"], "secondary": body["second_character"]}
         assert stage["yaw_deg"] == 45 and stage["units"] == "m"
+        assert stage["layout"]["primary"]["facing_deg"] == 45
+        assert stage["layout"]["secondary"]["facing_deg"] == 135
         assert "Bookshelf (2, -1)" in packet["shots"][0]["prompt"]
+        assert "Cast gaming (first character) faces the camera." in packet["shots"][0]["prompt"]
+        assert "Cast gaming (second character) has their back to the camera." in packet["shots"][0]["prompt"]
         assert all("stage_plan" not in shot for shot in packet["shots"][1:])
         assert ok(api.get(doc + "?version=1")) == old
-        # A later edit cannot move the camera in this entry's production packet.
+        # A later edit cannot move the camera or rotate a character in this entry's production packet.
         body["shots"][0]["stage"]["camera"]["z"] = 2
+        body["shots"][0]["stage"]["primary"]["facing_deg"] = 300
         ok(api.put(f"{root}/plans/{sheet}?expected=2", headers=UI, json=body))
-        assert ok(api.get(api_daily("gaming") + f"/entries/{entry['id']}/production.json")) == packet
+        replayed = api.get(packet_url)
+        assert replayed.status_code == 200 and replayed.content == packet_response.content
 
 
 def test_ten_accounts_batch_pins_distinct_cast_cards_topics_and_survives_restart(env):

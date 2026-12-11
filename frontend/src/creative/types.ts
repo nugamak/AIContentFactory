@@ -23,8 +23,9 @@ export interface ShotDirection {
   world_anchor?: string | null;
 }
 export interface StagePoint {x:number; z:number}
+export interface StageActor extends StagePoint {facing_deg?:number|null}
 export type StageTarget = "primary"|"secondary"|"prop";
-export interface StageLayout {primary:StagePoint; secondary?:StagePoint|null; prop:StagePoint; prop_name:string; camera:StagePoint; focus:StageTarget}
+export interface StageLayout {primary:StageActor; secondary?:StageActor|null; prop:StagePoint; prop_name:string; camera:StagePoint; focus:StageTarget}
 export interface Shot {stage?:StageLayout|null;scene_id?:string;sensor?:"full_frame_spherical"|null;director?:ShotDirection|null;scene:string;action:string;camera:string;light:string;style:string;recipe:string;duration:number;lens_mm?:number|null;
   outfit:string;emotion:string;dialogue:string;note:string;camera_direction:string;lighting_direction:string;style_direction:string;
   start_pose:string;end_state:string;target:string;preservation:string;easing:string;spatial_position:string;bindings?:string[]|null}

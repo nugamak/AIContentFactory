@@ -28,7 +28,7 @@ The storyboard preview now shows per-shot changes against its saved version. Nex
 
 The current [20 product priorities](PRODUCT_PRIORITIES.md) supersede earlier sequencing below. A finished Daily cut now exports as an [editable timeline with media](EDITABLE_TIMELINE.md). Next, identify the individual shots affected by a change to a character revision or recorded dialogue. Demonstrate two shots with one dependency changed, preserve the unaffected take and let the operator select the revision. The neural voice selector and listening results remain the next voice milestone. Resume phoneme work only for a blocking defect or a demonstrated perceptual improvement.
 
-The [December 11 horizontal framing guide](SHOTPLAN_HORIZONTAL_FRAMING.md) completes the Three.js comparison and exposes the fitted sensor bounds for saved ShotPlan markers. Subject facing and framing of full character geometry remain open.
+The [December 11 horizontal framing guide](SHOTPLAN_HORIZONTAL_FRAMING.md) completes the Three.js comparison and exposes the fitted sensor bounds for saved ShotPlan markers. The [actor-facing follow-up](OPEN_STORY_AND_TAKES.md#set-actor-facing-in-a-shot) pins optional headings and translates them into prompt cues. Full-character framing remains open until the stage has owned, dimensioned geometry.
 
 The neural voice selector now reaches a [real Review master](PIPER_AVATAR.md) for both Denis and Joe. Obtain human judgments with the existing paired listening material before changing a default voice.
 
