@@ -47,7 +47,7 @@ from factory.backend.jobs.retry import PermanentJobError, TransientJobError
 from factory.backend.pipeline import artifacts
 from factory.backend.pipeline import quality as s1qa
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, openedit
+from factory.backend.review import captions, editdoc, openedit, pause_cuts
 from factory.backend.review import master as m
 from factory.backend.selection.transcript_view import TranscriptView, view_of
 from factory.backend.workers.context import JobCancelled, JobContext
@@ -180,7 +180,12 @@ class _Attempt:
         params, key = m.identity(version["payload"], version["payload_sha256"], source["media_info"], item["id"], rt)
         if (key, rt.ffmpeg.sha256, rt.ffprobe.sha256) != (p.producer_key, p.ffmpeg_fingerprint, p.ffprobe_fingerprint):
             raise m.MasterFailed(m.EXECUTION_IDENTITY_CHANGED, "the tools or the recipe changed since the request")
-        caption_view = self._transcript(p, version)
+        payload = version["payload"]
+        view = self._transcript(p, version)
+        timeline = editdoc.timeline(payload)
+        rng = payload["range"]
+        if "pause_cuts" in payload and (view is None or timeline != pause_cuts.plan(view, rng["start_us"], rng["end_us"])):
+            raise m.MasterFailed(m.RENDER_INPUT_INVALID, "pause cuts differ from the bound transcript")
         if version["kind"] == editdoc.WHOLE_KIND:
             src = self._verified_source(p, source)
         reused = self._reusable(p, key)
@@ -200,21 +205,22 @@ class _Attempt:
             raise DiskFull("not enough free disk space for the master")
         out = self.workdir / f"master{m.EXT}"
         self.ctx.check_cancelled()                                              # before FFmpeg
-        if caption_view is not None and not finish:
+        if view is not None and payload["captions"]["enabled"] and not finish:
             try:
-                captions.stage_files(self.workdir, version["payload"]["captions"]["style"], caption_view,
-                                     version["payload"]["range"], version["payload"]["captions"].get("overrides"))
+                captions.stage_files(self.workdir, payload["captions"]["style"], view, rng,
+                                     payload["captions"].get("overrides"), timeline=timeline)
             except (ValueError, FileNotFoundError) as exc:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "caption resources or cues are invalid: " + str(exc)) from None
         if finish:
-            if caption_view is None and version["kind"] != editdoc.WHOLE_KIND:
+            if view is None and version["kind"] != editdoc.WHOLE_KIND:
                 raise m.MasterFailed(m.RENDER_INPUT_INVALID, "OpenEdit requires a verified transcript")
-            self._render_openedit(rt, src, out, version, facts, color, start, end, need, caption_view)
+            self._render_openedit(rt, src, out, version, facts, color, start, end, need, view, timeline=timeline)
         else:
             self._render(rt, src, out, version, facts, color, start, end, need)
-        intent = m.audio_intent(version["payload"])
-        media_info = (self._checked(rt, out, params, end - start, audio_intent=intent) if intent
-                      else self._checked(rt, out, params, end - start))
+        intent = m.audio_intent(payload)
+        duration = timeline.relative_us(end - start)
+        media_info = (self._checked(rt, out, params, duration, audio_intent=intent) if intent
+                      else self._checked(rt, out, params, duration))
         self.ctx.check_cancelled()                                              # after FFmpeg and QA, before the commit
         return self._commit(p, version, source, key, params, rt, color, out, media_info)
 
@@ -287,7 +293,7 @@ class _Attempt:
                 "COMPLETE", ref["sha256"], "TRANSCRIPT", p.run_id):
             raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "the clip's transcript binding changed")
         try:
-            if version["payload"]["captions"]["enabled"]:
+            if version["payload"]["captions"]["enabled"] or "pause_cuts" in version["payload"]:
                 path = self.paths.resolve_rel(p.account_id, row["rel_path"])
                 if not artifacts.file_ok(path, row["size_bytes"]):
                     raise m.MasterFailed(m.TRANSCRIPT_CHANGED, "bound caption transcript missing")
@@ -386,7 +392,8 @@ class _Attempt:
         burn = version["payload"]["captions"]["enabled"] and not version["payload"].get("openedit")
         args = m.render_args(src.resolve(), out.resolve(), start_us=start, end_us=end, framing_policy=version["payload"]["framing"]["policy"],
                              video_index=facts.video_index, audio_index=facts.audio_index, color=color, burn_captions=burn,
-                             whole_cfr=version["kind"] == editdoc.WHOLE_KIND and not version["payload"].get("openedit"))
+                             whole_cfr=version["kind"] == editdoc.WHOLE_KIND and not version["payload"].get("openedit"),
+                             timeline=editdoc.timeline(version["payload"]))
         started = self.deps.clock()
         cwd = captions.libass_workdir(self.workdir) if burn else None
         try:
@@ -413,21 +420,24 @@ class _Attempt:
         self.render_s = round(self.deps.clock() - started, 3)
 
     def _render_openedit(self, rt: m.Runtime, src: Path, out: Path, version: dict[str, Any], facts: m.SourceFacts,
-                         color: m.SourceColor, start: int, end: int, need: int, view: TranscriptView | None) -> None:
+                         color: m.SourceColor, start: int, end: int, need: int, view: TranscriptView | None,
+                         *, timeline: pause_cuts.Timeline) -> None:
         started = self.deps.clock()
         payload = version["payload"]
         finish = payload["openedit"]
         frozen = payload["captions"]
+        duration = timeline.relative_us(end - start)
         footage, silent = self.workdir / "footage.mp4", self.workdir / "silent.mp4"
         try:
             local = openedit.runtime(self.ctx.settings.openedit_manifest, finish["runtime_sha256"], self.ctx.check_cancelled)
-            words = openedit.timed_words(view, payload["range"], frozen.get("overrides", {})) if view is not None else None
+            words = (openedit.timed_words(view, payload["range"], frozen.get("overrides", {}), timeline=timeline)
+                     if view is not None else None)
             style = frozen["style"] if words is not None else {}
             self._render(rt, src, footage, version, facts, color, start, end, need)
             check_tools = self.runtime.tools
             openedit.render(local, check_tools, self.workdir / "openedit", footage, silent,
                             words, captions.FONT_FILE, style.get("font_sha256"),
-                            style.get("max_words_per_line", 0), finish["options"], end - start,
+                            style.get("max_words_per_line", 0), finish["options"], duration,
                             self.ctx.cancel, self.ctx.check_cancelled)
         except (openedit.OpenEditError, OSError) as exc:
             self.ctx.check_cancelled()
@@ -439,7 +449,7 @@ class _Attempt:
         result = self._tool(rt.tools.ffmpeg, ["-hide_banner", "-nostdin", "-v", "error", "-i", str(silent),
                             "-i", str(footage), "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
                             "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart",
-                            "-t", m.seconds(end - start), str(out)], 30.0)
+                            "-t", m.seconds(duration), str(out)], 30.0)
         if not result.ok or not out.is_file():
             raise m.MasterFailed(m.RENDER_FAILED, "OpenEdit audio assembly failed")
         self.render_s = round(self.deps.clock() - started, 3)

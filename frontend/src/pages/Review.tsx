@@ -157,13 +157,14 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           (d.framing === "FIT_BLUR" || d.framing === "CENTER" || d.framing === "GENERAL_SHOT") && (d.based === null || typeof d.based === "string") &&
           (d.overrides === undefined || isCaptionDraft(d.overrides)) &&
           (d.openedit == null || isOpenEditDraft(d.openedit)) &&
+          (d.shortenPauses === undefined || typeof d.shortenPauses === "boolean") &&
           (d.captions === undefined || typeof d.captions === "boolean")) initial = { ...initial, ...d, overrides: d.overrides ?? {} } as Draft;
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
   }, [edit.data, draft, storageKey]);
   const changed = !whole && !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
-    !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
+    draft.shortenPauses !== !!edit.data.pause_cuts || !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
   const conflict = forceConflict || ((!whole || !busy) && !!draft && !!edit.data && draft.expected !== edit.data.item_version);
   useEffect(() => {
@@ -247,10 +248,12 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     const enabled = version ? version.captions.enabled : draft.captions;
     const overrides = version ? captionWords(version.captions) : draft.overrides;
     const finish = enabled ? (version ? version.openedit : draft.openedit) : null;
+    const shortenPauses = version ? !!version.pause_cuts : draft.shortenPauses;
     const body = {
       ...(!sameOpenEdit(finish, edit.data.version?.openedit) ? { openedit: finish ?? "OFF" } : {}),
       ...(enabled && !sameCaptionWords(overrides, captionWords(edit.data.captions)) ? { caption_overrides: overrides } : {}),
       ...(enabled === edit.data?.captions.enabled ? {} : { captions_enabled: enabled }),
+      ...(shortenPauses === !!edit.data.pause_cuts ? {} : { shorten_pauses: shortenPauses }),
       expected_item_version: draft.expected, based_on_version_id: draft.based,
       first_word: version?.range.first_word ?? draft.first, last_word: version?.range.last_word ?? draft.last,
       framing_policy: version?.framing ?? draft.framing,
@@ -286,7 +289,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     setSelectedWord(index);
     const word = edit.data?.words.find(w => w.index === index);
     if (word && shownRange && src && video.current && word.start_us >= shownRange.start_us && word.start_us < shownRange.end_us) {
-      video.current.currentTime = (word.start_us - shownRange.start_us) / 1_000_000; setSeekNotice("");
+      const sourceOffset = word.start_us - shownRange.start_us;
+      video.current.currentTime = (videoMode === "master" ? word.output_start_us ?? sourceOffset : sourceOffset) / 1_000_000;
+      setSeekNotice("");
     } else setSeekNotice(c.outside);
   }
   if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
@@ -445,6 +450,13 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           </div>
           {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
+          <label><input type="checkbox" checked={draft.shortenPauses} disabled={!canWrite}
+            onChange={e => setDraft({ ...draft, shortenPauses: e.target.checked })} />
+            {lang === "ru" ? " Сократить длинные паузы" : " Shorten long pauses"}
+          </label>
+          {!changed && editData.pause_cuts && <p className="review-muted">
+            {lang === "ru" ? "Длительность после сокращения" : "Duration after shortening"} · {time(editData.pause_cuts.output_duration_us)}
+          </p>}
           <label className="review-field">{c.frame}<select aria-label={c.frame} value={draft.framing} disabled={!canWrite} onChange={e => setDraft({ ...draft, framing: e.target.value as Draft["framing"] })}>{Object.entries(framingLabels).map(([policy, label]) => <option key={policy} value={policy}>{label}</option>)}</select></label>
           {changed && !conflict && <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>{c.reload}</Button>}
           <section className="review-caption-settings" aria-labelledby={uiId + "-captions-title"}>
