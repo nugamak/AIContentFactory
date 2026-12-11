@@ -1,4 +1,4 @@
-import { Activity, ChartColumn, CircleAlert, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
+import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAccounts, useConnections, useCosts, useJobs, useRecentErrors, useSystemStatus, useTelemetry, useWorkers } from "../api/hooks";
 import type { SystemStatus, Telemetry } from "../api/types";
@@ -6,10 +6,10 @@ import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, ButtonLink, Card, JobStateBadge, PlatformMark, Skeleton, SkeletonRows } from "../components/primitives";
 import { ResourceGauge } from "../components/ResourceGauge";
-import { ComingSoon, EmptyState, ErrorState, QueryView } from "../components/states";
+import { EmptyState, ErrorState, QueryView } from "../components/states";
 import { SLOT_TONE, slotState } from "../components/WorkerCard";
 import { useI18n } from "../i18n";
-import { accountPath } from "../layout/AccountContext";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { mbToGb, money, pct, shortId, type Tone, useFmt } from "../lib/format";
 
 const SIGNAL: Record<SystemStatus["overall"], string> = {
@@ -143,21 +143,6 @@ function NowCard() {
             <MetricCard label={d.deadLetter} value={s ? s.jobs.dead_letter : null} />
           </div>
         </div>
-      </div>
-    </Card>
-  );
-}
-
-function TodayCard() {
-  const { t, f } = useI18n();
-  const d = t.dashboard;
-  return (
-    <Card title={d.todayContent} icon={<ChartColumn />} meta={d.fromRendering}>
-      <div className="card__body--flush metric-strip">
-        <MetricCard label={d.generated} value={null} hint={f(t.common.phase, { n: 10 })} />
-        <MetricCard label={d.published} value={null} hint={f(t.common.phase, { n: 12 })} />
-        <MetricCard label={d.failed} value={null} hint={f(t.common.phase, { n: 10 })} />
-        <MetricCard label={d.review} value={null} hint={f(t.common.phase, { n: 11 })} />
       </div>
     </Card>
   );
@@ -377,28 +362,33 @@ function RecentErrors() {
 }
 
 export function Dashboard() {
-  const { t, f } = useI18n();
+  const { t, lang } = useI18n();
+  const { target } = useCurrentAccount();
   const fmt = useFmt();
   const d = t.dashboard;
   return (
     <>
-      <PageHeader eyebrow={fmt.today()} title={d.title} description={d.description} />
-      <div className="dash-hero">
-        <NowCard />
-        <div className="stack">
-          <TodayCard />
-          <WorkersSummary />
+      <PageHeader eyebrow={fmt.today()} title={d.title} description={d.description}
+        actions={<a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a>} />
+      <section className="studio-start" aria-labelledby="studio-start-title">
+        <div>
+          <h2 id="studio-start-title">{d.production}</h2>
+          <p>{d.productionDesc}</p>
         </div>
-      </div>
+        <div className="btn-row">
+          <ButtonLink to="/accounts" icon={<Users />} variant={target ? "default" : "primary"}>{t.nav.items.accounts}</ButtonLink>
+          <ButtonLink to="/providers" icon={<Cpu />}>{t.nav.items.providers}</ButtonLink>
+          {target && <>
+            <ButtonLink to={accountPath(target, "daily")} icon={<CalendarDays />} variant="primary">{t.nav.items.daily}</ButtonLink>
+            <ButtonLink to={accountPath(target, "review")} icon={<Clapperboard />}>{t.nav.items.review}</ButtonLink>
+          </>}
+        </div>
+      </section>
+      <div className="dash-hero"><NowCard /><WorkersSummary /></div>
       <div className="dash-grid">
         <div className="stack">
           <AccountsSummary />
           <RecentJobs />
-          <Card title={d.performance} icon={<ChartColumn />}>
-            <ComingSoon title={d.performanceTitle} phase={f(t.common.phase, { n: 13 })} compact>
-              {d.performanceText}
-            </ComingSoon>
-          </Card>
         </div>
         <div className="stack">
           <RecentErrors />

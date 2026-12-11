@@ -1,4 +1,4 @@
-import { Compass, Palette, Pause, Play } from "lucide-react";
+import { CalendarDays, Compass, Palette, Pause, Play } from "lucide-react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useSetAccountStatus } from "../api/hooks";
@@ -97,6 +97,9 @@ export function AccountCard({ account }: { account: Account }) {
       <footer className="acct__actions">
         <ButtonLink to={accountPath(account.slug)} size="sm">
           {t.common.open}
+        </ButtonLink>
+        <ButtonLink to={accountPath(account.slug, "daily")} size="sm" icon={<CalendarDays />}>
+          {t.nav.items.daily}
         </ButtonLink>
         <ButtonLink to={accountPath(account.slug, "discovery")} size="sm" icon={<Compass />}>
           {t.accounts.discovery}

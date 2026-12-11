@@ -25,14 +25,15 @@ type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
 const dateInput=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 
-export function SocialDaily({slug,masters}:{slug:string;masters:Master[]}) {
+export function SocialDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), [open,setOpen]=useState(false);
+  if(dedicated) return <AccountDaily slug={slug} masters={masters} dedicated />;
   return <Card title={t("Ежедневная подготовка","Daily production")}><details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{t("Профиль, задания и передача в Review","Profile, assignments and Review handoff")}</summary>
     {open && <AccountDaily slug={slug} masters={masters}/>}</details></Card>;
 }
 
-function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
+function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), cache=useQueryClient(), key=["social-daily",slug], root=dailyPath(slug);
   const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
   const lock=useRef(false), [notice,setNotice]=useState("");
@@ -48,15 +49,24 @@ function AccountDaily({slug,masters}:{slug:string;masters:Master[]}) {
   const data=q.data, busy=mutation.isPending;
   const send:Send=(path,method,body)=>{if(lock.current) return;lock.current=true;setNotice("");mutation.mutate({path,method,body});};
   const localDay=day||dateInput(data.timezone);
-  return <div className="stack social-daily"><ProfileEditor data={data} slug={slug} send={send} busy={busy}/>
+  const profile = <ProfileEditor data={data} slug={slug} send={send} busy={busy}/>;
+  const schedule = <div className="stack-sm">
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
       <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
       <Button disabled={busy||!data.profile?.enabled||!localDay} onClick={()=>send("/prepare","POST",{day:localDay,expected_version:data.profile?.version})}>
         {t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>
-    {!data.entries.length && <p>{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
-    <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
-      sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul></div>;
+    {!data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
+  </div>;
+  const entries = data.entries.length > 0 && <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
+    sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul>;
+  return <div className="stack social-daily">
+    {dedicated ? <div className="social-grid">
+      <Card title={t("Профиль выпусков", "Daily profile")}>{profile}</Card>
+      <Card title={t("Подготовка задания", "Assignment")}>{schedule}</Card>
+    </div> : <>{profile}{schedule}</>}
+    {entries}
+  </div>;
 }
 
 function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;busy:boolean}) {
