@@ -94,9 +94,13 @@ class StagePoint(Document):
     z: float = Field(ge=-4, le=4, allow_inf_nan=False)
 
 
+class StageActor(StagePoint):
+    facing_deg: int | None = Field(default=None, ge=0, lt=360, strict=True, exclude_if=lambda value: value is None)
+
+
 class StageLayout(Document):
-    primary: StagePoint
-    secondary: StagePoint | None = None
+    primary: StageActor
+    secondary: StageActor | None = None
     prop: StagePoint
     prop_name: Name
     camera: StagePoint

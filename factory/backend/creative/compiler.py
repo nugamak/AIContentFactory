@@ -28,6 +28,20 @@ def card_for(identifier, kind):
     return card
 
 
+def actor_facing(actor, camera):
+    if actor.facing_deg is None or (actor.x, actor.z) == (camera.x, camera.z):
+        return None
+    # Adapt Open Story rotTo, wrapA and toward. Actor heading starts at +Z.
+    bearing = math.atan2(camera.x - actor.x, camera.z - actor.z)
+    delta = bearing - math.radians(actor.facing_deg)
+    angle = abs(math.atan2(math.sin(delta), math.cos(delta)))
+    if angle < 0.7:
+        return "front"
+    if angle > 2.4:
+        return "back"
+    return "side"
+
+
 def stage_direction(stage, plan, primary, secondary):
     cast = {"primary": plan.character.model_dump(mode="json")}
     names = {"primary": primary["payload"]["name"], "prop": stage.prop_name,
@@ -38,7 +52,7 @@ def stage_direction(stage, plan, primary, secondary):
         cast["secondary"] = plan.second_character.model_dump(mode="json")
         names["secondary"] = secondary["payload"]["name"]
     target = getattr(stage, stage.focus)
-    if target is None or target == stage.camera:
+    if target is None or (target.x, target.z) == (stage.camera.x, stage.camera.z):
         raise ValueError("Place the camera and its focus at different points")
     # open-story aimAt, horizontal plane. Zero points towards negative Z.
     yaw = math.atan2(target.x - stage.camera.x, stage.camera.z - target.z)
@@ -47,7 +61,26 @@ def stage_direction(stage, plan, primary, secondary):
     points = [f"{name} ({layout[key]['x']:g}, {layout[key]['z']:g})" for key, name in names.items()]
     heading, focus = ("Расстановка (X, Z в м)", "Цель камеры") if plan.language == "ru" else (
         "Stage placement (X, Z in metres)", "Camera target")
-    return direction, f"{heading}: {', '.join(points)}. {focus}: {names[stage.focus]}."
+    lines = [f"{heading}: {', '.join(points)}. {focus}: {names[stage.focus]}."]
+    facing_text = (
+        {"front": "лицом к камере", "back": "спиной к камере", "side": "боком к камере"}
+        if plan.language == "ru" else
+        {"front": "faces the camera", "back": "has their back to the camera", "side": "is side-on to the camera"}
+    )
+    cast_labels = names
+    if "secondary" in cast and names["primary"] == names["secondary"]:
+        primary_label, secondary_label = ("первый персонаж", "второй персонаж") if plan.language == "ru" else (
+            "first character", "second character")
+        cast_labels = {
+            "primary": f"{names['primary']} ({primary_label})",
+            "secondary": f"{names['secondary']} ({secondary_label})",
+        }
+    separator = " — " if plan.language == "ru" else " "
+    for role in cast:
+        facing = actor_facing(getattr(stage, role), stage.camera)
+        if facing:
+            lines.append(f"{cast_labels[role]}{separator}{facing_text[facing]}.")
+    return direction, " ".join(lines)
 
 
 def compile_plan(plan: Plan, account, character, consent, secondary=None):

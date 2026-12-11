@@ -264,6 +264,20 @@ test("stage placement survives dragging, revision comparison and reopening eithe
   await page.getByLabel("Location", {exact:true}).fill("Workshop");
   await page.getByLabel("Main action", {exact:true}).fill("Tavi finds the lamp");
   await page.getByRole("button", {name:"Add stage placement"}).click();
+  const map=page.getByLabel("Stage plan from above");
+  const heading=page.getByRole("spinbutton",{name:"Facing, °",exact:true});
+  const moveMarker=page.getByLabel("Move marker");
+  const primaryArrow=map.locator('[data-marker="primary"] path[data-facing]');
+  const secondaryArrow=map.locator('[data-marker="secondary"] path[data-facing]');
+  await expect(primaryArrow).toHaveCount(0);
+  await heading.fill("0");
+  await expect(primaryArrow).toHaveAttribute("data-facing","0");
+  await moveMarker.selectOption("secondary");
+  await heading.fill("180");
+  await page.getByLabel("Z metres").fill("-1.9");
+  await expect(heading).toHaveValue("180");
+  await page.getByLabel("Z metres").fill("-2");
+  await expect(secondaryArrow).toHaveAttribute("data-facing","180");
   await page.getByLabel("Camera focus").selectOption("secondary");
   const aspect = page.getByRole("combobox", {name:"Aspect ratio", exact:true});
   const framing = page.getByRole("list", {name:"Horizontal framing of markers"});
@@ -292,7 +306,8 @@ test("stage placement survives dragging, revision comparison and reopening eithe
     return saved.json();
   }
   const first=await freeze();
-  const map=page.getByLabel("Stage plan from above");
+  expect(first.payload.document.shots[0].prompt).toContain("Mira faces the camera.");
+  expect(first.payload.document.shots[0].prompt).toContain("Tavi has their back to the camera.");
   await map.scrollIntoViewIfNeeded();
   const camera=await map.locator('[data-marker="camera"] circle').boundingBox();
   const bounds=await map.boundingBox();
@@ -304,16 +319,28 @@ test("stage placement survives dragging, revision comparison and reopening eithe
   await expect(page.getByLabel("Move marker")).toHaveValue("camera");
   await expect(page.getByLabel("X metres")).toHaveValue("2");
   await page.getByLabel("Z metres").fill("2");
+  await moveMarker.selectOption("primary");
+  await heading.fill("90");
+  await moveMarker.selectOption("camera");
   await page.getByRole("button",{name:"Compile prompt"}).click();
   await expect(page.getByRole("region",{name:"Revision comparison"})).toContainText("stage placement");
   const next=await freeze();
   expect(next.payload.document.shots[0].stage_plan.yaw_deg).toBe(0);
+  expect(next.payload.document.shots[0].prompt).toContain("Mira is side-on to the camera.");
   expect(first.payload.sha256).not.toBe(next.payload.sha256);
-  for(const [version,x,status] of [["1","0","Within horizontal frame"],["2","2","Outside side boundary"]]) {
+  for(const [version,x,status,facing] of [["1","0","Within horizontal frame","0"],["2","2","Outside side boundary","90"]]) {
     await page.getByRole("combobox",{name:"Version",exact:true}).selectOption(version);
     await expect(page.getByLabel("X metres")).toHaveValue(x);
     await expect(primary).toHaveText("Primary character · "+status);
+    await expect(primaryArrow).toHaveAttribute("data-facing",facing);
+    await expect(secondaryArrow).toHaveAttribute("data-facing","180");
   }
+  await moveMarker.selectOption("primary");
+  await heading.fill("");
+  await expect(primaryArrow).toHaveCount(0);
+  await expect(secondaryArrow).toHaveAttribute("data-facing","180");
+  await heading.fill("90");
+  await expect(primaryArrow).toHaveAttribute("data-facing","90");
   if(process.env.CREATIVE_EVIDENCE_DIR){
     await mkdir(process.env.CREATIVE_EVIDENCE_DIR,{recursive:true});
     const stage = page.getByRole("group",{name:"Stage placement",exact:true});

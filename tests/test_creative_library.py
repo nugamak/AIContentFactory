@@ -61,6 +61,23 @@ def test_stage_constraints_and_legacy_digest(studio):
     stage["focus"] = "primary"
     stage["camera"]["z"] = 5
     assert preview().status_code == 422
+    stage["camera"]["z"] = 2
+    legacy = preview()
+    assert legacy.status_code == 200
+    plain = legacy.json()
+    stage["primary"]["facing_deg"] = None
+    assert preview().json() == plain
+    for angle in (-1, 360, 12.5, "12", True):
+        stage["primary"]["facing_deg"] = angle
+        assert preview().status_code == 422
+    stage["primary"]["facing_deg"] = 0
+    stage["camera"]["x"] = -1
+    body["language"] = "ru"
+    placed = preview()
+    assert placed.status_code == 200
+    assert "Aria — лицом к камере." in placed.json()["document"]["shots"][0]["prompt"]
+    stage["camera"] = {"x": -1, "z": 0}
+    assert 400 <= preview().status_code < 500
 
 
 def test_read_only_catalog_and_account_bounds(studio):
