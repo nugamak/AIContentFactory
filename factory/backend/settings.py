@@ -36,6 +36,9 @@ DEFAULT_FFMPEG_CANDIDATES: tuple[Path, ...] = (
 
 
 class Settings(BaseSettings):
+    # Optional observation only. The publishing and Daily workers never read this flag.
+    socpublic_enabled: bool = False
+
     model_config = SettingsConfigDict(
         env_prefix="FACTORY_",
         env_file=PROJECT_ROOT / ".env",

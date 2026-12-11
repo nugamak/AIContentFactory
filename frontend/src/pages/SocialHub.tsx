@@ -12,6 +12,7 @@ import "./socialHub.css";
 import { binding, usable, type Attempt, type Hub, type Master, type Plan, type Change, type Submit } from "./socialTypes";
 import { GrantDiagnostics, Reschedule, SettingFields, TemplateActions, useLocalCopy, VerifiedPostLink } from "./socialTools";
 import { SocialDaily } from "./SocialDaily";
+import { SocpublicCard } from "./SocpublicCard";
 
 function useSocialText() { return socialCopy[useI18n().lang]; }
 function stateLabel(copy: ReturnType<typeof useSocialText>, state: string) {
@@ -135,6 +136,7 @@ function AccountHub({ slug, daily = false }: { slug: string; daily?: boolean }) 
         <Composer hub={hub} slug={slug} submit={submit} busy={mutation.isPending} /></div>
       <Calendar hub={hub} slug={slug} submit={submit} busy={mutation.isPending} />
       <SocialDaily key={slug} slug={slug} masters={hub.masters} />
+      {hub.socpublic_enabled && <SocpublicCard slug={slug} />}
       <Card title={x.existing}>{hub.existing.length === 0 ? <p>{x.noOperator}</p> :
         <ul className="social-list">{hub.existing.map((row, i) => <li key={row.job_id ?? i}>
           <strong>{row.platform}</strong> · {row.external_id ?? "—"} · {stateLabel(x, row.state)}
