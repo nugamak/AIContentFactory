@@ -45,10 +45,29 @@ for (const width of [1280, 390])
     test('FIXTURE cancel rejection returns keyboard focus at ' + width, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         const a = await setup(page);
+        const decisions = page.getByRole('group', { name: 'Review', exact: true });
+        await expect(decisions).toMatchAriaSnapshot(`
+            - group "Review":
+              - button "Reject clip"
+              - button "Approve master" [disabled]
+        `);
         const reject = await open(page);
+        const form = page.getByRole('form', { name: 'Reject clip', exact: true });
+        await expect(form).toMatchAriaSnapshot(`
+            - form "Reject clip":
+              - combobox "Rejection reason"
+              - textbox "Note (up to 500 characters)"
+              - button "Confirm rejection"
+              - button "Cancel"
+        `);
+        await expect(reject).toHaveAttribute('aria-expanded', 'true');
+        const formId = await form.evaluate(node => node.id);
+        expect(formId).toBeTruthy();
+        await expect(reject).toHaveAttribute('aria-controls', formId);
         await page.getByRole('button', { name: 'Cancel', exact: true }).focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('form', { name: 'Reject clip', exact: true })).toBeHidden();
+        await expect(form).toBeHidden();
+        await expect(reject).toHaveAttribute('aria-expanded', 'false');
         await expect(reject).toBeFocused();
         expect(a.writes).toEqual([]);
     });
