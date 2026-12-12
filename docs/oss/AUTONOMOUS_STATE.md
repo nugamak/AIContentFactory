@@ -172,6 +172,8 @@ The OSS workstream owns research, isolated prototypes, product improvements and 
 
 ## Portfolio coverage and encode measurements
 
+The [separate OTIO audio trial](OTIO_AUDIO_TRACKS.md) confirmed that a moved Blender project keeps the edited narration and dialogue tracks and produces identical PCM. Re-exported OTIO needed a verified rebind for two stale WAV references. The safe delivery candidate is a source-only timeline with a separate reference mix. The portable export's production integration remains a follow-up.
+
 The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
 
 

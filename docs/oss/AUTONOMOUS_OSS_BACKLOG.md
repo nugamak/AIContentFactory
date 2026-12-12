@@ -88,6 +88,8 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 
 ## Independent graphics and speech review
 
+- [Separate OTIO audio](OTIO_AUDIO_TRACKS.md) passed moved-project, native playback, audio export and verified OTIO re-import on Blender 5.3. Keep the final mix in a separate reference timeline. For a product rollout, preserve source-grant checks, validate fractional audio boundaries and qualify destination relinking for the editor.
+
 [Nine pinned component decisions](GRAPHICS_AND_SPEECH_COMPONENTS.md) add one offline Lottie runtime trial and cover eight formerly inherited entries. Next compare a transparent Factory overlay against a real Daily master, checking unchanged pixels, timing and audio. Keep the remaining repository queue open alongside that experiment.
 
 ## Portfolio coverage and encode measurements

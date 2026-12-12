@@ -50,3 +50,5 @@ The [native project receipt and decoded measurements](BLENDER_DAILY_RESULT.json)
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/oss-probes/blender_daily_roundtrip.py -- daily-edit/project/edit.otio
 python tools/oss-probes/measure_blender_timeline.py daily-edit/project --ffmpeg PATH_TO_FFMPEG
 ```
+
+The [separate audio qualification](OTIO_AUDIO_TRACKS.md) covers original narration and dialogue from a saved Daily assembly. It verifies source-only playback, the muted mix control, native project relocation and a hash-verified OTIO round trip through Blender.
