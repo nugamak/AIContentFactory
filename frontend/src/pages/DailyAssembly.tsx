@@ -2,7 +2,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, downloadEditSource, errorMessage } from "../api/client";
+import type { JobState } from "../api/types";
 import { Button, Field } from "../components/primitives";
+import { useI18n } from "../i18n";
 import { useLocalCopy } from "./socialTools";
 import { socialPath } from "./socialTypes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
@@ -19,7 +21,7 @@ interface Options { packet_sha256:string; shots:{number:number;scene_id:string;d
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
-interface Assembly { job_id:string|null; state:string|null; receipt?:Receipt|null; error_code?:string|null }
+interface Assembly { job_id:string|null; state:JobState|"NOT_STARTED"|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
 interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean }
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
@@ -65,6 +67,7 @@ export function DailyAssembly(props: Props) {
 
 function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const t=useLocalCopy(), form=useId(), lock=useRef(false);
+  const {t:messages}=useI18n();
   const cache=useQueryClient();
   const [observedId,setObservedId]=useState<string|null>(null);
   const options=useQuery({queryKey:["daily-cut-options",root],retry:false,
@@ -271,6 +274,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     {canSendAutomatically && !manualRetry && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
       onChange={e=>setReviewConsentPacket(e.target.checked?packet??null:null)}/>{t(" Подтверждаю права на весь ролик, включая звук, и хочу передать его в Review после сборки.",
         " I confirm rights to the whole video, including its audio, and want to send it to Review after assembly.")}</label>}
+    {manualRetry && record?.error_code==="CUT_DIALOGUE_TOO_LONG" && <p role="alert">
+      {t("Одна из реплик длиннее своей сцены. Замените WAV на запись, которая укладывается в длительность сцены.",
+        "A recording is longer than its shot. Replace the WAV with a recording that fits the shot duration.")}</p>}
     {manualRetry && <p>{t("Повторите локальную сборку. Когда ролик готов, подтвердите права и отправьте его в Review.",
       "Retry the local edit. When it is ready, confirm rights and send the video to Review.")}</p>}
     <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
@@ -279,7 +285,10 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       manualRetry?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
     {queuedThroughReview && !manualRetry && <p role="status">{t("Прогресс сборки и ссылка на мастер появятся в разделе «Автоматические выпуски».",
       "Assembly progress and the master link are in Automatic episodes.")}</p>}
-    {record?.state && <p role="status">{t("Состояние сборки","Edit status")} · {record.state} {record.error_code}</p>}
+    {record?.state && <p role="status">{t("Состояние сборки","Edit status")} · {record.state==="NOT_STARTED"
+      ? t("Не начата","Not started") : messages.enums.jobState[record.state]}</p>}
+    {record?.error_code && <details><summary>{t("Код ошибки","Error code")}</summary>
+      <code translate="no">{record.error_code}</code></details>}
     {(submit.error||job.error) && <p role="alert">{errorMessage(submit.error??job.error)}</p>}
     {(job.isError||options.isError) && <Button variant="ghost" onClick={()=>{void job.refetch();void options.refetch();}}>
       {t("Обновить сведения","Refresh details")}</Button>}
