@@ -1,0 +1,33 @@
+{
+  "runtime": "native Windows Python 3.11",
+  "ultralytics": {
+    "kalman_blob": "58e1d71581726d4aaee6efb6e0c34e3bc06c93a8",
+    "method": "synthetic observation gaps on Windows; no model or association",
+    "occluded_frames": 3,
+    "missing_center_error_px": [
+      1.0087,
+      1.6353,
+      2.2618
+    ],
+    "hold_last_max_error_px": 12,
+    "near_and_far_squared_gate_distances": [
+      0.03,
+      120.31
+    ]
+  },
+  "autogen": {
+    "token_blob": "06e037e53a38d0e2b6ba14e89559632754d969b6",
+    "before_cancel_future_cancelled": true,
+    "late_future_cancelled": true,
+    "cancel_is_idempotent": true,
+    "callback_count": 2
+  },
+  "hallmark": {
+    "theme_cli_blob": "079d3cd29f6a102d5ef926bf3a1fb32c5e288517",
+    "theme_sample_blob": "db8759b79d622ade130c479870aae326300eeeab",
+    "runner": "Windows Node 24.14.1",
+    "lf_valid": true,
+    "crlf_valid": true,
+    "crlf_css_literal_rejected": true
+  }
+}
