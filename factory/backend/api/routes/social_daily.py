@@ -1,15 +1,21 @@
 """Account-scoped daily content preparation. Publication remains an explicit Social Hub action."""
 import json
+import tempfile
 from datetime import date
 from io import BytesIO
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 from zipfile import ZipFile, ZipInfo
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_validator
+from starlette.background import BackgroundTask
 
 from factory.backend.api.routes.social import Body, Identifier, Master, Version, _call
+from factory.backend.core import ffmpeg
+from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, whole_review
@@ -207,7 +213,8 @@ def validate_script_import(slug: str, entry_id: Identifier, body: dict, request:
 
 @router.get(ASSEMBLY + "-options")
 def assembly_options(slug: str, entry_id: Identifier, request: Request):
-    return _call(daily_assembly.options, request.app.state.engine, request.app.state.settings, slug, entry_id)
+    options = _call(daily_assembly.options, request.app.state.engine, request.app.state.settings, slug, entry_id)
+    return {**options, "source_timeline_available": edit_timeline.available()}
 
 
 @router.post(ASSEMBLY + "/returned-takes")
@@ -276,6 +283,36 @@ def assembly_edit_source(slug: str, entry_id: Identifier, job_id: Identifier, re
             "Cache-Control": "private, no-store",
             "Content-Disposition": f'attachment; filename="{filename}"',
         })
+
+
+@router.get(ASSEMBLY + "/edit-source.otioz")
+def assembly_source_timeline(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+    settings = request.app.state.settings
+    receipt, video, sources = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id,
+                                    include_audio_sources=True)
+    if not edit_timeline.available():
+        return _call(daily.fail, "CUT_TIMELINE_EDITING_EXTRA_REQUIRED")
+    tools = ffmpeg.locate(settings.ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        return _call(daily.fail, "CUT_FFMPEG_REQUIRED")
+    try:
+        directory = tempfile.TemporaryDirectory(prefix="daily-otio-", dir=settings.temp_dir)
+    except OSError:
+        return _call(daily.fail, "CUT_TIMELINE_EXPORT_FAILED")
+    work = Path(directory.name)
+    output = work / f"edit-source-{job_id}.otioz"
+    try:
+        (work / "reference-cut.mp4").write_bytes(video)
+        (work / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+        edit_timeline.export_timeline(work, output, tools, audio_sources=sources)
+        return FileResponse(output, media_type="application/zip", filename=output.name,
+                            headers={"Cache-Control": "private, no-store"}, background=BackgroundTask(directory.cleanup))
+    except (OSError, ValueError, RuntimeError):
+        directory.cleanup()
+        return _call(daily.fail, "CUT_TIMELINE_EXPORT_FAILED")
+    except BaseException:
+        directory.cleanup()
+        raise
 
 
 class WholeReview(Body):

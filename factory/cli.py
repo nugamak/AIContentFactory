@@ -109,6 +109,18 @@ def cmd_unpack_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_relink_timeline(args: argparse.Namespace) -> int:
+    from factory.backend.creative.edit_timeline import relink_timeline
+
+    try:
+        relink_timeline(args.timeline, args.out)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(args.out.absolute())
+    return 0
+
+
 def cmd_compare_encodes(args: argparse.Namespace) -> int:
     from factory.backend.core import ffmpeg
     from factory.backend.review.encode_comparison import compare
@@ -825,6 +837,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bundle", type=Path, required=True, help="Factory .otioz project file")
     p.add_argument("--out", type=Path, required=True, help="new directory for the editor timeline and media")
     p.set_defaults(func=cmd_unpack_timeline)
+
+    p = sub.add_parser("relink-timeline", help="rebind original-audio OTIO media after moving an extracted project")
+    p.add_argument("--timeline", type=Path, required=True, help=".otio beside factory-media.json and the media directory")
+    p.add_argument("--out", type=Path, required=True, help="new .otio file with verified local references")
+    p.set_defaults(func=cmd_relink_timeline)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)
