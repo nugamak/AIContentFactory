@@ -2,15 +2,36 @@
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import zipfile
 from collections.abc import Mapping
 from fractions import Fraction
-from pathlib import Path
+from importlib.util import find_spec
+from pathlib import Path, PureWindowsPath
 
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import sha256_file
+
+_PICTURE = "media/picture.mp4"
+_MIX = "media/mix.m4a"
+_MEDIA_MANIFEST = "factory-media.json"
+_SOURCE_SCHEMA = "factory.otio-media.v1"
+MAX_PROJECT_MEDIA_BYTES = 256 * 1024**2
+_MAX_TIMELINE_BYTES = 1024**2
+
+
+def available() -> bool:
+    return find_spec("opentimelineio") is not None
+
+
+def _library():
+    try:
+        import opentimelineio as otio
+    except ImportError as exc:
+        raise ValueError("Install the editing extra with uv sync --extra editing.") from exc
+    return otio
 
 
 def _read_receipt(cut: Path) -> dict:
@@ -64,12 +85,52 @@ def _check_media(master: Path, receipt: dict, tools: ffmpeg.FFmpegTools) -> None
         raise ValueError("Master streams disagree with the receipt clock or dimensions.")
 
 
-def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
-    """Write a portable OTIOZ with flattened picture takes and a continuous mix."""
-    try:
-        import opentimelineio as otio
-    except ImportError as exc:
-        raise ValueError("Install the editing extra with uv sync --extra editing.") from exc
+def _publish(source: Path, output: Path) -> None:
+    # A concurrent export may win; publish the complete file without replacing its result.
+    if os.name == "nt":
+        source.rename(output)
+    else:
+        os.link(source, output)
+
+
+def _source_tracks(otio, timeline, work, receipt, sources):
+    """Write original WAVs and add their sample-clock ranges to the picture-only edit."""
+    expected = {}
+    if receipt.get("narration"):
+        expected["narration.wav"] = (0, receipt["narration"])
+    for frame in receipt["frames"]:
+        line = receipt.get("lines", {}).get(frame.get("scene_id"))
+        if line:
+            expected[f"dialogue-{frame['shot']:02d}.wav"] = (frame["start_s"] * 1_000_000, line)
+    if not expected or len(sources) != len(expected) or {track["file"] for track, _ in sources} != expected.keys():
+        raise ValueError("Original audio does not match the saved edition.")
+    hashes = {_PICTURE: sha256_file(work / "picture.mp4")}
+    rt, span = otio.opentime.RationalTime, otio.opentime.TimeRange
+    for track, data in sources:
+        name = track["file"]
+        start_us, facts = expected[name]
+        if (track["start_us"] != start_us or any(facts[key] != track[key]
+                                                for key in ("sha256", "sample_rate", "sample_count", "channels"))):
+            raise ValueError("Original audio does not match the saved edition.")
+        path = work / name
+        path.write_bytes(data)
+        if sha256_file(path) != facts["sha256"]:
+            raise ValueError("Original audio hash differs from the saved edition.")
+        hashes["media/" + name] = facts["sha256"]
+        rate = facts["sample_rate"]
+        source_range = span(rt(0, rate), rt(facts["sample_count"], rate))
+        audio = otio.schema.Track(name=path.stem, kind=otio.schema.TrackKind.Audio)
+        if start_us:
+            audio.append(otio.schema.Gap(duration=rt(start_us, 1_000_000).rescaled_to(receipt["fps"])))
+        ref = otio.schema.ExternalReference(target_url=path.as_uri(), available_range=source_range)
+        audio.append(otio.schema.Clip(name=path.stem, media_reference=ref, source_range=source_range))
+        timeline.tracks.append(audio)
+    return {"schema": _SOURCE_SCHEMA, "files": hashes}
+
+
+def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools, *, audio_sources=None) -> None:
+    """Write a portable OTIOZ with either a continuous mix or the original WAV tracks."""
+    otio = _library()
     if output.suffix.lower() != ".otioz" or output.exists():
         raise ValueError("Choose a new .otioz file.")
     receipt = _read_receipt(cut)
@@ -85,11 +146,13 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
         shutil.copyfile(cut / "reference-cut.mp4", master)
         _check_media(master, receipt, tools)
         video, audio = work / "picture.mp4", work / "mix.m4a"
-        result = ffmpeg.run(tools.ffmpeg, [
+        args = [
             "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-f", "mov", "-i", str(master),
             "-map", "0:v:0", "-map_metadata", "-1", "-c", "copy", str(video),
-            "-map", "0:a:0", "-map_metadata", "-1", "-c", "copy", str(audio),
-        ])
+        ]
+        if audio_sources is None:
+            args += ["-map", "0:a:0", "-map_metadata", "-1", "-c", "copy", str(audio)]
+        result = ffmpeg.run(tools.ffmpeg, args)
         if not result.ok:
             raise ValueError("Could not separate the master picture and sound.")
         full = time_range(0, duration)
@@ -103,21 +166,21 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools) -> None:
         picture = otio.schema.Track(name="Picture", kind=otio.schema.TrackKind.Video)
         for shot in receipt["frames"]:
             picture.append(clip(f"Shot {shot['shot']}", video, time_range(shot["start_s"], shot["end_s"])))
-        sound = otio.schema.Track(name="Audio", kind=otio.schema.TrackKind.Audio)
-        label = {"silent_aac": "Silent mix", "recorded_narration": "Narration mix", "take_dialogue_mix": "Dialogue mix"}
-        sound.append(clip(label[receipt["audio"]], audio, full))
-        timeline.tracks.extend([picture, sound])
-        project = work / "cut.otioz"
-        otio.adapters.write_to_file(timeline, str(project), adapter_name="otioz")
-        # A concurrent export may win; publish the complete file without replacing its result.
-        if os.name == "nt":
-            project.rename(output)
+        timeline.tracks.append(picture)
+        if audio_sources is None:
+            sound = otio.schema.Track(name="Audio", kind=otio.schema.TrackKind.Audio)
+            label = {"silent_aac": "Silent mix", "recorded_narration": "Narration mix", "take_dialogue_mix": "Dialogue mix"}
+            sound.append(clip(label[receipt["audio"]], audio, full))
+            timeline.tracks.append(sound)
         else:
-            os.link(project, output)
-
-
-# Daily reference cuts are short flattened edits. Bound the total expanded picture and mix.
-MAX_PROJECT_MEDIA_BYTES = 256 * 1024**2
+            timeline.global_start_time = otio.opentime.RationalTime(0, fps)
+            timeline.metadata["factory"]["source_media"] = _source_tracks(otio, timeline, work, receipt, audio_sources)
+        project = work / "cut.otioz"
+        try:
+            otio.adapters.write_to_file(timeline, str(project), adapter_name="otioz")
+        except otio.exceptions.OTIOError as exc:
+            raise ValueError("Could not write the Factory editing project.") from exc
+        _publish(project, output)
 
 
 def _copy_project_media(source, destination, remaining: int) -> int:
@@ -129,16 +192,52 @@ def _copy_project_media(source, destination, remaining: int) -> int:
     return remaining
 
 
+def _source_manifest(manifest):
+    if not isinstance(manifest, Mapping) or manifest.get("schema") != _SOURCE_SCHEMA:
+        raise ValueError("Expected a Factory original-audio media manifest.")
+    files = manifest.get("files")
+    if (not isinstance(files, Mapping) or not 2 <= len(files) <= 17 or _PICTURE not in files
+            or any(key != _PICTURE and not re.fullmatch(r"media/(?:narration|dialogue-(?:0[1-9]|1[0-5]))\.wav", key)
+                   for key in files)
+            or any(not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value) for value in files.values())):
+        raise ValueError("Invalid Factory original-audio media manifest.")
+    return {"schema": _SOURCE_SCHEMA, "files": dict(files)}
+
+
+def _read_timeline(otio, raw):
+    try:
+        timeline = otio.adapters.read_from_string(raw.decode("utf-8"), "otio_json")
+    except (UnicodeError, otio.exceptions.OTIOError) as exc:
+        raise ValueError("Invalid OTIO timeline.") from exc
+    if not isinstance(timeline, otio.schema.Timeline):
+        raise ValueError("Expected an OTIO timeline.")
+    return timeline
+
+
+def _relink(otio, timeline, directory, media, *, from_archive):
+    found = set()
+    for clip in timeline.find_clips():
+        ref = clip.media_reference
+        if not isinstance(ref, otio.schema.ExternalReference) or len(clip.media_references()) != 1:
+            raise ValueError("Unexpected media reference in the Factory timeline.")
+        # Editor exports can retain absolute paths from either platform. Use only their
+        # basenames as keys and always take bytes from verified sibling media.
+        key = ref.target_url if from_archive else "media/" + PureWindowsPath(ref.target_url).name
+        if key not in media:
+            raise ValueError("Unexpected media reference in the Factory timeline.")
+        found.add(key)
+        ref.target_url = (directory / key).as_posix()
+    if not found or (from_archive and found != media):
+        raise ValueError("The timeline does not reference its bundled media.")
+    return found
+
+
 def unpack_timeline(bundle: Path, output: Path) -> Path:
     """Prepare a Factory OTIO project with paths the local desktop editor can open."""
-    try:
-        import opentimelineio as otio
-    except ImportError as exc:
-        raise ValueError("Install the editing extra with uv sync --extra editing.") from exc
+    otio = _library()
     output = output.resolve()
     if output.exists():
         raise ValueError("Choose a new directory for the extracted project.")
-    media = {"media/picture.mp4", "media/mix.m4a"}
     final = output / "project"
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp) / "project"
@@ -146,34 +245,33 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
         try:
             with zipfile.ZipFile(bundle) as archive:
                 members = archive.namelist()
-                if len(members) != 4 or set(members) != {"version.txt", "content.otio", *media}:
-                    raise ValueError("Expected the two media files and timeline of a Factory OTIOZ.")
-                if sum(archive.getinfo(name).file_size for name in media) > MAX_PROJECT_MEDIA_BYTES:
-                    raise ValueError("Timeline media exceeds the project size limit.")
+                if len(set(members)) != len(members) or not {"version.txt", "content.otio"} <= set(members):
+                    raise ValueError("Invalid Factory OTIOZ entries.")
                 if archive.getinfo("version.txt").file_size > 32 or archive.read("version.txt").strip() != b"1.0.0":
                     raise ValueError("Unsupported OTIOZ version.")
-                if archive.getinfo("content.otio").file_size > 1024*1024:
+                if archive.getinfo("content.otio").file_size > _MAX_TIMELINE_BYTES:
                     raise ValueError("Timeline exceeds the Factory receipt limit.")
-                timeline = otio.adapters.read_from_string(archive.read("content.otio").decode("utf-8"), "otio_json")
-                metadata = timeline.metadata.get("factory") if isinstance(timeline, otio.schema.Timeline) else None
+                timeline = _read_timeline(otio, archive.read("content.otio"))
+                metadata = timeline.metadata.get("factory")
                 if not isinstance(metadata, Mapping) or metadata.get("schema") != "factory.reference-cut.v1":
                     raise ValueError("Expected a Factory reference-cut timeline.")
-                found = set()
-                for clip in timeline.find_clips():
-                    ref = clip.media_reference
-                    if (not isinstance(ref, otio.schema.ExternalReference) or ref.target_url not in media
-                            or len(clip.media_references()) != 1):
-                        raise ValueError("Unexpected media reference in the Factory timeline.")
-                    found.add(ref.target_url)
-                    ref.target_url = (final / ref.target_url).as_posix()
-                if found != media:
-                    raise ValueError("Both picture and mix are required.")
+                manifest = _source_manifest(metadata["source_media"]) if "source_media" in metadata else None
+                media = set(manifest["files"]) if manifest else {_PICTURE, _MIX}
+                if set(members) != {"version.txt", "content.otio", *media}:
+                    raise ValueError("Unexpected media members in the Factory OTIOZ.")
+                if sum(archive.getinfo(name).file_size for name in media) > MAX_PROJECT_MEDIA_BYTES:
+                    raise ValueError("Timeline media exceeds the project size limit.")
+                _relink(otio, timeline, final, media, from_archive=True)
                 if timeline.global_start_time is None:
                     timeline.global_start_time = otio.opentime.RationalTime(0, timeline.duration().rate)
                 remaining = MAX_PROJECT_MEDIA_BYTES
                 for name in sorted(media):
                     with archive.open(name) as src, (stage/name).open("xb") as dst:
                         remaining = _copy_project_media(src, dst, remaining)
+                    if manifest and sha256_file(stage / name) != manifest["files"][name]:
+                        raise ValueError("Bundled media differs from its manifest.")
+                if manifest:
+                    (stage / _MEDIA_MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         except (zipfile.BadZipFile, otio.exceptions.OTIOError) as exc:
             raise ValueError("Invalid or damaged OTIOZ archive.") from exc
         otio.adapters.write_to_file(timeline, str(stage/"edit.otio"), "otio_json")
@@ -184,3 +282,35 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
             output.rmdir()
             raise
     return final / "edit.otio"
+
+
+def relink_timeline(source: Path, output: Path) -> None:
+    """Write a new OTIO file using the moved project's verified media."""
+    otio = _library()
+    if source.suffix.lower() != ".otio" or output.suffix.lower() != ".otio" or output.exists():
+        raise ValueError("Select an .otio input and a new .otio output.")
+    directory = source.resolve(strict=True).parent
+    with (directory / _MEDIA_MANIFEST).open("rb") as stream:
+        raw = stream.read(_MAX_TIMELINE_BYTES + 1)
+    if len(raw) > _MAX_TIMELINE_BYTES:
+        raise ValueError("Factory media manifest exceeds 1 MiB.")
+    manifest = _source_manifest(json.loads(raw))
+    with source.open("rb") as stream:
+        raw = stream.read(_MAX_TIMELINE_BYTES + 1)
+    if len(raw) > _MAX_TIMELINE_BYTES:
+        raise ValueError("Timeline exceeds 1 MiB.")
+    timeline = _read_timeline(otio, raw)
+    files = manifest["files"]
+    found = _relink(otio, timeline, directory, files.keys(), from_archive=False)
+    remaining = MAX_PROJECT_MEDIA_BYTES
+    for key in sorted(found):
+        path = directory / key
+        if path.resolve(strict=True).parent != directory / "media" or not path.is_file():
+            raise ValueError("The timeline media must be inside the moved project's media directory.")
+        remaining -= path.stat().st_size
+        if remaining < 0 or sha256_file(path) != files[key]:
+            raise ValueError("Moved media differs from its manifest or exceeds the project size limit.")
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        pending = Path(temp) / "edit.otio"
+        otio.adapters.write_to_file(timeline, str(pending), adapter_name="otio_json")
+        _publish(pending, output)
