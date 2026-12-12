@@ -77,6 +77,55 @@ for (const language of ["en", "ru"] as const) {
   });
 }
 
+for (const [language, stopped] of [["ru", false], ["en", false], ["ru", true], ["en", true]] as const) {
+  test(`FIXTURE header keeps queue, status and resource controls separate (${language}, stopped=${stopped})`, async ({ page }) => {
+    const audit = await shellFixture(page, language);
+    const status = fixtureResponses()["/api/system/status"] as object;
+    await page.route("**/api/system/status", route => route.fulfill({ json: {
+      ...status, overall: stopped ? "STOPPED" : "RUNNING",
+      kill_switch: { engaged: stopped, reason: null, cancel_active: false },
+      jobs: { active: stopped ? 0 : 21, waiting: 4000, by_state: {} },
+    } }));
+    await page.route("**/api/system/telemetry", route => route.fulfill({ json: {
+      cpu: { available: true, percent: 99, cores: 12 },
+      ram: { available: true, used_gb: 18.4, total_gb: 32, percent: 58 },
+      gpu: { available: true, name: "Test", used_mb: 3072, total_mb: 6144, utilization_pct: 95 },
+      disk: { available: true, total_gb: 512, free_gb: 201, warning_gb: 10 },
+    } }));
+    await page.goto(reviewUrl);
+    const bar = page.locator(".topbar");
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(bar.locator(stopped ? ":scope > .btn--primary" : ".stop-btn")).toBeVisible();
+    await expect(bar.locator(".jobs-pill")).toBeVisible();
+    await expect(bar.locator(".rail__value").first()).toHaveText("99%");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390, 521, 641, 820, 1101, 1200, 1241, 1280, 1361, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const collisions = await bar.evaluate(header => {
+        const limits = header.getBoundingClientRect();
+        const controls = Array.from(header.querySelectorAll(
+          ":scope > button, .acct-select, .topbar__status .badge, .jobs-pill, :scope > .rail, .popover > button"
+        )).map(item => item.getBoundingClientRect()).filter(rect => rect.width);
+        return controls.filter((box, i) => box.left < limits.left || box.right > limits.right ||
+          box.top < limits.top || box.bottom > limits.bottom ||
+          controls.slice(i + 1).some(b => box.right > b.left && b.right > box.left && box.top < b.bottom && b.top < box.bottom)
+        ).length;
+      });
+      expect(collisions, `header at ${width}px`).toBe(0);
+    }
+    await page.setViewportSize({ width: 320, height: 640 });
+    const button = bar.locator(".rail-compact > button");
+    await button.press("Enter");
+    const panel = bar.getByRole("dialog");
+    await expect(panel).toBeVisible();
+    await expect(panel.locator(".rail__value")).toHaveCount(5);
+    await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    readOnly(audit);
+  });
+}
+
 test("FIXTURE mobile drawer contains keyboard focus and restores it on dismissal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const audit = await shellFixture(page);
