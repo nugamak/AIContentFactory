@@ -64,6 +64,11 @@ test("FIXTURE replaced dialogue requires both consents and a failed automated ed
   expect(writes).toEqual([]);
   await whole.check();
   await automatic.click();
+  await expect(page.getByRole("alert").filter({hasText:"A recording is longer than its shot"})).toBeVisible();
+  const errorCode = page.getByText("CUT_DIALOGUE_TOO_LONG",{exact:true});
+  await expect(errorCode).toBeHidden();
+  await page.getByText("Error code",{exact:true}).click();
+  await expect(errorCode).toBeVisible();
   await expect(page.getByText(/Retry the local edit\. When it is ready/)).toBeVisible();
   await expect(whole).toHaveCount(0);
   await page.getByRole("button",{name:"Retry the local edit",exact:true}).click();
