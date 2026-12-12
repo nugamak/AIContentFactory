@@ -34,6 +34,20 @@ On a completed Daily assembly choose **Download editing source bundle (ZIP)**. E
 
 ## Desktop editor qualification
 
+### Daily download with original audio
+
+With the editing extra installed in the Factory server environment, a completed Daily assembly with recorded audio offers **Download OTIOZ with separate audio tracks**. The project includes the video stream from the chosen master and its original authorized narration and dialogue WAVs. Dialogue tracks start at their saved scene offsets. The source-only project contains separate tracks without the finished audio mix. Use the existing mix-only export as a listening reference. The visible video uses the finished picture with its applied effects.
+
+Move the OTIOZ archive to the destination and run the existing `unpack-timeline` command below. For an original-audio bundle, it verifies the media digests and creates `project/edit.otio` and `project/factory-media.json` beside the media. Open `edit.otio` in the desktop editor. If the unpacked project moves again, keep the manifest, timeline and media together. Relink the original timeline or a revised OTIO exported into that same directory.
+
+```text
+uv run --locked --extra editing factory relink-timeline --timeline moved/project/edit.otio --out moved/project/relinked.otio
+```
+
+The relink command writes a new timeline, checks the corresponding files in the local `media` directory and preserves the editor's clip positions. See the [product verification](DAILY_OTIO_SOURCE_EXPORT.md) for native Blender behavior and the fractional-duration measurement.
+
+### Prepare a project for Blender
+
 Factory can prepare a local editing copy on the workstation receiving the bundle. This command extracts the two media files and writes `project/edit.otio` with their absolute local paths and an explicit program start at the timeline rate. Run it at the final destination. Keep the original OTIOZ for transport to another computer. For a Factory Daily editing bundle, the combined expanded picture and audio may occupy up to 256 MiB. The importer checks their declared sizes before extraction and enforces the same shared limit while copying. An over-limit import leaves the destination available for another project.
 
 ```text

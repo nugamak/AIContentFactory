@@ -19,7 +19,7 @@ type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:stri
 type CaptionPosition = "top"|"middle"|"bottom";
 interface Edition {job_id:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
   caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
+interface Options { packet_sha256:string; source_timeline_available?:boolean; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
@@ -29,7 +29,7 @@ interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void;
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
 
-function EditSourceDownload({path, jobId, audioSources = false}: {path: string; jobId: string; audioSources?: boolean}) {
+function EditSourceDownload({path, filename, label}: {path: string; filename: string; label: string}) {
   const t = useLocalCopy();
   const activeRequest = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ function EditSourceDownload({path, jobId, audioSources = false}: {path: string; 
     setBusy(true);
     setProblem("");
     try {
-      await downloadEditSource(path, `edit-source-${audioSources ? "audio-" : ""}${jobId}.zip`,
+      await downloadEditSource(path, filename,
         AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]));
     } catch (error) {
       if (!controller.signal.aborted) setProblem(errorMessage(error));
@@ -53,8 +53,7 @@ function EditSourceDownload({path, jobId, audioSources = false}: {path: string; 
   }
   return <div>
     <Button variant="ghost" disabled={busy} onClick={() => void download()}>
-      {audioSources ? t("Скачать комплект с исходными WAV", "Download bundle with original WAVs")
-        : t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
+      {label}
     </Button>
     {problem && <p role="alert">{t("Не удалось скачать комплект.", "Could not download the editing bundle.")} {problem}</p>}
   </div>;
@@ -332,9 +331,20 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     {ready && <div className="btn-row">
       <a download href={url("video")}>{t("Скачать видео","Download video")}</a>
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
-      {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")} jobId={record.job_id}/>}
-      {record.job_id && (receipt.audio === "recorded_narration" || receipt.audio === "take_dialogue_mix") && <EditSourceDownload key={record.job_id+":audio"}
-        path={url("edit-source.zip")+"&include_audio_sources=true"} jobId={record.job_id} audioSources/>}
+      {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")}
+        filename={`edit-source-${record.job_id}.zip`}
+        label={t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}/>}
+      {record.job_id && (receipt.audio === "recorded_narration" || receipt.audio === "take_dialogue_mix") && <>
+        <EditSourceDownload key={record.job_id+":audio"} path={url("edit-source.zip")+"&include_audio_sources=true"}
+          filename={`edit-source-audio-${record.job_id}.zip`}
+          label={t("Скачать комплект с исходными WAV", "Download bundle with original WAVs")}/>
+        {options.data?.source_timeline_available ? <EditSourceDownload key={record.job_id+":timeline"}
+          path={url("edit-source.otioz")} filename={`edit-source-${record.job_id}.otioz`}
+          label={t("Скачать OTIOZ с отдельными дорожками", "Download OTIOZ with separate audio tracks")}/>
+          : options.data?.source_timeline_available === false && <small>
+            {t("Для экспорта OTIOZ нужна опция editing.", "The editing extra enables OTIOZ export.")}
+          </small>}
+      </>}
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
     {ready && canReview && !queuedThroughReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">

@@ -24,6 +24,8 @@ The follow-up above closes the paired CPU caption/alpha benchmark. Test the same
 
 The [Audacity handoff](DAILY_AUDIO_SOURCES.md) uses the existing editing ZIP to export eligible original narration and dialogue from the exact Daily job. A portable Windows Audacity trial opened the file list, moved the dialogue and exported the edited audio. The independent frontier is authoring editable OTIO audio tracks with the existing video export and checking both the original track offsets and master mix handling.
 
+The [source-track OTIOZ handoff](DAILY_OTIO_SOURCE_EXPORT.md) now supports Daily download and relinking the moved project. Edge, the OTIO CLI and Blender reproduced identical decoded audio before and after the move and after the editor's OTIO round trip. Continue desktop-adapter compatibility separately.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)

@@ -103,3 +103,5 @@ For avatar preparation, the MIT LivePortrait crop geometry now accepts artist-su
 All 177 previously inherited repository rows now have pinned documentation decisions. The VMAF encode comparison ran on a real Review master. The read-only comparison CLI in #100 located a bounded defect on frame 150. Next qualify a retained, editable overlay layer in the normal authoring flow. The other 233 documentation-only entries remain available for source-level review.
 
 The [Daily script goal and editor handoff](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff) have a measured local result. Check grounding and natural dialogue across further authored topics before promoting automatically generated wording.
+
+[Daily source OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md) adds the optional editing handoff and a relink command. A live Edge-to-Blender trial preserved the original media and edited ranges after moving the project. Verify additional desktop adapters with the same fixture before claiming their compatibility.
