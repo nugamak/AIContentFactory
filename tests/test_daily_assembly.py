@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
@@ -79,11 +80,189 @@ def test_timed_partner_graphic_reaches_review_on_the_exact_licensed_cut(story, m
                                 .where(ContentItem.id == handoff["item_id"])).one() == ("LICENSED", None)
             assert conn.execute(select(Artifact.sha256, Artifact.rights_class)
                                 .where(Artifact.id == job)).one() == (receipt["sha256"], "LICENSED")
+        unavailable = restarted.get(root + "/edit-source.zip", params={"job_id":job, "include_audio_sources":"true"})
+        assert unavailable.json()["detail"]["code"] == "CUT_AUDIO_SOURCES_UNAVAILABLE"
+
+
+def test_saved_layer_edit_builds_a_new_master_with_exact_timing_and_original_audio(story, migrated, tmp_path):
+    api, engine, _, selected, _, _ = story
+    root, body = request_for(story)
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
+    graphic = png((255, 255, 255, 128), width=96, height=24)
+    banner = ok(api.post(f"{ROOT}/references?media=image&rights=LICENSED", headers=UI, content=graphic))
+    line = ok(api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=owned_wave()))
+    scene = ok(api.get(root + "-options"))["shots"][0]["scene_id"]
+    original = {**body, "lines":[{"scene_id":scene, "visual_sha256":selected[0],
+                "rights":"OWN", "evidence":"Synthetic local audio fixture", "caption":"Точная реплика",
+                "digest":line["digest"], "push_in":False}],
+                "partner_banner":{"digest":banner["digest"], "rights":"LICENSED", "evidence":"Test partner graphic",
+                                  "start_s":4, "end_s":6}}
+    revised = {**original, "caption_position":"middle",
+               "partner_banner":{**original["partner_banner"], "start_s":7, "end_s":9, "width_percent":30}}
+    assert api.post(root, headers=UI, json={**revised, "caption_position":"arbitrary"}).status_code == 422
+    for bad in [24, 91, True, 30.5]:
+        invalid = {**revised, "partner_banner":{**revised["partner_banner"], "width_percent":bad}}
+        assert api.post(root, headers=UI, json=invalid).status_code == 422
+
+    def render(client, request):
+        queued = ok(client.post(root, headers=UI, json=request))
+        assert queued["state"] == "QUEUED"
+        assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+        job = queued["job_id"]
+        record = ok(client.get(root, params={"job_id":job}))
+        assert record["state"] == "COMPLETED", record
+        return job, record["receipt"]
+
+    old_job, old_receipt = render(api, original)
+    with TestClient(create_app(settings)) as restarted:
+        saved = ok(restarted.get(root + "-options"))["history"][0]
+        assert saved["job_id"] == old_job and saved["current_entry"] is True
+        assert saved["partner_banner"] == original["partner_banner"]
+        new_job, new_receipt = render(restarted, revised)
+
+    assert new_job != old_job and new_receipt["sha256"] != old_receipt["sha256"]
+    assert new_receipt["frames"] == old_receipt["frames"]
+    assert new_receipt["lines"] == old_receipt["lines"]
+    assert new_receipt["partner_banner"]["width_percent"] == 30
+    assert new_receipt["caption_position"] == "middle"
+    assert [segment["action"] for segment in new_receipt["segments"]] == ["encode", "encode", "reuse"]
+    assert new_receipt["segments"][2]["sha256"] == old_receipt["segments"][2]["sha256"]
+    assert new_receipt["segments"][2]["read_from_job"] == old_job
+    with TestClient(create_app(settings)) as reopened:
+        assert ok(reopened.post(root, headers=UI, json=revised))["job_id"] == new_job
+        history = {version["job_id"]:version for version in ok(reopened.get(root + "-options"))["history"]}
+        assert history[new_job]["partner_banner"] == revised["partner_banner"]
+        assert history[new_job]["caption_position"] == "middle"
+        assert history[old_job]["partner_banner"] == original["partner_banner"]
+        for job, receipt, name in [(old_job, old_receipt, "old"), (new_job, new_receipt, "new")]:
+            exact = {"job_id":job}
+            download = reopened.get(root + "/video", params=exact)
+            preview = reopened.get(root + "/video", params={**exact, "inline":"true"})
+            assert download.status_code == preview.status_code == 200
+            assert sha256(download.content).hexdigest() == receipt["sha256"]
+            handoff = ok(reopened.post(root + "/review", headers=UI, json=exact | {
+                "sha256":receipt["sha256"], "audio_intent":"AUDIBLE", "rights_confirmed":True}))
+            assert preview.content == download.content
+            item_url = f"/api/accounts/gaming/content-items/{handoff['item_id']}"
+            ok(reopened.post(item_url + "/approval-render", headers=UI, json={"edit_version_id":handoff["edit_version_id"]}))
+            assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+            status = ok(reopened.get(item_url + "/approval-render"))["approval_render"]
+            assert status["state"] == "READY", status
+            master = reopened.get(item_url + "/approval-renders/" + status["artifact_id"])
+            assert master.status_code == 200
+            assert master.headers["etag"] == f'"{sha256(master.content).hexdigest()}"'
+            with engine.connect() as conn:
+                assert conn.execute(select(ContentItem.current_review_decision_id, Artifact.sha256)
+                                    .join(Artifact, Artifact.id == job)
+                                    .where(ContentItem.id == handoff["item_id"])).one() == (None, receipt["sha256"])
+            (tmp_path / f"{name}.mp4").write_bytes(download.content)
+            (tmp_path / f"{name}-review.mp4").write_bytes(master.content)
+            (tmp_path / f"{name}.json").write_text(json.dumps(receipt), encoding="utf-8")
+
+    def decode(name, *args):
+        return subprocess.run([encoder, "-v", "error", "-i", str(tmp_path / f"{name}.mp4"), *args, "-"],
+                              capture_output=True, check=True, timeout=30).stdout
+
+    audio = decode("old", "-map", "0:a:0", "-f", "s16le")
+    assert len(audio) >= 15 * 48_000 * 2 and any(audio)
+    assert audio == decode("new", "-map", "0:a:0", "-f", "s16le")
+    width, height = new_receipt["dimensions"]
+
+    def pixel(name, frame, x):
+        return tuple(decode(name, "-vf", f"select='eq(n,{frame})',format=rgb24,crop=1:1:{x}:{height//12+5}",
+                            "-frames:v", "1", "-f", "rawvideo"))
+
+    # Alpha 0.5 over red or green yields intermediate color. A second draw would raise blue to >190.
+    cases = {"old": {95:False, 96:True, 143:True, 144:False, 168:False},
+             "new": {96:False, 143:False, 167:False, 168:True, 215:True, 216:False}}
+    for name, frames in cases.items():
+        for frame, on in frames.items():
+            assert (125 <= pixel(name, frame, width//2)[2] <= 170) is on, (name, frame)
+    assert pixel("old", 98, width*3//10)[2] >= 125
+    assert pixel("new", 168, width*3//10)[2] < 90
+
+    def white_pixels(name, frame, y):
+        rgb = decode(name, "-vf", f"select='eq(n,{frame})',format=rgb24,crop={width//2}:32:{width//4}:{y}",
+                     "-frames:v", "1", "-f", "rawvideo")
+        return sum(min(rgb[i:i+3]) >= 235 for i in range(0, len(rgb), 3))
+
+    middle, bottom = int(height * 0.55) - 25, int(height * 0.88) - 25
+    assert white_pixels("old", 24, bottom) > 30 and white_pixels("old", 24, middle) == 0
+    assert white_pixels("new", 24, middle) > 30 and white_pixels("new", 24, bottom) == 0
+    assert white_pixels("new", 50, middle) == 0
 
 
 def add_recording(api, body):
     response = ok(api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=owned_wave()))
     return {**body, "narration": {"digest": response["digest"], "rights": "OWN", "evidence": "Test recording"}}
+
+
+def test_daily_edit_source_exports_verified_narration_and_bound_dialogue(story, migrated, tmp_path):
+    api, engine, _, selected, actor, actor_payload = story
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    root, body = request_for(story)
+    second = ok(api.get(root + "-options"))["shots"][1]
+    stereo = tmp_path / "stereo.wav"
+    subprocess.run([encoding_binary(tools.ffmpeg, "ffmpeg"), "-v", "error", "-f", "wav", "-i", "pipe:0",
+                    "-af", "pan=stereo|c0=c0|c1=0.25*c0", str(stereo)],
+                   input=owned_wave(seconds=3), check=True, timeout=30)
+    narration, dialogue = stereo.read_bytes(), owned_wave()
+
+    def grant(audio, rights):
+        uploaded = ok(api.post(f"{ROOT}/references?media=audio&rights={rights}", headers=UI, content=audio))
+        return {"digest":uploaded["digest"], "rights":rights, "evidence":"Synthetic recording for the edit"}
+
+    narration_grant = grant(narration, "OWN")
+    dialogue_grant = grant(dialogue, "LICENSED")
+    body.update(narration=narration_grant, lines=[{**dialogue_grant, "scene_id":second["scene_id"],
+                "visual_sha256":selected[1], "push_in":False, "caption":"Точная реплика"}])
+    job = ok(api.post(root, json=body, headers=UI))["job_id"]
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    url = root + "/edit-source.zip"
+    params = {"job_id":job, "include_audio_sources":"true"}
+    with TestClient(create_app(settings)) as restarted:
+        receipt = ok(restarted.get(root + "/receipt", params={"job_id":job}))
+        bundle = restarted.get(url, params=params)
+        assert bundle.status_code == 200 and bundle.headers["cache-control"] == "private, no-store"
+        assert bundle.headers["content-disposition"] == f'attachment; filename="edit-source-audio-{job}.zip"'
+        assert restarted.get(url, params=params).content == bundle.content
+        assert restarted.get(url.replace("/gaming/", "/food/"), params=params).status_code == 404
+        with ZipFile(BytesIO(bundle.content)) as archive:
+            assert archive.namelist() == ["reference-cut.mp4", "receipt.json", "narration.wav", "dialogue-02.wav",
+                                         "audio-sources.json", "audio-sources.lof"]
+            assert sha256(archive.read("reference-cut.mp4")).hexdigest() == receipt["sha256"]
+            assert json.loads(archive.read("receipt.json")) == receipt
+            assert archive.read("narration.wav") == narration
+            assert archive.read("dialogue-02.wav") == dialogue
+            imported = json.loads(archive.read("audio-sources.json"))
+            assert imported["time_domain"] == "FINAL" and imported["master_sha256"] == receipt["sha256"]
+            assert imported["job_id"] == job
+            first, second_track = imported["tracks"]
+            assert first == {**receipt["narration"], "file":"narration.wav", "kind":"narration", "start_us":0}
+            line = dict(receipt["lines"][second["scene_id"]])
+            line.pop("caption")
+            assert second_track == {**line, "file":"dialogue-02.wav", "kind":"dialogue",
+                                    "start_us":5_000_000, "scene_id":second["scene_id"]}
+            assert (first["channels"], second_track["channels"]) == (2, 1)
+            assert archive.read("audio-sources.lof") == b'file "narration.wav" offset 0\nfile "dialogue-02.wav" offset 5\n'
+        (tmp_path / "edit-source-audio.zip").write_bytes(bundle.content)
+        uncorrupted = CreativeReference.__table__
+        write_blob = uncorrupted.update().where(uncorrupted.c.digest == dialogue_grant["digest"])
+        with write_transaction(engine) as conn:
+            conn.execute(write_blob.values(data=b"?" * len(dialogue)))
+        assert restarted.get(url, params=params).json()["detail"]["code"] == "CUT_NARRATION_CHANGED"
+        with write_transaction(engine) as conn:
+            conn.execute(write_blob.values(data=dialogue))
+        consent = str(uuid4())
+        ok(restarted.put(f"{ROOT}/consents/{consent}?expected=0", headers=UI, json={
+            "evidence":"Local planning only", "subject":actor, "status":"ACTIVE"}))
+        voice = {"role":"voice", "media":"audio", **dialogue_grant}
+        ok(restarted.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={
+            **actor_payload, "consent":consent, "references":[*actor_payload["references"], voice]}))
+        assert restarted.get(url, params=params).json()["detail"]["code"] == "CUT_PLANNING_VOICE_RESTRICTED"
 
 
 def test_returned_mp4_stays_on_its_frozen_shot_and_requires_current_permission(story, migrated, tmp_path):

@@ -1,22 +1,27 @@
 import { useEffect, useState } from "react";
 import { useLocalCopy } from "./socialTools";
 
-export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number };
+export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number; width_percent?: number };
 export type BannerDraft = Omit<BannerGrant, "digest"> & { digest?: string; file?: File };
 
 export function validBanner(banner: BannerDraft | null) {
   return !banner || (!!(banner.file || banner.digest) && !!banner.evidence.trim() &&
     Number.isInteger(banner.start_s) && Number.isInteger(banner.end_s) &&
-    banner.start_s >= 0 && banner.start_s < banner.end_s && banner.end_s <= 15);
+    banner.start_s >= 0 && banner.start_s < banner.end_s && banner.end_s <= 15 &&
+    (banner.width_percent === undefined || (Number.isInteger(banner.width_percent) &&
+      banner.width_percent >= 25 && banner.width_percent <= 90)));
 }
 
-export function DailyPartnerBanner({ value, onChange, disabled }: {
-  value: BannerDraft | null; onChange: (value: BannerDraft | null) => void; disabled: boolean;
+export function DailyPartnerBanner({ value, onChange, disabled, editLayers = false }: {
+  value: BannerDraft | null; onChange: (value: BannerDraft | null) => void; disabled: boolean; editLayers?: boolean;
 }) {
   const t = useLocalCopy();
   const [preview, setPreview] = useState("");
   const [problem, setProblem] = useState("");
   const file = value?.file;
+  const duration = value ? value.end_s - value.start_s : 0;
+  const canMove = !!value && Number.isInteger(value.start_s) && Number.isInteger(value.end_s) &&
+    value.start_s >= 0 && value.end_s <= 15 && duration > 0 && duration < 15;
   useEffect(() => {
     if (!file) { setPreview(""); return; }
     const url = URL.createObjectURL(file);
@@ -43,7 +48,8 @@ export function DailyPartnerBanner({ value, onChange, disabled }: {
           }
         }}/></label>
       {preview && <figure className="daily-banner-preview">
-        <div><img src={preview} alt={t("Выбранный баннер", "Selected banner")} /></div>
+        <div><img src={preview} style={editLayers ? {width:`${value.width_percent ?? 60}%`, maxHeight:"16.667%", marginTop:"15%"} : undefined}
+          alt={t("Выбранный баннер", "Selected banner")} /></div>
         <figcaption>{t("Положение баннера в вертикальном кадре", "Banner placement in a vertical frame")}</figcaption>
       </figure>}
       {value.digest && <small>{t("Сохранённый PNG", "Saved PNG")} · <code>{value.digest.slice(0,12)}</code></small>}
@@ -55,6 +61,22 @@ export function DailyPartnerBanner({ value, onChange, disabled }: {
       <label>{t("Скрыть на секунде", "Hide at second")} <input className="input" type="number" min={1} max={15}
         value={Number.isFinite(value.end_s) ? value.end_s : ""} onChange={e => onChange({...value, end_s:e.target.valueAsNumber})}/></label>
       </div>
+      {editLayers && <>
+        {canMove && <label>{t("Сдвинуть баннер (с)", "Move banner (s)")}
+          <input className="input" type="range" min={0} max={15-duration} step={1} value={value.start_s}
+            onChange={event => {
+              // Duration-preserving move from Kanvis ArtifactTimeline.tsx at 39260ec80f37d.
+              // The source notice ships at /licenses/Kanvis-MIT.txt.
+              const start = Math.max(0, Math.min(15-duration, event.currentTarget.valueAsNumber));
+              onChange({...value, start_s:start, end_s:start+duration});
+            }}/>
+        </label>}
+        <label>{t("Максимальная ширина баннера (%)", "Maximum banner width (%)")}
+          <input className="input" type="number" min={25} max={90} step={1}
+            value={Number.isFinite(value.width_percent ?? 60) ? value.width_percent ?? 60 : ""}
+            onChange={event => onChange({...value, width_percent:event.currentTarget.valueAsNumber})}/>
+        </label>
+      </>}
       {value.start_s >= value.end_s && <p role="status">{t("Конец показа должен быть позже начала.", "The end must be later than the start.")}</p>}
       <label>{t("Права на баннер", "Banner rights")} <select className="input" value={value.rights}
         onChange={e => onChange({...value, rights:e.target.value as BannerGrant["rights"]})}>

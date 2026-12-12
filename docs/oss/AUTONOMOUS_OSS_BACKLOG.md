@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Kanvis layers
+
+- [Saved Daily layers](KANVIS_DAILY_LAYERS.md) adapt the pinned Kanvis timeline move and named caption positions. Test one native SVG motion template on Windows against the existing FFmpeg alpha path when an animated brand asset is needed. Leave external motion packs, Remotion intake and MCP edits pending separate component and rights checks.
+
 ## December 10 additions
 
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.
@@ -7,6 +11,10 @@
 - Evaluate Scene's attributed camera prompts and normalized gate math for the existing Creative Library. Share Unslop evidence with the design chat. Leave HAMi for a Linux GPU cluster and Vidu-S3 for separately authorized infrastructure and license review.
 - Defer stable-ts after the [same-model Windows trial](FROZEN_WORD_ALIGNMENT_20261212.md). Reopen direct Faster Whisper alignment only for explicitly confirmed text, with manually inspected bilingual timing references, an absent-word test, a user-visible preview and separate saved versions. Continue comparing independently useful components without a new ASR dependency.
 - Defer AutoSubs timestamp snapping for automatic selection after the [long dialogue replay](DIALOGUE_CUT_EDGES_20261212.md). Evaluate a precise zero-duration edge warning on an existing Review candidate, including a previously saved suggestion and a manually checked Russian dialogue. Preserve the suggested range until the operator changes it.
+
+## Original Daily audio
+
+- [Saved Daily audio](DAILY_AUDIO_SOURCES.md) qualifies the Audacity LOF importer and adds a Factory editing ZIP option for original WAVs. Try one editor-compatible OTIO source-track bundle using these same verified audio inputs and an explicit mix policy.
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 

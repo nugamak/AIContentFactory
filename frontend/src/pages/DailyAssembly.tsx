@@ -16,7 +16,9 @@ type Choice = {digest:string; role:string; media:string; provider?:string; grant
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
-interface Edition {job_id:string; narration:Grant|null; partner_banner?:BannerGrant; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
+type CaptionPosition = "top"|"middle"|"bottom";
+interface Edition {job_id:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
+  caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
 interface Options { packet_sha256:string; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
@@ -27,7 +29,7 @@ interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void;
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
 
-function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
+function EditSourceDownload({path, jobId, audioSources = false}: {path: string; jobId: string; audioSources?: boolean}) {
   const t = useLocalCopy();
   const activeRequest = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
     setBusy(true);
     setProblem("");
     try {
-      await downloadEditSource(path, `edit-source-${jobId}.zip`,
+      await downloadEditSource(path, `edit-source-${audioSources ? "audio-" : ""}${jobId}.zip`,
         AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]));
     } catch (error) {
       if (!controller.signal.aborted) setProblem(errorMessage(error));
@@ -51,7 +53,8 @@ function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
   }
   return <div>
     <Button variant="ghost" disabled={busy} onClick={() => void download()}>
-      {t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
+      {audioSources ? t("Скачать комплект с исходными WAV", "Download bundle with original WAVs")
+        : t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
     </Button>
     {problem && <p role="alert">{t("Не удалось скачать комплект.", "Could not download the editing bundle.")} {problem}</p>}
   </div>;
@@ -80,6 +83,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const [local,setLocal]=useState<Record<string,LineDraft>>({});
   const [bed,setBed]=useState<Grant|null>(null);
   const [banner,setBanner]=useState<BannerDraft|null>(null);
+  const [captionPosition,setCaptionPosition]=useState<CaptionPosition>("bottom");
   const [edition,setEdition]=useState("");
   const [inputVersion,setInputVersion]=useState(0);
   const [wav,setWav]=useState<File|null>(null), [rights,setRights]=useState<"OWN"|"LICENSED">("OWN");
@@ -102,10 +106,11 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const confirmed=!!packet && confirmedPacket===packet;
   const sendToReview=!!packet && reviewConsentPacket===packet;
   const record=job.data, running=active(record?.state), manualRetry=retryable(record?.state);
+  const savedEdition=options.data?.history?.find(h=>h.job_id===edition);
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
-  const canSendAutomatically=canReview && complete && !wav && !bed && shots.every(s => {
+  const canSendAutomatically=canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
     const line=local[s.scene_id];
     return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
       !!s.saved_dialogue && line?.caption.trim()===s.saved_dialogue && !!line.evidence.trim() && !!(line.file || line.grant);
@@ -115,11 +120,21 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     setConfirmedPacket(null);
     setReviewConsentPacket(null);
   }
+  function restoreLayers(saved:Edition) {
+    setBanner(saved.partner_banner ?? null);
+    setCaptionPosition(saved.caption_position ?? "bottom");
+    resetConfirmations();
+    setRightsForJob(null);
+  }
   function restore(value:string) {
     const saved=options.data?.history?.find(h=>h.job_id===value);
     if(!saved)return;
-    setBanner(saved.partner_banner ?? null);
-    setEdition(value);resetConfirmations();setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
+    restoreLayers(saved);
+    if(saved.current_entry) {
+      setObservedId(saved.job_id);
+      setQueuedThroughReview(false);
+    }
+    setEdition(value);setBed(saved.narration);setWav(null);setInputVersion(v=>v+1);
     const entries=Object.entries(saved.takes);
     setChoices(Object.fromEntries(entries.map(([id,take])=>[id,take.digest])));
     setPushIn(Object.fromEntries(entries.map(([id,take])=>[id,take.push_in])));
@@ -161,6 +176,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     }
     const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
       ...(partner ? {partner_banner:partner} : {}),
+      ...(captionPosition !== "bottom" ? {caption_position:captionPosition} : {}),
       push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
       ...(manualRetry?{previous_job_id:record?.job_id}:{}),
       ...(narration?{narration}:{})};
@@ -267,8 +283,19 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
       <label>{t("Основание использования записи","Basis for using this recording")}
         <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);resetConfirmations();}}/></label></>}
-    <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled}
+    <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled} editLayers
       onChange={next=>{setBanner(next);resetConfirmations();setRightsForJob(null);}}/>
+    <label className="field">{t("Положение субтитров реплик","Dialogue caption position")}
+      <select className="input" value={captionPosition} disabled={disabled} onChange={e=>{
+        setCaptionPosition(e.target.value as CaptionPosition);resetConfirmations();setRightsForJob(null);
+      }}>
+        <option value="top">{t("Сверху","Top")}</option><option value="middle">{t("По центру","Middle")}</option>
+        <option value="bottom">{t("Снизу","Bottom")}</option>
+      </select>
+    </label>
+    {savedEdition && <div><Button variant="ghost" disabled={disabled} onClick={()=>{
+      restoreLayers(savedEdition);
+    }}>{t("Отменить правки слоёв","Undo layer changes")}</Button></div>}
     <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete||!validBanner(banner)}
       onChange={e=>setConfirmedPacket(e.target.checked?packet??null:null)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
     {canSendAutomatically && !manualRetry && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
@@ -306,6 +333,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       <a download href={url("video")}>{t("Скачать видео","Download video")}</a>
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
       {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")} jobId={record.job_id}/>}
+      {record.job_id && (receipt.audio === "recorded_narration" || receipt.audio === "take_dialogue_mix") && <EditSourceDownload key={record.job_id+":audio"}
+        path={url("edit-source.zip")+"&include_audio_sources=true"} jobId={record.job_id} audioSources/>}
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
     {ready && canReview && !queuedThroughReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">
