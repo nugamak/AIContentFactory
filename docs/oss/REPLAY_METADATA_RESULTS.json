@@ -1,0 +1,74 @@
+{
+  "tubehaus_git_blob": "a8d898a746388283bd358e9e8ed6e61dbeca2c1b",
+  "yt_dlp_extractor_git_blob": "fe960f68b327b15265fc90b275d15899cc93b77f",
+  "yt_dlp_wheel_sha256": "68889fa4cd4a5fc89487cd0c53bb7e33ec1ec8213df249604a6a6bb7adde1992",
+  "fixture_results": {
+    "equal_intervals": {
+      "tubehaus_count": 10,
+      "tubehaus_span_s": 20.0,
+      "tubehaus_peak_s": 1.0,
+      "yt_dlp_count": 10,
+      "yt_dlp_valid_intervals": 10,
+      "tubehaus_equal_spacing_max_start_error_s": 0.0
+    },
+    "gaps_and_uneven_intervals": {
+      "tubehaus_count": 11,
+      "tubehaus_span_s": 24.0,
+      "tubehaus_peak_s": 1.0,
+      "yt_dlp_count": 11,
+      "yt_dlp_valid_intervals": 11,
+      "tubehaus_equal_spacing_max_start_error_s": 1.273
+    },
+    "three_markers": {
+      "tubehaus_count": 0,
+      "tubehaus_span_s": 0,
+      "tubehaus_peak_s": null,
+      "yt_dlp_count": 3,
+      "yt_dlp_valid_intervals": 3,
+      "tubehaus_equal_spacing_max_start_error_s": null
+    },
+    "malformed_intervals": {
+      "tubehaus_count": 15,
+      "tubehaus_span_s": 24.0,
+      "tubehaus_peak_s": 1.0,
+      "yt_dlp_count": 14,
+      "yt_dlp_valid_intervals": 10,
+      "tubehaus_equal_spacing_max_start_error_s": null
+    },
+    "missing_markers": {
+      "tubehaus_count": 0,
+      "tubehaus_span_s": 0,
+      "tubehaus_peak_s": null,
+      "yt_dlp_count": 0,
+      "yt_dlp_valid_intervals": 0,
+      "tubehaus_equal_spacing_max_start_error_s": null
+    }
+  },
+  "factory_synthetic_video": {
+    "duration_us": 20000000,
+    "license": "creativeCommon",
+    "stored_heatmap": false
+  },
+  "factory_base": "ab35ac5460f33f7a17735f7cab6feae791acfeec",
+  "tubehaus_revision": "d793bdd674ddb63e8ef4fec1b1971a150bc736bd",
+  "yt_dlp_revision": "8e2116f51251506f0f041f089695a375b528ed4b",
+  "yt_dlp_release": "2026.12.06",
+  "live_official": {
+    "video_id": "YE7VzlLtp-4",
+    "data_api": {
+      "error": "PERMISSION_DENIED",
+      "status": 403,
+      "fields": "error"
+    },
+    "analytics_api": {
+      "error": "UNAUTHENTICATED",
+      "status": 401,
+      "fields": "error"
+    },
+    "oembed": {
+      "status": null,
+      "failure": "DNS resolution of www.youtube.com"
+    }
+  },
+  "decision": "DEFER"
+}

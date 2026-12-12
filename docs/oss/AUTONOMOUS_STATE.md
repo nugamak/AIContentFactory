@@ -10,6 +10,8 @@ The [nine-source comparison](REUSE_TRIALS_20261210.md) starts from Factory main 
 
 The follow-up above closes the paired CPU caption/alpha benchmark. Test the same installed local model natively through the established provider contract before changing providers. Collaborate with the design chat on Unslop guidance. Public TubeHaus reads require a reachable and authorized metadata source. Keep earlier production and portfolio work active.
 
+The [replay metadata qualification](REPLAY_METADATA_20261212.md) ran the pinned TubeHaus parser and yt-dlp extractor on the same fixtures, including gaps and malformed rows. An authorized creator Analytics report remains the viable source to qualify. The anonymous official calls returned 403 and 401, and public oEmbed remained unreachable in this environment.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)

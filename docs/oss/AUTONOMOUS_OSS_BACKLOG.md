@@ -5,6 +5,7 @@
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.
 - The [paired fframes trial](FFRAMES_PAIRED_20261211.md) retains the current renderer. Reopen the optional karaoke layer with real word timings, a native Windows run, and an editor-compatible alpha deliverable. Qualify native Magnitude and Strata through the same provider contract and measure memory, timings and structured RU/EN output on the same model.
 - Evaluate Scene's attributed camera prompts and normalized gate math for the existing Creative Library. Share Unslop evidence with the design chat. Leave HAMi for a Linux GPU cluster and Vidu-S3 for separately authorized infrastructure and license review.
+- The [TubeHaus and yt-dlp replay comparison](REPLAY_METADATA_20261212.md) confirms the value of interval-preserving data and the need for an authorized source. Reopen for creator-owned Analytics when a channel and video are available. Keep public Discovery on its current provider.
 
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
