@@ -1,0 +1,15 @@
+# Overlong word timing in Review
+
+Factory reproduced the saved TS3003a transcript byte-for-byte from the same 120-second AMI audio excerpt on Windows. The existing pinned CTranslate2 Small model ran on four CPU threads with int8 computation. No model or audio was downloaded for the replay.
+
+Word 20 (zero-based) already spans **10.600 s** in the Faster Whisper segment generator on the compacted decode clock, from 8.640 to 19.240 s. Upstream restores those boundaries to 20.030–30.630 s on the excerpt clock. Factory's seconds-to-microseconds adapter and sanitizer preserve them. The persisted transcript SHA-256 remains `c4976ab9986a8e1cd17494b7331541327fdcfd3fafce40692ff171f04ed84484`. This locates the anomaly in the upstream word timing. The replay does not establish a corrected text or a new boundary.
+
+The original meeting interval is 40.030–50.630 s. Published AMI alignments contain 28 intersecting words across three speaker files. The annotation timestamps are aligned references. The existing saved VAD covers 8.946 s in the interval. Five of 106 waveform windows of 100 ms were at or above −40 dBFS. The recovery planner recorded no recovery candidates or attempts. Its merged word intervals count the overlong word as coverage over speech. This makes coverage alone insufficient to catch this failure. [AMI audio and annotations, CC BY 4.0](https://groups.inf.ed.ac.uk/ami/download/) · [Faster Whisper 1.2.1 timing source](https://github.com/SYSTRAN/faster-whisper/blob/65882eee9f5cdbeeb2d877f1131d48cf241b327d/faster_whisper/transcribe.py) · [Factory recovery planner](../../factory/backend/asr/coverage.py).
+
+## Advisory in Review
+
+On six saved AMI excerpts and three saved Russian conversations, one of 1,866 words met an inclusive eight-second screen. It is the reproducible AMI anomaly. The largest observed word below the screen was 2.480 s. The nine excerpts do not establish precision for longer or atypical speech generally. The UI describes an unusual interval and asks for verification against the source audio. [Russian source and license](https://huggingface.co/datasets/datahiveai/russian-conversations-sample/tree/1d22534f5a9ef4a377bc42faeb456d456ce29850).
+
+Review shows the affected source interval beside the saved cut or current draft. The first- and last-word controls expose that advisory as a description when it applies to the selected cut. The existing boundary warning, save, render and approval behavior use the existing timestamps. No ASR, subtitle output or stored artifact is rewritten. Whole-composition items and old ranges without word indices are excluded.
+
+The RU/EN browser cases exercise the 8.000 s threshold and the observed 10.600 s duration. They verify the visible source interval, accessible description, continued save availability, and the change in advisory when the draft excludes the word while the saved cut still contains it. The 2.480 s example remains below the screen. The test uses synthetic DTOs and verifies that changing the draft issues no write.
