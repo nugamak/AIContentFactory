@@ -1,0 +1,36 @@
+{
+  "upstream": "yt-dlp/yt-dlp",
+  "revision": "c404ebb1d95c121005dccef65b551abe3b785cca",
+  "extractor_git_blob": "20613fe4dcd31af7a5b8b1e39cb75d4f6abf2dd9",
+  "archive_sha256": "14fac8e2f0c8f0094bf10ac2934f797b57e69fb10b0281cc3f7fba6360e5b0ea",
+  "previous_wheel_sha256": "68889fa4cd4a5fc89487cd0c53bb7e33ec1ec8213df249604a6a6bb7adde1992",
+  "fixture_origin": "Synthetic marker cases from Factory PR 158",
+  "environment": "Windows AMD64, Python 3.14.7, socket connections blocked",
+  "cases": {
+    "equal_intervals": {
+      "returned": 10,
+      "valid": 10,
+      "all_rows_equal_to_release_2026_12_6": true
+    },
+    "gaps_and_uneven_intervals": {
+      "returned": 11,
+      "valid": 11,
+      "all_rows_equal_to_release_2026_12_6": true
+    },
+    "three_markers": {
+      "returned": 3,
+      "valid": 3,
+      "all_rows_equal_to_release_2026_12_6": true
+    },
+    "malformed_intervals": {
+      "returned": 14,
+      "valid": 10,
+      "all_rows_equal_to_release_2026_12_6": true
+    },
+    "missing_markers": {
+      "returned": 0,
+      "valid": 0,
+      "all_rows_equal_to_release_2026_12_6": true
+    }
+  }
+}
