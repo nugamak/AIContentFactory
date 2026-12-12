@@ -20,11 +20,32 @@ URL = f"http://{HOST}:{PORT}/"
 def local_settings(root: Path) -> Settings:
     # Never point the preview at an existing operator DB, even via .env.
     data = root / "data" / "desktop-local"
-    return Settings(
+    settings = Settings(
         _env_file=data / "tools.env", project_root=root, configs_dir=root / "configs",
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=False,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
     )
+    try:
+        folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
+        if folder.is_absolute():
+            settings.avatar_piper_models = folder
+    except (OSError, ValueError):
+        pass  # An optional model location must never prevent startup.
+    return settings
+
+
+def select_voice_folder(settings: Settings, model: Path) -> str:
+    """Let the desktop owner choose data, never an executable or its trusted digest."""
+    from factory.backend.avatar import piper_speech
+    from factory.backend.core.atomic import write_atomic
+
+    for profile, (stem, *_) in piper_speech.VOICES.items():
+        if model.name == stem + ".onnx":
+            candidate = settings.model_copy(update={"avatar_piper_models": model.parent})
+            piper_speech.verified_paths(candidate, profile)
+            write_atomic(settings.data_dir / "voice-folder.txt", str(model.parent).encode("utf-8"))
+            return profile
+    raise ValueError("Unsupported voice")
 
 
 @contextmanager
@@ -101,7 +122,7 @@ def serve(settings: Settings, sock: socket.socket, stop: threading.Event,
 
 def main() -> None:
     import tkinter as tk
-    from tkinter import messagebox, ttk
+    from tkinter import filedialog, messagebox, ttk
 
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w")
@@ -133,9 +154,31 @@ def main() -> None:
             error.append("Не удалось запустить студию. Проверьте сборку и локальные инструменты. "
                          f"({type(exc).__name__})")
 
+    def choose_voice() -> None:
+        settings = local_settings(PROJECT_ROOT)
+        if not settings.avatar_piper_bin or not settings.avatar_piper_sha256:
+            messagebox.showinfo("Piper", "В этой сборке нет настроенной программы Piper. "
+                                "Используйте WAV или сборку с проверенным Piper.", parent=root)
+            return
+        selected = filedialog.askopenfilename(
+            parent=root, title="Папка голосов · выберите модель Денис или Джо",
+            filetypes=[("Piper ONNX", "*.onnx")],
+        )
+        if not selected:
+            return
+        try:
+            select_voice_folder(settings, Path(selected))
+        except (OSError, ValueError):
+            messagebox.showerror("Piper", "Не удалось проверить версию Piper, модель или её JSON. "
+                                 "Прежняя папка сохранена.", parent=root)
+            return
+        messagebox.showinfo("Piper", "Проверка пройдена. После перезапуска студия будет искать оба "
+                            "голоса в новой папке. Проверьте их в разделе ИИ-провайдеров.", parent=root)
+
     def close() -> None:
         state.set("Завершение работы…")
         launch.configure(state="disabled")
+        voice.configure(state="disabled")
         finish.configure(state="disabled")
         stop.set()
 
@@ -149,11 +192,14 @@ def main() -> None:
         if ready.is_set() and not stop.is_set():
             state.set(f"Студия готова · {URL}")
             launch.configure(state="normal")
+            voice.configure(state="normal")
         root.after(200, poll)
 
     launch = ttk.Button(panel, text="Открыть Factory", state="disabled",
                         command=lambda: webbrowser.open(URL))
     launch.pack(fill="x", pady=4)
+    voice = ttk.Button(panel, text="Выбрать папку голосов Piper…", state="disabled", command=choose_voice)
+    voice.pack(fill="x", pady=4)
     finish = ttk.Button(panel, text="Остановить и закрыть", command=close)
     finish.pack(fill="x", pady=4)
     root.protocol("WM_DELETE_WINDOW", close)

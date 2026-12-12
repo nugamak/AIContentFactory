@@ -22,12 +22,17 @@ executable and pinned model pair. Never insert secrets in this file.
    The launcher holds 127.0.0.1 port 4771 and starts the regular web app and
    CPU worker. A second launch cannot take that port. If startup fails, check
    the build and the local logs. Do not stop a different process to free the port.
-2. Select an account and a saved storyboard in Daily. For a manual run, attach
+2. With a trusted Piper executable and its deployment hash in place, use
+   **Выбрать папку голосов Piper…** in the launcher to select one supported
+   ONNX file. The adjacent JSON and all three hashes must match. This sets
+   the local folder for both voices on next launch. Verify the available
+   profiles under AI Providers before selecting a character voice.
+3. Select an account and a saved storyboard in Daily. For a manual run, attach
    the allowed takes and WAVs, or synthesize the saved lines with a configured
    voice. Only confirm rights you have. Assemble and hand off to Review.
-3. In Review create the master if necessary. Select the current master and use
+4. In Review create the master if necessary. Select the current master and use
    **Download master**. Selecting or downloading does not approve the video.
-4. Use **Остановить и закрыть** to drain the worker. Closing the browser alone
+5. Use **Остановить и закрыть** to drain the worker. Closing the browser alone
    leaves the service running. Reopen using the same shortcut to resume.
 
 The profile owns a separate database and media in `data/desktop-local`.

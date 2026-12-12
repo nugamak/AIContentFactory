@@ -5,6 +5,7 @@ from hashlib import sha256
 import pytest
 from fastapi.testclient import TestClient
 
+from factory import desktop
 from factory.backend.api.app import create_app
 from factory.backend.avatar import piper_speech
 from factory.backend.core import comfy_wire, ffmpeg
@@ -37,6 +38,18 @@ def test_daily_voice_check_requires_explicit_request_and_exact_files(migrated, t
             assert response.status_code == 200 and str(tmp_path) not in response.text
             return response.json()["voices"][profile]
         assert status() == "VERIFIED"
+        preview = desktop.local_settings(tmp_path).model_copy(update={
+            "avatar_piper_bin": exe, "avatar_piper_sha256": binary,
+        })
+        assert desktop.select_voice_folder(preview, model) == profile
+        assert desktop.local_settings(tmp_path).avatar_piper_models == tmp_path
+        bad = tmp_path / "other"
+        bad.mkdir()
+        (bad / config.name).write_bytes(config.read_bytes())
+        (bad / model.name).write_bytes(b"tampered")
+        with pytest.raises(ValueError):
+            desktop.select_voice_folder(preview, bad / model.name)
+        assert desktop.local_settings(tmp_path).avatar_piper_models == tmp_path
         for file in (model, config, exe):
             original = file.read_bytes()
             file.write_bytes(b"changed")
