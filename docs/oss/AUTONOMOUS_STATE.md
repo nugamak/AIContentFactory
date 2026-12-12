@@ -180,6 +180,8 @@ The OSS workstream owns research, isolated prototypes, product improvements and 
 
 ## Portfolio coverage and encode measurements
 
+The [overnight ranked review](OSS_OVERNIGHT_20261213.md) completes ranks 9–16. Local comparison validated five selected Windows components and added an accessibility check in [PR 171](https://github.com/nugamak/AIContentFactory/pull/171). The exact AMI replay traced the 10.600 s word to upstream Faster Whisper timing. The [advisory-only patch](https://github.com/nugamak/AIContentFactory/pull/172) exposes the source range in Review. The next ranked batch starts with OBS Studio, Remotion and Anime.js.
+
 The [popularity-ordered audit](POPULAR_OSS_AUDIT_20261212.md) assigned GitHub star counts to 220 of 221 documentation-only repositories. The first five advanced to source review. The current yt-dlp parser also passed a native Windows comparison against the previously tested wheel; four of fourteen malformed-case rows still require rejection. Continue from the ranked queue with taste-skill, impeccable, Whisper, Open Design and Playwright.
 
 The [next ranked batch](POPULAR_OSS_AUDIT_RANKS_6_TO_8_20261212.md) inspected and ran the taste-skill layout checker, Impeccable's static scanner and Whisper's SubRip writer on Windows. The design tools yielded one kit-specific wrapper requirement and one styling warning. Both subtitle writers retained an abnormally long cue derived from a 10.600 s saved AMI word. Continue with Open Design and Playwright. Check the AMI word independently before proposing a diagnostic for Review.
