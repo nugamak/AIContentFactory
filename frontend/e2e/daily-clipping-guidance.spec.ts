@@ -16,11 +16,13 @@ for (const en of [true, false]) {
     const render = social+"/daily/entries/b/assembly", job = "fixture-edit";
     const writes: string[] = [];
     const bundleGets: string[] = [];
+    const timelineGets: string[] = [];
     await page.route("**/api/**", route => {
       const req=route.request(), path=new URL(req.url()).pathname;
       if (req.method() !== "GET") {writes.push(req.method()+" "+path); return route.fulfill({status:403,json:{}});}
       if (path===social) return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],masters:[]}});
-      if (path===render+"-options") return route.fulfill({json:{packet_sha256:"a".repeat(64),shots:[]}});
+      if (path===render+"-options") return route.fulfill({json:{packet_sha256:"a".repeat(64),shots:[],
+        source_timeline_available:true}});
       if (path===render) return route.fulfill({json:{job_id:job,state:"COMPLETED",
         receipt:{sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.byteLength,
                  audio:en?"take_dialogue_mix":"silent_aac"}}});
@@ -31,6 +33,10 @@ for (const en of [true, false]) {
         bundleGets.push(req.url());
         if (bundleGets.length === 2) return route.fulfill({status:409,json:{detail:{code:"CUT_REFERENCE_PERMISSION_REQUIRED"}}});
         return route.fulfill({contentType:"application/zip",headers:{"Content-Disposition":'attachment; filename="edit-source-fixture-edit.zip"'},body:Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary")});
+      }
+      if (path===render+"/edit-source.otioz") {
+        timelineGets.push(new URL(req.url()).searchParams.get("job_id")??"");
+        return route.fulfill({contentType:"application/zip",body:Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary")});
       }
       if (path===social+"/daily") return route.fulfill({json:{timezone:"UTC",profile:null,plan_options:[],source_runs:[],current_clip_min_ms:28000,
         entries:[{...entry,id:"a",plan_name:"Bound",stage:"IN_REVIEW",run_id:failed.id,run_result:failed},
@@ -71,12 +77,19 @@ for (const en of [true, false]) {
     await expect(fresh.getByRole("alert")).toContainText(en?"Could not download the editing bundle.":"Не удалось скачать комплект.");
     expect(bundleGets).toHaveLength(2);
     const withAudio=fresh.getByRole("button",{name:en?"Download bundle with original WAVs":"Скачать комплект с исходными WAV"});
+    const otio=fresh.getByRole("button",{name:en?"Download OTIOZ with separate audio tracks":"Скачать OTIOZ с отдельными дорожками"});
     if (en) {
       const [audioBundle]=await Promise.all([page.waitForEvent("download"),withAudio.press("Enter")]);
       expect(audioBundle.suggestedFilename()).toBe("edit-source-audio-fixture-edit.zip");
       expect(new URL(bundleGets[2]!).searchParams.get("include_audio_sources")).toBe("true");
       expect(new URL(bundleGets[2]!).searchParams.get("job_id")).toBe(job);
-    } else await expect(withAudio).toHaveCount(0);
+      const [sourceTimeline]=await Promise.all([page.waitForEvent("download"),otio.press("Enter")]);
+      expect(sourceTimeline.suggestedFilename()).toBe("edit-source-fixture-edit.otioz");
+      expect(timelineGets).toEqual([job]);
+    } else {
+      await expect(withAudio).toHaveCount(0);
+      await expect(otio).toHaveCount(0);
+    }
     expect(writes).toEqual([]);
   });
 }

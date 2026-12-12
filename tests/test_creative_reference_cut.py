@@ -215,6 +215,84 @@ def test_portable_edit_project_shares_stream_budget_between_tracks():
     assert edit_timeline._copy_project_media(BytesIO(b"ok"), mix, remaining) == 0
 
 
+def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media(story, migrated, tmp_path, monkeypatch):
+    otio = pytest.importorskip("opentimelineio")
+    from factory.backend.jobs.states import ResourceClass
+    from factory.backend.workers.runner import Worker
+
+    api, engine, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    root = f"/api/accounts/gaming/social/daily/entries/{packet['entry_id']}/assembly"
+    options = api.get(root + "-options").json()
+    assert options["source_timeline_available"] is True
+    scene = options["shots"][1]["scene_id"]
+    narration, dialogue = owned_wave(3), owned_wave(1.37)
+    grants = []
+    for data in (narration, dialogue):
+        uploaded = api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=data)
+        uploaded.raise_for_status()
+        grants.append({"digest":uploaded.json()["digest"], "rights":"OWN", "evidence":"Synthetic local recording"})
+    queued = api.post(root, headers=UI, json={
+        "packet_sha256":packet["packet_sha256"], "choices":selected, "confirmed":True, "narration":grants[0],
+        "lines":[{**grants[1], "scene_id":scene, "visual_sha256":selected[1], "push_in":False, "caption":"Saved line"}],
+    })
+    queued.raise_for_status()
+    job = queued.json()["job_id"]
+    params, route = {"job_id":job}, root + "/edit-source.otioz"
+    assert api.get(route, params=params).status_code == 409
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    with monkeypatch.context() as optional:
+        optional.setattr(edit_timeline, "available", lambda: False)
+        assert api.get(route, params=params).json()["detail"]["code"] == "CUT_TIMELINE_EDITING_EXTRA_REQUIRED"
+    assert api.get(route.replace("/gaming/", "/food/"), params=params).status_code == 404
+    response = api.get(route, params=params)
+    response.raise_for_status()
+    assert response.headers["content-disposition"] == f'attachment; filename="edit-source-{job}.otioz"'
+    assert response.headers["cache-control"] == "private, no-store"
+    assert not list(migrated.temp_dir.glob("daily-otio-*"))
+    bundle = tmp_path / "downloaded.otioz"
+    bundle.write_bytes(response.content)
+    with ZipFile(bundle) as archive:
+        assert set(archive.namelist()) == {"version.txt", "content.otio", "media/picture.mp4",
+                                         "media/narration.wav", "media/dialogue-02.wav"}
+        assert archive.read("media/narration.wav") == narration
+        assert archive.read("media/dialogue-02.wav") == dialogue
+
+    transport = tmp_path / "transported.otioz"
+    bundle.rename(transport)
+    editor = edit_timeline.unpack_timeline(transport, tmp_path / "departure")
+    timeline = otio.adapters.read_from_file(str(editor))
+    assert timeline.metadata["factory"]["master_sha256"] == api.get(root+"/receipt", params=params).json()["sha256"]
+    assert [track.name for track in timeline.tracks] == ["Picture", "narration", "dialogue-02"]
+    assert timeline.audio_tracks()[1][-1].source_range.duration == otio.opentime.RationalTime(21920, 16000)
+    assert timeline.audio_tracks()[1].range_of_child(timeline.audio_tracks()[1][-1]).start_time.to_seconds() == 5
+    picture = editor.parent / "media/picture.mp4"
+    probe = ffmpeg.run(tools.ffprobe, ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(picture)])
+    assert probe.ok and probe.stdout.strip() == "video"
+
+    moved = editor.parent.rename(tmp_path / "received project")
+    assert not editor.exists()
+    editorial = moved / "editor-export.otio"
+    direct = timeline.audio_tracks()[1]
+    direct[0].source_range = otio.opentime.TimeRange(otio.opentime.RationalTime(0, 24), otio.opentime.RationalTime(144, 24))
+    direct[-1].media_reference.target_url = r"C:\former location\media\dialogue-02.wav"
+    otio.adapters.write_to_file(timeline, str(editorial))
+    relinked = moved / "relinked.otio"
+    assert cli.main(["relink-timeline", "--timeline", str(editorial), "--out", str(relinked)]) == 0
+    hydrated = otio.adapters.read_from_file(str(relinked))
+    relinked_dialogue = hydrated.audio_tracks()[1]
+    value = relinked_dialogue.range_of_child(relinked_dialogue[-1])
+    assert value.start_time.to_seconds() == 6 and value.duration.to_seconds() == pytest.approx(1.37)
+    assert {Path(clip.media_reference.target_url).parent for clip in hydrated.find_clips()} == {moved / "media"}
+    assert (moved / "media/dialogue-02.wav").read_bytes() == dialogue
+    broken = moved / "broken.otio"
+    (moved / "media/dialogue-02.wav").write_bytes(b"corrupted")
+    with pytest.raises(ValueError, match="differs from its manifest"):
+        edit_timeline.relink_timeline(editorial, broken)
+    assert not broken.exists()
+
+
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):
     _, engine, packet, selected, _, _ = story
     for slug, changed, choices, reason in [
