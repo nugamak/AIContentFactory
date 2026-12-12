@@ -180,6 +180,8 @@ The OSS workstream owns research, isolated prototypes, product improvements and 
 
 ## Portfolio coverage and encode measurements
 
+The [popularity-ordered audit](POPULAR_OSS_AUDIT_20261212.md) assigned GitHub star counts to 220 of 221 documentation-only repositories. The first five advanced to source review. The current yt-dlp parser also passed a native Windows comparison against the previously tested wheel; four of fourteen malformed-case rows still require rejection. Continue from the ranked queue with taste-skill, impeccable, Whisper, Open Design and Playwright.
+
 The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
 
 
