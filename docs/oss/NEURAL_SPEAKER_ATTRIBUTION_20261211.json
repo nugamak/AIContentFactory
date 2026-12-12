@@ -1,0 +1,242 @@
+{
+  "factory_base": "8977118d9f1df54481ef73f864ab788f927df00c",
+  "runtime": {
+    "os": "Windows",
+    "cpu": "Intel Core i7-10870H",
+    "device": "cpu",
+    "python": "3.11.14",
+    "torch": "2.15.0+cpu",
+    "torch_threads_per_process": 2,
+    "ffmpeg": "9.0.2",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "python_speech_features": "0.6",
+    "runtime_note": "Concurrent CPU processes. Inference times include MFCC and inference only."
+  },
+  "evaluation": {
+    "window_seconds": 0.4,
+    "minimum_positive_logit": 0,
+    "call_encoding": "0 and 1 are face indexes. A dash is an abstention.",
+    "audio_delay_control_ms": 1200,
+    "audio_delay_scoring": "Stress test against original visual speaker labels.",
+    "baseline_revision": "ef99346820be1e72b29b35e3be23406a7e9bc015",
+    "baseline_raw_reference_commit": "013cae8f89687ef1492b1fb71d0d97ab92ae571a",
+    "baseline_published_receipt_sha256": "943e1f62dc9c2b81b09bf787c7fb40469c9fba9bc38ebc6c28af1e29f463ca56",
+    "baseline_local_receipt_sha256": "5fc5ef85f374c9bcd80be0a794e87ec59126229ab7ca5d5bbfeb1f47de05420e",
+    "baseline_local_receipt_fields_match_published": [
+      "sha256",
+      "boxes",
+      "label_windows",
+      "verdicts",
+      "raw"
+    ],
+    "published_reference_replay": {
+      "model": "LR-ASD",
+      "fixture": "steel",
+      "matching_calls_per_variant": {
+        "original": 35,
+        "muted": 35,
+        "audio_delayed_1200ms": 35
+      },
+      "local_analyser_receipt_sha256": "a4f16474464f8f4a34546837f6dc9394508e7431b9735bc30c848b478478fa30"
+    }
+  },
+  "sources": {
+    "steel": {
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cb/Tears_of_Steel_1080p.webm/Tears_of_Steel_1080p.webm.360p.vp9.webm",
+      "source_sha256": "4a787dcd18245b5741e8fb1484de28aa157b9ff5ea4f6aa879d51673b9672b4a",
+      "prepared_sha256": "bb051a12cdd14d41a76a724eb9efb5536837f4deb5ce205b51fbb58a8f9d4a34",
+      "reference_label_windows": 24,
+      "baseline_raw_windows": "--000-001111111-1111----0--000-01111",
+      "baseline_raw_score": {
+        "correct": 14,
+        "wrong": 4,
+        "abstained": 6
+      },
+      "factory_general_shot_visible": 24
+    },
+    "wikimania": {
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5b/Wikimania_2026_%E2%80%93_Virtual_room_Interviews.webm/Wikimania_2026_%E2%80%93_Virtual_room_Interviews.webm.240p.vp9.webm",
+      "source_sha256": "186a13b008230379bcf3e3f6a29513a379ac4f5348e5a5d6e5d7d7795997a7fc",
+      "prepared_sha256": "f4da1d84fc8024293c88eab5b473660feb8794fd62ac60e7c411f7c7369e7bb1",
+      "reference_label_windows": 89,
+      "baseline_raw_windows": "---01111000--11110-111111-0-011-0111-01111-01-011111111111-0--1--00000-00010000-0--0101-000000000--000110",
+      "baseline_raw_score": {
+        "correct": 59,
+        "wrong": 13,
+        "abstained": 17
+      },
+      "factory_general_shot_visible": 89
+    }
+  },
+  "models": {
+    "Light-ASD": {
+      "revision": "ed38c232de5efe0261dbd68627c0ade7cdfe14eb",
+      "checkpoint_sha256": "d44bc3ea7baa8e0946fa3921311714a630ed8b90a1928fab0dbe30d918909317",
+      "sources": {
+        "steel": {
+          "local_analyser_receipt_sha256": "0dae14078d6ff15e0cb5ca155d873d0b57a927d88cdecb79c921647abd20cebe",
+          "model_load_s": 0.204,
+          "variants": {
+            "original": {
+              "windows": 35,
+              "attributed": 14,
+              "dual_positive": 1,
+              "labelled": 24,
+              "correct": 11,
+              "wrong": 0,
+              "abstained": 13,
+              "inference_and_mfcc_s": 61.388,
+              "calls": "---00-1111-------000----00-000-----"
+            },
+            "muted": {
+              "windows": 35,
+              "attributed": 0,
+              "dual_positive": 0,
+              "labelled": 24,
+              "correct": 0,
+              "wrong": 0,
+              "abstained": 24,
+              "inference_and_mfcc_s": 55.511,
+              "calls": "-----------------------------------"
+            },
+            "audio_delayed_1200ms": {
+              "windows": 35,
+              "attributed": 6,
+              "dual_positive": 0,
+              "labelled": 24,
+              "correct": 6,
+              "wrong": 0,
+              "abstained": 18,
+              "inference_and_mfcc_s": 68.433,
+              "calls": "---00----------------------0000----"
+            }
+          }
+        },
+        "wikimania": {
+          "local_analyser_receipt_sha256": "5100daeb3ef307271c394f3a8cc21117d08a51398e612da42b9a330865712a65",
+          "model_load_s": 0.192,
+          "variants": {
+            "original": {
+              "windows": 104,
+              "attributed": 62,
+              "dual_positive": 2,
+              "labelled": 89,
+              "correct": 55,
+              "wrong": 1,
+              "abstained": 33,
+              "inference_and_mfcc_s": 180.217,
+              "calls": "----11111111--1111-0-1111--11111111111-111-11111111-11111111111--0000---0-----0-0--0000--0--------------"
+            },
+            "muted": {
+              "windows": 104,
+              "attributed": 0,
+              "dual_positive": 0,
+              "labelled": 89,
+              "correct": 0,
+              "wrong": 0,
+              "abstained": 89,
+              "inference_and_mfcc_s": 169.751,
+              "calls": "--------------------------------------------------------------------------------------------------------"
+            },
+            "audio_delayed_1200ms": {
+              "windows": 104,
+              "attributed": 55,
+              "dual_positive": 0,
+              "labelled": 89,
+              "correct": 46,
+              "wrong": 3,
+              "abstained": 40,
+              "inference_and_mfcc_s": 150.355,
+              "calls": "-------11111111-11000-1-1111-1111111111111111-11111111111111111--0----------------00--0-----------------"
+            }
+          }
+        }
+      }
+    },
+    "LR-ASD": {
+      "revision": "1b6dcd2d8fc2895683de6508ec6294ec47d388ca",
+      "checkpoint_sha256": "85e6c77fc981595234790d1e128ebb60352d37726b2445e0ef8891e2512fe9e3",
+      "sources": {
+        "steel": {
+          "local_analyser_receipt_sha256": "450bf1f5468eeb2d584af3fb7dd57c72f448b76a436d290632985deb737d370b",
+          "model_load_s": 0.205,
+          "variants": {
+            "original": {
+              "windows": 35,
+              "attributed": 20,
+              "dual_positive": 0,
+              "labelled": 24,
+              "correct": 16,
+              "wrong": 0,
+              "abstained": 8,
+              "inference_and_mfcc_s": 50.728,
+              "calls": "---00-11111-------00----00000000000"
+            },
+            "muted": {
+              "windows": 35,
+              "attributed": 0,
+              "dual_positive": 0,
+              "labelled": 24,
+              "correct": 0,
+              "wrong": 0,
+              "abstained": 24,
+              "inference_and_mfcc_s": 44.732,
+              "calls": "-----------------------------------"
+            },
+            "audio_delayed_1200ms": {
+              "windows": 35,
+              "attributed": 17,
+              "dual_positive": 0,
+              "labelled": 24,
+              "correct": 14,
+              "wrong": 0,
+              "abstained": 10,
+              "inference_and_mfcc_s": 50.803,
+              "calls": "---00011-1111--------------00000000"
+            }
+          }
+        },
+        "wikimania": {
+          "local_analyser_receipt_sha256": "0a6e56649b4e33ac2b8eaa62b93ea9f4258c80035db6e350671236c8e4da9ecc",
+          "model_load_s": 0.165,
+          "variants": {
+            "original": {
+              "windows": 104,
+              "attributed": 74,
+              "dual_positive": 2,
+              "labelled": 89,
+              "correct": 66,
+              "wrong": 0,
+              "abstained": 23,
+              "inference_and_mfcc_s": 142.722,
+              "calls": "----11111111--11111--11111-1-1111111111111-111111111111111111111-00000--000000000-00000-00--------------"
+            },
+            "muted": {
+              "windows": 104,
+              "attributed": 0,
+              "dual_positive": 0,
+              "labelled": 89,
+              "correct": 0,
+              "wrong": 0,
+              "abstained": 89,
+              "inference_and_mfcc_s": 144.406,
+              "calls": "--------------------------------------------------------------------------------------------------------"
+            },
+            "audio_delayed_1200ms": {
+              "windows": 104,
+              "attributed": 66,
+              "dual_positive": 3,
+              "labelled": 89,
+              "correct": 58,
+              "wrong": 0,
+              "abstained": 31,
+              "inference_and_mfcc_s": 128.426,
+              "calls": "-------11111111--1----1-11-----11111111111111-111111111111111111-00-00000--000000000000000--------------"
+            }
+          }
+        }
+      }
+    }
+  }
+}
