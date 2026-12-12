@@ -4,6 +4,11 @@
 
 - [Saved Daily layers](KANVIS_DAILY_LAYERS.md) adapt the pinned Kanvis timeline move and named caption positions. Test one native SVG motion template on Windows against the existing FFmpeg alpha path when an animated brand asset is needed. Leave external motion packs, Remotion intake and MCP edits pending separate component and rights checks.
 
+## Ranked OSS reviews
+
+- [Ranks 9–16](OSS_OVERNIGHT_20261213.md) include five Windows component runs. Next inspect OBS Studio, Remotion and Anime.js. For Hyperframes, first compare one timed alpha layer with Factory FFmpeg on the same saved RU/EN captions. Preserve versioning and ignore hosted capabilities for that trial.
+- The [Playwright accessibility regression](https://github.com/nugamak/AIContentFactory/pull/171) and [AMI advisory](https://github.com/nugamak/AIContentFactory/pull/172) are independent product/test PRs. Retain the current subtitle timestamps. Gather manually checked timestamps with quiet and overlapping dialogue before proposing automatic repair.
+
 ## December 10 additions
 
 - Follow the [star-ranked queue](OSS_POPULARITY_QUEUE_20261212.csv) for the documentation-only cohort. The [first five source reviews](POPULAR_OSS_AUDIT_20261212.md) include a Windows parser retest for yt-dlp. The [next three reviews](POPULAR_OSS_AUDIT_RANKS_6_TO_8_20261212.md) record Windows runs of two scoped UI checks and a bilingual subtitle writer comparison. Continue with Open Design and Playwright. Independently inspect the saved 10.600 s AMI word against audio and coverage before revising any caption timing.
