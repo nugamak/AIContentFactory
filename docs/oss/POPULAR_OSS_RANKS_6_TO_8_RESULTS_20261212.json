@@ -1,0 +1,215 @@
+{
+  "factory_base": "3385ad240200f48abf6724a511d52ccc7330a881",
+  "taste_skill": {
+    "revision": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+    "git_blobs": {
+      "skills/taste-skill/assets/layout/check.mjs": "32c212663abc3ffd5e7a8f3e0ec52d9ad20a1be1",
+      "skills/taste-skill/assets/layout/layout-check.js": "aa1ba2bd6855c6547b669736dbc29c9d1b9a2826",
+      "skills/taste-skill/assets/layout/heroes.json": "bf642fafa8ae19870129b4bc566a3ede8c82fe8c"
+    },
+    "environment": "Windows AMD64, Node 24.14.1, Chrome 158.0.8127.109",
+    "application_fixture": "frontend/e2e/fixtures/review-r409.ts",
+    "review_exit_code": 1,
+    "review_rows": [
+      {
+        "vw": 1440,
+        "vh": 900,
+        "findings": [
+          {
+            "rule": "container",
+            "where": "page",
+            "detail": "no .wrap"
+          }
+        ],
+        "size": "1440x900",
+        "overflowX": false
+      },
+      {
+        "vw": 390,
+        "vh": 844,
+        "findings": [
+          {
+            "rule": "container",
+            "where": "page",
+            "detail": "no .wrap"
+          }
+        ],
+        "size": "390x844",
+        "overflowX": false
+      },
+      {
+        "vw": 320,
+        "vh": 700,
+        "findings": [
+          {
+            "rule": "container",
+            "where": "page",
+            "detail": "no .wrap"
+          }
+        ],
+        "size": "320x700",
+        "overflowX": false
+      }
+    ],
+    "overflow_control_exit_code": 1,
+    "overflow_control_rows": [
+      {
+        "vw": 1440,
+        "vh": 900,
+        "findings": [
+          {
+            "rule": "container",
+            "where": "page",
+            "detail": "no .wrap"
+          }
+        ],
+        "size": "1440x900",
+        "overflowX": false
+      },
+      {
+        "vw": 390,
+        "vh": 1407,
+        "findings": [
+          {
+            "rule": "container",
+            "where": "page",
+            "detail": "no .wrap"
+          },
+          {
+            "rule": "overflow-x",
+            "where": "page",
+            "detail": "the page scrolls sideways"
+          }
+        ],
+        "size": "390x844",
+        "overflowX": true
+      }
+    ],
+    "independent_browser_check": [
+      {
+        "width": 1440,
+        "height": 900,
+        "render_master_visible": true,
+        "first_word_visible": true,
+        "client_width": 1440,
+        "scroll_width": 1440,
+        "review_approval_left_border": "2px",
+        "review_approval_has_saved_version": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "render_master_visible": true,
+        "first_word_visible": true,
+        "client_width": 390,
+        "scroll_width": 390,
+        "review_approval_left_border": "2px",
+        "review_approval_has_saved_version": true
+      },
+      {
+        "width": 320,
+        "height": 700,
+        "render_master_visible": true,
+        "first_word_visible": true,
+        "client_width": 320,
+        "scroll_width": 320,
+        "review_approval_left_border": "2px",
+        "review_approval_has_saved_version": true
+      }
+    ]
+  },
+  "impeccable": {
+    "source_head": "d5d8b7526ed8818e8715ae446ed60dc3d949c900",
+    "tested_release_tag": "engine-v0.1.46",
+    "tested_release_commit": "eb21d3066213e69b530a2a4c19fab094b41017af",
+    "windows_binary_sha256": "f5e6080bfc6fa27c066e2cbbdb3e08301cf380052a5192245d9f636be11d683b",
+    "tested_rule_git_blob": "4fb00390f0da537708ceed0795e005502edc642a",
+    "version": "0.1.46+engine",
+    "target_files": [
+      "frontend/src/review/Transcript.tsx",
+      "frontend/src/styles/review.css",
+      "frontend/src/creative/ShotRevisionPreview.tsx"
+    ],
+    "exit_code": 2,
+    "findings": [
+      {
+        "file": "frontend/src/styles/review.css",
+        "antipattern": "side-tab",
+        "line": 109,
+        "snippet": "border-left:2px solid var(--accent)",
+        "severity": "warning"
+      }
+    ]
+  },
+  "whisper_subrip_component": {
+    "upstream_commit": "86098128c0b4f24f0e2aa2994de830614b474227",
+    "utils_git_blob": "79658fc751882c54fd1fe0dc015281ee19cdbecb",
+    "environment": "Windows AMD64 Python 3.14.7, stdlib caption writers",
+    "cases": {
+      "en_ami_ts3003a": {
+        "transcript_sha256": "c4976ab9986a8e1cd17494b7331541327fdcfd3fafce40692ff171f04ed84484",
+        "source_us": 30000000,
+        "output_us": 19600000,
+        "pause_cuts": 3,
+        "input_words": 21,
+        "factory": {
+          "cues": 8,
+          "nonpositive": 0,
+          "overlapping_adjacent": 0,
+          "end_after_clip": 0,
+          "longest_cue_ms": 10190,
+          "longest_text_line": 23
+        },
+        "whisper_word_wrapping": {
+          "cues": 3,
+          "nonpositive": 0,
+          "overlapping_adjacent": 0,
+          "end_after_clip": 0,
+          "longest_cue_ms": 11490,
+          "longest_text_line": 40
+        }
+      },
+      "ru_datahive_000014": {
+        "transcript_sha256": "f6b7058e8829f1f4660d21ea7cf50583e01cf5b93bfca7e981f78c41ec7f1970",
+        "source_us": 30000000,
+        "output_us": 25200000,
+        "pause_cuts": 1,
+        "input_words": 57,
+        "factory": {
+          "cues": 16,
+          "nonpositive": 0,
+          "overlapping_adjacent": 0,
+          "end_after_clip": 0,
+          "longest_cue_ms": 2220,
+          "longest_text_line": 32
+        },
+        "whisper_word_wrapping": {
+          "cues": 9,
+          "nonpositive": 0,
+          "overlapping_adjacent": 0,
+          "end_after_clip": 0,
+          "longest_cue_ms": 3960,
+          "longest_text_line": 41
+        }
+      }
+    },
+    "literal_markup_control": {
+      "factory_escapes": true,
+      "whisper_writes_verbatim": true
+    },
+    "longest_factory_cue_en": {
+      "start_ms": 9410,
+      "end_ms": 19600,
+      "source_word_bounds_us": [
+        [
+          19810000,
+          20030000
+        ],
+        [
+          20030000,
+          30630000
+        ]
+      ]
+    }
+  }
+}

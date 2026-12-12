@@ -182,6 +182,8 @@ The OSS workstream owns research, isolated prototypes, product improvements and 
 
 The [popularity-ordered audit](POPULAR_OSS_AUDIT_20261212.md) assigned GitHub star counts to 220 of 221 documentation-only repositories. The first five advanced to source review. The current yt-dlp parser also passed a native Windows comparison against the previously tested wheel; four of fourteen malformed-case rows still require rejection. Continue from the ranked queue with taste-skill, impeccable, Whisper, Open Design and Playwright.
 
+The [next ranked batch](POPULAR_OSS_AUDIT_RANKS_6_TO_8_20261212.md) inspected and ran the taste-skill layout checker, Impeccable's static scanner and Whisper's SubRip writer on Windows. The design tools yielded one kit-specific wrapper requirement and one styling warning. Both subtitle writers retained an abnormally long cue derived from a 10.600 s saved AMI word. Continue with Open Design and Playwright. Check the AMI word independently before proposing a diagnostic for Review.
+
 The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
 
 
