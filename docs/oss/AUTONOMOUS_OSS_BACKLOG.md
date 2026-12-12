@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Kanvis layers
+
+- [Saved Daily layers](KANVIS_DAILY_LAYERS.md) adapt the pinned Kanvis timeline move and named caption positions. Test one native SVG motion template on Windows against the existing FFmpeg alpha path when an animated brand asset is needed. Leave external motion packs, Remotion intake and MCP edits pending separate component and rights checks.
+
 ## December 10 additions
 
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.
