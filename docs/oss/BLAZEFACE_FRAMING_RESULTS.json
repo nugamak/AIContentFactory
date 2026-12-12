@@ -1,0 +1,270 @@
+{
+  "model_sha256": "3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b",
+  "cascade_sha256": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0",
+  "baseline_sha256": "943e1f62dc9c2b81b09bf787c7fb40469c9fba9bc38ebc6c28af1e29f463ca56",
+  "reference_sha256": "4160dff38218b2ab830cc40924b34e571fc5967d070592ccc92fd8d9b214ede8",
+  "mediapipe": "1.3.0",
+  "opencv": "4.13.0",
+  "sample_stride": 6,
+  "confidence": 0.5,
+  "match_iou": 0.35,
+  "continuity_iou": 0.3,
+  "raw_output_sha256": "af4523afe3517ff9a739d7651c425b8559f5cf7584769b410241f3f73cd75260",
+  "factory_base": "8977118d9f1df54481ef73f864ab788f927df00c",
+  "render_replay": {
+    "factory_base": "82095740fa9251fbc6485d57237f874c7b105e13",
+    "receipt_sha256": "95acff1c79e6ef2c1107d26bd4067e22600ce5a10a26bbc6605f5473c15185a3",
+    "both_output_digests_and_stream_receipts_matched": true
+  },
+  "sdk_commit": "dd1d0716a979cc3c94803df6c65c0cde3c53726e",
+  "sdk_windows_wheel_sha256": "33fc43feb0c4d7d4afbf585493fc6061eb33a202fc2b759d798593f87f44dd93",
+  "model_revision": "6bc74b6a14695b84caafcfb763b14ee633f02f60",
+  "cascade_commit": "fe38fc608f6acb8b68953438a62305d8318f4fcd",
+  "runtime": {
+    "os": "Windows",
+    "device": "CPU XNNPACK",
+    "python": "3.11.14",
+    "numpy": "2.4.6",
+    "opencv_python_headless": "4.13.0.92",
+    "ffmpeg": "9.0.2"
+  },
+  "geometry_controls_passed": [
+    "start",
+    "continuity",
+    "missing_face",
+    "extra_face",
+    "partially_offscreen",
+    "overlap",
+    "discontinuity"
+  ],
+  "cases": {
+    "bridge": {
+      "input_sha256": "bb051a12cdd14d41a76a724eb9efb5536837f4deb5ce205b51fbb58a8f9d4a34",
+      "frames_source": 432,
+      "sample_count": 72,
+      "states": {
+        "start_pair": 4,
+        "continuous_pair": 52,
+        "missing_pair": 15,
+        "discontinuous": 1
+      },
+      "median_detector_ms": 12.36,
+      "median_cascade_ms": 118.753,
+      "annotated_frame_count": 10,
+      "annotated_faces": 16,
+      "annotated_pair_frames": 8,
+      "blazeface": {
+        "visible_faces_matched": 14,
+        "distinct_pair_frames": 7,
+        "extra_boxes_on_annotated_frames": 1
+      },
+      "cascade": {
+        "visible_faces_matched": 4,
+        "distinct_pair_frames": 1,
+        "extra_boxes_on_annotated_frames": 5
+      },
+      "fixed_box_points": 24,
+      "fixed_box_intersections": {
+        "blazeface_active": 8,
+        "blazeface_pair": 1,
+        "cascade_active": 3,
+        "cascade_pair": 0
+      },
+      "annotated_frame_results_columns": [
+        "frame",
+        "expected",
+        "blazeface_matched",
+        "blazeface_pair",
+        "blazeface_extras",
+        "cascade_matched",
+        "cascade_pair",
+        "cascade_extras",
+        "gate"
+      ],
+      "annotated_frame_results": [
+        [6, 2, 2, 1, 0, 2, 1, 1, "continuous_pair"],
+        [54, 2, 2, 1, 0, 1, 0, 1, "continuous_pair"],
+        [102, 2, 2, 1, 0, 0, 0, 1, "continuous_pair"],
+        [150, 2, 0, 0, 1, 0, 0, 0, "missing_pair"],
+        [198, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"],
+        [246, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"],
+        [294, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"],
+        [342, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [390, 0, 0, 0, 0, 0, 0, 1, "missing_pair"],
+        [426, 0, 0, 0, 0, 0, 0, 1, "missing_pair"]
+      ]
+    },
+    "panel": {
+      "input_sha256": "f4da1d84fc8024293c88eab5b473660feb8794fd62ac60e7c411f7c7369e7bb1",
+      "frames_source": 1259,
+      "sample_count": 210,
+      "states": {
+        "start_pair": 1,
+        "continuous_pair": 209
+      },
+      "median_detector_ms": 12.497,
+      "median_cascade_ms": 45.453,
+      "annotated_frame_count": 11,
+      "annotated_faces": 22,
+      "annotated_pair_frames": 11,
+      "blazeface": {
+        "visible_faces_matched": 22,
+        "distinct_pair_frames": 11,
+        "extra_boxes_on_annotated_frames": 0
+      },
+      "cascade": {
+        "visible_faces_matched": 11,
+        "distinct_pair_frames": 3,
+        "extra_boxes_on_annotated_frames": 0
+      },
+      "fixed_box_points": 89,
+      "fixed_box_intersections": {
+        "blazeface_active": 48,
+        "blazeface_pair": 34,
+        "cascade_active": 41,
+        "cascade_pair": 6
+      },
+      "annotated_frame_results_columns": [
+        "frame",
+        "expected",
+        "blazeface_matched",
+        "blazeface_pair",
+        "blazeface_extras",
+        "cascade_matched",
+        "cascade_pair",
+        "cascade_extras",
+        "gate"
+      ],
+      "annotated_frame_results": [
+        [6, 2, 2, 1, 0, 2, 1, 0, "continuous_pair"],
+        [126, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"],
+        [246, 2, 2, 1, 0, 2, 1, 0, "continuous_pair"],
+        [366, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [486, 2, 2, 1, 0, 2, 1, 0, "continuous_pair"],
+        [606, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [726, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"],
+        [846, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [966, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [1086, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [1206, 2, 2, 1, 0, 0, 0, 0, "continuous_pair"]
+      ]
+    },
+    "natural_motion": {
+      "input_sha256": "7ff7a1272620b71fb2139cacc84b41ef7349b8da538a54c3569c4d2e5c03f644",
+      "frames_source": 270,
+      "sample_count": 45,
+      "states": {
+        "missing_pair": 21,
+        "start_pair": 3,
+        "discontinuous": 3,
+        "continuous_pair": 17,
+        "extra_face": 1
+      },
+      "median_detector_ms": 12.569,
+      "median_cascade_ms": 90.167,
+      "annotated_frame_count": 12,
+      "annotated_faces": 18,
+      "annotated_pair_frames": 7,
+      "blazeface": {
+        "visible_faces_matched": 15,
+        "distinct_pair_frames": 5,
+        "extra_boxes_on_annotated_frames": 3
+      },
+      "cascade": {
+        "visible_faces_matched": 10,
+        "distinct_pair_frames": 3,
+        "extra_boxes_on_annotated_frames": 5
+      },
+      "annotated_frame_results_columns": [
+        "frame",
+        "expected",
+        "blazeface_matched",
+        "blazeface_pair",
+        "blazeface_extras",
+        "cascade_matched",
+        "cascade_pair",
+        "cascade_extras",
+        "gate"
+      ],
+      "annotated_frame_results": [
+        [6, 1, 1, 0, 0, 0, 0, 0, "missing_pair"],
+        [30, 2, 2, 1, 0, 0, 0, 0, "start_pair"],
+        [54, 2, 1, 0, 1, 0, 0, 1, "continuous_pair"],
+        [78, 2, 2, 1, 0, 1, 0, 0, "continuous_pair"],
+        [102, 2, 2, 1, 0, 2, 1, 0, "continuous_pair"],
+        [126, 2, 2, 1, 0, 2, 1, 0, "continuous_pair"],
+        [150, 2, 1, 0, 2, 1, 0, 0, "extra_face"],
+        [174, 2, 2, 1, 0, 2, 1, 0, "discontinuous"],
+        [198, 1, 0, 0, 0, 0, 0, 1, "missing_pair"],
+        [222, 1, 1, 0, 0, 1, 0, 1, "missing_pair"],
+        [246, 1, 1, 0, 0, 1, 0, 1, "missing_pair"],
+        [258, 0, 0, 0, 0, 0, 0, 1, "missing_pair"]
+      ]
+    },
+    "masked_control": {
+      "input_sha256": "cab04514ebb113470934f45aff2c015fcb9ced26ee257d148e9cadade2eb025b",
+      "frames_source": 600,
+      "sample_count": 100,
+      "states": {
+        "missing_pair": 27,
+        "start_pair": 26,
+        "continuous_pair": 13,
+        "extra_face": 25,
+        "discontinuous": 9
+      },
+      "median_detector_ms": 12.867,
+      "median_cascade_ms": 112.657,
+      "annotated_frame_count": 0,
+      "annotated_faces": 0,
+      "annotated_pair_frames": 0,
+      "blazeface": {
+        "visible_faces_matched": 0,
+        "distinct_pair_frames": 0,
+        "extra_boxes_on_annotated_frames": 0
+      },
+      "cascade": {
+        "visible_faces_matched": 0,
+        "distinct_pair_frames": 0,
+        "extra_boxes_on_annotated_frames": 0
+      },
+      "annotated_frame_results_columns": [
+        "frame",
+        "expected",
+        "blazeface_matched",
+        "blazeface_pair",
+        "blazeface_extras",
+        "cascade_matched",
+        "cascade_pair",
+        "cascade_extras",
+        "gate"
+      ],
+      "annotated_frame_results": []
+    }
+  },
+  "fallback_render": {
+    "selected_fallback": "FIT_BLUR",
+    "first_unsafe_frame": 0,
+    "unsafe_samples": 25,
+    "source_sha256": "7ff7a1272620b71fb2139cacc84b41ef7349b8da538a54c3569c4d2e5c03f644",
+    "outputs": {
+      "FIT_BLUR": {
+        "sha256": "604cf7a972d5013b5e94eee8991c7dc7c75b1526a4da4c52e22bb40b8ff79d12",
+        "codec_name": "h264",
+        "width": 270,
+        "height": 480,
+        "duration": "9.000000",
+        "nb_frames": "270",
+        "audio_packets_unchanged": 423
+      },
+      "CENTER": {
+        "sha256": "60d3541229f30c49e2ecf26dc305d4ab54637a575bed46d0fac9654b396df985",
+        "codec_name": "h264",
+        "width": 270,
+        "height": 480,
+        "duration": "9.000000",
+        "nb_frames": "270",
+        "audio_packets_unchanged": 423
+      }
+    }
+  }
+}
