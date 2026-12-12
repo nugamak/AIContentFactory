@@ -29,6 +29,8 @@ def refuse(code):
 
 FORMATS = {"image/png": ("png", "image2"), "image/jpeg": ("jpg", "image2"), "video/mp4": ("mp4", "mov")}
 SIZES = {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080)}
+DAILY_FPS = 24
+BANNER_MOTION = "slide-fade-v1"
 
 
 def _context(conn, slug, packet):
@@ -113,6 +115,10 @@ def banner_receipt(grant):
                "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
     if grant.get("width_percent", 60) != 60:
         receipt["width_percent"] = grant["width_percent"]
+    if grant.get("motion") == BANNER_MOTION:
+        receipt["motion"] = {"preset": BANNER_MOTION, "fps": DAILY_FPS,
+                             "first_frame": grant["start_s"] * DAILY_FPS,
+                             "end_frame_exclusive": grant["end_s"] * DAILY_FPS}
     return receipt
 
 
@@ -121,6 +127,7 @@ def _banner(conn, slug, grant, *, with_bytes):
     width = grant.get("width_percent", 60)
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= 15
             or type(width) is not int or not 25 <= width <= 90
+            or grant.get("motion") not in (None, BANNER_MOTION)
             or grant["rights"] not in {"OWN", "LICENSED"} or not 1 <= len(grant["evidence"].strip()) <= 300):
         refuse("CUT_BANNER_GRANT_INVALID")
     account = social_daily._account(conn, slug)
@@ -292,6 +299,17 @@ def _stage_caption_font(directory: Path) -> Path:
     return work
 
 
+def _banner_position_and_alpha(motion, scene_start_s):
+    """Evaluate the same zero-based edition clock on both FFmpeg filter inputs."""
+    first, end, fps = motion["first_frame"], motion["end_frame_exclusive"], motion["fps"]
+    offset = scene_start_s * fps - first
+    phase = f"clip(({{frame}}+({offset}))/{end - first},0,1)"
+    alpha = phase.format(frame="N")
+    y = phase.format(frame=f"round(t*{fps})")
+    return (f"H/12+H/24*(1-{y})",
+            f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*min(1,min(4*{alpha},4*(1-{alpha})))'")
+
+
 def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
             cache=None, lines=None, banner=None, caption_position="bottom"):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
@@ -330,12 +348,12 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
         if frame.get("camera_effect") == "push_in_2d":
             args += ["-pattern_type", "none"]
-            filters = push_in_filter(width, height, 24 * duration, 24)
+            filters = push_in_filter(width, height, DAILY_FPS * duration, DAILY_FPS)
         else:
-            filters = (f"setpts=PTS-STARTPTS,fps=24,scale={width}:{height}:force_original_aspect_ratio=decrease:"
+            filters = (f"setpts=PTS-STARTPTS,fps={DAILY_FPS},scale={width}:{height}:force_original_aspect_ratio=decrease:"
                        f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
             if demuxer == "image2":
-                args += ["-loop", "1", "-pattern_type", "none", "-framerate", "24"]
+                args += ["-loop", "1", "-pattern_type", "none", "-framerate", str(DAILY_FPS)]
         caption_input = None
         line = lines.get(frame.get("scene_id"))
         if line and line[1]:
@@ -350,17 +368,23 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
                         f"y=h*{CAPTION_Y[caption_position]}-th:enable='lt(t,{until:.9f})'")
         args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name]
         if banner and label["start_s"] < frame["end_s"] and label["end_s"] > frame["start_s"]:
-            first = max(0, label["start_s"] - frame["start_s"]) * 24
-            stop = min(duration, label["end_s"] - frame["start_s"]) * 24
+            first = max(0, label["start_s"] - frame["start_s"]) * DAILY_FPS
+            stop = min(duration, label["end_s"] - frame["start_s"]) * DAILY_FPS
             banner_width = width * label.get("width_percent", 60) // 100
+            y, alpha, image_clock = "H/12", "", []
+            clock = "n"
+            if motion := label.get("motion"):
+                y, alpha = _banner_position_and_alpha(motion, frame["start_s"])
+                y, clock = f"'{y}'", f"round(t*{DAILY_FPS})"
+                image_clock = ["-loop", "1", "-framerate", str(DAILY_FPS)]
             graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={banner_width}:{height // 6}:"
-                     f"force_original_aspect_ratio=decrease[logo];[scene][logo]overlay=x=(W-w)/2:y=H/12:"
-                     f"enable='gte(n,{first})*lt(n,{stop})'[branded]")
-            args += ["-f", "image2", "-pattern_type", "none", "-max_pixels", "4194304", "-i", graphic_name,
+                     f"force_original_aspect_ratio=decrease{alpha}[logo];[scene][logo]overlay=x=(W-w)/2:y={y}:"
+                     f"enable='gte({clock},{first})*lt({clock},{stop})'[branded]")
+            args += ["-f", "image2", *image_clock, "-pattern_type", "none", "-max_pixels", "4194304", "-i", graphic_name,
                      "-map", "[branded]", "-an", "-map_metadata", "-1", "-filter_complex_threads", "1", "-filter_complex", graph]
         else:
             args += ["-map", "0:v:0", "-an", "-map_metadata", "-1", "-filter_threads", "1", "-vf", filters]
-        args += ["-frames:v", str(24 * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
+        args += ["-frames:v", str(DAILY_FPS * duration), "-c:v", "libx264", "-threads", "2", "-preset", "veryfast"]
         if demuxer == "mov" and settings.reference_cut_video_crf is not None:
             args += ["-crf", str(settings.reference_cut_video_crf)]
         args += ["-pix_fmt", "yuv420p", name]
@@ -374,7 +398,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             if not encoded.ok:
                 refuse("CUT_SCENE_RENDER_FAILED")
         streams = _probe(probe, work / name, "mov", work, cancel)
-        if len(streams) != 1 or int(streams[0].get("nb_frames", 0)) != 24 * duration:
+        if len(streams) != 1 or int(streams[0].get("nb_frames", 0)) != DAILY_FPS * duration:
             refuse("CUT_REFERENCE_TOO_SHORT")
         segments.append(name)
         if cache:
@@ -414,7 +438,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     if (len(rows) != 2 or not any(r["codec_name"] == "aac" for r in rows)
             or (video.get("codec_name"), video.get("width"), video.get("height"),
                 video.get("nb_frames"), video.get("r_frame_rate"), video.get("duration"))
-               != ("h264", width, height, "360", "24/1", "15.000000")):
+               != ("h264", width, height, str(15 * DAILY_FPS), f"{DAILY_FPS}/1", "15.000000")):
         refuse("CUT_OUTPUT_MISMATCH")
     return output
 
@@ -456,7 +480,7 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
                    "plan_sha256": packet["plan_sha256"], "account_slug": slug, "frames": frames,
                    "output": output.name, "sha256": sha256_file(output), "size_bytes": output.stat().st_size,
-                   "dimensions": list(size), "duration_s": 15, "fps": 24,
+                   "dimensions": list(size), "duration_s": 15, "fps": DAILY_FPS,
                    "audio": "recorded_narration" if narration else "silent_aac",
                    "narration": narration[1] if narration else None,
                    "model": None, "approval": None}
