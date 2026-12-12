@@ -15,7 +15,7 @@ from factory.backend.api import deps
 from factory.backend.config.enums import ConfigLevel
 from factory.backend.database.base import write_transaction
 from factory.backend.jobs.control import read_state, write_state
-from factory.backend.services import integrations_service as integ
+from factory.backend.services import daily_tools, integrations_service as integ
 from factory.backend.services.account_service import list_accounts
 from factory.backend.services.config_service import GLOBAL_ENTITY_ID, latest_version
 from factory.backend.services.costs_service import costs_today
@@ -68,6 +68,11 @@ def connections(session: ReadSession) -> list[dict[str, Any]]:
 @router.get("/providers")
 def providers(settings: SettingsDep, engine: EngineDep) -> dict[str, Any]:
     return integ.providers(settings, engine)
+
+
+@router.post("/providers/daily-check/{task}")
+def check_daily_tool(task: daily_tools.Task, settings: SettingsDep) -> dict[str, Any]:
+    return daily_tools.inspect_task(settings, task)
 
 
 @router.post("/providers/{provider}/model-catalog")
