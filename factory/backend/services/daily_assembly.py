@@ -14,6 +14,7 @@ from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
 from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
+from factory.backend.pipeline.storage import daily_cut_prefix
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
 from factory.backend.services import daily_dialogue
@@ -246,7 +247,7 @@ def render(ctx):
     ctx.check_cancelled()
     _space(ctx.settings, ctx.temp_dir)
     _space(ctx.settings, ctx.settings.db_path.parent)
-    with tempfile.TemporaryDirectory(dir=ctx.temp_dir) as directory:
+    with tempfile.TemporaryDirectory(dir=ctx.temp_dir, prefix=daily_cut_prefix(ctx.lease.job_id)) as directory:
         out = Path(directory) / "output"
         cache = TakeCache(ctx.engine, p["account_id"], ctx.lease.job_id, STAGE)
         receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
