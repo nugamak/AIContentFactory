@@ -417,6 +417,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           : videoMode === "master" ? c.masterHint : c.previewHint}</p>
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
+          {videoMode === "master" && masterSelected && artifact && src && !mediaFailed &&
+            !changed && !conflict && !queryError && !busy &&
+            <a className="btn" href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
+              {lang === "ru" ? "Скачать master" : "Download master"} · {savedVersion} (MP4)
+            </a>}
           <dl><dt>{c.sourceTime}</dt><dd className="mono">{playbackRange ? `${time(playbackRange.start_us)} → ${time(playbackRange.end_us)}` : "—"}</dd></dl>
         </section>
         {!whole && <div className="review-range-controls" hidden={mobile && view === "preview"}>

@@ -1,0 +1,60 @@
+"""Local desktop startup with a temporary profile, no network providers or model bundles."""
+from __future__ import annotations
+
+import shutil
+
+import pytest
+from sqlalchemy import select, update
+
+from factory import desktop
+from factory.backend.database.base import make_engine
+from factory.backend.database.models import Account
+from factory.backend.database.migrate import current_revision, head_revision
+
+
+def test_desktop_separate_profile_first_start_and_reopen(monkeypatch, tmp_path):
+    other = tmp_path / "operator"
+    monkeypatch.setenv("FACTORY_DATA_DIR", str(other))
+    monkeypatch.setenv("FACTORY_PUB_WORKERS", "1")
+    monkeypatch.setenv("FACTORY_AI_WORKERS", "1")
+    monkeypatch.setenv("FACTORY_GPU_ENABLED", "true")
+    settings = desktop.local_settings(tmp_path)
+    assert settings.data_dir == tmp_path / "data" / "desktop-local"
+    assert settings.host == "127.0.0.1"
+    assert settings.cpu_workers == 1
+    assert settings.net_workers == settings.pub_workers == settings.ai_workers == 0
+    assert not settings.gpu_enabled and not settings.ai_mock_enabled and not settings.socpublic_enabled
+    with pytest.raises(FileNotFoundError):
+        desktop.prepare(settings)
+    assert not settings.db_path.exists()
+    ui = tmp_path / "frontend" / "dist"
+    ui.mkdir(parents=True)
+    (ui / "index.html").write_text("<html></html>", encoding="utf-8")
+    shutil.copytree(desktop.PROJECT_ROOT / "configs", settings.configs_dir)
+    desktop.prepare(settings)
+    assert current_revision(settings.db_url) == head_revision(settings.db_url)
+    engine = make_engine(settings.db_url)
+    try:
+        with engine.begin() as conn:
+            account = conn.scalar(select(Account.id).where(Account.slug == "gaming"))
+            assert account
+            conn.execute(update(Account).where(Account.id == account).values(name="My saved title"))
+        desktop.prepare(settings)
+        with engine.connect() as conn:
+            assert conn.scalar(select(Account.name).where(Account.id == account)) == "My saved title"
+            assert conn.execute(select(Account.id).where(Account.slug == "gaming")).scalar_one() == account
+        assert not other.exists()
+    finally:
+        engine.dispose()
+
+
+def test_duplicate_launch_is_refused_before_recovery(tmp_path):
+    settings = desktop.local_settings(tmp_path).model_copy(update={"port": 0})
+    with desktop.reserve(settings) as first:
+        settings.port = first.getsockname()[1]
+        with pytest.raises(OSError):
+            with desktop.reserve(settings):
+                pytest.fail("A second supervisor could take the same profile")
+        assert not settings.db_path.exists()
+    with desktop.reserve(settings):
+        pass
