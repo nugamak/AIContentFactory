@@ -1,12 +1,19 @@
 # AI Content Factory | Engineering handover | 2026-12-12
 
-## 1. Current baseline
+## 1. Executive summary
 
 Snapshot [dae6cac](https://github.com/nugamak/AIContentFactory/commit/dae6cac452aa339ed58f2d700b2f48e408e2bcc2) after #154 → #156. [CI #342](https://github.com/nugamak/AIContentFactory/actions/runs/48967224101): Windows 2890 passed / 21 skipped, Ubuntu 2887 / 24, Web 224 passed. This is a tested integration base, not production acceptance. The primary application chat owns main; OSS and design submit their own PRs per [AGENTS](../AGENTS.md) and [decisions](DECISIONS.md). No parallel merge chains.
 
 Inventory at inspection: 18 repositories, 37 worktrees, seven with 86 pending paths (27 untracked), no staged changes. This excludes the newly created isolated handover checkout. 65 open PRs, 47 heads already ancestors of main: skip reapplication, do not mass close. 18 other heads require individual evaluation; #68 is off-stack. Detailed refs retained locally in git1212.md (SHA-256 a5c3c45b9ce95d8917d1f38e102d55e1f95b18b8c20f0134e5ea6411f91de6f2); local paths stay private.
 
 [161](https://github.com/nugamak/AIContentFactory/pull/161) b0a2f8d706e97384559e239c0f7c16c08425d3bb [343](https://github.com/nugamak/AIContentFactory/actions/runs/48970699634) and [162](https://github.com/nugamak/AIContentFactory/pull/162) e51bbea5e27dbd2bce3cd9b9027b86d272dfc892 [344](https://github.com/nugamak/AIContentFactory/actions/runs/48972042771): separate green candidates on this base (2891 Windows / 2888 Ubuntu each; Web 225 / 224). Eight shared paths. Recompute the second tree after the first lands; require CI for that combination. Neither individual result covers it.
+
+### Integration follow-up
+
+- [#161](https://github.com/nugamak/AIContentFactory/pull/161) reached [main 107e109](https://github.com/nugamak/AIContentFactory/commit/107e1097a77055049b070157917f748af809de00) with exactly tree `b627ad16f313ced48588d9b0b2d7119a92b6bcdc` from the three #343 jobs. [Post-merge #346](https://github.com/nugamak/AIContentFactory/actions/runs/48981183189) is separate evidence.
+- [#164](https://github.com/nugamak/AIContentFactory/pull/164) preserves #162 on top of that main, without changing its source branch. Candidate `e060d33536fba6ce6605d33cb5e2b92f9e3b7ff0`, tree `8f7b8513d8242e27c8ae38134e6bb2b7af1798c9`. Ten files relative to 107e109, matching the original zero-context stable patch ID. [Combined CI](https://github.com/nugamak/AIContentFactory/actions/runs/48981537626) is the relevant gate. Integration order is #161, #162 via #164, then #163. Do not apply a second copy.
+- **Windows integration check on e060d33.** 20 passed and two missing-dependency skips in `test_daily_assembly.py` and `test_creative_reference_cut.py`. The locked editing extra in a separate environment ran all three portable project tests successfully, including both skips. One test overlaps. The real FFmpeg checks cover layer timing, alpha, audio equality, artifact integrity and grant withdrawal. TypeScript, Vite and four Edge fixtures passed in `daily-{approved-episode,clipping-guidance,layer-edit}.spec.ts`. Browser requests in those fixtures do not establish live service delivery.
+- **Provider help.** [#163](https://github.com/nugamak/AIContentFactory/pull/163) includes [f8da926](https://github.com/nugamak/AIContentFactory/commit/f8da92651463c699ba3b0ff1db45d92d9b2e4fe0). Two new regression cases failed on baseline. All four provider checks and three adjacent checks passed locally after the change. Dismiss and Escape restore focus from inside the popover. RU and EN fit at 320, 390, 768 and 1440 px. This is connection guidance only.
 
 ## 2. Delivered
 
@@ -22,11 +29,40 @@ No end-to-end live distribution acceptance, universal BYOK capability, unrestric
 
 ## 5. Environment
 
-Available agent registry lists gpt-6.3-astra (low, medium default, high, xhigh, max, ultra). Active model and effort are not established by registry presence. No settings switch. REA 6.7.0 REGISTERED / EXECUTED: binary_session idle, no target, 207 tools; Ghidra/JEB/ADB unavailable. GitHub public reads VERIFIED, gh absent. Figma tools REGISTERED, no live file/access check. Windows Node 24.14.1, Edge Playwright, TypeScript build and isolated FastAPI/SQLite EXECUTED. Ubuntu evidence here is hosted unless explicitly labelled. gstack pilot review/qa-only discovered in isolated app-server; startup hooks executed, active Desktop proxy BLOCKED (10050), browse timed out; use Playwright. No second-model service. Gitingest/GitDiagram not relied on. Local evidence remains outside Git.
+Available agent registry lists gpt-6.3-astra (low, medium default, high, xhigh, max, ultra). Active model and effort are not established by registry presence. No settings switch. REA 6.7.0 REGISTERED / EXECUTED: binary_session idle, no target, 207 tools; Ghidra/JEB/ADB unavailable. GitHub public reads VERIFIED, gh absent. Figma authentication and component token reads VERIFIED below. Windows Node 24.14.1, Edge Playwright, TypeScript build and isolated FastAPI/SQLite EXECUTED. Ubuntu evidence here is hosted unless explicitly labelled. gstack pilot review/qa-only discovered in isolated app-server; startup hooks executed, active Desktop proxy BLOCKED (10050), browse timed out; use Playwright. No second-model service. Gitingest/GitDiagram not relied on. Local evidence remains outside Git.
+
+### Tool qualification on Windows
+
+| Surface | Operation and status | Limit |
+|---|---|---|
+| Desktop 26.1209.2770.0, bundled CLI 0.177.1 | INSTALLED. Separate app-server `skills/list` EXECUTED and VERIFIED for the integration checkout. 980 records, 978 enabled, 918 distinct enabled names, 45 repeated names. Both UI UX Pro Max copies disabled. | Live control socket BLOCKED with Windows error 10050. Standalone discovery does not prove a running chat loaded every skill. One invalid YAML entry in swarmvault. No global repair. |
+| Skills and extensions | FastAPI, Playwright CLI, OpenAI docs and Superpowers REGISTERED in the separate catalog. gstack absent there. GitHub plugin VERIFIED for PRs, logs, threads and a head-guarded merge. REA VERIFIED only for idle session identity and catalog. | Gitingest and GitDiagram absent from the queried skill list and command path. Context7 REGISTERED, no unresolved library contract required a call. No external reviewer or model service invoked. |
+| Figma | VERIFIED through authenticated whoami (Full seat present) and read-only component node 6:2. All 15 returned hex variables match `tokens.css`, including control boundary and focus. | Variable reads for product 7:2 and landing 8:2 returned errors. Full layout parity remains unverified. No file edits. |
+| Python | VERIFIED on 3.11.14, FastAPI 0.141.1, SQLAlchemy 2.1.1, Alembic 1.20.0, pytest 9.1.1. New temporary SQLite database migrated and seeded. | TestClient emitted a Starlette HTTPX deprecation warning in the isolated editing environment. |
+| Browser | VERIFIED local project Playwright 1.63.0 with Edge, Vite 8.3.1 production build and TypeScript. | The standalone playwright-cli executable was absent from PATH. The project runner worked. |
+| Hardware and generation | See section F for hardware identification and hash verification. | Installed files and a simulated request do not demonstrate fresh inference. |
 
 ## 6. Safety and reliability
 
 Keep account and rights validation at use, exact version and digest at approval, durable job identity before polling, fenced workers and shared GPU coordination. Unknown paid or publish outcomes require reconciliation, never speculative resubmission. Run restore drills only on copies. No tokens, personal media or machine paths in this report. Engineering authorization does not cover master decisions, real posts or spending.
+
+### Restore drill on e060d33
+
+A disposable Windows profile assembled a 15-second synthetic Daily project with a timed partner banner, middle captions and a WAV on the second shot. The CPU worker rendered a Review master. With workers stopped, `backup_sqlite` captured the database. A separate data directory opened the copy, passed SQLite integrity and foreign key checks and returned the identical editing ZIP, including the WAV at 5 seconds. Requesting the Review master correctly returned 404 until the matching `media` directory was restored. With media in place, the original and restored master were byte-identical. Another account received 404 for both resources. Replaying the assembly kept all three queue records and created no decision.
+
+| Object | SHA-256 from this run |
+|---|---|
+| Assembly | `da4c1e0b688341444f65d41b34f3fd4e2e85809717720f5817e38d7567d5d18c` |
+| Review master | `93981f6f78e3f1d7cc62db58118c5662e3a3ecc6004db9b9e4f7e32dc66f267b` |
+| Editing ZIP | `58e9a7e4c9149de48f4200657a594ee8e15f7aa860a580e851a0b4f5a5db3a23` |
+
+For recovery, preserve a consistent database and media snapshot together. Verify offline on a copy before enabling scheduling. Reconcile any outstanding external operations against provider records before dispatch. The check covered one synthetic project on the same host. It did not test a different PC, a real account credential migration or a live upload.
+
+### Scheduled recovery drill on e060d33
+
+Windows, two seeded accounts, two scheduled days each. Real SQLite, queue leases, isolated OS GPU mutex, FFmpeg video checks, assembly and Review rendering. The drill advanced the schedule clock, supplied fixed script proposals and synthetic WAVs, and replaced ComfyUI and VRAM telemetry with controlled fixtures. It interrupted the handler immediately after the first accepted prompt on each day and reopened database connections. The two competing lock acquisitions were refused. Twelve unique prompt submissions yielded four account-correct Review masters. Both accounts retained two episodes after reopening FastAPI. No Review decision was recorded.
+
+The first harness used a scene ID on the wrong representation. The corrected harness uses Factory's own dialogue mapping. Local evidence scripts, SHA-256: restore `29b3a5227b57b887a4f4c07bcc962bfd73dc3e10d33857139a188d4390d71b75`, schedule `51f9ea9bf4511332a58f17925b2487c846b18a349533524aea3924f1c426c524`. This is a controlled integration check. Real model throughput, forced OS process termination, Windows sign-in and physical GPU contention remain open.
 
 ## 7. User journeys
 
@@ -94,7 +130,7 @@ A–E inspected on ab35ac5; later Review warning and research changes must be di
 - **Release boundary.** Creative approval can coexist with UNKNOWN rights. Publication remains blocked. In the inspected snapshot `review/service.py::_publication_inputs` explicitly rejects whole compositions with `WHOLE_PUBLICATION_UNAVAILABLE` outside Social mock. Even an approved whole Daily master therefore stops at local Review for real delivery. A real destination needs a separately tested path preserving source grants, exact approval, digest, revocation and interruption recovery.
 
 
-## F. Providers, AnyModel and local AI
+#### F. Providers, AnyModel and local AI
 
 **Evidence boundary.** GitHub `main` was `dae6cac452aa339ed58f2d700b2f48e408e2bcc2`. The [comparison from the inspected Studio checkout](https://github.com/nugamak/AIContentFactory/compare/ab35ac5460f33f7a17735f7cab6feae791acfeec...dae6cac452aa339ed58f2d700b2f48e408e2bcc2) shows no changes to the provider, publication, Discovery or shell files below. The newer Review warning was checked directly at the target revision. Paths are relative to the project root.
 
@@ -104,7 +140,7 @@ A–E inspected on ab35ac5; later Review warning and research changes must be di
 - **Machine checks on 12 December.** `nvidia-smi` reported RTX 3060 Laptop, 6,144 MiB and driver 621.47. SHA-256 for the installed 4,669,552,000-byte Qwen3 8B GGUF, llama.cpp 2.42.0 server and implementation DLL matched all three pins in `local_script.py`. Located the 14B GGUF, Whisper small/turbo weights, Piper executable and Denis/Joe voices, ComfyUI tree, VACE/UMT5 GGUFs and Wan VAE. File presence alone leaves service readiness and GPU handoff unverified in this pass.
 - **Existing output independently checked.** In `%USERPROFILE%/AIContentFactory/data/studio-design/data/mira-main-145/review-approved-main-155/`, `browser.json` records three take and three voice hashes. `media-check.json` identifies master `01M9MJJBC9V5TMHQ2TFQCDYYEB` from `ab35ac5`. Recomputed SHA-256 of `mira-workbench-review.mp4` was `d22587b9bde10a97e614b30172d7ebbdd893f8bb160b44b3440b71e8a575e28d`. Fresh FFprobe confirmed H.264, 1080 × 1920, 450 frames, AAC and 15 seconds. This is prior approved-input assembly evidence. No fresh generation, Review decision or upload was performed.
 
-## G. Social connections and publication
+#### G. Social connections and publication
 
 `factory/backend/api/routes/social.py` restricts mutations to local operations and in-process simulations. `factory/backend/services/social_{hub,capabilities,providers}.py` implement destination validation, templates, scheduling, account-bound master/decision/rights checks and mock receipts. All six policies return `MOCK_ONLY`. The stricter local MP4/H.264/AAC, 16 MiB and 120-character profile describes rehearsal limits.
 
@@ -116,14 +152,14 @@ A–E inspected on ab35ac5; later Review warning and research changes must be di
 
 The generic Connections list returns static `NOT_CONNECTED` for YouTube, TikTok and Instagram. It cannot certify account grants. The Postiz trial in `docs/oss/CONNECTED_SOURCE_TRIALS.md` reached anonymous HTTP 401. Testing one connected destination and reconciling an uncertain submission without duplicate delivery remain open.
 
-## H. Discovery and acquisition
+#### H. Discovery and acquisition
 
 - `factory/backend/discovery/{profiles,service,maintenance,youtube}.py` support YouTube `CLIP_SOURCE` profiles, account defaults, queries, language, region, freshness, exclusions, bounded pagination, quotas and manual or daily runs. Scheduling requires the maintenance process and workers. A configured always-on runner was outside this inspection.
 - `ranking.py` compares views with channel medians and velocity with similar-age uploads. Optional niche relevance and short potential use metadata only. Insufficient data or blocked AI remains explicit. `frontend/src/pages/discovery/Results.tsx` shows rights and provenance. The Instagram SDK trial in `docs/oss/CONNECTED_SOURCE_TRIALS.md` constructed requests with synthetic IDs and obtained no live candidates.
 - **Missing handoff.** `factory/backend/discovery/provider.py` excludes downloads. No integrated Discovery-to-acquisition-to-clip path was found. The acceptance target in `docs/REUSE_FIRST_MVP.md` still needs an authorized source, durable acquisition identity, repeat scans, restart without duplicate outputs, isolation of failures and delivery into Review. A metadata result supplies no permission to reuse or publish the media.
 
-## I. Studio, design coverage and language
+#### I. Studio, design coverage and language
 
 - `docs/STUDIO_DESIGN.md` links [landing](https://www.figma.com/design/BmITX97whNMzBxzHFSEkER?node-id=8-2), [product](https://www.figma.com/design/BmITX97whNMzBxzHFSEkER?node-id=7-2) and [components](https://www.figma.com/design/BmITX97whNMzBxzHFSEkER?node-id=6-2). `frontend/src/styles/tokens.css` matches the documented canvas, text and accent values `#11131B`, `#E8EAED`, `#FF5800`. `main.tsx` isolates the bilingual landing from Studio. `App.tsx` routes Overview, Accounts, Queue, Providers, Connections and account-scoped Discovery, Daily, Review, Social, Avatar and Creative Library.
-- `frontend/src/i18n/index.tsx` defaults to Russian and synchronizes the RU/EN preference across browser cache and backend independently of media language. The newer `frontend/src/review/messages.ts` includes both languages for zero-duration first/last words. `frontend/e2e/{landing,beta-studio}.spec.ts` cover 320, 390, 768 and 1440 px in each locale, overflow and keyboard interaction, with fixtures for selected states. The saved 390 px Russian Mira screenshot shows the two separate consents and Review action. This comparison used design documentation, source and saved evidence. Live Figma parity, complete translation coverage and a fresh browser run remain unverified here.
+- `frontend/src/i18n/index.tsx` defaults to Russian and synchronizes the RU/EN preference across browser cache and backend independently of media language. The newer `frontend/src/review/messages.ts` includes both languages for zero-duration first/last words. `frontend/e2e/{landing,beta-studio}.spec.ts` cover 320, 390, 768 and 1440 px in each locale, overflow and keyboard interaction, with fixtures for selected states. The saved 390 px Russian Mira screenshot shows the two separate consents and Review action. This comparison used design documentation, source and saved evidence. See section 5 for the live component token match. Full visual parity and translation coverage remain unverified.
 - **Visible gaps.** `frontend/src/layout/nav.ts:48–57` and `App.tsx` route Planner, Autopilot, Generators, Templates, Analytics, Experiments, Learning and Community to upcoming pages. `pages/Branding.tsx` shows a schematic and defers upload, while Daily supports its own partner PNG. Account onboarding still points to configuration files and seeding. An end-to-end onboarding test from a clean installation would expose these boundaries early.
