@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Saved Daily layers
+
+The [pinned Kanvis qualification](KANVIS_DAILY_LAYERS.md) adds a duration-preserving partner banner move, maximum width, dialogue caption position and layer undo to saved Daily editions. It exercises the existing queue, FFmpeg and Whole Review. Continue the independent OSS portfolio. For animation, qualify one native SVG motion component as transparent timed media before adding any renderer.
+
 ## December 11 paired fframes benchmark
 
 The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engine and the existing Factory FFmpeg/libass path on the same Denis/Joe clip, cues, RGBA graphic and font. Retain the current compositor. Keep fframes as an optional animated-caption candidate pending real word timing, matched native Windows and editor delivery checks. Continue the independent native Magnitude/Strata provider qualification next, against the same installed model and existing Factory contract.
