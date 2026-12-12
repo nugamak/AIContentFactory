@@ -247,7 +247,8 @@ export interface RoleRouting {
     required_capability: Capability;
     fallbacks: { provider: string; model: string }[];
   }[];
-  models: { provider: string; id: string; label: string; capabilities: Capability[]; status: string; paid: boolean; priced: boolean }[];
+  models: { provider: string; id: string; label: string; capabilities: Capability[]; status: string; paid: boolean; priced: boolean;
+    tariff?: { currency: string; input: number; output: number } }[];
 }
 
 export interface ProvidersResponse {
