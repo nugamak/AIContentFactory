@@ -3,6 +3,7 @@
 ## Kanvis layers
 
 - [Saved Daily layers](KANVIS_DAILY_LAYERS.md) adapt the pinned Kanvis timeline move and named caption positions. Test one native SVG motion template on Windows against the existing FFmpeg alpha path when an animated brand asset is needed. Leave external motion packs, Remotion intake and MCP edits pending separate component and rights checks.
+- [Saved Daily banner motion](DAILY_ANIMATED_BANNER.md) covers a single PNG slide/fade preset through the existing FFmpeg and Whole Review path. Keep custom keyframes and renderer intake in the backlog until a specific editable asset needs them.
 
 ## December 10 additions
 
