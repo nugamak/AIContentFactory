@@ -4,6 +4,10 @@
 
 The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engine and the existing Factory FFmpeg/libass path on the same Denis/Joe clip, cues, RGBA graphic and font. Retain the current compositor. Keep fframes as an optional animated-caption candidate pending real word timing, matched native Windows and editor delivery checks. Continue the independent native Magnitude/Strata provider qualification next, against the same installed model and existing Factory contract.
 
+## Frozen transcript word timing
+
+The [Windows alignment trial](FROZEN_WORD_ALIGNMENT_20261212.md) executed stable-ts and direct Faster Whisper alignment on the same prepared ASR weights as the current Factory decoder. The two forced aligners timed a word absent from the source audio. Neither improved the overall 100 ms result. The inventory now records the stable-ts source and runtime separately from application integration. Keep the current Review behavior. For a future reviewed caption repair, first score the direct Faster Whisper path against a human-checked dialogue sample and verify an abstention rule.
+
 ## December 10 owner priority queue
 
 The [nine-source comparison](REUSE_TRIALS_20261210.md) starts from Factory main `f6d98fb`, which includes #116, #117 and #118. Scene has two supplied URLs and one repository record. The [ArcReel-inspired local ComfyUI status command](https://github.com/nugamak/AIContentFactory/pull/120) is the independent product proposal. New runtime evidence covers the actual component exercised, including limited codecs, validators and the live Scene preview.
