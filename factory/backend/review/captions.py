@@ -158,19 +158,26 @@ def _windows_short_name(directory: Path) -> Path | None:
     return Path(buffer.value) if 0 < length < len(buffer) else None
 
 
-def libass_workdir(directory: Path) -> Path:
-    """Use an existing name for the same attempt directory when Windows libass cannot open its long paths."""
-    font = directory / "fonts" / FONT_FILE.name
-    if os.name != "nt" or len(str(font).encode("utf-16-le")) < 260 * 2:
+def font_workdir(directory: Path, relative_font: str) -> Path | None:
+    """Return a path to the same attempt that legacy Windows font readers can open."""
+    def fits(base: Path) -> bool:
+        return len(str(base / relative_font).encode("utf-16-le")) < 260 * 2
+
+    if os.name != "nt" or fits(directory):
         return directory
     alias = _windows_short_name(directory)
-    if alias is not None and len(str(alias)) < len(str(directory)):
+    if alias is not None and fits(alias):
         try:
             if alias.samefile(directory):
                 return alias
         except OSError:
-            pass  # The original directory is still authoritative.
-    return directory
+            pass
+    return None
+
+
+def libass_workdir(directory: Path) -> Path:
+    # Review also verifies the face selected by libass after the render.
+    return font_workdir(directory, "fonts/" + FONT_FILE.name) or directory
 
 
 def stage_files(directory: Path, style: dict, view: TranscriptView, rng: dict,

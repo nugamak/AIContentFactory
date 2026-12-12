@@ -304,6 +304,12 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
     {manualRetry && record?.error_code==="CUT_DIALOGUE_TOO_LONG" && <p role="alert">
       {t("Одна из реплик длиннее своей сцены. Замените WAV на запись, которая укладывается в длительность сцены.",
         "A recording is longer than its shot. Replace the WAV with a recording that fits the shot duration.")}</p>}
+    {manualRetry && record?.error_code==="CUT_CAPTION_PATH_TOO_LONG" && <p role="alert">
+      {t("Windows не может открыть шрифт субтитров из-за длинного пути. Для папки данных Factory нужен более короткий путь.",
+        "Windows cannot open the caption font because the path is too long. Use a shorter path for the Factory data folder.")}</p>}
+    {manualRetry && record?.error_code==="CUT_CAPTION_FONT_INVALID" && <p role="alert">
+      {t("Шрифт субтитров Inter не прошёл проверку. Восстановите шрифт из той же версии Factory.",
+        "The Inter caption font failed verification. Restore the font from the same version of Factory.")}</p>}
     {manualRetry && <p>{t("Повторите локальную сборку. Когда ролик готов, подтвердите права и отправьте его в Review.",
       "Retry the local edit. When it is ready, confirm rights and send the video to Review.")}</p>}
     <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
