@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## December 11 audit intake and Magnitude
+
+The [source and Windows control receipts](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md) add Gitingest and GitDiagram to the 299-repository register. Gitingest prepared pinned, filtered local source contexts. A public GitDiagram map led to the worker-release code, which was inspected at the current Magnitude SHA. Both installed text GGUFs are `qwen3`, an unsupported architecture at that SHA. Keep llama.cpp. The native control reclaimed 5,167 MiB before a second Factory GPU job ran a model-free ComfyUI prompt. Reopen native Magnitude when the exact model is supported or an approved common model is available. The next optics control reproduced an off-axis marker crossing the crop edge when changing aspect ratio. Qualify a framing hint in StageEditor after checking the integration branch's current version.
+
 ## December 11 paired fframes benchmark
 
 The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engine and the existing Factory FFmpeg/libass path on the same Denis/Joe clip, cues, RGBA graphic and font. Retain the current compositor. Keep fframes as an optional animated-caption candidate pending real word timing, matched native Windows and editor delivery checks. Continue the independent native Magnitude/Strata provider qualification next, against the same installed model and existing Factory contract.

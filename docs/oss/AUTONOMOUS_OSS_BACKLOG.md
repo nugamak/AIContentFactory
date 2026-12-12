@@ -1,5 +1,10 @@
 # Autonomous OSS backlog
 
+## December 11 audit intake follow-up
+
+- [Magnitude at the current SHA](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md) is deferred for the installed `qwen3` models. The same-model native comparison stays open until a common approved architecture is available. Keep the existing provider and use the upstream worker-release design as a reference if persistent residency becomes useful.
+- The [Scene and Three.js control](AUDIT_INTAKE_AND_MAGNITUDE_20261211.md#next-backlog-probe-scene-and-stage-framing) found a lamp marker inside the 16:9 frame and outside the 9:16 and 1:1 frames at identical saved coordinates. Next qualify whether an explicit marker-level hint improves the existing StageEditor cone through a saved-and-reopened ShotPlan, including prop and secondary-character focus. Scope the hint to the point because the stage does not store subject dimensions.
+
 ## December 10 additions
 
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.

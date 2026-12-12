@@ -1,0 +1,710 @@
+{
+  "date": "2026-12-11",
+  "gitingest_wheel": {
+    "version": "0.3.1",
+    "release_revision": "45b068bd5e650ac99f99b26f0767c825f8c5ce95",
+    "sha256": "8143a5e6a7140ede9f680e13d3931ac07c82ac9bd8bab9ad1fba017c8c1e8666",
+    "python": "CPython 3.11.14",
+    "platform": "Windows"
+  },
+  "magnitude_source_context": {
+    "kind": "local-source-context",
+    "sha": "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c",
+    "tool": "gitingest",
+    "tool_version": "0.3.1",
+    "max_file_bytes": 262144,
+    "include": [
+      "LICENSE",
+      "inference/engine/src/families.rs",
+      "inference/engine/families/registry/*",
+      "inference/engine/families/contracts/*",
+      "inference/engine/families/qwen35/*",
+      "inference/engine/families/qwen4exp/src/lib.rs",
+      "inference/service/server/src/device_lock.rs",
+      "inference/service/server/src/residency/controller.rs",
+      "inference/service/server/src/residency/worker.rs",
+      "inference/service/server/tests/residency_lifecycle.rs",
+      "inference/engine/chat/src/schema.rs",
+      "inference/engine/chat/tests/schema_constraints.rs",
+      "inference/service/server/Cargo.toml",
+      "inference/engine/serving/src/*",
+      "packages/acn/src/model-slot-controller.ts",
+      "packages/acn/src/inference-gateway.ts"
+    ],
+    "exclude": [],
+    "included": [
+      {
+        "path": "LICENSE",
+        "blob": "334d9b89cc24d372ee771cdabb54f55fae574bad",
+        "bytes": 10762,
+        "sha256": "ff06b65b2540c6700ee2b4731f50b565fba00b7c4207ddb8e25bd5948e75ac86"
+      },
+      {
+        "path": "inference/engine/chat/src/schema.rs",
+        "blob": "213b782fcd541986312ae1685dc1a0169a824d24",
+        "bytes": 9870,
+        "sha256": "ceb12f2b347ab001ad8f7455568ce8fdfa2c1956c095213fd1712bab92af815c"
+      },
+      {
+        "path": "inference/engine/chat/tests/schema_constraints.rs",
+        "blob": "b1f92fb587ba2a54167a8d7594c38692142edd34",
+        "bytes": 31537,
+        "sha256": "0a8aa822f73ac276fa69b8ae291c28ce986021e89fe79ec7fac87bcfad0afce4"
+      },
+      {
+        "path": "inference/engine/families/contracts/Cargo.toml",
+        "blob": "73b83427995f4969fc0e29ef57757dded87179b2",
+        "bytes": 302,
+        "sha256": "223acd578a307151799aa65b4b5f884f4a2c37593bbe2045bd335eb178add59a"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/decoder.rs",
+        "blob": "a0b239d8eda57dda2a412c4a998842453c4c46d7",
+        "bytes": 136373,
+        "sha256": "f8f7636cfa4172e3bfe4b34f7655803babb893465b2592ef9d36229e1f47b3a0"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/draft.rs",
+        "blob": "7740637c697d3f481200684cceb82ccdcd16b5d2",
+        "bytes": 43105,
+        "sha256": "3847580897ebeaa78cb5a20c617cf0d08657ee381fa6f4469a5a5a9b0aa16ea5"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/family.rs",
+        "blob": "f91d1877a2165749c868b904a06aea99b87f0b17",
+        "bytes": 6036,
+        "sha256": "d5801850d3cb71a08582ff4e65633532b64f5ae6d8897021f0cdc6c98ec9be67"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/images.rs",
+        "blob": "5f40bc6ac670d15a1a95eb838fae29af36e9ce7c",
+        "bytes": 13905,
+        "sha256": "fcd462705345826fdd8d0d1726b5bc1430af2a8bc74ed3227bec6cbc69b57aff"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/inputs.rs",
+        "blob": "e48dd7a226656c5cd9609559667a0cc5a37590f3",
+        "bytes": 16603,
+        "sha256": "ec7de02e69c12f51ba7e33afde631e81a0f2aa51591715560bb949ef8ddd0e67"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/lib.rs",
+        "blob": "aba3caab43b260922c1782b5f6a0d78eae35388a",
+        "bytes": 138975,
+        "sha256": "e296b4b560cd59d34907ed86d12d9fe4c35c41a8ec4e964bcc42ef69754f7f7f"
+      },
+      {
+        "path": "inference/engine/families/contracts/src/vision.rs",
+        "blob": "aea5f7232c78d1395723cf0581b7c9126f9580b3",
+        "bytes": 48993,
+        "sha256": "96f47ee3334d0f31f0a52f27a0a621ebdbe4344bf08ca21e773297acb0128a12"
+      },
+      {
+        "path": "inference/engine/families/qwen35/Cargo.toml",
+        "blob": "9b905ca2530eeba662620007020a2b2cf2637c3c",
+        "bytes": 478,
+        "sha256": "8a520922ba4251a94c2c4fc0087df259fa3c5d83ed712d5a4160d62e756c6f48"
+      },
+      {
+        "path": "inference/engine/families/qwen35/src/family.rs",
+        "blob": "c511f83a6814e8502475d37b3276e11733baa57e",
+        "bytes": 2460,
+        "sha256": "a0c4f151c5cc896fe4408d68be921cf0c57303b7e2722aa00bfd8a3cf15ad9a5"
+      },
+      {
+        "path": "inference/engine/families/qwen35/src/lib.rs",
+        "blob": "be24828e12f6b8273af56b8c51d4b48f2150c094",
+        "bytes": 9382,
+        "sha256": "e0bfab4cd7b0804cabffff2d1bcc9f8185e83428790c5976e7e7c4fef52bd7e8"
+      },
+      {
+        "path": "inference/engine/families/qwen35/src/minicpm/inputs.rs",
+        "blob": "19940c8a1a4e1298704d059d5544eb1c7dbae914",
+        "bytes": 13890,
+        "sha256": "4c2f8494fb2173dcfcdeba0fb682489407cfaea5c4a4d555cae95056ae60cf28"
+      },
+      {
+        "path": "inference/engine/families/qwen35/src/minicpm/mod.rs",
+        "blob": "ecef9a3b302da565ca2875d2e6e246dc78fd201f",
+        "bytes": 7141,
+        "sha256": "012a1321377276b93f9891179fe134493de1fe7302bea7e63d120d80c1fc022a"
+      },
+      {
+        "path": "inference/engine/families/qwen35/tests/boundary.rs",
+        "blob": "b2934e5ea90f5303349dea61875e4e8be9bee804",
+        "bytes": 1541,
+        "sha256": "33cc7068dbd85b575df48ee958ccc72e6159562ddde4034bc005a1c7fd416bcc"
+      },
+      {
+        "path": "inference/engine/families/qwen35/tests/interpretation.rs",
+        "blob": "ba3f9bc0cc2ddc82015f7fd6d01a81bd3b525aa3",
+        "bytes": 36388,
+        "sha256": "e02b52d6b259f227c85d6cd6ad21677cffe42e4f2a6fde5033bbe343aff46e93"
+      },
+      {
+        "path": "inference/engine/families/qwen35/tests/minicpm.rs",
+        "blob": "724594a844f20121cef82d0ecfefc0598faf1207",
+        "bytes": 11182,
+        "sha256": "0df7e062ed785b8bf7e7e7aacbc36a1e4e7e78d1d50cecf47d82ab11b2f3f278"
+      },
+      {
+        "path": "inference/engine/families/qwen4exp/src/lib.rs",
+        "blob": "6a26c851794a37ba86669a8bb2d37438fef2ec1e",
+        "bytes": 18409,
+        "sha256": "4b38018ae83d6dbc6e893c70d84d5a182077916284ac8797f4cfc77d2feb05e5"
+      },
+      {
+        "path": "inference/engine/families/registry/Cargo.toml",
+        "blob": "6e39a32e37ee63494304bf16023fc0c4ca3e26c4",
+        "bytes": 786,
+        "sha256": "9ba72c1fdc00e18ba03fd05d2e68cb66b017bd3fa845cdf1087715f20320098d"
+      },
+      {
+        "path": "inference/engine/families/registry/src/lib.rs",
+        "blob": "495e7077291e314623ac10ff99861f03c47ad96c",
+        "bytes": 1364,
+        "sha256": "4ec447cc47cb0ce19922dc97b1a6b417ea9f4e2a2da784d30d36cd5e8067753a"
+      },
+      {
+        "path": "inference/engine/serving/src/anthropic.rs",
+        "blob": "87b608d5fc06a2ef0f51b833ace5df0a68e49595",
+        "bytes": 47451,
+        "sha256": "81c9fab44d4fc320369c685c53f3661eaf42d09793a1be7bf3223d6ae8931990"
+      },
+      {
+        "path": "inference/engine/serving/src/chat.rs",
+        "blob": "4d834893314f643ec581ce19a5e896daaa871e0f",
+        "bytes": 78245,
+        "sha256": "9dfa66d583c18d973fbbeb13403ed51fda32894f0e72e5449a73084455e3a03f"
+      },
+      {
+        "path": "inference/engine/serving/src/engine.rs",
+        "blob": "697a8005ae13026997ff8a2ab1dd0f26fac210c9",
+        "bytes": 4067,
+        "sha256": "6b092dc4b62166c52f84fe7905de428e077deb806a6022ed37eefe52ebaa720a"
+      },
+      {
+        "path": "inference/engine/serving/src/error.rs",
+        "blob": "e3786f49c3e4cdf3243ecadb88dc257c63c4f7d0",
+        "bytes": 17540,
+        "sha256": "58b16b3957f597c8d67c328232e4244db10d998b666416e30eda0f77754b0dab"
+      },
+      {
+        "path": "inference/engine/serving/src/lib.rs",
+        "blob": "faf490c11ddb269dc971b42c1f6268fffc1ff4ae",
+        "bytes": 3243,
+        "sha256": "7629443c24b28d1d2bedf946e8ed344cc0282ac97b56bb3b8ff0ac9c4a7235c2"
+      },
+      {
+        "path": "inference/engine/serving/src/media.rs",
+        "blob": "3e0628f74768a7689684770a01f11a776ef3f005",
+        "bytes": 4293,
+        "sha256": "f16d7885bffada15e3503a7c58a7a59cb0b3a6a793fdad6436eb387adffeb87c"
+      },
+      {
+        "path": "inference/engine/serving/src/properties.rs",
+        "blob": "5771af6c16a509e63383713980cfb8939971182f",
+        "bytes": 6188,
+        "sha256": "3b43992a237391edf27057d66e4a082b8d731a1f374a6df025f091d5023ea4ba"
+      },
+      {
+        "path": "inference/engine/serving/src/responses.rs",
+        "blob": "969ecedca013128b7bf420556730b3497faccae1",
+        "bytes": 105151,
+        "sha256": "691fcffda166811e3f15d4eb1da453bec157602d393b94d73665882fbb23ec29"
+      },
+      {
+        "path": "inference/engine/serving/src/sampling.rs",
+        "blob": "f40978d68e2d3975aefdfa96edfc3c42939c39e7",
+        "bytes": 3309,
+        "sha256": "281728daf1ef5c112d38b19375107ec520ad5ebbf61038e3a02379eb17592b88"
+      },
+      {
+        "path": "inference/engine/serving/src/source.rs",
+        "blob": "726508df9a81ebab5c751ad608e23e04ab3644ac",
+        "bytes": 6261,
+        "sha256": "b7823c66f3e11f7609eba7e085bbcd14aa2d642a8964e096d614a627b0e2c709"
+      },
+      {
+        "path": "inference/engine/serving/src/tests.rs",
+        "blob": "895bb9308d7ce4d908ca3c48b11ff086a7c9218f",
+        "bytes": 120274,
+        "sha256": "44a57727255849d1b7b97c47e8742b29e1c6b470405bf406aedafc9d124fbc31"
+      },
+      {
+        "path": "inference/engine/serving/src/wire.rs",
+        "blob": "7ada38875c628e050bd2f184c742cb379ea21a96",
+        "bytes": 1076,
+        "sha256": "3617ad3c572844be343c1a6d3413e801340160984f815a5d462ce1f560fe3688"
+      },
+      {
+        "path": "inference/engine/src/families.rs",
+        "blob": "1233b9be2ef3f1393b8e42f12e130c8ba781b914",
+        "bytes": 5688,
+        "sha256": "fd4f27a7fa8895200c7e2962152ffbcd48f091ac732b9f7a804e2f1c336aebbe"
+      },
+      {
+        "path": "inference/service/server/Cargo.toml",
+        "blob": "a544c8a8be7283ce82b9a1869cb72e2ba65df820",
+        "bytes": 2118,
+        "sha256": "b7399a9740857db8a9e61f5c29142a3e6c794f76e685f4f75452b46fc71f1e56"
+      },
+      {
+        "path": "inference/service/server/src/device_lock.rs",
+        "blob": "fc2e7ac28a2e9a288000554f03dabf40bf17038f",
+        "bytes": 44999,
+        "sha256": "0e9885df548f92948597a6830f157dd748bcffde7de0e0f6b4f551528d5a0a95"
+      },
+      {
+        "path": "inference/service/server/src/residency/controller.rs",
+        "blob": "ceff5207c5e70aaec26d87c339400d1883b85fbe",
+        "bytes": 138189,
+        "sha256": "de6d08b3bc74ad452f5cab7a465e027faa16b6f42f18c4f245799c1597a7b886"
+      },
+      {
+        "path": "inference/service/server/src/residency/worker.rs",
+        "blob": "da5adaa62200b92be24039fbaa06794806a012bc",
+        "bytes": 30088,
+        "sha256": "3dcbc5645b4ef75da9329f7a4ef38e3bf2d35a5089c122bdaceb1552a0d803c9"
+      },
+      {
+        "path": "inference/service/server/tests/residency_lifecycle.rs",
+        "blob": "967e281ad43cd93ad56177fdf992543a0d070b83",
+        "bytes": 26218,
+        "sha256": "64d8287a20fb7f1903166db72919fe1fe98d787e592e3add9a9dc31fd4ecc92c"
+      },
+      {
+        "path": "packages/acn/src/inference-gateway.ts",
+        "blob": "c59e082aef33a00b55a50fd62ff2027741c352cc",
+        "bytes": 34455,
+        "sha256": "7353825b9f7a9e6f741397422fd5ce15a7f4d1184f489c5d895a9daeb15e8ed1"
+      },
+      {
+        "path": "packages/acn/src/model-slot-controller.ts",
+        "blob": "96e7ae12729fa15bd79ee2b79dfe25c3a4665ab9",
+        "bytes": 20028,
+        "sha256": "1ee3f4b151e12e2c0a7e11b67be5012fe53c8de525bc3d049a8889ec19adb67e"
+      }
+    ],
+    "excluded_within_scope": [],
+    "outside_scope": 6374,
+    "sha256": "b635cb0cec9901818ed1a64262be5ef2b374d468479dfb24c2488a3d7ce6a200"
+  },
+  "factory_source_context": {
+    "kind": "local-source-context",
+    "sha": "cd2947c01aea5d8b9c3f15ce8e52c59ccc119265",
+    "tool": "gitingest",
+    "tool_version": "0.3.1",
+    "max_file_bytes": 131072,
+    "include": [
+      "factory/backend/ai/*.py",
+      "factory/backend/creative/local_script.py",
+      "factory/backend/creative/contracts.py",
+      "factory/backend/services/daily_script.py",
+      "factory/backend/services/daily_comfy.py",
+      "factory/backend/workers/gpu_lock.py",
+      "factory/backend/workers/runner.py",
+      "factory/backend/jobs/queue.py",
+      "pyproject.toml",
+      "tests/test_local_script.py",
+      "tests/test_daily_comfy.py",
+      "tests/test_gpu_lock.py"
+    ],
+    "exclude": [],
+    "included": [
+      {
+        "path": "factory/backend/ai/__init__.py",
+        "blob": "84ebfaddb079647d0c58e51de18b96d2ad9f8066",
+        "bytes": 234,
+        "sha256": "bd81b9b299d1a7acbf359b3496a3fbbc2940eca1372b4d3b27000cd68e9877d1"
+      },
+      {
+        "path": "factory/backend/ai/budget.py",
+        "blob": "3da66e31a699ba050e409b3e7fd1d80fef4fc8d2",
+        "bytes": 7751,
+        "sha256": "8c40670b151aac8a2c298f5d6d5ae5fd1f25f2eb0ff442a09235c126fa65f362"
+      },
+      {
+        "path": "factory/backend/ai/calls.py",
+        "blob": "916496c3e655c3f7fef68944297f45f548de2265",
+        "bytes": 20761,
+        "sha256": "368329bf38a419f9819e53c5e4e496354c0311fb5adb888787d49c995772936a"
+      },
+      {
+        "path": "factory/backend/ai/consensus.py",
+        "blob": "32bfa3e9fae1a3d4e23d7cf4be5ab4b42b24ed0a",
+        "bytes": 1793,
+        "sha256": "cf79f5c9464c01308f07eed1155114832d18ab442e0a8951438612ab23d8f73c"
+      },
+      {
+        "path": "factory/backend/ai/contract.py",
+        "blob": "99c07eef27746086f622209de7623cf1c7db3002",
+        "bytes": 6849,
+        "sha256": "417b1fdac87d387c97a0882196dc2dba9a95a12c1a59f0f2599b7436b8d98996"
+      },
+      {
+        "path": "factory/backend/ai/mock.py",
+        "blob": "17d955e74d371cb16580b81419868fce7986e878",
+        "bytes": 5143,
+        "sha256": "a2016489097946dd05b691ab232c0a82d1e6a5ecce28a395765e78de9f178879"
+      },
+      {
+        "path": "factory/backend/ai/prompts.py",
+        "blob": "ab58e7bd69eb93058755e6ae1b8b7ac6a4bf2798",
+        "bytes": 3126,
+        "sha256": "4c7d0d4eadfbdf511f8111a337b8093da78622a69270023871437403a16d2a87"
+      },
+      {
+        "path": "factory/backend/ai/providers.py",
+        "blob": "39b9964b20f312d1179e0b08f5d7b213ce8fdc80",
+        "bytes": 12059,
+        "sha256": "8c8ee01517959a068b9d7849b901d3212659bf667b88df293baf56d74ef919c9"
+      },
+      {
+        "path": "factory/backend/ai/registry.py",
+        "blob": "4ecb1b2165453de81d655fcd8d981f50493dc885",
+        "bytes": 2922,
+        "sha256": "84059db61e828ee84126d9c957198e4692c3f371918b55e889664490dee0f286"
+      },
+      {
+        "path": "factory/backend/ai/roles.py",
+        "blob": "fc8d3c40bb371842704a1719e6a4ddb15affa254",
+        "bytes": 15249,
+        "sha256": "e05b8368b9fea25ef2993c321200adf34666aabeacd44eb165a157ecb3131fe2"
+      },
+      {
+        "path": "factory/backend/ai/schemas.py",
+        "blob": "4d6a3fac532fdea1ee97196021b39af18da2f654",
+        "bytes": 5645,
+        "sha256": "a2e08e5c9eb777b5cc6b8a037f08e613747cbc1430f050e10124cfc575888dbc"
+      },
+      {
+        "path": "factory/backend/creative/contracts.py",
+        "blob": "2b642c6b870eb2286e2c597379e2f9cbf867bab7",
+        "bytes": 5633,
+        "sha256": "6077ec5d34ec036fd335362e4f3d25230a7563d1ab86bfd018fe151be20bb6ce"
+      },
+      {
+        "path": "factory/backend/creative/local_script.py",
+        "blob": "94d2794414829e6e845ce7a589e122d9ef548675",
+        "bytes": 16127,
+        "sha256": "c52ca1420c35e82fc2f457f3454b0abe4a90be5d0f1f9c1c1d0fd94a679d660a"
+      },
+      {
+        "path": "factory/backend/jobs/queue.py",
+        "blob": "c576419171f67b06b44250438b59bb8564b299f7",
+        "bytes": 24834,
+        "sha256": "34c9cabd9005a765eaf45be3858bd3e53d7db4db8f1e6d864a575dc174fa55e8"
+      },
+      {
+        "path": "factory/backend/services/daily_comfy.py",
+        "blob": "79b090cb2981e8d2a5b2bba09da0569769083296",
+        "bytes": 15098,
+        "sha256": "30c0decc949c5a10df0e05ae40b122bf85aafd7d4ef149cbb076e2a8a36dbe9b"
+      },
+      {
+        "path": "factory/backend/services/daily_script.py",
+        "blob": "d047320b8d25026c8d4010dd8d4b3e66ebe6ea71",
+        "bytes": 8203,
+        "sha256": "9e768be0d9bc2b229d5855c784811af43ef46e5316ec95b3d7a6267f7f27addb"
+      },
+      {
+        "path": "factory/backend/workers/gpu_lock.py",
+        "blob": "8eb66683391c4bc3ddb1c7c276031d194426f9c9",
+        "bytes": 15801,
+        "sha256": "dcc5eedce22ef1b80dee25e5942ef374b1c9f55c079c94c135802ceb6f235396"
+      },
+      {
+        "path": "factory/backend/workers/runner.py",
+        "blob": "83980673d11515b07563d9094e158036c29c3188",
+        "bytes": 11388,
+        "sha256": "d5205b6ac7547a63f475382122abff08c36e85011ab24a3ea1b0e4f1cf4280ba"
+      },
+      {
+        "path": "pyproject.toml",
+        "blob": "0aa804769bd1e56a89275f04e8419bef8bb8e8b7",
+        "bytes": 1356,
+        "sha256": "8d05b53c1a09987dc23111684298fb3401440e98cb61013834cfa95e5fd0f131"
+      },
+      {
+        "path": "tests/test_daily_comfy.py",
+        "blob": "a6dc924414d7aa01b200c3a9c3bb410b127e375f",
+        "bytes": 10542,
+        "sha256": "784b817a4e6133fec31a5136f5d06839e87af39e091eb66d97ec9838b8c27539"
+      },
+      {
+        "path": "tests/test_gpu_lock.py",
+        "blob": "4ff4e432746869f35f6faee9a27b4bfcf78a4f03",
+        "bytes": 7207,
+        "sha256": "d48af00a8f878012a1e9881aa98d951e7ab5c706ff605c3db4d1e967c1fc5bbb"
+      },
+      {
+        "path": "tests/test_local_script.py",
+        "blob": "28a0a6a204e3aea54a1e4d5cd1247598b414bc2b",
+        "bytes": 6051,
+        "sha256": "983f16e1a6f73b9aa720d7c5bde935b903387e098e2faed3ba4b0e9a342c79ed"
+      }
+    ],
+    "excluded_within_scope": [],
+    "outside_scope": 744,
+    "sha256": "81777390adad874fdb7d33a538656fdbeca95c9f1ed11bd319f21e08c9f4d289"
+  },
+  "magnitude_public_map": {
+    "kind": "public-architecture-map",
+    "repository": "magnitudedev/magnitude",
+    "url": "https://gitdiagram.com/magnitudedev/magnitude.md",
+    "tool": "gitdiagram",
+    "tool_source_pin": "c816410644459e38a52a768825d42f61483d9845",
+    "comparison_source_sha": "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c",
+    "diagram_source_sha": null,
+    "published_date": "2026-12-09",
+    "retrieved_utc": "2026-12-11T12:36:33+00:00",
+    "sha256": "ad56dad8724452ccfd9f6477d1f8388c4a495387f1de0d58bc094d49f6101fad"
+  },
+  "magnitude": {
+    "source_sha": "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c",
+    "source_reviewed": true,
+    "decision": "DEFER",
+    "reason": "UnsupportedReason::Architecture for both local text GGUFs",
+    "native_runtime_tested": false,
+    "product_integrated": false,
+    "factory_text_gguf": {
+      "filename": "Qwen3-8B-Hivemind-Inst-Hrtic-Ablit-Uncensored-Q4_K_M-imat.gguf",
+      "architecture": "qwen3",
+      "quantization": "Q4_K_M",
+      "general.file_type": 15,
+      "version": 3,
+      "bytes": 4669552000,
+      "tensor_count": 794,
+      "declared_context": 262144,
+      "factory_context": 2048,
+      "sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+      "model_revision": "97773734e46b47752fa87dbdc222c2d6213c96c6"
+    },
+    "alternative_local_text_gguf": {
+      "filename": "qwen3-14b-uncensored-q4_k_m.gguf",
+      "architecture": "qwen3",
+      "quantization": "Q4_K_M",
+      "general.file_type": 15,
+      "version": 3,
+      "bytes": 9001753568,
+      "tensor_count": 443,
+      "declared_context": 40960
+    }
+  },
+  "native_windows_control": {
+    "platform": "win32",
+    "mutex": "AIContentFactory.GPU0",
+    "jobs": [
+      {
+        "id": "01M9JJ0V100P4ZAYX56WFJT99M",
+        "stage": "oss.diagnostic.llama",
+        "state": "COMPLETED",
+        "attempts": 1,
+        "result": {
+          "pid": 20308,
+          "pid_reaped": true,
+          "status": 200,
+          "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+          "time_to_healthy_ms": 31094,
+          "before": {
+            "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+            "driver": "621.47",
+            "total_mb": 6144,
+            "used_mb": 637,
+            "free_mb": 5358,
+            "utilization_pct": 8
+          },
+          "loaded": {
+            "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+            "driver": "621.47",
+            "total_mb": 6144,
+            "used_mb": 5804,
+            "free_mb": 191,
+            "utilization_pct": 55
+          },
+          "after_wait": {
+            "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+            "driver": "621.47",
+            "total_mb": 6144,
+            "used_mb": 637,
+            "free_mb": 5358,
+            "utilization_pct": 6
+          }
+        }
+      },
+      {
+        "id": "01M9JJ0V16YC7Z53FTYPT86B55",
+        "stage": "oss.diagnostic.comfy",
+        "state": "COMPLETED",
+        "attempts": 1,
+        "result": {
+          "before_start": {
+            "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+            "driver": "621.47",
+            "total_mb": 6144,
+            "used_mb": 637,
+            "free_mb": 5358,
+            "utilization_pct": 15
+          },
+          "admission_mib": 3584,
+          "comfyui_sha": "9e7bef501473f86a55fa6a2a6b8eb651e0f1ceac",
+          "device": "cuda:0 NVIDIA GeForce RTX 3060 Laptop GPU : cudaMallocAsync",
+          "prompt_id": "48898c5c-ac3c-4936-809e-d6323312959a",
+          "workflow": "EmptyImage -> SaveImage (64\u00d764, no model)",
+          "png_sha256": "83093f0a99b1a20bb7401f53436cd3263272b87eac8b183848996532d590fde8",
+          "png_bytes": 162,
+          "queue_empty_at_exit": true
+        }
+      }
+    ],
+    "after_both_jobs": {
+      "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+      "driver": "621.47",
+      "total_mb": 6144,
+      "used_mb": 637,
+      "free_mb": 5358,
+      "utilization_pct": 17
+    },
+    "kind": "native-control-handoff",
+    "factory_worker": "JobQueue / Worker / JobContext.gpu",
+    "events_utc": [
+      [
+        "12:42:33.400761",
+        "llama",
+        "job.started"
+      ],
+      [
+        "12:42:33.669553",
+        "llama",
+        "gpu_lock.acquired"
+      ],
+      [
+        "12:43:06.532907",
+        "llama",
+        "gpu_lock.released"
+      ],
+      [
+        "12:43:06.536920",
+        "llama",
+        "job.completed"
+      ],
+      [
+        "12:43:06.549712",
+        "comfy",
+        "job.started"
+      ],
+      [
+        "12:43:09.650123",
+        "comfy",
+        "gpu_lock.acquired"
+      ],
+      [
+        "12:43:37.830197",
+        "comfy",
+        "GET /system_stats 200"
+      ],
+      [
+        "12:43:37.843582",
+        "comfy",
+        "POST /prompt 200"
+      ],
+      [
+        "12:43:38.109345",
+        "comfy",
+        "gpu_lock.released"
+      ],
+      [
+        "12:43:38.111343",
+        "comfy",
+        "job.completed"
+      ]
+    ]
+  },
+  "scene_optics_control": {
+    "threeVersion": "0.187.0",
+    "sceneSource": "643bd4c62cd939c9cdd7315838cac0a3b002673f2055e91237692d7f14659d2f",
+    "factoryGateEvidence": "eeaef62330dad605066d64c06664a2a7aaa37072cfa3f918b9d2011c1793d632",
+    "note": "Numerical control for stage point centers. No actor bounds or height in this trial.",
+    "results": [
+      {
+        "ratio": "16:9",
+        "lens": 89,
+        "activeGateMm": [
+          36,
+          20.25
+        ],
+        "frameMeters": [
+          1.8606741573033705,
+          1.046629213483146
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 0.69867,
+            "inside": true
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      },
+      {
+        "ratio": "9:16",
+        "lens": 89,
+        "activeGateMm": [
+          13.5,
+          24
+        ],
+        "frameMeters": [
+          0.697752808988764,
+          1.2404494382022468
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 1.86312,
+            "inside": false
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      },
+      {
+        "ratio": "1:1",
+        "lens": 89,
+        "activeGateMm": [
+          24,
+          24
+        ],
+        "frameMeters": [
+          1.240449438202247,
+          1.240449438202247
+        ],
+        "centerProjection": {
+          "primary": {
+            "horizontalNdc": 0,
+            "inside": true
+          },
+          "lamp": {
+            "horizontalNdc": 1.04801,
+            "inside": false
+          },
+          "behindCamera": {
+            "horizontalNdc": 0,
+            "inside": false
+          }
+        }
+      }
+    ]
+  }
+}
