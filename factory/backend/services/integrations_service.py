@@ -132,7 +132,15 @@ def set_routing_mode(engine: Engine, mode: str, *, actor: str) -> dict[str, Any]
 def roles_view(settings: Settings, engine: Engine) -> dict[str, Any]:
     """Role routing with each provider instance marked available or not in this installation."""
     view = routing_view(engine, settings.configs_dir)
-    configured = load_routing_file(settings.configs_dir).providers
+    routing = load_routing_file(settings.configs_dir)
+    configured = routing.providers
+    # Match the entire provider/model pair. Omit source notes, options and unsafe JS integers.
+    prices = {(e.ref.provider_id, e.ref.model_id): e.price for e in routing.catalog.values()}
+    for model in view["models"]:
+        price = prices.get((model["provider"], model["id"]))
+        if price and max(price.input_micros_per_mtok, price.output_micros_per_mtok) < 2**53:
+            model["tariff"] = {"currency": price.currency,
+                               "input": price.input_micros_per_mtok, "output": price.output_micros_per_mtok}
     for p in view["providers"]:
         cfg = configured.get(p["id"])
         p["available"] = bool(cfg and available(settings, cfg))

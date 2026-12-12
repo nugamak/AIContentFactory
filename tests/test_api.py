@@ -127,7 +127,10 @@ def test_end_override_waits_for_another_writer_and_audits_once(client):
         if getattr(context.original_exception, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_BUSY:
             boundary.set()
 
-    writer = make_engine(str(engine.url))
+    # A rendered SQLAlchemy URL escapes the drive as C%3A. Reuse the same
+    # filesystem URL so directory creation also targets the actual test profile.
+    writer = make_engine(client.app.state.settings.db_url)
+    assert writer.url.database == engine.url.database
     event.listen(engine, "before_cursor_execute", before_execute)
     event.listen(engine, "handle_error", on_error)
     try:
