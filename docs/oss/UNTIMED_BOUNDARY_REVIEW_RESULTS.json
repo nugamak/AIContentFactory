@@ -1,0 +1,216 @@
+{
+  "factory_base": "1cb3c790be831f00edcfde7d1869c368651f4d1b",
+  "warning_rule": "A selected transcript endpoint has the same source start and end timestamp.",
+  "observed_english_endpoint": {
+    "source": "https://groups.inf.ed.ac.uk/ami/download/",
+    "license": "CC-BY-4.0",
+    "meeting": "IS1009a",
+    "source_sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1",
+    "transcript_sha256": "e1556a3980a2e2ea95090fa58605d2f2537677982b364e98e38f62d9414b1fc2",
+    "source_cut_us": 421570000,
+    "rms_dbfs_60ms": [
+      -21.8,
+      -18.8
+    ],
+    "word_zero_duration": true,
+    "waveform_inspected": true
+  },
+  "russian_controls": {
+    "input": {
+      "revision": "1d22534f5a9ef4a377bc42faeb456d456ce29850",
+      "dataset": "https://huggingface.co/datasets/datahiveai/russian-conversations-sample",
+      "license": "CC-BY-4.0",
+      "recordings": [
+        {
+          "file": "ru_000002.mp3",
+          "bytes": 2705324,
+          "sha256": "89fa89a61b8564b6261498f4c1ee3cf8cc5982f122caa126ca9cae0a2a64415d"
+        },
+        {
+          "file": "ru_000004.mp3",
+          "bytes": 3512876,
+          "sha256": "52cd538d26671160492657e54b4cb70dc7f454e15cdd3dd01f679afd7a4b5d21"
+        },
+        {
+          "file": "ru_000014.mp3",
+          "bytes": 2462252,
+          "sha256": "fd0b16ab3b13401fc8d3d03ffe50e02f72cc35d75b4e815f2a20ae3c053a68d1"
+        }
+      ]
+    },
+    "model": {
+      "role": "small",
+      "repo": "Systran/faster-whisper-small",
+      "revision": "536b0662742c02347bc0e980a01041f333bce120",
+      "hashes_verified": true,
+      "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+      "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+    },
+    "detector_basis": "Factory Silero on each source stereo channel independently",
+    "cases": {
+      "ru_000002.mp3": {
+        "source_in_s": 15,
+        "source_out_s": 135,
+        "mono_sha256": "983bc9b99a6e2140f0b45ea18f7f75da144a934a59a727e9f8d29f5c159fcfe8",
+        "stereo_sha256": "efc0e27f4a3893b12aa6eb74880d5c164a9a6559c8a616090d77d67a0a96ea0d",
+        "transcript_sha256": "a40b22ed4e31fdb1455de615bac69ffe99567c0f3c47ca187ea1a5560112470e",
+        "word_count": 144,
+        "zero_words": 6,
+        "candidates": [
+          [
+            {
+              "source_us": 34480000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            },
+            {
+              "source_us": 58340000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            }
+          ],
+          [
+            {
+              "source_us": 98530000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            },
+            {
+              "source_us": 128800000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            }
+          ],
+          [
+            {
+              "source_us": 80820000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            },
+            {
+              "source_us": 101570000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            }
+          ]
+        ]
+      },
+      "ru_000004.mp3": {
+        "source_in_s": 40,
+        "source_out_s": 160,
+        "mono_sha256": "1b33b4645a23c52271c10062d35dc614f0b2ee0dcce816693b29fb06825c3607",
+        "stereo_sha256": "e8caeae8e900a9a25e4835237a31f19b8e9d0ff940c266dcc41bfb3019e9f6f8",
+        "transcript_sha256": "2b1a33bbfb2fe9c854a3712f5ae3f73aef13e70c9a7ae9a895cec6042987489c",
+        "word_count": 224,
+        "zero_words": 5,
+        "candidates": [
+          [
+            {
+              "source_us": 96500000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                2
+              ]
+            },
+            {
+              "source_us": 127850000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                1,
+                2
+              ]
+            }
+          ],
+          [
+            {
+              "source_us": 52370000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                2
+              ]
+            },
+            {
+              "source_us": 86090000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                2
+              ]
+            }
+          ],
+          [
+            {
+              "source_us": 135390000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                1
+              ]
+            },
+            {
+              "source_us": 159540000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                2
+              ]
+            }
+          ]
+        ]
+      },
+      "ru_000014.mp3": {
+        "source_in_s": 15,
+        "source_out_s": 135,
+        "mono_sha256": "70135ba5c5c61c22e79ce03d3172bce6055eda28472a2934439722fefd11b1a2",
+        "stereo_sha256": "26f89df1d1d14095a7487888f6a1a37fd4288e5c17b3ab6670a7a6b3e9f045cb",
+        "transcript_sha256": "f6b7058e8829f1f4660d21ea7cf50583e01cf5b93bfca7e981f78c41ec7f1970",
+        "word_count": 209,
+        "zero_words": 2,
+        "candidates": [
+          [
+            {
+              "source_us": 56990000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            },
+            {
+              "source_us": 94070000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                1
+              ]
+            }
+          ],
+          [
+            {
+              "source_us": 15055000,
+              "word_zero_duration": false,
+              "active_input_channels": []
+            },
+            {
+              "source_us": 47070000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                1
+              ]
+            }
+          ],
+          [
+            {
+              "source_us": 91690000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                1
+              ]
+            },
+            {
+              "source_us": 133680000,
+              "word_zero_duration": false,
+              "active_input_channels": [
+                2
+              ]
+            }
+          ]
+        ]
+      }
+    }
+  },
+  "russian_assessment": "Acoustic activity by input channel. DataHive releases no reference transcript or word timings."
+}

@@ -4,15 +4,16 @@ import type { ReviewRun } from "../src/review/types";
 
 // Synthetic DTO acceptance only. No Factory server, private media or worker is used.
 test.use({ serviceWorkers: "block" });
-async function setup(page: Page, language: "en" | "ru" = "en", seed = false) {
+async function setup(page: Page, language: "en" | "ru" = "en", seed = false, untimed: number[] = []) {
   const f = reviewFixture();
   const data = fixtureResponses();
   const currentRange = { ...f.edit.range, first_word: 3, last_word: 8,
     start_us: 1_250_000, end_us: 4_750_000, duration_us: 3_500_000 };
   const version = { ...f.edit.version!, id: "fixture-v2", version_no: 2, range: currentRange };
-  const edit = { ...f.edit, item_version: 2, range: currentRange, version,
+  const words = f.edit.words.map(w => untimed.includes(w.index) ? { ...w, end_us: w.start_us } : w);
+  const edit = { ...f.edit, words, item_version: 2, range: currentRange, version,
     based_on_version_id: version.id };
-  data[f.path + "/edit"] = seed ? { ...f.edit, persisted: false, version: null, based_on_version_id: null } : edit;
+  data[f.path + "/edit"] = seed ? { ...f.edit, words, persisted: false, version: null, based_on_version_id: null } : edit;
   data[f.path + "/edit/versions"] = seed ? { ...f.history, versions: [] } : { ...f.history, item_version: 2,
     versions: [{ ...f.history.versions[0]!, is_current: false }, { ...version, reviews: [] }] };
   const item = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0]!.items[0]!;
@@ -48,6 +49,36 @@ async function setup(page: Page, language: "en" | "ru" = "en", seed = false) {
 function readOnly(audit: Awaited<ReturnType<typeof setup>>["audit"]) {
   expect(audit.mutations).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
 }
+for (const language of ["en", "ru"] as const) {
+  test(`FIXTURE zero-duration warnings follow the saved and draft boundaries (${language})`, async ({ page }, info) => {
+    const ru = language === "ru";
+    const originalFirst = ru ? 0 : 3;
+    const { audit } = await setup(page, language, ru, [originalFirst, 7]);
+    const first = page.getByLabel(ru ? "Первое слово" : "First word", { exact: true });
+    const last = page.getByLabel(ru ? "Последнее слово" : "Last word", { exact: true });
+    const saved = page.locator(".review-saved-cut");
+    const draft = page.locator(".review-draft-cut");
+    const startWarning = ru ? "У первого слова нулевая длительность." : "The first transcript word has zero duration.";
+    const endWarning = ru ? "У последнего слова нулевая длительность." : "The last transcript word has zero duration.";
+    const bothWarning = ru ? "У слов на обеих границах нулевая длительность." : "Both boundary words have zero duration.";
+
+    await expect(saved).toContainText(startWarning);
+    await expect(first).toHaveAttribute("aria-describedby", /saved-boundary-warning/);
+    await first.selectOption("4");
+    await expect(saved).toContainText(startWarning);
+    await expect(draft.locator(".review-alert")).toHaveCount(0);
+    await expect(first).not.toHaveAttribute("aria-describedby", /saved-boundary-warning/);
+    await last.selectOption("7");
+    await expect(draft).toContainText(endWarning);
+    await expect(last).toHaveAttribute("aria-describedby", /draft-boundary-warning/);
+    await first.selectOption(String(originalFirst));
+    await expect(draft).toContainText(bothWarning);
+    await expect(page.getByRole("button", { name: ru ? "Сохранить новую версию" : "Save new version", exact: true })).toBeEnabled();
+    await page.locator(".review-cut-context").screenshot({ path: info.outputPath("untimed-cut-boundaries.png") });
+    readOnly(audit);
+  });
+}
+
 for (const language of ["en", "ru"] as const) for (const width of [1280, 820, 390, 360]) {
   test(`FIXTURE boundary context preserves saved cut, draft, focus and source at ${width} (${language})`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
