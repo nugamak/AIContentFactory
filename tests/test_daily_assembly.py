@@ -36,6 +36,51 @@ def request_for(story):
             {"packet_sha256": packet["packet_sha256"], "choices": selected, "confirmed": True})
 
 
+def test_daily_caption_staging_requires_verified_inter_and_same_directory(tmp_path, monkeypatch):
+    from factory.backend.creative import reference_cut as cuts
+    from factory.backend.review import captions
+    from factory.backend.review.service import ReviewError
+
+    # Exercise the native length limit even when CI uses a short workspace.
+    padding = tmp_path
+    for _ in range(3):
+        padding /= "staging-directory-" * 4
+    padding.mkdir(parents=True)
+    long_name = padding.joinpath("..", "..", "..")
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.setattr(captions, "os", SimpleNamespace(name="nt"))
+    for candidate in (None, other, long_name, tmp_path / "missing"):
+        monkeypatch.setattr(captions, "_windows_short_name", lambda _, value=candidate: value)
+        with pytest.raises(ReviewError, match="CUT_CAPTION_PATH_TOO_LONG"):
+            cuts._stage_caption_font(long_name)
+    assert not (other / "caption.ttf").exists()
+    assert not (tmp_path / "caption.ttf").exists()
+    monkeypatch.setattr(captions, "_windows_short_name", lambda _: tmp_path)
+    assert cuts._stage_caption_font(long_name) == tmp_path
+    staged = tmp_path / "caption.ttf"
+    assert sha256(staged.read_bytes()).hexdigest() == captions.FONT_SHA256
+    changed = tmp_path / "changed.ttf"
+    monkeypatch.setattr(captions, "FONT_FILE", changed)
+    with pytest.raises(ReviewError, match="CUT_CAPTION_FONT_INVALID"):
+        cuts._stage_caption_font(tmp_path)
+    changed.write_bytes(b"changed")
+    with pytest.raises(ReviewError, match="CUT_CAPTION_FONT_INVALID"):
+        cuts._stage_caption_font(tmp_path)
+    assert sha256(staged.read_bytes()).hexdigest() == captions.FONT_SHA256
+
+
+def test_daily_caption_path_limit_counts_utf16_units(monkeypatch):
+    from factory.backend.review import captions
+
+    monkeypatch.setattr(captions, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(captions, "_windows_short_name", lambda _: None)
+    # The separator and caption.ttf add 12 units. A supplementary character consumes two.
+    short = Path("x" * 247)
+    assert captions.font_workdir(short, "caption.ttf") == short
+    assert captions.font_workdir(Path("x" * 246 + "\U0001F3AC"), "caption.ttf") is None
+
+
 def test_timed_partner_graphic_reaches_review_on_the_exact_licensed_cut(story, migrated, tmp_path):
     api, engine, _, selected, _, _ = story
     root, body = request_for(story)
