@@ -1,0 +1,114 @@
+{
+  "obs_source_commit": "2c85e9212c713b56d2aaff2817595beb55c60c41",
+  "obs_media_remux_blob": "bced9a127ac5783b37eb5463d0d6114df52f1572",
+  "remotion_interpolation": {
+    "revision": "45d2b69d3123cb001e911eadd35d9623ec3ef23d",
+    "runner": "win32-x64",
+    "source_blobs": {
+      "interpolate.ts": "705a51a24c0cbf0460104d32e114eb752aaa49dc",
+      "normalize-number.ts": "a0073a3bfd3803529c61ac76750e15938bbad382",
+      "easing.ts": "5a56a1c5489d962705af76ccc25aa0b13da70cf9"
+    },
+    "limited_to_numeric_interpolation": true,
+    "matched_anime_samples": 5,
+    "samples": [
+      [
+        0,
+        8,
+        0
+      ],
+      [
+        400,
+        16,
+        0.3
+      ],
+      [
+        800,
+        24,
+        0.6
+      ],
+      [
+        1000,
+        24,
+        0.3
+      ],
+      [
+        1200,
+        24,
+        0
+      ]
+    ]
+  },
+  "anime_timeline": {
+    "source_pin": "bfe397900d3a6309f39c82213e82b86d54a9b0bb",
+    "timeline_git_blob": "1e8bedd49ae8fb398db14ec2378f3441d8c1f38f",
+    "runner": "win32-x64 Node v24.14.1",
+    "forward_and_reverse_seek_agree": true,
+    "samples": [
+      [
+        0,
+        8,
+        0
+      ],
+      [
+        400,
+        16,
+        0.3
+      ],
+      [
+        800,
+        24,
+        0.6
+      ],
+      [
+        1000,
+        24,
+        0.3
+      ],
+      [
+        1200,
+        24,
+        0
+      ]
+    ],
+    "fps": 30,
+    "frame_count": 285,
+    "active_frames": 35,
+    "first_and_last_active_frame": [
+      31,
+      65
+    ],
+    "overlay_sha256": "df7922e63457d0e12e68fb1f7efd8ec5944b50fc336a335945aa7aa1d8fa68e3"
+  },
+  "existing_ffmpeg_composite_and_remux": {
+    "overlay_frames_total": 285,
+    "changed_frames": 35,
+    "first_and_last_changed_frame": [
+      31,
+      65
+    ],
+    "changed_lines_outside_overlay_rect": 0,
+    "audio_packet_sha256": "ff72e3c1be20e96f50def433168c0e85d8e17689e000f9ed4e2da8fdef50a2e8",
+    "overlay_audio_packet_hash_equal": true,
+    "overlay_video_clock": {
+      "start_time": "0.000000",
+      "duration": "9.500000",
+      "nb_frames": "285"
+    },
+    "ffmpeg_remux_baseline": {
+      "source_audio_clock": {
+        "start_time": "0.000000",
+        "duration": "9.500000",
+        "nb_frames": "447"
+      },
+      "roundtrip_audio_clock": {
+        "start_time": "0.000000",
+        "duration": "9.501000",
+        "nb_frames": "447"
+      },
+      "equal_audio_packet_sha256": true,
+      "obs_libobs_not_executed": true
+    },
+    "input_sha256": "7e402713c3ef8e8285bcef363befa9ffdb322e5f36a15cc478ed0c91828b6930"
+  }
+}
