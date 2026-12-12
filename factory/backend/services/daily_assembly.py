@@ -44,6 +44,8 @@ def _grant(payload):
 def _validate(conn, packet, payload, *, prepare=False):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
+    if payload.get("caption_position", "bottom") not in cuts.CAPTION_Y:
+        daily.fail("CUT_CAPTION_POSITION_INVALID", 422)
     imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
                             push_in_shots=payload.get("push_in_shots", ()), lines=payload.get("lines", ()),
                             partner_banner=payload.get("partner_banner"))
@@ -58,6 +60,8 @@ def _verify_binding(receipt, packet, payload):
         daily.fail("CUT_OUTPUT_CHANGED")
     banner = payload.get("partner_banner")
     if receipt.get("partner_banner") != (cuts.banner_receipt(banner) if banner else None):
+        daily.fail("CUT_OUTPUT_CHANGED")
+    if receipt.get("caption_position", "bottom") != payload.get("caption_position", "bottom"):
         daily.fail("CUT_OUTPUT_CHANGED")
     expected_lines = {line["scene_id"]: (line["digest"], line["caption"], line["rights"], sha256_hex(line["evidence"].strip()))
                       for line in payload.get("lines", ())}
@@ -119,9 +123,12 @@ def options(engine, settings, slug, entry_id):
                     continue
                 line = lines.get(shot["scene_id"])
                 restored[shot["scene_id"]] = {"digest": frame["sha256"], "push_in": bool(frame.get("camera_effect")), "line": line}
-            saved = {"job_id": row.id, "takes": restored, "narration": row.payload.get("narration")}
+            saved = {"job_id": row.id, "takes": restored, "narration": row.payload.get("narration"),
+                     "current_entry": row.payload["entry_id"] == entry_id}
             if row.payload.get("partner_banner"):
                 saved["partner_banner"] = row.payload["partner_banner"]
+            if row.payload.get("caption_position"):
+                saved["caption_position"] = row.payload["caption_position"]
             history.append(saved)
     return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
 
@@ -183,8 +190,11 @@ def request_in(conn, packet, body, *, approved=False):
         payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
     if body.get("lines"):
         payload["lines"] = sorted(body["lines"], key=lambda line: line["scene_id"])
-    if body.get("partner_banner"):
-        payload["partner_banner"] = body["partner_banner"]
+    if banner := body.get("partner_banner"):
+        payload["partner_banner"] = {key: value for key, value in banner.items()
+                                     if key != "width_percent" or value != 60}
+    if body.get("caption_position", "bottom") != "bottom":
+        payload["caption_position"] = body["caption_position"]
     previous = body.get("previous_job_id")
     if previous:
         payload["previous_job_id"] = previous
@@ -242,6 +252,7 @@ def render(ctx):
         receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
                                   narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
                                   lines=p.get("lines", ()), cache=cache,
+                                  caption_position=p.get("caption_position", "bottom"),
                                   **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"

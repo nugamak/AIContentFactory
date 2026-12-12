@@ -29,6 +29,10 @@ class BannerPolicy(Body):
     end_s: int = Field(strict=True, ge=1, le=15)
 
 
+class AssemblyBanner(BannerPolicy):
+    width_percent: int = Field(default=60, strict=True, ge=25, le=90)
+
+
 class EpisodePolicy(Body):
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -118,7 +122,8 @@ class Assembly(Body):
     push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)
     confirmed: StrictBool
     narration: Narration | None = None
-    partner_banner: BannerPolicy | None = None
+    partner_banner: AssemblyBanner | None = None
+    caption_position: Literal["top", "middle", "bottom"] = "bottom"
     previous_job_id: Identifier | None = None
     lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 
