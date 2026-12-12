@@ -2,6 +2,8 @@
 
 The [saved popularity queue](OSS_POPULARITY_QUEUE_20261212.csv) was traversed from ranks 9 to 16. Eight repositories advanced to source review. Five selected components ran on Windows. The application still uses its existing middleware, media pipeline and local inference. Actual reuse of the installed Playwright matcher is proposed in [PR 171](https://github.com/nugamak/AIContentFactory/pull/171). The independent AMI diagnostic and Review advisory are in [PR 172](https://github.com/nugamak/AIContentFactory/pull/172). [Numerical component receipts](OSS_OVERNIGHT_COMPONENT_RESULTS_20261213.json).
 
+The [media checkpoint for ranks 17–19](OSS_OVERNIGHT_MEDIA_20261213.md) and [design, tracking and cancellation checkpoint for ranks 20–22](OSS_OVERNIGHT_DESIGN_TRACKING_20261213.md) are included in this same review. Across ranks 9–22, 14 projects advanced to source review and ten selected components ran on Windows. The resulting portfolio contains 199 documentation-only, 40 source-only and 62 runtime-evidenced repositories. Continue at rank 23 with CrewAI, Craft Anything and LocalAI.
+
 | Rank | Exact source and repository ID | Decision | Evidence |
 |---:|---|---|---|
 | 9 | [nexu-io/open-design](https://github.com/nexu-io/open-design/tree/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45), 1223170290 | INSPIRE_ONLY | SOURCE_REVIEWED, RUNTIME_TESTED |
@@ -39,4 +41,4 @@ On Windows Node 24, the extracted, unmodified manifest function and its three de
 
 ## Continuation
 
-The complete published repository inventory has 205 entries still at DOCS_ONLY, 39 with source review only, and 57 with component runtime evidence. The following ranked candidates are OBS Studio, Remotion and Anime.js. Prefer a capture, export or animation component with a demonstrated gap. Playwright test integration and the independent AMI advisory can proceed through their own PRs while the portfolio updates wait in order. Keep the FFmpeg compositor and current local decoder as the comparison baselines.
+Playwright test integration and the independent AMI advisory can proceed through their own PRs while the portfolio updates wait in order. Keep the FFmpeg compositor and current local decoder as the comparison baselines.

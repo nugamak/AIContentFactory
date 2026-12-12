@@ -6,7 +6,7 @@
 
 ## Ranked OSS reviews
 
-- [Ranks 9–16](OSS_OVERNIGHT_20261213.md) include five Windows component runs. Next inspect OBS Studio, Remotion and Anime.js. For Hyperframes, first compare one timed alpha layer with Factory FFmpeg on the same saved RU/EN captions. Preserve versioning and ignore hosted capabilities for that trial.
+- [Ranks 9–16](OSS_OVERNIGHT_20261213.md), [17–19](OSS_OVERNIGHT_MEDIA_20261213.md) and [20–22](OSS_OVERNIGHT_DESIGN_TRACKING_20261213.md) include ten Windows component runs. Keep testing one timed alpha layer against Factory FFmpeg before proposing Hyperframes or Anime.js for Daily. Continue the ranked intake with CrewAI, Craft Anything and LocalAI.
 - The [Playwright accessibility regression](https://github.com/nugamak/AIContentFactory/pull/171) and [AMI advisory](https://github.com/nugamak/AIContentFactory/pull/172) are independent product/test PRs. Retain the current subtitle timestamps. Gather manually checked timestamps with quiet and overlapping dialogue before proposing automatic repair.
 
 ## December 10 additions
