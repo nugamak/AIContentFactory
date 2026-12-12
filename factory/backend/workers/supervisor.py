@@ -141,7 +141,18 @@ class Supervisor:
         asked = registry.request_stop(self.engine)
         log.info("supervisor.shutdown", workers_asked=asked, grace_s=grace_s)
         deadline = time.monotonic() + grace_s
+        # A newly spawned child can register after the first request. Recheck
+        # only our still-starting processes during the same bounded grace period.
+        pending = {identity for slot in self._all_slots() if slot.proc and slot.running
+                   and (identity := identify(slot.proc.pid)) is not None}
         while any(slot.running for slot in self._all_slots()) and time.monotonic() < deadline:
+            if pending:
+                for row in registry.live_workers(self.engine):
+                    owner = next((p for p in pending if _same_process(p, row["pid"], row["process_create_time"])), None)
+                    if owner is not None:
+                        if row["stop_requested_at"] is None:
+                            registry.request_stop(self.engine, [row["worker_uuid"]])
+                        pending.remove(owner)
             time.sleep(0.2)
         if any(slot.running for slot in self._all_slots()):
             self.terminate_workers("shutdown grace period over")

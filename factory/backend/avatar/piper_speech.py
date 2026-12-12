@@ -33,15 +33,20 @@ def paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
     return exe, model, config
 
 
+def verified_paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
+    exe, model, config = paths(settings, profile)
+    _, model_sha, config_sha = VOICES[profile]
+    if (sha256_file(exe), sha256_file(model), sha256_file(config)) != (
+            settings.avatar_piper_sha256, model_sha, config_sha):
+        raise AvatarError("AVATAR_TTS_RUNTIME_CHANGED", 503)
+    return exe, model, config
+
+
 def render(settings: Settings, profile: str, text: str, output: Path) -> None:
     if not _slot.acquire(blocking=False):
         raise AvatarError("AVATAR_TTS_BUSY", 409)
     try:
-        exe, model, config = paths(settings, profile)
-        _, model_sha, config_sha = VOICES[profile]
-        if (sha256_file(exe), sha256_file(model), sha256_file(config)) != (
-                settings.avatar_piper_sha256, model_sha, config_sha):
-            raise AvatarError("AVATAR_TTS_RUNTIME_CHANGED", 503)
+        exe, model, _ = verified_paths(settings, profile)
         # A UTF-8 input file avoids Windows console encoding and keeps speech out of process arguments.
         source = output.with_name("line.txt")
         source.write_text(text, encoding="utf-8")
