@@ -24,6 +24,8 @@ The follow-up above closes the paired CPU caption/alpha benchmark. Test the same
 
 The [Audacity handoff](DAILY_AUDIO_SOURCES.md) uses the existing editing ZIP to export eligible original narration and dialogue from the exact Daily job. A portable Windows Audacity trial opened the file list, moved the dialogue and exported the edited audio. The independent frontier is authoring editable OTIO audio tracks with the existing video export and checking both the original track offsets and master mix handling.
 
+The [source-track OTIOZ handoff](DAILY_OTIO_SOURCE_EXPORT.md) now supports Daily download and relinking the moved project. Edge, the OTIO CLI and Blender reproduced identical decoded audio before and after the move and after the editor's OTIO round trip. Continue desktop-adapter compatibility separately.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 The [ComfyUI trial](COMFY_SHOT.md) connects a saved shot to an executable offline request and returns its five-second take through the existing reference, Daily and Review workflow. The 15-second master passed QA and played to the end in Edge. The operator currently handles submission and retrieval. [Exact artifacts and events](COMFY_SHOT_RESULT.json)
@@ -179,6 +181,8 @@ The local screening folder is `Documents/Codex/AIContentFactory-VACE-20261203`. 
 The OSS workstream owns research, isolated prototypes, product improvements and its own PRs. The main application chat integrates the shared stack into main. PR 94 adds stage placement on PR 92; PR 95 adds FXI guidance on PR 94. This independent audit is based on PR 92. [Eight inherited entries advanced, plus a separate camera component review](GRAPHICS_AND_SPEECH_COMPONENTS.md). Inspect remaining inherited entries and trial an original overlay against a real Daily cut. Observe review comments and only mark an OSS PR ready after its mandatory checks pass on the current relationship.
 
 ## Portfolio coverage and encode measurements
+
+The [separate OTIO audio trial](OTIO_AUDIO_TRACKS.md) confirmed that a moved Blender project keeps the edited narration and dialogue tracks and produces identical PCM. Re-exported OTIO needed a verified rebind for two stale WAV references. The safe delivery candidate is a source-only timeline with a separate reference mix. The portable export's production integration remains a follow-up.
 
 The portfolio document pass and native encode experiment are on the OSS branch based on PR 98. [Coverage, exact source and measurements](PRODUCT_PRIORITIES.md#portfolio-document-pass-and-encode-quality-control). The next source trials are localized encode errors and a retained overlay on a real Daily cut.
 
