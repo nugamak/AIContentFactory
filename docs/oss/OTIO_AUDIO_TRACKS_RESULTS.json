@@ -1,0 +1,108 @@
+{
+  "editor": "5.3.0",
+  "build": "02f0899d78e3",
+  "fps": 24,
+  "input_archive_sha256": "3beadfe00f1b1a4a3d193fa5c6a84c493e519e694939cc80349d6f4049c537a5",
+  "raw_relative_files_resolved": false,
+  "disabled_mix_muted_by_channel": true,
+  "muted_mix_max_pcm_difference_in_s16_units": 0,
+  "wav_frames_per_channel": 720128,
+  "otioz_sha256": {
+    "disabled-mix": "eee7b43d5c22a73463a9ccf5609febf814097a1e70cb76b3068518a6a99304e1",
+    "reference": "59f8aebfef9d755c1eeb0d622aeb72bf5e4c7d1fd8384c3e8f4621d56e9f3250",
+    "sources": "354d520703d8901dd41e78f13ae748b1b3ee77310dfdd296cdd576999b518ea0"
+  },
+  "edited_otioz": {
+    "unresolved_before_rebind": [
+      "dialogue-02.wav",
+      "narration.wav"
+    ],
+    "otioz_sha256": "516abd207b262334959d934a6fd4f039c76108cd54945f445f183bd72c35fe91"
+  },
+  "pcm_sha256": {
+    "reference": "8e4595bae67baa1559e7a505a95f976a1089a76174392f9a2026bd4adc668471",
+    "source_tracks": "9fa288ad3a841fc0fc897f6ddca47c3362a200f248d535d77ebbf1e8649be115",
+    "muted_mix_control": "9fa288ad3a841fc0fc897f6ddca47c3362a200f248d535d77ebbf1e8649be115",
+    "active_mix_control": "3b9233432c025e7eae3838f288d0cc9191a0ba1cf820a0957a97e4f8ff5ba99b",
+    "edit_before_move": "b36306f62b230ae9c1d5d53f8798a4f0d08d1018fa6fa203a39a50da1339be36",
+    "edit_after_move": "b36306f62b230ae9c1d5d53f8798a4f0d08d1018fa6fa203a39a50da1339be36",
+    "edited_otioz_reimport": "b36306f62b230ae9c1d5d53f8798a4f0d08d1018fa6fa203a39a50da1339be36",
+    "encoded_mp4": "b5a4a2ed430a1e2c1ba98feb4f78a0dab249cbbad084d7c959ed346598564ceb"
+  },
+  "active_mix_level_rise_db": {
+    "narration": 4.176,
+    "dialogue": 6.02
+  },
+  "video_streams": [
+    {
+      "codec_type": "video",
+      "avg_frame_rate": "24/1",
+      "duration": "15.000000",
+      "nb_read_frames": "360"
+    },
+    {
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 2,
+      "avg_frame_rate": "0/0",
+      "duration": "15.018000",
+      "nb_read_frames": "704"
+    }
+  ],
+  "mp4_sha256": "0fb8faf157d0649de390862d369e41717bbe7af471de30e8ac0fe4ed3b607281",
+  "source_media_sha256": {
+    "picture.mp4": "cdc94d28c03907bcb8c7afac72572ee8c9e0e7507e3bf27954f4108034b4e65f",
+    "narration.wav": "410a303b0f725ac404e799431f177d87a6efd46d36ec96c6da60745d92c81229",
+    "dialogue-02.wav": "e280b8c6afe9e8a1bf23fa8101fe57517e8015fb054db61f46f5076884a4052e"
+  },
+  "before_audio_frames": {
+    "narration.wav": [
+      0,
+      72
+    ],
+    "dialogue-02.wav": [
+      120,
+      168
+    ]
+  },
+  "after_audio_frames": {
+    "narration.wav": [
+      0,
+      72
+    ],
+    "dialogue-02.wav": [
+      144,
+      192
+    ]
+  },
+  "source_and_edited_export_levels_dbfs": {
+    "source_tracks": {
+      "narration": [
+        -14.235,
+        -26.278
+      ],
+      "old_dialogue_only": [
+        -17.246,
+        -17.246
+      ],
+      "new_dialogue_only": [
+        null,
+        null
+      ]
+    },
+    "encoded_mp4": {
+      "narration": [
+        -14.292,
+        -26.289
+      ],
+      "old_dialogue_only": [
+        null,
+        null
+      ],
+      "new_dialogue_only": [
+        -17.247,
+        -17.247
+      ]
+    }
+  }
+}
