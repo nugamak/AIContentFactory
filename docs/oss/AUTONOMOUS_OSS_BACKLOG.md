@@ -12,6 +12,10 @@
 - Defer stable-ts after the [same-model Windows trial](FROZEN_WORD_ALIGNMENT_20261212.md). Reopen direct Faster Whisper alignment only for explicitly confirmed text, with manually inspected bilingual timing references, an absent-word test, a user-visible preview and separate saved versions. Continue comparing independently useful components without a new ASR dependency.
 - Defer AutoSubs timestamp snapping for automatic selection after the [long dialogue replay](DIALOGUE_CUT_EDGES_20261212.md). Evaluate a precise zero-duration edge warning on an existing Review candidate, including a previously saved suggestion and a manually checked Russian dialogue. Preserve the suggested range until the operator changes it.
 
+## Original Daily audio
+
+- [Saved Daily audio](DAILY_AUDIO_SOURCES.md) qualifies the Audacity LOF importer and adds a Factory editing ZIP option for original WAVs. Try one editor-compatible OTIO source-track bundle using these same verified audio inputs and an explicit mix policy.
+
 ## Current release priority — reuse-first connected MVP, 2026-12-04
 
 - The [sherpa-onnx CPU trial](SHERPA_PIPER_TRIAL.md) is complete for the existing Denis and Joe assignments. Reopen for a new versioned voice or constrained device with a measured advantage. The original profiles use Piper in Avatar Studio.

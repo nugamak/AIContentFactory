@@ -237,30 +237,44 @@ def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: I
 
 @router.get(ASSEMBLY + "/video")
 def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, inline: bool = False):
-    _, data = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
+    _, data, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
     return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
                     "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="reference-cut-{job_id}.mp4"'})
 
 
 @router.get(ASSEMBLY + "/receipt")
 def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, response: Response):
-    receipt, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
+    receipt, _, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
     response.headers["Content-Disposition"] = f'attachment; filename="reference-cut-{job_id}.json"'
     response.headers["Cache-Control"] = "private, no-store"
     return receipt
 
 
 @router.get(ASSEMBLY + "/edit-source.zip")
-def assembly_edit_source(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
-    receipt, video = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
+def assembly_edit_source(slug: str, entry_id: Identifier, job_id: Identifier, request: Request,
+                         include_audio_sources: bool = False):
+    receipt, video, sources = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id,
+                                    include_audio_sources=include_audio_sources)
+    filename = f"edit-source-{job_id}.zip"
     with BytesIO() as data:
         with ZipFile(data, "w") as archive:
             # ZipInfo uses a fixed timestamp and stored bytes for repeatable downloads.
             archive.writestr(ZipInfo("reference-cut.mp4"), video)
             archive.writestr(ZipInfo("receipt.json"), json.dumps(receipt, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+            if sources:
+                filename = f"edit-source-audio-{job_id}.zip"
+                manifest = {"schema": "factory.daily-audio-sources.v1", "time_domain": "FINAL",
+                            "job_id": job_id, "master_sha256": receipt["sha256"],
+                            "tracks": [track for track, _ in sources]}
+                for track, wave_bytes in sources:
+                    archive.writestr(ZipInfo(track["file"]), wave_bytes)
+                archive.writestr(ZipInfo("audio-sources.json"), json.dumps(manifest, sort_keys=True).encode("utf-8"))
+                # Audacity LOF imports relative filenames as tracks at their edition offsets.
+                lof = "\n".join(f'file "{track["file"]}" offset {track["start_us"] // 1_000_000}' for track, _ in sources)
+                archive.writestr(ZipInfo("audio-sources.lof"), (lof + "\n").encode("ascii"))
         return Response(data.getvalue(), media_type="application/zip", headers={
             "Cache-Control": "private, no-store",
-            "Content-Disposition": f'attachment; filename="edit-source-{job_id}.zip"',
+            "Content-Disposition": f'attachment; filename="{filename}"',
         })
 
 

@@ -274,7 +274,7 @@ def render(ctx):
     return receipt
 
 
-def result(conn, account, packet, job_id):
+def _completed(conn, account, packet, job_id):
     row = conn.execute(_jobs(account, packet["entry_id"]).where(Job.id == job_id)).one_or_none()
     if not row:
         daily.fail("CUT_JOB_NOT_FOUND", 404)
@@ -282,7 +282,11 @@ def result(conn, account, packet, job_id):
         daily.fail("CUT_RESULT_UNAVAILABLE")
     _validate(conn, packet, row.payload)
     _verify_binding(row.result, packet, row.payload)
-    return row.result
+    return row
+
+
+def result(conn, account, packet, job_id):
+    return _completed(conn, account, packet, job_id).result
 
 
 def output(conn, account, receipt):
@@ -297,11 +301,38 @@ def output(conn, account, receipt):
     return data
 
 
-def download_parts(engine, slug, entry_id, job_id):
-    """Read the completed job's receipt and its verified picture for this account."""
+def _audio_sources(conn, slug, row):
+    receipt = row.result
+    narration = cuts._narration(conn, slug, _grant(row.payload), with_bytes=True)
+    if (narration[1] if narration else None) != receipt["narration"]:
+        daily.fail("CUT_OUTPUT_CHANGED")
+    lines = cuts._lines(conn, slug, receipt["frames"], row.payload.get("lines", ()), with_bytes=True)
+    if {key: {**audio[1], "caption": caption} for key, (audio, caption) in lines.items()} != receipt.get("lines", {}):
+        daily.fail("CUT_OUTPUT_CHANGED")
+
+    sources = []
+    if narration:
+        blob, facts = narration
+        sources.append(({"file":"narration.wav", "kind":"narration", "start_us":0, **facts}, blob))
+    for frame in receipt["frames"]:
+        scene = frame["scene_id"]
+        if scene in lines:
+            (blob, facts), _ = lines[scene]
+            sources.append(({
+                "file":f"dialogue-{frame['shot']:02d}.wav", "kind":"dialogue", "scene_id":scene,
+                "start_us":frame["start_s"] * 1_000_000, **facts,
+            }, blob))
+    if not sources:
+        daily.fail("CUT_AUDIO_SOURCES_UNAVAILABLE")
+    return sources
+
+
+def download_parts(engine, slug, entry_id, job_id, *, include_audio_sources=False):
+    """Read the verified assembly and optionally its original, permitted recordings."""
     with engine.connect() as conn:
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
         account = daily._account(conn, slug)
-        receipt = result(conn, account, packet, job_id)
-        data = output(conn, account, receipt)
-        return receipt, data
+        row = _completed(conn, account, packet, job_id)
+        data = output(conn, account, row.result)
+        sources = _audio_sources(conn, slug, row) if include_audio_sources else ()
+        return row.result, data, sources
