@@ -14,7 +14,8 @@
   - ``runs/<run>/<artifact_id><ext>``: only the attempt that wrote it commits it, and an S2 job commits into a
     terminal run (DECISIONS S2.2-SWEEP); so the run must have no LEASED / RUNNING job, whatever the run's state,
     and the file must be older than the lease timeout.
-* ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs that no held lease owns.
+* ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs that no held lease owns,
+  plus stale, marked Daily cut directories after their assembly job has finished.
 * ``close_unleasable_gpu_jobs``: plan §5.5 "GPU job that can never be leased". An ASR job pinned to the GPU that has
   been ready for ``gpu_unleasable_timeout_s`` while the GPU has been CONTINUOUSLY and DEFINITIVELY unavailable for as long is cancelled by the
   system with the marker ``GPU_DISABLED`` (reconcile_serial turns it into the run's FAILED ``GPU_DISABLED``). A GPU
@@ -32,6 +33,7 @@ Nothing here enqueues a job or starts a run.
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
 from collections.abc import Callable
@@ -48,9 +50,9 @@ from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Artifact, Job, PipelineRun
 from factory.backend.jobs.control import read_state
 from factory.backend.jobs.fence import HELD_STATES
-from factory.backend.jobs.states import LEASABLE, JobState, ResourceClass, check_transition
+from factory.backend.jobs.states import LEASABLE, TERMINAL, JobState, ResourceClass, check_transition
 from factory.backend.pipeline import transition
-from factory.backend.pipeline.storage import ULID_RE, MediaPaths, UploadState, read_manifest
+from factory.backend.pipeline.storage import ULID_RE, MediaPaths, UploadState, daily_cut_prefix, read_manifest
 from factory.backend.settings import Settings
 from factory.backend.workers.asr_runtime import ASR_STAGES, GPU_DISABLED, marker
 from factory.backend.workers.gpu_probe import definitive_outage, probe_ttl_s
@@ -269,8 +271,24 @@ def _sweep_run_dir(settings: Settings, engine: Engine, account_id: str, run_dir:
 # -- attempt directories ----------------------------------------------------------------------------
 
 
+def _sweep_daily_cut(settings: Settings, job_id: str, attempt: Path) -> int:
+    # Only the new, job-bound TemporaryDirectory namespace is ours. Never infer
+    # ownership from the contents of a legacy tmp* folder or from its age alone.
+    if not re.fullmatch(daily_cut_prefix(job_id) + r"[a-z0-9_]{8}", attempt.name):
+        return 0
+    try:
+        expected = settings.data_dir.resolve(strict=True) / "temp" / job_id / attempt.name
+        if attempt.resolve(strict=True) != expected or _age_s(attempt) < settings.lease_ttl_s:
+            return 0
+        shutil.rmtree(expected)
+        return 1
+    except (OSError, RuntimeError):
+        # Locked Windows files are retried on the next maintenance pass.
+        return 0
+
+
 def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
-    """Remove ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs unless that exact attempt holds its lease."""
+    """Remove stale S1/S2 attempts and scratch from finished Daily assemblies."""
     temp = settings.temp_dir
     if not temp.is_dir():
         return 0
@@ -284,6 +302,10 @@ def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
     removed = 0
     for job_id, attempts in listed.items():
         job = jobs.get(job_id)
+        if job is not None and job.stage == "creative.daily.assembly":
+            if job.state in TERMINAL or job.state == JobState.DEAD_LETTER:
+                removed += sum(_sweep_daily_cut(settings, job_id, attempt) for attempt in attempts)
+            continue
         if job is None or not job.stage.startswith(SWEPT_STAGE_PREFIXES):
             continue                                            # not ours to judge
         current = (job.lease_token or "")[:8] if job.state in HELD_STATES else None
