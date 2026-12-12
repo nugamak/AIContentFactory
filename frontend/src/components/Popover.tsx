@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 /** Disclosure popover: button + panel; closes on outside click and Escape, returns focus. */
 export function Popover({
@@ -21,16 +21,18 @@ export function Popover({
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
 
+  const close = useCallback(() => {
+    setOpen(false);
+    if (root.current?.contains(document.activeElement)) button.current?.focus();
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        button.current?.focus();
-      }
+      if (e.key === "Escape") close();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -38,7 +40,7 @@ export function Popover({
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, close]);
 
   return (
     <div className={`popover ${className}`} ref={root}>
@@ -55,7 +57,7 @@ export function Popover({
       </button>
       {open && (
         <div id={id} className={`popover__panel popover__panel--${align}`} role="dialog" aria-label={label}>
-          {children(() => setOpen(false))}
+          {children(close)}
         </div>
       )}
     </div>

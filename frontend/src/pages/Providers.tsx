@@ -46,7 +46,7 @@ function Gateway({ p }: { p: ProvidersResponse }) {
           </dl>
         </div>
         <div className="btn-row gateway__actions">
-          <Popover label={x.configureTitle} align="end" triggerClassName="btn" trigger={<><KeyRound /> {x.configure}</>}>
+          <Popover label={x.configureTitle} align="start" triggerClassName="btn" trigger={<><KeyRound /> {x.configure}</>}>
             {(close) => (
               <div className="stop-panel">
                 <div className="stop-panel__title">{x.configureTitle}</div>
