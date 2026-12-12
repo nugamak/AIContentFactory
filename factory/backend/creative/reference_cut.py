@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import tempfile
 import textwrap
 import wave
@@ -19,6 +18,7 @@ from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.creative import returned_take
 from factory.backend.creative.still_camera import push_in_filter
 from factory.backend.database.base import write_transaction
+from factory.backend.review import captions
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
 
@@ -277,6 +277,21 @@ def _lines(conn, slug, frames, lines, *, with_bytes):
 CAPTION_Y = {"top": "0.20", "middle": "0.55", "bottom": "0.88"}
 
 
+def _stage_caption_font(directory: Path) -> Path:
+    # drawtext can return success after silently substituting a system font at MAX_PATH.
+    work = captions.font_workdir(directory, "caption.ttf")
+    if work is None:
+        refuse("CUT_CAPTION_PATH_TOO_LONG")
+    try:
+        font = captions.FONT_FILE.read_bytes()
+    except OSError:
+        refuse("CUT_CAPTION_FONT_INVALID")
+    if sha256_hex(font) != captions.FONT_SHA256:
+        refuse("CUT_CAPTION_FONT_INVALID")
+    (work / "caption.ttf").write_bytes(font)
+    return work
+
+
 def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
             cache=None, lines=None, banner=None, caption_position="bottom"):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
@@ -295,7 +310,6 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     if cache and not build:
         refuse("CUT_FFMPEG_REQUIRED")
     lines = lines or {}
-    captions_font = Path(__file__).parents[1] / "review/fonts/inter-4.1/Inter-Regular.ttf"
     sources = {}
     for digest, (kind, data) in media.items():
         suffix, demuxer = FORMATS[kind]
@@ -329,8 +343,8 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             until = audio[1]["sample_count"] / audio[1]["sample_rate"]
             wrapped = "\n".join(textwrap.wrap(caption, width=34))
             (work / "caption.txt").write_text(wrapped, encoding="utf-8")
-            shutil.copyfile(captions_font, work / "caption.ttf")
-            caption_input = [wrapped, sha256_file(captions_font)]
+            # Do not reuse a segment rendered before the Windows fallback guard.
+            caption_input = ["drawtext/inter@2", wrapped, captions.FONT_SHA256]
             filters += (f",drawtext=fontfile=caption.ttf:textfile=caption.txt:expansion=none:fontsize={max(14,width//25)}:"
                         f"fontcolor=white:box=1:boxcolor=black@0.75:x=(w-tw)/2:"
                         f"y=h*{CAPTION_Y[caption_position]}-th:enable='lt(t,{until:.9f})'")
@@ -428,6 +442,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
     with tempfile.TemporaryDirectory(prefix=".factory-cut-", dir=out.parent) as tmp:
         work = Path(tmp)
+        if any(caption for _, caption in local_lines.values()):
+            work = _stage_caption_font(work)
         result = work / "result"
         result.mkdir()
         extra = {"cache": cache, "lines": local_lines} if cache or local_lines else {}
