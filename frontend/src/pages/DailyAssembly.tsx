@@ -29,7 +29,7 @@ interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void;
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
 
-function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
+function EditSourceDownload({path, jobId, audioSources = false}: {path: string; jobId: string; audioSources?: boolean}) {
   const t = useLocalCopy();
   const activeRequest = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
     setBusy(true);
     setProblem("");
     try {
-      await downloadEditSource(path, `edit-source-${jobId}.zip`,
+      await downloadEditSource(path, `edit-source-${audioSources ? "audio-" : ""}${jobId}.zip`,
         AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]));
     } catch (error) {
       if (!controller.signal.aborted) setProblem(errorMessage(error));
@@ -53,7 +53,8 @@ function EditSourceDownload({path, jobId}: {path: string; jobId: string}) {
   }
   return <div>
     <Button variant="ghost" disabled={busy} onClick={() => void download()}>
-      {t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
+      {audioSources ? t("Скачать комплект с исходными WAV", "Download bundle with original WAVs")
+        : t("Скачать комплект для монтажа (ZIP)", "Download editing source bundle (ZIP)")}
     </Button>
     {problem && <p role="alert">{t("Не удалось скачать комплект.", "Could not download the editing bundle.")} {problem}</p>}
   </div>;
@@ -332,6 +333,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       <a download href={url("video")}>{t("Скачать видео","Download video")}</a>
       <a download href={url("receipt")}>{t("Квитанция сборки","Edit receipt")}</a>
       {record.job_id && <EditSourceDownload key={record.job_id} path={url("edit-source.zip")} jobId={record.job_id}/>}
+      {record.job_id && (receipt.audio === "recorded_narration" || receipt.audio === "take_dialogue_mix") && <EditSourceDownload key={record.job_id+":audio"}
+        path={url("edit-source.zip")+"&include_audio_sources=true"} jobId={record.job_id} audioSources/>}
       {canUse && <Button disabled={importing} onClick={()=>void useCut()}>{t("Использовать в Ingest","Use in Ingest")}</Button>}
     </div>}
     {ready && canReview && !queuedThroughReview && review.data?.job_id!==record?.job_id && <div className="stack-sm">
