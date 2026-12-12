@@ -4,13 +4,17 @@ import type { ReviewRun } from "../src/review/types";
 
 // Synthetic DTO acceptance only. No Factory server, private media or worker is used.
 test.use({ serviceWorkers: "block" });
-async function setup(page: Page, language: "en" | "ru" = "en", seed = false, untimed: number[] = []) {
+async function setup(page: Page, language: "en" | "ru" = "en", seed = false, untimed: number[] = [],
+  durations: Record<number, number> = {}) {
   const f = reviewFixture();
   const data = fixtureResponses();
   const currentRange = { ...f.edit.range, first_word: 3, last_word: 8,
     start_us: 1_250_000, end_us: 4_750_000, duration_us: 3_500_000 };
   const version = { ...f.edit.version!, id: "fixture-v2", version_no: 2, range: currentRange };
-  const words = f.edit.words.map(w => untimed.includes(w.index) ? { ...w, end_us: w.start_us } : w);
+  const words = f.edit.words.map(w => {
+    const duration = untimed.includes(w.index) ? 0 : durations[w.index];
+    return duration === undefined ? w : { ...w, end_us: w.start_us + duration };
+  });
   const edit = { ...f.edit, words, item_version: 2, range: currentRange, version,
     based_on_version_id: version.id };
   data[f.path + "/edit"] = seed ? { ...f.edit, words, persisted: false, version: null, based_on_version_id: null } : edit;
@@ -50,6 +54,32 @@ function readOnly(audit: Awaited<ReturnType<typeof setup>>["audit"]) {
   expect(audit.mutations).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
 }
 for (const language of ["en", "ru"] as const) {
+  test(`FIXTURE advisory long word follows the selected cut (${language})`, async ({ page }) => {
+    const ru = language === "ru";
+    await page.setViewportSize({ width: ru ? 390 : 1280, height: 900 });
+    const { audit } = await setup(page, language, false, [], { 6: ru ? 8_000_000 : 10_600_000, 7: 2_480_000 });
+    const first = page.getByLabel(ru ? "Первое слово" : "First word", { exact: true });
+    const last = page.getByLabel(ru ? "Последнее слово" : "Last word", { exact: true });
+    const saved = page.locator(".review-saved-cut");
+    const draft = page.locator(".review-draft-cut");
+    const message = ru ? "У слова в расшифровке необычно длинный интервал." : "A transcript word has an unusually long timestamp.";
+    const times = ru ? "00:03.000 → 00:11.000" : "00:03.000 → 00:13.600";
+
+    await expect(saved).toContainText(message);
+    await expect(saved).toContainText(times);
+    await expect(first).toHaveAttribute("aria-describedby", /saved-long-word/);
+    await last.selectOption("7");
+    await expect(draft).toContainText(times);
+    await expect(last).toHaveAttribute("aria-describedby", /draft-long-word/);
+    await expect(page.getByRole("button", { name: ru ? "Сохранить новую версию" : "Save new version", exact: true })).toBeEnabled();
+    await first.selectOption("7");
+    await last.selectOption("8");
+    await expect(draft).not.toContainText(message);
+    await expect(first).not.toHaveAttribute("aria-describedby", /long-word/);
+    await expect(saved).toContainText(times);
+    readOnly(audit);
+  });
+
   test(`FIXTURE zero-duration warnings follow the saved and draft boundaries (${language})`, async ({ page }, info) => {
     const ru = language === "ru";
     const originalFirst = ru ? 0 : 3;
