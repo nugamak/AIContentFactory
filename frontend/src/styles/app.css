@@ -1424,6 +1424,10 @@
   min-width: 0;
 }
 
+.gateway__actions .popover__panel {
+  max-width: calc(100cqi - 2 * var(--s-4));
+}
+
 .gateway__name {
   font-size: var(--fs-xl);
   font-weight: 600;
