@@ -1,4 +1,5 @@
 import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
+import { TaskSetup } from "../components/TaskSetup";
 import { ModelCatalog } from "../components/ModelCatalog";
 import { errorMessage } from "../api/client";
 import { useProviders, useSetPaidAI, useSetRoleModel, useSetRouting } from "../api/hooks";
@@ -126,6 +127,7 @@ function Routing({ p }: { p: ProvidersResponse }) {
               <div className="role-row__model">
                 <select
                   className="select"
+                  id={`role-${r.role}`}
                   aria-label={f(x.modelFor, { role: t.enums.role[r.role] })}
                   value={ref(r.provider, r.model)}
                   translate="no"
@@ -294,8 +296,8 @@ export function Providers() {
               <a className="studio-setup-link" href="#provider-local">
                 <strong>{copy("Локальные инструменты", "Local tools")}</strong>
                 <Badge tone={p.routing_mode.local_configured ? "ok" : "neutral"}>
-                  {p.routing_mode.local_configured ? copy("Маршруты настроены", "Routing configured")
-                    : copy("Нужна настройка маршрутов", "Routing needs setup")}
+                  {p.routing_mode.local_configured ? copy("Чат настроен", "Chat routing set")
+                    : copy("Проверить для Daily", "Check for Daily")}
                 </Badge>
               </a>
               <a className="studio-setup-link" href="#provider-gateway">
@@ -311,6 +313,7 @@ export function Providers() {
                 </Badge>
               </a>
             </nav>
+            <div id="provider-local" tabIndex={-1}><TaskSetup p={p} /></div>
             <div id="provider-gateway" tabIndex={-1}><Gateway p={p} /></div>
             <Routing p={p} />
             <div className="grid grid-2">
@@ -328,7 +331,7 @@ export function Providers() {
                   </div>
                 ))}
               </Card>
-              <div id="provider-local" tabIndex={-1}><Card title={copy("Локальные инструменты", "Local tools")} icon={<Laptop />} flush>
+              <div><Card title={copy("Локальные чат-модели", "Local chat models")} icon={<Laptop />} flush>
                 <p className="faint" style={{ padding: "12px var(--s-4) 0", fontSize: "var(--fs-xs)" }}>{x.localText}</p>
                 {p.local.map((l) => (
                   <div key={l.id} className="provider-row">
@@ -339,8 +342,8 @@ export function Providers() {
                 <div className="form-section">
                   <ModelCatalog provider="ollama" />
                   <p className="muted">{copy(
-                    "Для автоматического Daily отдельно настройте локальные llama.cpp, голос Piper для персонажа и выделенный ComfyUI с GPU-воркером.",
-                    "For automatic Daily, provision local llama.cpp, a Piper voice for the character and a dedicated ComfyUI service with a GPU worker.",
+                    "Настройка ролей чата и проверка локальных инструментов Daily выполняются отдельно.",
+                    "Chat routing and local Daily tool checks are independent.",
                   )}</p>
                 </div>
               </Card></div>

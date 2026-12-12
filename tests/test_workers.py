@@ -246,6 +246,40 @@ def test_stopped_worker_that_still_looks_alive_keeps_its_attempt(fast, fast_engi
     assert worker_state == "STOPPED"                                # not DEAD: the factory stopped it
 
 
+def test_shutdown_reaches_own_worker_registering_after_first_stop(fast, fast_engine, monkeypatch):
+    """The child can still be importing when the desktop window closes."""
+    from factory.backend.core.process import current_identity
+    from factory.backend.workers import registry
+
+    sup = Supervisor(fast, fast_engine)
+    identity = current_identity()
+    request = registry.request_stop
+    registered = {}
+
+    def late(engine, worker_uuids=None):
+        count = request(engine, worker_uuids)
+        if not registered:
+            assert count == 0
+            # Recycled PID must not be included by subsequent stop requests.
+            other = supervisor_module.ProcessIdentity(identity.pid, identity.create_time - 60)
+            registered["other"] = registry.register_worker(engine, CPU.value, other)
+            registered["own"] = registry.register_worker(engine, CPU.value, identity)
+        return count
+
+    def poll():
+        if registered and registry.beat(fast_engine, registered["own"]):
+            return 0
+        return None
+
+    monkeypatch.setattr(registry, "request_stop", late)
+    monkeypatch.setattr(sup, "terminate_workers", lambda reason: pytest.fail(reason))
+    sup.slots[0].proc = SimpleNamespace(pid=identity.pid, poll=poll, returncode=0, stdin=None)
+    sup.shutdown(grace_s=1.5)
+    assert registry.beat(fast_engine, registered["own"])
+    assert not registry.beat(fast_engine, registered["other"])
+    assert sup.slots[0].proc is None
+
+
 def test_safe_shutdown_terminates_workers_and_reclaims_leases(fast, fast_engine, queue):
     fast.shutdown_grace_s = 0.5
     job = enqueue(queue, "diag.sleep", seconds=600)
