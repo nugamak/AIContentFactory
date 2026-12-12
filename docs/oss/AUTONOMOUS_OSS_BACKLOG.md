@@ -11,6 +11,7 @@
 - The [sherpa-onnx CPU trial](SHERPA_PIPER_TRIAL.md) is complete for the existing Denis and Joe assignments. Reopen for a new versioned voice or constrained device with a measured advantage. The original profiles use Piper in Avatar Studio.
 
 - Connect the [qualified ComfyUI request](COMFY_SHOT.md) to a persistent local service job. Exercise cancellation, ambiguous submission, collection after restarting Factory and selection of the returned take for its original saved scene.
+- The [tracked overlap comparison](SPEAKER_OVERLAP_20261211.md) tested controlled English and natural Dutch overlap. Keep the wide framing policy. Qualify an audio overlap signal independently of geometry before considering an automatic close crop.
 - Qualify one authorized Postiz test channel and one Instagram professional-account read. Capture platform delivery IDs and discovery provenance. Record external model runs separately from catalog access. [Source comparisons and observed responses](CONNECTED_SOURCE_TRIALS.md)
 - Keep the complete register open. Compare further candidates against the same licensed recording and saved voice scenarios. Clipmint timing and MakeMyClip stream-copy boundaries currently miss Factory's word-level requirement. [Editing measurements](CONNECTED_EDIT_TRIALS.json)
 
