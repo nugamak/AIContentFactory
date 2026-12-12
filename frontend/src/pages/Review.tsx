@@ -23,6 +23,7 @@ import "../styles/review.css";
 type Copy = ReturnType<typeof reviewCopy>;
 const tone = (state: string) => state === "APPROVED" || state === "READY" ? "ok" as const : state === "REJECTED" || state === "FAILED" ? "danger" as const : "neutral" as const;
 const base = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}`;
+const LONG_WORD_WARNING_US = 8_000_000;
 
 function boundaryWarning(c: Copy, first?: EditView["words"][number], last?: EditView["words"][number]) {
   const untimedStart = first && first.start_us === first.end_us;
@@ -332,9 +333,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const savedBoundaryWarning = boundaryWarning(c, savedFirst, savedLast);
   const boundariesChanged = draft.first !== editData.range.first_word || draft.last !== editData.range.last_word;
   const draftBoundaryWarning = boundariesChanged && draftRange ? boundaryWarning(c, first, last) : undefined;
+  const longWordIn = (start?: number, end?: number) => start === undefined || end === undefined
+    ? undefined
+    : editData.words.find(word => word.index >= start && word.index <= end
+      && word.end_us - word.start_us >= LONG_WORD_WARNING_US);
+  const savedLongWord = whole ? undefined : longWordIn(editData.range.first_word, editData.range.last_word);
+  const draftLongWord = !whole && boundariesChanged && draftRange ? longWordIn(draft.first, draft.last) : undefined;
   const boundaryDescriptions = [uiId + "-boundary-help"];
   if (draftBoundaryWarning) boundaryDescriptions.push(uiId + "-draft-boundary-warning");
   if (!boundariesChanged && savedBoundaryWarning) boundaryDescriptions.push(uiId + "-saved-boundary-warning");
+  if (draftLongWord) boundaryDescriptions.push(uiId + "-draft-long-word");
+  if (!boundariesChanged && savedLongWord) boundaryDescriptions.push(uiId + "-saved-long-word");
   const playbackRange = videoMode === "master" && !masterSelected ? null : shownRange;
   const selectReason = (code: string | null) => code && REASONS.includes(code as typeof REASONS[number]) ? c[code as typeof REASONS[number]] : code;
   const renderHelp = !render ? c.renderWaiting : render.state === "READY" ? c.renderReady : render.state === "QUEUED" || render.state === "RETRYING" ? c.renderQueued : render.state === "RUNNING" ? c.renderRunning : render.state === "NOT_STARTED" ? c.renderIdle : c.renderFailed;
@@ -450,6 +459,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 <div><dt>{c.duration}</dt><dd>{time(editData.range.duration_us)}</dd></div>
               </dl>
               {savedBoundaryWarning && <div className="review-alert" id={uiId + "-saved-boundary-warning"}>{savedBoundaryWarning}</div>}
+              {savedLongWord && <p className="review-alert" id={uiId + "-saved-long-word"}>
+                {c.longWordTiming} <span className="mono">{time(savedLongWord.start_us)} → {time(savedLongWord.end_us)}</span>
+              </p>}
             </div>
             {changed && <div className="review-draft-cut">
               <h4>{c.draftCut}</h4>
@@ -460,6 +472,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
               </dl>
               <p>{c.draftCutHint}</p>
               {draftBoundaryWarning && <div className="review-alert" id={uiId + "-draft-boundary-warning"}>{draftBoundaryWarning}</div>}
+              {draftLongWord && <p className="review-alert" id={uiId + "-draft-long-word"}>
+                {c.longWordTiming} <span className="mono">{time(draftLongWord.start_us)} → {time(draftLongWord.end_us)}</span>
+              </p>}
             </div>}
           </section>
           {whole ? <p>{editData.audio_intent === "INTENTIONAL_SILENCE"
