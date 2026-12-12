@@ -412,11 +412,18 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
           <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
         </div>
-        <p className="review-muted review-player-hint">{whole && videoMode !== "master"
-          ? lang === "ru" ? "Подготовьте master и воспроизведите его перед одобрением." : "Render the master and play it before approving."
-          : videoMode === "master" ? c.masterHint : c.previewHint}</p>
+        {videoMode === "master"
+          ? masterSelected && !mediaFailed && <p className="review-muted review-player-hint">{c.masterHint}</p>
+          : <p className="review-muted review-player-hint">{whole
+            ? lang === "ru" ? "Подготовьте master и воспроизведите его перед одобрением." : "Render the master and play it before approving."
+            : c.previewHint}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
+          {videoMode === "master" && masterSelected && artifact && src && !mediaFailed &&
+            !changed && !conflict && !queryError && !busy &&
+            <a className="btn" href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
+              {lang === "ru" ? "Скачать master" : "Download master"} · {savedVersion} (MP4)
+            </a>}
           <dl><dt>{c.sourceTime}</dt><dd className="mono">{playbackRange ? `${time(playbackRange.start_us)} → ${time(playbackRange.end_us)}` : "—"}</dd></dl>
         </section>
         {!whole && <div className="review-range-controls" hidden={mobile && view === "preview"}>
