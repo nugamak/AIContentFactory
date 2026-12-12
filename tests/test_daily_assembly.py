@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
@@ -79,11 +80,79 @@ def test_timed_partner_graphic_reaches_review_on_the_exact_licensed_cut(story, m
                                 .where(ContentItem.id == handoff["item_id"])).one() == ("LICENSED", None)
             assert conn.execute(select(Artifact.sha256, Artifact.rights_class)
                                 .where(Artifact.id == job)).one() == (receipt["sha256"], "LICENSED")
+        unavailable = restarted.get(root + "/edit-source.zip", params={"job_id":job, "include_audio_sources":"true"})
+        assert unavailable.json()["detail"]["code"] == "CUT_AUDIO_SOURCES_UNAVAILABLE"
 
 
 def add_recording(api, body):
     response = ok(api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=owned_wave()))
     return {**body, "narration": {"digest": response["digest"], "rights": "OWN", "evidence": "Test recording"}}
+
+
+def test_daily_edit_source_exports_verified_narration_and_bound_dialogue(story, migrated, tmp_path):
+    api, engine, _, selected, actor, actor_payload = story
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    root, body = request_for(story)
+    second = ok(api.get(root + "-options"))["shots"][1]
+    stereo = tmp_path / "stereo.wav"
+    subprocess.run([encoding_binary(tools.ffmpeg, "ffmpeg"), "-v", "error", "-f", "wav", "-i", "pipe:0",
+                    "-af", "pan=stereo|c0=c0|c1=0.25*c0", str(stereo)],
+                   input=owned_wave(seconds=3), check=True, timeout=30)
+    narration, dialogue = stereo.read_bytes(), owned_wave()
+
+    def grant(audio, rights):
+        uploaded = ok(api.post(f"{ROOT}/references?media=audio&rights={rights}", headers=UI, content=audio))
+        return {"digest":uploaded["digest"], "rights":rights, "evidence":"Synthetic recording for the edit"}
+
+    narration_grant = grant(narration, "OWN")
+    dialogue_grant = grant(dialogue, "LICENSED")
+    body.update(narration=narration_grant, lines=[{**dialogue_grant, "scene_id":second["scene_id"],
+                "visual_sha256":selected[1], "push_in":False, "caption":"Точная реплика"}])
+    job = ok(api.post(root, json=body, headers=UI))["job_id"]
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    url = root + "/edit-source.zip"
+    params = {"job_id":job, "include_audio_sources":"true"}
+    with TestClient(create_app(settings)) as restarted:
+        receipt = ok(restarted.get(root + "/receipt", params={"job_id":job}))
+        bundle = restarted.get(url, params=params)
+        assert bundle.status_code == 200 and bundle.headers["cache-control"] == "private, no-store"
+        assert bundle.headers["content-disposition"] == f'attachment; filename="edit-source-audio-{job}.zip"'
+        assert restarted.get(url, params=params).content == bundle.content
+        assert restarted.get(url.replace("/gaming/", "/food/"), params=params).status_code == 404
+        with ZipFile(BytesIO(bundle.content)) as archive:
+            assert archive.namelist() == ["reference-cut.mp4", "receipt.json", "narration.wav", "dialogue-02.wav",
+                                         "audio-sources.json", "audio-sources.lof"]
+            assert sha256(archive.read("reference-cut.mp4")).hexdigest() == receipt["sha256"]
+            assert json.loads(archive.read("receipt.json")) == receipt
+            assert archive.read("narration.wav") == narration
+            assert archive.read("dialogue-02.wav") == dialogue
+            imported = json.loads(archive.read("audio-sources.json"))
+            assert imported["time_domain"] == "FINAL" and imported["master_sha256"] == receipt["sha256"]
+            assert imported["job_id"] == job
+            first, second_track = imported["tracks"]
+            assert first == {**receipt["narration"], "file":"narration.wav", "kind":"narration", "start_us":0}
+            line = dict(receipt["lines"][second["scene_id"]])
+            line.pop("caption")
+            assert second_track == {**line, "file":"dialogue-02.wav", "kind":"dialogue",
+                                    "start_us":5_000_000, "scene_id":second["scene_id"]}
+            assert (first["channels"], second_track["channels"]) == (2, 1)
+            assert archive.read("audio-sources.lof") == b'file "narration.wav" offset 0\nfile "dialogue-02.wav" offset 5\n'
+        (tmp_path / "edit-source-audio.zip").write_bytes(bundle.content)
+        uncorrupted = CreativeReference.__table__
+        write_blob = uncorrupted.update().where(uncorrupted.c.digest == dialogue_grant["digest"])
+        with write_transaction(engine) as conn:
+            conn.execute(write_blob.values(data=b"?" * len(dialogue)))
+        assert restarted.get(url, params=params).json()["detail"]["code"] == "CUT_NARRATION_CHANGED"
+        with write_transaction(engine) as conn:
+            conn.execute(write_blob.values(data=dialogue))
+        consent = str(uuid4())
+        ok(restarted.put(f"{ROOT}/consents/{consent}?expected=0", headers=UI, json={
+            "evidence":"Local planning only", "subject":actor, "status":"ACTIVE"}))
+        voice = {"role":"voice", "media":"audio", **dialogue_grant}
+        ok(restarted.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={
+            **actor_payload, "consent":consent, "references":[*actor_payload["references"], voice]}))
+        assert restarted.get(url, params=params).json()["detail"]["code"] == "CUT_PLANNING_VOICE_RESTRICTED"
 
 
 def test_returned_mp4_stays_on_its_frozen_shot_and_requires_current_permission(story, migrated, tmp_path):

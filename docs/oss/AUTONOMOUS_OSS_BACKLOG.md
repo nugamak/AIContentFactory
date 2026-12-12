@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Original Daily audio
+
+- [Saved Daily audio](DAILY_AUDIO_SOURCES.md) qualifies the Audacity LOF importer and adds a Factory editing ZIP option for original WAVs. Try one editor-compatible OTIO source-track bundle using these same verified audio inputs and an explicit mix policy.
+
 ## December 10 additions
 
 - [ArcReel through Vidu-S3](REUSE_TRIALS_20261210.md) records the current P1–P8 sequence, pins, decisions and component trials. Apply the ArcReel lookup sequence through the existing Factory tools. A persistent local worker should use the existing queue and preserve the saved scene before doing any external work.

@@ -22,7 +22,8 @@ for (const en of [true, false]) {
       if (path===social) return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],masters:[]}});
       if (path===render+"-options") return route.fulfill({json:{packet_sha256:"a".repeat(64),shots:[]}});
       if (path===render) return route.fulfill({json:{job_id:job,state:"COMPLETED",
-        receipt:{sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.byteLength}}});
+        receipt:{sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.byteLength,
+                 audio:en?"take_dialogue_mix":"silent_aac"}}});
       if (path===render+"/video" && new URL(req.url()).searchParams.get("job_id")===job) {
         return route.fulfill({contentType:"video/mp4", body:bytes});
       }
@@ -69,6 +70,13 @@ for (const en of [true, false]) {
     await bundle.press("Enter");
     await expect(fresh.getByRole("alert")).toContainText(en?"Could not download the editing bundle.":"Не удалось скачать комплект.");
     expect(bundleGets).toHaveLength(2);
+    const withAudio=fresh.getByRole("button",{name:en?"Download bundle with original WAVs":"Скачать комплект с исходными WAV"});
+    if (en) {
+      const [audioBundle]=await Promise.all([page.waitForEvent("download"),withAudio.press("Enter")]);
+      expect(audioBundle.suggestedFilename()).toBe("edit-source-audio-fixture-edit.zip");
+      expect(new URL(bundleGets[2]!).searchParams.get("include_audio_sources")).toBe("true");
+      expect(new URL(bundleGets[2]!).searchParams.get("job_id")).toBe(job);
+    } else await expect(withAudio).toHaveCount(0);
     expect(writes).toEqual([]);
   });
 }

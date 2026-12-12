@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Original audio from saved Daily assemblies
+
+The [Audacity handoff](DAILY_AUDIO_SOURCES.md) uses the existing editing ZIP to export eligible original narration and dialogue from the exact Daily job. A portable Windows Audacity trial opened the file list, moved the dialogue and exported the edited audio. The independent frontier is authoring editable OTIO audio tracks with the existing video export and checking both the original track offsets and master mix handling.
+
 ## December 11 paired fframes benchmark
 
 The [paired WSL2 trial](FFRAMES_PAIRED_20261211.md) ran the pinned fframes engine and the existing Factory FFmpeg/libass path on the same Denis/Joe clip, cues, RGBA graphic and font. Retain the current compositor. Keep fframes as an optional animated-caption candidate pending real word timing, matched native Windows and editor delivery checks. Continue the independent native Magnitude/Strata provider qualification next, against the same installed model and existing Factory contract.
