@@ -106,12 +106,16 @@ test("FIXTURE playback identity remains exact; read/media errors and replacement
   await expect(approve(page)).toBeEnabled();
   await expect(hint(page)).toContainText("ready for your decision");
   await expect(hint(page)).toContainText("Viewing: Current master · v1");
+  await expect(page.locator(".review-render-status")).toHaveText("Master render complete.");
+  const download = page.getByRole("link", { name: /Download master/ });
+  await expect(download).toBeVisible();
   await page.getByRole("button", { name: "S1 preview", exact: true }).click();
   await expect(approve(page)).toBeDisabled();
   await expect(hint(page)).toContainText("Select Current master");
   await page.getByRole("button", { name: "Current master", exact: true }).click();
   await page.locator("video").dispatchEvent("error");
   await expect(hint(page)).toContainText("could not be loaded");
+  await expect(download).toHaveCount(0);
   await expect(approve(page)).toBeDisabled();
   audit.replaceMaster(); await page.clock.runFor(2200);
   await expect(hint(page)).toContainText("Select Current master");
