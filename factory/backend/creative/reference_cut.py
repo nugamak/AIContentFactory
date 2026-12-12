@@ -109,13 +109,18 @@ def validate_selection(conn, slug, packet, choices, narration_grant=None, *, pus
 
 
 def banner_receipt(grant):
-    return {"sha256": grant["digest"], "rights": grant["rights"], "start_s": grant["start_s"], "end_s": grant["end_s"],
-            "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
+    receipt = {"sha256": grant["digest"], "rights": grant["rights"], "start_s": grant["start_s"], "end_s": grant["end_s"],
+               "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
+    if grant.get("width_percent", 60) != 60:
+        receipt["width_percent"] = grant["width_percent"]
+    return receipt
 
 
 def _banner(conn, slug, grant, *, with_bytes):
     start, end = grant["start_s"], grant["end_s"]
+    width = grant.get("width_percent", 60)
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= 15
+            or type(width) is not int or not 25 <= width <= 90
             or grant["rights"] not in {"OWN", "LICENSED"} or not 1 <= len(grant["evidence"].strip()) <= 300):
         refuse("CUT_BANNER_GRANT_INVALID")
     account = social_daily._account(conn, slug)
@@ -269,7 +274,11 @@ def _lines(conn, slug, frames, lines, *, with_bytes):
     return result
 
 
-def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *, cache=None, lines=None, banner=None):
+CAPTION_Y = {"top": "0.20", "middle": "0.55", "bottom": "0.88"}
+
+
+def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
+            cache=None, lines=None, banner=None, caption_position="bottom"):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -323,12 +332,14 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             shutil.copyfile(captions_font, work / "caption.ttf")
             caption_input = [wrapped, sha256_file(captions_font)]
             filters += (f",drawtext=fontfile=caption.ttf:textfile=caption.txt:expansion=none:fontsize={max(14,width//25)}:"
-                        f"fontcolor=white:box=1:boxcolor=black@0.75:x=(w-tw)/2:y=h*0.88-th:enable='lt(t,{until:.9f})'")
+                        f"fontcolor=white:box=1:boxcolor=black@0.75:x=(w-tw)/2:"
+                        f"y=h*{CAPTION_Y[caption_position]}-th:enable='lt(t,{until:.9f})'")
         args += ["-threads", "1", "-max_pixels", "16777216", "-i", path.name]
         if banner and label["start_s"] < frame["end_s"] and label["end_s"] > frame["start_s"]:
             first = max(0, label["start_s"] - frame["start_s"]) * 24
             stop = min(duration, label["end_s"] - frame["start_s"]) * 24
-            graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={width * 3 // 5}:{height // 6}:"
+            banner_width = width * label.get("width_percent", 60) // 100
+            graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={banner_width}:{height // 6}:"
                      f"force_original_aspect_ratio=decrease[logo];[scene][logo]overlay=x=(W-w)/2:y=H/12:"
                      f"enable='gte(n,{first})*lt(n,{stop})'[branded]")
             args += ["-f", "image2", "-pattern_type", "none", "-max_pixels", "4194304", "-i", graphic_name,
@@ -394,9 +405,12 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     return output
 
 
-def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None, push_in_shots=(), lines=(), cache=None, partner_banner=None):
+def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None,
+               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom"):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
+    if caption_position not in CAPTION_Y:
+        refuse("CUT_CAPTION_POSITION_INVALID")
     if (not isinstance(packet, dict) or packet.get("schema") != "factory.daily-production.v1"
             or packet.get("account_slug") != slug or not isinstance(packet.get("entry_id"), str)):
         refuse("CUT_PACKET_INVALID")
@@ -419,6 +433,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         extra = {"cache": cache, "lines": local_lines} if cache or local_lines else {}
         if banner:
             extra["banner"] = banner
+        if caption_position != "bottom":
+            extra["caption_position"] = caption_position
         output = _render(settings, frames, size, media, work, result, narration, cancel, **extra)
         receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
@@ -432,6 +448,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
             receipt["segments"] = cache.events
         if banner:
             receipt["partner_banner"] = banner[1]
+        if caption_position != "bottom":
+            receipt["caption_position"] = caption_position
         if local_lines:
             receipt["audio"] = "take_dialogue_mix"
             receipt["lines"] = {key: {**audio[1], "caption": caption} for key, (audio, caption) in local_lines.items()}

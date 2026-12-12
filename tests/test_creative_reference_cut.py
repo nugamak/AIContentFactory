@@ -23,12 +23,12 @@ from test_pipeline_prepare import media_settings, tools_or_skip
 from test_social_daily import configure, prepare
 
 
-def png(rgb):
+def png(color, *, width=32, height=32):
     def chunk(kind, payload):
         return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
-    width = height = 32
-    pixels = (b"\x00" + bytes(rgb) * width) * height
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    pixels = (b"\x00" + bytes(color) * width) * height
+    color_type = 6 if len(color) == 4 else 2
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
