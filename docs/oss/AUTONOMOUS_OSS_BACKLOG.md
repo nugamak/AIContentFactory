@@ -32,6 +32,7 @@
 - [Ranks 138–142](OSS_RANKS_138_TO_142_20261213.md) Native Windows ran MimicMotion window planning, MTCNN landmark geometry and koubo edit validation. LTX-Desktop and the current h3-ncnn-vulkan scheduler are source-reviewed. Continue at ViTPose.
 - [Ranks 143–147](OSS_RANKS_143_TO_147_20261213.md) Native Windows ran ViTPose projection, motionmaxxing seek parity, and XGrammar release 0.2.9 with the working TVM FFI pin. React wrappers for Rapier and postprocessing were source reviewed. Ranks 138–147 share one evidence PR. Continue at react-video-editor.
 - [Ranks 148–152](OSS_RANKS_148_TO_152_20261213.md) Windows ran exact motion-graphics caption timing, Ovi size math, and a 3dviz asset contract test. OpenVideo and DBOS were source-only. Continue at node-banana.
+- [Ranks 153–157](OSS_RANKS_153_TO_157_20261213.md) Windows ran node-banana recovery tests, Phantom tensor export plus actual decoding, and three.quarks scalar curves. trypost and MatAnyone were source-only. Ranks 148–157 share one evidence PR. Continue at StableAnimator.
 
 ## Kanvis layers
 

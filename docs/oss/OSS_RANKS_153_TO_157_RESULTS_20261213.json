@@ -1,0 +1,68 @@
+{
+  "banana": {
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "sha256": {
+      "banana/electron/lib/recovery.cjs": "07739c1d0cc325d8c0a9f25c0af69b20706743e92ac7509bede11c1ac9f00095",
+      "banana/electron/lib/files.cjs": "6f8babb453f4d19d791accd2b354228df45fe888bd975dff58dc1ba86cb60563",
+      "banana/electron/tests/recovery.test.cjs": "9d750da14befd79a3173dd45a9a9d34455f29a80b8bd825a4fbaa0a2afd95446"
+    },
+    "tests": 11,
+    "pass": 10,
+    "skipped": 1,
+    "testLabels": [
+      "ok 1 - reports a committed discard after directory fsync failure so the renderer completes closure # SKIP directory fsync is skipped on Windows",
+      "ok 2 - collects obsolete media while preserving both checkpoints and unfinished encodes",
+      "ok 3 - reuses verified unchanged media and rechecks modified files",
+      "ok 4 - a failed checkpoint commit never collects media needed by either valid checkpoint",
+      "ok 5 - a checkpoint that cannot be rotated is copied instead, and both stay readable",
+      "ok 6 - checkpoints are not read back to keep their media, and a replaced file is read again",
+      "ok 7 - recovers previous checkpoint, durable assets and discards across interrupted writes",
+      "ok 8 - explicit discard wins even before a restored session checkpoints again",
+      "ok 9 - missing external media is reported without removing its reference",
+      "ok 10 - transfers media in bounded ordered chunks and never expands checkpoint IPC",
+      "ok 11 - checkpoints queue in order while a slow one is still being written"
+    ]
+  },
+  "quarks": {
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "source_sha256": "8d2de821ba800eebbcc7bc4abcc30b4d2545d8d0d21869727c1fc1a4004ff4ef",
+    "samples": [
+      {
+        "t": 0.25,
+        "evaluated": 0.15625,
+        "splitBoundary": 0.84375
+      },
+      {
+        "t": 0.5,
+        "evaluated": 0.5,
+        "splitBoundary": 0.5
+      },
+      {
+        "t": 0.75,
+        "evaluated": 0.84375,
+        "splitBoundary": 0.15625
+      }
+    ]
+  },
+  "phantom": {
+    "source_sha256": "8e2d85b1c7961233379b9ab38cee153ca8d95358f27cb8bb6dd154e809731c8c",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.10.0+cu130",
+    "ffmpeg": "7.1-essentials_build-www.gyan.dev",
+    "count": 8,
+    "size_wh": [
+      32,
+      32
+    ],
+    "codec": "h264",
+    "fps": 24.0,
+    "mean_first_last_luma": [
+      0.0,
+      255.0
+    ],
+    "size_bytes": 1819,
+    "path_with_cyrillic_and_space": true
+  }
+}

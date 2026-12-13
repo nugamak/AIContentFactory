@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 153–157
+
+The [batch report](OSS_RANKS_153_TO_157_20261213.md) closes ranks 153–157. Windows ran node-banana recovery tests, Phantom tensor export plus actual decoding, and three.quarks scalar curves. trypost and MatAnyone were source-only. Ranks 148–157 share one evidence PR. The portfolio now records 64 documentation-only, 95 source-only and 142 runtime-evidenced GitHub projects. Resume at StableAnimator, rank 158. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 148–152
 
 The [batch report](OSS_RANKS_148_TO_152_20261213.md) closes ranks 148–152. Windows ran exact motion-graphics caption timing, Ovi size math, and a 3dviz asset contract test. OpenVideo and DBOS were source-only. The portfolio now records 69 documentation-only, 93 source-only and 139 runtime-evidenced GitHub projects. Resume at node-banana, rank 153. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
