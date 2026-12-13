@@ -21,7 +21,8 @@
   "allOf": [
     {
       "if": {"properties": {"decision": {"const": "allowed"}}},
-      "then": {"properties": {"reason": {"const": "included"}}},
+      "then": {"properties": {"reason": {"const": "included"},
+        "remaining_units": {"anyOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]}}},
       "else": {"properties": {"reason": {"not": {"const": "included"}}}}
     },
     {
