@@ -1,0 +1,189 @@
+// Private offline kit. No elevation, registry, service or shell profile changes.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+internal static class Setup {
+    const string Digest = "@PAYLOAD@";
+    static readonly string Kit = AppDomain.CurrentDomain.BaseDirectory;
+    static readonly string Home = Path.Combine(Kit, "Factory Beta");
+    static readonly string App = Path.Combine(Home, "app-" + Digest.Substring(0, 12));
+    static readonly string Link = Path.Combine(Home, "Factory.lnk");
+    static readonly string Python = Path.Combine(App, @"runtime\pythonw.exe");
+
+    static string Hash(Stream stream) {
+        using (var h = SHA256.Create())
+            return BitConverter.ToString(h.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+    static void CheckPath(string path) {
+        for (string p = path; p != null; p = Path.GetDirectoryName(p)) {
+            try {
+                if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Link");
+            } catch (FileNotFoundException) {
+            } catch (DirectoryNotFoundException) {}
+        }
+    }
+
+    static string Target(ZipArchiveEntry entry) {
+        var path = Path.GetFullPath(Path.Combine(App, entry.FullName));
+        if (!path.StartsWith(App + "\\", StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(":"))
+            throw new InvalidDataException();
+        CheckPath(path);
+        return path;
+    }
+
+    static void RunProbe(string name, string args) {
+        var info = new ProcessStartInfo(Path.Combine(App, name), args) {
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = App
+        };
+        using (var process = Process.Start(info)) {
+            if (!process.WaitForExit(30000)) {
+                process.Kill();
+                throw new TimeoutException();
+            }
+            if (process.ExitCode != 0) throw new InvalidDataException();
+        }
+    }
+
+    static void Shortcut(bool remove) {
+        CheckPath(Link);
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        if (File.Exists(Link)) {
+            dynamic old = shell.CreateShortcut(Link);
+            if (old.Description != "AI Content Factory - Portable Beta") throw new IOException();
+            if (remove) {
+                if (old.TargetPath == Python) File.Delete(Link);
+                return;
+            }
+        }
+        if (remove) return;
+        string temp = Path.Combine(Home, Guid.NewGuid() + ".lnk");
+        dynamic link = shell.CreateShortcut(temp);
+        link.TargetPath = Python;
+        link.WorkingDirectory = App;
+        link.Arguments = "-E -s -B -m factory.desktop";
+        link.Description = "AI Content Factory - Portable Beta";
+        link.Save();
+        if (File.Exists(Link)) File.Replace(temp, Link, null);
+        else File.Move(temp, Link);
+    }
+
+    static void Manage(string action) {
+        bool install = action == "install", remove = action == "remove";
+        if (!install && !remove && action != "check") throw new ArgumentException();
+        CheckPath(Home);
+        CheckPath(Path.Combine(Home, "data", "desktop-local"));
+        if (new Uri(Home).IsUnc || !Environment.Is64BitOperatingSystem) throw new NotSupportedException();
+        using (var gate = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) {
+            gate.ExclusiveAddressUse = true;
+            gate.Bind(new IPEndPoint(IPAddress.Loopback, 4771));
+            using (var stream = File.OpenRead(Path.Combine(Kit, "Factory.zip"))) {
+                if (Hash(stream) != Digest) throw new InvalidDataException();
+                stream.Position = 0;
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Read)) {
+                    if (Directory.Exists(App) && !remove) {
+                        // Reject foreign modules or DLLs before starting the private interpreter.
+                        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var e in archive.Entries)
+                            allowed.Add(Path.GetFullPath(Path.Combine(App, e.FullName)));
+                        var scan = new Stack<string>();
+                        scan.Push(App);
+                        while (scan.Count > 0) {
+                            var current = scan.Pop();
+                            CheckPath(current);
+                            foreach (var path in Directory.GetFiles(current))
+                                if (!allowed.Contains(path)) throw new InvalidDataException();
+                            foreach (var dir in Directory.GetDirectories(current)) scan.Push(dir);
+                        }
+                    }
+                    var owned = new List<string>();
+                    var dirs = new HashSet<string>();
+                    foreach (var entry in archive.Entries) {
+                        var file = Target(entry);
+                        if (!File.Exists(file)) {
+                            if (remove) continue;
+                            if (!install) throw new FileNotFoundException();
+                            Directory.CreateDirectory(Path.GetDirectoryName(file));
+                            using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+                            using (var source = entry.Open()) source.CopyTo(output);
+                        }
+                        using (var actual = File.OpenRead(file))
+                        using (var expected = entry.Open()) {
+                            if (Hash(actual) != Hash(expected)) {
+                                if (remove) continue;
+                                throw new InvalidDataException();
+                            }
+                        }
+                        owned.Add(file);
+                    }
+                    if (remove) {
+                        Shortcut(true);
+                        foreach (var file in owned) {
+                            CheckPath(file);
+                            File.Delete(file);
+                            for (string d = Path.GetDirectoryName(file); d != Home; d = Path.GetDirectoryName(d))
+                                dirs.Add(d);
+                        }
+                        var order = new List<string>(dirs);
+                        order.Sort((a,b) => b.Length.CompareTo(a.Length));
+                        foreach (var d in order) {
+                            CheckPath(d);
+                            if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
+                        }
+                        return;
+                    }
+                }
+            }
+            RunProbe(@"runtime\python.exe", "-B -c \"import tkinter, sqlite3, win32job, opentimelineio, factory.desktop, factory.backend.api.app\"");
+            RunProbe(@"tools\ffmpeg\bin\ffprobe.exe", "-version");
+            RunProbe(@"tools\ffmpeg\bin\ffmpeg.exe", "-nostdin -v error -f lavfi -i color=size=32x32 -frames:v 1 -c:v libx264 -f null -");
+            if (install) Shortcut(false);
+        }
+    }
+
+    [STAThread]
+    static void Main() {
+        Application.EnableVisualStyles();
+        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = 290,
+                              FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false };
+        var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
+            Text = "Локальная студия · CPU · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
+        var status = new Label { Left = 18, Top = 160, Width = 490, Height = 80, Text = Home };
+        form.Controls.AddRange(new Control[]{note, status});
+        int left = 18;
+        foreach (var mode in new[]{"install","check","remove"}) {
+            var action = mode;
+            var button = new Button { Left = left, Top = 94, Width = 156, Height = 46,
+                Text = action == "install" ? "Установить и открыть" : action == "check" ? "Диагностика" : "Удалить версию" };
+            left += 164;
+            form.Controls.Add(button);
+            button.Click += async (sender, e) => {
+                if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
+                    "AI Content Factory", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                form.Enabled = false;
+                status.Text = "Проверяем файлы. При первой установке это может занять несколько минут…";
+                try {
+                    await System.Threading.Tasks.Task.Run(() => Manage(action));
+                    if (action == "install") {
+                        Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
+                        status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";
+                    } else status.Text = action == "remove" ? "Версия удалена. Данные и изменённые файлы сохранены."
+                        : "Проверка пройдена. Файлы, Python, SQLite, FFmpeg и ffprobe доступны.";
+                } catch (SocketException) {
+                    status.Text = "Порт 4771 занят. Закройте запущенную студию и повторите.";
+                } catch (Exception ex) {
+                    status.Text = "Проверьте комплект, длину пути и доступ на запись. Используйте короткий локальный путь. Код " + ex.GetType().Name;
+                } finally { form.Enabled = true; }
+            };
+        }
+        Application.Run(form);
+    }
+}

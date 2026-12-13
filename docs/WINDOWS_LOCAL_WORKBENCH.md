@@ -41,3 +41,17 @@ not reseeded on restart. This CPU preview does not run network, publishing,
 gateway AI or GPU workers. It is not a network sandbox. Explicit connectivity
 checks and other web actions may still access configured services. For a GPU
 installation use the existing full operator profile separately.
+
+## Private offline Windows Beta
+
+On 64-bit Windows with .NET Framework 4.8, keep `Factory.exe` and `Factory.zip` together in a short, writable, trusted local folder. Verify both hashes against the build receipt before opening the executable. Leave the inner archive intact. Select **Установить и открыть**, then **Открыть Factory**. Use **Factory Beta/Factory.lnk** for subsequent launches. No administrator access, PATH change, model download or sign-in is required. The executable is unsigned. Do not disable platform protections.
+
+Close the studio before maintenance. **Диагностика** verifies installed bytes, Python imports, SQLite, ffprobe and a test x264 encode without opening the account database. If the check fails, keep your data, check disk space, the two original files and the folder path. Restore missing files by installing the same verified kit again. Modified files are never silently replaced.
+
+For an update, back up **Factory Beta/data**, keep the earlier kit, replace the two kit files together and install again. Only the shortcut switches versions. Profiles, SQLite, media, backups, logs, voice settings and tools.env remain under **Factory Beta/data/desktop-local**. Keep the directory private. Existing migrations use the standard backup mechanism. Do not run older binaries against a newer schema. To move, close the app, move the whole folder, then run setup again to refresh the shortcut. Absolute optional tool locations may need to be reselected.
+
+**Удалить версию** removes matching program files of this exact kit after confirmation. Other versions, modified files and data remain. Keep each kit to manage its version. The setup files themselves can then be removed. No Windows service or startup task is installed.
+
+### Building for internal acceptance
+
+Use a clean checkout, a trusted standalone Windows x64 CPython 3.11 with Tcl/Tk, the offline uv cache matching uv.lock and .NET Framework csc. Build the production UI from the lockfile first. Run `python tools/windows_beta/build.py <new-output-folder> <trusted-ffmpeg-build-root>`. The FFmpeg folder supplies bin/ffmpeg.exe, bin/ffprobe.exe, LICENSE and README.txt. Only tracked Factory and seed files, built frontend, runtime, locked base plus editing dependencies, notices and those four FFmpeg files are staged. Do not commit the kit. This local build is for the owner's own machine. Validate signing, bundled component notices and corresponding source obligations for the GPL FFmpeg build before any redistribution.

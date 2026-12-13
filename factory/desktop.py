@@ -19,9 +19,11 @@ URL = f"http://{HOST}:{PORT}/"
 
 def local_settings(root: Path) -> Settings:
     # Never point the preview at an existing operator DB, even via .env.
-    data = root / "data" / "desktop-local"
+    portable = (root / "portable-v1").is_file()
+    data = (root.parent if portable else root) / "data" / "desktop-local"
     settings = Settings(
         _env_file=data / "tools.env", project_root=root, configs_dir=root / "configs",
+        **({"ffmpeg_dir": root / "tools/ffmpeg/bin"} if portable else {}),
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=False,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
     )
