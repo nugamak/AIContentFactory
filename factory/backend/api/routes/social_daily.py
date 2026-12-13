@@ -366,7 +366,8 @@ def assembly_edit_source(slug: str, entry_id: Identifier, job_id: Identifier, re
 
 
 @router.get(ASSEMBLY + "/edit-source.otioz")
-def assembly_source_timeline(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+def assembly_source_timeline(slug: str, entry_id: Identifier, job_id: Identifier, request: Request,
+                             picture: Literal["shared", "shots"] = "shared"):
     settings = request.app.state.settings
     receipt, video, sources = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id,
                                     include_audio_sources=True)
@@ -380,13 +381,18 @@ def assembly_source_timeline(slug: str, entry_id: Identifier, job_id: Identifier
     except OSError:
         return _call(daily.fail, "CUT_TIMELINE_EXPORT_FAILED")
     work = Path(directory.name)
-    output = work / f"edit-source-{job_id}.otioz"
+    per_shot = picture == "shots"
+    name = "edit-shots" if per_shot else "edit-source"
+    output = work / f"{name}-{job_id}.otioz"
     try:
         (work / "reference-cut.mp4").write_bytes(video)
         (work / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
-        edit_timeline.export_timeline(work, output, tools, audio_sources=sources)
+        edit_timeline.export_timeline(work, output, tools, audio_sources=sources, per_shot=per_shot)
         return FileResponse(output, media_type="application/zip", filename=output.name,
                             headers={"Cache-Control": "private, no-store"}, background=BackgroundTask(directory.cleanup))
+    except edit_timeline.ShotMediaUnavailable:
+        directory.cleanup()
+        return _call(daily.fail, "CUT_TIMELINE_SHOT_BOUNDARY")
     except (OSError, ValueError, RuntimeError):
         directory.cleanup()
         return _call(daily.fail, "CUT_TIMELINE_EXPORT_FAILED")
