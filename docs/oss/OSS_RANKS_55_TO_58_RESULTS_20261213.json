@@ -1,0 +1,117 @@
+{
+  "motion_canvas": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "package": "3.17.2",
+    "sha256": "55dff2614c7b8d0a932d202005708983c690d2dc6a20e829d9106de4f143cff9",
+    "fps": "30000/1001",
+    "cases": [
+      0,
+      1.00099999,
+      1.001,
+      1.0010000099999998,
+      2.002,
+      2.0020000099999997
+    ],
+    "thresholds": [
+      0,
+      30,
+      30,
+      31,
+      60,
+      61
+    ],
+    "playbackTime": 10.01,
+    "deltaAt1_5x": 0.050050000000000004,
+    "framesChecked": 18001,
+    "roundTripDriftCount": 514,
+    "firstDrifts": [
+      [
+        15,
+        16
+      ],
+      [
+        30,
+        31
+      ],
+      [
+        60,
+        61
+      ],
+      [
+        120,
+        121
+      ],
+      [
+        240,
+        241
+      ],
+      [
+        247,
+        248
+      ],
+      [
+        249,
+        250
+      ],
+      [
+        480,
+        481
+      ]
+    ],
+    "durationMs": 7.454,
+    "playerStarted": false
+  },
+  "sam2": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "torch": "2.10.0+cu130",
+    "device": "cpu",
+    "sourceSha256": "01600c01c161cd079d7106fb1d4da845cf91aa31ab2bcecaf8cb151b6d6d20a2",
+    "inputShape": [
+      4,
+      1,
+      5,
+      7
+    ],
+    "output": [
+      [
+        [
+          2,
+          1,
+          5,
+          3
+        ]
+      ],
+      [
+        [
+          6,
+          0,
+          6,
+          0
+        ]
+      ],
+      [
+        [
+          0,
+          0,
+          6,
+          4
+        ]
+      ],
+      [
+        [
+          7,
+          5,
+          -1,
+          -1
+        ]
+      ]
+    ],
+    "floatDtypeError": "where expected condition to be a boolean tensor, but got a tensor with dtype Float",
+    "calls": 100,
+    "elapsedMs": 40.908,
+    "checkpointLoaded": false,
+    "extensionStarted": false
+  }
+}

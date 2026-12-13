@@ -12,6 +12,7 @@
 - [Ranks 43–46](OSS_RANKS_43_TO_46_20261213.md) verify fixture delivery outcomes, frame interpolation, receipt schema validation and speaker overlap.
 - [Ranks 47–50](OSS_RANKS_47_TO_50_20261213.md) verify a manifest cache key and an in-memory MCP receipt, and document versioning and retry policy.
 - [Ranks 51–54](OSS_RANKS_51_TO_54_20261213.md) verify a transparent PNG round trip and a property accessor, and document cache scope and pending-asset preflight. Continue with Motion Canvas, SAM 2, GSAP Skills and Wan2.2.
+- [Ranks 55–58](OSS_RANKS_55_TO_58_20261213.md) Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. Continue at Windmill.
 
 ## Kanvis layers
 
