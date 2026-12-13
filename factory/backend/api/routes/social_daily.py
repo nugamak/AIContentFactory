@@ -20,12 +20,46 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import social_daily as daily
+from factory.backend.services import plan_script, social_daily as daily
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
 
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class NewPlan(Body):
+    mode: Literal["initial"]
+    character_id: UUID
+    character_version: Version
+
+
+class ShotEdit(Body):
+    mode: Literal["scene"]
+    plan_id: UUID
+    plan_version: Version
+    plan_sha256: Digest
+    scene_id: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class PlanPrompt(Body):
+    source: Annotated[NewPlan | ShotEdit, Field(discriminator="mode")]
+    instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=406)]
+    previous_job_id: Identifier | None = None
+
+
+@router.get(ROOT + "/plan-proposal")
+def plan_status(slug: str, request: Request, response: Response, job_id: Identifier | None = None):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(plan_script.status, request.app.state.engine, slug, job_id,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/plan-proposal")
+def plan_proposal(slug: str, body: PlanPrompt, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(plan_script.enqueue, request.app.state.engine, slug, body.model_dump(mode="json", exclude_none=True),
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
 
 
 class BannerPolicy(Body):
