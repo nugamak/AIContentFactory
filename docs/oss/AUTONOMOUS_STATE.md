@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 158–162
+
+The [batch report](OSS_RANKS_158_TO_162_20261213.md) closes ranks 158–162. Windows ran exact Pika frame geometry, HuMo CPU projections and ComfyUI Florence-box node input. StableAnimator and SCAIL-2 were source reviewed. The portfolio now records 59 documentation-only, 97 source-only and 145 runtime-evidenced GitHub projects. Resume at UniAnimate, rank 163. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 153–157
 
 The [batch report](OSS_RANKS_153_TO_157_20261213.md) closes ranks 153–157. Windows ran node-banana recovery tests, Phantom tensor export plus actual decoding, and three.quarks scalar curves. trypost and MatAnyone were source-only. Ranks 148–157 share one evidence PR. The portfolio now records 64 documentation-only, 95 source-only and 142 runtime-evidenced GitHub projects. Resume at StableAnimator, rank 158. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
