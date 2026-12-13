@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 63–67
+
+The [batch report](OSS_RANKS_63_TO_67_20261213.md) closes ranks 63–67. rea-video keeps its prior Windows evidence. FramePack ran its bucket selector. Wan2.1, the public catalog and Trigger.dev were source reviews. The portfolio now records 154 documentation-only, 58 source-only and 89 runtime-evidenced GitHub projects. Resume at Outlines, rank 68. This is stacked on [#217](https://github.com/nugamak/AIContentFactory/pull/217) at `80464f9c80d9577b85183189e9d7b9b142231138`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 59–62
 
 The [batch report](OSS_RANKS_59_TO_62_20261213.md) closes ranks 59–62. Windows tests cover NeMo interval helpers and Matter.js fixed-step replay. Windmill and Huobao Drama were source reviews. The portfolio now records 159 documentation-only, 55 source-only and 87 runtime-evidenced GitHub projects. Resume at rea-video, rank 63. This is stacked on [#216](https://github.com/nugamak/AIContentFactory/pull/216) at `cd529c0c1626c9c77f13d60229215884480e2c77`. Keep separate CI receipts for each actual head and base.
