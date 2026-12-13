@@ -4,9 +4,13 @@
 
 The [adoption shortlist](PRODUCT_ADOPTION_20261213.md) reconciles the portfolio proofs with Factory main. The [per-shot Daily OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) passed the Windows Daily-to-Kdenlive check. Continue with the advisory Review seek action. The prior broad results and the two unavailable source records remain in the ranked evidence chain.
 
+## Skill source and lock trial
+
+The [rank 29 check](OSS_RANK_29_VERCEL_SKILLS_20261213.md) ran Vercel Labs skills 1.10.1 on Windows. The resolver reported both paths for a duplicate and the list API detected edited files. A malformed lock silently returned untracked rows. Keep this as an isolated intake aid and preserve the Factory inventory as the audit source. Continue with SGLang at rank 30.
+
 ## Replay and transparent asset trials
 
-The [ranked checkpoint](OSS_RANKS_27_TO_28_20261213.md) records two Windows component runs. LangGraph reused a completed task after an explicit pause and replayed the effect after an abrupt exit before the task result. Manim produced a two-second alpha layer and passed the independent FFmpeg pixel check. The Factory implementation path remains its existing queue and compositor. The next ranked source is `vercel-labs/skills`.
+The [ranked checkpoint](OSS_RANKS_27_TO_28_20261213.md) records two Windows component runs. LangGraph reused a completed task after an explicit pause and replayed the effect after an abrupt exit before the task result. Manim produced a two-second alpha layer and passed the independent FFmpeg pixel check. The Factory implementation path remains its existing queue and compositor. The next ranked check follows this checkpoint.
 
 ## Stage marker input
 
