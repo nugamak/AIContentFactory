@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Windows.Forms;
 
 internal static class Setup {
+    static readonly string Cycle = "@CYCLE@";
     const string Digest = "@PAYLOAD@";
     static readonly string Kit = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Home = Path.Combine(Kit, "Factory Beta");
@@ -157,9 +158,11 @@ internal static class Setup {
         var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
             Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
         var gpu = new CheckBox { Left = 18, Top = 78, Width = 490, Height = 24,
-            Text = "Локальная GPU на один запуск · продолжить очередь GPU" };
+            Text = Cycle.Length == 0 ? "Локальная GPU на один запуск · продолжить очередь GPU"
+                : "Локальная GPU на один запуск · Qwen + Wan + Piper · продолжить очередь" };
         var portLabel = new Label { Left = 18, Top = 109, Width = 330, Height = 24,
-            Text = "Порт работающего ComfyUI (127.0.0.1), если нужен" };
+            Text = Cycle.Length == 0 ? "Порт работающего ComfyUI (127.0.0.1), если нужен"
+                : "Пусто — автозапуск Wan. Свой ComfyUI — порт" };
         var port = new TextBox { Left = 353, Top = 106, Width = 90, MaxLength = 5, Enabled = false,
             AccessibleName = "Порт локального ComfyUI" };
         gpu.CheckedChanged += (sender, e) => { port.Enabled = gpu.Checked; };
@@ -182,12 +185,14 @@ internal static class Setup {
                     if (!Int32.TryParse(port.Text, System.Globalization.NumberStyles.None,
                             System.Globalization.CultureInfo.InvariantCulture, out number)
                         || number < 1024 || number > 65535 || number == 4771) {
-                        status.Text = "Укажите порт 1024–65535, кроме 4771. Для Qwen без ComfyUI оставьте поле пустым.";
+                        status.Text = "Укажите порт 1024–65535, кроме 4771. Или оставьте поле пустым.";
                         port.Focus();
                         return;
                     }
                     gpuArgs += " " + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
+                if (useGpu && port.Text.Length == 0 && Cycle.Length != 0)
+                    gpuArgs = "-E -s -B -m factory.desktop --local-cycle " + Cycle;
                 form.Enabled = false;
                 status.Text = "Проверяем файлы. При первой установке это может занять несколько минут…";
                 try {

@@ -34,6 +34,8 @@ export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
       "GPU worker disabled. Use a GPU profile for this mode, or import prepared material manually."),
     PORT_REQUIRED: copy("Укажите порт выделенного ComfyUI в локальном профиле.", "Set the dedicated ComfyUI port in the local profile."),
     UNREACHABLE: copy("Очередь ComfyUI недоступна. Проверьте запуск и порт сервиса.", "Could not read the ComfyUI queue. Check the service and its port."),
+    LOCAL_ON_DEMAND: copy("Файлы Wan найдены. Factory сверит контрольные суммы и запустит ComfyUI, когда очередь выделит GPU.",
+      "Wan files found. Factory will verify the checksums and start ComfyUI when the queue grants GPU access."),
     QUEUE_REACHABLE: copy("Очередь ComfyUI доступна. Модель и узлы ещё не проверены.", "ComfyUI queue reachable. The model and nodes remain unverified."),
     MODEL_REQUIRED: copy("Не найден файл Qwen3 нужного размера. Проверьте версию GGUF.", "Qwen3 is missing or has the wrong size. Check the GGUF version."),
     RUNTIME_REQUIRED: copy("Проверьте локальный путь и сборку llama.cpp.", "Check the local llama.cpp path and build."),

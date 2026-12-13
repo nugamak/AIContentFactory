@@ -43,6 +43,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -316,7 +317,10 @@ def disabled_result(now: datetime) -> ProbeResult:
 def child_command() -> list[str]:
     from factory.backend.workers.supervisor import worker_python
 
-    return [worker_python(), "-m", CHILD_MODULE]
+    # The portable interpreter ignores PYTHONDONTWRITEBYTECODE. As with workers,
+    # preserve the launcher's -B so the probe cannot change the verified installation.
+    flags = ["-B"] if sys.dont_write_bytecode else []
+    return [worker_python(), *flags, "-m", CHILD_MODULE]
 
 
 class GpuProbeScheduler:
