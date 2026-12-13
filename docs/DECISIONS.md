@@ -621,3 +621,7 @@ The first two increments are an optional per-shot Daily OTIOZ and an advisory so
 ## 2026-12-14 — Daily editor profile comparison
 
 Kdenlive 26.08.3 selected 1920×1080 at 24 fps for a 480×480 source. An XML profile edit alone still rendered HD. Use the existing verified media manifest and FFprobe to report the source profile before import and compare an optional rendered MP4. Keep editor settings, projects, masters and approvals unchanged. Matching dimensions and frame rates do not verify scene order.
+
+## 2026-12-14 — Local OTIOZ handoff in the Windows studio
+
+How can a Daily editor move an archive and repair a moved project without CLI or exposing local paths over HTTP? Use the existing Windows studio window and native file pickers. Reuse Factory's OTIOZ reader, bounded media manifest verification, non-overwriting OTIO writer and profile check. A transfer makes a new copy of the selected timeline and its declared media. Keep the originals and user edits. A moved project can be rebound in place to a new OTIO file. Keep these owner-selected local file operations separate from Review, workers and publication. Kdenlive project settings, shot order and sound still need independent verification.

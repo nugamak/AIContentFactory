@@ -1,5 +1,7 @@
 # Current release — reuse-first connected MVP (2026-12-04)
 
+- [x] [Windows Daily OTIOZ transfer](oss/DAILY_OTIO_SOURCE_EXPORT.md#desktop-transfer) with native file selection, verified copies, repair after a move and editor profile comparison.
+
 The [Factory Studio design handoff](STUDIO_DESIGN.md) records the product page, shared design system, dedicated Daily entry point and screen audit for integration.
 
 See [the owner decision](DECISIONS.md#2026-12-04--reuse-first-connected-mvp) and [execution handoff](REUSE_FIRST_MVP.md). The OSS audit continues to supply ready solutions for these workflows. Existing historical checklists below do not set the new release order.

@@ -40,7 +40,7 @@ def probe(tmp_path, monkeypatch):
 
 
 def test_profile_cli_reports_source_and_rejects_hd_fallback(project, probe, tmp_path, capsys):
-    _, changes = probe
+    tools, changes = probe
     cmd = ["check-timeline-profile", "--project", str(project)]
     assert cli.main(cmd) == 0
     assert "480x480 at 24 fps" in capsys.readouterr().out
@@ -51,6 +51,10 @@ def test_profile_cli_reports_source_and_rejects_hd_fallback(project, probe, tmp_
     assert cli.main(cmd) == 0
     assert "profile matches" in capsys.readouterr().out
     changes[str(render.resolve())] = {"width": 1920, "height": 1080}
+    with pytest.raises(edit_timeline.ProfileMismatch) as mismatch:
+        edit_timeline.check_timeline_profile(project, tools, render)
+    assert mismatch.value.expected.startswith("480x480 at 24 fps")
+    assert mismatch.value.actual.startswith("1920x1080 at 24 fps")
     assert cli.main(cmd) == 1
     error = capsys.readouterr().err
     assert "480x480" in error and "1920x1080" in error
