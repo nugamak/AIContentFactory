@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Ranked portfolio continuation
+
+- [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. Start the next comparison with PixiJS's reusable rendering and hit-testing primitives against the existing ShotPlan stage. Continue with LangGraph and Manim in ranked order, keeping source review, component execution and integration separate.
+
 ## Kanvis layers
 
 - [Saved Daily layers](KANVIS_DAILY_LAYERS.md) adapt the pinned Kanvis timeline move and named caption positions. Test one native SVG motion template on Windows against the existing FFmpeg alpha path when an animated brand asset is needed. Leave external motion packs, Remotion intake and MCP edits pending separate component and rights checks.

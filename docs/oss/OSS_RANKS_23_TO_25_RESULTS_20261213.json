@@ -1,0 +1,89 @@
+{
+  "crewai": {
+    "upstream_tests_passed": 13,
+    "comparison_fields": [
+      "partner_banner",
+      "segments",
+      "sha256"
+    ],
+    "segments_reported_as_one_value": true
+  },
+  "craft_anything": {
+    "upstream_component_executed": false,
+    "factory_ffmpeg_baseline": {
+      "whole_clip": 0.997626,
+      "frames_zero_based": {
+        "95": 1.0,
+        "132": 0.977514,
+        "144": 0.999965
+      }
+    }
+  },
+  "localai": {
+    "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+    "context_tokens": 2048,
+    "max_output_tokens": 320,
+    "threads": 4,
+    "gpu_layers": 0,
+    "temperature": 0,
+    "variants": {
+      "localai": {
+        "ready_s": 4.891,
+        "calls": [
+          {
+            "language": "ru",
+            "valid": false,
+            "failure": "no answer from AnyModel in time (ReadTimeout)",
+            "elapsed_s": 115.045
+          },
+          {
+            "language": "en",
+            "text": "{\n  \"shots\": [\n    {\n      \"action\": \"Adjusts a loose filament with tweezers.\",\n      \"dialogue\": \"Too tight, not enough light.\",\n      \"scene\": \"Workshop bench, morning sun slants through a cracked window.\"\n    },\n    {\n      \"action\": \"Twists the glass shade gently.\",\n      \"dialogue\": \"Cold glass, feels different today.\",\n      \"scene\": \"Near a stack of old tools, dust motes dancing in shafts of light.\"\n    },\n    {\n      \"action\": \"Turns the lantern handle; it glows softly.\",\n      \"dialogue\": \"There it is—just a little spark.\",\n      \"scene\": \"Workshop corner lit by the newly burning lantern.\"\n    }\n  ]\n}",
+            "finish": "stop",
+            "valid": true,
+            "elapsed_s": 99.135
+          }
+        ],
+        "peak_tree_rss_mib": 5645.6
+      },
+      "llama": {
+        "ready_s": 10.323,
+        "calls": [
+          {
+            "language": "ru",
+            "text": "{\n  \"shots\": [\n    {\n      \"scene\": \"Мастерская\",\n      \"action\": \"Мир включает лампу, освещая старый фонарь.\",\n      \"dialogue\": \"Свет включился. Благодарю.\"\n    },\n    {\n      \"scene\": \"Тёмный двор\",\n      \"action\": \"Мир находит лампочку, которую возвращает в фонарь.\",\n      \"dialogue\": \"Эта лампочка — последняя.\"\n    },\n    {\n      \"scene\": \"Последняя сцена\",\n      \"action\": \"Мир включает свет в мастерской.\",\n      \"dialogue\": \"Теперь всё светит.\"\n    }\n  ]\n}",
+            "finish": "stop",
+            "valid": true,
+            "elapsed_s": 94.134
+          },
+          {
+            "language": "en",
+            "text": "{\n  \"shots\": [\n    {\n      \"scene\": \"Workshop corner, dusty wooden table with scattered tools.\",\n      \"action\": \"Mira gently unwinds a tangled copper wire from the lantern base.\",\n      \"dialogue\": \"Careful, this wire’s brittle.\"\n    },\n    {\n      \"scene\": \"Close-up of the lantern’s glass bowl and internal wiring.\",\n      \"action\": \"She aligns two tiny brass contacts with a needle-nose钳.\",\n      \"dialogue\": \"Needs reconnecting, not rewiring.\"\n    },\n    {\n      \"scene\": \"Workshop, lantern resting upright on its stand.\",\n      \"action\": \"Mira flicks the lantern’s switch; a soft glow fills the glass.\",\n      \"dialogue\": \"There we go. Lit again.\"\n    }\n  ]\n}",
+            "finish": "stop",
+            "valid": true,
+            "elapsed_s": 92.143
+          }
+        ],
+        "peak_tree_rss_mib": 5432.0
+      },
+      "localai_explicit_grpc": {
+        "ready_s": 4.269,
+        "calls": [
+          {
+            "language": "ru",
+            "valid": false,
+            "failure": "no answer from AnyModel in time (ReadTimeout)",
+            "elapsed_s": 80.085
+          },
+          {
+            "language": "en",
+            "valid": false,
+            "failure": "no answer from AnyModel in time (ReadTimeout)",
+            "elapsed_s": 80.068
+          }
+        ],
+        "peak_tree_rss_mib": 5352.9
+      }
+    }
+  }
+}
