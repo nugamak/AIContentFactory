@@ -13,6 +13,7 @@
 - [Ranks 47–50](OSS_RANKS_47_TO_50_20261213.md) verify a manifest cache key and an in-memory MCP receipt, and document versioning and retry policy.
 - [Ranks 51–54](OSS_RANKS_51_TO_54_20261213.md) verify a transparent PNG round trip and a property accessor, and document cache scope and pending-asset preflight. Continue with Motion Canvas, SAM 2, GSAP Skills and Wan2.2.
 - [Ranks 55–58](OSS_RANKS_55_TO_58_20261213.md) Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. Continue at Windmill.
+- [Ranks 59–62](OSS_RANKS_59_TO_62_20261213.md) Windows tests cover NeMo interval helpers and Matter.js fixed-step replay. Windmill and Huobao Drama were source reviews. Continue at rea-video.
 
 ## Kanvis layers
 
