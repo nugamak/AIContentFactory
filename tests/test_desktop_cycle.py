@@ -71,7 +71,9 @@ def test_managed_command_scopes_outputs_and_filters_credentials(kit, tmp_path, m
     _, root, _ = kit
     monkeypatch.setenv("FACTORY_SECRET", "test")
     monkeypatch.setenv("HF_TOKEN", "test")
+    monkeypatch.setenv("USERNAME", "local-test-user")
     env = managed_wan._environment(root)
+    assert env["USERNAME"] == "local-test-user"
     assert "FACTORY_SECRET" not in env and "HF_TOKEN" not in env and env["HF_HUB_OFFLINE"] == "1"
     outputs, configs = [], []
     for attempt in ("first", "replacement"):

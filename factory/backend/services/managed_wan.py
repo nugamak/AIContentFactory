@@ -33,7 +33,8 @@ def _owns_port(proc, port):
 
 def _environment(root):
     env = {k: v for k, v in os.environ.items() if k.upper() in {
-        "SYSTEMROOT", "WINDIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "PATH",
+        # Torch uses getpass.getuser() for its cache. Without USERNAME it imports Unix-only pwd.
+        "SYSTEMROOT", "WINDIR", "USERNAME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "PATH",
         "HOMEDRIVE", "HOMEPATH", "COMSPEC", "PROGRAMDATA", "PROGRAMFILES", "CUDA_VISIBLE_DEVICES",
     }}
     return dict(env, PYTHONPATH=str(root / cycle.COMFY / "cuda-overlay"), PYTHONUTF8="1",
