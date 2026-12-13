@@ -3,7 +3,8 @@
 ## Ranked portfolio continuation
 
 - [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. The [PixiJS trial](PIXIJS_SHOTPLAN.md) closes rank 26 and adapts separate pointer hit targets in the existing SVG ShotPlan stage.
-- [Ranks 27–28](OSS_RANKS_27_TO_28_20261213.md) measure LangGraph restart replay and an authored transparent Manim layer. Retain the queue and compositor. Continue at rank 29 with the Vercel Labs skills catalog and compare its discovery and origin tracking with the existing OSS intake.
+- [Ranks 27–28](OSS_RANKS_27_TO_28_20261213.md) measure LangGraph restart replay and an authored transparent Manim layer. Retain the queue and compositor.
+- [Rank 29](OSS_RANK_29_VERCEL_SKILLS_20261213.md) qualifies local skill discovery and lock-state comparison on Windows. Defer product integration and automatic installation. Next, compare SGLang's Windows support and existing GGUF compatibility with the current llama.cpp provider.
 
 ## Kanvis layers
 
