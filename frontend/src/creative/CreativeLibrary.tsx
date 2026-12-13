@@ -8,6 +8,7 @@ import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
 import { Assignment } from "../pages/DailyAssignment";
+import { QwenProposal } from "./QwenProposal";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
@@ -223,6 +224,21 @@ function Studio({slug}:{slug:string}) {
           job={linked && entry && job && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
           apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
+      {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && !plan.second_character &&
+        current.scene_id && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
+        <details className="creative-proposal" key={planId+":"+version+":"+current.scene_id}>
+          <summary>{t("Уточнить кадр","Refine shot")} {position+1} · Qwen</summary>
+          <QwenProposal slug={slug}
+            source={{mode:"scene",plan_id:planId,plan_version:version,plan_sha256:saved.compiled.sha256,scene_id:current.scene_id}}
+            apply={([next],request)=>{
+              const pin=request.source;
+              if(!next||pin.mode!=="scene"||pin.scene_id!==current.scene_id)return;
+              change({...plan,shots:plan.shots.map(s=>s.scene_id===pin.scene_id?
+                {...s,action:next.action,scene:next.scene,dialogue:next.dialogue}:s)});
+              setMessage(t("Изменён один кадр черновика. Проверьте и сохраните новую версию.",
+                "One shot changed in the draft. Check it and save a new revision."));
+            }}/>
+        </details>}
       <div className="creative-grid"><label>{t("Название ролика","Video title")}<input ref={titleRef} value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
       <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
       {(["character","second_character"] as const).map(key => {
