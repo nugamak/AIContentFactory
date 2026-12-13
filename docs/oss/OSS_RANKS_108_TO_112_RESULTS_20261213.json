@@ -1,0 +1,119 @@
+{
+  "podcastfy": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "sourceSha256": "fff055e1506a228acca1201e46f456349189785cd0d3eeadca4e8aaa8ca6f6a7",
+    "results": {
+      "valid_ru_en": "accepted",
+      "untagged_text": "accepted",
+      "crossed_nested_tags": "accepted",
+      "open_only": "Mismatched Person1 tags: 1 opening tags and 0 closing tags"
+    },
+    "providersStarted": false
+  },
+  "anil_shorts": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "sourceSha256": "d1a8f0c559adc506270575d3220b78cdd082e25b196d5575cd7b34de4643b8f6",
+    "durationAndScoreClamped": {
+      "title": "Untitled Highlight",
+      "start_time": 2.0,
+      "end_time": 15,
+      "score": 100,
+      "hook_sentence": "",
+      "virality_reason": ""
+    },
+    "nanStartAccepted": true,
+    "infiniteScoreError": "OverflowError",
+    "keptAfterDedup": [
+      "selected",
+      "long container"
+    ],
+    "llmStarted": false
+  },
+  "pedalboard": {
+    "platform": "Windows",
+    "pedalboard": "0.9.26",
+    "numpy": "2.1.2",
+    "sampleRateHz": 48000,
+    "shape": [
+      2,
+      48000
+    ],
+    "peakBefore": 1.25,
+    "peakAfter": 0.8912509083747864,
+    "transientBefore": 9000,
+    "transientAfter": 9000,
+    "quietPlateauBefore": 0.025,
+    "quietPlateauAfter": 0.0242866612970829,
+    "processingMs": 4.119,
+    "pluginType": "built-in BrickwallLimiter",
+    "externalPluginLoaded": false
+  },
+  "auto_editor": {
+    "platform": "Windows",
+    "sourceRate": 48000,
+    "binarySha256": "f4f63ff26b92b4d725195d333478dfdc3d76ea82eec8ec888ff3902cef9bb174",
+    "duration": 4.0,
+    "knownSourceSeconds": {
+      "left": [
+        0.8,
+        1.4
+      ],
+      "right": [
+        2.4,
+        3.2
+      ]
+    },
+    "trials": {
+      "all": {
+        "timebase": "25/1",
+        "layout": "stereo",
+        "spans": [
+          {
+            "start": 0,
+            "dur": 15,
+            "offset": 20,
+            "stream": 0
+          },
+          {
+            "start": 15,
+            "dur": 20,
+            "offset": 60,
+            "stream": 0
+          }
+        ],
+        "sourcePathsAbsolute": true,
+        "durationMs": 128.051
+      },
+      "left": {
+        "timebase": "25/1",
+        "layout": "stereo",
+        "spans": [
+          {
+            "start": 0,
+            "dur": 15,
+            "offset": 20,
+            "stream": 0
+          }
+        ],
+        "sourcePathsAbsolute": true,
+        "durationMs": 120.426
+      },
+      "right": {
+        "timebase": "25/1",
+        "layout": "stereo",
+        "spans": [
+          {
+            "start": 0,
+            "dur": 20,
+            "offset": 60,
+            "stream": 0
+          }
+        ],
+        "sourcePathsAbsolute": true,
+        "durationMs": 92.603
+      }
+    }
+  }
+}

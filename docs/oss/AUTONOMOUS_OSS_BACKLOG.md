@@ -23,6 +23,7 @@
 - [Ranks 93–97](OSS_RANKS_93_TO_97_20261213.md) Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. Continue at StabilityMatrix.
 - [Ranks 98–102](OSS_RANKS_98_TO_102_20261213.md) Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. Continue at Ultra-Light-Fast-Generic-Face-Detector-1MB.
 - [Ranks 103–107](OSS_RANKS_103_TO_107_20261213.md) Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. Continue at Podcastfy.
+- [Ranks 108–112](OSS_RANKS_108_TO_112_20261213.md) Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. Continue at Rapier.
 
 ## Kanvis layers
 

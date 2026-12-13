@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 108–112
+
+The [batch report](OSS_RANKS_108_TO_112_20261213.md) closes ranks 108–112. Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. The portfolio now records 109 documentation-only, 76 source-only and 116 runtime-evidenced GitHub projects. Resume at Rapier, rank 113. This is stacked on [#222](https://github.com/nugamak/AIContentFactory/pull/222) at `97c35364d98528416bac5e1a1cabc7474b3b64ad`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 103–107
 
 The [batch report](OSS_RANKS_103_TO_107_20261213.md) closes ranks 103–107. Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. The portfolio now records 114 documentation-only, 75 source-only and 112 runtime-evidenced GitHub projects. Resume at Podcastfy, rank 108. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
