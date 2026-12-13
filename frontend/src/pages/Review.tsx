@@ -24,6 +24,7 @@ type Copy = ReturnType<typeof reviewCopy>;
 const tone = (state: string) => state === "APPROVED" || state === "READY" ? "ok" as const : state === "REJECTED" || state === "FAILED" ? "danger" as const : "neutral" as const;
 const base = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}`;
 const LONG_WORD_WARNING_US = 8_000_000;
+const BOUNDARY_PREROLL_US = 500_000;
 
 function boundaryWarning(c: Copy, first?: EditView["words"][number], last?: EditView["words"][number]) {
   const untimedStart = first && first.start_us === first.end_us;
@@ -153,6 +154,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [reason, setReason] = useState<typeof REASONS[number]>("NOT_INTERESTING");
   const [note, setNote] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  const pendingBoundarySeek = useRef<number | null>(null);
 
   const saveAttempt = useRef<{ body: string; key: string } | null>(null);
   useEffect(() => {
@@ -221,9 +223,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const artifact = ready ? render.artifact_id! : null;
   const playbackIdentity = artifact ? JSON.stringify([currentId, artifact]) : null;
   const masterSelected = !!playbackIdentity && playbackIdentity === selectedMaster;
+  const previewSrc = item.preview.available ? `${path}/preview` : null;
   const src = videoMode === "master"
     ? masterSelected ? `${path}/approval-renders/${artifact}` : null
-    : item.preview.available ? `${path}/preview` : null;
+    : previewSrc;
   // The immutable S1 preview uses v1's SOURCE interval, never a later edit's offset.
   const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
   const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
@@ -295,6 +298,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     });
   }
   function selectWord(index: number) {
+    pendingBoundarySeek.current = null;
     setSelectedWord(index);
     const word = edit.data?.words.find(w => w.index === index);
     if (word && shownRange && src && video.current && word.start_us >= shownRange.start_us && word.start_us < shownRange.end_us) {
@@ -339,6 +343,32 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       && word.end_us - word.start_us >= LONG_WORD_WARNING_US);
   const savedLongWord = whole ? undefined : longWordIn(editData.range.first_word, editData.range.last_word);
   const draftLongWord = !whole && boundariesChanged && draftRange ? longWordIn(draft.first, draft.last) : undefined;
+  function positionBoundaryCue(player: HTMLVideoElement) {
+    const offset = pendingBoundarySeek.current;
+    if (offset === null || videoMode !== "suggestion" || player.readyState < 1) return;
+    pendingBoundarySeek.current = null;
+    player.pause();
+    player.currentTime = Math.min(offset, player.duration);
+    player.focus({ preventScroll: true });
+    player.scrollIntoView({ block: "nearest" });
+    setSeekNotice(c.boundaryCueReady);
+  }
+  function boundaryCue(sourceUs: number, label: string) {
+    if (!previewSrc || !seedRange || sourceUs < seedRange.start_us || sourceUs > seedRange.end_us) return null;
+    return <Button variant="ghost" onClick={() => {
+      pendingBoundarySeek.current = Math.max(0, sourceUs - seedRange.start_us - BOUNDARY_PREROLL_US) / 1_000_000;
+      setSeekNotice("");
+      if (mobile && view !== "preview") switchView("preview");
+      if (videoMode === "suggestion" && video.current) positionBoundaryCue(video.current);
+      else setVideoMode("suggestion");
+    }} disabled={videoMode === "suggestion" && mediaFailed}>{label}</Button>;
+  }
+  function untimedCues(start: typeof first, end: typeof last) {
+    const startCue = start && start.start_us === start.end_us && boundaryCue(start.start_us, c.boundaryCueStart);
+    const endCue = end && end.index !== start?.index && end.start_us === end.end_us &&
+      boundaryCue(end.end_us, c.boundaryCueEnd);
+    return startCue || endCue ? <div className="review-inline">{startCue}{endCue}</div> : null;
+  }
   const boundaryDescriptions = [uiId + "-boundary-help"];
   if (draftBoundaryWarning) boundaryDescriptions.push(uiId + "-draft-boundary-warning");
   if (!boundariesChanged && savedBoundaryWarning) boundaryDescriptions.push(uiId + "-saved-boundary-warning");
@@ -410,14 +440,19 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     <div className="review-stage" id={uiId + "-stage"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-" + (view === "preview" ? "preview" : "edit") : undefined} hidden={mobile && view === "history"} data-mode={view}>
       <div className="review-player-panel">
         <div className="review-player-tabs" role="group" aria-label={c.player}>
-          {!whole && <button aria-pressed={videoMode === "suggestion"} onClick={() => setVideoMode("suggestion")}>{c.suggestion}</button>}
+          {!whole && <button aria-pressed={videoMode === "suggestion"} onClick={() => {
+            pendingBoundarySeek.current = null; setSeekNotice(""); setVideoMode("suggestion");
+          }}>{c.suggestion}</button>}
           <button aria-pressed={videoMode === "master" && masterSelected} disabled={!ready} onClick={() => {
+            pendingBoundarySeek.current = null; setSeekNotice("");
             setSelectedMaster(playbackIdentity); setVideoMode("master");
           }}>{c.master}<span className={ready ? "review-live-dot" : ""} /></button>
         </div>
         <div className="review-video" data-playable={Boolean(src && !mediaFailed)}>
           {src && !mediaFailed ? <video key={videoMode === "master" ? playbackIdentity : src} ref={video} src={src} controls preload="metadata" playsInline aria-label={c.player}
-            onError={() => setMediaFailed(true)} onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
+            onLoadedMetadata={event => positionBoundaryCue(event.currentTarget)}
+            onError={() => { pendingBoundarySeek.current = null; setMediaFailed(true); }}
+            onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
             <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
           <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
         </div>
@@ -426,6 +461,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           : <p className="review-muted review-player-hint">{whole
             ? lang === "ru" ? "Подготовьте master и воспроизведите его перед одобрением." : "Render the master and play it before approving."
             : c.previewHint}</p>}
+        {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
           {videoMode === "master" && masterSelected && artifact && src && !mediaFailed &&
@@ -458,10 +494,16 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 <div><dt>{c.boundaryEnd}</dt><dd>{time(editData.range.end_us)}</dd></div>
                 <div><dt>{c.duration}</dt><dd>{time(editData.range.duration_us)}</dd></div>
               </dl>
-              {savedBoundaryWarning && <div className="review-alert" id={uiId + "-saved-boundary-warning"}>{savedBoundaryWarning}</div>}
-              {savedLongWord && <p className="review-alert" id={uiId + "-saved-long-word"}>
-                {c.longWordTiming} <span className="mono">{time(savedLongWord.start_us)} → {time(savedLongWord.end_us)}</span>
-              </p>}
+              {savedBoundaryWarning && <div className="review-alert">
+                <span id={uiId + "-saved-boundary-warning"}>{savedBoundaryWarning}</span>
+                {untimedCues(savedFirst, savedLast)}
+              </div>}
+              {savedLongWord && <div className="review-alert">
+                <span id={uiId + "-saved-long-word"}>
+                  {c.longWordTiming} <span className="mono">{time(savedLongWord.start_us)} → {time(savedLongWord.end_us)}</span>
+                </span>
+                {boundaryCue(savedLongWord.start_us, c.boundaryCueWord)}
+              </div>}
             </div>
             {changed && <div className="review-draft-cut">
               <h4>{c.draftCut}</h4>
@@ -471,10 +513,16 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 <div><dt>{c.duration}</dt><dd>{draftRange && approxDuration !== null ? `≈ ${time(approxDuration)}` : "—"}</dd></div>
               </dl>
               <p>{c.draftCutHint}</p>
-              {draftBoundaryWarning && <div className="review-alert" id={uiId + "-draft-boundary-warning"}>{draftBoundaryWarning}</div>}
-              {draftLongWord && <p className="review-alert" id={uiId + "-draft-long-word"}>
-                {c.longWordTiming} <span className="mono">{time(draftLongWord.start_us)} → {time(draftLongWord.end_us)}</span>
-              </p>}
+              {draftBoundaryWarning && <div className="review-alert">
+                <span id={uiId + "-draft-boundary-warning"}>{draftBoundaryWarning}</span>
+                {untimedCues(first, last)}
+              </div>}
+              {draftLongWord && <div className="review-alert">
+                <span id={uiId + "-draft-long-word"}>
+                  {c.longWordTiming} <span className="mono">{time(draftLongWord.start_us)} → {time(draftLongWord.end_us)}</span>
+                </span>
+                {boundaryCue(draftLongWord.start_us, c.boundaryCueWord)}
+              </div>}
             </div>}
           </section>
           {whole ? <p>{editData.audio_intent === "INTENTIONAL_SILENCE"
@@ -488,7 +536,6 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, first: selectedWord })}>{c.setStart}</Button>
             <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, last: selectedWord })}>{c.setEnd}</Button>
           </div>
-          {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
           {invalidRange && <p role="alert" className="review-alert">{c.invalidRange}</p>}
           <label><input type="checkbox" checked={draft.shortenPauses} disabled={!canWrite}
             onChange={e => setDraft({ ...draft, shortenPauses: e.target.checked })} />
