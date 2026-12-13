@@ -3,6 +3,7 @@
 ## Ranked portfolio continuation
 
 - [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. Start the next comparison with PixiJS's reusable rendering and hit-testing primitives against the existing ShotPlan stage. Continue with LangGraph and Manim in ranked order, keeping source review, component execution and integration separate.
+- The [ranks 26–28 checkpoint](OSS_RANKS_26_TO_28_20261213.md) qualifies PixiJS hit testing, LangGraph's SQLite resume and an isolated Manim transparent title. Keep the existing renderer and queue. Continue from vercel-labs/skills, SGLang and xyflow.
 
 ## Kanvis layers
 
