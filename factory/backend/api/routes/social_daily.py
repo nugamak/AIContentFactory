@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zipfile import ZipFile, ZipInfo
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_validator
 from starlette.background import BackgroundTask
@@ -19,13 +19,47 @@ from factory.backend.core import ffmpeg
 from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
-from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, whole_review
-from factory.backend.services import social_daily as daily
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
+from factory.backend.services import plan_script, social_daily as daily
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
 
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class NewPlan(Body):
+    mode: Literal["initial"]
+    character_id: UUID
+    character_version: Version
+
+
+class ShotEdit(Body):
+    mode: Literal["scene"]
+    plan_id: UUID
+    plan_version: Version
+    plan_sha256: Digest
+    scene_id: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class PlanPrompt(Body):
+    source: Annotated[NewPlan | ShotEdit, Field(discriminator="mode")]
+    instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=406)]
+    previous_job_id: Identifier | None = None
+
+
+@router.get(ROOT + "/plan-proposal")
+def plan_status(slug: str, request: Request, response: Response, job_id: Identifier | None = None):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(plan_script.status, request.app.state.engine, slug, job_id,
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
+
+
+@router.post(ROOT + "/plan-proposal")
+def plan_proposal(slug: str, body: PlanPrompt, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(plan_script.enqueue, request.app.state.engine, slug, body.model_dump(mode="json", exclude_none=True),
+                 gpu_enabled=request.app.state.settings.gpu_enabled)
 
 
 class BannerPolicy(Body):
@@ -84,6 +118,14 @@ def prepare_assignment(slug: str, body: Assignment, request: Request):
 class Day(Body):
     day: date
     expected_version: Version
+
+
+class TemplateAssignment(Body):
+    day: date
+    plan_id: UUID
+    plan_version: Version
+    plan_sha256: Digest
+    preflight_sha256: Digest
 
 
 class Selection(Body):
@@ -145,6 +187,7 @@ class Assembly(Body):
     choices: list[Digest] = Field(min_length=1, max_length=15)
     push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)
     confirmed: StrictBool
+    preflight_sha256: Digest | None = None
     narration: Narration | None = None
     partner_banner: AssemblyBanner | None = None
     caption_position: Literal["top", "middle", "bottom"] = "bottom"
@@ -248,7 +291,8 @@ def withdraw_returned_take(slug: str, entry_id: Identifier, body: WithdrawTake, 
 
 @router.post(ASSEMBLY)
 def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
-    return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump())
+    return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump(),
+                 settings=request.app.state.settings)
 
 
 @router.post(ROOT + "/entries/{entry_id}/approved-episode")
@@ -384,6 +428,19 @@ def configure(slug: str, body: Profile, request: Request):
 def prepare(slug: str, body: Day, request: Request):
     selection = [{"slug": slug, "expected_version": body.expected_version}]
     return _call(daily.prepare, request.app.state.engine, body.day, selection)[0]
+
+
+@router.get(ROOT + "/template-preflight")
+def template_preflight(slug: str, request: Request, day: date, plan_id: UUID, plan_sha256: Digest,
+                       plan_version: int = Query(ge=1)):
+    return _call(daily_template.preflight, request.app.state.engine, request.app.state.settings,
+                 slug, day, str(plan_id), plan_version, plan_sha256)
+
+
+@router.post(ROOT + "/template-prepare")
+def prepare_template(slug: str, body: TemplateAssignment, request: Request):
+    return _call(daily_template.prepare, request.app.state.engine, request.app.state.settings,
+                 slug, body.day, str(body.plan_id), body.plan_version, body.plan_sha256, body.preflight_sha256)
 
 
 @router.post("/api/social/daily/prepare")

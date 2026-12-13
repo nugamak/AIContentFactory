@@ -42,7 +42,9 @@ test("offline creative library binds an immutable character version to a three-s
   await page.getByLabel(/Video title|Название ролика/).fill("A local test video");
   await page.getByRole("button",{name:/Freeze storyboard|Сохранить раскадровку/}).click();
   await expect(page.getByRole("heading",{name:/Prompt preview|Предпросмотр промпта/})).toBeVisible();
-  await expect(page.getByRole("link",{name:"Open Daily to launch"})).toHaveAttribute("href","/a/gaming/daily");
+  await expect(page.getByRole("link",{name:"Open Daily to launch"})).toHaveAttribute(
+    "href", /^\/a\/gaming\/daily\?template=[a-f0-9-]{36}&version=1&plan_sha256=[a-f0-9]{64}$/,
+  );
   await expect(page.locator(".creative-studio pre")).toHaveCount(3);
   if(capture)await page.screenshot({path:path.join(capture,"storyboard-360.png")});
   await page.getByRole("button",{name:"Copy prompt",exact:true}).click();

@@ -7,6 +7,8 @@ import { People } from "./People";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
+import { Assignment } from "../pages/DailyAssignment";
+import { QwenProposal } from "./QwenProposal";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
@@ -45,7 +47,7 @@ const warnings:Record<string,[string,string]>={
 
 function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
-  const [params]=useSearchParams();
+  const [params,setParams]=useSearchParams();
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
   const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
@@ -153,7 +155,9 @@ function Studio({slug}:{slug:string}) {
   }
   async function compile(save:boolean){
     if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
-      setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+      setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});
+      if (linked) setParams({plan:row.id,version:String(row.version)}, {replace:true,preventScrollReset:true});
+      await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
     else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
@@ -220,6 +224,21 @@ function Studio({slug}:{slug:string}) {
           job={linked && entry && job && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
           apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
+      {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && !plan.second_character &&
+        current.scene_id && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
+        <details className="creative-proposal" key={planId+":"+version+":"+current.scene_id}>
+          <summary>{t("Уточнить кадр","Refine shot")} {position+1} · Qwen</summary>
+          <QwenProposal slug={slug}
+            source={{mode:"scene",plan_id:planId,plan_version:version,plan_sha256:saved.compiled.sha256,scene_id:current.scene_id}}
+            apply={([next],request)=>{
+              const pin=request.source;
+              if(!next||pin.mode!=="scene"||pin.scene_id!==current.scene_id)return;
+              change({...plan,shots:plan.shots.map(s=>s.scene_id===pin.scene_id?
+                {...s,action:next.action,scene:next.scene,dialogue:next.dialogue}:s)});
+              setMessage(t("Изменён один кадр черновика. Проверьте и сохраните новую версию.",
+                "One shot changed in the draft. Check it and save a new revision."));
+            }}/>
+        </details>}
       <div className="creative-grid"><label>{t("Название ролика","Video title")}<input ref={titleRef} value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
       <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
       {(["character","second_character"] as const).map(key => {
@@ -293,7 +312,13 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
       {version>0 && saved && plan===saved.plan && saved.compiled.document.duration_s===15 &&
-        <Link to={accountPath(slug,"daily")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
+        <Link to={accountPath(slug,"daily")+(plan.workflow ? "?" + new URLSearchParams({
+          template:planId,version:String(version),plan_sha256:saved.compiled.sha256,
+        }) : "")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
+      {version>0 && saved && plan===saved.plan && !plan.workflow && saved.compiled.document.duration_s===15 &&
+        <section className="creative-assignment" aria-label={t("Разовое задание","One-off assignment")}>
+          <Assignment key={planId+":"+version} slug={slug} project={{id:planId,version,digest:saved.compiled.sha256}}/>
+        </section>}
       {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>

@@ -17,7 +17,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import daily_cut_prefix
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
-from factory.backend.services import daily_dialogue
+from factory.backend.services import daily_dialogue, daily_template
 from factory.backend.services.take_cache import TakeCache
 from factory.backend.workers.handlers import register
 
@@ -100,6 +100,8 @@ def options(engine, settings, slug, entry_id):
             if dialogue := direction["dialogue"].strip():
                 shot["saved_dialogue"] = dialogue
         account = daily._account(conn, slug)
+        entry = daily._entry(conn, account, entry_id)
+        launch = daily_template.edit_quote(conn, settings, entry, packet) if daily_template.is_template(entry) else None
         current = {shot["scene_id"]: shot for shot in shots}
         history = []
         rows = conn.execute(select(Job.id, Job.result, Job.payload).join(daily.entries,
@@ -131,7 +133,10 @@ def options(engine, settings, slug, entry_id):
             if row.payload.get("caption_position"):
                 saved["caption_position"] = row.payload["caption_position"]
             history.append(saved)
-    return {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
+    result = {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
+    if launch is not None:
+        result["template_preflight"] = launch
+    return result
 
 
 def attach_take(engine, slug, entry_id, grant):
@@ -170,21 +175,30 @@ def status(engine, slug, entry_id, job_id=None):
         return dto
 
 
-def enqueue(engine, slug, entry_id, body, *, fence=None):
+def enqueue(engine, slug, entry_id, body, *, fence=None, settings=None):
     if body["confirmed"] is not True:
         daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
-    packet = daily.production_packet(engine, slug, entry_id)
     with write_transaction(engine) as conn:
         if fence is not None:
             fence(conn)
-        return request_in(conn, packet, body)
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        return request_in(conn, packet, body, settings=settings)
 
 
-def request_in(conn, packet, body, *, approved=False):
+def request_in(conn, packet, body, *, approved=False, settings=None):
     if body["confirmed"] is not True:
         daily.fail("CUT_RIGHTS_CONFIRMATION_REQUIRED", 422)
     slug, entry_id = packet["account_slug"], packet["entry_id"]
     account = daily._account(conn, slug)
+    entry = daily._entry(conn, account, entry_id)
+    if daily_template.is_template(entry):
+        if approved or settings is None:
+            daily.fail("CUT_TEMPLATE_LOCAL_ONLY")
+        quote = daily_template.edit_quote(conn, settings, entry, packet)
+        if quote["blocker"]:
+            daily.fail(quote["blocker"])
+        if body.get("preflight_sha256") != quote["preflight_sha256"]:
+            daily.fail("CUT_TEMPLATE_PREFLIGHT_CHANGED")
     payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
                "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
     if body.get("push_in_shots"):
