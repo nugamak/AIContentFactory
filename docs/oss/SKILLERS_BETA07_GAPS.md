@@ -1,0 +1,17 @@
+# Beta07: Skillers workflow gaps
+
+Baseline: Factory Beta07 at [`7198278f04980146e98f7f462b6e896b635ea43a`](https://github.com/nugamak/AIContentFactory/commit/7198278f04980146e98f7f462b6e896b635ea43a). Reference IDs link to the [existing 30-screen map](SKILLERS_FACTORY_UI_MAP.md). B4 and B5 establish where anonymous navigation stops. R22, R26 and R30 are private screenshot evidence for the visible controls. An empty-result state, draft survival and authorization transitions were checked in Factory.
+
+| Reference | Beta07 behavior | Independent change | Acceptance |
+| --- | --- | --- | --- |
+| R10 and R26, task categories and template search. R29 shows cards awaiting media. | The Skills tab combines category with query. Selecting Video and searching for Scene narration produces zero cards. The status offers text guidance and recovery requires editing controls manually. | Offer a Reset filters action where the results are empty. Clear the query and select All with one action. Use the existing button and palette. | In RU and EN, reproduce the empty result and press Enter on Reset. Focus moves to the search field and the six cards return. The vertical-short card still opens its sample in Agent without enqueueing work. |
+| R22, workspace with a composer; R30, a plan and access recheck. | The Studio header opens global `/access`. That navigation unmounts the account's workspace and its in-memory draft. Returning can lose an edited scene. The standalone local access sandbox already handles recheck, expiry and connectivity errors. | Open the existing access panel inside the same account workspace. Keep the existing Agent mounted, preserve the global standalone route, and use the same local authorization state and Factory tokens. | Edit the second scene before saving. Open My plan and return via browser Back. Reopen, force a failed status request and return via the Agent tab. The same edit is present both times. Checkout stays disabled. A different ContentAccount has an empty draft. Run at 320 px in RU and at 1366 px in EN. |
+
+## Existing paths and subsequent work
+
+- R01, R03, R22 and R25 already have an editable account-scoped Agent draft, an exact saved storyboard revision and a separate Daily confirmation. The Windows template-to-Review MP4 evidence belongs to [#196](https://github.com/nugamak/AIContentFactory/pull/196). Link future catalog entries to that same preflight after integration.
+- R15 already has the Skills card leading to the account overview, which mounts the existing rights-aware video ingest form. Retained output belongs to the existing Review. R17–R20 already have task-specific provider file checks and labelled verification limits.
+- A personal template catalog from R26 still requires a real saved-template use case. Start from the existing Creative Library record and version model. Accept it only when a reopened template names its revision, shows required inputs and creates an editable draft without launching the queue.
+- The R30 production browser-to-desktop return and entitlement check remain a proposal in the linked brief. The local sandbox supplies test states. Access to local Daily, Review and retained downloads is independent of the cloud capability.
+
+The two implementation branches start from Beta07 and can be evaluated independently. This reference comparison introduces no new dependency, design asset, backend, or rendering path. The next OSS source investigation remains `vercel-labs/skills`.
