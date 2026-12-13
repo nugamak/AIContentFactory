@@ -32,6 +32,11 @@ SOURCE_EXTENSIONS = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", 
 MAX_ORIGINAL_NAME = 255
 
 
+def daily_cut_prefix(job_id: str) -> str:
+    """Short, job-bound scratch prefix under temp/<job_id>/ for Windows path limits."""
+    return f"cut-{job_id[-8:]}-"
+
+
 class UploadState(StrEnum):
     RESERVED = "RESERVED"
     STAGED = "STAGED"

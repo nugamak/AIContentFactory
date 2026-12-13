@@ -287,6 +287,63 @@ def test_process_local_upload_locks_are_not_consulted(env, client):
 # -- attempt directories ------------------------------------------------------------------------------
 
 
+def test_daily_sweep_waits_for_terminal_job_and_only_removes_its_old_cut(env):
+    settings, engine, acc, _ = env
+    with engine.begin() as conn:
+        job = enqueue_in(conn, JobSpec("creative.daily.assembly", ResourceClass.CPU, {}, account_id=acc)).job_id
+        other = enqueue_in(conn, JobSpec("creative.daily.script", ResourceClass.CPU, {}, account_id=acc)).job_id
+
+    def fragment(key, name, seconds=3600):
+        folder = settings.temp_dir / key / name
+        folder.mkdir(parents=True)
+        wav = folder / "line-2.wav"
+        wav.write_bytes(b"test")
+        age(folder, seconds)
+        return wav
+
+    prefix = f"cut-{job[-8:]}-"
+    stale = fragment(job, prefix + "8_234xyz")
+    keep = [fragment(job, prefix + "abcdabcd", 0), fragment(job, "tmpr1dq4303"),
+            fragment(job, prefix + "backup"), fragment(job, "cut-foreignx-abcdefgh"),
+            fragment(other, f"cut-{other[-8:]}-abcdefgh")]
+    for state in ("LEASED", "RUNNING", "RETRY_SCHEDULED", "COMPLETED"):
+        with engine.begin() as conn:
+            conn.execute(update(Job).where(Job.id.in_([job, other])).values(state=state))
+        done = state == "COMPLETED"
+        assert pm.sweep_attempt_dirs(settings, engine) == int(done)
+        assert stale.exists() == (not done)
+        assert all(path.read_bytes() == b"test" for path in keep)
+    assert pm.sweep_attempt_dirs(settings, engine) == 0
+
+
+def test_daily_sweep_never_follows_a_redirected_job_directory(env, tmp_path):
+    settings, engine, acc, _ = env
+    with engine.begin() as conn:
+        job = enqueue_in(conn, JobSpec("creative.daily.assembly", ResourceClass.CPU, {}, account_id=acc)).job_id
+        conn.execute(update(Job).where(Job.id == job).values(state="FAILED"))
+    outside = tmp_path / "keep"
+    candidate = outside / f"cut-{job[-8:]}-abcdefgh"
+    candidate.mkdir(parents=True)
+    (candidate / "line.wav").write_bytes(b"untouched")
+    age(candidate, 3600)
+    link = settings.temp_dir / job
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(outside), str(link))
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    try:
+        assert pm.sweep_attempt_dirs(settings, engine) == 0
+        assert (candidate / "line.wav").read_bytes() == b"untouched"
+    finally:
+        if os.name == "nt":
+            link.rmdir()
+        else:
+            link.unlink()
+
+
 def test_stale_attempt_dirs_go_and_the_live_attempt_stays(env):
     settings, engine, acc, _ = env
     run_id, job_id = run_with_job(settings, engine, acc, job_state="RUNNING")

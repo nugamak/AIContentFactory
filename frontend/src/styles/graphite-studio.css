@@ -76,6 +76,47 @@
   .studio-shell .topbar { gap: 4px; padding-inline: 8px; }
 }
 
+/* Let the queue move below the status before it can slide under the meters. */
+.studio-shell .topbar__status { flex-wrap: wrap; row-gap: 4px; }
+
+@media (max-width: 1240px) {
+  .studio-shell .topbar > .rail { display: none; }
+  .studio-shell .topbar > .rail-compact { display: block; }
+}
+
+@media (min-width: 1241px) and (max-width: 1500px) {
+  .studio-shell .topbar { gap: 8px; padding-inline: 16px; }
+  .studio-shell .topbar > .rail .rail__item { column-gap: 5px; padding-inline: 7px; }
+}
+
+@media (min-width: 641px) and (max-width: 720px) {
+  .studio-shell .topbar { gap: 4px; }
+}
+
+@media (max-width: 640px) {
+  .studio-shell .topbar > .popover { position: static; }
+  .studio-shell .topbar .popover__panel { right: 12px; }
+}
+
+@media (max-width: 520px) {
+  .studio-shell .topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
+    grid-template-rows: 30px 24px;
+    align-content: center;
+    row-gap: 2px;
+  }
+  .topbar > .grow { display: none; }
+  .topbar > :is(.topbar__menu, .popover) { grid-row: 1 / -1; }
+  .topbar .acct-select { grid-area: 1 / 2; justify-self: start; max-width: 100%; }
+  .topbar .topbar__status { grid-area: 2 / 2; }
+  .studio-shell:has(.topbar > .btn--primary) { --topbar-h: 80px; }
+  .studio-shell .topbar:has(> .btn--primary) { grid-template-rows: 44px 26px; }
+  .topbar:has(> .btn--primary) > :is(.topbar__menu, .popover) { grid-row: 1; }
+  .topbar:has(> .btn--primary) .topbar__status { grid-column: 1 / 3; }
+  .topbar > .btn--primary { grid-area: 2 / 3 / 3 / -1; justify-self: end; }
+}
+
 @media (max-width: 380px) {
   .providers-page .card__head { flex-wrap: wrap; }
   .providers-page .card__meta { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
