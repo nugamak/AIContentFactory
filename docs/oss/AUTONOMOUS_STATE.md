@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 213–217
+
+The [batch report](OSS_RANKS_213_TO_217_20261213.md) closes ranks 213–217. Windows ran exact LeMontage ASS clock, ComfyUI-vlo batch validation, abekyo frame boundaries and Arena overlap selection. The codewithwan MotionForge derivative was source reviewed. Ranks 208–217 share one evidence PR. The portfolio now records 5 documentation-only, 118 source-only and 178 runtime-evidenced GitHub projects. Resume at vigenx, rank 218. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 208–212
 
 The [batch report](OSS_RANKS_208_TO_212_20261213.md) closes ranks 208–212. Windows ran exact Frontstage timecode, Cutaway RGBA interpolation and MediaGateway validation. tjameswilliams/ai-video-editor and topnodes were source-only. The portfolio now records 10 documentation-only, 117 source-only and 174 runtime-evidenced GitHub projects. Resume at LeMontage, rank 213. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
