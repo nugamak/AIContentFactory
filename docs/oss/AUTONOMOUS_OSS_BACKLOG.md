@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## External editor compatibility
+
+- [Kdenlive native Windows check](KDENLIVE_DAILY_OTIO_20261213.md) passed separate narration and dialogue editing. The tested importer repeated the first source range for the last scene. Its profile detection also differed between ASCII and Cyrillic paths. The segment-per-shot sample restores the three-shot picture. Check retained segment boundaries, relocation and a wider sample before offering another export option. The current Blender route remains qualified.
+
 ## Ranked portfolio continuation
 
 - [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. The [PixiJS trial](PIXIJS_SHOTPLAN.md) closes rank 26 and adapts separate pointer hit targets in the existing SVG ShotPlan stage.

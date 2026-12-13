@@ -1,0 +1,340 @@
+{
+  "picture.mp4": {
+    "sha256": "492d019d827bcb662ac9751e49e791285d9667802579429970420581a9113f0a",
+    "streams": [
+      {
+        "codec_type": "video",
+        "width": 480,
+        "height": 480,
+        "r_frame_rate": "24/1",
+        "start_time": "0.000000",
+        "duration": "15.000000"
+      }
+    ],
+    "frame_rgb": {
+      "12": [
+        223,
+        40,
+        31
+      ],
+      "118": [
+        223,
+        40,
+        31
+      ],
+      "120": [
+        34,
+        217,
+        62
+      ],
+      "239": [
+        34,
+        217,
+        62
+      ],
+      "240": [
+        43,
+        49,
+        220
+      ],
+      "359": [
+        43,
+        49,
+        220
+      ]
+    },
+    "audio": null
+  },
+  "import-control.mp4": {
+    "sha256": "fdd6bede6fcc609f8a4096c9beb3a8e91b28c6a07771a22e7850665b4a662eae",
+    "streams": [
+      {
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "24/1",
+        "start_time": "0.000000",
+        "duration": "15.000000"
+      },
+      {
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "15.018000"
+      }
+    ],
+    "frame_rgb": {
+      "12": [
+        207,
+        20,
+        34
+      ],
+      "118": [
+        207,
+        20,
+        34
+      ],
+      "120": [
+        49,
+        247,
+        68
+      ],
+      "239": [
+        49,
+        247,
+        68
+      ],
+      "240": [
+        207,
+        20,
+        34
+      ],
+      "359": [
+        207,
+        20,
+        34
+      ]
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "decoded_samples": 720864,
+      "decoded_pcm_sha256": "062c0b8d5cb823f1b06f3b45c60703fb9deff23e6f0c59458c625f3f61cd8c4b",
+      "active_20ms_windows": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          5.0,
+          6.38
+        ]
+      ],
+      "mean_active_rms": [
+        0.1372057499417541,
+        0.13668415189223873
+      ]
+    }
+  },
+  "edited-control.mp4": {
+    "sha256": "703ff8a90ed1a7d587790e5b2c9f219a7b8896e321b9921117b192b01f2eac26",
+    "streams": [
+      {
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "24/1",
+        "start_time": "0.000000",
+        "duration": "15.000000"
+      },
+      {
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "15.018000"
+      }
+    ],
+    "frame_rgb": {
+      "12": [
+        207,
+        20,
+        34
+      ],
+      "118": [
+        207,
+        20,
+        34
+      ],
+      "120": [
+        49,
+        247,
+        68
+      ],
+      "239": [
+        49,
+        247,
+        68
+      ],
+      "240": [
+        207,
+        20,
+        34
+      ],
+      "359": [
+        207,
+        20,
+        34
+      ]
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "decoded_samples": 720864,
+      "decoded_pcm_sha256": "d171833aba3f053ddd9333e972a240cfdbe559e18c88e19dc4a24b02c98fea5b",
+      "active_20ms_windows": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          6.0,
+          7.38
+        ]
+      ],
+      "mean_active_rms": [
+        0.1372057499417541,
+        0.13668175111485398
+      ]
+    }
+  },
+  "ascii-control.mp4": {
+    "sha256": "324cc90932f72d0796eea2d3218b5ad1ec46c83f39c10a479cbaa4e72655db88",
+    "streams": [
+      {
+        "codec_type": "video",
+        "width": 480,
+        "height": 480,
+        "r_frame_rate": "24/1",
+        "start_time": "0.000000",
+        "duration": "15.000000"
+      },
+      {
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "15.018000"
+      }
+    ],
+    "frame_rgb": {
+      "12": [
+        223,
+        40,
+        31
+      ],
+      "118": [
+        223,
+        40,
+        31
+      ],
+      "120": [
+        34,
+        217,
+        62
+      ],
+      "239": [
+        34,
+        217,
+        62
+      ],
+      "240": [
+        223,
+        40,
+        31
+      ],
+      "359": [
+        223,
+        40,
+        31
+      ]
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "decoded_samples": 720864,
+      "decoded_pcm_sha256": "062c0b8d5cb823f1b06f3b45c60703fb9deff23e6f0c59458c625f3f61cd8c4b",
+      "active_20ms_windows": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          5.0,
+          6.38
+        ]
+      ],
+      "mean_active_rms": [
+        0.1372057499417541,
+        0.13668415189223873
+      ]
+    }
+  },
+  "segmented-control.mp4": {
+    "sha256": "d2f3ea13f55b3e00847b0ff968511cc29c12c3bb33a8017f01012436bef80a2a",
+    "streams": [
+      {
+        "codec_type": "video",
+        "width": 480,
+        "height": 480,
+        "r_frame_rate": "24/1",
+        "start_time": "0.000000",
+        "duration": "15.000000"
+      },
+      {
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "15.018000"
+      }
+    ],
+    "frame_rgb": {
+      "12": [
+        223,
+        40,
+        31
+      ],
+      "118": [
+        223,
+        40,
+        31
+      ],
+      "120": [
+        34,
+        217,
+        62
+      ],
+      "239": [
+        34,
+        217,
+        62
+      ],
+      "240": [
+        43,
+        49,
+        220
+      ],
+      "359": [
+        43,
+        49,
+        220
+      ]
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "decoded_samples": 720864,
+      "decoded_pcm_sha256": "062c0b8d5cb823f1b06f3b45c60703fb9deff23e6f0c59458c625f3f61cd8c4b",
+      "active_20ms_windows": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          5.0,
+          6.38
+        ]
+      ],
+      "mean_active_rms": [
+        0.1372057499417541,
+        0.13668415189223873
+      ]
+    }
+  }
+}

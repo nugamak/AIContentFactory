@@ -1,5 +1,13 @@
 # Autonomous continuation state
 
+## Native editor qualification after ranked OSS review
+
+The public ranked queue ends at position 220. The additional unranked [Kdenlive qualification](KDENLIVE_DAILY_OTIO_20261213.md) brings the verified inventory to 302 GitHub projects with 2 documentation-only, 120 source-only and 180 runtime-evidenced records. There are also 39 unresolved historical entries. OmniInsert needs published implementation and Genmo Mochi needs an exact reachable public pin.
+
+Kdenlive 26.08.3 moved the isolated dialogue from frame 120 to 144 and retained separate audio. The current OTIO import reset the third picture source range in both path controls. The Cyrillic path also changed the project aspect ratio. A separate segment-per-shot prototype fixed the picture in the ASCII control with all 360 source frames preserved before editor export. Keep the existing Blender handoff documented as qualified. For another editing check, measure available segment boundaries on completed Daily cuts across the supported aspect ratios and color fixtures before proposing a compatible opt-in format.
+
+Independent product work is in [Daily banner preview #236](https://github.com/nugamak/AIContentFactory/pull/236) at `af1f42e0216c6ed45ae5f9172330abbcf496106e` and [ShotPlan guide #237](https://github.com/nugamak/AIContentFactory/pull/237) at `16dc5d179fa15ab041f366dcdef2ebe518547057`. The latter depends on [keyboard controls #209](https://github.com/nugamak/AIContentFactory/pull/209). Keep hosted results with the specific candidates. The primary application chat owns main integration.
+
 ## Ranked OSS checks 218–220
 
 The [batch report](OSS_RANKS_218_TO_220_20261213.md) closes ranks 218–220. Windows ran exact Vigenx port/clock validation. Faridktx MotionForge and the rules-ai-video-breaks static viewer were source reviewed. OmniInsert lacks published implementation and Genmo Mochi remains unreachable by exact URL and numeric ID, so both remain documentation-only. The portfolio now records 2 documentation-only, 120 source-only and 179 runtime-evidenced GitHub projects. The public ranked queue is exhausted. Continue with the independently isolated Daily banner preview check. This is stacked on [#234](https://github.com/nugamak/AIContentFactory/pull/234) at `7d0535e07867bd2b45fbe251e5586ed90f351e0c`. Keep separate CI receipts for each actual head and base.
