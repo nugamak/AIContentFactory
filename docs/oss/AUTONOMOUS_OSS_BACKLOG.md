@@ -45,6 +45,7 @@
 - [Ranks 203–207](OSS_RANKS_203_TO_207_20261213.md) Windows ran exact podcli timelines and caption clocks, MilimoVideo keyframes and OpenSlop tick spacing. Montage AI and X Developer Docs tooling were source reviewed. Ranks 198–207 share one evidence PR. Continue at tjameswilliams/ai-video-editor.
 - [Ranks 208–212](OSS_RANKS_208_TO_212_20261213.md) Windows ran exact Frontstage timecode, Cutaway RGBA interpolation and MediaGateway validation. tjameswilliams/ai-video-editor and topnodes were source-only. Continue at LeMontage.
 - [Ranks 213–217](OSS_RANKS_213_TO_217_20261213.md) Windows ran exact LeMontage ASS clock, ComfyUI-vlo batch validation, abekyo frame boundaries and Arena overlap selection. The codewithwan MotionForge derivative was source reviewed. Ranks 208–217 share one evidence PR. Continue at vigenx.
+- [Ranks 218–220](OSS_RANKS_218_TO_220_20261213.md) Windows ran exact Vigenx port/clock validation. Faridktx MotionForge and the rules-ai-video-breaks static viewer were source reviewed. OmniInsert lacks published implementation and Genmo Mochi remains unreachable by exact URL and numeric ID, so both remain documentation-only. Continue at the independently isolated Daily banner preview check.
 
 ## Kanvis layers
 

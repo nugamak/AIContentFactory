@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 218–220
+
+The [batch report](OSS_RANKS_218_TO_220_20261213.md) closes ranks 218–220. Windows ran exact Vigenx port/clock validation. Faridktx MotionForge and the rules-ai-video-breaks static viewer were source reviewed. OmniInsert lacks published implementation and Genmo Mochi remains unreachable by exact URL and numeric ID, so both remain documentation-only. The portfolio now records 2 documentation-only, 120 source-only and 179 runtime-evidenced GitHub projects. The public ranked queue is exhausted. Continue with the independently isolated Daily banner preview check. This is stacked on [#234](https://github.com/nugamak/AIContentFactory/pull/234) at `7d0535e07867bd2b45fbe251e5586ed90f351e0c`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 213–217
 
 The [batch report](OSS_RANKS_213_TO_217_20261213.md) closes ranks 213–217. Windows ran exact LeMontage ASS clock, ComfyUI-vlo batch validation, abekyo frame boundaries and Arena overlap selection. The codewithwan MotionForge derivative was source reviewed. Ranks 208–217 share one evidence PR. The portfolio now records 5 documentation-only, 118 source-only and 178 runtime-evidenced GitHub projects. Resume at vigenx, rank 218. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
