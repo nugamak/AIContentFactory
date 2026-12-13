@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 98–102
+
+The [batch report](OSS_RANKS_98_TO_102_20261213.md) closes ranks 98–102. Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. The portfolio now records 119 documentation-only, 73 source-only and 109 runtime-evidenced GitHub projects. Resume at Ultra-Light-Fast-Generic-Face-Detector-1MB, rank 103. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 93–97
 
 The [batch report](OSS_RANKS_93_TO_97_20261213.md) closes ranks 93–97. Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. The portfolio now records 124 documentation-only, 71 source-only and 106 runtime-evidenced GitHub projects. Resume at StabilityMatrix, rank 98. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.

@@ -1,0 +1,77 @@
+{
+  "stability_matrix": {
+    "initialMatch": true,
+    "newHashMatchedAfterClear": true,
+    "powershell": "7.6.9",
+    "platform": "Win32NT",
+    "samePathStillAcceptedAgainstOldHash": true,
+    "applicationStarted": false,
+    "frameworkSha256Shim": true,
+    "sourceSha256": "81a2abd51047c0ed466af7a108bf4c2af11865640da1057cafb11b63bc359748",
+    "newHashMatchedBeforeClear": false
+  },
+  "shortgpt": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "componentSha256": "d6c4f77106394848f9a200aa2e2efa4f80d012c78b5b8b640dda1b07b1873c8f",
+    "sourceWords": [
+      {
+        "text": "\u041f\u0440\u0438\u0432\u0435\u0442",
+        "start": 0.2,
+        "end": 0.5
+      },
+      {
+        "text": "Joe",
+        "start": 0.65,
+        "end": 0.95
+      }
+    ],
+    "captionOutput": [
+      [
+        [
+          0.65,
+          0.95
+        ],
+        "\u041f\u0440\u0438\u0432\u0435\u0442 Joe"
+      ]
+    ],
+    "speechBlocks": [
+      [
+        [
+          0,
+          0.95
+        ],
+        "\u041f\u0440\u0438\u0432\u0435\u0442 Joe"
+      ]
+    ],
+    "wordAlignedExpectedStart": 0.2,
+    "rendererStarted": false
+  },
+  "locally_uncensored": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "typescript": "5.9.3",
+    "sourceSha256": "42bd219e5e482bbedcc48ea1e3092156aa9a5eeea89113650288e49cce48c1a2",
+    "model": "C:\\Factory\\models",
+    "cases": [
+      [
+        "c:/factory/Models/",
+        true
+      ],
+      [
+        "C:/Factory/models/voices",
+        true
+      ],
+      [
+        "C:/Factory/models-old/voices",
+        false
+      ],
+      [
+        "C:/Factory/runtime/../models/voices",
+        false
+      ]
+    ],
+    "pathsComparedLexically": true,
+    "filesystemAccessPerformed": false
+  }
+}

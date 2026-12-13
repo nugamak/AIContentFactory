@@ -21,6 +21,7 @@
 - [Ranks 83–87](OSS_RANKS_83_TO_87_20261213.md) Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. Continue at ai-pose-gallery-zh.
 - [Ranks 88–92](OSS_RANKS_88_TO_92_20261213.md) Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. Continue at youtube-agent-skill.
 - [Ranks 93–97](OSS_RANKS_93_TO_97_20261213.md) Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. Continue at StabilityMatrix.
+- [Ranks 98–102](OSS_RANKS_98_TO_102_20261213.md) Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. Continue at Ultra-Light-Fast-Generic-Face-Detector-1MB.
 
 ## Kanvis layers
 
