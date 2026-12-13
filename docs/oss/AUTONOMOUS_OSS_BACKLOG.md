@@ -118,3 +118,7 @@ All 177 previously inherited repository rows now have pinned documentation decis
 The [Daily script goal and editor handoff](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff) have a measured local result. Check grounding and natural dialogue across further authored topics before promoting automatically generated wording.
 
 [Daily source OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md) adds the optional editing handoff and a relink command. A live Edge-to-Blender trial preserved the original media and edited ranges after moving the project. Verify additional desktop adapters with the same fixture before claiming their compatibility.
+
+## Reference video to an editable ShotPlan
+
+The [Windows qualification](REFERENCE_VIDEO_CATALOG_20261213.md) uses the Factory scene detector and an exact presentation-time map. Next prove one user-owned upload, boundary choice and an editable handoff in Creative Library, with account-scoped reads and retained measured evidence. Keep visual hypotheses separate from measurements. The three candidates in the study remain independent source-level follow-ups.
