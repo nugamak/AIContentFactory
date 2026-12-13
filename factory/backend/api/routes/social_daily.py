@@ -165,6 +165,7 @@ class ShotRequest(Body):
 
 
 class ComfyRequest(ShotRequest):
+    profile: Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"] = daily_comfy.PROFILE
     provider: Literal["COMFYUI_LOCAL"]
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]

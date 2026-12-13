@@ -73,6 +73,7 @@ def test_dropped_ack_restart_and_verified_scene_attachment(ready, tmp_path, monk
     resource = SimpleNamespace(gpu=GpuInfo("GPU", "test", 6144, 420, 5724))
     monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext(resource))
     monkeypatch.setattr(JobContext, "report_progress", lambda self, **_: None)
+    assert initial["profile"] == daily_comfy.PROFILE
     prompt = initial["prompt_id"]
     sent = []
 
@@ -116,7 +117,9 @@ def test_dropped_ack_restart_and_verified_scene_attachment(ready, tmp_path, monk
     queue.complete(resumed, result)
     assert len(sent) == 1
     assert sent[0]["extra_data"]["factory_shot"]["scene_id"] == result["scene_id"]
+    assert sent[0]["prompt"]["6"]["inputs"]["width"] == 144
     sampler = sent[0]["prompt"]["8"]["inputs"]
+    assert sampler["steps"] == 4
     assert sampler["positive"] == ["6", 0] and sampler["negative"] == ["6", 1]
     options = api.get(root + "/assembly-options").json()["shots"]
     assert [[take["digest"] for take in shot["options"]] for shot in options] == [[result["digest"]], [], []]
@@ -203,3 +206,45 @@ def test_provider_output_must_match_the_local_job_name():
         for filename in ("../outside.mp4", "another-prompt_00001_.mp4", "our-prompt_00001_.webm"):
             with pytest.raises(ValueError, match="COMFY_OUTPUT_IDENTITY_CHANGED"):
                 upstream.video(filename, "our-prompt")
+
+
+def test_detail_profile_pins_workflow_budget_and_visible_frame_size(studio, migrated, tmp_path, monkeypatch):
+    api, engine = studio
+    settings = media_settings(migrated.model_copy(update={"comfy_local_port": 18787}))
+    api.app.state.settings = settings
+    root, body = saved_scene(api)
+    path = root + "/assembly/comfy"
+    lookup = {name: body[name] for name in ("packet_sha256", "scene_id")}
+    free = api.get(path, params=lookup).json()["detail_free_mb"]
+    assert free == 3328 + settings.gpu_vram_margin_mb
+    assert api.post(path, headers=UI, json={**body, "profile": "custom"}).status_code == 422
+    detail = {**body, "profile": "wan-gguf-288x512/1"}
+    first = api.post(path, headers=UI, json=detail)
+    assert first.status_code == 200 and first.json()["profile"] == daily_comfy.DETAIL
+    assert api.post(path, headers=UI, json=body).status_code == 409
+    assert api.post(path, headers=UI, json=detail).json() == first.json()
+    assert api.get(path, params=lookup).json() == first.json()
+    queue = JobQueue(engine)
+    lease = queue.lease("detail", ResourceClass.GPU, job_id=first.json()["job_id"])
+    queue.start(lease)
+    ctx = JobContext(lease, settings, engine, "detail", None)
+    prompt = ctx.payload["request"]["prompt"]
+    assert prompt["6"]["inputs"]["width"] == 288 and prompt["6"]["inputs"]["height"] == 512
+    assert prompt["8"]["inputs"]["steps"] == 16 and prompt["7"]["inputs"]["shift"] == 5
+    resource = SimpleNamespace(gpu=GpuInfo("GPU", "test", 6144, 6145-free, free-1))
+    monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext(resource))
+    monkeypatch.setattr(JobContext, "report_progress", lambda self, **_: None)
+    monkeypatch.setattr(daily_comfy.comfy_wire, "Comfy", lambda _: nullcontext(None))
+    with pytest.raises(ResourceUnavailable, match="COMFY_WAITING_FOR_VRAM"):
+        daily_comfy.run(ctx)
+    tools = tools_or_skip(settings)
+    for size in ("288x512", "320x512", "144x256"):
+        path = tmp_path / (size + ".mp4")
+        result = ffmpeg.run(tools.ffmpeg, ["-v", "error", "-f", "lavfi", "-i", f"color=s={size}:r=5",
+                            "-frames:v", "25", "-c:v", "libx264", str(path)], timeout=25)
+        assert result.ok, result.stderr
+        if size == "288x512":
+            daily_comfy._verify_video(ctx, path.read_bytes())
+        else:
+            with pytest.raises(PermanentJobError, match="COMFY_OUTPUT_INVALID"):
+                daily_comfy._verify_video(ctx, path.read_bytes())

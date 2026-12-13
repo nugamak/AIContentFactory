@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+
+test("FIXTURE a more detailed Daily take needs renewed consent and keeps its profile on reload", async ({page}) => {
+  const fixtures = fixtureResponses();
+  fixtures["/api/ui/preferences"] = {language:"en"};
+  fixtures["/api/accounts"] = [{slug:"gaming",name:"Gaming",id:"one",status:"ACTIVE"}];
+  const social = "/api/accounts/gaming/social";
+  const daily = social + "/daily";
+  const root = daily + "/entries/entry/assembly";
+  const packet = "b".repeat(64);
+  const writes: unknown[] = [];
+  await page.route("**/api/**", route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (path === social) return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],masters:[]}});
+    if (path === daily) return route.fulfill({json:{timezone:"UTC",profile:null,plan_options:[],source_runs:[],
+      entries:[{id:"entry",day:"2026-12-13",stage:"PLANNED",plan_name:"Tea",plan_version:1,scenario:"Workshop",
+        candidate_runs:[],job_id:null,job_state:null,preview_sha256:null}]}});
+    if (path === daily+"/episodes") return route.fulfill({json:{episodes:[]}});
+    if (path === root+"-options") return route.fulfill({json:{packet_sha256:packet,shots:[
+      {number:1,scene_id:"scene",direction_sha256:packet,prompt:"Tea",options:[]}],history:[]}});
+    if (path === root && req.method() === "GET") return route.fulfill({json:{job_id:null,state:null}});
+    if (path === root+"/comfy") {
+      if (req.method() === "POST") writes.push(req.postDataJSON());
+      return route.fulfill({json:{eligible:true,configured:true,...(writes.length ?
+        {job_id:"job",prompt_id:"one",state:"QUEUED",profile:"wan-gguf-288x512/1"} :
+        {detail_free_mb:3840,job_id:null})}});
+    }
+    return route.fulfill(path in fixtures ? {json:fixtures[path]} : {status:404,json:{}});
+  });
+  await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await page.setViewportSize({width:390,height:844});
+  const open = async () => {
+    await page.getByText("Edit a video from references",{exact:true}).click();
+    await page.getByText("Generate a take",{exact:true}).press("Enter");
+  };
+  await page.goto("/a/gaming/daily");
+  await open();
+  const choice = page.getByLabel("Take detail");
+  await expect(choice).toHaveValue("quick");
+  await page.getByLabel("Permission for editing").fill("Fictional cup");
+  const consent = page.getByRole("checkbox",{name:/I hold the rights to generate/});
+  await consent.check();
+  await choice.selectOption("detail");
+  await expect(page.getByText(/3840 MB/)).toBeVisible();
+  const submit = page.getByRole("button",{name:"Queue generation"});
+  await expect(consent).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  await consent.check();
+  await submit.press("Enter");
+  await expect(page.getByText(/288 × 512/)).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(page.getByText(/288 × 512/)).toBeVisible();
+  await expect(submit).toHaveCount(0);
+  expect(writes).toEqual([{packet_sha256:packet,scene_id:"scene",provider:"COMFYUI_LOCAL",
+    profile:"wan-gguf-288x512/1",rights:"OWN",evidence:"Fictional cup",confirmed:true}]);
+});
