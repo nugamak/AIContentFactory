@@ -329,6 +329,13 @@ def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request:
     return Response(data, media_type="video/mp4", headers=headers)
 
 
+@router.get(ASSEMBLY + "/banner.png")
+def assembly_banner_preview(slug: str, entry_id: Identifier, job_id: Identifier, request: Request):
+    data, facts = _call(daily_assembly.banner_preview, request.app.state.engine, slug, entry_id, job_id)
+    return Response(data, media_type="image/png",
+                    headers={"Cache-Control": "private, no-store", "ETag": f'"{facts["sha256"]}"'})
+
+
 @router.get(ASSEMBLY + "/receipt")
 def assembly_receipt(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, response: Response):
     receipt, _, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)

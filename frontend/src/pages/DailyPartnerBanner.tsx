@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocalCopy } from "./socialTools";
+import { DailyBannerMotionPreview } from "./DailyBannerMotionPreview";
 
 export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number;
   width_percent?: number; motion?: "slide-fade-v1"; color_recipe?: "review-sdr-v1" };
@@ -13,20 +14,22 @@ export function validBanner(banner: BannerDraft | null) {
       banner.width_percent >= 25 && banner.width_percent <= 90)));
 }
 
-export function DailyPartnerBanner({ value, onChange, disabled, editLayers = false }: {
-  value: BannerDraft | null; onChange: (value: BannerDraft | null) => void; disabled: boolean; editLayers?: boolean;
+export function DailyPartnerBanner({ value, onChange, disabled, editLayers = false, savedBannerUrl, dimensions }: {
+  value: BannerDraft | null; onChange: (value: BannerDraft | null) => void; disabled: boolean;
+  editLayers?: boolean; savedBannerUrl?: string; dimensions?: [number, number];
 }) {
   const t = useLocalCopy();
-  const [preview, setPreview] = useState("");
+  const [localImage, setLocalImage] = useState<{file: File; url: string} | null>(null);
   const [problem, setProblem] = useState("");
   const file = value?.file;
+  const previewSrc = file ? (localImage?.file === file ? localImage.url : undefined) : savedBannerUrl;
   const duration = value ? value.end_s - value.start_s : 0;
   const canMove = !!value && Number.isInteger(value.start_s) && Number.isInteger(value.end_s) &&
     value.start_s >= 0 && value.end_s <= 15 && duration > 0 && duration < 15;
   useEffect(() => {
-    if (!file) { setPreview(""); return; }
+    if (!file) { setLocalImage(null); return; }
     const url = URL.createObjectURL(file);
-    setPreview(url);
+    setLocalImage({file, url});
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return <fieldset disabled={disabled} className="stack-sm daily-profile-fields">
@@ -48,9 +51,9 @@ export function DailyPartnerBanner({ value, onChange, disabled, editLayers = fal
             setProblem(""); onChange({...value, file: next, digest: undefined});
           }
         }}/></label>
-      {preview && <figure className="daily-banner-preview">
-        <div><img src={preview} style={editLayers ? {width:`${value.width_percent ?? 60}%`, maxHeight:"16.667%", marginTop:"15%"} : undefined}
-          alt={t("Выбранный баннер", "Selected banner")} /></div>
+      {editLayers && previewSrc && <DailyBannerMotionPreview key={previewSrc} src={previewSrc} banner={value} dimensions={dimensions}/>}
+      {!editLayers && previewSrc && <figure className="daily-banner-preview">
+        <div><img src={previewSrc} alt={t("Выбранный баннер", "Selected banner")} /></div>
         <figcaption>{t("Положение баннера в вертикальном кадре", "Banner placement in a vertical frame")}</figcaption>
       </figure>}
       {value.digest && <small>{t("Сохранённый PNG", "Saved PNG")} · <code>{value.digest.slice(0,12)}</code></small>}

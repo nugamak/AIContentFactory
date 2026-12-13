@@ -105,7 +105,18 @@ def test_timed_partner_graphic_reaches_review_on_the_exact_licensed_cut(story, m
         receipt = ok(restarted.get(root + "/receipt", params={"job_id":job}))
         assert receipt["partner_banner"] == {"sha256":digest,"rights":"LICENSED","start_s":4,"end_s":6,
             "preset":"top-center-v1","permission_evidence_sha256":sha256(grant["evidence"].encode()).hexdigest()}
-        assert ok(restarted.get(root + "-options"))["history"][0]["partner_banner"] == grant
+        options = ok(restarted.get(root + "-options"))
+        assert options["dimensions"] == receipt["dimensions"]
+        history = options["history"][0]
+        assert history["partner_banner"] == grant and history["entry_id"] == receipt["entry_id"]
+        preview_path = root + "/banner.png"
+        banner_response = restarted.get(preview_path, params={"job_id": job})
+        assert banner_response.status_code == 200 and banner_response.content == graphic
+        assert banner_response.headers["content-type"] == "image/png"
+        assert banner_response.headers["etag"] == f'"{digest}"'
+        assert banner_response.headers["cache-control"] == "private, no-store"
+        wrong_owner = restarted.get(preview_path.replace("/accounts/gaming/", "/accounts/food/"), params={"job_id": job})
+        assert wrong_owner.status_code == 404
         path = tmp_path / "partner.mp4"
         preview = restarted.get(root + "/video", params={"job_id":job, "inline":"true"})
         assert preview.status_code == 200 and preview.headers["content-disposition"].startswith("inline;")
