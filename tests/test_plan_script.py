@@ -77,8 +77,8 @@ def test_revise_exact_shot_only_without_mutating_revision(planning, migrated):
     key = str(uuid4())
     source = plan(initial["source"]["character_id"])
     source["language"] = "ru"
-    for shot in source["shots"]:
-        shot["scene_id"] = str(uuid4())
+    for number, shot in enumerate(source["shots"],1):
+        shot.update(scene_id=str(uuid4()), action=f"Turn {number}")
     v1 = ok(api.put(ROOT+"/plans/"+key+"?expected=0", json=source, headers=UI))
     pin = dict(mode="scene", plan_id=key, plan_version=1,
                plan_sha256=v1["payload"]["sha256"], scene_id=source["shots"][1]["scene_id"])
@@ -89,7 +89,8 @@ def test_revise_exact_shot_only_without_mutating_revision(planning, migrated):
     run(migrated, engine, job)
     result = ok(api.get(PATH, params={"job_id":job}))
     assert result["request"] == body and result["proposal"]["shots"] == LINES[:1]
-    assert len(calls) == 1 and '"номер изменяемой сцены": 2' in calls[0][1]
+    assert len(calls) == 1 and '"кадр": 2' in calls[0][1]
+    assert "Turn 2" in calls[0][1] and "Turn 1" not in calls[0][1] and "Turn 3" not in calls[0][1]
     assert ok(api.get(ROOT+"/documents/plan/"+key)) == v1
     with write_transaction(engine) as conn:
         conn.execute(CreativeVersion.__table__.update().where(CreativeVersion.kind=="character")
@@ -105,3 +106,14 @@ def test_no_fallback_or_job_if_provider_missing(planning, monkeypatch):
     with engine.connect() as conn:
         assert not conn.scalar(select(Job.id))
     assert not calls
+
+
+def test_reject_copy_of_another_scene_even_with_new_location_and_punctuation():
+    import json
+    raw = json.dumps({"сцены": LINES})
+    payload = {"request": {"source": {"mode": "scene"}}}
+    for previous in LINES:
+        duplicate = dict(previous, scene="Сад", dialogue=previous["dialogue"].upper()+"!")
+        with pytest.raises(ValueError, match="SCRIPT_REPEATS_STORYBOARD"):
+            scripts._validate(payload, [duplicate], raw)
+    scripts._validate(payload, [{**LINES[1], "action":"Кладёт дольку на стол"}], raw)

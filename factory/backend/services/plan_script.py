@@ -1,5 +1,6 @@
 """Draft three shots or revise a single pinned shot. No calendar or creative writes."""
 import json
+import re
 from hashlib import sha256
 
 from sqlalchemy import select
@@ -79,10 +80,29 @@ def _scope(conn, account, slug, payload):
     return raw
 
 
-def _validate(payload, shots):
+def _prompt(raw):
+    context = json.loads(raw)
+    instruction = context.pop("просьба автора")
+    if "сцены" in context:
+        # A one-item grammar can make the model copy item 1 from an example array.
+        # Supply just the target as input. Keep the entire revision for validation.
+        selected = context.pop("номер изменяемой сцены")
+        original = context.pop("сцены")[selected - 1]
+        context["кадр"] = selected
+        context["исходная ситуация"] = f'{original["scene"]}. {original["action"]}'
+        context["прежняя реплика"] = original["dialogue"]
+    return json.dumps(context, ensure_ascii=False) + "\nЗадача автора: " + instruction
+
+
+def _validate(payload, shots, raw):
     single = payload["request"]["source"]["mode"] == "scene"
     model.validate_shots({"shots": shots}, count=1 if single else 3)
-    if not single and len({s["action"] for s in shots}) < 2:
+    if single:
+        def words(shot):
+            return tuple(tuple(re.findall(r"\w+", shot[k].casefold())) for k in ("action", "dialogue"))
+        if any(words(shots[0]) == words(prior) for prior in json.loads(raw)["сцены"]):
+            model.refuse("SCRIPT_REPEATS_STORYBOARD")
+    elif len({s["action"] for s in shots}) < 2:
         model.refuse("SCRIPT_REPEATS_STORYBOARD")
 
 
@@ -91,7 +111,7 @@ def _dto(conn, slug, account, row, enabled):
     if row is None:
         return {**dto, "state": "NOT_STARTED", "job_id": None}
     p = row.payload
-    _scope(conn, account, slug, p)
+    raw = _scope(conn, account, slug, p)
     dto.update(state=row.state, job_id=row.id, request=p["request"])
     if row.state == JobState.COMPLETED:
         value = row.result
@@ -100,7 +120,7 @@ def _dto(conn, slug, account, row, enabled):
                 or value.get("proposal_sha256") != hash_payload({k:v for k,v in value.items() if k != "proposal_sha256"})):
             daily.fail("SCRIPT_RESULT_CHANGED")
         try:
-            _validate(p, value.get("shots"))
+            _validate(p, value.get("shots"), raw)
         except ValueError:
             daily.fail("SCRIPT_RESULT_CHANGED")
         dto["proposal"] = value
@@ -158,23 +178,20 @@ def generate(ctx):
     raw = current()
     one = p["request"]["source"]["mode"] == "scene"
     direction = (
-        "Измени только сцену указанного номера по просьбе автора. Учитывай соседние сцены. Верни одну сцену."
+        "Перепиши один заданный кадр по просьбе автора. Ровно один объект в shots. Не копируй исходную реплику."
         if one else "Придумай три связанные сцены по просьбе автора. Начало, изменение, результат.")
     system = ("Ты сценарист оригинального ролика. " + direction +
               " Каждая сцена длится пять секунд. Верни JSON с массивом shots. Для каждой сцены напиши "
-              "scene — место, action — одно видимое действие, dialogue — реплика из двух-пяти слов. "
+              "scene — место, action — одно видимое действие, dialogue — естественная фраза рассказчика "
+              "из трёх-пяти слов о том, что видно в этой сцене. Свяжи слова в предложение. "
               "Каждое поле короче 85 знаков. Только русский язык, кириллица. Без брендов и известных людей.")
     seed = int(hash_payload(p)[:8], 16) & 0x7fffffff
     with ctx.gpu():
         current()
         with model.open_server(cancel=ctx.cancel) as server:
-            shots = server.complete(system, raw, seed, ctx.cancel, count=1 if one else 3)
+            shots = server.complete(system, _prompt(raw), seed, ctx.cancel, count=1 if one else 3)
     current()
-    _validate(p, shots)
-    if one:
-        context = json.loads(raw)
-        if shots[0] == context["сцены"][context["номер изменяемой сцены"] - 1]:
-            model.refuse("SCRIPT_REPEATS_STORYBOARD")
+    _validate(p, shots, raw)
     result = dict(input_sha256=hash_payload(p), model=model.MODEL, model_sha256=model.MODEL_SHA,
                   model_revision=model.REVISION, runner_sha256=model.RUNNER_SHA, seed=seed, shots=shots)
     return {**result, "proposal_sha256": hash_payload(result)}
