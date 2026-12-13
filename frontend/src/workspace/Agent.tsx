@@ -10,6 +10,7 @@ import { socialPath } from "../pages/socialTypes";
 import { ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useLibrary } from "./library";
+import { DailyScriptProposal } from "../pages/DailyScriptProposal";
 
 type Saved = Revision<Compiled>;
 const libraryPath=(slug:string)=>"/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
@@ -27,8 +28,13 @@ export function Assignment({slug,project}:{slug:string;project:{id:string;versio
   if (!daily.data||!stored.data) return <p role="status">{t("Загружаю версию…","Loading revision…")}</p>;
   const {timezone,profile}=daily.data, {payload,id,version}=stored.data;
   const name=payload.document.plan.name;
-  if (result) return <div role="status"><p>{name} · v{version} · {day}</p>
-    <Link to={url+"?entry="+encodeURIComponent(result)}>{t("Открыть задание Daily","Open Daily assignment")} <ArrowRight aria-hidden/></Link></div>;
+  if (result) return <div className="desk-assignment">
+    <p role="status">{t("Задание готово","Assignment ready")} · {name} · v{version} · {day}</p>
+    <Link to={url+"?entry="+encodeURIComponent(result)}>{t("Открыть задание Daily","Open Daily assignment")} <ArrowRight aria-hidden/></Link>
+    <p>{t("Хотите другие реплики? Qwen3 8B предложит вариант на русском для трёх сцен с вымышленным героем. Локальная GPU, расходы API — 0. Исходная версия останется без изменений.",
+      "Want different lines? Qwen3 8B can draft Russian dialogue for three scenes with one fictional character. Local GPU, zero API cost. Your original revision stays intact.")}</p>
+    <DailyScriptProposal root={root+"/entries/"+encodeURIComponent(result)} slug={slug}/>
+  </div>;
   if (profile || payload.document.duration_s!==15) return <div>
     <p>{profile?t("У аккаунта есть расписание. Для него выберите выпуск в Daily. Я не менял настройки.","This account has a profile. Choose the episode in Daily. Settings are unchanged."):
       t("Для Daily нужна версия ровно на 15 секунд.","Daily requires a 15-second revision.")}</p>
