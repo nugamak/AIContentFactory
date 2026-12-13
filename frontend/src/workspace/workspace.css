@@ -39,3 +39,31 @@
   .workdesk :is(.desk-links,.desk-tabs) a,.desk-tools button {padding:8px 10px}
   .desk-grid article,.workdesk>section {padding:14px}
 }
+.desk-agent {width:min(100%,850px);margin:clamp(8px,4vh,58px) auto;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.agent-heading,.desk-agent>p {text-align:center}
+.agent-heading>svg {color:var(--accent);height:34px;width:34px}
+.agent-heading h2 {font-size:clamp(24px,3vw,38px);letter-spacing:-.04em;margin:10px 0}
+.agent-input,.agent-plan,.desk-assignment {padding:clamp(14px,2.4vw,25px);background:var(--surface-1);border:1px solid var(--line);border-radius:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.agent-input {border-color:var(--line-control);box-shadow:0 12px 64px -26px var(--accent-dim)}
+.agent-input:focus-within {border-color:var(--accent-2)}
+.agent-input textarea {width:100%;background:var(--surface-1);border:none;resize:vertical;font-size:17px;padding:8px 0;color:var(--text);line-height:1.55}
+.agent-input textarea::placeholder,.desk-tools input::placeholder {color:var(--text-3)}
+.desk-agent label {display:grid;gap:6px;min-width:0;color:var(--text-2);font-size:13px;font-weight:600}
+.agent-bar,.agent-examples {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.agent-bar select {flex:1 1 152px;min-width:0}
+.desk-agent .btn {min-height:42px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;justify-content:center}
+.agent-examples {justify-content:center}
+.agent-examples .btn {border-radius:var(--r-full);color:var(--text-2)}
+.agent-request {margin-left:auto;border-radius:14px 14px 3px 14px;background:var(--surface-3);padding:16px;white-space:pre-wrap;max-width:95%}
+.agent-plan fieldset {border:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.agent-plan legend {padding:0 0 12px;color:var(--text)}
+.agent-plan h2 svg,.agent-shot strong {color:var(--accent-2)}
+.agent-shot {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.desk-agent .input {min-width:0;width:100%;max-width:100%}
+.desk-assignment {background:var(--surface-0)}
+.desk-agent [role=alert] {color:var(--danger)}
+@media(max-width:680px){
+  .agent-shot {grid-template-columns:minmax(0,1fr)}
+  .agent-bar>* {flex:1 1 auto}
+  .agent-bar select {flex-basis:100%}
+}

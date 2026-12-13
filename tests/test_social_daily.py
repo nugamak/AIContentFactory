@@ -346,3 +346,36 @@ def test_daily_card_labels_keep_original_pins_and_never_modify_legacy_history(mi
         assert displayed["plan_sha256"] == row["plan_sha256"]
         with engine.connect() as conn:
             assert conn.scalar(select(entries.c.brief).where(entries.c.id==row["id"])) == old
+
+
+def test_agent_assignment_is_pinned_idempotent_and_does_not_schedule(env):
+    with TestClient(create_app(env.settings)) as api:
+        actor, sheet = creative(api, "gaming")
+        root = api_daily("gaming")
+        before = ok(api.get(root))
+        doc = "/api/accounts/gaming/creative-library/documents/plan/" + sheet
+        rev = ok(api.get(doc + "?version=1"))
+        body = dict(day=str(DAY), plan_id=sheet, plan_version=1, plan_sha256=rev["payload"]["sha256"],
+                    timezone=before["timezone"], confirmed=True)
+
+        def post(**changes):
+            return api.post(root + "/assignment", headers=UI, json={**body, **changes})
+
+        assert post(confirmed=False).status_code == 422
+        assert post(plan_sha256="a" * 64).status_code == 409
+        assert post(timezone="other").status_code == 409
+        assert api.post(api_daily("food") + "/assignment", headers=UI, json=body).status_code == 404
+        assert not ok(api.get(root))["entries"]
+        with ThreadPoolExecutor(2) as pool:
+            left, right = [ok(result) for result in pool.map(lambda _: post(), range(2))]
+        assert left["id"] == right["id"] and left["job_id"] is None
+        after = ok(api.get(root))
+        assert not after["profile"] and len(after["entries"]) == 1
+        assert after["entries"][0]["plan_sha256"] == body["plan_sha256"]
+        new = ok(api.put("/api/accounts/gaming/creative-library/plans/" + sheet + "?expected=1",
+                         headers=UI, json=plan(actor)))
+        assert post(plan_version=2, plan_sha256=new["payload"]["sha256"]).status_code == 409
+        assert ok(post())["id"] == left["id"]
+        profile = configure(api, "gaming", sheet, enabled=False)
+        assert post(day=str(DAY + timedelta(days=1))).status_code == 409
+        assert ok(api.get(root))["profile"] == profile
