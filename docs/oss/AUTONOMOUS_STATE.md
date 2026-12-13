@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 143–147
+
+The [batch report](OSS_RANKS_143_TO_147_20261213.md) closes ranks 143–147. Native Windows ran ViTPose projection, motionmaxxing seek parity, and XGrammar release 0.2.9 with the working TVM FFI pin. React wrappers for Rapier and postprocessing were source reviewed. Ranks 138–147 share one evidence PR. The portfolio now records 74 documentation-only, 91 source-only and 136 runtime-evidenced GitHub projects. Resume at react-video-editor, rank 148. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 138–142
 
 The [batch report](OSS_RANKS_138_TO_142_20261213.md) closes ranks 138–142. Native Windows ran MimicMotion window planning, MTCNN landmark geometry and koubo edit validation. LTX-Desktop and the current h3-ncnn-vulkan scheduler are source-reviewed. The portfolio now records 79 documentation-only, 89 source-only and 133 runtime-evidenced GitHub projects. Resume at ViTPose, rank 143. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.

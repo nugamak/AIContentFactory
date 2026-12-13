@@ -1,0 +1,153 @@
+{
+  "vitpose": {
+    "source_sha256": "9e992809898931b3bd0dfbe9dc52494ccaf71a1c23ee46fae1fb8ee2e4fbea59",
+    "numpy": "2.1.2",
+    "legacy": [
+      [
+        100.0,
+        50.0,
+        1.0,
+        1.0
+      ],
+      [
+        296.875,
+        146.875,
+        1.0,
+        1.0
+      ]
+    ],
+    "udp": [
+      [
+        100.0,
+        50.0,
+        1.0,
+        1.0
+      ],
+      [
+        300.0,
+        150.0,
+        1.0,
+        1.0
+      ]
+    ],
+    "right_bottom_edge_delta": [
+      3.125,
+      3.125
+    ],
+    "confidence_and_tag_replaced_with_ones": true,
+    "windows": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  },
+  "motion": {
+    "motion_sha256": "2cfc1494d084823958f4cf7a88b3d4412ddf35da06826b6ea4d788108de23409",
+    "gsap_sha256": "28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087",
+    "edge": "159.0.4402.55",
+    "node": "v24.14.1",
+    "os": "win32 10.0.26300",
+    "externalRequests": 0,
+    "sequential": [
+      {
+        "frame": 9,
+        "visible": false,
+        "x": 20,
+        "alpha": 0,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 10,
+        "visible": true,
+        "x": 20,
+        "alpha": 0,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 20,
+        "visible": true,
+        "x": 60,
+        "alpha": 0.5,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 39,
+        "visible": true,
+        "x": 100,
+        "alpha": 1,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 40,
+        "visible": false,
+        "x": 100,
+        "alpha": 1,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      }
+    ],
+    "jumped": [
+      {
+        "frame": 9,
+        "visible": false,
+        "x": 20,
+        "alpha": 0,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 10,
+        "visible": true,
+        "x": 20,
+        "alpha": 0,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 20,
+        "visible": true,
+        "x": 60,
+        "alpha": 0.5,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 39,
+        "visible": true,
+        "x": 100,
+        "alpha": 1,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      },
+      {
+        "frame": 40,
+        "visible": false,
+        "x": 100,
+        "alpha": 1,
+        "text": "\u0424\u0430\u0431\u0440\u0438\u043a\u0430"
+      }
+    ],
+    "selfCheck": {
+      "ok": true,
+      "samples": 24,
+      "elements": 2,
+      "canvases": 0,
+      "mismatches": []
+    },
+    "emptyWithCps": "TypeError"
+  },
+  "xgrammar": {
+    "xgrammar": "0.2.9",
+    "ffi": "0.1.16",
+    "minimum_declared_ffi_version": "0.1.11",
+    "minimum_ffi_load_winerror": 127,
+    "xgrammar_whl_sha256": "3a4b2091a2020c32c9ac8401b5a0c34d731ea759151b0777184f5923ffee6bad",
+    "ffi_whl_sha256": "271fcea365d44a5904378260755fe67707349abb7ead7326becba99fbf4b6555",
+    "source_release_sha": "8f9a1279fdbed47739bd75b4099d1d059a1ce3e0",
+    "matched": {
+      "ru": true,
+      "en": true,
+      "two": false,
+      "wrong_type": false,
+      "additional_key": false,
+      "unfinished": false
+    },
+    "compile_schema_ms": 2.623,
+    "ru_bytewise_p50_ms": 0.12580000000000002,
+    "sample_count": 30,
+    "windows": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  }
+}
