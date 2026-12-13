@@ -1,0 +1,85 @@
+{
+  "outlines": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "pydantic": "2.13.5",
+    "sourceSha256": "9268e45988a546837ca7197f6963131242d1a2052ec594da455ca80c8923edb0",
+    "invalidRejected": {
+      "wrong_version": "literal_error",
+      "omitted_line": "missing"
+    },
+    "zeroAccepted": 0,
+    "stringCoercedToInteger": 1,
+    "unlistedKeyIgnored": true,
+    "buildMs": 390.691,
+    "providerStarted": false
+  },
+  "ace_step": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "numpy": "2.1.2",
+    "torch": "2.10.0+cu130",
+    "sourceSha256": "6d93be392e91d74b44913d8b2130da2b64224d67383326bca9ae3489990d5abf",
+    "stereoFade": [
+      [
+        0.0,
+        0.125,
+        0.25,
+        0.125,
+        0.0
+      ],
+      [
+        0.0,
+        0.25,
+        0.5,
+        0.25,
+        0.0
+      ]
+    ],
+    "sameTensorAndArray": true,
+    "singleSampleFadeInFirst": 0.0,
+    "singleSampleFadeOutLast": 0.5,
+    "normalizedPeak": 0.8912509083747864,
+    "peakPreservesMixRatio": 0.5,
+    "silentOutputAliasesInput": true,
+    "modelsLoaded": false
+  },
+  "scipy": {
+    "platform": "Windows",
+    "scipy": "1.17.1",
+    "numpy": "2.1.2",
+    "sampleRateHz": 48000,
+    "shape": [
+      2,
+      48000
+    ],
+    "inputTransient": 17000,
+    "ordinaryForwardFilterTransient": 17008,
+    "zeroPhaseTransient": 17000,
+    "rumbleRmsRatio": 3.032672915160337e-09,
+    "passbandRmsRatio": 0.999988774921998,
+    "shortInputError": "The length of the input vector x must be greater than padlen, which is 27.",
+    "elapsedMs": 8.338
+  },
+  "paper_js": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "paper": "0.12.18",
+    "packageSha256": "9a914deb3bdb8cd07ee7ec199bfae9a2e9fbc1c93b185c4dbe83e99696e9470b",
+    "crossings": [
+      [
+        60,
+        20
+      ]
+    ],
+    "misses": [],
+    "endpoint": [
+      [
+        110,
+        20
+      ]
+    ],
+    "elapsedMs": 12.329,
+    "browserStarted": false
+  }
+}

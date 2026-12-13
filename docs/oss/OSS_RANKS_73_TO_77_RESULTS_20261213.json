@@ -1,0 +1,146 @@
+{
+  "opencreator": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "sourceSha256": "36333d69c8837b152e4fdcbd655e082b636a034a9599911397d30910a15ecfa2",
+    "normal": [
+      {
+        "index": 1,
+        "startMs": 125,
+        "endMs": 1000,
+        "text": "\u0422\u0438\u0445\u0438\u0439 \u0433\u043e\u043b\u043e\u0441"
+      },
+      {
+        "index": 2,
+        "startMs": 1000,
+        "endMs": 2500,
+        "text": "Next line"
+      }
+    ],
+    "overlapAcceptedOnlyByExplicitFlag": true,
+    "duplicateIndicesAccepted": [
+      1,
+      1
+    ],
+    "rejectsBadUtf8": true,
+    "pathHasCyrillic": true
+  },
+  "tone_js": {
+    "os": "win32",
+    "edge": "159.0.4402.55",
+    "scriptSha256": "e290952fa43d9a7a780182a83c6fccf44d79cb7ae2cba102ef1f2b9d98124e22",
+    "sampleRate": 48000,
+    "durationSeconds": 0.5,
+    "attemptedRequests": [],
+    "tone": "15.1.22",
+    "direct": {
+      "scheduled": [],
+      "samples": [
+        [
+          [
+            6000,
+            1
+          ],
+          [
+            12000,
+            1
+          ]
+        ],
+        [
+          [
+            6004,
+            0.25
+          ],
+          [
+            12004,
+            0.25
+          ]
+        ]
+      ]
+    },
+    "shared": {
+      "scheduled": [
+        {
+          "requested": 0.125,
+          "actual": 0.125
+        },
+        {
+          "requested": 0.25,
+          "actual": 0.25
+        }
+      ],
+      "samples": [
+        [
+          [
+            6016,
+            1
+          ]
+        ],
+        [
+          [
+            6020,
+            0.25
+          ],
+          [
+            12036,
+            0.25
+          ]
+        ]
+      ]
+    },
+    "transport": {
+      "scheduled": [
+        {
+          "requested": 0.125,
+          "actual": 0.125
+        },
+        {
+          "requested": 0.25,
+          "actual": 0.25
+        }
+      ],
+      "samples": [
+        [
+          [
+            6016,
+            1
+          ]
+        ],
+        [
+          [
+            6020,
+            0.25
+          ],
+          [
+            12036,
+            0.25
+          ]
+        ]
+      ]
+    },
+    "transportRepeat": true
+  },
+  "diffsynth": {
+    "platform": "Windows",
+    "torch": "2.10.0+cu130",
+    "safetensors": "0.8.0",
+    "sourceSha256": "3aa407820f6caef96932f32d53e3e669f125436ca5c4ccbaef065882b0a84c27",
+    "keys": [
+      "layer.one",
+      "layer.two"
+    ],
+    "changedReturnedTensor": [
+      900.0,
+      2.0,
+      3.0
+    ],
+    "unchangedReadback": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "renameAndDeleteWhileTensorsAlive": true,
+    "syntheticTensorsOnly": true,
+    "gpuPrefetchStarted": false
+  }
+}

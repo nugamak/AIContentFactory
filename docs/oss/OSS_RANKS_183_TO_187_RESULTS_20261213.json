@@ -1,0 +1,74 @@
+{
+  "beat": {
+    "ffmpeg": "7.1-essentials_build-www.gyan.dev",
+    "factory_filter_only": {
+      "early_peak": [
+        0.30000001192092896,
+        0.10000000149011612
+      ],
+      "overlap_peak": [
+        1.0,
+        0.9636363387107849
+      ]
+    },
+    "beatdesign_filter_only": {
+      "early_peak": [
+        0.30000001192092896,
+        0.10000000149011612
+      ],
+      "overlap_peak": [
+        0.949999988079071,
+        0.9154545664787292
+      ]
+    },
+    "duration_one_second_stereo_samples": 48000,
+    "tiny_duration_filter": "amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95:level=0:latency=1,atrim=duration=0.000,apad=whole_dur=0.000",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "source_sha256": "73b1706173de9d0492621ae4818827ee315054e20007ca6e24921226cf710665"
+  },
+  "guide": {
+    "fractional_width": 64.9,
+    "output_size": [
+      64,
+      96
+    ],
+    "zero_rejected": true,
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "source_sha256": "8a091cbc1bbb5ab3c975c24f26f2a925e80dffb218039d42f362f18eeea3032f"
+  },
+  "angelo": {
+    "parsed": {
+      "versioning_410.cc": [
+        4,
+        1
+      ],
+      "versioning_401.cc": [
+        4,
+        1
+      ],
+      "versioning_503.cc": [
+        5,
+        3
+      ]
+    },
+    "collapsed_chain": [
+      {
+        "constant": "nodeA",
+        "side": "inputs",
+        "old": "Start",
+        "new": "First frame"
+      },
+      {
+        "constant": "nodeA",
+        "side": "outputs",
+        "old": "In",
+        "new": "Out"
+      }
+    ],
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "source_sha256": "787741bcdd0618597a0fbcd87b31cb89da87de536ddd34b04c9fde82a5570607"
+  }
+}

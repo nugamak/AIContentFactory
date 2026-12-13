@@ -1,0 +1,56 @@
+{
+  "words": {
+    "known_word_starts": [
+      1.0,
+      2.7
+    ],
+    "inferred_word_starts": [
+      1.0,
+      2.09
+    ],
+    "error_ms": [
+      0,
+      -610
+    ],
+    "cue_bom": true,
+    "cue_text": "Start \u043a\u0430\u0434\u0440",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sources": {
+      "words.py": "f563ea0f594bebf351a017233fe9e871e821de18d59ca03a491be1fb2a8f38bb"
+    }
+  },
+  "ovi": {
+    "target_area": 518400,
+    "standard_wh": [
+      544,
+      960
+    ],
+    "extreme_wh": [
+      32,
+      72000
+    ],
+    "extreme_area_ratio": 4.444444444444445,
+    "zero_height_rejected": true,
+    "scope": "Exact extracted stdlib function only.",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sources": {
+      "processing_utils.py": "a2ebd5eebce10571fc11077d07db9494c03095a0d77b9c236c2ade0ed6d4ee88"
+    }
+  },
+  "threeviz": {
+    "exported_factory": "accepted",
+    "missing_factory": "test-kit.asset: module does not export create",
+    "oversize": "test-kit.asset.path: over 8 bytes",
+    "comment_with_factory_signature": "accepted",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sources": {
+      "threeviz/scripts/blueprint_validation.py": "f3dd1e801ad46eff05a631cc599dcfe49297c2bb67208998a9f6a90e4e0c97bd",
+      "threeviz/scripts/catalog_validation.py": "77155b4130df269f3167530caaddf4e55b04a1cbb07c783b6d22332d83930852",
+      "threeviz/skills/3dviz-pro-max/scripts/manifest_contract.py": "d85b12fdd420bf2659809a18cd9dd04acbe2d3c0f9104ab02f6ded6338967489",
+      "threeviz/skills/3dviz-pro-max/scripts/record_layout.py": "55f2f48b1ba8ef10ddc2dd48ee9ad0115250663daf36e37e4ddb441b7c614d23"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "tweakpane": {
+    "os": "win32",
+    "edge": "159.0.4402.55",
+    "moduleSha256": "cd99b8cbe0fb4ac62a3f876eb2d6363dbdde78851970b874f79a6bb712cfbe66",
+    "arrowState": 0.1,
+    "state": {
+      "value": 4,
+      "events": [
+        {
+          "value": 0.1,
+          "last": false
+        },
+        {
+          "value": 0.1,
+          "last": true
+        },
+        {
+          "value": 4,
+          "last": true
+        }
+      ]
+    },
+    "inputHasUserLabel": null,
+    "controlSnapshot": "- textbox: \"4.0\"",
+    "externalRequests": []
+  },
+  "ogl": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "ogl": "1.0.11",
+    "packageCameraSha256": "6c2108c268b1eec7663b4c74fe26b16b0ffb12725fcb17480b7a41cca2a8079b",
+    "input": [
+      1,
+      0.5,
+      -0.5
+    ],
+    "landscape": [
+      0.19024799769733816,
+      0.21390826418135392,
+      0.9718549248279862
+    ],
+    "portrait": [
+      0.6012776223520812,
+      0.21390826418135392,
+      0.9718549248279862
+    ],
+    "reconstructed": [
+      0.999999999999991,
+      0.5000000000000133,
+      -0.49999999999994227
+    ],
+    "distanceError": 5.992746946910323e-14,
+    "projectionMutatedArgument": true,
+    "returnedCamera": true,
+    "rendererStarted": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "vigenx": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "source_sha256": "61978eb8ded32ac27756a035219381b3013efb4bdb175e76c45e33ac2f8724f2",
+    "compatibility": {
+      "typed_media_to_media": true,
+      "cross_type_media_to_audio": false,
+      "wildcard_to_audio": true,
+      "unknown_to_same_unknown": true
+    },
+    "normalized_reversed_caption": [
+      [
+        2.5,
+        2.0,
+        "\u0424\u0440\u0430\u0437\u0430"
+      ]
+    ]
+  }
+}

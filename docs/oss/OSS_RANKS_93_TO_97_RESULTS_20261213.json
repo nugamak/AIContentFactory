@@ -1,0 +1,129 @@
+{
+  "youtube_retention": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "componentSha256": "2ed29f0bc24e7b65e9661a879692fe954b4f29e486ebf19f3c2c672e21b0a906",
+    "noMetadata": {
+      "points": 8,
+      "start": 100.0,
+      "hook_leak": 3.0,
+      "end": 68.0,
+      "cliffs": [
+        {
+          "from": 30.0,
+          "to": 40.0,
+          "lost": 22.0,
+          "at_seconds": null
+        },
+        {
+          "from": 0.0,
+          "to": 10.0,
+          "lost": 3.0,
+          "at_seconds": null
+        },
+        {
+          "from": 50.0,
+          "to": 60.0,
+          "lost": 2.0,
+          "at_seconds": null
+        },
+        {
+          "from": 10.0,
+          "to": 20.0,
+          "lost": 2.0,
+          "at_seconds": null
+        },
+        {
+          "from": 60.0,
+          "to": 70.0,
+          "lost": 1.0,
+          "at_seconds": null
+        }
+      ],
+      "slide_per_unit": 0.54,
+      "said": {}
+    },
+    "explicit140SecondDuration": {
+      "points": 8,
+      "start": 100.0,
+      "hook_leak": 5.0,
+      "end": 68.0,
+      "cliffs": [
+        {
+          "from": 30.0,
+          "to": 40.0,
+          "lost": 22.0,
+          "at_seconds": 42.0
+        },
+        {
+          "from": 0.0,
+          "to": 10.0,
+          "lost": 3.0,
+          "at_seconds": 0.0
+        },
+        {
+          "from": 50.0,
+          "to": 60.0,
+          "lost": 2.0,
+          "at_seconds": 70.0
+        },
+        {
+          "from": 10.0,
+          "to": 20.0,
+          "lost": 2.0,
+          "at_seconds": 14.0
+        },
+        {
+          "from": 60.0,
+          "to": 70.0,
+          "lost": 1.0,
+          "at_seconds": 84.0
+        }
+      ],
+      "slide_per_unit": 0.65,
+      "said": {}
+    },
+    "actualAxisMeaning": "fixture can represent either seconds or percentages",
+    "externalAnalyticsUsed": false
+  },
+  "bullmq": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "typescript": "5.9.3",
+    "sourceSha256": "83fbac197e7b42f905b0833c7a74ca4359a8a98cabbe4dbfe2a2f175a05af849",
+    "exponential": [
+      500,
+      1000,
+      2000,
+      4000,
+      64000
+    ],
+    "attempts": [
+      0,
+      1,
+      2,
+      3,
+      7
+    ],
+    "fixedJitterBounds": [
+      1500,
+      2999
+    ],
+    "zero": {
+      "type": "fixed",
+      "delay": 0
+    },
+    "redisStarted": false
+  },
+  "tsparticles": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "packageVersion": "4.4.0",
+    "lower": 12.5,
+    "upper": 17.5,
+    "fixedRange": 1.25,
+    "afterGlobalChange": 0.75,
+    "restored": true,
+    "rendererStarted": false
+  }
+}

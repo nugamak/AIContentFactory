@@ -1,0 +1,43 @@
+{
+  "platform": "Windows",
+  "python": "3.11.14",
+  "first_supported_tag": "cp311-cp311-win_amd64",
+  "releases": {
+    "sglang/1.0.0": {
+      "metadata_url": "https://pypi.org/pypi/sglang/1.0.0/json",
+      "artifacts": [
+        "sglang-1.0.0-cp311-cp311-manylinux_2_34_aarch64.whl",
+        "sglang-1.0.0-cp311-cp311-manylinux_2_34_x86_64.whl",
+        "sglang-1.0.0-cp312-cp312-manylinux_2_34_aarch64.whl",
+        "sglang-1.0.0-cp312-cp312-manylinux_2_34_x86_64.whl",
+        "sglang-1.0.0-cp313-cp313-manylinux_2_34_aarch64.whl",
+        "sglang-1.0.0-cp313-cp313-manylinux_2_34_x86_64.whl"
+      ],
+      "matching_wheels": []
+    },
+    "sglang-kernel/0.4.11": {
+      "metadata_url": "https://pypi.org/pypi/sglang-kernel/0.4.11/json",
+      "artifacts": [
+        "sglang_kernel-0.4.11-cp311-abi3-manylinux2014_aarch64.whl",
+        "sglang_kernel-0.4.11-cp311-abi3-manylinux2014_x86_64.whl"
+      ],
+      "matching_wheels": []
+    },
+    "sgl-deep-gemm/0.2.9": {
+      "metadata_url": "https://pypi.org/pypi/sgl-deep-gemm/0.2.9/json",
+      "artifacts": [
+        "sgl_deep_gemm-0.2.9-py3-none-manylinux2014_aarch64.whl",
+        "sgl_deep_gemm-0.2.9-py3-none-manylinux2014_x86_64.whl"
+      ],
+      "matching_wheels": []
+    },
+    "sgl-flash-mla/1.0.5": {
+      "metadata_url": "https://pypi.org/pypi/sgl-flash-mla/1.0.5/json",
+      "artifacts": [
+        "sgl_flash_mla-1.0.5-cp310-abi3-manylinux2014_aarch64.whl",
+        "sgl_flash_mla-1.0.5-cp310-abi3-manylinux2014_x86_64.whl"
+      ],
+      "matching_wheels": []
+    }
+  }
+}

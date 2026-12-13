@@ -1,0 +1,70 @@
+{
+  "motion": {
+    "platform": "win32",
+    "node": "v24.14.1",
+    "fps": 30,
+    "duration_ms": 800,
+    "frames": [
+      {
+        "frame": 0,
+        "ms": 0,
+        "progress": 0,
+        "done": false
+      },
+      {
+        "frame": 3,
+        "ms": 100,
+        "progress": 0.3190023,
+        "done": false
+      },
+      {
+        "frame": 6,
+        "ms": 200,
+        "progress": 0.7029487,
+        "done": false
+      },
+      {
+        "frame": 12,
+        "ms": 400,
+        "progress": 0.9861245,
+        "done": false
+      },
+      {
+        "frame": 18,
+        "ms": 600,
+        "progress": 1.005584,
+        "done": false
+      },
+      {
+        "frame": 24,
+        "ms": 800,
+        "progress": 1,
+        "done": true
+      }
+    ],
+    "min_progress": 0,
+    "max_progress": 1.0061867859043339,
+    "repeated_600_ms_matches_after_reverse_and_end": true
+  },
+  "numpy": {
+    "platform": "Windows",
+    "numpy": "2.3.5",
+    "shape": [
+      360,
+      640,
+      3
+    ],
+    "exact_changed_pixels": 801,
+    "above_tolerance_pixels": 800,
+    "outside_tolerance_pixels": 0,
+    "bounds_xyxy_half_open": [
+      250,
+      100,
+      290,
+      120
+    ],
+    "tolerance": 8,
+    "python_median_ms": 446.008,
+    "numpy_median_ms": 11.21
+  }
+}

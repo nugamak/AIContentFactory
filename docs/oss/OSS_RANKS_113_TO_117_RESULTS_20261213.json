@@ -1,0 +1,51 @@
+{
+  "rapier": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "rapier": "0.21.0",
+    "frameTimeSeconds": 0.016666666666666666,
+    "snapshotStartFrame": 55,
+    "finalFrame": 180,
+    "snapshotBytes": 3425,
+    "snapshotSha256": "1be57525cb3bd81a4d1c2e7ea7d2adbd934954048041ea92c3d7a36c526df3ec",
+    "originalAndRestored": [
+      {
+        "position": {
+          "x": -8.535862294767327e-11,
+          "y": 0.19991381466388702
+        },
+        "rotation": 5.093166999259324e-10,
+        "sleeping": true
+      },
+      {
+        "position": {
+          "x": -8.535862294767327e-11,
+          "y": 0.19991381466388702
+        },
+        "rotation": 5.093166999259324e-10,
+        "sleeping": true
+      }
+    ],
+    "elapsedMs": 172.14,
+    "rendererStarted": false
+  },
+  "aiogram": {
+    "platform": "Windows",
+    "aiogram": "3.34.0",
+    "retryAfterSeconds": 3,
+    "migrationDestination": -10012345,
+    "originalChatUnchanged": true,
+    "requestsSent": 0
+  },
+  "lms": {
+    "cliVersion": "07b7252",
+    "statusHelpOnly": false,
+    "serverStartRequested": false,
+    "modelLoaded": false,
+    "statusExit": 0,
+    "versionExit": 0,
+    "platform": "Win32NT",
+    "cliSha256": "e90dfd5d1ffc0085f63dfcd6dc105e7106ce02e0ce16d2c9013c648379ed73db",
+    "daemonStatus": "not-running"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "mago": {
+    "hashes": {
+      "queuePosition.ts": "7b964fb5e6831b4ccb4cf6def86ff0b066b9acb5d0053303cd191076ec8d095e",
+      "readComfyPromptWithSafetyPoll.ts": "ff54568cd388ffa5eba275ef5e59ba6dcbc941e38a8209ff5c803bb904acf3b8",
+      "comfySafetyPoll.ts": "31318dcc803a3e0fbd91927cacad26f8b5edba5af2dda204f8728a9f4c2db363"
+    },
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "typescript": "5.9.3",
+    "before": {
+      "result": {
+        "state": "running"
+      },
+      "statusCheckedAt": null
+    },
+    "due": {
+      "result": {
+        "state": "finished"
+      },
+      "statusCheckedAt": 40000
+    },
+    "httpReads": 1,
+    "calls": [
+      "reset",
+      "forget:authored"
+    ],
+    "queuePositions": [
+      [
+        "running",
+        0
+      ],
+      [
+        "waiting",
+        1
+      ]
+    ]
+  },
+  "camera": {
+    "hashes": {
+      "camera.ts": "519431b637e874c5dcd8ef5384cccf0348a898fbacdd7243d94c52021c07b8f0"
+    },
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "typescript": "5.9.3",
+    "fifty_mm_f4_focus_4_m": {
+      "near": 3.3624747814391394,
+      "far": 4.935834155972359,
+      "hyperfocal": 20.883333333333336,
+      "bgBlurPx": 8.438818565400846
+    },
+    "distant_far_infinite": true,
+    "zero_stop_near_is_nan": true
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "three": {
+    "source_sha256": "067daef52ad81cb2c080532cd7be710e47b8186d4f3360c73317db9a9aa680d8",
+    "test_sha256": "f8de1f40c43f27df1ec1e1153591fda7ab50dd80879260e647486cca0851e54a",
+    "passed_upstream_tests": 25,
+    "invalid_png_current_run_exit": 0,
+    "stale_play_run_exit": 1,
+    "scope": "Filesystem manifest verification only. The invalid PNG fixture deliberately passes.",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  },
+  "herk": {
+    "source_sha256": "40f4a6d8e2e1e2c98eee7b538b5fb90e483c3104da0f373f232107d296a859e0",
+    "node": "v24.14.1",
+    "clock_seconds": [
+      {
+        "text": "first",
+        "start": 0,
+        "end": 0.25
+      },
+      {
+        "text": "edge",
+        "start": 2,
+        "end": 2
+      },
+      {
+        "text": "\u043c\u0443\u0437\u044b\u043a\u0430",
+        "start": 2.5,
+        "end": 2.625
+      },
+      {
+        "text": "\u0432\u0442\u043e\u0440\u043e\u0439",
+        "start": 2.75,
+        "end": 3.25
+      }
+    ],
+    "empty_exit": 2,
+    "previous_output_exists_after_empty": true,
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  },
+  "cine": {
+    "source_sha256": "fd2826c9d459205f75359e7c116a26a4d33c986c9e7a3e10e8b5f8dd39fb361e",
+    "words_check_sha256": "1721a447a952e6325bc5993cb445a0721f86cac7da45f332c528335b2a10df0d",
+    "advisory_only_exit": 0,
+    "advisory": [
+      "WARNING  2 shots for 10 s (average 5.0 s); about 4-8 fit this length (an average of 4-12 s, references/craft.md \u00a70)"
+    ],
+    "gap_exit": 1,
+    "gap": [
+      "ERROR    b: gap with the previous shot (ends 120, starts 121)"
+    ],
+    "zero_width_exit": 0,
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  }
+}
