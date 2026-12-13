@@ -1,3 +1,4 @@
+from datetime import timedelta
 from hashlib import sha256
 from uuid import uuid4
 
@@ -12,7 +13,7 @@ from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, character, plan, studio
 from test_creative_reference_cut import COLORS, png
 from test_pipeline_prepare import media_settings, tools_or_skip
-from test_social_daily import DAY, api_daily, ok
+from test_social_daily import DAY, api_daily, configure, ok
 
 
 def test_saved_template_checks_before_enqueue_and_downloads_review_master(studio, migrated, monkeypatch):
@@ -57,11 +58,12 @@ def test_saved_template_checks_before_enqueue_and_downloads_review_master(studio
         assert check["cost"] == {"provider_charge_micros": 0, "external_calls": False}
         assert prepare("0" * 64).status_code == 409 and job_count() == 0
         with monkeypatch.context() as missing:
-            missing.setattr(daily_tools, "inspect_task", lambda *_: {"state": "FILES_MISSING"})
+            missing.setattr(daily_tools, "inspect_task", lambda *_: {"state": "MISSING_TOOLS"})
             assert prepare(check["preflight_sha256"]).json()["detail"]["code"] == "DAILY_TEMPLATE_EDIT_UNAVAILABLE"
         entry = ok(prepare(check["preflight_sha256"]))
         assert entry["brief"]["launch_origin"] == "LOCAL_TEMPLATE"
         assert ok(prepare(check["preflight_sha256"]))["id"] == entry["id"] and job_count() == 0
+        assert ok(preflight())["entry"]["id"] == entry["id"]
         occupied = preflight(plan_version=2, plan_sha256=newer["payload"]["sha256"])
         assert occupied.json()["detail"]["code"] == "DAILY_DAY_ALREADY_PINNED"
 
@@ -73,7 +75,7 @@ def test_saved_template_checks_before_enqueue_and_downloads_review_master(studio
         assert unchecked.json()["detail"]["code"] == "CUT_TEMPLATE_PREFLIGHT_CHANGED" and job_count() == 0
         inputs["preflight_sha256"] = options["template_preflight"]["preflight_sha256"]
         with monkeypatch.context() as missing:
-            missing.setattr(daily_tools, "inspect_task", lambda *_: {"state": "FILES_MISSING"})
+            missing.setattr(daily_tools, "inspect_task", lambda *_: {"state": "MISSING_TOOLS"})
             assert api.post(assembly, headers=UI, json=inputs).status_code == 409
         assert job_count() == 0
         job = ok(api.post(assembly, headers=UI, json=inputs))["job_id"]
@@ -105,3 +107,13 @@ def test_saved_template_checks_before_enqueue_and_downloads_review_master(studio
                                     .where(Artifact.id == master["artifact_id"])).one()
         assert sha256(video.content).hexdigest() == video.headers["etag"].strip('"') == recorded.sha256
         assert recorded.media_info["qa"]["audio_intent"] == "INTENTIONAL_SILENCE"
+
+        configure(api, "gaming", key, enabled=False)
+        tomorrow = str(DAY + timedelta(days=1))
+        scheduled = ok(preflight(day=tomorrow))
+        assert scheduled["blocker"] == "DAILY_USE_SAVED_PROFILE"
+        blocked = api.post(root + "/template-prepare", headers=UI, json={**payload, "day": tomorrow,
+                           "preflight_sha256": scheduled["preflight_sha256"]})
+        assert blocked.json()["detail"]["code"] == "DAILY_USE_SAVED_PROFILE"
+        assert [row["id"] for row in ok(api.get(root))["entries"]] == [entry["id"]]
+        assert ok(preflight())["entry"]["id"] == entry["id"]

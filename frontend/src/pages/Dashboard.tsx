@@ -383,6 +383,7 @@ export function Dashboard() {
         {productionAccount && <div className="studio-start__account">
           <p>{lang === "ru" ? "Рабочий аккаунт" : "Production account"} <strong>{productionAccount.name}</strong></p>
           <div className="btn-row">
+            <ButtonLink to={accountPath(productionAccount.slug, "workspace")}>{t.nav.items.workspace}</ButtonLink>
             <ButtonLink to={accountPath(productionAccount.slug, "daily")} icon={<CalendarDays />} variant="primary">{t.nav.items.daily}</ButtonLink>
             <ButtonLink to={accountPath(productionAccount.slug, "review")} icon={<Clapperboard />}>{t.nav.items.review}</ButtonLink>
           </div>

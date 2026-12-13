@@ -66,6 +66,21 @@ class Profile(Body):
         return values
 
 
+class Assignment(Body):
+    day: date
+    plan_id: UUID
+    plan_version: Version
+    plan_sha256: Digest
+    timezone: str = Field(min_length=1, max_length=80)
+    confirmed: StrictBool
+
+
+@router.post(ROOT + "/assignment")
+def prepare_assignment(slug: str, body: Assignment, request: Request):
+    return _call(daily.assign_once, request.app.state.engine, slug, body.day, str(body.plan_id),
+                 body.plan_version, body.plan_sha256, body.timezone, body.confirmed)
+
+
 class Day(Body):
     day: date
     expected_version: Version

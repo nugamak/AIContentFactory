@@ -3,7 +3,6 @@ from factory.backend.core.ids import hash_payload
 from factory.backend.database.base import write_transaction
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.services import daily_tools, social_daily as daily
-from factory.backend.services.social_time import scheduled_utc
 
 ORIGIN = "LOCAL_TEMPLATE"
 
@@ -12,14 +11,17 @@ def is_template(row):
     return row["brief"].get("launch_origin") == ORIGIN
 
 
-def _quote(conn, settings, scope):
+def _quote(conn, settings, scope, assignment_blocker=None):
     readiness = daily_tools.inspect_task(settings, "edit")["state"]
-    stopped = kill_switch_engaged(conn)
+    blocker = assignment_blocker
+    if kill_switch_engaged(conn):
+        blocker = "SOCIAL_FACTORY_STOPPED"
+    elif readiness != "FILES_FOUND":
+        blocker = "DAILY_TEMPLATE_EDIT_UNAVAILABLE"
     summary = {
         "provider": {"id": "ffmpeg-local", "resource": "CPU", "readiness": readiness},
         "cost": {"provider_charge_micros": 0, "external_calls": False},
-        "blocker": "SOCIAL_FACTORY_STOPPED" if stopped else
-                   "DAILY_TEMPLATE_EDIT_UNAVAILABLE" if readiness != "FILES_FOUND" else None,
+        "blocker": blocker,
     }
     return {**summary, "preflight_sha256": hash_payload({"schema": 1, "scope": scope, **summary})}
 
@@ -47,11 +49,12 @@ def _context(conn, settings, slug, day, plan_id, plan_version, expected_digest):
         daily.fail("DAILY_DAY_ALREADY_PINNED")
     timezone = daily._timezone(conn, slug)
     profile = daily._profile(conn, account)
-    profile_pin = profile["version"] if profile and profile["enabled"] else None
+    profile_pin = profile["version"] if profile else None
+    blocker = "DAILY_USE_SAVED_PROFILE" if profile is not None and existing is None else None
     scope = ["template-assignment", account, str(day), timezone, plan_pin, profile_pin]
     return (account, current, existing, timezone,
-            {"plan": plan_pin, "day": str(day), "scheduled_profile_enabled": profile_pin is not None,
-             "entry": daily._dto(conn, existing) if existing is not None else None, **_quote(conn, settings, scope)})
+            {"plan": plan_pin, "day": str(day), "entry": daily._dto(conn, existing) if existing is not None else None,
+             **_quote(conn, settings, scope, blocker)})
 
 
 def preflight(engine, settings, slug, day, plan_id, plan_version, expected_digest):
@@ -69,11 +72,7 @@ def prepare(engine, settings, slug, day, plan_id, plan_version, expected_digest,
             daily.fail(check["blocker"])
         if check["preflight_sha256"] != preflight_sha256:
             daily.fail("DAILY_TEMPLATE_CHECK_CHANGED")
-        instant = scheduled_utc(f"{day}T12:00", timezone)
-        brief = daily.make_brief(account, day, frozen, [], timezone)
-        brief["launch_origin"] = ORIGIN
-        # A standalone entry occupies the existing account/day slot without changing the saved profile or its timer.
-        row = daily._store_entry(conn, account, day, 0, plan_id, plan_version, expected_digest, instant, brief)
+        row = daily._assign_once_in(conn, account, day, plan_id, plan_version, frozen, timezone, launch_origin=ORIGIN)
         return daily._dto(conn, row)
 
 

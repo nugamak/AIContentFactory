@@ -128,7 +128,10 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
-  const renderEntry = (e:Entry) => <li key={e.id} id={"daily-entry-"+e.id} tabIndex={-1}><DailyEntry entry={e} slug={slug}
+  const focused=dedicated?params.get("entry"):null;
+  const rows=focused?[...data.entries].sort((a,b)=>Number(b.id===focused)-Number(a.id===focused)):data.entries;
+  const renderEntry = (e:Entry) => <li key={e.id} id={"daily-entry-"+e.id} tabIndex={-1}>
+    {e.id===focused&&<strong>{t("Выбранное задание","Selected assignment")}</strong>}<DailyEntry entry={e} slug={slug}
     sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>;
   if(fromTemplate)return <div className="stack social-daily">
     <Link to={accountPath(slug,"daily")}>{t("Открыть обычный Daily","Open the Daily workspace")}</Link>
@@ -143,7 +146,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
       <Card title={t("Подготовка задания", "Assignment")}>{schedule}</Card>
       <Card title={t("Профиль выпусков", "Daily profile")}>{profile}</Card>
     </div> : <>{profile}{schedule}</>}
-    {data.entries.length > 0 && <ul className="social-list">{data.entries.map(renderEntry)}</ul>}
+    {rows.length > 0 && <ul className="social-list">{rows.map(renderEntry)}</ul>}
   </div>;
 }
 

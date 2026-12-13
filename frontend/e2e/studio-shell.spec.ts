@@ -6,7 +6,7 @@ import type { ReviewRun } from "../src/review/types";
 test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
 const reviewUrl = "/a/gaming/review?run=studio-empty";
-const accountPaths = ["overview", "daily", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
+const accountPaths = ["overview", "workspace", "daily", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
 const factoryPaths = ["/", "/accounts", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security", "/settings"];
 const expectedPaths = (slug = "gaming") => [...accountPaths.map(path => `/a/${slug}/${path}`), ...factoryPaths];
 

@@ -19,7 +19,6 @@ interface TemplateCheck<Entry> extends LocalEditQuote {
   };
   day:string;
   entry:Entry|null;
-  scheduled_profile_enabled:boolean;
 }
 
 export function templateSelection(params:URLSearchParams):TemplateSelection|null {
@@ -40,16 +39,15 @@ export function LocalEditPreflight({quote}:{quote?:LocalEditQuote}) {
   const t=useLocalCopy();
   const providerKnown=quote?.provider.id==="ffmpeg-local" && quote.provider.resource==="CPU";
   const costKnown=providerKnown && quote.cost.provider_charge_micros===0 && !quote.cost.external_calls;
-  return <dl className="daily-launch-facts" aria-label={t("Исполнитель и стоимость","Provider and cost")}>
+  return <div className="daily-launch-facts"><dl aria-label={t("Исполнитель и стоимость","Provider and cost")}>
     <div><dt>{t("Исполнитель","Provider")}</dt><dd>{providerKnown
       ? t("Локальный FFmpeg · CPU","Local FFmpeg · CPU") : t("Не подтверждён","Unverified")}</dd></div>
-    <div><dt>{t("Готовность","Readiness")}</dt><dd>{readyLocalEdit(quote)
+    <div><dt>{t("Готовность","Readiness")}</dt><dd>{providerKnown && quote.provider.readiness==="FILES_FOUND"
       ? t("Файлы FFmpeg и шрифт найдены","FFmpeg files and font found")
-      : quote?.blocker==="SOCIAL_FACTORY_STOPPED" ? t("Очередь остановлена","Queue stopped")
       : t("Монтаж пока недоступен. Проверьте раздел провайдеров.","Local edit unavailable. Check Providers.")}</dd></div>
     <div><dt>{t("Списания у провайдеров","Provider charges")}</dt><dd>{costKnown
       ? t("0 · без внешних вызовов","0 · no external calls") : t("Стоимость не подтверждена","Cost unverified")}</dd></div>
-  </dl>;
+  </dl>{quote?.blocker==="SOCIAL_FACTORY_STOPPED" && <p role="status">{t("Очередь остановлена","Queue stopped")}</p>}</div>;
 }
 
 export function DailyTemplateLaunch<Entry extends {id:string}>({root,selection,timezone,day,setDay,onPrepared,renderEntry}:{
@@ -93,8 +91,8 @@ export function DailyTemplateLaunch<Entry extends {id:string}>({root,selection,t
         <LocalEditPreflight quote={checked}/>
         <p>{t("В Daily выберите материалы для сцен. Монтаж начнётся после вашего подтверждения.",
           "Choose the media for each shot in Daily. The edit starts after you confirm.")}</p>
-        {checked.scheduled_profile_enabled && <p>{t("На одну дату создаётся одно задание. Это задание займёт выбранную дату в Daily.",
-          "One assignment fits each date. This assignment will occupy the selected date in Daily.")}</p>}
+        {checked.blocker==="DAILY_USE_SAVED_PROFILE" && <p role="status">{t("У аккаунта уже есть профиль Daily. Для подготовки задания откройте рабочее пространство Daily.",
+          "This account already has a Daily profile. Open the Daily workspace to prepare an assignment.")}</p>}
         {entry
           ? <a href={"#daily-entry-"+entry.id}>{t("Открыть задание шаблона","Open template assignment")}</a>
           : <Button variant="primary" disabled={!readyLocalEdit(checked)||query.isFetching||prepare.isPending||!day}

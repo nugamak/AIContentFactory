@@ -59,6 +59,7 @@ test("a frozen workflow template produces a downloadable Review master", async (
   await page.reload();
   await page.getByRole("link", { name: "Open template assignment" }).click();
   const entry = page.locator("[id^=daily-entry-]").filter({ hasText: title });
+  await entry.getByText("Edit a video from references", { exact: true }).click();
   for (const [index, reference] of references.entries()) {
     await entry.getByRole("combobox", { name: `Shot ${index + 1}`, exact: true }).selectOption(reference.digest);
   }

@@ -11,7 +11,7 @@ type LocalTask = "voice" | "script" | "video" | "edit";
 type Probe = { state?: string; free_mb_required?: number; voices?: Record<string, string> };
 type Copy = (ru: string, en: string) => string;
 
-function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
+export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
   const request = useMutation({
     retry: false,
     mutationFn: () => api<Probe>(`/api/providers/daily-check/${task}`, "POST", undefined,
@@ -21,8 +21,8 @@ function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
   const requirements = {
     voice: copy("Piper на CPU. Нужны программа, голос ONNX и его JSON. Выберите голос в карточке персонажа.",
       "Piper runs on CPU. It needs the executable, an ONNX voice and its JSON file. Select the voice on the character card."),
-    video: copy("Локальный ComfyUI с Wan GGUF и GPU-воркером. Профиль Daily создаёт видеопробу 144 × 256 из текста.",
-      "Local ComfyUI with Wan GGUF and a GPU worker. Daily creates a 144 × 256 preview from text."),
+    video: copy("Локальный ComfyUI с Wan GGUF и GPU-воркером. Профиль Daily создаёт видеопробу 144 × 256 или 288 × 512 из текста.",
+      "Local ComfyUI with Wan GGUF and a GPU worker. Daily creates a 144 × 256 or 288 × 512 preview from text."),
     script: copy("Нужны GPU-воркер, Qwen3 8B Q4 и llama.cpp для Windows с CUDA 12 и AVX2. Проверяются размер и наличие файлов.",
       "Requires a GPU worker, Qwen3 8B Q4 and llama.cpp for Windows with CUDA 12 and AVX2. Checks file presence and size."),
     edit: copy("Локальная сборка на CPU. Нужны FFmpeg, ffprobe и шрифт Inter из комплекта Factory.",

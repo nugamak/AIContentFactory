@@ -308,6 +308,40 @@ def get_daily(engine, slug, before=None):
                 "source_runs": _source_runs(conn, account)}
 
 
+def assign_once(engine, slug, day, plan_id, version, digest, timezone, confirmed):
+    """Pin one manual Daily entry. Version zero denotes an account with no recurring profile."""
+    if confirmed is not True:
+        fail("DAILY_CONFIRMATION_REQUIRED", 422)
+    with write_transaction(engine) as conn:
+        account = _account(conn, slug)
+        if kill_switch_engaged(conn):
+            fail("SOCIAL_FACTORY_STOPPED")
+        if _timezone(conn, slug) != timezone:
+            fail("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
+        frozen = _plan(conn, account, plan_id, version)
+        if frozen["sha256"] != digest:
+            fail("DAILY_PLAN_CHANGED")
+        return _dto(conn, _assign_once_in(conn, account, day, plan_id, version, frozen, timezone))
+
+
+def _assign_once_in(conn, account, day, plan_id, version, frozen, timezone, *, launch_origin=None):
+    digest = frozen["sha256"]
+    previous = _entry_for_day(conn, account, day)
+    if previous is not None:
+        if (previous["profile_version"], previous["plan_id"], previous["plan_version"],
+                previous["plan_sha256"]) != (0, plan_id, version, digest):
+            fail("DAILY_DAY_ALREADY_PINNED")
+        return previous
+    if _profile(conn, account) is not None:
+        # A saved profile owns the schedule, even while paused.
+        fail("DAILY_USE_SAVED_PROFILE")
+    instant = scheduled_utc(f"{day}T12:00", timezone)
+    brief = make_brief(account, day, frozen, [], timezone)
+    if launch_origin is not None:
+        brief["launch_origin"] = launch_origin
+    return _store_entry(conn, account, day, 0, plan_id, version, digest, instant, brief)
+
+
 def prepare(engine, day, selected):
     if not 1 <= len(selected) <= 50 or len({row["slug"] for row in selected}) != len(selected):
         fail("DAILY_INVALID_ACCOUNT_SET", 422)

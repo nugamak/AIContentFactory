@@ -49,11 +49,11 @@ function Studio({slug}:{slug:string}) {
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
   const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
-    && [entry,job].every(id=>/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id));
+    && ((!entry && !job) || [entry,job].every(id=>/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)));
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
-  const [tab,setTab]=useState<Section>("camera");
+  const [tab,setTab]=useState<Section>(params.get("tab")==="character"?"character":"camera");
   const [search,setSearch]=useState("");
   const [category,setCategory]=useState("");
   const [busy,setBusy]=useState(false);
@@ -217,7 +217,7 @@ function Studio({slug}:{slug:string}) {
         </div>}
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
         <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.compiled.sha256} plan={plan} t={t}
-          job={linked && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
+          job={linked && entry && job && linkedPlan===planId && linkedVersion===version?{entry,id:job}:undefined}
           apply={lines=>{change({...plan,shots:plan.shots.map((s,i)=>({...s,...lines[i]}))});setPosition(0);
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
       <div className="creative-grid"><label>{t("Название ролика","Video title")}<input ref={titleRef} value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
