@@ -647,6 +647,7 @@ def test_fence_loss_during_encoding_cannot_make_bytes_visible(story, migrated, t
 
     def interrupt(*args, **kwargs):
         out = Path(args[5]) / "cut"
+        assert out.parent.parent.name.startswith(f"cut-{key[-8:]}-")
         out.mkdir(parents=True)
         (out / "reference-cut.mp4").write_bytes(blob)
         assert q.cancel(key)

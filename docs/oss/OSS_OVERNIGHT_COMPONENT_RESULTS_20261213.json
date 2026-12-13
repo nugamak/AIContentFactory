@@ -1,0 +1,169 @@
+{
+  "factory_base": "ede88b500666715b88c106b97e73844fd24357f0",
+  "open_design_manifest": {
+    "source_pin": "5898d2fe6b4fe3696dac5b813a52a2ddeabbff45",
+    "source_git_blob": "3cbd9ce74012abde0236717fbaeb2ae98c692e54",
+    "runner": "win32-x64 Node v24.14.1",
+    "module_scope": [
+      "FRAME_WRAPPER_FILE_RE",
+      "isFrameWrapperHtmlFile",
+      "projectFileMap",
+      "buildDesignManifest"
+    ],
+    "actual_factory_file_counts": {
+      "html": 1,
+      "styles": 2,
+      "scripts_and_components": 2,
+      "assets": 1,
+      "inferred_separate_screens": 1
+    },
+    "changed_asset_selected_path_unchanged_manifest": true,
+    "asset_provenance_fields": [],
+    "manifest_sha256": "a9d765b4301794372276e0a82b3ae860a9e82dd9cd8fe9dc67c35693b86a79f9",
+    "scope": "Source-level pure manifest function, not the archive importer or desktop runtime"
+  },
+  "playwright": {
+    "upstream_commit": "dcbcc870499b8c4f05da35d9a52cc9c930cc5b7a",
+    "upstream_matcher_blob": "97fc02331a974ed5210aeab0adb17a49466ec80c",
+    "installed_version": "1.63.0",
+    "pr": 171,
+    "head": "ab9a59064e078c9105d5448d1b4ecf7c96f24c92",
+    "scope": "Windows Chrome Review fixture, rejection form and keyboard decision controls",
+    "spec_runs_passed": 15,
+    "exact_final_changed_cases_passed": 6
+  },
+  "hyperframes_caption_words": {
+    "revision": "135440eb8b63ad2cc0155a16e841aadc632e9d4c",
+    "runtime": "win32-x64",
+    "runner": "Chromium DOM component; no renderer or remote API",
+    "source_blobs": {
+      "/editingElement.ts": "67d0af35eba35c8b95f607790d5adaec99b4fd9d",
+      "/editing/captionWords.ts": "4598dd9fd2dc819a696b9f78e65cbcbf523fc097",
+      "/editing/captionTransform.ts": "c7c633dfac749892fe0b458be9efa13037eb0e68"
+    },
+    "group_sizes": [
+      4,
+      4,
+      0
+    ],
+    "before_word_positions": [
+      8,
+      42
+    ],
+    "after_word_positions": [
+      36.650001525878906,
+      70.6500015258789
+    ],
+    "transform_round_trips": true,
+    "sibling_unchanged": true,
+    "invalid_nonfinite_transform_rejected": true
+  },
+  "puppeteer_snapshot": {
+    "upstream_commit": "2d611a8c6ee54069ec4436e679a59a6833cf010b",
+    "source_git_blob": "67780a1c9ba7a8f7e9744695dd39f3405bc4ce1f",
+    "runner": "Windows Chrome CDP through existing Playwright, upstream Accessibility.snapshot with a CDP transport adapter",
+    "same_fixture": "Factory Review R409 rejection at 390 px",
+    "approval_disabled_in_cdp": true,
+    "reason_focused_in_cdp": true,
+    "reason_role_visible_to_playwright": true
+  },
+  "openmontage_trim": {
+    "upstream_commit": "816c0f8aa4ab23ca1b0363282592a6441a1efd28",
+    "trim_module_blob": "513a2bffd86a03370ee798a8b415d4a9740320b5",
+    "upstream_test_passed": 1,
+    "runtime": "Windows Node 24.14.1",
+    "input": {
+      "source_range_s": [
+        1,
+        3
+      ],
+      "fps": 30,
+      "requested_s": 8
+    },
+    "outputs": [
+      {
+        "rate": 0.5,
+        "trim_bound": 150,
+        "scene_frames": 120
+      },
+      {
+        "rate": 2,
+        "trim_bound": 60,
+        "scene_frames": 30
+      }
+    ]
+  },
+  "ami_replay": {
+    "pcm_sha256": "3249ab2c2b67b72df8b4571cc17789a75eb0e4570ae2ecbe37e2b1c04345c486",
+    "transcript_sha256": "c4976ab9986a8e1cd17494b7331541327fdcfd3fafce40692ff171f04ed84484",
+    "model": {
+      "role": "small",
+      "repo": "Systran/faster-whisper-small",
+      "revision": "536b0662742c02347bc0e980a01041f333bce120",
+      "hashes_verified": true,
+      "files_sha256": "73ac955626d8b5f88fd13a3dafa4feea601386356b5cabc0227cf8327f7a138a",
+      "model_bin_sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+    },
+    "native_runtime": {
+      "backend": "1",
+      "ctranslate2": "4.8.3",
+      "faster_whisper": "1.2.1",
+      "onnxruntime": "1.31.0",
+      "numpy": "2.4.6",
+      "tokenizers": "0.23.3"
+    },
+    "compute_type": "int8",
+    "threads": 4,
+    "anomaly_word_index": 20,
+    "same_word_ranges_us": {
+      "compressed_model": [
+        8640000,
+        19240000
+      ],
+      "restored_upstream": [
+        20030000,
+        30630000
+      ],
+      "factory_adapter": [
+        20030000,
+        30630000
+      ],
+      "sanitized": [
+        20030000,
+        30630000
+      ]
+    },
+    "coverage_ratio_before": 0.8993153918791312,
+    "coverage_recovery_candidates": 0,
+    "coverage_recovery_attempts": 0,
+    "saved_word_screen": {
+      "en_words": 1289,
+      "ru_words": 577,
+      "at_or_above_8s_en": 1,
+      "at_or_above_8s_ru": 0
+    },
+    "independent_waveform_and_annotations": {
+      "source_sha256": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d",
+      "transcript_sha256": "c4976ab9986a8e1cd17494b7331541327fdcfd3fafce40692ff171f04ed84484",
+      "word_source_ms": [
+        40030,
+        50630
+      ],
+      "duration_ms": 10600,
+      "source_wave": {
+        "sample_rate": 16000,
+        "channels": 1,
+        "windows_100_ms": 106,
+        "windows_over_minus_40_dbfs": 5
+      },
+      "published_word_annotations_overlapping_interval": 28,
+      "annotation_speaker_files": 3,
+      "saved_vad_intersection_ms": 8946,
+      "recovery_attempts_in_excerpt": 0,
+      "method": "Waveform and published AMI alignment inspection; no listening panel or corrected transcript generated."
+    },
+    "review_advisory_pr": 172,
+    "review_advisory_head": "9c810240f842ba48835cbc13f12b65bf1ea9f566",
+    "review_browser_scenarios_passed": 16
+  }
+}
