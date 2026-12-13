@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Clapperboard, Paperclip, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,6 +70,23 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
   const [draft,setDraft]=useState<Plan|null>(null),[saved,setSaved]=useState<Saved|null>(null);
   const [source,setSource]=useState("clips"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const lock=useRef(false), file=useRef<HTMLInputElement>(null), id=useRef("");
+  const lastPreset = useRef(preset);
+  useEffect(() => {
+    if (lastPreset.current !== preset && preset === "short" && !draft && !project) {
+      setBrief(value => value || t("Утренняя чашка чая","A morning cup of tea"));
+    }
+    lastPreset.current = preset;
+  }, [preset, draft, project, t]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const showPlan = !!draft;
+  const previousView = useRef(showPlan);
+  useEffect(() => {
+    if (previousView.current !== showPlan) {
+      previousView.current = showPlan;
+      (showPlan ? titleRef.current : composer.current)?.focus();
+    }
+  }, [showPlan]);
   const chars=library.data?.documents.filter(d=>d.kind==="character")??[];
   const plans=library.data?.documents.filter(d=>d.kind==="plan")??[];
   const selected=chars.find(d=>d.id+"@"+d.version===actor);
@@ -121,10 +138,10 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
     t("Wan · ComfyUI → Piper → FFmpeg. Проверьте модели отдельно.","Wan · ComfyUI → Piper → FFmpeg. Check the models separately.");
   return <div className="desk-agent">
     {!draft&&<div className="agent-heading"><Sparkles aria-hidden/><h2>{t("Какой ролик соберём?","What shall we make?")}</h2>
-      <p>{t("Локальный планировщик по шаблону. Черновик остаётся в этой вкладке до сохранения.","Local template planner. Save to keep a draft when leaving this tab.")}</p></div>}
+      <p>{t("Локальный планировщик по шаблону. Перед выходом из студии или сменой аккаунта сохраните проект.","Local template planner. Save your project before leaving the workspace or switching accounts.")}</p></div>}
     {!draft?<form className="agent-input" onSubmit={e=>{e.preventDefault();compose();}}>
       <label>{t("Задача для Factory Agent","Task for Factory Agent")}
-        <textarea disabled={busy||!!chosen} rows={4} maxLength={406} value={brief} onChange={e=>setBrief(e.target.value)}
+        <textarea ref={composer} disabled={busy||!!chosen} rows={4} maxLength={406} value={brief} onChange={e=>setBrief(e.target.value)}
           placeholder={t("Опишите тему. На следующих строках можно задать действия для трёх сцен.","Enter a topic. Add up to three more lines for the scene actions.")}/></label>
       <div className="agent-bar">
         <input hidden ref={file} type="file" accept=".txt" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void attach(f);}}/>
@@ -145,8 +162,12 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
     {chosen&&!draft?<Assignment slug={slug} project={chosen} key={chosen.id+":"+chosen.version}/>:!draft?
       <div className="agent-examples">{examples.map(x=><button type="button" className="btn" key={x} onClick={()=>setBrief(x)}>{x}</button>)}</div>:
       <section className="agent-plan">
-        <h2><Clapperboard aria-hidden/> {draft.name}</h2>
+        <h2 tabIndex={-1} ref={titleRef}><Clapperboard aria-hidden/> {draft.name}</h2>
         <p>{route} · 9:16 · 15 {t("сек","s")}</p>
+        {source==="local" && <div>
+          <p>{t("Это рекомендуемый маршрут. Выбор исполнителя и запуск остаются в Daily.","Suggested route only. Choose the runner and start generation in Daily.")}</p>
+          <Link to="?tab=models">{t("Проверить модели","Check models")} <ArrowRight aria-hidden/></Link>
+        </div>}
         <p>{t("Лимит расходов API — 0. Генерация и права проверяются отдельно в Daily.","API spending cap is zero. Generation and rights are checked separately in Daily.")}</p>
         {saved?<><p role="status">{t("Проект сохранён","Project saved")} · v{saved.version}</p>
           <Assignment slug={slug} project={saved}/>

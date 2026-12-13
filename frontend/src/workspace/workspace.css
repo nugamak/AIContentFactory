@@ -76,3 +76,5 @@
 .desk-account .desk-grid strong {font-size:clamp(22px,3vw,30px);letter-spacing:-.03em}
 .desk-account .btn {min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}
 .desk-account .desk-grid article .agent-bar {margin-top:auto}
+.agent-plan h2,.agent-input textarea {scroll-margin-top:94px}
+.agent-plan h2:focus-visible {outline:2px solid var(--accent-2);outline-offset:3px}
