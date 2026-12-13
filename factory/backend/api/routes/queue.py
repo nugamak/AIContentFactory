@@ -100,8 +100,9 @@ def job_view(row: Any) -> dict[str, Any]:
 @router.get("/queue/jobs")
 def list_jobs(engine: EngineDep, state: Annotated[list[JobState] | None, Query()] = None,
               account: Annotated[str | None, Query()] = None,
-              limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:
-    """Newest jobs first. ``account`` is the account slug and is never implied (spec §9A)."""
+              limit: Annotated[int, Query(ge=1, le=500)] = 100,
+              job_id: Annotated[str | None, Query(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")] = None) -> dict[str, Any]:
+    """List recent jobs or look up one exact ID. An account slug is never implied (spec §9A)."""
     observation = YouTubeUploadObservation
     # Latest completed check by start order. An interrupted check has no outcome. The indexed lookup is
     # scoped to the exact attempt and its account, including in the unfiltered multi-account Queue.
@@ -117,6 +118,8 @@ def list_jobs(engine: EngineDep, state: Annotated[list[JobState] | None, Query()
             .outerjoin(observation, observation.id == latest).order_by(Job.created_at.desc()).limit(limit))
     if state:
         stmt = stmt.where(Job.state.in_([s.value for s in state]))
+    if job_id is not None:
+        stmt = stmt.where(Job.id == job_id)
     with engine.connect() as conn:
         if account is not None:
             account_id = conn.execute(select(Account.id).where(Account.slug == account)).scalar_one_or_none()

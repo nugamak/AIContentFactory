@@ -58,11 +58,15 @@ export const useTelemetry = () =>
   useQuery({ queryKey: keys.telemetry, queryFn: () => api<Telemetry>("/api/system/telemetry"), refetchInterval: LIVE });
 
 /** ``account`` is an account slug; the backend never assumes one (spec §9A). */
-export const useJobs = (limit = 100, account?: string | null) =>
+export const useJobs = (limit = 100, account?: string | null, jobId?: string | null) =>
   useQuery({
-    queryKey: [...keys.jobs, limit, account ?? "all"],
-    queryFn: () =>
-      api<{ jobs: Job[]; pipeline: string[] }>(`/api/queue/jobs?limit=${limit}${account ? `&account=${encodeURIComponent(account)}` : ""}`),
+    queryKey: [...keys.jobs, limit, account ?? "all", jobId ?? null],
+    queryFn: ({signal}) => {
+      const params = new URLSearchParams({limit: String(limit)});
+      if (account) params.set("account", account);
+      if (jobId) params.set("job_id", jobId);
+      return api<{ jobs: Job[]; pipeline: string[] }>(`/api/queue/jobs?${params}`, "GET", undefined, {signal});
+    },
     refetchInterval: LIVE,
   });
 
