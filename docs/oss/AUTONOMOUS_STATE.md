@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 138–142
+
+The [batch report](OSS_RANKS_138_TO_142_20261213.md) closes ranks 138–142. Native Windows ran MimicMotion window planning, MTCNN landmark geometry and koubo edit validation. LTX-Desktop and the current h3-ncnn-vulkan scheduler are source-reviewed. The portfolio now records 79 documentation-only, 89 source-only and 133 runtime-evidenced GitHub projects. Resume at ViTPose, rank 143. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 133–137
 
 The [batch report](OSS_RANKS_133_TO_137_20261213.md) closes ranks 133–137. Windows ran the LightX2V camera math, iart evidence hook, openjutsu clip planner and DWPose canvas helper. dream-loop is source-reviewed. Ranks 128–137 share one evidence PR. The portfolio now records 84 documentation-only, 87 source-only and 130 runtime-evidenced GitHub projects. Resume at MimicMotion, rank 138. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.
