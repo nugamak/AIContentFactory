@@ -5,6 +5,7 @@ import type {Message,Shot,StageLayout,StagePoint,StageTarget} from "./types";
 type Marker = StageTarget|"camera";
 const pixel=(n:number)=>200+45*n;
 const metre=(n:number)=>Math.max(-4,Math.min(4,Math.round((n-200)/4.5)/10));
+const hitRadiusPx=12;
 
 export function StageEditor({shot,ratio,second,onChange,t}:{
   shot:Shot;ratio:string;second:boolean;onChange:(value:StageLayout|null)=>void;t:Message;
@@ -49,7 +50,18 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
     <svg viewBox="0 0 400 400" style={{width:"100%",maxWidth:400,display:"block",background:"#182b33",touchAction:"none"}}
       aria-label={t("План сцены сверху","Stage plan from above")} onPointerDown={e=>{
         if(!e.isPrimary || e.button!==0)return;
-        const hit=(e.target as Element).closest("[data-marker]")?.getAttribute("data-marker") as Marker|null;
+        let hit=(e.target as Element).closest("[data-marker]")?.getAttribute("data-marker") as Marker|null;
+        const matrix=hit?null:e.currentTarget.getScreenCTM();
+        if(matrix){
+          // Measure in CSS pixels and preserve the foreground marker when targets overlap.
+          let closest=hitRadiusPx ** 2;
+          for(const marker of markers){
+            const position=stage[marker]!;
+            const center=new DOMPoint(pixel(position.x),pixel(position.z)).matrixTransform(matrix);
+            const distance=(e.clientX-center.x) ** 2+(e.clientY-center.y) ** 2;
+            if(distance<=closest){hit=marker;closest=distance;}
+          }
+        }
         const marker=hit??active;
         if(hit)setSelected(hit);else movePointer(e,marker);
         drag.current={id:e.pointerId,marker};

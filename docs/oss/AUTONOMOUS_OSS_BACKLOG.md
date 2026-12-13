@@ -2,7 +2,7 @@
 
 ## Ranked portfolio continuation
 
-- [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. Start the next comparison with PixiJS's reusable rendering and hit-testing primitives against the existing ShotPlan stage. Continue with LangGraph and Manim in ranked order, keeping source review, component execution and integration separate.
+- [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. The [PixiJS trial](PIXIJS_SHOTPLAN.md) closes rank 26 and adapts separate pointer hit targets in the existing SVG ShotPlan stage. Continue with LangGraph replay and Manim transparent rendering in ranked order, keeping source review, component execution and integration separate.
 
 ## Kanvis layers
 
