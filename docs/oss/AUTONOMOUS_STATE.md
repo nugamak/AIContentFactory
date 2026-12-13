@@ -1,8 +1,12 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 35–38
+
+The [batch report](OSS_RANKS_35_TO_38_20261213.md) closes ranks 35–38. Motion and NumPy ran locally on Windows. The review of Fish Speech and Hypit is confined to source and distribution terms. The portfolio now records 183 documentation-only, 45 source-only and 73 runtime-evidenced GitHub projects. Resume at Anatomy, rank 39, followed by Kestra, InsightFace and Modern Web Guidance. The earlier batch is [#208](https://github.com/nugamak/AIContentFactory/pull/208) at `f553cf8c1159a28397b4e1eb38b929aff51cfc98`. Retain the stacked base pending integration and keep active hosted runs attached to their own revisions.
+
 ## Ranked OSS checks 31–34
 
-The [batch report](OSS_RANKS_31_TO_34_20261213.md) closes ranks 31–34. XYFlow, MediaPipe's frame container and the defensive skill linter ran on Windows. The Blender MCP comparison is source-only. The portfolio now records 187 documentation-only, 43 source-only and 71 runtime-evidenced GitHub projects. Resume at Motion, rank 35, followed by Fish Speech, NumPy and Hypit. The cumulative parents are [#206](https://github.com/nugamak/AIContentFactory/pull/206) and [#207](https://github.com/nugamak/AIContentFactory/pull/207). Keep hosted results pinned to their actual heads and continue independent probes while they run.
+The [batch report](OSS_RANKS_31_TO_34_20261213.md) closes ranks 31–34. XYFlow, MediaPipe's frame container and the defensive skill linter ran on Windows. The Blender MCP comparison is source-only. The portfolio now records 187 documentation-only, 43 source-only and 71 runtime-evidenced GitHub projects. The cumulative parents are [#206](https://github.com/nugamak/AIContentFactory/pull/206) and [#207](https://github.com/nugamak/AIContentFactory/pull/207). Keep hosted results pinned to their actual heads and continue independent probes while they run.
 
 ## SGLang Windows package boundary
 

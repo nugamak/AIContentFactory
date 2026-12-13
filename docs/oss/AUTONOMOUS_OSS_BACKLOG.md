@@ -6,7 +6,8 @@
 - [Ranks 27–28](OSS_RANKS_27_TO_28_20261213.md) measure LangGraph restart replay and an authored transparent Manim layer. Retain the queue and compositor.
 - [Rank 29](OSS_RANK_29_VERCEL_SKILLS_20261213.md) qualifies local skill discovery and lock-state comparison on Windows. Defer product integration and automatic installation.
 - [Rank 30](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) records SGLang's GGUF and schema source support and the native Windows packaging block. Keep llama.cpp and defer engine qualification until a supported installation exists.
-- [Ranks 31–34](OSS_RANKS_31_TO_34_20261213.md) verify keyboard panning, a native image bridge and offline skill lint. The selected Blender reader exists in an older MIT revision; native Blender validation remains open. Continue with ranks 35–38.
+- [Ranks 31–34](OSS_RANKS_31_TO_34_20261213.md) verify keyboard panning, a native image bridge and offline skill lint. The selected Blender reader exists in an older MIT revision; native Blender validation remains open.
+- [Ranks 35–38](OSS_RANKS_35_TO_38_20261213.md) qualify explicit spring sampling and signed pixel tolerances, and record Fish Speech and Hypit license boundaries. Continue with ranks 39–42.
 
 ## Kanvis layers
 
