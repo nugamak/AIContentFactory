@@ -1,0 +1,53 @@
+{
+  "anatomy": {
+    "platform": "win32",
+    "node": "v24.14.1",
+    "results": [
+      {
+        "fixture": "rotated plate",
+        "box": [
+          -2.9999999999999996,
+          0,
+          10.392304845413264,
+          11.196152422706632
+        ],
+        "maxAbsoluteError": 0
+      },
+      {
+        "fixture": "nested affine ellipse",
+        "box": [
+          3,
+          -1,
+          15,
+          1
+        ],
+        "maxAbsoluteError": 0
+      },
+      {
+        "fixture": "transformed clip",
+        "box": [
+          -2.7679491924311215,
+          3.598076211353316,
+          10.624355652982143,
+          14.794228634059948
+        ],
+        "maxAbsoluteError": 0
+      }
+    ]
+  },
+  "insightface": {
+    "platform": "Windows",
+    "source_sha256": "a8b34ddd06716f5ca7e7501415cbd3789ccbce18db9e557b35e537695290d922",
+    "opencv": "5.1.0",
+    "numpy": "2.3.5",
+    "scikit_image": "0.25.2",
+    "max_landmark_residual_px": 2.1579186558160846e-06,
+    "crop_shape": [
+      112,
+      112,
+      3
+    ],
+    "coincident_points_return_finite_matrix": false,
+    "model_used": false
+  }
+}

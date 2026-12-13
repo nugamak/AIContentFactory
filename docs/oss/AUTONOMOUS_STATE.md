@@ -1,8 +1,12 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 39–42
+
+The [batch report](OSS_RANKS_39_TO_42_20261213.md) closes ranks 39–42. Anatomy bounds and the model-free InsightFace geometry ran on Windows. The Kestra and Modern Web Guidance results are source reviews. The portfolio now records 179 documentation-only, 47 source-only and 75 runtime-evidenced GitHub projects. Resume at python-telegram-bot, rank 43. The cumulative parent is [#210](https://github.com/nugamak/AIContentFactory/pull/210) at `55bbb8c19a25711892490715046c2a817276700a`. The independent [ShotPlan keyboard change #209](https://github.com/nugamak/AIContentFactory/pull/209) is `c042ba942cb4eb7b8b977d929033578739095bc4` with local Windows touch and keyboard evidence. Its hosted checks are tracked in [CI #447](https://github.com/nugamak/AIContentFactory/actions/runs/49115335936).
+
 ## Ranked OSS checks 35–38
 
-The [batch report](OSS_RANKS_35_TO_38_20261213.md) closes ranks 35–38. Motion and NumPy ran locally on Windows. The review of Fish Speech and Hypit is confined to source and distribution terms. The portfolio now records 183 documentation-only, 45 source-only and 73 runtime-evidenced GitHub projects. Resume at Anatomy, rank 39, followed by Kestra, InsightFace and Modern Web Guidance. The earlier batch is [#208](https://github.com/nugamak/AIContentFactory/pull/208) at `f553cf8c1159a28397b4e1eb38b929aff51cfc98`. Retain the stacked base pending integration and keep active hosted runs attached to their own revisions.
+The [batch report](OSS_RANKS_35_TO_38_20261213.md) closes ranks 35–38. Motion and NumPy ran locally on Windows. The review of Fish Speech and Hypit is confined to source and distribution terms. The portfolio now records 183 documentation-only, 45 source-only and 73 runtime-evidenced GitHub projects. The earlier batch is [#208](https://github.com/nugamak/AIContentFactory/pull/208) at `f553cf8c1159a28397b4e1eb38b929aff51cfc98`. Retain the stacked base pending integration and keep active hosted runs attached to their own revisions.
 
 ## Ranked OSS checks 31–34
 
