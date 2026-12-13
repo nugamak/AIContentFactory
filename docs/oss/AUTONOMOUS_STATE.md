@@ -1,8 +1,12 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 31–34
+
+The [batch report](OSS_RANKS_31_TO_34_20261213.md) closes ranks 31–34. XYFlow, MediaPipe's frame container and the defensive skill linter ran on Windows. The Blender MCP comparison is source-only. The portfolio now records 187 documentation-only, 43 source-only and 71 runtime-evidenced GitHub projects. Resume at Motion, rank 35, followed by Fish Speech, NumPy and Hypit. The cumulative parents are [#206](https://github.com/nugamak/AIContentFactory/pull/206) and [#207](https://github.com/nugamak/AIContentFactory/pull/207). Keep hosted results pinned to their actual heads and continue independent probes while they run.
+
 ## SGLang Windows package boundary
 
-The [rank 30 check](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) reviewed SGLang v1.0.0 and compared public wheel tags with the Factory Windows interpreter. The release and three mandatory platform packages had zero compatible wheels. Keep the existing llama.cpp route. Continue with xyflow at rank 31.
+The [rank 30 check](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) reviewed SGLang v1.0.0 and compared public wheel tags with the Factory Windows interpreter. The release and three mandatory platform packages had zero compatible wheels. Keep the existing llama.cpp route.
 
 ## Skill source and lock trial
 
