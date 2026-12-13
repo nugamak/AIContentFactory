@@ -47,7 +47,10 @@ function EditSourceDownload({path, filename, label}: {path: string; filename: st
       await downloadEditSource(path, filename,
         AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]));
     } catch (error) {
-      if (!controller.signal.aborted) setProblem(errorMessage(error));
+      if (!controller.signal.aborted) setProblem(error instanceof ApiError && error.code === "CUT_TIMELINE_SHOT_BOUNDARY"
+        ? t("Сборку нельзя точно разделить по сценам. Скачайте обычный OTIOZ.",
+            "This edit cannot be split exactly at its shot boundaries. Download the standard OTIOZ.")
+        : errorMessage(error));
     } finally {
       activeRequest.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -359,9 +362,14 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         <EditSourceDownload key={record.job_id+":audio"} path={url("edit-source.zip")+"&include_audio_sources=true"}
           filename={`edit-source-audio-${record.job_id}.zip`}
           label={t("Скачать комплект с исходными WAV", "Download bundle with original WAVs")}/>
-        {options.data?.source_timeline_available ? <EditSourceDownload key={record.job_id+":timeline"}
-          path={url("edit-source.otioz")} filename={`edit-source-${record.job_id}.otioz`}
-          label={t("Скачать OTIOZ с отдельными дорожками", "Download OTIOZ with separate audio tracks")}/>
+        {options.data?.source_timeline_available ? <>
+          <EditSourceDownload key={record.job_id+":timeline"} path={url("edit-source.otioz")}
+            filename={`edit-source-${record.job_id}.otioz`}
+            label={t("Скачать OTIOZ с отдельными дорожками", "Download OTIOZ with separate audio tracks")}/>
+          <EditSourceDownload key={record.job_id+":shot-media"} path={url("edit-source.otioz")+"&picture=shots"}
+            filename={`edit-shots-${record.job_id}.otioz`}
+            label={t("Скачать OTIOZ с видео по сценам", "Download OTIOZ with a video per shot")}/>
+        </>
           : options.data?.source_timeline_available === false && <small>
             {t("Для экспорта OTIOZ нужна опция editing.", "The editing extra enables OTIOZ export.")}
           </small>}

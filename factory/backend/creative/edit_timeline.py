@@ -18,8 +18,13 @@ _PICTURE = "media/picture.mp4"
 _MIX = "media/mix.m4a"
 _MEDIA_MANIFEST = "factory-media.json"
 _SOURCE_SCHEMA = "factory.otio-media.v1"
+_SHOT_SOURCE_SCHEMA = "factory.otio-media.v2"
 MAX_PROJECT_MEDIA_BYTES = 256 * 1024**2
 _MAX_TIMELINE_BYTES = 1024**2
+
+
+class ShotMediaUnavailable(ValueError):
+    """The saved picture cannot be split into exact, self-contained shots."""
 
 
 def available() -> bool:
@@ -93,7 +98,60 @@ def _publish(source: Path, output: Path) -> None:
         os.link(source, output)
 
 
-def _source_tracks(otio, timeline, work, receipt, sources):
+def _picture_packets(source: Path, tools: ffmpeg.FFmpegTools, fps: int):
+    result = ffmpeg.run(tools.ffprobe, [
+        "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-select_streams", "v:0",
+        "-show_packets", "-show_streams", "-show_data_hash", "sha256", "-show_entries",
+        "stream=time_base:packet=pts,flags,data_hash", "-of", "json", str(source),
+    ])
+    if not result.ok:
+        raise ShotMediaUnavailable("Could not verify the shot picture packets.")
+    try:
+        info = json.loads(result.stdout)
+        time_base = Fraction(info["streams"][0]["time_base"]) * fps
+        packets = [(int(packet["pts"]) * time_base, packet["data_hash"], packet["flags"].startswith("K"))
+                   for packet in info["packets"]]
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError) as exc:
+        raise ShotMediaUnavailable("Could not verify the shot picture packets.") from exc
+    if not packets or any(frame.denominator != 1 or not re.fullmatch(r"SHA256:[a-f0-9]{64}", digest)
+                          for frame, digest, _ in packets):
+        raise ShotMediaUnavailable("The picture packets are not on the saved frame clock.")
+    return packets
+
+
+def _copy_shot_picture(master: Path, work: Path, receipt: dict, tools: ffmpeg.FFmpegTools) -> list[Path]:
+    shots, fps = receipt["frames"], receipt["fps"]
+    if len(shots) > 15:
+        raise ShotMediaUnavailable("Only up to 15 saved shots can be separated.")
+    original = _picture_packets(master, tools, fps)
+    keyframes = {frame for frame, _, keyframe in original if keyframe}
+    if any(shot["start_s"] * fps not in keyframes for shot in shots):
+        raise ShotMediaUnavailable("A saved shot begins between source keyframes.")
+
+    boundaries = ",".join(str(shot["start_s"]) for shot in shots[1:])
+    split_at = (["-segment_times", boundaries] if boundaries else
+                ["-segment_time", str(receipt["duration_s"] + 1)])
+    args = [
+        "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-f", "mov", "-i", str(master),
+        "-map", "0:v:0", "-map_metadata", "-1", "-c", "copy", "-f", "segment",
+        *split_at, "-reset_timestamps", "1", "-avoid_negative_ts", "disabled",
+        "-segment_start_number", "1", str(work / "shot-%02d.mp4"),
+    ]
+    if not ffmpeg.run(tools.ffmpeg, args).ok:
+        raise ShotMediaUnavailable("Could not split the picture without encoding.")
+    files = sorted(work.glob("shot-*.mp4"))
+    if len(files) != len(shots):
+        raise ShotMediaUnavailable("The split picture does not match the saved shots.")
+    for shot, path in zip(shots, files, strict=True):
+        first, end = shot["start_s"] * fps, shot["end_s"] * fps
+        expected = [(frame - first, digest, keyframe) for frame, digest, keyframe in original if first <= frame < end]
+        if (sorted(frame for frame, _, _ in expected) != list(range(end - first)) or
+                _picture_packets(path, tools, fps) != expected):
+            raise ShotMediaUnavailable("A split picture differs from its saved frame range.")
+    return files
+
+
+def _source_tracks(otio, timeline, work, receipt, sources, pictures, *, per_shot):
     """Write original WAVs and add their sample-clock ranges to the picture-only edit."""
     expected = {}
     if receipt.get("narration"):
@@ -104,7 +162,7 @@ def _source_tracks(otio, timeline, work, receipt, sources):
             expected[f"dialogue-{frame['shot']:02d}.wav"] = (frame["start_s"] * 1_000_000, line)
     if not expected or len(sources) != len(expected) or {track["file"] for track, _ in sources} != expected.keys():
         raise ValueError("Original audio does not match the saved edition.")
-    hashes = {_PICTURE: sha256_file(work / "picture.mp4")}
+    hashes = {f"media/{picture.name}": sha256_file(picture) for picture in pictures}
     rt, span = otio.opentime.RationalTime, otio.opentime.TimeRange
     for track, data in sources:
         name = track["file"]
@@ -125,11 +183,13 @@ def _source_tracks(otio, timeline, work, receipt, sources):
         ref = otio.schema.ExternalReference(target_url=path.as_uri(), available_range=source_range)
         audio.append(otio.schema.Clip(name=path.stem, media_reference=ref, source_range=source_range))
         timeline.tracks.append(audio)
-    return {"schema": _SOURCE_SCHEMA, "files": hashes}
+    return {"schema": _SHOT_SOURCE_SCHEMA if per_shot else _SOURCE_SCHEMA, "files": hashes}
 
 
-def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools, *, audio_sources=None) -> None:
+def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools, *, audio_sources=None, per_shot=False) -> None:
     """Write a portable OTIOZ with either a continuous mix or the original WAV tracks."""
+    if per_shot and audio_sources is None:
+        raise ValueError("Separate shot media requires the original-audio layout.")
     otio = _library()
     if output.suffix.lower() != ".otioz" or output.exists():
         raise ValueError("Choose a new .otioz file.")
@@ -146,35 +206,45 @@ def export_timeline(cut: Path, output: Path, tools: ffmpeg.FFmpegTools, *, audio
         shutil.copyfile(cut / "reference-cut.mp4", master)
         _check_media(master, receipt, tools)
         video, audio = work / "picture.mp4", work / "mix.m4a"
-        args = [
-            "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-f", "mov", "-i", str(master),
-            "-map", "0:v:0", "-map_metadata", "-1", "-c", "copy", str(video),
-        ]
-        if audio_sources is None:
-            args += ["-map", "0:a:0", "-map_metadata", "-1", "-c", "copy", str(audio)]
-        result = ffmpeg.run(tools.ffmpeg, args)
-        if not result.ok:
-            raise ValueError("Could not separate the master picture and sound.")
+        pictures = _copy_shot_picture(master, work, receipt, tools) if per_shot else [video]
+        if not per_shot:
+            args = [
+                "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-f", "mov", "-i", str(master),
+                "-map", "0:v:0", "-map_metadata", "-1", "-c", "copy", str(video),
+            ]
+            if audio_sources is None:
+                args += ["-map", "0:a:0", "-map_metadata", "-1", "-c", "copy", str(audio)]
+            if not ffmpeg.run(tools.ffmpeg, args).ok:
+                raise ValueError("Could not separate the master picture and sound.")
         full = time_range(0, duration)
 
-        def clip(name, path, source_range):
-            reference = otio.schema.ExternalReference(target_url=path.as_uri(), available_range=full)
+        def clip(name, path, source_range, available_range):
+            reference = otio.schema.ExternalReference(target_url=path.as_uri(), available_range=available_range)
             return otio.schema.Clip(name=name, media_reference=reference, source_range=source_range)
 
         timeline = otio.schema.Timeline(name="Factory reference cut")
         timeline.metadata["factory"] = {"master_sha256": receipt["sha256"], "schema": receipt["schema"]}
         picture = otio.schema.Track(name="Picture", kind=otio.schema.TrackKind.Video)
-        for shot in receipt["frames"]:
-            picture.append(clip(f"Shot {shot['shot']}", video, time_range(shot["start_s"], shot["end_s"])))
+        if per_shot and sum(path.stat().st_size for path in pictures) + sum(
+                len(data) for _, data in audio_sources) > MAX_PROJECT_MEDIA_BYTES:
+            raise ValueError("Timeline media exceeds the project size limit.")
+        for index, shot in enumerate(receipt["frames"]):
+            label = f"Shot {shot['shot']}"
+            if per_shot:
+                local = time_range(0, shot["end_s"] - shot["start_s"])
+                picture.append(clip(label, pictures[index], local, local))
+            else:
+                picture.append(clip(label, video, time_range(shot["start_s"], shot["end_s"]), full))
         timeline.tracks.append(picture)
         if audio_sources is None:
             sound = otio.schema.Track(name="Audio", kind=otio.schema.TrackKind.Audio)
             label = {"silent_aac": "Silent mix", "recorded_narration": "Narration mix", "take_dialogue_mix": "Dialogue mix"}
-            sound.append(clip(label[receipt["audio"]], audio, full))
+            sound.append(clip(label[receipt["audio"]], audio, full, full))
             timeline.tracks.append(sound)
         else:
             timeline.global_start_time = otio.opentime.RationalTime(0, fps)
-            timeline.metadata["factory"]["source_media"] = _source_tracks(otio, timeline, work, receipt, audio_sources)
+            timeline.metadata["factory"]["source_media"] = _source_tracks(
+                otio, timeline, work, receipt, audio_sources, pictures, per_shot=per_shot)
         project = work / "cut.otioz"
         try:
             otio.adapters.write_to_file(timeline, str(project), adapter_name="otioz")
@@ -193,15 +263,22 @@ def _copy_project_media(source, destination, remaining: int) -> int:
 
 
 def _source_manifest(manifest):
-    if not isinstance(manifest, Mapping) or manifest.get("schema") != _SOURCE_SCHEMA:
+    if not isinstance(manifest, Mapping) or manifest.get("schema") not in (_SOURCE_SCHEMA, _SHOT_SOURCE_SCHEMA):
         raise ValueError("Expected a Factory original-audio media manifest.")
     files = manifest.get("files")
-    if (not isinstance(files, Mapping) or not 2 <= len(files) <= 17 or _PICTURE not in files
-            or any(key != _PICTURE and not re.fullmatch(r"media/(?:narration|dialogue-(?:0[1-9]|1[0-5]))\.wav", key)
-                   for key in files)
-            or any(not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value) for value in files.values())):
+    if (not isinstance(files, Mapping) or
+            any(not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value) for value in files.values())):
         raise ValueError("Invalid Factory original-audio media manifest.")
-    return {"schema": _SOURCE_SCHEMA, "files": dict(files)}
+    audio = {key for key in files if re.fullmatch(r"media/(?:narration|dialogue-(?:0[1-9]|1[0-5]))\.wav", key)}
+    pictures = set(files) - audio
+    if not 1 <= len(audio) <= 16:
+        raise ValueError("Invalid Factory original-audio media manifest.")
+    if manifest["schema"] == _SHOT_SOURCE_SCHEMA:
+        if not 1 <= len(pictures) <= 15 or pictures != {f"media/shot-{n:02d}.mp4" for n in range(1, len(pictures) + 1)}:
+            raise ValueError("Invalid Factory shot media manifest.")
+    elif pictures != {_PICTURE}:
+        raise ValueError("Invalid Factory original-audio media manifest.")
+    return {"schema": manifest["schema"], "files": dict(files)}
 
 
 def _read_timeline(otio, raw):

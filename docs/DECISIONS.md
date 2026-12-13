@@ -610,3 +610,10 @@ Use the owner-approved Gunmetal Night, Fog Silver and Molten Orange palette for 
 For one prepared Daily assignment, the operator can confirm the selected returned MP4 takes and recorded lines and start assembly through Review in one request. The assignment's frozen storyboard supplies the exact dialogue text. Media, scene directions and rights are bound by the existing local assembly contract. A durable episode references that exact assembly and uses the existing Review handoff and master QA. Review still requires a human decision on the exact master. This option belongs to the prepared assignment. Scheduled text generation keeps its own profile and provider path.
 
 Changing selected media or rights evidence requires new confirmation for that selection. After an assembly reaches a terminal failure, the operator can retry the local edit and confirm rights on the completed video before handing it to Review. The original automated episode retains its original assembly binding.
+
+
+## 2026-12-13 — OSS adoption after portfolio review
+
+The owner accepted the initial portfolio review within its recorded evidence. Prioritize a verified user capability and its cost of adoption. Retain source and runtime statuses independently. Open new repository research for a concrete missing capability or a material change to a prior constraint.
+
+The first two increments are an optional per-shot Daily OTIOZ and an advisory source seek for ambiguous transcript boundaries in Review. Per-shot delivery must preserve the exact saved picture and the original source recordings. Check packet identities and keyframes before publishing the archive. Review seek actions use the existing source clock and keep saved boundaries, master identities and approvals under their existing contracts. See the [adoption shortlist](oss/PRODUCT_ADOPTION_20261213.md). Main integration remains with the primary application chat.

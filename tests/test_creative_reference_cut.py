@@ -297,6 +297,57 @@ def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media
     assert not broken.exists()
 
 
+    # The per-shot layout delivers the same verified WAVs and three silent,
+    # zero-based video sources. The existing shared-picture delivery stays v1.
+    per_shot = api.get(route, params={**params, "picture": "shots"})
+    per_shot.raise_for_status()
+    assert per_shot.headers["content-disposition"] == f'attachment; filename="edit-shots-{job}.otioz"'
+    archive_path = tmp_path / "shots.otioz"
+    archive_path.write_bytes(per_shot.content)
+    shots = {"media/shot-01.mp4", "media/shot-02.mp4", "media/shot-03.mp4"}
+    with ZipFile(archive_path) as archive:
+        assert set(archive.namelist()) == {"version.txt", "content.otio", "media/narration.wav",
+                                         "media/dialogue-02.wav", *shots}
+        assert archive.read("media/narration.wav") == narration
+        assert archive.read("media/dialogue-02.wav") == dialogue
+
+    split = edit_timeline.unpack_timeline(archive_path, tmp_path / "shot departure")
+    shot_timeline = otio.adapters.read_from_file(str(split))
+    assert shot_timeline.metadata["factory"]["source_media"]["schema"] == "factory.otio-media.v2"
+    assert shot_timeline.metadata["factory"]["master_sha256"] == timeline.metadata["factory"]["master_sha256"]
+    assert [track.name for track in shot_timeline.tracks] == ["Picture", "narration", "dialogue-02"]
+    picture_track = shot_timeline.video_tracks()[0]
+    assert [picture_track.range_of_child(clip).start_time.to_seconds() for clip in picture_track] == [0, 5, 10]
+    for clip in picture_track:
+        assert clip.source_range.start_time.to_seconds() == 0
+        assert clip.source_range.duration.to_seconds() == 5
+        assert clip.media_reference.available_range == clip.source_range
+        path = clip.media_reference.target_url
+        video_probe = ffmpeg.run(tools.ffprobe, ["-v", "error", "-show_entries",
+                                 "stream=codec_type,nb_frames,duration", "-of", "csv=p=0", path])
+        assert video_probe.ok and video_probe.stdout.strip() == "video,5.000000,120"
+
+    moved_shots = split.parent.rename(tmp_path / "Перенос сцен")
+    relinked_shots = moved_shots / "relinked.otio"
+    edit_timeline.relink_timeline(moved_shots / split.name, relinked_shots)
+    moved_timeline = otio.adapters.read_from_file(str(relinked_shots))
+    assert {Path(clip.media_reference.target_url).parent for clip in moved_timeline.find_clips()} == {moved_shots / "media"}
+    assert [clip.source_range for clip in moved_timeline.video_tracks()[0]] == [clip.source_range for clip in picture_track]
+
+    inspect_packets = edit_timeline._picture_packets
+
+    def missing_scene_keyframe(path, binary, fps):
+        packets = inspect_packets(path, binary, fps)
+        return [(frame, digest, keyframe and frame != 5 * fps) for frame, digest, keyframe in packets]
+
+    with monkeypatch.context() as broken_clock:
+        broken_clock.setattr(edit_timeline, "_picture_packets", missing_scene_keyframe)
+        refusal = api.get(route, params={**params, "picture": "shots"})
+        assert refusal.status_code == 409
+        assert refusal.json()["detail"]["code"] == "CUT_TIMELINE_SHOT_BOUNDARY"
+        assert api.get(route, params=params).status_code == 200
+    assert not list(migrated.temp_dir.glob("daily-otio-*"))
+
 def test_wrong_packet_account_and_reference_fail_before_export(story, migrated, tmp_path):
     _, engine, packet, selected, _, _ = story
     for slug, changed, choices, reason in [

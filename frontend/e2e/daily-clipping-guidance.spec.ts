@@ -35,7 +35,11 @@ for (const en of [true, false]) {
         return route.fulfill({contentType:"application/zip",headers:{"Content-Disposition":'attachment; filename="edit-source-fixture-edit.zip"'},body:Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary")});
       }
       if (path===render+"/edit-source.otioz") {
-        timelineGets.push(new URL(req.url()).searchParams.get("job_id")??"");
+        const params = new URL(req.url()).searchParams;
+        timelineGets.push(`${params.get("job_id")}:${params.get("picture") ?? "shared"}`);
+        if (params.get("picture") === "shots" && timelineGets.length === 3) {
+          return route.fulfill({status:409,json:{detail:{code:"CUT_TIMELINE_SHOT_BOUNDARY"}}});
+        }
         return route.fulfill({contentType:"application/zip",body:Buffer.from("PK\x05\x06"+"\x00".repeat(18),"binary")});
       }
       if (path===social+"/daily") return route.fulfill({json:{timezone:"UTC",profile:null,plan_options:[],source_runs:[],current_clip_min_ms:28000,
@@ -78,6 +82,7 @@ for (const en of [true, false]) {
     expect(bundleGets).toHaveLength(2);
     const withAudio=fresh.getByRole("button",{name:en?"Download bundle with original WAVs":"Скачать комплект с исходными WAV"});
     const otio=fresh.getByRole("button",{name:en?"Download OTIOZ with separate audio tracks":"Скачать OTIOZ с отдельными дорожками"});
+    const shots=fresh.getByRole("button",{name:en?"Download OTIOZ with a video per shot":"Скачать OTIOZ с видео по сценам"});
     if (en) {
       const [audioBundle]=await Promise.all([page.waitForEvent("download"),withAudio.press("Enter")]);
       expect(audioBundle.suggestedFilename()).toBe("edit-source-audio-fixture-edit.zip");
@@ -85,10 +90,15 @@ for (const en of [true, false]) {
       expect(new URL(bundleGets[2]!).searchParams.get("job_id")).toBe(job);
       const [sourceTimeline]=await Promise.all([page.waitForEvent("download"),otio.press("Enter")]);
       expect(sourceTimeline.suggestedFilename()).toBe("edit-source-fixture-edit.otioz");
-      expect(timelineGets).toEqual([job]);
+      const [shotTimeline]=await Promise.all([page.waitForEvent("download"),shots.press("Enter")]);
+      expect(shotTimeline.suggestedFilename()).toBe("edit-shots-fixture-edit.otioz");
+      await shots.press("Enter");
+      await expect(fresh.getByRole("alert").filter({hasText:"Download the standard OTIOZ."})).toBeVisible();
+      expect(timelineGets).toEqual([`${job}:shared`,`${job}:shots`,`${job}:shots`]);
     } else {
       await expect(withAudio).toHaveCount(0);
       await expect(otio).toHaveCount(0);
+      await expect(shots).toHaveCount(0);
     }
     expect(writes).toEqual([]);
   });
