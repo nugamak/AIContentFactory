@@ -1,0 +1,271 @@
+{
+  "date": "2026-12-13",
+  "mcp_package": "rea-agents 6.7.0",
+  "provider": "rea-playwright-browser-scenario 1",
+  "browser": "Chromium 159.0.4402.55 via Edge",
+  "scope": "Anonymous, temporary browser profiles. The manifest contains only observed paths, parameter names, hashes and paraphrased observations.",
+  "runs": [
+    {
+      "label": "home",
+      "group": "B1",
+      "id": "ev_ea7413c7955b93c9a4beeb64c8263643448cac7ea95e3c2f3d9ee2decef1089a",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "Anonymous home exposes a task form, public section links, example galleries, audio filters and plan cards.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/",
+          "accessibility_sha256": null
+        },
+        {
+          "step": "settle",
+          "path": "/",
+          "accessibility_sha256": "331ff268ab73314e6666270d70ac91172d71d618d6c30fb23ab9191b2b845802",
+          "dom_sha256": "5c240280a1eb4c0af640a46a3536b92248db9250f6631044d4374303ba4e9b7b"
+        }
+      ]
+    },
+    {
+      "label": "recut",
+      "group": "B2",
+      "id": "ev_43ee7e55c8cb6e293ac4ed259c19f8a41c00a1d7ce493845fde3ac5e3b4e4d47",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "Anonymous public form offers source and version controls. Its empty edit action is disabled.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/recut",
+          "accessibility_sha256": null
+        },
+        {
+          "step": "settle",
+          "path": "/recut",
+          "accessibility_sha256": "32a5d5ddc43fa94985a06b719070b7d1405e117a74a8288b898e2ffe50ad109c",
+          "dom_sha256": "0d85a693fdd25bbfeec3388c19097ed07b2f939872e9708d6203be41c1ac51af"
+        }
+      ]
+    },
+    {
+      "label": "home-action",
+      "group": "B3",
+      "id": "ev_81aa9f367f903e189ff8283618806d86480ce33fa9639afadb125d600e154087",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "The public vertical-video suggestion navigates to registration. Its destination carries the prompt parameter.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/",
+          "accessibility_sha256": "a04a483c9a8ab9e0891ea5c9fc23687cbad9a7521de7297399571c918c65a627"
+        },
+        {
+          "step": "vertical-short",
+          "path": "/",
+          "accessibility_sha256": "331ff268ab73314e6666270d70ac91172d71d618d6c30fb23ab9191b2b845802"
+        },
+        {
+          "step": "signup-settled",
+          "path": "/auth/register",
+          "accessibility_sha256": "0fda53785fcb7d26addff951a613b532146b8bfed22b01a5f8f2e9f168aeb6b3",
+          "return_path": "/superhero",
+          "return_query_parameters": [
+            "text"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "recut-action",
+      "group": "B3",
+      "id": "ev_04d7a7a909a5f1cf86a4e6e237d66b63e3baa646a56c63363f049630b7d21216",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "The visible count changes from one to two. The caption selector expands to three radio choices.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/recut",
+          "accessibility_sha256": "32a5d5ddc43fa94985a06b719070b7d1405e117a74a8288b898e2ffe50ad109c"
+        },
+        {
+          "step": "raise-count",
+          "path": "/recut",
+          "accessibility_sha256": "c9026a6d6465320165bd1947e4de8bdc9b73c94533500f2f957108caa25a7c8a"
+        },
+        {
+          "step": "open-captions",
+          "path": "/recut",
+          "accessibility_sha256": "6019dce0ce93e9c952335a3e0a11220c6a55c1dbb56d50360493e33dde27942c"
+        }
+      ]
+    },
+    {
+      "label": "gates-a",
+      "group": "B4",
+      "id": "ev_82d43b06ff57f48724de1e4120e157f84c10f2efea5430c317ceda9328b7def8",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "Models, templates and SuperHero settle on anonymous login with the requested destination.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/models",
+          "accessibility_sha256": "a8bc63c3a539007811dce90a6bdd4fbb6458ae4a42071496fae9765957cb561f"
+        },
+        {
+          "step": "models-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "6271e1e9481a523b162e828283f40b7c842255079f32ab1803cb1cce9320b1b5",
+          "return_path": "/models",
+          "return_query_parameters": []
+        },
+        {
+          "step": "open-templates",
+          "path": "/templates",
+          "accessibility_sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a"
+        },
+        {
+          "step": "templates-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "f6efa968340fb144d2ebfbc2e5b367f69b6dfdecc55e659f14376699b9b55e11",
+          "return_path": "/templates",
+          "return_query_parameters": []
+        },
+        {
+          "step": "open-workspace",
+          "path": "/superhero",
+          "accessibility_sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a"
+        },
+        {
+          "step": "workspace-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "24417ead659066678761c3979e407ed74f7153cea314149a45f2b1e8f5892ba2",
+          "return_path": "/superhero",
+          "return_query_parameters": []
+        }
+      ]
+    },
+    {
+      "label": "gates-b",
+      "group": "B4",
+      "id": "ev_7e85d4b1dba56b5c67a002c31a4b471a21a7705288dbcb4ba8665e5393b3ba47",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "Publishing, balance and API profile settle on anonymous login with the requested destination.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/auth/login",
+          "accessibility_sha256": "d75925b634580ec726ca3d983c83c1e8cddd79ee95a9aa7702c1b54c9a432b34",
+          "return_path": "/publish",
+          "return_query_parameters": []
+        },
+        {
+          "step": "publish-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "d75925b634580ec726ca3d983c83c1e8cddd79ee95a9aa7702c1b54c9a432b34",
+          "return_path": "/publish",
+          "return_query_parameters": []
+        },
+        {
+          "step": "open-balance",
+          "path": "/balance",
+          "accessibility_sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a"
+        },
+        {
+          "step": "balance-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "4430a8a10ff53da8e5db1664fa1f12312947f077c1345cacb39a69d8b83049dc",
+          "return_path": "/balance",
+          "return_query_parameters": []
+        },
+        {
+          "step": "open-api-profile",
+          "path": "/profile/api",
+          "accessibility_sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a"
+        },
+        {
+          "step": "profile-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "0a159ff39f5d840b234ec6407132bd45ce1b846d8667ffda5b354eedd7d8556e",
+          "return_path": "/profile/api",
+          "return_query_parameters": []
+        }
+      ]
+    },
+    {
+      "label": "encore",
+      "group": "B5",
+      "id": "ev_82f2dc7fba589e5038c877f10f0637414aef38df16d77f29f10f5ca6632e4eab",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "The Encore academy route and the Encore product route settle on anonymous login.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/auth/login",
+          "accessibility_sha256": "60385bf55e859112b3fba1842a1ac53202599f5646c034aee98834b5b7a03ee4",
+          "return_path": "/academy/encore",
+          "return_query_parameters": []
+        },
+        {
+          "step": "guide-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "60385bf55e859112b3fba1842a1ac53202599f5646c034aee98834b5b7a03ee4",
+          "return_path": "/academy/encore",
+          "return_query_parameters": []
+        },
+        {
+          "step": "open-encore",
+          "path": "/encore",
+          "accessibility_sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a"
+        },
+        {
+          "step": "encore-settled",
+          "path": "/auth/login",
+          "accessibility_sha256": "d5a610530d3c5ba76c65ae0e2e825dfc15b9b32a6ac41e66f67567f5cd9481f6",
+          "return_path": "/encore",
+          "return_query_parameters": []
+        }
+      ]
+    },
+    {
+      "label": "audio-action",
+      "group": "B6",
+      "id": "ev_5b2f6c9e591b2336caf8d74efdf0937b82746bb6d404c05c8145c4e0f2b2872f",
+      "authority": "controlled-replay",
+      "provider": "Chromium",
+      "version": "159.0.4402.55",
+      "cleanup": "terminated-owned-process",
+      "observed": "The Voice tab becomes selected. Media playback was outside the observation.",
+      "steps": [
+        {
+          "step": "scenario_start",
+          "path": "/",
+          "accessibility_sha256": null
+        },
+        {
+          "step": "open-voice-filter",
+          "path": "/",
+          "accessibility_sha256": "ae4e38e3fa0c0c5ddf8e40984ebb9e0e452097e5a47ce1d382b3b4fd500839f1"
+        }
+      ]
+    }
+  ]
+}
