@@ -41,6 +41,7 @@
 - [Ranks 183–187](OSS_RANKS_183_TO_187_20261213.md) Windows ran exact BeatDesign stereo mix filter, H3 Guide canvas validation, and Angelo socket rename mapping. TTM and Postmill were source-only. Ranks 178–187 share one evidence PR. Continue at kandinsky-6.
 - [Ranks 188–192](OSS_RANKS_188_TO_192_20261213.md) Windows ran exact Kandinsky progress, motionforge safe-area geometry and vlo artifact store. BindWeave and Lynx were source-only. Continue at OpenReels.
 - [Ranks 193–197](OSS_RANKS_193_TO_197_20261213.md) Windows ran exact OpenReels overlapping caption timing, OpenField status math and Light-ASD CPU input shapes. Motion.dev skill and Lumos-Custom were source reviewed. Ranks 188–197 share one evidence PR. Continue at motiondivision/ai-kit.
+- [Ranks 198–202](OSS_RANKS_198_TO_202_20261213.md) Windows ran exact Henge workflow packaging, podcast ASS timing and LR-ASD CPU input shapes. Motion AI Kit source content was reviewed. OmniInsert remains docs-only because its pinned tree contains no implementation. Continue at podcli.
 
 ## Kanvis layers
 

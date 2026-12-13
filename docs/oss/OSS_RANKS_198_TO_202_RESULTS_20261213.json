@@ -1,0 +1,76 @@
+{
+  "henge": {
+    "exported_loaders": {
+      "1": "HengeLoadVideo",
+      "2": "Collect",
+      "3": "LoadImage",
+      "4": "LoadImage"
+    },
+    "source_names": {
+      "a/ref.png": "evidence_ref.png",
+      "b/ref.png": "evidence_1_ref.png",
+      "take/ref.mp4": "evidence_ref.mp4"
+    },
+    "source_graph_unchanged": true,
+    "consumer_link": [
+      "1",
+      0
+    ],
+    "notes": [
+      "Henge loaders replaced by Henge Load Video and Load Image"
+    ],
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sha256": {
+      "workflow_export.py": "0283fb329de18570294e091f45cef004b6156be4b533fd7532ea5846a57c6ebd",
+      "legacy_loras.json": "c92d00c336829ae7dfca1c39374e151cd8af275dd4b2f124798f3d770574cb88"
+    }
+  },
+  "captions": {
+    "clip_length_seconds": 0.5,
+    "ass_ranges": [
+      [
+        "0:00:00.00",
+        "0:00:00.40"
+      ],
+      [
+        "0:00:00.40",
+        "0:00:00.65"
+      ]
+    ],
+    "rendered_outro_overrun_seconds": 0.15,
+    "minute_rollover_59_999": "0:00:60.00",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sha256": {
+      "captions.py": "7da3be47d66027904c9d64d3ca01de76350dd96decd5c8dfa33179968e93b5ca"
+    }
+  },
+  "lr-asd": {
+    "torch": "2.10.0+cu130",
+    "threads": 2,
+    "audio_rows": 32,
+    "visual_frames": 8,
+    "output_shapes": [
+      [
+        8,
+        128
+      ],
+      [
+        8,
+        128
+      ]
+    ],
+    "cold_forward_ms": 138.44429999880958,
+    "four_row_audio": "RuntimeError",
+    "sixteen_row_audio": "RuntimeError",
+    "scope": "Randomly initialized CPU shape check only; no active-speaker accuracy measurement.",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sha256": {
+      "model/Model.py": "7c2225fd03b4de081d2b01463d626371b4c344d72d990daaa47f9e5a2abe6682",
+      "model/Encoder.py": "4d3b03584c6329b5710488cd35192e41ea42e48eb3d5a91afe81a1bedecfe493",
+      "model/Classifier.py": "76d6e0c24a30c216482acc66bc2447b9f3cc86649a842b0c2ae36a646912e0b9"
+    }
+  }
+}
