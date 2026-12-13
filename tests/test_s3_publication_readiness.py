@@ -91,6 +91,14 @@ def test_captioned_master_has_its_own_readiness(s2, approved):
     assert burned["sha256"] != plain["sha256"]
 
 
+def test_processing_permission_alone_cannot_authorize_distribution(s2, approved):
+    set_rights(s2, "OWN", "Clipping only", "Original grant")
+    with write_transaction(s2.engine) as conn:
+        conn.execute(update(Artifact).where(Artifact.id == s2.source_id).values(
+            rights_attested_by="policy:permitted-original"))
+    refused("RIGHTS_UNKNOWN", check, s2, approved)
+
+
 def test_current_attestation_controls_readiness_instead_of_run_snapshot(s2, approved):
     item, _, _ = approved
     assert item["rights_class_snapshot"] == "OWN"

@@ -235,7 +235,9 @@ export const useRunDetail = (slug: string, runId: string | null) =>
     queryKey: keys.run(slug, runId ?? ""),
     queryFn: () => api<RunDetail>(`/api/accounts/${slug}/discovery/runs/${runId}`),
     enabled: Boolean(runId),
-    refetchInterval: (q) => (runIsActive(q.state.data?.run) ? 2000 : false),
+    refetchInterval: (q) => (runIsActive(q.state.data?.run) || q.state.data?.results.kept.some(
+      item => item.original && !["COMPLETED","FAILED","DEAD_LETTER","CANCELLED"].includes(item.original.state)
+    ) ? 2000 : false),
   });
 
 function useDiscoveryMutation<V, R>(slug: string, fn: (vars: V) => Promise<R>) {

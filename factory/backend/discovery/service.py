@@ -15,6 +15,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from factory.backend.ai import budget
+from factory.backend.discovery.acquisition import attach_transfers
 from factory.backend.ai.registry import ProviderRegistry, UnknownProvider
 from factory.backend.ai.roles import AIRole, RoutingError, load_routing_file, route_for
 from factory.backend.config.enums import EntityStatus
@@ -165,6 +166,7 @@ def run_detail(engine: Engine, settings: Settings, ctx: AccountContext, run_id: 
         if run is None:
             raise run_svc.RunError("RUN_NOT_FOUND", "No such discovery run for this account.", status=404)
         results = views.run_results(conn, ctx.id, run_id, rank_cfg, utcnow())
+        attach_transfers(conn, ctx.id, run, results["kept"])
     return {"run": run, "results": results}
 
 
