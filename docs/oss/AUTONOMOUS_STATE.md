@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 128–132
+
+The [batch report](OSS_RANKS_128_TO_132_20261213.md) closes ranks 128–132. Windows ran exact evidence manifest, transcript offset and shot validator leaves. OpenChatCut and the Social Media Agent received source reviews. The portfolio now records 89 documentation-only, 86 source-only and 126 runtime-evidenced GitHub projects. Resume at LightX2V, rank 133. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 123–127
 
 The [batch report](OSS_RANKS_123_TO_127_20261213.md) closes ranks 123–127. Windows ran a Revideo placement fixture. VACE keeps existing real Diffusers GPU and opt-in Factory pilot evidence. HunyuanVideo, LottieFiles and MAGI-1 were source reviews. Ranks 118–127 share one evidence PR. The portfolio now records 94 documentation-only, 84 source-only and 123 runtime-evidenced GitHub projects. Resume at threejs-game-skills, rank 128. This is stacked on [#223](https://github.com/nugamak/AIContentFactory/pull/223) at `fb9556ed7b1ad00145f9ad73ba4682dde3993385`. Keep separate CI receipts for each actual head and base.
