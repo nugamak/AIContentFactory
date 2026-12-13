@@ -147,16 +147,26 @@ def _new_entry(conn, account, profile, day, timezone):
     if timezone != profile["timezone"]:
         fail("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
     instant = scheduled_utc(f"{day}T{profile['local_time']}", timezone)
-    existing = conn.execute(select(entries).where(entries.c.account_id == account, entries.c.day == str(day))).mappings().one_or_none()
+    existing = _entry_for_day(conn, account, day)
     if existing:
         if existing["profile_version"] != profile["version"]:
             fail("DAILY_DAY_ALREADY_PINNED")
         return existing
     frozen = _plan(conn, account, profile["plan_id"], profile["plan_version"])
     brief = make_brief(account, day, frozen, profile["topics"], timezone)
+    return _store_entry(conn, account, day, profile["version"], profile["plan_id"],
+                        profile["plan_version"], frozen["sha256"], instant, brief)
+
+
+def _entry_for_day(conn, account, day):
+    return conn.execute(select(entries).where(
+        entries.c.account_id == account, entries.c.day == str(day))).mappings().one_or_none()
+
+
+def _store_entry(conn, account, day, profile_version, plan_id, plan_version, digest, instant, brief):
     key = new_ulid()
-    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), profile_version=profile["version"],
-        plan_id=profile["plan_id"], plan_version=profile["plan_version"], plan_sha256=frozen["sha256"],
+    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), profile_version=profile_version,
+        plan_id=plan_id, plan_version=plan_version, plan_sha256=digest,
         scheduled_at=instant, brief=brief))
     return _entry(conn, account, key)
 

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { Badge, Button, Card, Field } from "../components/primitives";
 import { ErrorState } from "../components/states";
@@ -13,6 +13,7 @@ import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 import { DailyScriptProposal } from "./DailyScriptProposal";
 import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
+import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
 type AutoPolicy={rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
@@ -25,7 +26,7 @@ type Entry={id:string;day:string;scheduled_at:string;plan_name:string;character_
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
   candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
-  brief?:{cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
+  brief?:{launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
@@ -50,11 +51,14 @@ export function SocialDaily({slug,masters,dedicated=false}:{slug:string;masters:
 
 function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), cache=useQueryClient(), key=["social-daily",slug], root=dailyPath(slug);
+  const [params,setParams]=useSearchParams();
+  const fromTemplate=dedicated && params.has("template");
+  const selectedTemplate=fromTemplate ? templateSelection(params) : null;
   const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
   const pinned=q.data?.profile;
   const template=useQuery({
     queryKey:["daily-launch-template",slug,pinned?.plan_id,pinned?.plan_version],
-    enabled:!!pinned && (dedicated || !!pinned.automation), retry:false,
+    enabled:!fromTemplate && !!pinned && (dedicated || !!pinned.automation), retry:false,
     queryFn:({signal})=>api<Revision<Compiled>>("/api/accounts/"+encodeURIComponent(slug)+"/creative-library/documents/plan/"+
       encodeURIComponent(pinned!.plan_id)+"?version="+pinned!.plan_version,"GET",undefined,{signal}),
   });
@@ -124,14 +128,22 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
-  const entries = data.entries.length > 0 && <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
-    sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul>;
+  const renderEntry = (e:Entry) => <li key={e.id} id={"daily-entry-"+e.id} tabIndex={-1}><DailyEntry entry={e} slug={slug}
+    sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>;
+  if(fromTemplate)return <div className="stack social-daily">
+    <Link to={accountPath(slug,"daily")}>{t("Открыть обычный Daily","Open the Daily workspace")}</Link>
+    {selectedTemplate ? <DailyTemplateLaunch<Entry> key={slug+":"+selectedTemplate.plan_id+":"+selectedTemplate.plan_version}
+      root={root} selection={selectedTemplate} timezone={data.timezone} day={params.get("day")??dateInput(data.timezone)}
+      setDay={day=>setParams(current=>{const next=new URLSearchParams(current);next.set("day",day);return next;},{replace:true})}
+      onPrepared={()=>cache.invalidateQueries({queryKey:key,exact:true})} renderEntry={renderEntry}/>
+      : <p role="alert">{t("Откройте Daily из сохранённой версии шаблона.","Open Daily from a saved template version.")}</p>}
+  </div>;
   return <div className="stack social-daily">
     {dedicated ? <div className="social-grid">
       <Card title={t("Подготовка задания", "Assignment")}>{schedule}</Card>
       <Card title={t("Профиль выпусков", "Daily profile")}>{profile}</Card>
     </div> : <>{profile}{schedule}</>}
-    {entries}
+    {data.entries.length > 0 && <ul className="social-list">{data.entries.map(renderEntry)}</ul>}
   </div>;
 }
 
@@ -213,6 +225,7 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
   const t=useLocalCopy(), [choice,setChoice]=useState(""),[confirmed,setConfirmed]=useState(false),[selected,setSelected]=useState("");
   const [prepared,setPrepared]=useState<PreparedSource>(), [occupied,setOccupied]=useState(false);
   const path="/entries/"+encodeURIComponent(e.id);
+  const localTemplate=e.brief?.launch_origin==="LOCAL_TEMPLATE";
   const retryPreview=!!e.job_id&&["CANCELLED","FAILED","DEAD_LETTER"].includes(e.job_state??"");
   const matches=e.candidate_runs??[];
   const candidates=[...matches,...sources.filter(s=>!matches.some(m=>m.id===s.id))];
@@ -245,13 +258,14 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
           <p><code>{id}</code></p><code>{pin.sha256}</code></li>)}</ul></details>}</details>}
     <a download href={dailyPath(slug)+path+"/production.json"}>
       {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
-    <DailyAssembly root={dailyPath(slug)+path} slug={slug} canReview={e.source_mode==="WHOLE"||(!e.run_id&&!occupied&&!prepared)}
-      canUse={!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
-    <DailyScriptProposal root={dailyPath(slug)+path} slug={slug}/>
-    {!e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
+    <DailyAssembly root={dailyPath(slug)+path} slug={slug} localTemplate={localTemplate}
+      canReview={e.source_mode==="WHOLE"||(!e.run_id&&!occupied&&!prepared)}
+      canUse={!localTemplate&&!e.run_id&&!occupied&&!prepared} onUse={setPrepared}/>
+    {!localTemplate && <DailyScriptProposal root={dailyPath(slug)+path} slug={slug}/>}
+    {!localTemplate && !e.run_id && <DailySourceImport key={slug+":"+e.id+":"+(prepared?.sha256??"file")} slug={slug} entry={e.id} busy={busy}
       prepared={prepared} clipMinimum={clipMinimum} onOccupied={setOccupied} onClearPrepared={()=>setPrepared(undefined)}
       bind={(runId,digest)=>send(path+"/bind-run","POST",{run_id:runId,confirmed_source_sha256:digest})}/>}
-    {e.stage==="PLANNED"&&!e.preview_sha256 && <Button size="sm" disabled={busy||["QUEUED","LEASED","RUNNING"].includes(e.job_state??"")}
+    {!localTemplate && e.stage==="PLANNED"&&!e.preview_sha256 && <Button size="sm" disabled={busy||["QUEUED","LEASED","RUNNING"].includes(e.job_state??"")}
       onClick={()=>send(path+"/render","POST",retryPreview?{previous_job_id:e.job_id}:{})}>
       {retryPreview?t("Повторить подготовку тестового видео","Retry mock preview"):t("Подготовить тестовое видео","Render mock preview")}</Button>}
     {e.job_state && <small>{t("Задание","Job")} · {e.job_state}</small>}
@@ -259,7 +273,7 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
       <video controls preload="none" width="320" src={dailyPath(slug)+path+"/preview.mp4"} aria-label={t("Локальное тестовое видео","Local mock preview")}/>
       <p><a download href={dailyPath(slug)+path+"/preview.mp4"}>{t("Сохранить тестовый MP4","Download mock MP4")}</a> ·
         {" "}<Link to={accountPath(slug)}>{t("Импорт в S1","Import into S1")}</Link></p></details>}
-    {!e.run_id && <div className="stack-sm"><Field htmlFor={"run-"+e.id} label={t("Прогон этого аккаунта","Run in this account")}>
+    {!localTemplate && !e.run_id && <div className="stack-sm"><Field htmlFor={"run-"+e.id} label={t("Прогон этого аккаунта","Run in this account")}>
       <select id={"run-"+e.id} className="input" value={source?choice:""} onChange={ev=>{setChoice(ev.target.value);setConfirmed(false);}}>
         <option value="">{t("Выберите источник","Choose a source")}</option>
         {candidates.map(r=><option key={r.id} value={r.id+"@"+(r.source_sha256??e.preview_sha256)}>{r.title || r.id} · {r.id}</option>)}</select></Field>

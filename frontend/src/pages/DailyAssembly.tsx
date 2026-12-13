@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, downloadEditSource, errorMessage } from "../api/client";
+import { api, ApiError, downloadEditSource, errorMessage } from "../api/client";
 import type { JobState } from "../api/types";
 import { Button, Field } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -11,6 +11,7 @@ import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } f
 import { DailyReturnedTake } from "./DailyReturnedTake";
 import { DailyComfyTake } from "./DailyComfyTake";
 import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
+import { LocalEditPreflight, readyLocalEdit, type LocalEditQuote } from "./DailyTemplateLaunch";
 
 type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
@@ -19,13 +20,14 @@ type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:stri
 type CaptionPosition = "top"|"middle"|"bottom";
 interface Edition {job_id:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
   caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; source_timeline_available?:boolean; shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
+interface Options { packet_sha256:string; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
+  shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:JobState|"NOT_STARTED"|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
-interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean }
+interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean; localTemplate?:boolean }
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
 
@@ -67,7 +69,7 @@ export function DailyAssembly(props: Props) {
   </details>;
 }
 
-function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
+function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const t=useLocalCopy(), form=useId(), lock=useRef(false);
   const {t:messages}=useI18n();
   const cache=useQueryClient();
@@ -102,6 +104,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   },[canUse]);
   useEffect(()=>()=>{transfer.current?.abort();submitting.current?.abort();},[]);
   const packet=options.data?.packet_sha256;
+  const quote=options.data?.template_preflight;
+  const startBlocked=!!localTemplate && (options.isFetching || !readyLocalEdit(quote));
   const confirmed=!!packet && confirmedPacket===packet;
   const sendToReview=!!packet && reviewConsentPacket===packet;
   const record=job.data, running=active(record?.state), manualRetry=retryable(record?.state);
@@ -109,7 +113,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
-  const canSendAutomatically=canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
+  const canSendAutomatically=!localTemplate && canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
     const line=local[s.scene_id];
     return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
       !!s.saved_dialogue && line?.caption.trim()===s.saved_dialogue && !!line.evidence.trim() && !!(line.file || line.grant);
@@ -147,7 +151,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   }
   const submit=useMutation({retry:false,mutationFn:async(throughReview:boolean)=>{
     const data=options.data;
-    if(!data || !complete || !confirmed || !validBanner(banner) || (wav && !evidence.trim())) throw new Error(t("Проверьте выбор кадров и права.","Check your selected media and rights."));
+    if(!data || startBlocked || !complete || !confirmed || !validBanner(banner) || (wav && !evidence.trim())) throw new Error(t("Проверьте исполнителя, выбор кадров и права.","Check the provider, selected media and rights."));
     const control=new AbortController(); submitting.current=control;
     let narration=bed;
     if(wav) {
@@ -174,6 +178,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       partner={...grant,digest};
     }
     const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
+      ...(localTemplate && quote ? {preflight_sha256:quote.preflight_sha256} : {}),
       ...(partner ? {partner_banner:partner} : {}),
       ...(captionPosition !== "bottom" ? {caption_position:captionPosition} : {}),
       push_in_shots:data.shots.filter(s=>pushIn[s.scene_id] && s.options.some(o=>o.digest===choices[s.scene_id] && o.media==="image")).map(s=>s.number),
@@ -198,6 +203,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   const disabled=submit.isPending||running||job.isError||!record;
   const receipt=record?.receipt;
   const ready=record?.state==="COMPLETED" && !!record.job_id && !!receipt;
+  const assemblyError=submit.error??job.error;
+  const staleQuote=assemblyError instanceof ApiError && ["CUT_TEMPLATE_PREFLIGHT_CHANGED","DAILY_TEMPLATE_EDIT_UNAVAILABLE","SOCIAL_FACTORY_STOPPED"].includes(assemblyError.code??"");
   const url=(kind:string)=>root+"/assembly/"+kind+"?job_id="+encodeURIComponent(record?.job_id??"");
   const review = useMutation({retry:false,mutationFn:async()=>{
     if(!ready || !receipt || !record.job_id || rightsForJob!==record.job_id) throw new Error(t("Подтвердите права.","Confirm your rights."));
@@ -222,6 +229,12 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
   }
   return <div className="stack-sm">
     <p>{t("Для каждой сцены выберите своё изображение или видео. Локальный монтаж использует тайминг раскадровки.","Choose an image or video you can use for each shot. The local edit follows the storyboard timing.")}</p>
+    {localTemplate && <div>
+      <LocalEditPreflight quote={quote}/>
+      <Button variant="ghost" disabled={options.isFetching || submit.isPending} onClick={()=>{submit.reset();void refreshOptions();}}>
+        {t("Повторить проверку монтажа","Recheck local edit")}
+      </Button>
+    </div>}
     {options.isLoading && <span role="status">{t("Загрузка кадров…","Loading shot sources…")}</span>}
     {options.error && <p role="alert">{errorMessage(options.error)}</p>}
     {!!options.data?.history?.length && <label>{t("Восстановить выбор из сборки","Restore selections from an edit")}
@@ -239,7 +252,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
         root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id}
         direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
         imported={shot.options.filter(o => o.grant_sha256)}/>}
-      {options.data && <DailyComfyTake key={options.data.packet_sha256 + ":comfy:" + shot.scene_id}
+      {!localTemplate && options.data && <DailyComfyTake key={options.data.packet_sha256 + ":comfy:" + shot.scene_id}
         root={root} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
         attached={sha => void refreshOptions().then(result => {
           if (!result.data?.shots.find(s => s.scene_id === shot.scene_id)?.options.some(o => o.digest === sha)) return;
@@ -253,7 +266,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
           {" "}{t(`Плавно приблизить изображение в сцене ${shot.number} (1,25×)`,`Zoom in on shot ${shot.number} (1.25×)`)}</label>}
       {choices[shot.scene_id] && <details key={inputVersion+choices[shot.scene_id]!+!!pushIn[shot.scene_id]}>
         <summary>{t("Реплика выбранного дубля","Selected take dialogue")}</summary>
-        {options.data && shot.speech && <DailyShotVoice root={root} packet={options.data.packet_sha256}
+        {!localTemplate && options.data && shot.speech && <DailyShotVoice root={root} packet={options.data.packet_sha256}
           scene={shot.scene_id} speech={shot.speech} disabled={disabled}
           useLine={file => lineChange(shot.scene_id,{file,grant:undefined,rights:"OWN",evidence:"",caption:""})}/>}
         <input aria-label={t("Реплика WAV","Dialogue WAV")} type="file" accept=".wav" disabled={disabled}
@@ -311,7 +324,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
         "The Inter caption font failed verification. Restore the font from the same version of Factory.")}</p>}
     {manualRetry && <p>{t("Повторите локальную сборку. Когда ролик готов, подтвердите права и отправьте его в Review.",
       "Retry the local edit. When it is ready, confirm rights and send the video to Review.")}</p>}
-    <div><Button disabled={disabled||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
+    <div><Button disabled={disabled||startBlocked||!complete||!confirmed||!validBanner(banner)||!!(wav&&!evidence.trim())} onClick={()=>{
       if(lock.current)return;lock.current=true;submit.mutate(automatic);
     }}>{automatic?t("Собрать и передать в Review","Assemble and send to Review"):
       manualRetry?t("Повторить локальную сборку","Retry the local edit"):t("Собрать 15-секундное видео","Render 15-second video")}</Button></div>
@@ -321,7 +334,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       ? t("Не начата","Not started") : messages.enums.jobState[record.state]}</p>}
     {record?.error_code && <details><summary>{t("Код ошибки","Error code")}</summary>
       <code translate="no">{record.error_code}</code></details>}
-    {(submit.error||job.error) && <p role="alert">{errorMessage(submit.error??job.error)}</p>}
+    {assemblyError && <p role="alert">{staleQuote
+      ? t("Проверка монтажа устарела. Проверьте исполнителя и стоимость заново.",
+          "The edit check is stale. Check the provider and cost again.") : errorMessage(assemblyError)}</p>}
     {(job.isError||options.isError) && <Button variant="ghost" onClick={()=>{void job.refetch();void options.refetch();}}>
       {t("Обновить сведения","Refresh details")}</Button>}
     {problem && <p role="alert">{problem}</p>}
