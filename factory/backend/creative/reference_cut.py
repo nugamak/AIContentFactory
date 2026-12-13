@@ -77,7 +77,12 @@ def _eligible(ref, current):
 
 def selection_options(conn, slug, packet):
     """Return only unambiguous, currently eligible visual choices for each frozen shot."""
-    account, shots, _, current = _context(conn, slug, packet)
+    choices, _ = selection_options_with_dimensions(conn, slug, packet)
+    return choices
+
+
+def selection_options_with_dimensions(conn, slug, packet):
+    account, shots, size, current = _context(conn, slug, packet)
     digests = {r["digest"] for shot in shots for r in shot["references"]}
     available = set(conn.scalars(select(CreativeReference.digest).where(
         CreativeReference.account_id == account, CreativeReference.digest.in_(digests),
@@ -94,7 +99,7 @@ def selection_options(conn, slug, packet):
                        for (scene, digest), (grant, identity) in imported.items() if scene == shot["scene_id"])
         choices.append({"number": shot["number"], "scene_id": shot["scene_id"], "prompt": shot["prompt"],
                         "direction_sha256": _direction_key(shot), "options": options})
-    return choices
+    return choices, size
 
 
 def _direction_key(shot):
