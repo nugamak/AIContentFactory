@@ -225,6 +225,7 @@ export const en = {
       overview: "Overview",
       dashboard: "Dashboard",
       accounts: "Accounts",
+      workspace: "Workspace",
       daily: "Daily production",
       discovery: "Discovery",
       creativeLibrary: "Creative Library",

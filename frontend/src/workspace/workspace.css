@@ -1,0 +1,41 @@
+.workdesk { display:grid; gap:24px; min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+.workdesk :is(.desk-head,.desk-tools,.desk-tabs,.desk-links) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.desk-head h1 {font-size:clamp(25px,3vw,34px);letter-spacing:-.04em}
+.desk-head span,.desk-grid small {font-size:13px;font-weight:600;color:var(--accent-2)}
+.workdesk a {color:var(--accent-2);display:inline-flex;align-items:center;gap:7px;min-height:40px;font-weight:600}
+.workdesk svg {width:18px;height:18px;flex:none}
+.desk-tabs {border-bottom:1px solid var(--line);padding-bottom:12px}
+.workdesk :is(.desk-links,.desk-tabs) a,.desk-tools button {border-radius:var(--r-md);padding:9px 13px;color:var(--text-2);background:var(--surface-1);cursor:pointer;border:1px solid transparent;min-height:40px;font-weight:600}
+.workdesk .desk-tabs a[aria-current],.desk-tools button[aria-pressed=true] {color:var(--text);border-color:var(--accent-line);background:var(--accent-dim)}
+.workdesk .desk-tabs a[aria-current] svg {color:var(--accent-2)}
+.workdesk :is(.desk-tabs a,.desk-tools button,.desk-links a):hover {background:var(--surface-3);color:var(--text)}
+.desk-tools label {flex:1 1 240px;min-width:0;background:var(--surface-0);border:1px solid var(--line-control);border-radius:var(--r-md);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--text-2)}
+.desk-tools input {background:none;border:0;color:var(--text);width:100%;min-width:0;min-height:42px}
+.workdesk :is(a,button,input,textarea,select,summary):focus-visible {outline:2px solid var(--accent-2);outline-offset:3px}
+.desk-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,274px),1fr));gap:18px;align-items:stretch}
+.desk-grid article,.workdesk>section {min-width:0;display:flex;align-items:flex-start;flex-direction:column;gap:12px;background:var(--surface-1);border:1px solid var(--line);padding:18px;border-radius:var(--r-lg)}
+.workdesk h2 {font-size:18px;line-height:1.3;letter-spacing:-.025em}
+.workdesk p {color:var(--text-2);line-height:1.6;margin:0}
+.desk-grid article>a {margin-top:auto}
+.desk-grid article:focus-within {border-color:var(--accent-line)}
+.desk-row {display:flex!important;justify-content:space-between;width:100%;border-top:1px solid var(--line);padding-top:10px}
+.desk-art {width:100%;aspect-ratio:16/9;max-height:210px;border-radius:8px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 68% 28%,var(--surface-3),var(--bg));isolation:isolate;color:var(--accent)}
+.desk-art b {position:absolute;top:10px;left:10px;color:var(--text);font:500 12px var(--font-mono);background:var(--bg);padding:4px 8px;border-radius:6px}
+.desk-art:before,.desk-art:after {content:"";position:absolute}
+.desk-art>div {display:none}
+.art-voice>div,.art-mix>div {width:85%;height:72%;display:flex;align-items:center;justify-content:space-between}
+.desk-art i {background:linear-gradient(var(--accent-2),var(--accent));width:2.6%;border-radius:12px}
+.art-mix>div {transform:skewY(-12deg);height:44%;filter:drop-shadow(0 26px 0 var(--info))}
+.art-short:before {height:69%;aspect-ratio:9/16;border-radius:9px;transform:rotate(15deg);background:linear-gradient(150deg,var(--accent-2),var(--accent) 56%,var(--bg) 57%);border:2px solid var(--accent-2);box-shadow:-15px 3px 0 var(--surface-3),-17px 3px 0 var(--text-3),-30px 6px 0 var(--surface-2),-32px 6px 0 var(--line-3)}
+.art-short:after {border:13px solid transparent;border-left:20px solid var(--text);transform:translateX(10px)}
+.art-captions:before {content:"Aa";font-size:clamp(52px,6vw,84px);font-weight:780;letter-spacing:-.06em;line-height:1;color:var(--text);border-bottom:5px solid var(--accent)}
+.art-avatar:before {width:28%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 26%,var(--accent-2),var(--accent) 32%,var(--bg) 74%);box-shadow:0 65px 0 23px var(--surface-3)}
+.art-avatar:after {width:34%;height:75%;border:1px solid var(--accent-2);border-radius:50%;transform:rotate(55deg)}
+.art-cut:before {width:92%;height:36%;border-block:6px dashed var(--text-3);padding-block:5px;background:repeating-linear-gradient(90deg,var(--surface-3) 0 19%,var(--bg) 19% 20%) content-box;transform:rotate(-12deg)}
+.art-cut:after {height:66%;width:2px;background:var(--accent);box-shadow:0 0 9px var(--accent)}
+@media(max-width:600px){
+  .workdesk {gap:16px}
+  .workdesk .desk-tabs,.desk-tools {gap:6px}
+  .workdesk :is(.desk-links,.desk-tabs) a,.desk-tools button {padding:8px 10px}
+  .desk-grid article,.workdesk>section {padding:14px}
+}

@@ -59,6 +59,7 @@ export const UPCOMING: (NavItem & { key: UpcomingKey; soon: number })[] = [
 /** Sections of one Content Account; they live under /a/&lt;slug&gt;/ (spec §7 scope list). */
 export const ACCOUNT_NAV: NavItem[] = [
   { to: "overview", key: "overview", icon: CircleUser },
+  { to: "workspace", key: "workspace", icon: Sparkles },
   { to: "daily", key: "daily", icon: CalendarDays },
   { to: "discovery", key: "discovery", icon: Compass },
   { to: "creative-library", key: "creativeLibrary", icon: LayoutTemplate },

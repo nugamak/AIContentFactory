@@ -225,6 +225,7 @@ export const ru: Messages = {
     items: {
       review: "Студия клипов",
       overview: "Обзор аккаунта",
+      workspace: "Студия",
       dashboard: "Обзор фабрики",
       accounts: "Аккаунты",
       daily: "Ежедневные выпуски",
