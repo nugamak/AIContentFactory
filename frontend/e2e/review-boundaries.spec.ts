@@ -4,8 +4,25 @@ import type { ReviewRun } from "../src/review/types";
 
 // Synthetic DTO acceptance only. No Factory server, private media or worker is used.
 test.use({ serviceWorkers: "block" });
+function cueAudio() {
+  const pcm = Buffer.alloc(40_000, 128); // Five seconds of unsigned 8-bit PCM at 8 kHz.
+  const header = Buffer.alloc(44);
+  header.write("RIFF");
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24);
+  header.writeUInt32LE(8000, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
 async function setup(page: Page, language: "en" | "ru" = "en", seed = false, untimed: number[] = [],
-  durations: Record<number, number> = {}) {
+  durations: Record<number, number> = {}, media = false) {
   const f = reviewFixture();
   const data = fixtureResponses();
   const currentRange = { ...f.edit.range, first_word: 3, last_word: 8,
@@ -23,6 +40,8 @@ async function setup(page: Page, language: "en" | "ru" = "en", seed = false, unt
   const item = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0]!.items[0]!;
   Object.assign(item, { item_version: seed ? 1 : 2, current_edit_version_id: seed ? null : version.id,
     edit: seed ? { ...f.item.edit, persisted: false, version_no: null } : { ...f.item.edit, range: currentRange, version_no: 2 } });
+  if (media) item.preview = { available: true, artifact_id: "fixture-preview" };
+  const audio = media ? cueAudio() : null;
   data["/api/ui/preferences"] = { language };
   let artifact = "fixture-master-v2";
   data[f.path + "/approval-render"] = { item_version: seed ? 1 : 2, approval_render: seed
@@ -39,6 +58,15 @@ async function setup(page: Page, language: "en" | "ru" = "en", seed = false, unt
       audit.mutations.push(request.method() + " " + url.pathname);
       return route.fulfill({ status: 409, json: { detail: { code: "STALE_VERSION", message: "FIXTURE conflict" } } });
     }
+    if (audio && (url.pathname === f.path + "/preview" || url.pathname.startsWith(f.path + "/approval-renders/"))) {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers()["range"] ?? "");
+      if (!range) return route.fulfill({ contentType: "audio/wav", headers:{"Accept-Ranges":"bytes"}, body:audio });
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]),audio.length-1) : audio.length-1;
+      return route.fulfill({status:206,contentType:"audio/wav",headers:{
+        "Accept-Ranges":"bytes","Content-Range":`bytes ${start}-${end}/${audio.length}`,
+      },body:audio.subarray(start,end+1)});
+    }
     if (url.pathname.startsWith(f.path + "/approval-renders/")) return route.fulfill({ status: 204 });
     if (url.pathname in data) return route.fulfill({ json: data[url.pathname] });
     audit.unexpected.push(url.pathname); return route.fulfill({ status: 418 });
@@ -54,6 +82,48 @@ function readOnly(audit: Awaited<ReturnType<typeof setup>>["audit"]) {
   expect(audit.mutations).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
 }
 for (const language of ["en", "ru"] as const) {
+  test(`FIXTURE warning seeks only the source preview at saved and draft points (${language})`, async ({page}) => {
+    const ru = language === "ru";
+    await page.setViewportSize({width:ru ? 390 : 1280,height:900});
+    const {audit,f} = await setup(page, language, false, [3,7,10,11], {6:10_600_000}, true);
+    const video = page.locator("video");
+    const saved = page.locator(".review-saved-cut");
+    const draft = page.locator(".review-draft-cut");
+    const master = page.getByRole("button",{name:ru ? "Текущий master" : "Current master",exact:true});
+    const preview = page.getByRole("button",{name:ru ? "Превью S1" : "S1 preview",exact:true});
+    const approval = page.getByRole("button",{name:ru ? "Одобрить master" : "Approve master",exact:true});
+    const last = page.getByLabel(ru ? "Последнее слово" : "Last word",{exact:true});
+
+    async function expectSourceAt(seconds: number) {
+      await expect(video).toHaveAttribute("src",f.path+"/preview");
+      await expect.poll(() => video.evaluate((v:HTMLVideoElement) => v.currentTime)).toBeCloseTo(seconds,2);
+      await expect.poll(() => video.evaluate((v:HTMLVideoElement) => v.paused)).toBe(true);
+      await expect(approval).toBeDisabled();
+      await expect(page.locator(".review-seek-notice")).toContainText(ru ? "Предпросмотр предложения открыт" : "Suggestion preview is positioned");
+    }
+    await master.click();
+    await expect(video).toHaveAttribute("src",f.path+"/approval-renders/fixture-master-v2");
+    await saved.getByRole("button",{name:ru ? "К началу в предпросмотре" : "Go to opening in preview"}).press("Enter");
+    await expectSourceAt(1);
+    if (ru) await page.getByRole("tab",{name:"Границы",exact:true}).click();
+    await saved.getByRole("button",{name:ru ? "К слову в предпросмотре" : "Go to word in preview"}).click();
+    await expectSourceAt(2.5);
+    if (ru) await page.getByRole("tab",{name:"Границы",exact:true}).click();
+    await last.selectOption("7");
+    await draft.getByRole("button",{name:ru ? "К концу в предпросмотре" : "Go to ending in preview"}).click();
+    await expectSourceAt(3);
+    if (ru) await page.getByRole("tab",{name:"Границы",exact:true}).click();
+    await last.selectOption("10"); // Exactly the end of the source preview.
+    await draft.getByRole("button",{name:ru ? "К концу в предпросмотре" : "Go to ending in preview"}).click();
+    await expectSourceAt(4.5);
+    if (ru) await page.getByRole("tab",{name:"Границы",exact:true}).click();
+    await last.selectOption("11");
+    await expect(draft.getByRole("button",{name:ru ? "К концу в предпросмотре" : "Go to ending in preview"})).toHaveCount(0);
+    await expect(saved).toContainText("v2");
+    await expect(preview).toHaveAttribute("aria-pressed","true");
+    readOnly(audit);
+  });
+
   test(`FIXTURE advisory long word follows the selected cut (${language})`, async ({ page }) => {
     const ru = language === "ru";
     await page.setViewportSize({ width: ru ? 390 : 1280, height: 900 });
