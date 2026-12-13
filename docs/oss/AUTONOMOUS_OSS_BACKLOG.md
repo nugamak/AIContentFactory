@@ -38,6 +38,7 @@
 - [Ranks 168–172](OSS_RANKS_168_TO_172_20261213.md) Windows ran ai-video-editor transient history, ConsisID image transforms and 40 FableCut playback/timeline tests. CutClaw and UniAnimate-DiT were source reviewed. Continue at SteadyDancer.
 - [Ranks 173–177](OSS_RANKS_173_TO_177_20261213.md) Windows ran exact launch cue timing, Twick gain math and the python-multipart stream parser. SteadyDancer and SkyReels-V3 were source-only. Ranks 168–177 share one evidence PR. Continue at One-to-All-Animation.
 - [Ranks 178–182](OSS_RANKS_178_TO_182_20261213.md) Windows ran exact MagoStudio ComfyUI polling/queue positions and the Seedance toolkit lens calculation. One-to-All-Animation, Autocrop-vertical and Wan-Animate-2 were source reviewed. Continue at BeatDesign.
+- [Ranks 183–187](OSS_RANKS_183_TO_187_20261213.md) Windows ran exact BeatDesign stereo mix filter, H3 Guide canvas validation, and Angelo socket rename mapping. TTM and Postmill were source-only. Ranks 178–187 share one evidence PR. Continue at kandinsky-6.
 
 ## Kanvis layers
 

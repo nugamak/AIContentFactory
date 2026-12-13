@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 183–187
+
+The [batch report](OSS_RANKS_183_TO_187_20261213.md) closes ranks 183–187. Windows ran exact BeatDesign stereo mix filter, H3 Guide canvas validation, and Angelo socket rename mapping. TTM and Postmill were source-only. Ranks 178–187 share one evidence PR. The portfolio now records 34 documentation-only, 108 source-only and 159 runtime-evidenced GitHub projects. Resume at kandinsky-6, rank 188. This is stacked on [#229](https://github.com/nugamak/AIContentFactory/pull/229) at `3785666141158498cefbf8286b75bd53fb05e9fa`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 178–182
 
 The [batch report](OSS_RANKS_178_TO_182_20261213.md) closes ranks 178–182. Windows ran exact MagoStudio ComfyUI polling/queue positions and the Seedance toolkit lens calculation. One-to-All-Animation, Autocrop-vertical and Wan-Animate-2 were source reviewed. The portfolio now records 39 documentation-only, 106 source-only and 156 runtime-evidenced GitHub projects. Resume at BeatDesign, rank 183. This is stacked on [#229](https://github.com/nugamak/AIContentFactory/pull/229) at `3785666141158498cefbf8286b75bd53fb05e9fa`. Keep separate CI receipts for each actual head and base.
