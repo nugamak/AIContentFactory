@@ -20,6 +20,7 @@
 - [Ranks 78–82](OSS_RANKS_78_TO_82_20261213.md) Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. Continue at Pipedream.
 - [Ranks 83–87](OSS_RANKS_83_TO_87_20261213.md) Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. Continue at ai-pose-gallery-zh.
 - [Ranks 88–92](OSS_RANKS_88_TO_92_20261213.md) Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. Continue at youtube-agent-skill.
+- [Ranks 93–97](OSS_RANKS_93_TO_97_20261213.md) Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. Continue at StabilityMatrix.
 
 ## Kanvis layers
 

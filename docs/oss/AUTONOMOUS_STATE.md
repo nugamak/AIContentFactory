@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 93–97
+
+The [batch report](OSS_RANKS_93_TO_97_20261213.md) closes ranks 93–97. Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. The portfolio now records 124 documentation-only, 71 source-only and 106 runtime-evidenced GitHub projects. Resume at StabilityMatrix, rank 98. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 88–92
 
 The [batch report](OSS_RANKS_88_TO_92_20261213.md) closes ranks 88–92. Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. The portfolio now records 129 documentation-only, 69 source-only and 103 runtime-evidenced GitHub projects. Resume at youtube-agent-skill, rank 93. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.
