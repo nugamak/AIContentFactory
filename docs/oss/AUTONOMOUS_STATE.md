@@ -208,3 +208,7 @@ The [operator encode comparison](https://github.com/nugamak/AIContentFactory/pul
 Daily text now uses the frozen storyboard goal and opens the saved job result in the storyboard editor. The paired real llama.cpp runs and separate job-to-version-2 browser check are recorded in [the text qualification](../LOCAL_SCRIPT_PROPOSALS.md#saved-goal-and-the-storyboard-handoff).
 
 The [ComfyUI restart trial](COMFY_SHOT_RECOVERY.json) recovered the GPU take using the UUID in the browser download after a lost submission response. Its output locator and digest survived a service restart. Daily retained the grant only on the matching scene. For the future persistent worker, record the attempt UUID before sending, save the output locator on completion and reconcile uncertain submissions with a read before offering a new attempt.
+
+## Reference video checkpoint
+
+On the `codex/oss-reference-video-catalog` branch, the bounded Windows comparison checks the original catalog probe and the selected rea-video modules against CFR and VFR source frames. The Factory prototype writes a frame bundle and enters preview, save and edit through the Creative Library API. [Pinned sources, acceptance and measurements](REFERENCE_VIDEO_CATALOG_20261213.md). Continue with an account-scoped reference grant and editable shot handoff. The normal product UI and queue have no reference-analysis feature from this branch.
