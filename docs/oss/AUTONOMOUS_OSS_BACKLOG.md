@@ -4,7 +4,8 @@
 
 - [Ranks 23–25](OSS_RANKS_23_TO_25_20261213.md) cover CrewAI, Craft Anything and LocalAI. Retain Factory's stable-ID edit versions and current rendering measurements. The [PixiJS trial](PIXIJS_SHOTPLAN.md) closes rank 26 and adapts separate pointer hit targets in the existing SVG ShotPlan stage.
 - [Ranks 27–28](OSS_RANKS_27_TO_28_20261213.md) measure LangGraph restart replay and an authored transparent Manim layer. Retain the queue and compositor.
-- [Rank 29](OSS_RANK_29_VERCEL_SKILLS_20261213.md) qualifies local skill discovery and lock-state comparison on Windows. Defer product integration and automatic installation. Next, compare SGLang's Windows support and existing GGUF compatibility with the current llama.cpp provider.
+- [Rank 29](OSS_RANK_29_VERCEL_SKILLS_20261213.md) qualifies local skill discovery and lock-state comparison on Windows. Defer product integration and automatic installation.
+- [Rank 30](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) records SGLang's GGUF and schema source support and the native Windows packaging block. Keep llama.cpp and defer engine qualification until a supported installation exists. Continue with xyflow and compare one exact affordance against the existing ShotPlan or queue UI.
 
 ## Kanvis layers
 

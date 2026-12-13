@@ -1,8 +1,12 @@
 # Autonomous continuation state
 
+## SGLang Windows package boundary
+
+The [rank 30 check](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) reviewed SGLang v1.0.0 and compared public wheel tags with the Factory Windows interpreter. The release and three mandatory platform packages had zero compatible wheels. Keep the existing llama.cpp route. Continue with xyflow at rank 31.
+
 ## Skill source and lock trial
 
-The [rank 29 check](OSS_RANK_29_VERCEL_SKILLS_20261213.md) ran Vercel Labs skills 1.10.1 on Windows. The resolver reported both paths for a duplicate and the list API detected edited files. A malformed lock silently returned untracked rows. Keep this as an isolated intake aid and preserve the Factory inventory as the audit source. Continue with SGLang at rank 30.
+The [rank 29 check](OSS_RANK_29_VERCEL_SKILLS_20261213.md) ran Vercel Labs skills 1.10.1 on Windows. The resolver reported both paths for a duplicate and the list API detected edited files. A malformed lock silently returned untracked rows. Keep this as an isolated intake aid and preserve the Factory inventory as the audit source.
 
 ## Replay and transparent asset trials
 
