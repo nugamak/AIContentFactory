@@ -17,6 +17,7 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
   shot:Shot;ratio:string;second:boolean;onChange:(value:StageLayout|null)=>void;t:Message;
 }) {
   const instructions = useId();
+  const coverageClip = useId();
   const [selected,setSelected]=useState<Marker>("primary");
   const drag=useRef<{id:number;marker:Marker}|null>(null);
   const stage=shot.stage;
@@ -34,7 +35,6 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
   const gate=rw&&rh?Math.min(36,24*rw/rh):0;
   const lens=shot.lens_mm??0;
   const slope=shot.sensor && lens>0 && (target.x!==camera.x || target.z!==camera.z)?gate/(2*lens):0;
-  const half=Math.atan(slope);
   const outside=slope>0?markers.filter((marker):marker is StageTarget=>{
     if(marker==="camera")return false;
     const point=stage[marker]!;
@@ -43,7 +43,13 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
     const lateral=dx*Math.cos(yaw)+dz*Math.sin(yaw);
     return depth<=0 || Math.abs(lateral)>depth*slope+1e-9;
   }):[];
-  const ray=(angle:number)=>[pixel(camera.x+5*Math.sin(angle)),pixel(camera.z-5*Math.cos(angle))].join(",");
+  // Continue both sides past the farthest possible marker in the 8 m square.
+  const farDepth=8*Math.SQRT2;
+  const edge=(side:number)=>{
+    const lateral=side*farDepth*slope;
+    return [pixel(camera.x+farDepth*Math.sin(yaw)+lateral*Math.cos(yaw)),
+      pixel(camera.z-farDepth*Math.cos(yaw)+lateral*Math.sin(yaw))].join(",");
+  };
   const move=(marker:Marker,next:StagePoint)=>onChange({...stage,[marker]:next});
   function movePointer(event:PointerEvent<SVGSVGElement>, marker:Marker){
     const matrix=event.currentTarget.getScreenCTM();
@@ -77,7 +83,13 @@ export function StageEditor({shot,ratio,second,onChange,t}:{
         if(drag.current?.id===e.pointerId)movePointer(e,drag.current.marker);
       }} onLostPointerCapture={()=>{drag.current=null}}>
       {Array.from({length:9},(_,i)=>{const p=pixel(i-4);return <path key={i} d={`M20 ${p}h360 M${p} 20v360`} stroke="#43606a"/>})}
-      {!!half && <polygon points={`${pixel(camera.x)},${pixel(camera.z)} ${ray(yaw-half)} ${ray(yaw+half)}`} fill="#d9a955" fillOpacity=".25"/>}
+      {slope>0 && <>
+        <defs><clipPath id={coverageClip}>
+          <rect x={pixel(-4)} y={pixel(-4)} width={pixel(4)-pixel(-4)} height={pixel(4)-pixel(-4)}/>
+        </clipPath></defs>
+        <polygon points={`${pixel(camera.x)},${pixel(camera.z)} ${edge(-1)} ${edge(1)}`}
+          clipPath={`url(#${coverageClip})`} pointerEvents="none" fill="#d9a955" fillOpacity=".25"/>
+      </>}
       <line x1={pixel(camera.x)} y1={pixel(camera.z)} x2={pixel(target.x)} y2={pixel(target.z)} stroke="#f8ce81"/>
       {markers.map(k=>{const p=stage[k]!;return <g key={k} data-marker={k}
         role="group" tabIndex={0} aria-label={k==="prop"?stage.prop_name||labels.prop:labels[k]} aria-describedby={instructions}
