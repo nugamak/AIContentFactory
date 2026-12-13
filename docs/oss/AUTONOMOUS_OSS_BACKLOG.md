@@ -10,7 +10,8 @@
 - [Ranks 35–38](OSS_RANKS_35_TO_38_20261213.md) qualify explicit spring sampling and signed pixel tolerances, and record Fish Speech and Hypit license boundaries.
 - [Ranks 39–42](OSS_RANKS_39_TO_42_20261213.md) verify transformed SVG and synthetic alignment and document dependency modeling and accessible errors.
 - [Ranks 43–46](OSS_RANKS_43_TO_46_20261213.md) verify fixture delivery outcomes, frame interpolation, receipt schema validation and speaker overlap.
-- [Ranks 47–50](OSS_RANKS_47_TO_50_20261213.md) verify a manifest cache key and an in-memory MCP receipt, and document versioning and retry policy. Continue with p5.js, Prefect, Toonflow and Node-RED.
+- [Ranks 47–50](OSS_RANKS_47_TO_50_20261213.md) verify a manifest cache key and an in-memory MCP receipt, and document versioning and retry policy.
+- [Ranks 51–54](OSS_RANKS_51_TO_54_20261213.md) verify a transparent PNG round trip and a property accessor, and document cache scope and pending-asset preflight. Continue with Motion Canvas, SAM 2, GSAP Skills and Wan2.2.
 
 ## Kanvis layers
 

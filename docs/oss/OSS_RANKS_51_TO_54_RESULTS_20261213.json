@@ -1,0 +1,23 @@
+{
+  "p5": {
+    "browser": "159.0.4402.55",
+    "browserDeviceScale": 2,
+    "width": 12,
+    "height": 8,
+    "definedAlphaPixels": 12,
+    "clearPixels": 84,
+    "pngRoundTripMatches": true,
+    "blockedExternalRequests": [
+      "https://cdn.jsdelivr.net/npm/p5@2.4.0/translations/ru-RU/extracted.json"
+    ]
+  },
+  "node_red": {
+    "platform": "win32",
+    "node": "v24.14.1",
+    "selected_version": 2,
+    "previous_duration_s": 15,
+    "missing_leaf_yields_undefined": true,
+    "missing_intermediate_throws_type_error": true,
+    "node_red_flow_run": false
+  }
+}
