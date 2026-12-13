@@ -236,7 +236,8 @@ export const useRunDetail = (slug: string, runId: string | null) =>
     queryFn: () => api<RunDetail>(`/api/accounts/${slug}/discovery/runs/${runId}`),
     enabled: Boolean(runId),
     refetchInterval: (q) => (runIsActive(q.state.data?.run) || q.state.data?.results.kept.some(
-      item => item.original && !["COMPLETED","FAILED","DEAD_LETTER","CANCELLED"].includes(item.original.state)
+      item => item.original && (item.original.production?.state === "PROCESSING" ||
+        !["COMPLETED","FAILED","DEAD_LETTER","CANCELLED"].includes(item.original.state))
     ) ? 2000 : false),
   });
 

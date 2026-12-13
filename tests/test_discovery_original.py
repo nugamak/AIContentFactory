@@ -86,7 +86,8 @@ def found(disc):
     return settings, engine, account, profile, keys
 
 
-def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monkeypatch):
+@pytest.mark.parametrize("auto", [False, True])
+def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monkeypatch, auto):
     s, engine, account, profile, keys = found
     s = activation_settings(s, tmp_path / "active").model_copy(update={"disk_critical_gb": 0.0})
     tools = ffmpeg.locate(s.ffmpeg_candidates())
@@ -97,6 +98,8 @@ def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monke
                                       "-c:v", "libx264", str(sample)]).ok
     raw = sample.read_bytes()
     item = rule(raw, keys[0])
+    if auto:
+        item['review_clip'] = dict(version=1, min_seconds=10, max_seconds=20, topic_words=['test'])
     path = "/" + item["sha256"] + ".mp4"
     with mirror({path: raw}) as (origin, calls):
         configure(s, account, profile, origin, [item])
@@ -124,6 +127,23 @@ def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monke
     assert pipeline["id"] == first["pipeline_id"] and not pipeline["paid_ai_opt_in"]
     assert pipeline["created_by"] == "policy:permitted-original"
     assert len(rows(engine, Job, Job.pipeline_id == first["pipeline_id"])) == 1
+    detail = service.run_detail(engine, s, account, run)
+    transfer, = [v["original"] for v in detail["results"]["kept"] if "original" in v]
+    assert transfer["pipeline_id"] == first["pipeline_id"]
+    assert transfer.get("production") == ({"state": "PROCESSING", "clip_id": None, "job_id": None} if auto else None)
+    if auto:
+        from factory.backend.discovery import production
+        with write_transaction(engine) as conn:
+            production.schedule(conn, pipeline, utcnow())
+            production.schedule(conn, pipeline, utcnow())
+        [preparation] = rows(engine, Job, Job.stage == production.STAGE)
+        assert preparation["payload"]["artifact_id"] == source["id"]
+        assert preparation["account_id"] == account.id
+        assert preparation["pipeline_id"] == pipeline["id"]
+        assert queue.cancel(preparation["id"])
+        detail = service.run_detail(engine, s, account, run)
+        linked, = [v["original"] for v in detail["results"]["kept"] if "original" in v]
+        assert linked["production"] == {"state": "BLOCKED", "job_id": preparation["id"], "clip_id": None}
 
 
 def test_unavailable_revoked_and_corrupt_are_independent(found, monkeypatch):
