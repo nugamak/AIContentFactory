@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 88–92
+
+The [batch report](OSS_RANKS_88_TO_92_20261213.md) closes ranks 88–92. Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. The portfolio now records 129 documentation-only, 69 source-only and 103 runtime-evidenced GitHub projects. Resume at youtube-agent-skill, rank 93. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 83–87
 
 The [batch report](OSS_RANKS_83_TO_87_20261213.md) closes ranks 83–87. Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. The portfolio now records 134 documentation-only, 67 source-only and 100 runtime-evidenced GitHub projects. Resume at ai-pose-gallery-zh, rank 88. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.

@@ -1,0 +1,67 @@
+{
+  "pose_gallery": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "sourceSha256": "3d01c6ebc5d488e4b53ab68fdc7fc71d6b7d5e014dae62c6dbc7d685063829ee",
+    "canonicalId": "factory-owned-demo",
+    "standardPath": "img/factory-demo.png",
+    "depthPath": "img/depth/factory-demo.webp",
+    "ownedUploadPreservedByDisplay": true,
+    "backupDroppedOwnedUpload": true,
+    "backupDroppedExternalSlots": true,
+    "mediaLoaded": false
+  },
+  "librosa": {
+    "platform": "Windows",
+    "librosa": "0.11.0",
+    "numpy": "2.1.2",
+    "sampleRateHz": 16000,
+    "inputSamples": 64000,
+    "stereoRelative": [
+      [
+        7808,
+        16256
+      ],
+      [
+        38272,
+        46720
+      ]
+    ],
+    "leftOnly": [
+      [
+        7808,
+        16256
+      ]
+    ],
+    "stereoAbsoluteFullScale": [
+      [
+        7808,
+        16256
+      ]
+    ],
+    "silenceRelative": [
+      [
+        0,
+        64000
+      ]
+    ],
+    "silenceAbsoluteFullScale": [],
+    "firstCallMs": 49291.157
+  },
+  "rvm": {
+    "platform": "Windows",
+    "torch": "2.10.0+cu130",
+    "sourceSha256": "7d984c58f691eb18d1ac62c00b325714dbf7f464b59ba947e56027a876474fe4",
+    "frames": 1,
+    "size": [
+      32,
+      64
+    ],
+    "guidedMAE": 9.046474588103592e-06,
+    "bilinearMAE": 0.0263671875,
+    "flatGuideMAE": 0.05079149454832077,
+    "refinementMs": 44.806,
+    "checkpointLoaded": false,
+    "recurrentMattingStarted": false
+  }
+}
