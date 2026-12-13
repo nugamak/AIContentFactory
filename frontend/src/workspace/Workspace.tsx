@@ -11,6 +11,7 @@ import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { useLocalCopy } from "../pages/socialTools";
 import { DailyEpisodes } from "../pages/DailyEpisodes";
 import { socialPath } from "../pages/socialTypes";
+import Access from "./Access";
 import "./workspace.css";
 
 export default function Workspace() {
@@ -27,15 +28,22 @@ function Desk({slug,name}:{slug:string;name:string}) {
     ["models",t("Модели","Models"),Cpu],
     ["projects",t("Проекты","Projects"),Folder],
   ] as const;
-  const page = tabs.find(a=>a[0]===params.get("tab")) ?? tabs[0];
+  const tab = params.get("tab");
+  const inAccess = tab === "access";
+  const page = tabs.find(a=>a[0]===tab) ?? tabs[0];
   // Keep the draft in this account only. Avoid loading the library on catalog-only visits.
-  const inAgent = page[0] === "agent";
+  const inAgent = !inAccess && page[0] === "agent";
   const [opened, setOpened] = useState(inAgent);
   if (inAgent && !opened) setOpened(true);
   return <div className="workdesk">
-    <div className="desk-head"><h1>{t("Студия","Workspace")}</h1><span>{name}</span><Link className="desk-access" to="/access">{t("Личный кабинет","My plan")}<ArrowUpRight aria-hidden/></Link></div>
+    <div className="desk-head">
+      <h1>{t("Студия","Workspace")}</h1><span>{name}</span>
+      <Link className="desk-access" to="?tab=access" aria-current={inAccess ? "page" : undefined}>
+        {t("Личный кабинет","My plan")}<ArrowUpRight aria-hidden/>
+      </Link>
+    </div>
     <nav className="desk-tabs" aria-label={t("Инструменты студии","Workspace tools")}>
-      {tabs.map(([key,label,Icon])=><Link aria-current={page[0]===key?"page":undefined} key={key} to={"?tab="+key}><Icon aria-hidden/>{label}</Link>)}
+      {tabs.map(([key,label,Icon])=><Link aria-current={!inAccess && page[0]===key?"page":undefined} key={key} to={"?tab="+key}><Icon aria-hidden/>{label}</Link>)}
     </nav>
     {opened && <div hidden={!inAgent}>
       <Agent slug={slug} preset={inAgent ? params.get("preset") : null}/>
@@ -43,6 +51,7 @@ function Desk({slug,name}:{slug:string;name:string}) {
     {page[0]==="skills" && <Skills slug={slug}/>}
     {page[0]==="models" && <Models/>}
     {page[0]==="projects" && <Projects slug={slug}/>}
+    {inAccess && <Access embedded/>}
   </div>;
 }
 
