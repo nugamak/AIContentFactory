@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import dataclass
 from time import monotonic
 from uuid import NAMESPACE_URL, uuid5
 
@@ -21,9 +22,27 @@ from factory.backend.review.service import ReviewError
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
 
-PROVIDER = "ComfyUI · Wan local preview"
+
+@dataclass(frozen=True)
+class WanPreset:
+    label: str
+    width: int
+    height: int
+    steps: int
+    cfg: int
+    shift: int
+    gpu_mb: int
+    decode_pixels: int
+
+
 PROFILE = "wan-gguf-144x256/1"
-GPU_MB = 3072
+DETAIL = "wan-gguf-288x512/1"
+PRESETS = {
+    PROFILE: WanPreset("ComfyUI · Wan local preview", 144, 256, 4, 4, 8, 3072, 65536),
+    # H.264 allocates a 320-pixel stride at 288 pixels. Verify visible dimensions separately.
+    DETAIL: WanPreset("ComfyUI · Wan 288 × 512", 288, 512, 16, 5, 5, 3328, 320 * 512),
+}
+GPU_MB = PRESETS[PROFILE].gpu_mb
 OBSERVE_SECONDS = 240
 _jobs = Job.__table__
 
@@ -41,7 +60,7 @@ def _scene(engine, conn, slug, entry_id, packet_sha, scene):
     return account, packet, shot, doc["plan"]["goal"]
 
 
-def _graph(packet, shot, goal, prompt_id):
+def _graph(packet, shot, goal, prompt_id, preset):
     def node(name, **inputs):
         return {"class_type": name, "inputs": inputs}
 
@@ -58,9 +77,9 @@ def _graph(packet, shot, goal, prompt_id):
             "4": node("CLIPTextEncode", clip=["2", 0], text=goal + "\n" + shot["prompt"]),
             "5": node("CLIPTextEncode", clip=["2", 0], text="text, watermark, distorted, cuts"),
             "6": node("WanVaceToVideo", positive=["4", 0], negative=["5", 0], vae=["3", 0],
-                      width=144, height=256, length=25, batch_size=1, strength=1),
-            "7": node("ModelSamplingSD3", model=["1", 0], shift=8),
-            "8": node("KSampler", model=["7", 0], seed=int(digest[:8], 16) + number, steps=4, cfg=4,
+                      width=preset.width, height=preset.height, length=25, batch_size=1, strength=1),
+            "7": node("ModelSamplingSD3", model=["1", 0], shift=preset.shift),
+            "8": node("KSampler", model=["7", 0], seed=int(digest[:8], 16) + number, steps=preset.steps, cfg=preset.cfg,
                       sampler_name="euler", scheduler="simple", positive=["6", 0], negative=["6", 1],
                       latent_image=["6", 2], denoise=1),
             "9": node("VAEDecode", samples=["8", 0], vae=["3", 0]),
@@ -85,7 +104,7 @@ def _view(row, configured, eligible=True):
     return {"configured": configured, "eligible": eligible, "job_id": row.id if row else None,
             "state": row.state if row else None, "phase": result.get("phase"),
             "prompt_id": row.payload["request"]["prompt_id"] if row else None,
-            "take_sha256": result.get("digest"),
+            "profile": row.payload["profile"] if row else None, "take_sha256": result.get("digest"),
             "reason": error[1] if error else None}
 
 
@@ -98,7 +117,10 @@ def status(engine, settings, slug, entry, packet, scene):
             if exc.code != "COMFY_SHOT_UNSUPPORTED":
                 raise
             return _view(None, configured, eligible=False)
-        return _view(conn.execute(_query(account, entry, packet, scene)).one_or_none(), configured)
+        view = _view(conn.execute(_query(account, entry, packet, scene)).one_or_none(), configured)
+        if not view["job_id"]:
+            view["detail_free_mb"] = PRESETS[DETAIL].gpu_mb + settings.gpu_vram_margin_mb
+        return view
 
 
 def enqueue(engine, settings, slug, entry, body, *, fence=None):
@@ -111,16 +133,18 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
             fence(conn)
         account, packet, shot, goal = _scene(engine, conn, slug, entry, body["packet_sha256"], body["scene_id"])
         query = _query(account, entry, packet["packet_sha256"], shot["scene_id"])
+        # A profile conflict cannot authorize a second submit for the same frozen scene.
         key = hash_payload([comfy_wire.STAGE, account, entry, packet["packet_sha256"], shot["scene_id"]])
-        prefix, request = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)))
+        profile = body.get("profile", PROFILE)
+        prefix, request = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), PRESETS[profile])
         payload = {"account_slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
                    "scene_id": shot["scene_id"], "direction_sha256": reference_cut._direction_key(shot),
-                   "account_id": account, "profile": PROFILE, "workflow_sha256": hash_payload(request),
+                   "account_id": account, "profile": profile, "workflow_sha256": hash_payload(request),
                    "port": settings.comfy_local_port, "prefix": prefix, "request": request,
                    "rights": body["rights"], "evidence": body["evidence"]}
         previous = conn.execute(query).one_or_none()
         if previous:
-            if any(previous.payload[k] != payload[k] for k in ("rights", "evidence")):
+            if any(previous.payload[k] != payload[k] for k in ("rights", "evidence", "profile")):
                 daily.fail("COMFY_EXISTING_JOB")
             return _view(previous, True)
         enqueue_in(conn, JobSpec(comfy_wire.STAGE, ResourceClass.GPU, payload, idempotency_key=key, account_id=account))
@@ -131,7 +155,10 @@ def _validated(ctx, conn):
     daily._fenced(conn, ctx.lease)
     p = ctx.payload
     account, packet, shot, _ = _scene(ctx.engine, conn, p["account_slug"], p["entry_id"], p["packet_sha256"], p["scene_id"])
-    if (account != p["account_id"] or reference_cut._direction_key(shot) != p["direction_sha256"]
+    preset = PRESETS.get(p["profile"])
+    dimensions = p["request"]["prompt"]["6"]["inputs"]
+    if (not preset or (dimensions["width"], dimensions["height"]) != (preset.width, preset.height)
+            or account != p["account_id"] or reference_cut._direction_key(shot) != p["direction_sha256"]
             or hash_payload(p["request"]) != p["workflow_sha256"]):
         daily.fail("CUT_PACKET_STALE")
     return packet, shot
@@ -205,18 +232,19 @@ def _verify_video(ctx, data):
     tools = ffmpeg.locate(ctx.settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         raise ResourceUnavailable("COMFY_MEDIA_TOOLS_REQUIRED")
+    preset = PRESETS[ctx.payload["profile"]]
     path = ctx.attempt_dir / "take.mp4"
     path.write_bytes(data)
     ctx.report_progress(deadline_in_s=55)
     try:
         probe = ffmpeg.run(tools.ffprobe, ["-v", "error", "-f", "mov", "-protocol_whitelist", "file",
-                          "-enable_drefs", "0", "-max_pixels", "65536", "-count_frames",
+                          "-enable_drefs", "0", "-max_pixels", str(preset.decode_pixels), "-count_frames",
                           "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,duration,nb_read_frames",
                           "-of", "json", str(path)], timeout=25, cancel=ctx.cancel)
     finally:
         path.unlink(missing_ok=True)
     ctx.check_cancelled()
-    expected = {"codec_type": "video", "codec_name": "h264", "width": 144, "height": 256,
+    expected = {"codec_type": "video", "codec_name": "h264", "width": preset.width, "height": preset.height,
                 "avg_frame_rate": "5/1", "duration": "5.000000", "nb_read_frames": "25"}
     if not probe.ok or probe.stderr or json.loads(probe.stdout).get("streams") != [expected]:
         raise PermanentJobError("COMFY_OUTPUT_INVALID")
@@ -234,7 +262,7 @@ def _attach(ctx, data, filename):
         grant = {k: p[k] for k in ("packet_sha256", "scene_id", "direction_sha256", "rights", "evidence")}
         attached = returned_take.attach(conn, p["account_id"], packet["packet_sha256"],
             {**shot, "direction_sha256": p["direction_sha256"]},
-            {**grant, "digest": digest, "provider": PROVIDER, "fictional_visual_only": True,
+            {**grant, "digest": digest, "provider": PRESETS[p["profile"]].label, "fictional_visual_only": True,
              "workflow_sha256": p["workflow_sha256"], "provider_job_id": p["request"]["prompt_id"], "profile": p["profile"]})
         receipt = {"phase": "ATTACHED", **attached, "filename": filename, "workflow_sha256": p["workflow_sha256"]}
         conn.execute(_jobs.update().where(_jobs.c.id == ctx.lease.job_id).values(result=receipt))
@@ -257,7 +285,7 @@ def run(ctx):
     try:
         with ctx.gpu(vram_timeout_s=5) as lock, comfy_wire.Comfy(p["port"]) as service:
             if not saved:
-                if lock.gpu is None or lock.gpu.free_mb < GPU_MB + ctx.settings.gpu_vram_margin_mb:
+                if lock.gpu is None or lock.gpu.free_mb < PRESETS[p["profile"]].gpu_mb + ctx.settings.gpu_vram_margin_mb:
                     raise ResourceUnavailable("COMFY_WAITING_FOR_VRAM")
                 if any(service.queue().values()):
                     raise ResourceUnavailable("COMFY_SERVICE_BUSY")

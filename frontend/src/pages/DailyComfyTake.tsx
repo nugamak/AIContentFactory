@@ -4,7 +4,8 @@ import { api, errorMessage } from "../api/client";
 import { useLocalCopy } from "./socialTools";
 
 type Props = {root: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
-type State = {configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
+const detailProfile = "wan-gguf-288x512/1";
+type State = {profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
   phase: string | null; prompt_id: string | null; take_sha256: string | null; reason: string | null};
 
 export function DailyComfyTake(props: Props) {
@@ -18,6 +19,7 @@ export function DailyComfyTake(props: Props) {
 
 function ComfyForm({root, packet, scene, disabled, attached}: Props) {
   const t = useLocalCopy();
+  const [detail, setDetail] = useState(false);
   const [rights, setRights] = useState("OWN");
   const [evidence, setEvidence] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -29,7 +31,8 @@ function ComfyForm({root, packet, scene, disabled, attached}: Props) {
       .includes(query.state.data?.state ?? "") ? 3000 : false});
   const {refetch} = job;
   const submit = useMutation({retry:false, mutationFn: () => api<State>(path, "POST", {
-    packet_sha256:packet, scene_id:scene, provider:"COMFYUI_LOCAL", rights, evidence:evidence.trim(), confirmed,
+    packet_sha256:packet, scene_id:scene, provider:"COMFYUI_LOCAL",
+    ...(detail ? {profile:detailProfile} : {}), rights, evidence:evidence.trim(), confirmed,
   }), onSettled: () => refetch()});
   const row = job.data;
   const phase = row?.phase;
@@ -53,6 +56,7 @@ function ComfyForm({root, packet, scene, disabled, attached}: Props) {
     {job.isPending && <p role="status">{t("Читаем состояние задачи…", "Reading job status…")}</p>}
     {(job.error || submit.error) && <p role="alert">{errorMessage(job.error ?? submit.error)}</p>}
     {row?.job_id && <><p role="status">{status}</p>
+      <p>ComfyUI · Wan · {row.profile === detailProfile ? "288 × 512" : "144 × 256"} · 5 s</p>
       <p>{t("ID ComfyUI", "ComfyUI ID")} <code>{row.prompt_id}</code></p>
       {row.reason && <small>{row.reason}</small>}
       {ready && <button type="button" disabled={disabled} onClick={() => attached(ready)}>
@@ -63,7 +67,14 @@ function ComfyForm({root, packet, scene, disabled, attached}: Props) {
       "Для генерации настройте локальный ComfyUI и GPU-воркер Factory.", "Configure local ComfyUI and the Factory GPU worker to generate.")}</p> :
       <fieldset disabled={disabled || submit.isPending || job.isError}>
         <legend>{t("Исполнитель", "Provider")}</legend>
-        <p>ComfyUI · Wan · 144 × 256 · 5 s</p>
+        <label>{t("Детализация дубля", "Take detail")} <select value={detail ? "detail" : "quick"}
+          onChange={event => { setDetail(event.target.value === "detail"); setConfirmed(false); }}>
+          <option value="quick">{t("Быстро · 144 × 256", "Fast · 144 × 256")}</option>
+          {row.detail_free_mb && <option value="detail">{t("Детальнее · 288 × 512", "More detail · 288 × 512")}</option>}
+        </select></label>
+        <small>ComfyUI · Wan · 5 s · 5 fps</small>
+        {detail && <small>{t(`Генерация займёт больше времени. Нужно ${row.detail_free_mb} МБ свободной видеопамяти.`,
+          `Generation takes longer. Requires ${row.detail_free_mb} MB of free GPU memory.`)}</small>}
         <label>{t("Права на дубль", "Take rights")} <select value={rights} onChange={event => {
           setRights(event.target.value); setConfirmed(false);
         }}><option value="OWN">{t("Собственный", "Owned")}</option><option value="LICENSED">{t("По лицензии", "Licensed")}</option></select></label>
