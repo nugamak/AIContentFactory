@@ -30,6 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
+        desktop_discovery_only=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -130,6 +131,11 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     """Only the current launcher process opts in. A shortcut always starts in CPU mode."""
     if not args:
         return local_settings(root)
+    if args == ["--discovery"]:
+        settings = local_settings(root)
+        settings.net_workers = 1
+        settings.desktop_discovery_only = True
+        return settings
     if len(args) == 2 and args[0] == "--local-cycle":
         from factory import local_cycle as cycle
 
@@ -152,6 +158,26 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     return local_settings(root, gpu_session=True, comfy_port=port)
 
 
+def _speech_location(settings: Settings):
+    from factory.backend.asr.config import asr_config
+    from factory.backend.asr.models import model_dir
+
+    pin = asr_config(settings.configs_dir).models["small"]
+    return pin, model_dir(settings.asr_models_dir, "small", pin)
+
+
+def prepare_speech(settings: Settings, source: Path | None) -> None:
+    """Check the cached pin or import the owner's local copy. No download fallback."""
+    from factory.backend.asr.models import validate_local_model
+    from factory.backend.asr.prepare_model import prepare_from_dir
+
+    pin, _ = _speech_location(settings)
+    if source is not None:
+        prepare_from_dir("small", pin, settings.asr_models_dir, source)
+    else:
+        validate_local_model("small", pin, settings.asr_models_dir)
+
+
 def main() -> None:
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -172,6 +198,27 @@ def main() -> None:
     stop, ready = threading.Event(), threading.Event()
     error: list[str] = []
 
+    speech_source = None
+    if sys.argv[1:] == ["--discovery"]:
+        discovery = session_settings(PROJECT_ROOT, ["--discovery"])
+        if not messagebox.askokcancel(
+            "Discovery · один запуск",
+            "Продолжить очередь поиска всех активных профилей и получение разрешённых оригиналов? "
+            "Поиск может использовать квоту YouTube. Платное ранжирование и публикация выключены.",
+            parent=root, default="cancel",
+        ):
+            root.destroy()
+            return
+        if not _speech_location(discovery)[1].exists():
+            location = filedialog.askdirectory(
+                title="Выберите папку faster-whisper small с model.bin для проверки и копирования",
+                parent=root, mustexist=True)
+            if not location:
+                root.destroy()
+                return
+            speech_source = Path(location)
+        state.set("Проверяем локальную модель распознавания речи…")
+
     def run() -> None:
         nonlocal session
         try:
@@ -187,6 +234,20 @@ def main() -> None:
                     endpoint = "Qwen + Wan по запросу + Piper"
                 session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
+                if settings.desktop_discovery_only:
+                    session = "Discovery · поиск и оригиналы · CPU · без публикации"
+                    os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+                    try:
+                        import faster_whisper  # noqa: F401 - optional kit dependency
+
+                        prepare_speech(settings, speech_source)
+                    except Exception:
+                        error.append("Не удалось проверить faster-whisper small. Нужна сборка с Discovery "
+                                     "и полная папка модели из configs/asr.toml. Проверьте свободное место. "
+                                     "Обычный запуск доступен без распознавания.")
+                        return
+                    if stop.is_set():
+                        return
                 serve(settings, sock, stop, ready)
         except FileNotFoundError:
             error.append("Не найдены файлы сборки. Откройте подготовленную копию Factory.")

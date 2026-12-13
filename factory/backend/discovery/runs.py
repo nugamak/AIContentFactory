@@ -575,8 +575,11 @@ class Executor:
         params = run.params["profile"]
         profile = {"niche": run.params.get("account_niche"), "queries": params.get("queries", []),
                    "language": params.get("language"), "negative_keywords": params.get("negative_keywords", [])}
-        runner = self.runner
-        if runner is None and any(not it.done and it.video is not None for it in items):
+        # Desktop Discovery permits metadata and separately licensed originals only.
+        # Neither an installed key nor a previous paid session authorizes a model request.
+        runner = None if self.settings.desktop_discovery_only else self.runner
+        if (not self.settings.desktop_discovery_only and runner is None
+                and any(not it.done and it.video is not None for it in items)):
             try:
                 runner = (self.runner_factory or (lambda: ChatRunner(self.engine, self.settings)))()
             except Exception as exc:  # noqa: BLE001 - a broken AI config must not lose the run's results

@@ -4,7 +4,15 @@ This opt-in path associates a retained CLIP_SOURCE result with an independently 
 
 ## Operator setup
 
-Use an existing active Discovery profile, a configured local ASR model, FFmpeg and ffprobe. The existing supervisor must run its normal discovery scheduler, NET and CPU workers and pipeline maintenance. A CPU-only desktop installation without a NET worker will not run the transfer. No scheduler, system startup setting, paid AI or publisher is enabled by adding this feature.
+Use an existing active Discovery profile, a configured local ASR model, FFmpeg and ffprobe. The existing supervisor must run its normal discovery scheduler, NET and CPU workers and pipeline maintenance. A CPU-only desktop installation without a NET worker will not run the transfer.
+
+### Optional private Windows kit
+
+Build the Windows kit with `tools/windows_beta/build.py --with-discovery` and the usual arguments. This includes the locked ASR libraries from the build cache. Weights, permissions, credentials and profiles are not packaged. In Factory.exe, explicitly select the one-session Discovery option and confirm that all active profiles may resume, including scheduled searches that spend YouTube quota. The regular CPU shortcut and GPU mode do not enable NET. The Discovery session enables one NET worker and one CPU worker. It skips model ranking, uses no GPU, starts no AI or publishing worker, and makes no change to startup settings.
+
+On first use select the existing faster-whisper small directory containing model.bin and the other pinned files. Factory imports the verified files into the separate desktop profile using the standard local preparation routine. The original directory is left intact. No automatic download is attempted. Subsequent Discovery sessions verify the profile copy. If verification fails, the session stops before starting the supervisor. The ordinary local mode is still available.
+
+The permission file below must still be provided separately. The desktop data directory is `Factory Beta/data/desktop-local`. Live search requires a separately configured YouTube Data API credential and quota. A fixture is only evidence of operation on controlled metadata. No scheduler, system startup setting, paid AI or publisher is enabled by adding this feature.
 
 On a trusted host, place a UTF-8 JSON file in the application data directory at `permitted-originals/<account_id>/<profile_id>.json`. Keep it outside the repository and restrict writes to the operator. Replace all example fields with verified values. Use the internal account ID, current profile ID and revision. Replace the file atomically. No credentials in this file, in the origin, or in rights notes.
 
