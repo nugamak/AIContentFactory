@@ -121,6 +121,23 @@ def cmd_relink_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_check_timeline_profile(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.creative.edit_timeline import check_timeline_profile
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    if not tools or not tools.ffprobe:
+        print("Configure FFmpeg and ffprobe with FACTORY_FFMPEG_DIR.", file=sys.stderr)
+        return 1
+    try:
+        profile = check_timeline_profile(args.project, tools, args.render)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print("Render profile matches" if args.render else "Set the editor project profile to", profile)
+    return 0
+
+
 def cmd_compare_encodes(args: argparse.Namespace) -> int:
     from factory.backend.core import ffmpeg
     from factory.backend.review.encode_comparison import compare
@@ -842,6 +859,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeline", type=Path, required=True, help=".otio beside factory-media.json and the media directory")
     p.add_argument("--out", type=Path, required=True, help="new .otio file with verified local references")
     p.set_defaults(func=cmd_relink_timeline)
+
+    p = sub.add_parser("check-timeline-profile", help="show the Daily picture profile or check an editor MP4")
+    p.add_argument("--project", type=Path, required=True, help="directory containing factory-media.json and media")
+    p.add_argument("--render", type=Path, help="optional rendered MP4 to compare with the bundled video")
+    p.set_defaults(func=cmd_check_timeline_profile)
 
     p = sub.add_parser("test", help="run the test suite")
     p.add_argument("pytest_args", nargs=argparse.REMAINDER)

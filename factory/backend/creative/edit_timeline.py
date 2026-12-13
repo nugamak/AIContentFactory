@@ -361,32 +361,78 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
     return final / "edit.otio"
 
 
-def relink_timeline(source: Path, output: Path) -> None:
-    """Write a new OTIO file using the moved project's verified media."""
-    otio = _library()
-    if source.suffix.lower() != ".otio" or output.suffix.lower() != ".otio" or output.exists():
-        raise ValueError("Select an .otio input and a new .otio output.")
-    directory = source.resolve(strict=True).parent
+def _project_files(directory: Path) -> dict[str, str]:
     with (directory / _MEDIA_MANIFEST).open("rb") as stream:
         raw = stream.read(_MAX_TIMELINE_BYTES + 1)
     if len(raw) > _MAX_TIMELINE_BYTES:
         raise ValueError("Factory media manifest exceeds 1 MiB.")
-    manifest = _source_manifest(json.loads(raw))
-    with source.open("rb") as stream:
-        raw = stream.read(_MAX_TIMELINE_BYTES + 1)
-    if len(raw) > _MAX_TIMELINE_BYTES:
-        raise ValueError("Timeline exceeds 1 MiB.")
-    timeline = _read_timeline(otio, raw)
-    files = manifest["files"]
-    found = _relink(otio, timeline, directory, files.keys(), from_archive=False)
+    return _source_manifest(json.loads(raw))["files"]
+
+
+def _verify_files(directory: Path, files: dict[str, str]) -> None:
     remaining = MAX_PROJECT_MEDIA_BYTES
-    for key in sorted(found):
+    for key in sorted(files):
         path = directory / key
         if path.resolve(strict=True).parent != directory / "media" or not path.is_file():
             raise ValueError("The timeline media must be inside the moved project's media directory.")
         remaining -= path.stat().st_size
         if remaining < 0 or sha256_file(path) != files[key]:
             raise ValueError("Moved media differs from its manifest or exceeds the project size limit.")
+
+
+def _video_profile(path: Path, tools: ffmpeg.FFmpegTools) -> str:
+    if not tools.ffprobe or path.suffix.lower() != ".mp4" or not path.is_file():
+        raise ValueError("A local MP4 and configured ffprobe are required.")
+    result = ffmpeg.run(tools.ffprobe, [
+        "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-select_streams", "v",
+        "-show_entries", "stream=width,height,r_frame_rate,avg_frame_rate,sample_aspect_ratio,field_order"
+        ":stream_side_data=rotation", "-of", "json", str(path.resolve(strict=True)),
+    ])
+    if not result.ok:
+        raise ValueError(f"Cannot probe the video profile of {path.name}.")
+    try:
+        video, = json.loads(result.stdout)["streams"]
+        width, height = int(video["width"]), int(video["height"])
+        fps = Fraction(video["r_frame_rate"])
+        if (min(width, height, fps) <= 0 or Fraction(video["avg_frame_rate"]) != fps
+                or video.get("sample_aspect_ratio") != "1:1" or video.get("field_order") != "progressive"
+                or any(item.get("rotation", 0) for item in video.get("side_data_list", []))):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"Expected one unrotated progressive square-pixel video with matching frame rates in {path.name}.") from exc
+    return f"{width}x{height} at {fps} fps (progressive, square pixels)"
+
+
+def check_timeline_profile(project: Path, tools: ffmpeg.FFmpegTools, render: Path | None = None) -> str:
+    """Compare the verified picture files of a Daily handoff with an optional editor export."""
+    directory = project.resolve(strict=True)
+    files = _project_files(directory)
+    _verify_files(directory, files)
+    profiles = {_video_profile(directory / key, tools) for key in files if key.endswith(".mp4")}
+    if len(profiles) != 1:
+        raise ValueError("The bundled pictures do not share a single video profile.")
+    expected = profiles.pop()
+    if render is not None:
+        actual = _video_profile(render, tools)
+        if actual != expected:
+            raise ValueError(f"Profile mismatch. Expected {expected}, rendered {actual}. Check project and export settings.")
+    return expected
+
+
+def relink_timeline(source: Path, output: Path) -> None:
+    """Write a new OTIO file using the moved project's verified media."""
+    otio = _library()
+    if source.suffix.lower() != ".otio" or output.suffix.lower() != ".otio" or output.exists():
+        raise ValueError("Select an .otio input and a new .otio output.")
+    directory = source.resolve(strict=True).parent
+    files = _project_files(directory)
+    with source.open("rb") as stream:
+        raw = stream.read(_MAX_TIMELINE_BYTES + 1)
+    if len(raw) > _MAX_TIMELINE_BYTES:
+        raise ValueError("Timeline exceeds 1 MiB.")
+    timeline = _read_timeline(otio, raw)
+    found = _relink(otio, timeline, directory, files.keys(), from_archive=False)
+    _verify_files(directory, {key: files[key] for key in found})
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         pending = Path(temp) / "edit.otio"
         otio.adapters.write_to_file(timeline, str(pending), adapter_name="otio_json")

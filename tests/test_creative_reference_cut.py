@@ -277,6 +277,7 @@ def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media
 
     moved = editor.parent.rename(tmp_path / "received project")
     assert not editor.exists()
+    assert edit_timeline.check_timeline_profile(moved, tools).startswith("480x480 at 24 fps")
     editorial = moved / "editor-export.otio"
     direct = timeline.audio_tracks()[1]
     direct[0].source_range = otio.opentime.TimeRange(otio.opentime.RationalTime(0, 24), otio.opentime.RationalTime(144, 24))
@@ -330,6 +331,8 @@ def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media
     moved_shots = split.parent.rename(tmp_path / "Перенос сцен")
     relinked_shots = moved_shots / "relinked.otio"
     edit_timeline.relink_timeline(moved_shots / split.name, relinked_shots)
+    profile = edit_timeline.check_timeline_profile(moved_shots, tools, moved / "media/picture.mp4")
+    assert profile.startswith("480x480 at 24 fps")
     moved_timeline = otio.adapters.read_from_file(str(relinked_shots))
     assert {Path(clip.media_reference.target_url).parent for clip in moved_timeline.find_clips()} == {moved_shots / "media"}
     assert [clip.source_range for clip in moved_timeline.video_tracks()[0]] == [clip.source_range for clip in picture_track]

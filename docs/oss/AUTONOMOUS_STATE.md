@@ -2,6 +2,8 @@
 
 ## Product adoption queue
 
+The [Windows transfer follow-up](DAILY_OTIO_SOURCE_EXPORT.md#check-the-kdenlive-profile-before-and-after-the-edit) reproduced a 480-square to HD mismatch. The read-only CLI comparison detected all four mismatched outputs among eleven saved controls. The shared-source negative control confirms why a matching profile still requires visual inspection. Keep dialogue protection opt-in pending blinded word ratings. Operator timing for the Review cue remains unmeasured.
+
 The [adoption shortlist](PRODUCT_ADOPTION_20261213.md) reconciles the portfolio proofs with Factory main. The [per-shot Daily OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) passed the Windows Daily-to-Kdenlive check. The Beta09 integration includes the [Review source cue](REVIEW_BOUNDARY_CUE_20261213.md), [saved banner preview](DAILY_BANNER_FRAME_PREVIEW_20261213.md) and [exact Daily queue link](DAILY_QUEUE_JOB_LINK_20261213.md). The prior broad results and the two unavailable source records remain in the ranked evidence chain.
 
 ## Native editor qualification before the per-shot export in #239

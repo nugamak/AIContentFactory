@@ -617,3 +617,7 @@ Changing selected media or rights evidence requires new confirmation for that se
 The owner accepted the initial portfolio review within its recorded evidence. Prioritize a verified user capability and its cost of adoption. Retain source and runtime statuses independently. Open new repository research for a concrete missing capability or a material change to a prior constraint.
 
 The first two increments are an optional per-shot Daily OTIOZ and an advisory source seek for ambiguous transcript boundaries in Review. Per-shot delivery must preserve the exact saved picture and the original source recordings. Check packet identities and keyframes before publishing the archive. Review seek actions use the existing source clock and keep saved boundaries, master identities and approvals under their existing contracts. See the [adoption shortlist](oss/PRODUCT_ADOPTION_20261213.md). Main integration remains with the primary application chat.
+
+## 2026-12-14 — Daily editor profile comparison
+
+Kdenlive 26.08.3 selected 1920×1080 at 24 fps for a 480×480 source. An XML profile edit alone still rendered HD. Use the existing verified media manifest and FFprobe to report the source profile before import and compare an optional rendered MP4. Keep editor settings, projects, masters and approvals unchanged. Matching dimensions and frame rates do not verify scene order.
