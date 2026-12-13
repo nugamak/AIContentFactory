@@ -1,0 +1,99 @@
+{
+  "pixijs": {
+    "tests": [
+      {
+        "x": 194,
+        "y": 128,
+        "marker": "primary"
+      },
+      {
+        "x": 200,
+        "y": 128,
+        "marker": "secondary"
+      },
+      {
+        "x": 205,
+        "y": 128,
+        "marker": "secondary"
+      },
+      {
+        "x": 227,
+        "y": 128,
+        "marker": "prop"
+      },
+      {
+        "x": 200,
+        "y": 335,
+        "marker": "camera"
+      },
+      {
+        "x": 195,
+        "y": 335,
+        "marker": "camera"
+      },
+      {
+        "x": 1,
+        "y": 1,
+        "marker": null
+      }
+    ],
+    "overlap_after_disable": "primary",
+    "observed_source": "279e1bbe570ed75f24371425715f4ec175f4f69f",
+    "tested_release_source": "1e707686d00a2a8cd6432b047e56034fc7e7a909",
+    "npm": "8.23.0",
+    "existing_factory_browser_tests_passed": 2
+  },
+  "langgraph": {
+    "receipt": "local-synthetic-cut",
+    "decision": "local-test-only",
+    "events": [
+      "prepared",
+      "before_interrupt",
+      "before_interrupt",
+      "after_interrupt"
+    ],
+    "tested_source": "288f4046d72b2af31b1c5a9b3b8f5ce6a97ed0db",
+    "graph_package": "1.3.3",
+    "sqlite_package": "3.2.0",
+    "separate_windows_processes": 2
+  },
+  "manim": {
+    "rendered_source": "637c86fd63af247eee6adde55fb9280a8e2ac422",
+    "export_sha256": "f7d7434b7b79000beaf11904ff3cd13eb5aeec36edee68928c4db497b9942604",
+    "font_sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+    "dimensions": [
+      320,
+      180
+    ],
+    "fps": 24,
+    "frames": 30,
+    "duration_s": 1.25,
+    "codec": "qtrle",
+    "pixel_format": "argb",
+    "checkpoints": {
+      "0": {
+        "maximum_alpha": 0,
+        "nonzero_pixels": 0
+      },
+      "8": {
+        "maximum_alpha": 64,
+        "nonzero_pixels": 8266
+      },
+      "15": {
+        "maximum_alpha": 255,
+        "nonzero_pixels": 8268
+      },
+      "22": {
+        "maximum_alpha": 64,
+        "nonzero_pixels": 8266
+      },
+      "29": {
+        "maximum_alpha": 0,
+        "nonzero_pixels": 0
+      }
+    },
+    "isolated_ffmpeg_composite_sha256": "d0b6293a31e1fb2a22461d87080c94371d04903260089ced1598d950e4b2c99f",
+    "runtime_platform": "Native Windows Python 3.11.14, Manim 0.22.1, PyAV 18.1.1, ManimPango 0.7.1, Cairo 1.29.2",
+    "tested_font_registration": "Process-private Inter registration in the normal Windows process"
+  }
+}
