@@ -7,6 +7,7 @@ import { People } from "./People";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
+import { Assignment } from "../pages/DailyAssignment";
 import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
@@ -45,7 +46,7 @@ const warnings:Record<string,[string,string]>={
 
 function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
-  const [params]=useSearchParams();
+  const [params,setParams]=useSearchParams();
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
   const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
@@ -153,7 +154,9 @@ function Studio({slug}:{slug:string}) {
   }
   async function compile(save:boolean){
     if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
-      setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+      setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});
+      if (linked) setParams({plan:row.id,version:String(row.version)}, {replace:true,preventScrollReset:true});
+      await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
     else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
   }
   function loadPlan(key:string,ver?:number){void act(async()=>{
@@ -296,6 +299,10 @@ function Studio({slug}:{slug:string}) {
         <Link to={accountPath(slug,"daily")+(plan.workflow ? "?" + new URLSearchParams({
           template:planId,version:String(version),plan_sha256:saved.compiled.sha256,
         }) : "")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
+      {version>0 && saved && plan===saved.plan && !plan.workflow && saved.compiled.document.duration_s===15 &&
+        <section className="creative-assignment" aria-label={t("Разовое задание","One-off assignment")}>
+          <Assignment key={planId+":"+version} slug={slug} project={{id:planId,version,digest:saved.compiled.sha256}}/>
+        </section>}
       {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
