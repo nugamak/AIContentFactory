@@ -219,7 +219,10 @@ class Supervisor:
     def _spawn(self, slot: Slot, *extra: str) -> None:
         if time.monotonic() < slot.next_spawn_at or not self.started:
             return
-        cmd = [self.python, "-m", "factory.backend.workers.runner", "--kind", slot.kind.value,
+        # Portable Python ignores PYTHONDONTWRITEBYTECODE in isolated mode.
+        # Preserve the launcher’s -B from interpreter startup, including encodings.
+        flags = ["-B"] if sys.dont_write_bytecode else []
+        cmd = [self.python, *flags, "-m", "factory.backend.workers.runner", "--kind", slot.kind.value,
                "--slot", str(slot.index), "--handshake", *extra]
         self.settings.logs_dir.mkdir(parents=True, exist_ok=True)
         container = create_container(max_cores=self.settings.worker_max_cores)

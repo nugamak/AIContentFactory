@@ -1,0 +1,89 @@
+"""Build the private x64 Windows kit from a trusted checkout and local caches only."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def files(folder):
+    for path in sorted(folder.rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
+            yield path
+
+
+def build(dest, ffmpeg):
+    if sys.platform != "win32" or sys.version_info[:2] != (3, 11) or sys.maxsize < 2**32:
+        raise SystemExit("Use the standalone 64-bit Windows CPython 3.11 build with Tk")
+    runtime = Path(sys.base_prefix).resolve(strict=True)
+    dest.mkdir(parents=True, exist_ok=False)
+    archive = dest / "Factory.zip"
+    ui = ROOT / "frontend/dist"
+    if not (ui / "index.html").is_file():
+        raise SystemExit("Build the production frontend first")
+    source = subprocess.check_output(["git", "ls-files", "-z", "--", "factory", "configs", "pyproject.toml"],
+                                     cwd=ROOT).decode().split("\0")
+    with tempfile.TemporaryDirectory(prefix="factory-stage-") as work:
+        env = dict(os.environ, UV_PROJECT_ENVIRONMENT=str(Path(work) / "deps"))
+        subprocess.run(["uv", "sync", "--locked", "--offline", "--no-install-project", "--no-dev",
+                        "--extra", "editing", "--link-mode", "copy"], cwd=ROOT, env=env, check=True)
+        deps = Path(work) / "deps/Lib/site-packages"
+        seen = set()
+        with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=2) as z:
+            def add(path, name):
+                key = Path(name).as_posix()
+                if path.resolve() != path.absolute() or key.lower() in seen:
+                    raise ValueError(f"Linked or duplicate input: {key}")
+                seen.add(key.lower())
+                z.write(path, key)
+
+            for name in filter(None, source):
+                add(ROOT / name, name)
+            for path in files(ui):
+                if path.suffix not in {".js", ".css", ".woff2", ".html", ".svg", ".png", ".ico", ".webp", ".txt"}:
+                    raise ValueError(f"Unexpected frontend asset: {path.name}")
+                add(path, path.relative_to(ROOT))
+            for name in ("python.exe", "pythonw.exe", "python3.dll", "python311.dll", "vcruntime140.dll",
+                         "vcruntime140_1.dll", "LICENSE.txt"):
+                add(runtime / name, "runtime/" + name)
+            for directory in ("Lib", "DLLs", "tcl"):
+                for path in files(runtime / directory):
+                    if "site-packages" not in path.parts and "test" not in path.parts:
+                        add(path, Path("runtime") / path.relative_to(runtime))
+            for path in files(deps):
+                if path.name not in {"_virtualenv.pth", "_virtualenv.py", "uv_cache.json"}:
+                    add(path, Path("runtime/Lib/site-packages") / path.relative_to(deps))
+            for name in ("bin/ffmpeg.exe", "bin/ffprobe.exe", "LICENSE", "README.txt"):
+                add(ffmpeg / name, "tools/ffmpeg/" + name)
+            for name in json.loads((ROOT / "frontend/package-lock.json").read_text())["packages"]:
+                if not name or not name.startswith("node_modules/"):
+                    continue
+                folder = ROOT / "frontend" / name
+                for path in folder.glob("LICENSE*"):
+                    if path.is_file():
+                        add(path, Path("notices") / name.removeprefix("node_modules/") / path.name)
+            z.writestr("runtime/python311._pth", ".\nDLLs\nLib\n..\nimport site\n")
+            z.writestr("portable-v1", "AI Content Factory Windows Beta\n")
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        code = Path(__file__).with_name("Setup.cs").read_text(encoding="utf-8")
+        src = Path(work) / "Setup.cs"
+        src.write_text(code.replace("@PAYLOAD@", digest), encoding="utf-8-sig")
+        compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/r:System.IO.Compression.dll",
+                        "/r:Microsoft.CSharp.dll", "/out:" + str(dest / "Factory.exe"), src], check=True)
+        print(f"Payload SHA-256 {digest}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("ffmpeg_build", type=Path)
+    args = parser.parse_args()
+    build(args.destination.resolve(), args.ffmpeg_build.resolve())

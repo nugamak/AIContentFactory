@@ -58,3 +58,30 @@ def test_duplicate_launch_is_refused_before_recovery(tmp_path):
         assert not settings.db_path.exists()
     with desktop.reserve(settings):
         pass
+
+
+def test_portable_upgrade_shares_only_the_user_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("FACTORY_FFMPEG_DIR", str(tmp_path / "external"))
+    for build in ("app-first", "app-second"):
+        root = tmp_path / build
+        root.mkdir()
+        (root / "portable-v1").touch()
+        shutil.copytree(desktop.PROJECT_ROOT / "configs", root / "configs")
+        ui = root / "frontend/dist"
+        ui.mkdir(parents=True)
+        (ui / "index.html").write_text("<html></html>", encoding="utf-8")
+        settings = desktop.local_settings(root)
+        assert settings.ffmpeg_candidates() == [root / "tools/ffmpeg/bin"]
+        assert settings.data_dir == tmp_path / "data/desktop-local"
+        desktop.prepare(settings)
+        engine = make_engine(settings.db_url)
+        try:
+            with engine.begin() as conn:
+                if build == "app-first":
+                    conn.execute(update(Account).where(Account.slug == "food").values(name="Retained"))
+                    (settings.data_dir / "voice-folder.txt").write_text(str(tmp_path), encoding="utf-8")
+                else:
+                    assert settings.avatar_piper_models == tmp_path
+                    assert conn.scalar(select(Account.name).where(Account.slug == "food")) == "Retained"
+        finally:
+            engine.dispose()

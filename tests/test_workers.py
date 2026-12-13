@@ -106,6 +106,15 @@ def test_lease_waits_for_a_busy_writer_instead_of_failing(fast, fast_engine, que
 
 # -- supervisor and fault injection ------------------------------------------------
 
+def test_supervisor_preserves_launcher_no_bytecode_flag(fast, fast_engine, monkeypatch):
+    # Isolated Python ignores PYTHONDONTWRITEBYTECODE, even while importing encodings.
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    with running_supervisor(fast, fast_engine) as sup:
+        cpu = next(slot for slot in sup.slots if slot.kind == CPU)
+        proc = wait_for(lambda: cpu.proc, what="CPU worker launch")
+        assert proc.args[1:4] == ["-B", "-m", "factory.backend.workers.runner"]
+
+
 def test_supervisor_runs_cpu_and_gpu_jobs(fast, fast_engine, queue):
     cpu_jobs = [enqueue(queue, "diag.noop", n=i) for i in range(3)]
     gpu_job = enqueue(queue, "diag.gpu_hold", GPU, seconds=0.1)
