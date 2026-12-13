@@ -29,7 +29,7 @@ function Desk({slug,name}:{slug:string;name:string}) {
   ] as const;
   const page = tabs.find(a=>a[0]===params.get("tab")) ?? tabs[0];
   return <div className="workdesk">
-    <div className="desk-head"><h1>{t("Студия","Workspace")}</h1><span>{name}</span></div>
+    <div className="desk-head"><h1>{t("Студия","Workspace")}</h1><span>{name}</span><Link className="desk-access" to="/access">{t("Личный кабинет","My plan")}<ArrowUpRight aria-hidden/></Link></div>
     <nav className="desk-tabs" aria-label={t("Инструменты студии","Workspace tools")}>
       {tabs.map(([key,label,Icon])=><Link aria-current={page[0]===key?"page":undefined} key={key} to={"?tab="+key}><Icon aria-hidden/>{label}</Link>)}
     </nav>

@@ -67,3 +67,12 @@
   .agent-bar>* {flex:1 1 auto}
   .agent-bar select {flex-basis:100%}
 }
+
+.desk-head .desk-access {margin-inline-start:auto}
+.desk-account {max-width:980px}
+.desk-account .desk-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.desk-account .desk-grid article {padding:clamp(16px,2.4vw,28px)}
+.desk-account .desk-grid article:first-child {border-color:var(--accent-line)}
+.desk-account .desk-grid strong {font-size:clamp(22px,3vw,30px);letter-spacing:-.03em}
+.desk-account .btn {min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}
+.desk-account .desk-grid article .agent-bar {margin-top:auto}

@@ -180,6 +180,7 @@ def main() -> None:
     def close() -> None:
         state.set("Завершение работы…")
         launch.configure(state="disabled")
+        login.configure(state="disabled")
         voice.configure(state="disabled")
         finish.configure(state="disabled")
         stop.set()
@@ -194,12 +195,16 @@ def main() -> None:
         if ready.is_set() and not stop.is_set():
             state.set(f"Студия готова · {URL}")
             launch.configure(state="normal")
+            login.configure(state="normal")
             voice.configure(state="normal")
         root.after(200, poll)
 
     launch = ttk.Button(panel, text="Открыть Factory", state="disabled",
                         command=lambda: webbrowser.open(URL))
     launch.pack(fill="x", pady=4)
+    login = ttk.Button(panel, text="Войти · тестовый кабинет", state="disabled",
+                       command=lambda: webbrowser.open(URL + "access"))
+    login.pack(fill="x", pady=4)
     voice = ttk.Button(panel, text="Выбрать папку голосов Piper…", state="disabled", command=choose_voice)
     voice.pack(fill="x", pady=4)
     finish = ttk.Button(panel, text="Остановить и закрыть", command=close)
