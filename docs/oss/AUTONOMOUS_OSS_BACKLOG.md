@@ -25,6 +25,7 @@
 - [Ranks 103–107](OSS_RANKS_103_TO_107_20261213.md) Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. Continue at Podcastfy.
 - [Ranks 108–112](OSS_RANKS_108_TO_112_20261213.md) Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. Continue at Rapier.
 - [Ranks 113–117](OSS_RANKS_113_TO_117_20261213.md) Windows ran Rapier snapshot restore, aiogram synthetic responses and LM Studio CLI status. Inngest and Editly were source reviews. Ranks 108–117 share one evidence PR. Continue at FastVideo.
+- [Ranks 118–122](OSS_RANKS_118_TO_122_20261213.md) Windows ran Tweakpane and OGL. FastVideo, SwarmUI and Restate were source reviews. Continue at HunyuanVideo-1.5.
 
 ## Kanvis layers
 
