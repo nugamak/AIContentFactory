@@ -57,3 +57,7 @@ The control compared all 450 video frames of the original 1080 × 1920 BT.709 Da
 Run `python tools/oss-probes/vmaf_encode_control.py --ffmpeg PATH --ffprobe PATH --reference MASTER --model vmaf_v0.6.1.json --output RESULT.json` with that exact model and a matching FFmpeg build. The temporary encode and logs are discarded after measurement. The next comparison should contain a known localized fault so the per-frame scores can be checked against its exact boundaries.
 
 Five unresolved records had exact GitHub URLs. Four returned HTTP 404 on December 4. SRC-244 now resolves to repository 1361730630. Its [Gemini scorer](https://github.com/wassamlauri197/short-video-generator-AI-1/blob/ec056965ff6f78a8750fc6a4768b73d4a26c35ed/src/services/gemini.py) ignores the text and samples a random value; the [analyzer](https://github.com/wassamlauri197/short-video-generator-AI-1/blob/ec056965ff6f78a8750fc6a4768b73d4a26c35ed/src/analyzer.py) imports trading modules. The README describes transcript-based ranking. The selected components were rejected without execution. The original source IDs are preserved and 39 historical identities remain unresolved.
+
+## Product comparisons
+
+- [Skillers](SKILLERS_PRODUCT_COMPARISON.md) covers an execution preflight, product briefs and reusable video formats. Evidence is limited to public product pages and the official Academy lesson.
