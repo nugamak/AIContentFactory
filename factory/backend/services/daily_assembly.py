@@ -193,7 +193,8 @@ def request_in(conn, packet, body, *, approved=False):
         payload["lines"] = sorted(body["lines"], key=lambda line: line["scene_id"])
     if banner := body.get("partner_banner"):
         payload["partner_banner"] = {key: value for key, value in banner.items()
-                                     if key != "width_percent" or value != 60}
+                                     if not (key == "width_percent" and value == 60
+                                             or key == "motion" and value is None)}
     if body.get("caption_position", "bottom") != "bottom":
         payload["caption_position"] = body["caption_position"]
     previous = body.get("previous_job_id")
