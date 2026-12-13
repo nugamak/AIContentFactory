@@ -152,29 +152,57 @@ internal static class Setup {
     [STAThread]
     static void Main() {
         Application.EnableVisualStyles();
-        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = 290,
+        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = 370,
                               FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false };
         var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
-            Text = "Локальная студия · CPU · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
-        var status = new Label { Left = 18, Top = 160, Width = 490, Height = 80, Text = Home };
-        form.Controls.AddRange(new Control[]{note, status});
+            Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
+        var gpu = new CheckBox { Left = 18, Top = 78, Width = 490, Height = 24,
+            Text = "Локальная GPU на один запуск · продолжить очередь GPU" };
+        var portLabel = new Label { Left = 18, Top = 109, Width = 330, Height = 24,
+            Text = "Порт работающего ComfyUI (127.0.0.1), если нужен" };
+        var port = new TextBox { Left = 353, Top = 106, Width = 90, MaxLength = 5, Enabled = false,
+            AccessibleName = "Порт локального ComfyUI" };
+        gpu.CheckedChanged += (sender, e) => { port.Enabled = gpu.Checked; };
+        var status = new Label { Left = 18, Top = 218, Width = 490, Height = 88, Text = Home };
+        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, status});
         int left = 18;
         foreach (var mode in new[]{"install","check","remove"}) {
             var action = mode;
-            var button = new Button { Left = left, Top = 94, Width = 156, Height = 46,
+            var button = new Button { Left = left, Top = 150, Width = 156, Height = 46,
                 Text = action == "install" ? "Установить и открыть" : action == "check" ? "Диагностика" : "Удалить версию" };
             left += 164;
             form.Controls.Add(button);
             button.Click += async (sender, e) => {
                 if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
                     "AI Content Factory", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                bool useGpu = action == "install" && gpu.Checked;
+                string gpuArgs = "-E -s -B -m factory.desktop --local-gpu";
+                if (useGpu && port.Text.Length != 0) {
+                    int number;
+                    if (!Int32.TryParse(port.Text, System.Globalization.NumberStyles.None,
+                            System.Globalization.CultureInfo.InvariantCulture, out number)
+                        || number < 1024 || number > 65535 || number == 4771) {
+                        status.Text = "Укажите порт 1024–65535, кроме 4771. Для Qwen без ComfyUI оставьте поле пустым.";
+                        port.Focus();
+                        return;
+                    }
+                    gpuArgs += " " + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
                 form.Enabled = false;
                 status.Text = "Проверяем файлы. При первой установке это может занять несколько минут…";
                 try {
                     await System.Threading.Tasks.Task.Run(() => Manage(action));
                     if (action == "install") {
-                        Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
-                        status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";
+                        if (useGpu) {
+                            Process.Start(new ProcessStartInfo(Python, gpuArgs) {
+                                WorkingDirectory = App, UseShellExecute = false });
+                            gpu.Checked = false;
+                            port.Clear();
+                            status.Text = "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
+                        } else {
+                            Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
+                            status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";
+                        }
                     } else status.Text = action == "remove" ? "Версия удалена. Данные и изменённые файлы сохранены."
                         : "Проверка пройдена. Файлы, Python, SQLite, FFmpeg и ffprobe доступны.";
                 } catch (SocketException) {

@@ -17,14 +17,18 @@ PORT = 4771
 URL = f"http://{HOST}:{PORT}/"
 
 
-def local_settings(root: Path) -> Settings:
+def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | None = None) -> Settings:
+    if comfy_port is not None and (not gpu_session or type(comfy_port) is not int
+                                   or not 1024 <= comfy_port <= 65535 or comfy_port == PORT):
+        raise ValueError("Invalid local ComfyUI port")
     # Never point the preview at an existing operator DB, even via .env.
     portable = (root / "portable-v1").is_file()
     data = (root.parent if portable else root) / "data" / "desktop-local"
     settings = Settings(
         _env_file=data / "tools.env", project_root=root, configs_dir=root / "configs",
         **({"ffmpeg_dir": root / "tools/ffmpeg/bin"} if portable else {}),
-        data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=False,
+        data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
+        comfy_local_port=comfy_port,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
     )
     try:
@@ -122,6 +126,21 @@ def serve(settings: Settings, sock: socket.socket, stop: threading.Event,
         engine.dispose()
 
 
+def session_settings(root: Path, args: list[str]) -> Settings:
+    """Only the current launcher process opts in. A shortcut always starts in CPU mode."""
+    if not args:
+        return local_settings(root)
+    if args[0] != "--local-gpu" or len(args) > 2:
+        raise ValueError("Unknown desktop mode")
+    port = None
+    if len(args) == 2:
+        value = args[1]
+        if not (value.isascii() and value.isdecimal() and len(value) <= 5):
+            raise ValueError("Invalid local ComfyUI port")
+        port = int(value)
+    return local_settings(root, gpu_session=True, comfy_port=port)
+
+
 def main() -> None:
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -136,13 +155,23 @@ def main() -> None:
     panel.pack(fill="both", expand=True)
     state = tk.StringVar(value="Подготовка локальной студии…")
     ttk.Label(panel, textvariable=state).pack(anchor="w")
-    ttk.Label(panel, text="Локальный монтаж и Review · CPU · без публикации").pack(pady=8)
+    mode = ttk.Label(panel, text="Проверка режима запуска…")
+    mode.pack(pady=8)
+    session = "Локальный монтаж и Review · CPU · без публикации"
     stop, ready = threading.Event(), threading.Event()
     error: list[str] = []
 
     def run() -> None:
+        nonlocal session
         try:
-            settings = local_settings(PROJECT_ROOT)
+            settings = session_settings(PROJECT_ROOT, sys.argv[1:])
+            if settings.gpu_enabled:
+                # The worker inherits this process. A blank port must stay disconnected.
+                os.environ.pop("FACTORY_COMFY_LOCAL_PORT", None)
+                os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+                endpoint = (f"ComfyUI 127.0.0.1:{settings.comfy_local_port}" if settings.comfy_local_port
+                            else "без ComfyUI")
+                session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
                 serve(settings, sock, stop, ready)
         except FileNotFoundError:
@@ -193,6 +222,7 @@ def main() -> None:
             root.destroy()
             return
         if ready.is_set() and not stop.is_set():
+            mode.configure(text=session)
             state.set(f"Студия готова · {URL}")
             launch.configure(state="normal")
             login.configure(state="normal")
