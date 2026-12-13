@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 173–177
+
+The [batch report](OSS_RANKS_173_TO_177_20261213.md) closes ranks 173–177. Windows ran exact launch cue timing, Twick gain math and the python-multipart stream parser. SteadyDancer and SkyReels-V3 were source-only. Ranks 168–177 share one evidence PR. The portfolio now records 44 documentation-only, 103 source-only and 154 runtime-evidenced GitHub projects. Resume at One-to-All-Animation, rank 178. This is stacked on [#228](https://github.com/nugamak/AIContentFactory/pull/228) at `b11c7d6434b7c46bef65d60abfe0947af6bed86f`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 168–172
 
 The [batch report](OSS_RANKS_168_TO_172_20261213.md) closes ranks 168–172. Windows ran ai-video-editor transient history, ConsisID image transforms and 40 FableCut playback/timeline tests. CutClaw and UniAnimate-DiT were source reviewed. The portfolio now records 49 documentation-only, 101 source-only and 151 runtime-evidenced GitHub projects. Resume at SteadyDancer, rank 173. This is stacked on [#228](https://github.com/nugamak/AIContentFactory/pull/228) at `b11c7d6434b7c46bef65d60abfe0947af6bed86f`. Keep separate CI receipts for each actual head and base.
