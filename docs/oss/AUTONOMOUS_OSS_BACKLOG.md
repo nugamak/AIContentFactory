@@ -43,6 +43,7 @@
 - [Ranks 193–197](OSS_RANKS_193_TO_197_20261213.md) Windows ran exact OpenReels overlapping caption timing, OpenField status math and Light-ASD CPU input shapes. Motion.dev skill and Lumos-Custom were source reviewed. Ranks 188–197 share one evidence PR. Continue at motiondivision/ai-kit.
 - [Ranks 198–202](OSS_RANKS_198_TO_202_20261213.md) Windows ran exact Henge workflow packaging, podcast ASS timing and LR-ASD CPU input shapes. Motion AI Kit source content was reviewed. OmniInsert remains docs-only because its pinned tree contains no implementation. Continue at podcli.
 - [Ranks 203–207](OSS_RANKS_203_TO_207_20261213.md) Windows ran exact podcli timelines and caption clocks, MilimoVideo keyframes and OpenSlop tick spacing. Montage AI and X Developer Docs tooling were source reviewed. Ranks 198–207 share one evidence PR. Continue at tjameswilliams/ai-video-editor.
+- [Ranks 208–212](OSS_RANKS_208_TO_212_20261213.md) Windows ran exact Frontstage timecode, Cutaway RGBA interpolation and MediaGateway validation. tjameswilliams/ai-video-editor and topnodes were source-only. Continue at LeMontage.
 
 ## Kanvis layers
 

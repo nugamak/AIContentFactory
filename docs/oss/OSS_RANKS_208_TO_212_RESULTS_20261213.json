@@ -1,0 +1,43 @@
+{
+  "frontstage": {
+    "sha256": "1d79d658252060df93735a95bde4667addfc8eb7767590c9efe9d85976580feb",
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "rate": 29.97002997002997,
+    "labels": [
+      "00:00:59;28",
+      "00:01:00;00",
+      "00:01:00;02",
+      "00:10:00;00"
+    ],
+    "frames": [
+      1798,
+      1798,
+      1800,
+      17982
+    ],
+    "dropped_label_duplicates_previous_frame": true
+  },
+  "cutaway": {
+    "sha256": "e6dd7105cafaf7fdfb5ab89e0ec9cd12f19a4b40d40618ccbf51e3bc66637d30",
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "midpoint_srgb_hex": "#80008080",
+    "demonstration_over_black_rgb": [
+      64,
+      0,
+      64
+    ],
+    "midpoint_discrete_switch": "fill",
+    "named_color_rejected": true
+  },
+  "gateway": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "pydantic": "2.11.10",
+    "source_sha256": "07c024e8813c7c09076f4f96d37a4b0c395681d543729fd89eb22e4f49941ca6",
+    "negative_duration": -1,
+    "zero_fps": 0,
+    "unknown_aspect_ratio": "bad",
+    "unknown_status": "anything"
+  }
+}

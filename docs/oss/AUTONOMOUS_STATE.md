@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 208–212
+
+The [batch report](OSS_RANKS_208_TO_212_20261213.md) closes ranks 208–212. Windows ran exact Frontstage timecode, Cutaway RGBA interpolation and MediaGateway validation. tjameswilliams/ai-video-editor and topnodes were source-only. The portfolio now records 10 documentation-only, 117 source-only and 174 runtime-evidenced GitHub projects. Resume at LeMontage, rank 213. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 203–207
 
 The [batch report](OSS_RANKS_203_TO_207_20261213.md) closes ranks 203–207. Windows ran exact podcli timelines and caption clocks, MilimoVideo keyframes and OpenSlop tick spacing. Montage AI and X Developer Docs tooling were source reviewed. Ranks 198–207 share one evidence PR. The portfolio now records 15 documentation-only, 115 source-only and 171 runtime-evidenced GitHub projects. Resume at tjameswilliams/ai-video-editor, rank 208. This is stacked on [#232](https://github.com/nugamak/AIContentFactory/pull/232) at `83fcc5ce283f4977cad2a0d4bf71ed3bac7fedb5`. Keep separate CI receipts for each actual head and base.
