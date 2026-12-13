@@ -28,12 +28,18 @@ function Desk({slug,name}:{slug:string;name:string}) {
     ["projects",t("Проекты","Projects"),Folder],
   ] as const;
   const page = tabs.find(a=>a[0]===params.get("tab")) ?? tabs[0];
+  // Keep the draft in this account only. Avoid loading the library on catalog-only visits.
+  const inAgent = page[0] === "agent";
+  const [opened, setOpened] = useState(inAgent);
+  if (inAgent && !opened) setOpened(true);
   return <div className="workdesk">
     <div className="desk-head"><h1>{t("Студия","Workspace")}</h1><span>{name}</span><Link className="desk-access" to="/access">{t("Личный кабинет","My plan")}<ArrowUpRight aria-hidden/></Link></div>
     <nav className="desk-tabs" aria-label={t("Инструменты студии","Workspace tools")}>
       {tabs.map(([key,label,Icon])=><Link aria-current={page[0]===key?"page":undefined} key={key} to={"?tab="+key}><Icon aria-hidden/>{label}</Link>)}
     </nav>
-    {page[0]==="agent" && <Agent slug={slug} preset={params.get("preset")}/>}
+    {opened && <div hidden={!inAgent}>
+      <Agent slug={slug} preset={inAgent ? params.get("preset") : null}/>
+    </div>}
     {page[0]==="skills" && <Skills slug={slug}/>}
     {page[0]==="models" && <Models/>}
     {page[0]==="projects" && <Projects slug={slug}/>}

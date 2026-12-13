@@ -51,3 +51,48 @@ test("Workspace requires two confirmations and pins the exact account revision",
   await expect(page.getByLabel("Task for Factory Agent")).toHaveValue("");
   await expect(page.getByText("Original actor",{exact:false})).toHaveCount(0);
 });
+
+for(const [lang,width] of [["ru",320],["en",1366]] as const) {
+  test("Workspace keeps a draft across tools but isolates accounts · "+lang, async ({page,baseURL})=>{
+    const ru=lang==="ru";
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.setViewportSize({width,height:820});
+    await page.addInitScript(locale=>localStorage.setItem("aicf.lang",locale),lang);
+    const blocked:string[]=[];
+    await page.route(/.*/, route=>{
+      const request=route.request(),u=new URL(request.url());
+      if (u.origin!==new URL(baseURL!).origin || request.method()!=="GET") {
+        blocked.push(u.pathname);
+        return route.abort();
+      }
+      if(u.pathname==="/api/ui/preferences")return route.fulfill({json:{language:lang}});
+      return route.continue();
+    });
+    await page.goto("/a/food/workspace?tab=skills");
+    const desk=page.locator(".workdesk");
+    const template=desk.getByRole("link",{name:ru?/Вертикальный ролик/:/Vertical short/});
+    await template.press("Enter");
+    const brief=desk.getByRole("textbox",{name:/Factory Agent/});
+    await expect(brief).toHaveValue(ru?"Утренняя чашка чая":"A morning cup of tea");
+    await brief.fill("Food project");
+    await desk.getByRole("link",{name:ru?"Проверить модели":"Check models"}).press("Enter");
+    await expect(desk.getByRole("heading",{name:"FFmpeg"})).toBeVisible();
+    await desk.getByRole("link",{name:"Factory Agent"}).press("Enter");
+    await expect(brief).toHaveValue("Food project");
+    await desk.getByRole("button",{name:ru?"Составить план":"Plan video"}).press("Enter");
+    await expect(desk.getByRole("heading",{name:"Food project"})).toBeFocused();
+    const action=desk.getByLabel(ru?"Действие 2":"Action 2",{exact:true});
+    await action.fill("Mint");
+    await desk.getByRole("link",{name:ru?"Проекты":"Projects"}).press("Enter");
+    await expect(action).toBeHidden();
+    await desk.getByRole("link",{name:"Factory Agent"}).press("Enter");
+    await expect(action).toHaveValue("Mint");
+    await desk.getByRole("button",{name:ru?"Вернуться к запросу":"Back to brief"}).press("Enter");
+    await expect(brief).toBeFocused();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.goto("/a/gaming/workspace");
+    await expect(brief).toHaveValue("");
+    await expect(desk.getByText("Mint")).toHaveCount(0);
+    expect(blocked).toEqual([]);
+  });
+}
