@@ -22,6 +22,7 @@
 - [Ranks 88–92](OSS_RANKS_88_TO_92_20261213.md) Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. Continue at youtube-agent-skill.
 - [Ranks 93–97](OSS_RANKS_93_TO_97_20261213.md) Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. Continue at StabilityMatrix.
 - [Ranks 98–102](OSS_RANKS_98_TO_102_20261213.md) Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. Continue at Ultra-Light-Fast-Generic-Face-Detector-1MB.
+- [Ranks 103–107](OSS_RANKS_103_TO_107_20261213.md) Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. Continue at Podcastfy.
 
 ## Kanvis layers
 

@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 103–107
+
+The [batch report](OSS_RANKS_103_TO_107_20261213.md) closes ranks 103–107. Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. The portfolio now records 114 documentation-only, 75 source-only and 112 runtime-evidenced GitHub projects. Resume at Podcastfy, rank 108. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 98–102
 
 The [batch report](OSS_RANKS_98_TO_102_20261213.md) closes ranks 98–102. Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. The portfolio now records 119 documentation-only, 73 source-only and 109 runtime-evidenced GitHub projects. Resume at Ultra-Light-Fast-Generic-Face-Detector-1MB, rank 103. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
