@@ -127,7 +127,8 @@ def options(engine, settings, slug, entry_id):
             saved = {"job_id": row.id, "takes": restored, "narration": row.payload.get("narration"),
                      "current_entry": row.payload["entry_id"] == entry_id}
             if row.payload.get("partner_banner"):
-                saved["partner_banner"] = row.payload["partner_banner"]
+                saved["partner_banner"] = {k: v for k, v in row.payload["partner_banner"].items()
+                                           if k != "color_recipe"}
             if row.payload.get("caption_position"):
                 saved["caption_position"] = row.payload["caption_position"]
             history.append(saved)
@@ -195,6 +196,10 @@ def request_in(conn, packet, body, *, approved=False):
         payload["partner_banner"] = {key: value for key, value in banner.items()
                                      if not (key == "width_percent" and value == 60
                                              or key == "motion" and value is None)}
+        # Pin the matrix in the job key. Old leases without a recipe keep their original graph.
+        _, _, (width, height), _ = cuts._context(conn, slug, packet)
+        if width >= 1280 or height > 576:  # Review's untagged HD policy.
+            payload["partner_banner"]["color_recipe"] = cuts.BANNER_HD
     if body.get("caption_position", "bottom") != "bottom":
         payload["caption_position"] = body["caption_position"]
     previous = body.get("previous_job_id")

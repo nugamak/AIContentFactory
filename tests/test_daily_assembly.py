@@ -678,3 +678,41 @@ def test_low_disk_prevents_encoder_start(story, migrated, monkeypatch):
     assert Worker(media_settings(migrated), engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
     status = ok(api.get(root))
     assert status["state"] == "FAILED" and status["error_code"] == "CUT_INSUFFICIENT_SPACE"
+
+
+@pytest.mark.parametrize("story", ["720p"], indirect=True)
+@pytest.mark.parametrize("motion", [None, "slide-fade-v1"])
+def test_hd_banner_matrix_is_pinned_before_render(story, migrated, tmp_path, motion):
+    api, engine, _, _, _, _ = story
+    root, body = request_for(story)
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
+    rgb = (255, 235, 0)
+    graphic = ok(api.post(f"{ROOT}/references?media=image&rights=OWN", headers=UI,
+                          content=png((*rgb, 240), width=160, height=36)))
+    grant = {"digest": graphic["digest"], "rights": "OWN", "evidence": "Owned test PNG",
+             "start_s": 4, "end_s": 11, **({"motion": motion} if motion else {})}
+    body["partner_banner"] = grant
+    job = ok(api.post(root, headers=UI, json=body))["job_id"]
+    with engine.connect() as conn:
+        payload = conn.scalar(select(Job.payload).where(Job.id == job))
+    assert payload["partner_banner"]["color_recipe"] == "rgba-bt709-limited-v1"
+    assert "color_recipe" not in assembly.cuts.banner_receipt(grant)
+    assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+    receipt = ok(api.get(root + "/receipt", params={"job_id": job}))
+    assert receipt["partner_banner"]["color_recipe"] == "rgba-bt709-limited-v1"
+    assert ok(api.get(root + "-options"))["history"][0]["partner_banner"] == grant
+    assert ok(api.post(root, headers=UI, json=body))["job_id"] == job
+    path = tmp_path / "graphic.mp4"
+    path.write_bytes(api.get(root + "/video", params={"job_id": job}).content)
+    # The second shot has a uniform background. Sample inside the opaque plateau.
+    pixels = subprocess.check_output([encoder, "-v", "error", "-ss", "7", "-i", str(path),
+        "-vf", "scale=in_color_matrix=bt709:in_range=limited,format=rgb24,crop=8:180:356:0",
+        "-frames:v", "1", "-threads", "1", "-f", "rawvideo", "-"], timeout=30)
+    assert len(pixels) == 8 * 180 * 3
+    for channel, component in enumerate(rgb):
+        actual = sum(pixels[24*100+channel:24*101:3]) / 8
+        background = sum(pixels[channel:24:3]) / 8
+        expected = (component * 240 + background * 15) / 255
+        assert abs(actual - expected) <= 8

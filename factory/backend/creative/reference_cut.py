@@ -31,6 +31,7 @@ FORMATS = {"image/png": ("png", "image2"), "image/jpeg": ("jpg", "image2"), "vid
 SIZES = {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080)}
 DAILY_FPS = 24
 BANNER_MOTION = "slide-fade-v1"
+BANNER_HD = "rgba-bt709-limited-v1"
 
 
 def _context(conn, slug, packet):
@@ -115,6 +116,8 @@ def banner_receipt(grant):
                "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
     if grant.get("width_percent", 60) != 60:
         receipt["width_percent"] = grant["width_percent"]
+    if "color_recipe" in grant:
+        receipt["color_recipe"] = grant["color_recipe"]
     if grant.get("motion") == BANNER_MOTION:
         receipt["motion"] = {"preset": BANNER_MOTION, "fps": DAILY_FPS,
                              "first_frame": grant["start_s"] * DAILY_FPS,
@@ -128,6 +131,7 @@ def _banner(conn, slug, grant, *, with_bytes):
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= 15
             or type(width) is not int or not 25 <= width <= 90
             or grant.get("motion") not in (None, BANNER_MOTION)
+            or grant.get("color_recipe", BANNER_HD) != BANNER_HD
             or grant["rights"] not in {"OWN", "LICENSED"} or not 1 <= len(grant["evidence"].strip()) <= 300):
         refuse("CUT_BANNER_GRANT_INVALID")
     account = social_daily._account(conn, slug)
@@ -377,6 +381,10 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
                 y, alpha = _banner_position_and_alpha(motion, frame["start_s"])
                 y, clock = f"'{y}'", f"round(t*{DAILY_FPS})"
                 image_clock = ["-loop", "1", "-framerate", str(DAILY_FPS)]
+            if label.get("color_recipe") == BANNER_HD:
+                # Keep the fade in RGB. Implicit overlay conversion uses BT.601 even on HD.
+                alpha = (",format=rgba" + alpha
+                         + ",scale=iw:ih:out_color_matrix=bt709:out_range=limited,format=yuva420p")
             graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={banner_width}:{height // 6}:"
                      f"force_original_aspect_ratio=decrease{alpha}[logo];[scene][logo]overlay=x=(W-w)/2:y={y}:"
                      f"enable='gte({clock},{first})*lt({clock},{stop})'[branded]")

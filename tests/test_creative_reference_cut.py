@@ -45,7 +45,7 @@ def owned_wave(seconds=2):
 
 
 @pytest.fixture
-def story(studio):
+def story(studio, request):
     api, engine = studio
     refs = []
     for role, rgb in zip(("front", "three_quarter", "profile"), COLORS, strict=True):
@@ -57,7 +57,7 @@ def story(studio):
     actor, payload = character(api, references=refs)
     sheet = str(uuid4())
     description = plan(actor)
-    description.update(profile="structured_previs", resolution="480p", ratio="1:1")
+    description.update(profile="structured_previs", resolution=getattr(request, "param", "480p"), ratio="1:1")
     for shot, pin in zip(description["shots"], refs, strict=True):
         shot["bindings"] = [f"{actor}:{pin['role']}:{pin['digest']}"]
     frozen = api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=description)
