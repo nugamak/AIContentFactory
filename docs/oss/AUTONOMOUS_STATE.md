@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 78–82
+
+The [batch report](OSS_RANKS_78_TO_82_20261213.md) closes ranks 78–82. Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. The portfolio now records 139 documentation-only, 64 source-only and 98 runtime-evidenced GitHub projects. Resume at Pipedream, rank 83. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 73–77
 
 The [batch report](OSS_RANKS_73_TO_77_20261213.md) closes ranks 73–77. Windows fixtures verify OpenCreator SRT, Tone.js stereo timing and a DiffSynth CPU loader. CogVideo and WanGP were source reviews. Ranks 68–77 share one evidence PR. The portfolio now records 144 documentation-only, 61 source-only and 96 runtime-evidenced GitHub projects. Resume at MiniMax-H3, rank 78. This is stacked on [#218](https://github.com/nugamak/AIContentFactory/pull/218) at `d0b794a9d04676e736f2b2be477b173d959e991f`. Keep separate CI receipts for each actual head and base.

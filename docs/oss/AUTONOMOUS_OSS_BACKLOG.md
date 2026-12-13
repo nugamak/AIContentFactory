@@ -17,6 +17,7 @@
 - [Ranks 63–67](OSS_RANKS_63_TO_67_20261213.md) rea-video keeps its prior Windows evidence. FramePack ran its bucket selector. Wan2.1, the public catalog and Trigger.dev were source reviews. Continue at Outlines.
 - [Ranks 68–72](OSS_RANKS_68_TO_72_20261213.md) Windows fixtures verify Outlines schema translation, ACE-Step stereo helpers, SciPy filtering and Paper.js geometry. Shotcut was source reviewed. Continue at OpenCreator.
 - [Ranks 73–77](OSS_RANKS_73_TO_77_20261213.md) Windows fixtures verify OpenCreator SRT, Tone.js stereo timing and a DiffSynth CPU loader. CogVideo and WanGP were source reviews. Ranks 68–77 share one evidence PR. Continue at MiniMax-H3.
+- [Ranks 78–82](OSS_RANKS_78_TO_82_20261213.md) Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. Continue at Pipedream.
 
 ## Kanvis layers
 
