@@ -293,7 +293,9 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
       {version>0 && saved && plan===saved.plan && saved.compiled.document.duration_s===15 &&
-        <Link to={accountPath(slug,"daily")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
+        <Link to={accountPath(slug,"daily")+(plan.workflow ? "?" + new URLSearchParams({
+          template:planId,version:String(version),plan_sha256:saved.compiled.sha256,
+        }) : "")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
       {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
