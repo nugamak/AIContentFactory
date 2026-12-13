@@ -1,0 +1,46 @@
+# Discovery to S1 via permitted originals
+
+This opt-in path associates a retained CLIP_SOURCE result with an independently supplied original. Search metadata provides no grant. No player URL, thumbnail, transcript URL or search result is a download instruction. See [YouTube API developer policies](https://developers.google.com/youtube/terms/developer-policies). Do not use this feature to copy videos from YouTube.
+
+## Operator setup
+
+Use an existing active Discovery profile, a configured local ASR model, FFmpeg and ffprobe. The existing supervisor must run its normal discovery scheduler, NET and CPU workers and pipeline maintenance. A CPU-only desktop installation without a NET worker will not run the transfer. No scheduler, system startup setting, paid AI or publisher is enabled by adding this feature.
+
+On a trusted host, place a UTF-8 JSON file in the application data directory at `permitted-originals/<account_id>/<profile_id>.json`. Keep it outside the repository and restrict writes to the operator. Replace all example fields with verified values. Use the internal account ID, current profile ID and revision. Replace the file atomically. No credentials in this file, in the origin, or in rights notes.
+
+```json
+{
+  "version": 1,
+  "account_id": "REPLACE_WITH_ACCOUNT_ID",
+  "profile_id": "REPLACE_WITH_PROFILE_ID",
+  "profile_version": 1,
+  "origin": "http://127.0.0.1:47189",
+  "originals": [
+    {
+      "external_id": "demo0000001",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 1,
+      "max_seconds": 180,
+      "expires_at": "2000-01-01T00:00:00Z",
+      "rights_class": "OWN",
+      "basis": "Replace with a verified basis for local processing",
+      "evidence": "Replace with the operator's evidence reference",
+      "use": "CLIP_ONLY"
+    }
+  ]
+}
+```
+
+- Supply a dedicated operator-controlled HTTPS origin or loopback HTTP on 127.0.0.1 port 1024 or higher. Fixture mode accepts only loopback. The file server must return the MP4 at `/<sha256>.mp4` with HTTP 200, exact Content-Length and identity encoding. Redirects, proxy settings and player extraction are excluded. Do not expose private originals publicly.
+- Each entry permits one exact mapping from an 11-character video ID. Do not infer this mapping from a title. The file limit is 512,000 bytes for up to 100 grants. Ambiguous IDs and invalid entries are skipped. A profile edit requires rebinding. Remove the entry or pause the profile to stop outstanding transfers before activation.
+- The permission expires at a timestamp with offset. It covers local acquisition and clipping only. It does not erase previously stored data. Separately handle retention and any revocation on existing artifacts. Publishing readiness rejects the processing attestation even for OWN. Independent rights confirmation and the exact Review decision remain necessary.
+
+## Operation and recovery
+
+A completed scan atomically enqueues a NET job for each eligible match. The existing Queue reports attempts and the Discovery result links to the transfer and its clipping run. On failure check the origin, disk, model and grant. The existing upload path is available for a separately authorized file. A reference can inform an independent script without ingesting the file.
+
+Size is bounded by the smaller of the upload setting and 2 GiB. Duration is capped at the grant limit up to four hours. The worker verifies the digest, video stream, permission, account, profile and lease before committing an artifact and its S1 run. Temporary failures may restart a transfer from byte zero, up to three attempts. Stale staging data uses normal cleanup. A committed run survives a lost completion acknowledgement. Repeated scans reuse the job for an unchanged permission. A changed grant cannot silently modify rights on an existing source.
+
+S1 suggestions can overlap. They are alternatives for Review, not independent publication instructions. This feature does not imply semantic uniqueness, full visual analysis, automatic approval or a live upload.
+
+Run the isolated tests with `python -m pytest -q tests/test_discovery_original.py tests/test_s3_publication_readiness.py`. No provider credentials are needed.

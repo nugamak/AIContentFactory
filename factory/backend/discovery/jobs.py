@@ -8,7 +8,7 @@ from sqlalchemy.exc import OperationalError
 
 from factory.backend.ai.calls import CallSuperseded
 from factory.backend.core.logging import get_logger
-from factory.backend.discovery import retention
+from factory.backend.discovery import acquisition, retention
 from factory.backend.discovery.config import youtube_config
 from factory.backend.discovery.runs import STAGE as RUN_STAGE
 from factory.backend.discovery.runs import Executor, RunFailed, RunRetry
@@ -17,6 +17,11 @@ from factory.backend.workers.context import JobCancelled, JobContext
 from factory.backend.workers.handlers import register
 
 log = get_logger(__name__)
+
+
+@register(acquisition.STAGE)
+def permitted_original(ctx: JobContext) -> dict[str, Any]:
+    return acquisition.acquire(ctx)
 
 
 @register(RUN_STAGE)

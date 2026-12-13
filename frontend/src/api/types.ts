@@ -475,6 +475,8 @@ export interface SourceView {
 }
 
 export interface ResultItem {
+  original?: {job_id: string; discovery_run_id: string; state: string; sha256: string;
+    pipeline_id: string | null; duplicate: boolean; error_code: string | null};
   event: {
     status: "KEPT" | "FILTERED_OUT" | "UNAVAILABLE";
     filter_reason: string | null;

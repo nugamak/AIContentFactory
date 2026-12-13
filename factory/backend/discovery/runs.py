@@ -73,6 +73,7 @@ from factory.backend.discovery.youtube import build_provider, credential_state, 
 from factory.backend.jobs import fence
 from factory.backend.jobs.queue import JobQueue, JobSpec, enqueue_in
 from factory.backend.jobs.states import ResourceClass
+from factory.backend.discovery import acquisition
 from factory.backend.services import audit
 from factory.backend.settings import Settings
 
@@ -631,6 +632,7 @@ class Executor:
             conn.execute(update(_runs).where(_runs.c.id == run_id).values(
                 state="COMPLETED", finished_at=now, ranking=summary, error_code=None, error_message=None,
                 search_checkpoint=None, version=_runs.c.version + 1))
+            acquisition.schedule(conn, self.settings, run_id, now)
         log.info("discovery.run.completed", run=run_id, ai=summary["ai_state"])
 
 
