@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 83–87
+
+The [batch report](OSS_RANKS_83_TO_87_20261213.md) closes ranks 83–87. Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. The portfolio now records 134 documentation-only, 67 source-only and 100 runtime-evidenced GitHub projects. Resume at ai-pose-gallery-zh, rank 88. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 78–82
 
 The [batch report](OSS_RANKS_78_TO_82_20261213.md) closes ranks 78–82. Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. The portfolio now records 139 documentation-only, 64 source-only and 98 runtime-evidenced GitHub projects. Resume at Pipedream, rank 83. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.

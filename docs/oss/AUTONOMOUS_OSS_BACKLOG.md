@@ -18,6 +18,7 @@
 - [Ranks 68–72](OSS_RANKS_68_TO_72_20261213.md) Windows fixtures verify Outlines schema translation, ACE-Step stereo helpers, SciPy filtering and Paper.js geometry. Shotcut was source reviewed. Continue at OpenCreator.
 - [Ranks 73–77](OSS_RANKS_73_TO_77_20261213.md) Windows fixtures verify OpenCreator SRT, Tone.js stereo timing and a DiffSynth CPU loader. CogVideo and WanGP were source reviews. Ranks 68–77 share one evidence PR. Continue at MiniMax-H3.
 - [Ranks 78–82](OSS_RANKS_78_TO_82_20261213.md) Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. Continue at Pipedream.
+- [Ranks 83–87](OSS_RANKS_83_TO_87_20261213.md) Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. Continue at ai-pose-gallery-zh.
 
 ## Kanvis layers
 
