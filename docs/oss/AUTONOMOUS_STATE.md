@@ -212,3 +212,5 @@ The [ComfyUI restart trial](COMFY_SHOT_RECOVERY.json) recovered the GPU take usi
 ## Reference video checkpoint
 
 On the `codex/oss-reference-video-catalog` branch, the bounded Windows comparison checks the original catalog probe and the selected rea-video modules against CFR and VFR source frames. The Factory prototype writes a frame bundle and enters preview, save and edit through the Creative Library API. [Pinned sources, acceptance and measurements](REFERENCE_VIDEO_CATALOG_20261213.md). Continue with an account-scoped reference grant and editable shot handoff. The normal product UI and queue have no reference-analysis feature from this branch.
+
+The [Creative Library reference video handoff](CREATIVE_REFERENCE_VIDEO.md) continues the catalog prototype on an independent stacked branch. A local upload now reaches a CPU analysis, exact frame selection and an uncommitted ShotPlan. The Windows acceptance keeps the selected source range through edits and reopening. The hosted workflows and main integration are tracked on the PR.

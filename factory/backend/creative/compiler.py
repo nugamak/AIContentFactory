@@ -171,7 +171,7 @@ def compile_plan(plan: Plan, account, character, consent, secondary=None):
     else:
         plan_data = plan.model_dump(mode="json")
     for saved in plan_data["shots"]:
-        for field in ("scene_id", "sensor", "stage"):
+        for field in ("scene_id", "sensor", "stage", "reference_source"):
             if saved[field] is None:
                 del saved[field]
     data={"schema":1,"compiler":"factory-planner/1","account":account,"plan":plan_data,

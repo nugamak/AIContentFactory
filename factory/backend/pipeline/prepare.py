@@ -26,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from sqlalchemy import Connection, select, update
@@ -233,7 +234,8 @@ def _extract_asr_audio(tools: ff.FFmpegTools, src: Path, info: dict[str, Any], o
 
 
 def _scene_times(tools: ff.FFmpegTools, src: Path, info: dict[str, Any], workdir: Path,
-                 disk_low: Callable[[], bool]) -> tuple[str, list[int]]:
+                 disk_low: Callable[[], bool], *, input_options: tuple[str, ...] = (),
+                 timeout: float | None = None, cancel: Event | None = None) -> tuple[str, list[int]]:
     """Scene-change times in SOURCE microseconds: scdet, then select=gt(scene,T), else none.
 
     Scenes are optional (plan §9): a timeout gives method ``none`` instead of failing the run (the
@@ -241,16 +243,17 @@ def _scene_times(tools: ff.FFmpegTools, src: Path, info: dict[str, Any], workdir
     """
     attempts = [("scdet", f"scdet=threshold={SCENES_PARAMS['scdet_threshold']}:sc_pass=1"),
                 ("select", f"select=gt(scene\\,{SCENES_PARAMS['select_threshold']})")]
-    timeout = max(600.0, info["duration_us"] / 1_000_000 * 2)
+    if timeout is None:
+        timeout = max(600.0, info["duration_us"] / 1_000_000 * 2)
     for method, graph in attempts:
         listing = workdir / f"scenes-{method}.txt"
         listing.unlink(missing_ok=True)
         # A relative file name in the filtergraph, with cwd = the attempt directory: no path escaping.
-        result = ff.run(tools.ffmpeg, ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(src),
+        result = ff.run(tools.ffmpeg, ["-hide_banner", "-nostdin", "-loglevel", "error", *input_options, "-i", str(src),
                                        "-map", f"0:{info['video_stream_index']}", "-an", "-sn", "-dn",
                                        "-vf", f"{graph},metadata=mode=print:file={listing.name}",
-                                       "-f", "null", "-"], timeout=timeout, cwd=workdir)
-        if result.returncode == -1:
+                                       "-f", "null", "-"], timeout=timeout, cwd=workdir, cancel=cancel)
+        if result.returncode in (ff.TIMEOUT_RC, ff.CANCELLED_RC):
             return "none", []
         if not result.ok or not listing.exists():
             if _out_of_space(result.stderr) or disk_low():

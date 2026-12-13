@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from factory.backend.api.app import create_app
 from factory.backend.core import ffmpeg
 from factory.backend.database.base import make_engine, make_session_factory
-from factory.backend.pipeline.prepare import PrepareFailed
+from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.services.config_service import seed_from_files
 
 from test_creative_library import ROOT, UI, character
@@ -60,7 +60,7 @@ def test_reference_draft_timing_pixels_and_immutable_edit(migrated, tmp_path):
     broken = workspace / "Битый ролик.mp4"
     broken.write_bytes(b"not an MP4")
     failed_output = workspace / "Черновик без результата"
-    with pytest.raises(PrepareFailed, match="ffprobe could not read"):
+    with pytest.raises(PermanentJobError, match="REFERENCE_DECODE_FAILED"):
         BUILD_DRAFT(broken, failed_output, tools, uuid4())
     assert not failed_output.exists()
     engine = make_engine(migrated.db_url)
