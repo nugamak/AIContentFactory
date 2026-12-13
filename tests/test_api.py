@@ -273,6 +273,11 @@ def test_queue_jobs_are_filtered_by_the_account_the_caller_names(client, migrate
     assert set(ids({})) == {factory_job, gaming}
     assert ids({"account": "gaming"}) == [gaming]
     assert ids({"account": "food"}) == []
+    assert ids({"account": "gaming", "job_id": gaming, "limit": 1}) == [gaming]
+    assert ids({"account": "food", "job_id": gaming}) == []
+    assert ids({"account": "gaming", "job_id": factory_job}) == []
+    assert ids({"job_id": factory_job, "limit": 1}) == [factory_job]
+    assert client.get("/api/queue/jobs", params={"job_id": "invalid"}).status_code == 422
     assert client.get("/api/queue/jobs", params={"account": "nope"}).status_code == 404
 
 

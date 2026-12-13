@@ -92,7 +92,7 @@ def _dto(row):
 def options(engine, settings, slug, entry_id):
     packet = daily.production_packet(engine, slug, entry_id)
     with engine.connect() as conn:
-        shots = cuts.selection_options(conn, slug, packet)
+        shots, dimensions = cuts.selection_options_with_dimensions(conn, slug, packet)
         speech = daily_dialogue.directions(conn, settings, slug, packet)
         for shot, direction in zip(shots, packet["shots"], strict=True):
             if shot["scene_id"] in speech:
@@ -126,14 +126,16 @@ def options(engine, settings, slug, entry_id):
                     continue
                 line = lines.get(shot["scene_id"])
                 restored[shot["scene_id"]] = {"digest": frame["sha256"], "push_in": bool(frame.get("camera_effect")), "line": line}
-            saved = {"job_id": row.id, "takes": restored, "narration": row.payload.get("narration"),
+            saved = {"job_id": row.id, "entry_id": row.payload["entry_id"], "takes": restored,
+                     "narration": row.payload.get("narration"),
                      "current_entry": row.payload["entry_id"] == entry_id}
             if row.payload.get("partner_banner"):
                 saved["partner_banner"] = row.payload["partner_banner"]
             if row.payload.get("caption_position"):
                 saved["caption_position"] = row.payload["caption_position"]
             history.append(saved)
-    result = {"packet_sha256": packet["packet_sha256"], "shots": shots, "narration_options": [], "history": history}
+    result = {"packet_sha256": packet["packet_sha256"], "dimensions": dimensions, "shots": shots,
+              "narration_options": [], "history": history}
     if launch is not None:
         result["template_preflight"] = launch
     return result
@@ -341,6 +343,18 @@ def _audio_sources(conn, slug, row):
     if not sources:
         daily.fail("CUT_AUDIO_SOURCES_UNAVAILABLE")
     return sources
+
+
+def banner_preview(engine, slug, entry_id, job_id):
+    """Read the exact PNG bound to a completed assembly."""
+    with engine.connect() as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        account = daily._account(conn, slug)
+        row = _completed(conn, account, packet, job_id)
+        grant = row.payload.get("partner_banner")
+        if not grant:
+            daily.fail("CUT_BANNER_UNAVAILABLE", 404)
+        return cuts._banner(conn, slug, grant, with_bytes=True)
 
 
 def download_parts(engine, slug, entry_id, job_id, *, include_audio_sources=False):

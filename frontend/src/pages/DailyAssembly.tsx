@@ -18,9 +18,9 @@ type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 type CaptionPosition = "top"|"middle"|"bottom";
-interface Edition {job_id:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
+interface Edition {job_id:string; entry_id?:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
   caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
+interface Options { packet_sha256:string; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
   shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
@@ -113,6 +113,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const sendToReview=!!packet && reviewConsentPacket===packet;
   const record=job.data, running=active(record?.state), manualRetry=retryable(record?.state);
   const savedEdition=options.data?.history?.find(h=>h.job_id===edition);
+  const savedBannerUrl = savedEdition?.entry_id && banner?.digest && savedEdition.partner_banner?.digest === banner.digest
+    ? socialPath(slug)+"/daily/entries/"+encodeURIComponent(savedEdition.entry_id)+"/assembly/banner.png?job_id="+encodeURIComponent(savedEdition.job_id)
+    : undefined;
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
@@ -256,7 +259,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
         imported={shot.options.filter(o => o.grant_sha256)}/>}
       {!localTemplate && options.data && <DailyComfyTake key={options.data.packet_sha256 + ":comfy:" + shot.scene_id}
-        root={root} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
+        root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
         attached={sha => void refreshOptions().then(result => {
           if (!result.data?.shots.find(s => s.scene_id === shot.scene_id)?.options.some(o => o.digest === sha)) return;
           setChoices(current => ({...current, [shot.scene_id]:sha}));
@@ -298,7 +301,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
       <label>{t("Основание использования записи","Basis for using this recording")}
         <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);resetConfirmations();}}/></label></>}
-    <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled} editLayers
+    <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled} editLayers savedBannerUrl={savedBannerUrl}
+      dimensions={options.data?.dimensions}
       onChange={next=>{setBanner(next ? {...next, color_recipe:"review-sdr-v1"} : null);resetConfirmations();setRightsForJob(null);}}/>
     <label className="field">{t("Положение субтитров реплик","Dialogue caption position")}
       <select className="input" value={captionPosition} disabled={disabled} onChange={e=>{

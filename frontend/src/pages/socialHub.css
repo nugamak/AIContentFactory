@@ -56,6 +56,12 @@
 .daily-banner-preview > div { width: 76px; aspect-ratio: 9 / 16; border: 1px solid var(--line-control); border-radius: var(--r-sm); background: var(--bg); text-align: center; }
 .daily-banner-preview img { width: 76%; max-height: 36px; object-fit: contain; margin-top: 6%; }
 .daily-banner-preview figcaption { flex: 1 1 8rem; color: var(--text-2); }
+.daily-banner-motion { margin: 0; max-width: 24rem; }
+.daily-banner-motion-frame { position: relative; width: min(9rem, 100%); overflow: hidden;
+  border: 1px solid var(--line-control); border-radius: var(--r-sm); background: var(--bg); box-sizing: content-box; }
+.daily-banner-motion-overlay { position: absolute; left: 50%; height: 16.666667%; transform: translateX(-50%); }
+.daily-banner-motion-overlay img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.daily-banner-motion-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
 @media (max-width: 480px) {
   .social-daily :is(.btn, .input) { min-height: 44px; }
   .daily-profile-fields { padding: var(--s-2); }
