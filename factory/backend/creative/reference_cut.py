@@ -216,7 +216,8 @@ def _probe(probe, path, demuxer, work, cancel=None):
     args = ["-v", "error", "-protocol_whitelist", "file", "-f", demuxer]
     if demuxer == "image2":
         args.extend(["-pattern_type", "none"])
-    args += ["-show_entries", "stream=codec_type,codec_name,width,height,nb_frames,duration,r_frame_rate",
+    args += ["-show_entries", "stream=codec_type,codec_name,width,height,nb_frames,duration,r_frame_rate,"
+             "pix_fmt,color_space,color_range",
              "-of", "json", path.name]
     _check_cancel(cancel)
     result = ffmpeg.run(probe, args, cwd=work, timeout=15, cancel=cancel)

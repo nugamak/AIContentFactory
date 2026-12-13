@@ -57,3 +57,5 @@ The Windows control ran three owned untagged 720 × 1280 H.264 takes through the
 | Review, 30 fps / 450 frames | 13.92 | 6.34 | 4 |
 
 Samples before the appearance, on the inclusive first frame, on the exclusive end and after the animation matched within five RGB levels. The corrected still banner passed the same color tolerance. Both stages retained the full 15 s A/V timeline and all 705 AAC packet payloads and timestamps versus their own no-banner control. The original WAV and prior Daily and Review artifacts remained readable by their own digests. The test reopens the project and confirms that the saved legacy recipe still resolves to its original job, while the corrected recipe has its own job and master.
+
+A separate HD case encodes explicitly tagged limited SMPTE 170M/BT.601 sources. The versioned banner keeps that edition's previous encoded bytes and its explicit matrix and range. This guards against applying the untagged-HD fallback to a tagged video.

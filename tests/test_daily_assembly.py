@@ -422,18 +422,23 @@ def test_animated_banner_uses_saved_frames_and_recovers_one_exact_export(story, 
     }, indent=2), encoding="utf-8")
 
 
+def hd_takes(encoder, tmp_path, *, tags=()):
+    takes = []
+    for i, color in enumerate(("0x34445c", "0x56667c", "0x788898")):
+        path = tmp_path / f"take-{i}.mp4"
+        subprocess.run([encoder, "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:s=720x1280:r=24:d=5",
+                        "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", *tags, str(path)], check=True, timeout=30)
+        takes.append(path.read_bytes())
+    return takes
+
+
 def test_hd_banner_recipe_matches_review_color_and_preserves_legacy_master(studio, migrated, tmp_path):
     settings = media_settings(migrated)
     tools = tools_or_skip(settings)
     encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
     probe = encoding_binary(tools.ffprobe, "ffprobe")
     assert encoder and probe
-    takes = []
-    for i, color in enumerate(("0x34445c", "0x56667c", "0x788898")):
-        path = tmp_path / f"take-{i}.mp4"
-        subprocess.run([encoder, "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:s=720x1280:r=24:d=5",
-                        "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", str(path)], check=True, timeout=30)
-        takes.append(path.read_bytes())
+    takes = hd_takes(encoder, tmp_path)
     story = cut_story(studio, resolution="720p", ratio="9:16", video_takes=takes)
     api, engine, _, _, _, _ = story
     root, body = request_for(story)
@@ -552,6 +557,29 @@ def test_hd_banner_recipe_matches_review_color_and_preserves_legacy_master(studi
     sampled = rgb("still-daily", 24, stationary=True)[180]
     assert max(abs(c - (p + (q - p) * rgba[3] / 255)) for p, q, c in zip(base, rgba[:3], sampled, strict=True)) <= 12
     (tmp_path / "hd-color-evidence.json").write_text(json.dumps(measurements, indent=2), encoding="utf-8")
+
+
+def test_hd_banner_recipe_preserves_explicit_601_source(studio, migrated, tmp_path):
+    from factory.backend.creative import reference_cut as cuts
+
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
+    probe = encoding_binary(tools.ffprobe, "ffprobe")
+    assert encoder and probe
+    takes = hd_takes(encoder, tmp_path, tags=("-colorspace", "smpte170m", "-color_range", "tv"))
+    api, engine, packet, selected, _, _ = cut_story(studio, resolution="720p", ratio="9:16", video_takes=takes)
+    png_sha = ok(api.post(f"{ROOT}/references?media=image&rights=OWN", headers=UI,
+                          content=png((255, 235, 0, 240), width=160, height=36)))["digest"]
+    banner = {"digest": png_sha, "rights": "OWN", "evidence": "Owned test PNG", "start_s": 4, "end_s": 6,
+              "width_percent": 40, "motion": "slide-fade-v1"}
+    legacy = cuts.create_cut(settings, engine, "gaming", packet, selected, tmp_path / "legacy", partner_banner=banner)
+    marked = cuts.create_cut(settings, engine, "gaming", packet, selected, tmp_path / "versioned",
+                             partner_banner={**banner, "color_recipe": "review-sdr-v1"})
+    assert legacy["sha256"] == marked["sha256"]
+    output = tmp_path / "versioned/cut/reference-cut.mp4"
+    stream = cuts._probe(probe, output, "mov", output.parent)[0]
+    assert (stream["color_space"], stream["color_range"]) == ("smpte170m", "tv")
 
 
 def add_recording(api, body):
