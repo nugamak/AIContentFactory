@@ -103,11 +103,21 @@ class StageLayout(Document):
     focus: Literal["primary", "secondary", "prop"]
 
 
+class SourceFrameRange(Document):
+    analysis_id: Annotated[str, StringConstraints(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
+    source_sha256: Digest
+    start_frame: int = Field(ge=0)
+    end_frame_exclusive: int = Field(gt=0)
+    start_us: int = Field(ge=0)
+    end_us: int = Field(gt=0)
+
+
 class Shot(Document):
     stage: StageLayout | None = None
     scene_id: Annotated[str, StringConstraints(pattern=r"^(?:[a-f0-9-]{36}|legacy:[a-f0-9-]{36}:[1-9][0-9]*:[1-9][0-9]*)$")] | None = None
     sensor: Literal["full_frame_spherical"] | None = None
     director: ShotDirection | None = None
+    reference_source: SourceFrameRange | None = None
     scene: Name
     action: Name
     camera: Key

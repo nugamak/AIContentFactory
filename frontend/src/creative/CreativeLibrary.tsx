@@ -8,6 +8,7 @@ import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
 import { LocalScript } from "./LocalScript";
+import { ReferenceVideo } from "./ReferenceVideo";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
 import { comfyShotRequest, supportsComfyShot } from "./comfyShot";
@@ -45,7 +46,7 @@ const warnings:Record<string,[string,string]>={
 
 function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
-  const [params]=useSearchParams();
+  const [params,setParams]=useSearchParams();
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
   const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
@@ -162,6 +163,16 @@ function Studio({slug}:{slug:string}) {
     setPlan(loaded);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
     setSaved({compiled:row.payload,plan:loaded});
   })}
+  function openReferenceDraft(draft: Plan) {
+    const unsaved = saved ? plan !== saved.plan : Boolean(plan.name || plan.goal ||
+      plan.shots.length > 1 || plan.shots.some(s => s.scene || s.action || s.dialogue));
+    if (unsaved && !window.confirm(t("Заменить текущий несохранённый черновик?", "Replace the current unsaved draft?"))) return;
+    if (linked) setParams({}, {replace:true});
+    setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");
+    change(draft);navigate("board");
+    setMessage(t("Черновик открыт. Проверьте действия и длительности перед сохранением.",
+      "Draft opened. Review the actions and durations before saving."));
+  }
   const current=plan.shots[position]!;
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
   const timing = durations[current.camera];
@@ -184,6 +195,8 @@ function Studio({slug}:{slug:string}) {
       <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
     <nav aria-label={t("Разделы библиотеки","Library sections")}>{(Object.keys(sections) as Section[]).map(k=><button key={k} aria-current={tab===k?"page":undefined} disabled={busy} onClick={()=>navigate(k)}>{t(sections[k][0],sections[k][1])}</button>)}</nav>
     {problem&&<p role="alert">{problem}</p>}{!lib?<p role="status">{problem?<button onClick={()=>void act(refresh)}>{t("Повторить чтение","Reload library")}</button>:t("Загрузка локальной библиотеки…","Loading local library…")}</p>:<>
+    <div hidden={tab!=="reference"}><ReferenceVideo key={root} root={root} active={tab==="reference"} language={lang}
+      t={t} actors={lib.documents.filter(d=>d.kind==="character")} actor={plan.character} openDraft={openReferenceDraft}/></div>
     <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={p=>setPlan(current =>
       current === plan && !current.character.id && current.second_character?.id !== p.id ? {...current,character:p} : current
     )}/></div>
@@ -255,6 +268,12 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-workbench">
       <div>
       <h2>{t("Настройки кадра", "Shot settings")} {position+1}</h2>
+      {current.reference_source && <p>
+        {t("Диапазон в референсе", "Source range")} · {(current.reference_source.start_us / 1e6).toFixed(3)}
+        {"–"}{(current.reference_source.end_us / 1e6).toFixed(3)} {t("с", "s")}
+        {" · "}{t("кадры", "frames")} {current.reference_source.start_frame}
+        {"–"}{current.reference_source.end_frame_exclusive - 1}
+      </p>}
       <div className="creative-grid">{basicShotFields.map(key=>shotInput([key,shotFields[key]!]))}
       <label>{t("Длительность, с","Duration, s")}<input type="number" value={current.duration} min={1} max={60} onChange={e=>editShot({duration:Number(e.target.value)})}/></label>
       {timing && <p>{t("Рекомендуемая длительность движения","Suggested camera move duration")} {timing.min_s}–{timing.max_s} {t("с","s")}.{" "}
