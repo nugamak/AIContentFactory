@@ -1,0 +1,87 @@
+{
+  "telegram": {
+    "operations_on_fixture": [
+      "getMe",
+      "sendMessage",
+      "sendMessage"
+    ],
+    "receipt_id": 41,
+    "retry_after_s": 3,
+    "library_retries": 0,
+    "real_network_requests": 0
+  },
+  "react_spring": {
+    "platform": "win32",
+    "node": "v24.14.1",
+    "steps": [
+      [
+        -2,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        2,
+        0.5
+      ],
+      [
+        4,
+        1
+      ],
+      [
+        12,
+        1
+      ],
+      [
+        20,
+        1
+      ],
+      [
+        22,
+        0.5
+      ],
+      [
+        24,
+        0
+      ],
+      [
+        30,
+        0
+      ]
+    ],
+    "monotone_between_keyframes": true
+  },
+  "egm_schema": {
+    "schema_sha256": "f5fcc188feeb22a44ab6642f1102ac829f08bf41e779c854c28be55bb8748ccb",
+    "valid_fixture": true,
+    "missing_summary_rejected": true,
+    "nonstring_range_rejected": true,
+    "unknown_root_field_accepted": true,
+    "agent_run": false
+  },
+  "whisperx": {
+    "source_sha256": "489d4f9ad7419cb2aed26409c5fd8c49ae2d57cb5647c621c8d4613bed1e7f85",
+    "word_order": [
+      "equal-overlap",
+      "dominant-overlap",
+      "gap",
+      "untimed"
+    ],
+    "overlap_only": [
+      "A",
+      "B",
+      null,
+      null
+    ],
+    "with_nearest": [
+      "A",
+      "B",
+      "C",
+      null
+    ],
+    "mutates_input": true,
+    "loaded_models": false
+  }
+}

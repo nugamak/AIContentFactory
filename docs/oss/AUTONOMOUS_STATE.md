@@ -1,8 +1,12 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 43–46
+
+The [batch report](OSS_RANKS_43_TO_46_20261213.md) closes ranks 43–46 with four Windows component trials. Telegram used a fixture transport, React Spring used explicit frame values, EGM used only its JSON schema, and WhisperX used four synthetic words with model-free overlap logic. The portfolio now records 175 documentation-only, 47 source-only and 79 runtime-evidenced GitHub projects. Resume at Video Shotcraft, rank 47. The cumulative parent is [#212](https://github.com/nugamak/AIContentFactory/pull/212) at `46a818a88be4834ac33612d72f6b7cb3f7f5a3d4`, with [CI #450](https://github.com/nugamak/AIContentFactory/actions/runs/49116051678). Stacked results retain their current bases until the integrator advances the parent chain.
+
 ## Ranked OSS checks 39–42
 
-The [batch report](OSS_RANKS_39_TO_42_20261213.md) closes ranks 39–42. Anatomy bounds and the model-free InsightFace geometry ran on Windows. The Kestra and Modern Web Guidance results are source reviews. The portfolio now records 179 documentation-only, 47 source-only and 75 runtime-evidenced GitHub projects. Resume at python-telegram-bot, rank 43. The cumulative parent is [#210](https://github.com/nugamak/AIContentFactory/pull/210) at `55bbb8c19a25711892490715046c2a817276700a`. The independent [ShotPlan keyboard change #209](https://github.com/nugamak/AIContentFactory/pull/209) is `c042ba942cb4eb7b8b977d929033578739095bc4` with local Windows touch and keyboard evidence. Its hosted checks are tracked in [CI #447](https://github.com/nugamak/AIContentFactory/actions/runs/49115335936).
+The [batch report](OSS_RANKS_39_TO_42_20261213.md) closes ranks 39–42. Anatomy bounds and the model-free InsightFace geometry ran on Windows. The Kestra and Modern Web Guidance results are source reviews. The portfolio now records 179 documentation-only, 47 source-only and 75 runtime-evidenced GitHub projects. The cumulative parent is [#210](https://github.com/nugamak/AIContentFactory/pull/210) at `55bbb8c19a25711892490715046c2a817276700a`. The independent [ShotPlan keyboard change #209](https://github.com/nugamak/AIContentFactory/pull/209) is `c042ba942cb4eb7b8b977d929033578739095bc4` with local Windows touch and keyboard evidence. Its hosted checks are tracked in [CI #447](https://github.com/nugamak/AIContentFactory/actions/runs/49115335936).
 
 ## Ranked OSS checks 35–38
 

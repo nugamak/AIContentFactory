@@ -8,7 +8,8 @@
 - [Rank 30](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) records SGLang's GGUF and schema source support and the native Windows packaging block. Keep llama.cpp and defer engine qualification until a supported installation exists.
 - [Ranks 31–34](OSS_RANKS_31_TO_34_20261213.md) verify keyboard panning, a native image bridge and offline skill lint. The selected Blender reader exists in an older MIT revision; native Blender validation remains open.
 - [Ranks 35–38](OSS_RANKS_35_TO_38_20261213.md) qualify explicit spring sampling and signed pixel tolerances, and record Fish Speech and Hypit license boundaries.
-- [Ranks 39–42](OSS_RANKS_39_TO_42_20261213.md) verify transformed SVG and synthetic alignment and document dependency modeling and accessible errors. Continue with python-telegram-bot at rank 43.
+- [Ranks 39–42](OSS_RANKS_39_TO_42_20261213.md) verify transformed SVG and synthetic alignment and document dependency modeling and accessible errors.
+- [Ranks 43–46](OSS_RANKS_43_TO_46_20261213.md) verify fixture delivery outcomes, frame interpolation, receipt schema validation and speaker overlap. Continue with Video Shotcraft, Activepieces, the official MCP Python SDK and Temporal.
 
 ## Kanvis layers
 
