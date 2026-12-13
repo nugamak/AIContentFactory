@@ -2,7 +2,7 @@
 
 ## Ranked OSS checks 55–58
 
-The [batch report](OSS_RANKS_55_TO_58_20261213.md) closes ranks 55–58. Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. The portfolio now records 163 documentation-only, 32 source-only and 85 runtime-evidenced GitHub projects. Resume at Windmill, rank 59. This is stacked on [#215](https://github.com/nugamak/AIContentFactory/pull/215) at `ad6ecab3772245042b8b58ab18fad8e8f20e642e`. Keep separate CI receipts for each actual head and base.
+The [batch report](OSS_RANKS_55_TO_58_20261213.md) closes ranks 55–58. Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. The portfolio now records 163 documentation-only, 53 source-only and 85 runtime-evidenced GitHub projects. Resume at Windmill, rank 59. This is stacked on [#215](https://github.com/nugamak/AIContentFactory/pull/215) at `ad6ecab3772245042b8b58ab18fad8e8f20e642e`. Keep separate CI receipts for each actual head and base.
 
 ## Ranked OSS checks 51–54
 
