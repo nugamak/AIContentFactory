@@ -1,0 +1,94 @@
+{
+  "captions": {
+    "sha256": "13fce1f674cc61b65ebcde2cd6fe1b6f972cb3e0775c92febbce4ce8ef03a3e8",
+    "node": "v24.14.1",
+    "platform": "win32 10.0.26300",
+    "observed": [
+      {
+        "time": 0.7,
+        "shown": 0,
+        "secondState": "active"
+      },
+      {
+        "time": 0.9,
+        "shown": 0,
+        "secondState": "active"
+      },
+      {
+        "time": 1,
+        "shown": 0,
+        "secondState": "active"
+      },
+      {
+        "time": 1.02,
+        "shown": 1,
+        "secondState": "active"
+      },
+      {
+        "time": 1.36,
+        "shown": 2,
+        "secondState": "spoken"
+      }
+    ],
+    "overlap_holds_prior_chunk_seconds": 0.3
+  },
+  "openfield": {
+    "sha256": "87d9c431e069d1935c9c6c91a7a09e0b0300d9494b987f7ebd2662d0994da161",
+    "node": "v24.14.1",
+    "platform": "win32 10.0.26300",
+    "one_gb": {
+      "up": true,
+      "version": "fixture",
+      "gpu": "Fixture GPU",
+      "vramFreeGb": 1,
+      "vramTotalGb": 8,
+      "queueRemaining": 0,
+      "otherGpuProcess": true
+    },
+    "zero_bytes": {
+      "up": true,
+      "version": "fixture",
+      "gpu": "Fixture GPU",
+      "vramTotalGb": 8,
+      "queueRemaining": 0,
+      "otherGpuProcess": 0
+    },
+    "no_prompt_result": {
+      "up": true,
+      "version": "fixture",
+      "gpu": "Fixture GPU",
+      "vramTotalGb": 8,
+      "otherGpuProcess": false
+    },
+    "fixture_fetches": 6
+  },
+  "asd": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.10.0+cu130",
+    "threads": 2,
+    "audio_rows": 32,
+    "visual_frames": 8,
+    "output_shapes": [
+      [
+        8,
+        128
+      ],
+      [
+        8,
+        128
+      ]
+    ],
+    "cold_forward_ms": 184.18310000561178,
+    "four_row_audio_shape": [
+      8,
+      128
+    ],
+    "sixteen_row_audio": "RuntimeError",
+    "sha256": {
+      "Model.py": "6094bfaab7d5a701e1580ee6ec89c7cfea2baacf62b3ceafff5558f31dd3fc8d",
+      "Encoder.py": "c4a85b8aa5eaab428f79836c5d9511a01ac45bfeb6dccc75e06c1e9eff25520c",
+      "Classifier.py": "21fdebc3c08ee3a386111719035f06461b29548b9b900eff3e17e4083f4377f8"
+    },
+    "scope": "Randomly initialized CPU shape check only; no active-speaker accuracy measurement."
+  }
+}

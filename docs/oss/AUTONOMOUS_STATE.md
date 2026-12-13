@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 193–197
+
+The [batch report](OSS_RANKS_193_TO_197_20261213.md) closes ranks 193–197. Windows ran exact OpenReels overlapping caption timing, OpenField status math and Light-ASD CPU input shapes. Motion.dev skill and Lumos-Custom were source reviewed. Ranks 188–197 share one evidence PR. The portfolio now records 24 documentation-only, 112 source-only and 165 runtime-evidenced GitHub projects. Resume at motiondivision/ai-kit, rank 198. This is stacked on [#230](https://github.com/nugamak/AIContentFactory/pull/230) at `2c7dc165be2395da96107a057df7dce3db90e6cb`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 188–192
 
 The [batch report](OSS_RANKS_188_TO_192_20261213.md) closes ranks 188–192. Windows ran exact Kandinsky progress, motionforge safe-area geometry and vlo artifact store. BindWeave and Lynx were source-only. The portfolio now records 29 documentation-only, 110 source-only and 162 runtime-evidenced GitHub projects. Resume at OpenReels, rank 193. This is stacked on [#230](https://github.com/nugamak/AIContentFactory/pull/230) at `2c7dc165be2395da96107a057df7dce3db90e6cb`. Keep separate CI receipts for each actual head and base.

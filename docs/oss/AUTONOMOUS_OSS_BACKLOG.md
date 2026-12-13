@@ -40,6 +40,7 @@
 - [Ranks 178–182](OSS_RANKS_178_TO_182_20261213.md) Windows ran exact MagoStudio ComfyUI polling/queue positions and the Seedance toolkit lens calculation. One-to-All-Animation, Autocrop-vertical and Wan-Animate-2 were source reviewed. Continue at BeatDesign.
 - [Ranks 183–187](OSS_RANKS_183_TO_187_20261213.md) Windows ran exact BeatDesign stereo mix filter, H3 Guide canvas validation, and Angelo socket rename mapping. TTM and Postmill were source-only. Ranks 178–187 share one evidence PR. Continue at kandinsky-6.
 - [Ranks 188–192](OSS_RANKS_188_TO_192_20261213.md) Windows ran exact Kandinsky progress, motionforge safe-area geometry and vlo artifact store. BindWeave and Lynx were source-only. Continue at OpenReels.
+- [Ranks 193–197](OSS_RANKS_193_TO_197_20261213.md) Windows ran exact OpenReels overlapping caption timing, OpenField status math and Light-ASD CPU input shapes. Motion.dev skill and Lumos-Custom were source reviewed. Ranks 188–197 share one evidence PR. Continue at motiondivision/ai-kit.
 
 ## Kanvis layers
 
