@@ -15,6 +15,7 @@
 - [Ranks 55–58](OSS_RANKS_55_TO_58_20261213.md) Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. Continue at Windmill.
 - [Ranks 59–62](OSS_RANKS_59_TO_62_20261213.md) Windows tests cover NeMo interval helpers and Matter.js fixed-step replay. Windmill and Huobao Drama were source reviews. Continue at rea-video.
 - [Ranks 63–67](OSS_RANKS_63_TO_67_20261213.md) rea-video keeps its prior Windows evidence. FramePack ran its bucket selector. Wan2.1, the public catalog and Trigger.dev were source reviews. Continue at Outlines.
+- [Ranks 68–72](OSS_RANKS_68_TO_72_20261213.md) Windows fixtures verify Outlines schema translation, ACE-Step stereo helpers, SciPy filtering and Paper.js geometry. Shotcut was source reviewed. Continue at OpenCreator.
 
 ## Kanvis layers
 

@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 68–72
+
+The [batch report](OSS_RANKS_68_TO_72_20261213.md) closes ranks 68–72. Windows fixtures verify Outlines schema translation, ACE-Step stereo helpers, SciPy filtering and Paper.js geometry. Shotcut was source reviewed. The portfolio now records 149 documentation-only, 59 source-only and 93 runtime-evidenced GitHub projects. Resume at OpenCreator, rank 73. This is stacked on [#218](https://github.com/nugamak/AIContentFactory/pull/218) at `d0b794a9d04676e736f2b2be477b173d959e991f`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 63–67
 
 The [batch report](OSS_RANKS_63_TO_67_20261213.md) closes ranks 63–67. rea-video keeps its prior Windows evidence. FramePack ran its bucket selector. Wan2.1, the public catalog and Trigger.dev were source reviews. The portfolio now records 154 documentation-only, 58 source-only and 89 runtime-evidenced GitHub projects. Resume at Outlines, rank 68. This is stacked on [#217](https://github.com/nugamak/AIContentFactory/pull/217) at `80464f9c80d9577b85183189e9d7b9b142231138`. Keep separate CI receipts for each actual head and base.
