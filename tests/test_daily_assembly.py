@@ -811,3 +811,18 @@ def test_low_disk_prevents_encoder_start(story, migrated, monkeypatch):
     assert Worker(media_settings(migrated), engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
     status = ok(api.get(root))
     assert status["state"] == "FAILED" and status["error_code"] == "CUT_INSUFFICIENT_SPACE"
+
+
+def test_banner_probe_preserves_explicit_hd_matrix_and_range(migrated, tmp_path):
+    tools = tools_or_skip(media_settings(migrated))
+    encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
+    probe = encoding_binary(tools.ffprobe, "ffprobe")
+    assert encoder and probe
+    path = tmp_path / "tagged.mp4"
+    subprocess.run([encoder, "-v", "error", "-f", "lavfi", "-i", "color=yellow:s=1280x720:r=24",
+                    "-frames:v", "1", "-threads", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-colorspace", "smpte170m", "-color_range", "tv", str(path)], check=True, timeout=30)
+    (stream,) = assembly.cuts._probe(probe, path, "mov", tmp_path)
+    assert (stream["color_space"], stream["color_range"], stream["pix_fmt"]) == ("smpte170m", "tv", "yuv420p")
+    color = assembly.cuts.master.source_color(stream)
+    assert (color.matrix, color.range) == ("smpte170m", "limited")
