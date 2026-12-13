@@ -1,0 +1,71 @@
+{
+  "motion": {
+    "source_sha256": "9abff9fb19477d36a0f2ce5f7f79a5fcc280269a85198bb0ea303ff04caffec6",
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "before_and_after_seek_middle": [
+      20,
+      40
+    ],
+    "identical_seed_samples": [
+      0.7872516233474016,
+      0.1785435655619949,
+      0.49531551403924823,
+      0.23136196262203157
+    ],
+    "zero_duration_on_boundary_is_nan": true
+  },
+  "cutie": {
+    "torch": "2.10.0+cu130",
+    "initial_temp_ids": [
+      1,
+      2
+    ],
+    "before": [
+      [
+        0,
+        7,
+        42,
+        0
+      ]
+    ],
+    "after": [
+      [
+        0,
+        42,
+        0,
+        0
+      ]
+    ],
+    "survivor_stable_id": 42,
+    "survivor_new_temp_id": 1,
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sources": {
+      "cutie/inference/object_manager.py": "968482bcba73283734d1f2328f731f6fba667423e55feb6d4ca34f3b41cbfed4",
+      "cutie/inference/object_info.py": "e906c4a3eecea215dbf6fee29188d4cb2c1511f2a23a484fdcf0c483177078da"
+    }
+  },
+  "scail": {
+    "torch": "2.10.0+cu130",
+    "source_wh": [
+      65,
+      127
+    ],
+    "output_wh": [
+      64,
+      64
+    ],
+    "normalized_example_rgb": [
+      -1.0,
+      0.003921627998352051,
+      1.0
+    ],
+    "sub_64_pixel_edge": "ValueError",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sources": {
+      "scail_helpers.py": "150120efc6894848ed741ade865a20948125e2346ad2f98ce06560b13bcf98a9"
+    }
+  }
+}

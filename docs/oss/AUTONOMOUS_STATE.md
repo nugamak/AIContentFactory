@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 163–167
+
+The [batch report](OSS_RANKS_163_TO_167_20261213.md) closes ranks 163–167. Windows ran exact claude-motion seek math, Cutie stable object IDs and SCAIL reference preprocessing. UniAnimate and MoCha were source-only. Ranks 158–167 share one evidence PR. The portfolio now records 54 documentation-only, 99 source-only and 148 runtime-evidenced GitHub projects. Resume at ai-video-editor, rank 168. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 158–162
 
 The [batch report](OSS_RANKS_158_TO_162_20261213.md) closes ranks 158–162. Windows ran exact Pika frame geometry, HuMo CPU projections and ComfyUI Florence-box node input. StableAnimator and SCAIL-2 were source reviewed. The portfolio now records 59 documentation-only, 97 source-only and 145 runtime-evidenced GitHub projects. Resume at UniAnimate, rank 163. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.
