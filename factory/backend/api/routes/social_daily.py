@@ -1,5 +1,6 @@
 """Account-scoped daily content preparation. Publication remains an explicit Social Hub action."""
 import json
+import re
 import tempfile
 from datetime import date
 from io import BytesIO
@@ -37,6 +38,8 @@ class BannerPolicy(Body):
 
 class AssemblyBanner(BannerPolicy):
     width_percent: int = Field(default=60, strict=True, ge=25, le=90)
+    motion: Literal["slide-fade-v1"] | None = None
+    color_recipe: Literal["review-sdr-v1"] | None = None
 
 
 class EpisodePolicy(Body):
@@ -244,9 +247,26 @@ def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: I
 
 @router.get(ASSEMBLY + "/video")
 def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, inline: bool = False):
-    _, data, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
-    return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
-                    "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="reference-cut-{job_id}.mp4"'})
+    receipt, data, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
+    etag = f'"{receipt["sha256"]}"'
+    headers = {"Cache-Control": "private, no-store", "ETag": etag,
+               "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="reference-cut-{job_id}.mp4"'}
+    if inline:
+        # Daily masters live in the verified database blob, so the preview
+        # serves single byte ranges directly to the browser's video player.
+        headers["Accept-Ranges"] = "bytes"
+        if request.headers.get("if-range", etag) == etag:
+            match = re.fullmatch(r"bytes=(\d{0,20})-(\d{0,20})", request.headers.get("range", ""), re.ASCII)
+            if match and any(match.groups()):
+                first, last = match.groups()
+                size = len(data)
+                start = int(first) if first else max(0, size - int(last))
+                end = min(size - 1, int(last)) if first and last else size - 1
+                if start > end:
+                    return Response(status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"})
+                headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+                return Response(data[start:end + 1], status_code=206, media_type="video/mp4", headers=headers)
+    return Response(data, media_type="video/mp4", headers=headers)
 
 
 @router.get(ASSEMBLY + "/receipt")

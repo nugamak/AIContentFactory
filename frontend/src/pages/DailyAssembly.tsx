@@ -283,7 +283,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview}:Props) {
       <label>{t("Основание использования записи","Basis for using this recording")}
         <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);resetConfirmations();}}/></label></>}
     <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled} editLayers
-      onChange={next=>{setBanner(next);resetConfirmations();setRightsForJob(null);}}/>
+      onChange={next=>{setBanner(next ? {...next, color_recipe:"review-sdr-v1"} : null);resetConfirmations();setRightsForJob(null);}}/>
     <label className="field">{t("Положение субтитров реплик","Dialogue caption position")}
       <select className="input" value={captionPosition} disabled={disabled} onChange={e=>{
         setCaptionPosition(e.target.value as CaptionPosition);resetConfirmations();setRightsForJob(null);

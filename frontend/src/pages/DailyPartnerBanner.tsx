@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocalCopy } from "./socialTools";
 
-export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number; width_percent?: number };
+export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number;
+  width_percent?: number; motion?: "slide-fade-v1"; color_recipe?: "review-sdr-v1" };
 export type BannerDraft = Omit<BannerGrant, "digest"> & { digest?: string; file?: File };
 
 export function validBanner(banner: BannerDraft | null) {
@@ -53,8 +54,11 @@ export function DailyPartnerBanner({ value, onChange, disabled, editLayers = fal
         <figcaption>{t("Положение баннера в вертикальном кадре", "Banner placement in a vertical frame")}</figcaption>
       </figure>}
       {value.digest && <small>{t("Сохранённый PNG", "Saved PNG")} · <code>{value.digest.slice(0,12)}</code></small>}
-      <p>{t("Баннер появится вверху по центру. Маркировка рекламы на площадке задаётся отдельно.",
-        "Appears at the top center. Platform advertising disclosure is a separate step.")}</p>
+      <p>{value.motion
+        ? t("В готовом видео баннер поднимается, плавно появляется и исчезает. Маркировка рекламы на площадке задаётся отдельно.",
+            "The banner moves up and fades in and out in the completed edit. Platform advertising disclosure is a separate step.")
+        : t("Баннер появится вверху по центру. Маркировка рекламы на площадке задаётся отдельно.",
+            "Appears at the top center. Platform advertising disclosure is a separate step.")}</p>
       <div className="daily-banner-timing">
       <label>{t("Показывать с секунды", "Show from second")} <input className="input" type="number" min={0} max={14}
         value={Number.isFinite(value.start_s) ? value.start_s : ""} onChange={e => onChange({...value, start_s:e.target.valueAsNumber})}/></label>
@@ -62,6 +66,15 @@ export function DailyPartnerBanner({ value, onChange, disabled, editLayers = fal
         value={Number.isFinite(value.end_s) ? value.end_s : ""} onChange={e => onChange({...value, end_s:e.target.valueAsNumber})}/></label>
       </div>
       {editLayers && <>
+        <label>{t("Движение баннера", "Banner motion")}
+          <select className="input" value={value.motion ?? ""} onChange={event => {
+            const motion = event.currentTarget.value === "slide-fade-v1" ? "slide-fade-v1" : undefined;
+            onChange({...value, motion});
+          }}>
+            <option value="">{t("Без движения", "Still")}</option>
+            <option value="slide-fade-v1">{t("Подъём с появлением и исчезновением", "Slide up and fade")}</option>
+          </select>
+        </label>
         {canMove && <label>{t("Сдвинуть баннер (с)", "Move banner (s)")}
           <input className="input" type="range" min={0} max={15-duration} step={1} value={value.start_s}
             onChange={event => {

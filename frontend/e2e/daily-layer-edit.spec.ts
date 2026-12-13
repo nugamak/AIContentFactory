@@ -18,7 +18,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   };
   const revised = {
     ...original, job_id:"revision", caption_position:"middle",
-    partner_banner:{...original.partner_banner,start_s:7,end_s:9,width_percent:30},
+    partner_banner:{...original.partner_banner,start_s:7,end_s:9,width_percent:30,motion:"slide-fade-v1",color_recipe:"review-sdr-v1"},
   };
   let latest = original;
   const writes: unknown[] = [];
@@ -57,6 +57,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   const end = page.getByLabel("Hide at second");
   const position = page.getByLabel("Dialogue caption position");
   const width = page.getByLabel("Maximum banner width (%)");
+  const motion = page.getByLabel("Banner motion");
   const local = page.getByRole("checkbox",{name:/I have permission to edit/});
   const move = page.getByRole("slider",{name:"Move banner (s)"});
   await version.selectOption(original.job_id);
@@ -64,6 +65,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   await expect(end).toHaveValue("6");
   await expect(width).toHaveValue("60");
   await expect(position).toHaveValue("bottom");
+  await expect(motion).toHaveValue("");
   await expect(page.getByRole("checkbox",{name:/want to send it to Review after assembly/})).toHaveCount(0);
 
   async function changeLayers() {
@@ -73,6 +75,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
     await expect(start).toHaveValue("7");
     await expect(end).toHaveValue("9");
     await width.fill("30");
+    await motion.selectOption("slide-fade-v1");
     await position.selectOption("middle");
   }
   await local.check();
@@ -83,6 +86,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   await expect(end).toHaveValue("6");
   await expect(width).toHaveValue("60");
   await expect(position).toHaveValue("bottom");
+  await expect(motion).toHaveValue("");
   expect(writes).toEqual([]);
   await changeLayers();
   await local.check();
@@ -107,8 +111,10 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   await expect(end).toHaveValue("9");
   await expect(width).toHaveValue("30");
   await expect(position).toHaveValue("middle");
+  await expect(motion).toHaveValue("slide-fade-v1");
   await version.selectOption(original.job_id);
   await expect(download).toHaveAttribute("href",root+"/video?job_id=baseline");
   await expect(start).toHaveValue("4");
+  await expect(motion).toHaveValue("");
   await expect(end).toHaveValue("6");
 });
