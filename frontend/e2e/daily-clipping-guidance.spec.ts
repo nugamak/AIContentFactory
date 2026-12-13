@@ -83,7 +83,11 @@ for (const en of [true, false]) {
     const withAudio=fresh.getByRole("button",{name:en?"Download bundle with original WAVs":"Скачать комплект с исходными WAV"});
     const otio=fresh.getByRole("button",{name:en?"Download OTIOZ with separate audio tracks":"Скачать OTIOZ с отдельными дорожками"});
     const shots=fresh.getByRole("button",{name:en?"Download OTIOZ with a video per shot":"Скачать OTIOZ с видео по сценам"});
+    const handoff=fresh.getByText(en?"How do I move the edit to Kdenlive?":"Как перенести монтаж в Kdenlive?");
     if (en) {
+      await handoff.press("Enter");
+      await expect(fresh.getByText(/Factory\.exe/)).toContainText("Перепривязать OTIO");
+      await expect(fresh.getByText(/OpenTimelineIO Import/)).toBeVisible();
       const [audioBundle]=await Promise.all([page.waitForEvent("download"),withAudio.press("Enter")]);
       expect(audioBundle.suggestedFilename()).toBe("edit-source-audio-fixture-edit.zip");
       expect(new URL(bundleGets[2]!).searchParams.get("include_audio_sources")).toBe("true");
@@ -96,6 +100,7 @@ for (const en of [true, false]) {
       await expect(fresh.getByRole("alert").filter({hasText:"Download the standard OTIOZ."})).toBeVisible();
       expect(timelineGets).toEqual([`${job}:shared`,`${job}:shots`,`${job}:shots`]);
     } else {
+      await expect(handoff).toHaveCount(0);
       await expect(withAudio).toHaveCount(0);
       await expect(otio).toHaveCount(0);
       await expect(shots).toHaveCount(0);

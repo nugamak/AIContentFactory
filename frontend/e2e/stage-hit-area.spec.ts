@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 900 } });
 
-test("ShotPlan touch selects a nearby marker without moving the previous selection", async ({ page }) => {
+async function stageFixture(page: Page) {
   const root = "/api/accounts/gaming/creative-library";
   const headers = { "X-Factory-Request": "1" };
   expect((await page.request.put("/api/ui/preferences", { headers, data: { language: "en" } })).ok()).toBe(true);
@@ -22,6 +22,11 @@ test("ShotPlan touch selects a nearby marker without moving the previous selecti
     }],
   } });
   expect(response.ok(), await response.text()).toBe(true);
+  return { root, plan, stage };
+}
+
+test("ShotPlan touch selects a nearby marker without moving the previous selection", async ({ page }) => {
+  const { root, plan, stage } = await stageFixture(page);
   await page.goto(`/a/gaming/creative-library?plan=${plan}&version=1`);
   await page.getByText("Advanced shot settings", { exact: true }).click();
   const map = page.getByLabel("Stage plan from above");
@@ -67,4 +72,37 @@ test("ShotPlan touch selects a nearby marker without moving the previous selecti
   await expect(selection).toHaveValue("primary");
   await expect(x).toHaveValue("2");
   await expect(z).toHaveValue("-2");
+});
+
+test("ShotPlan keyboard moves only the focused marker and retains both versions", async ({ page }) => {
+  const { root, plan, stage } = await stageFixture(page);
+  await page.goto(`/a/gaming/creative-library?plan=${plan}&version=1`);
+  await page.getByText("Advanced shot settings", { exact: true }).click();
+
+  const map = page.getByLabel("Stage plan from above");
+  const selection = page.getByLabel("Move marker");
+  const lamp = map.getByRole("group", { name: "Lamp" });
+  await selection.focus();
+  await page.keyboard.press("Tab");
+  await expect(map.getByRole("group", { name: "Primary character" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(lamp).toBeFocused();
+  await expect(selection).toHaveValue("prop");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByLabel("X metres")).toHaveValue("1.1");
+  await expect(page.getByLabel("Z metres")).toHaveValue("-0.1");
+
+  const save = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes(`${root}/plans/${plan}`));
+  await page.getByRole("button", { name: "Freeze storyboard" }).click();
+  const frozen = await save;
+  expect(frozen.ok()).toBe(true);
+  expect((await frozen.json()).payload.document.plan.shots[0].stage).toEqual({ ...stage, secondary: null, prop: { x: 1.1, z: -0.1 } });
+  for (const [version, x, z] of [[1, "1", "0"], [2, "1.1", "-0.1"]] as const) {
+    await page.goto(`/a/gaming/creative-library?plan=${plan}&version=${version}`);
+    await page.getByText("Advanced shot settings", { exact: true }).click();
+    await selection.selectOption("prop");
+    await expect(page.getByLabel("X metres")).toHaveValue(x);
+    await expect(page.getByLabel("Z metres")).toHaveValue(z);
+  }
 });

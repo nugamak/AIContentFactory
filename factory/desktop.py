@@ -199,6 +199,11 @@ def main() -> None:
             error.append("Не удалось запустить студию. Проверьте сборку и локальные инструменты. "
                          f"({type(exc).__name__})")
 
+    def open_timeline() -> None:
+        from factory.desktop_timeline import show_transfer
+
+        show_transfer(root, session_settings(PROJECT_ROOT, sys.argv[1:]).ffmpeg_candidates())
+
     def choose_voice() -> None:
         settings = session_settings(PROJECT_ROOT, sys.argv[1:])
         if not settings.avatar_piper_bin or not settings.avatar_piper_sha256:
@@ -225,6 +230,7 @@ def main() -> None:
         launch.configure(state="disabled")
         login.configure(state="disabled")
         voice.configure(state="disabled")
+        timeline.configure(state="disabled")
         finish.configure(state="disabled")
         stop.set()
 
@@ -241,11 +247,14 @@ def main() -> None:
             launch.configure(state="normal")
             login.configure(state="normal")
             voice.configure(state="normal")
+            timeline.configure(state="normal")
         root.after(200, poll)
 
     launch = ttk.Button(panel, text="Открыть Factory", state="disabled",
                         command=lambda: webbrowser.open(URL))
     launch.pack(fill="x", pady=4)
+    timeline = ttk.Button(panel, text="Перенос монтажа · OTIOZ…", state="disabled", command=open_timeline)
+    timeline.pack(fill="x", pady=4)
     login = ttk.Button(panel, text="Войти · тестовый кабинет", state="disabled",
                        command=lambda: webbrowser.open(URL + "access"))
     login.pack(fill="x", pady=4)

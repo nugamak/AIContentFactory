@@ -373,6 +373,13 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
           <EditSourceDownload key={record.job_id+":shot-media"} path={url("edit-source.otioz")+"&picture=shots"}
             filename={`edit-shots-${record.job_id}.otioz`}
             label={t("Скачать OTIOZ с видео по сценам", "Download OTIOZ with a video per shot")}/>
+          <details className="stack-sm">
+            <summary>{t("Как перенести монтаж в Kdenlive?", "How do I move the edit to Kdenlive?")}</summary>
+            <p>{t("Скачайте OTIOZ с видео по сценам. В окне Factory.exe выберите «Перенос монтажа · OTIOZ» → «Распаковать OTIOZ». После перемещения папки выберите «Перепривязать OTIO».",
+              "Download the OTIOZ with a video per shot. In the Factory.exe window select «Перенос монтажа · OTIOZ» → «Распаковать OTIOZ». If you moved the folder, use «Перепривязать OTIO».")}</p>
+            <p>{t("Импортируйте полученный OTIO через OpenTimelineIO Import. Сверьте размер и частоту кадров в настройках проекта с профилем Factory. После экспорта проверьте MP4 в том же окне.",
+              "Use OpenTimelineIO Import for the resulting OTIO. Match the project dimensions and frame rate to the Factory profile, then check the exported MP4 in the same window.")}</p>
+          </details>
         </>
           : options.data?.source_timeline_available === false && <small>
             {t("Для экспорта OTIOZ нужна опция editing.", "The editing extra enables OTIOZ export.")}

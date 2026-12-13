@@ -309,6 +309,15 @@ def _relink(otio, timeline, directory, media, *, from_archive):
     return found
 
 
+def _publish_project(stage: Path, output: Path) -> None:
+    output.mkdir()
+    try:
+        stage.rename(output / "project")
+    except OSError:
+        output.rmdir()
+        raise
+
+
 def unpack_timeline(bundle: Path, output: Path) -> Path:
     """Prepare a Factory OTIO project with paths the local desktop editor can open."""
     otio = _library()
@@ -352,21 +361,16 @@ def unpack_timeline(bundle: Path, output: Path) -> Path:
         except (zipfile.BadZipFile, otio.exceptions.OTIOError) as exc:
             raise ValueError("Invalid or damaged OTIOZ archive.") from exc
         otio.adapters.write_to_file(timeline, str(stage/"edit.otio"), "otio_json")
-        output.mkdir()
-        try:
-            stage.rename(final)
-        except OSError:
-            output.rmdir()
-            raise
+        _publish_project(stage, output)
     return final / "edit.otio"
 
 
-def _project_files(directory: Path) -> dict[str, str]:
+def _project_manifest(directory: Path) -> dict:
     with (directory / _MEDIA_MANIFEST).open("rb") as stream:
         raw = stream.read(_MAX_TIMELINE_BYTES + 1)
     if len(raw) > _MAX_TIMELINE_BYTES:
         raise ValueError("Factory media manifest exceeds 1 MiB.")
-    return _source_manifest(json.loads(raw))["files"]
+    return _source_manifest(json.loads(raw))
 
 
 def _verify_files(directory: Path, files: dict[str, str]) -> None:
@@ -403,10 +407,16 @@ def _video_profile(path: Path, tools: ffmpeg.FFmpegTools) -> str:
     return f"{width}x{height} at {fps} fps (progressive, square pixels)"
 
 
+class ProfileMismatch(ValueError):
+    def __init__(self, expected: str, actual: str):
+        self.expected, self.actual = expected, actual
+        super().__init__(f"Profile mismatch. Expected {expected}, rendered {actual}. Check project and export settings.")
+
+
 def check_timeline_profile(project: Path, tools: ffmpeg.FFmpegTools, render: Path | None = None) -> str:
     """Compare the verified picture files of a Daily handoff with an optional editor export."""
     directory = project.resolve(strict=True)
-    files = _project_files(directory)
+    files = _project_manifest(directory)["files"]
     _verify_files(directory, files)
     profiles = {_video_profile(directory / key, tools) for key in files if key.endswith(".mp4")}
     if len(profiles) != 1:
@@ -415,24 +425,57 @@ def check_timeline_profile(project: Path, tools: ffmpeg.FFmpegTools, render: Pat
     if render is not None:
         actual = _video_profile(render, tools)
         if actual != expected:
-            raise ValueError(f"Profile mismatch. Expected {expected}, rendered {actual}. Check project and export settings.")
+            raise ProfileMismatch(expected, actual)
     return expected
 
 
-def relink_timeline(source: Path, output: Path) -> None:
-    """Write a new OTIO file using the moved project's verified media."""
+def _moved_timeline(source: Path, destination: Path, *, include_all: bool):
     otio = _library()
-    if source.suffix.lower() != ".otio" or output.suffix.lower() != ".otio" or output.exists():
-        raise ValueError("Select an .otio input and a new .otio output.")
+    if source.suffix.lower() != ".otio":
+        raise ValueError("Select an .otio input.")
     directory = source.resolve(strict=True).parent
-    files = _project_files(directory)
+    manifest = _project_manifest(directory)
+    files = manifest["files"]
     with source.open("rb") as stream:
         raw = stream.read(_MAX_TIMELINE_BYTES + 1)
     if len(raw) > _MAX_TIMELINE_BYTES:
         raise ValueError("Timeline exceeds 1 MiB.")
     timeline = _read_timeline(otio, raw)
-    found = _relink(otio, timeline, directory, files.keys(), from_archive=False)
-    _verify_files(directory, {key: files[key] for key in found})
+    found = _relink(otio, timeline, destination, files.keys(), from_archive=False)
+    _verify_files(directory, files if include_all else {key: files[key] for key in found})
+    return timeline, manifest
+
+
+def copy_timeline(source: Path, output: Path) -> Path:
+    """Keep the original project. Publish only verified files and the selected edit."""
+    otio = _library()
+    directory = source.resolve(strict=True).parent
+    output = output.parent.resolve(strict=True) / output.name
+    if output.exists() or output.is_symlink() or output.is_relative_to(directory / "media"):
+        raise ValueError("Select a new folder outside the source media.")
+    final = output / "project"
+    timeline, manifest = _moved_timeline(source, final, include_all=True)
+    files = manifest["files"]
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        stage = Path(temp) / "project"
+        (stage / "media").mkdir(parents=True)
+        remaining = MAX_PROJECT_MEDIA_BYTES
+        for key in sorted(files):
+            with (directory / key).open("rb") as src, (stage / key).open("xb") as dst:
+                remaining = _copy_project_media(src, dst, remaining)
+        _verify_files(stage, files)
+        (stage / _MEDIA_MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        otio.adapters.write_to_file(timeline, str(stage / "edit.otio"), adapter_name="otio_json")
+        _publish_project(stage, output)
+    return final / "edit.otio"
+
+
+def relink_timeline(source: Path, output: Path) -> None:
+    """Write a new OTIO file using the moved project's verified media."""
+    otio = _library()
+    if output.suffix.lower() != ".otio" or output.exists():
+        raise ValueError("Select an .otio input and a new .otio output.")
+    timeline, _ = _moved_timeline(source, source.resolve(strict=True).parent, include_all=False)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         pending = Path(temp) / "edit.otio"
         otio.adapters.write_to_file(timeline, str(pending), adapter_name="otio_json")

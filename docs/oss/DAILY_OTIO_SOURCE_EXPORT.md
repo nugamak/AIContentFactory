@@ -31,6 +31,17 @@ The export uses the receipt's FINAL-frame boundaries and the existing OpenTimeli
 
 Edge downloaded a 158,883-byte archive from a completed three-shot edit. The original aggregation retained SHA-256 `6199282d155a54185709cb2bb70800d49bce91dd5ac5bc093fb843fd6a42c7ba` before and after the download. The archive SHA-256 was `ff438337c77bea766b9d855f40e7c41df2e60a320942f1e7928a5e37cb6f968e`. The app's unpack and relink commands prepared it after a directory move. Kdenlive 26.08.3 imported all three MP4s and both original WAVs from that directory, saved a native project and reopened it for the regular MP4 render. Each scene used a distinct source and 120 frames at 24 fps. Frames 118/120 and 239/240 showed the intended red/green and green/blue transitions. The 480 × 480, 15-second video rendered to SHA-256 `d2f3ea13f55b3e00847b0ff968511cc29c12c3bb33a8017f01012436bef80a2a`. Its single stereo AAC mix decoded to PCM SHA-256 `062c0b8d5cb823f1b06f3b45c60703fb9deff23e6f0c59458c625f3f61cd8c4b`. The 20 ms RMS windows found the narrator at 0–3 s and the dialogue at 5–6.38 s. Audio stream duration was 15.018 s due to the export's AAC tail.
 
+### Desktop transfer
+
+On Windows, download the **video per shot** OTIOZ in Daily. In the studio window opened by Factory.exe choose **Перенос монтажа · OTIOZ**.
+
+- Use **Распаковать OTIOZ** and pick the archive and an existing parent directory. The studio creates a new subdirectory containing `project/edit.otio` and its media. Choose **Открыть папку** to view the result.
+- **Перенести копию** writes the active timeline and verified manifest media to a new folder. It leaves the original and unrelated editor files alone. Keep the whole project directory when moving it manually.
+- After a manual move or an editor re-export, choose **Перепривязать OTIO** and select the desired .otio file beside factory-media.json and media. Use the newly named OTIO that appears in the window. Neither the old timeline nor a previous repair is overwritten.
+- Match the displayed profile in Kdenlive. Select **Сверить MP4** to compare the exported MP4 with the project pictures. Matching the profile does not validate sound or scene identity. The comparison does not import the export into Review.
+
+The original-audio layouts support these actions. Mix-only archives without the verified media manifest support extraction only. This local workflow needs the editing extra and FFprobe bundled with the Windows kit. No browser API accepts paths.
+
 ### Check the Kdenlive profile before and after the edit
 
 1. Prefer the per-shot download for Kdenlive. Run `factory unpack-timeline --bundle episode.otioz --out "Daily edit"`. After moving the extracted directory, run `factory relink-timeline --timeline "Daily edit/project/edit.otio" --out "Daily edit/project/moved.otio"` at its new location. Choose an unused output name.

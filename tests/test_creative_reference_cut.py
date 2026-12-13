@@ -291,12 +291,31 @@ def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media
     assert value.start_time.to_seconds() == 6 and value.duration.to_seconds() == pytest.approx(1.37)
     assert {Path(clip.media_reference.target_url).parent for clip in hydrated.find_clips()} == {moved / "media"}
     assert (moved / "media/dialogue-02.wav").read_bytes() == dialogue
+    from factory.desktop_timeline import transfer
+
+    # Copy the user-selected editorial timeline, not the original cut or unrelated files.
+    (moved / "ignored.txt").write_text("private", encoding="utf-8")
+    initial = editorial.read_bytes()
+    target = tmp_path / "Работа с монтажом"
+    target.mkdir()
+    copy = transfer(editorial, target, tools)
+    assert copy.profile.startswith("480x480 at 24 fps") and editorial.read_bytes() == initial
+    assert {file.name for file in copy.timeline.parent.iterdir()} == {"edit.otio", "factory-media.json", "media"}
+    copied = otio.adapters.read_from_file(str(copy.timeline))
+    assert {Path(c.media_reference.target_url).parent for c in copied.find_clips()} == {copy.timeline.parent / "media"}
+    assert copied.audio_tracks()[1][-1].range_in_parent().start_time.to_seconds() == 6
+    assert (copy.timeline.parent / "media/dialogue-02.wav").read_bytes() == dialogue
+    with pytest.raises(ValueError):
+        edit_timeline.copy_timeline(editorial, copy.timeline.parent.parent)
     broken = moved / "broken.otio"
     (moved / "media/dialogue-02.wav").write_bytes(b"corrupted")
     with pytest.raises(ValueError, match="differs from its manifest"):
         edit_timeline.relink_timeline(editorial, broken)
     assert not broken.exists()
-
+    before = set(target.iterdir())
+    with pytest.raises(ValueError, match="differs from its manifest"):
+        transfer(editorial, target, tools)
+    assert set(target.iterdir()) == before
 
     # The per-shot layout delivers the same verified WAVs and three silent,
     # zero-based video sources. The existing shared-picture delivery stays v1.
@@ -336,6 +355,20 @@ def test_portable_edit_project_downloads_original_tracks_and_relinks_moved_media
     moved_timeline = otio.adapters.read_from_file(str(relinked_shots))
     assert {Path(clip.media_reference.target_url).parent for clip in moved_timeline.find_clips()} == {moved_shots / "media"}
     assert [clip.source_range for clip in moved_timeline.video_tracks()[0]] == [clip.source_range for clip in picture_track]
+
+    opened = transfer(archive_path, target, tools)
+    assert opened.profile == profile
+    moved_dir = opened.timeline.parent.rename(tmp_path / "Перемещённая копия")
+    stale = moved_dir / "edit.otio"
+    old = stale.read_bytes()
+    existing = moved_dir / "edit-relinked.otio"
+    existing.write_bytes(b"keep")
+    repaired = transfer(stale, None, tools)
+    assert repaired.profile == profile and repaired.timeline.name == "edit-relinked (2).otio"
+    assert existing.read_bytes() == b"keep" and stale.read_bytes() == old
+    rebound = otio.adapters.read_from_file(str(repaired.timeline))
+    assert {Path(c.media_reference.target_url).parent for c in rebound.find_clips()} == {moved_dir / "media"}
+    assert [c.source_range for c in rebound.video_tracks()[0]] == [c.source_range for c in picture_track]
 
     inspect_packets = edit_timeline._picture_packets
 
