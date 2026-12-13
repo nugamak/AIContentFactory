@@ -1,0 +1,66 @@
+{
+  "revideo": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "typescript": "5.9.3",
+    "sourceSha256": "006c2a7446e664d5c945288935c07ce485309d2c9c0d3bbf5263369705949e8e",
+    "appearancesForGappedKey": [
+      0,
+      2
+    ],
+    "continuous": [
+      {
+        "key": "fixture-tone",
+        "src": "synthetic.wav",
+        "type": "audio",
+        "startInVideo": 0,
+        "endInVideo": 1,
+        "duration": 2,
+        "durationInSeconds": 0.040000000000000036,
+        "playbackRate": 1,
+        "volume": 1,
+        "trimLeftInSeconds": 1
+      }
+    ],
+    "discontinuous": [
+      {
+        "key": "fixture-tone",
+        "src": "synthetic.wav",
+        "type": "audio",
+        "startInVideo": 0,
+        "endInVideo": 2,
+        "duration": 3,
+        "durationInSeconds": 0.08000000000000007,
+        "playbackRate": 1,
+        "volume": 1,
+        "trimLeftInSeconds": 1
+      }
+    ],
+    "single": [
+      {
+        "key": "fixture-tone",
+        "src": "synthetic.wav",
+        "type": "audio",
+        "startInVideo": 0,
+        "endInVideo": 0,
+        "duration": 1,
+        "durationInSeconds": 0,
+        "playbackRate": 1,
+        "volume": 1,
+        "trimLeftInSeconds": 1
+      }
+    ],
+    "speed": {
+      "slow": [
+        "atempo=0.5",
+        "atempo=0.5",
+        "atempo=0.5"
+      ],
+      "fast": [
+        "atempo=100.0",
+        "atempo=1.28"
+      ]
+    },
+    "ffmpegStarted": false
+  }
+}

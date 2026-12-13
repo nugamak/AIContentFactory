@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 123–127
+
+The [batch report](OSS_RANKS_123_TO_127_20261213.md) closes ranks 123–127. Windows ran a Revideo placement fixture. VACE keeps existing real Diffusers GPU and opt-in Factory pilot evidence. HunyuanVideo, LottieFiles and MAGI-1 were source reviews. Ranks 118–127 share one evidence PR. The portfolio now records 94 documentation-only, 84 source-only and 123 runtime-evidenced GitHub projects. Resume at threejs-game-skills, rank 128. This is stacked on [#223](https://github.com/nugamak/AIContentFactory/pull/223) at `fb9556ed7b1ad00145f9ad73ba4682dde3993385`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 118–122
 
 The [batch report](OSS_RANKS_118_TO_122_20261213.md) closes ranks 118–122. Windows ran Tweakpane and OGL. FastVideo, SwarmUI and Restate were source reviews. The portfolio now records 99 documentation-only, 81 source-only and 121 runtime-evidenced GitHub projects. Resume at HunyuanVideo-1.5, rank 123. This is stacked on [#223](https://github.com/nugamak/AIContentFactory/pull/223) at `fb9556ed7b1ad00145f9ad73ba4682dde3993385`. Keep separate CI receipts for each actual head and base.
