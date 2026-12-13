@@ -24,6 +24,7 @@
 - [Ranks 98–102](OSS_RANKS_98_TO_102_20261213.md) Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. Continue at Ultra-Light-Fast-Generic-Face-Detector-1MB.
 - [Ranks 103–107](OSS_RANKS_103_TO_107_20261213.md) Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. Continue at Podcastfy.
 - [Ranks 108–112](OSS_RANKS_108_TO_112_20261213.md) Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. Continue at Rapier.
+- [Ranks 113–117](OSS_RANKS_113_TO_117_20261213.md) Windows ran Rapier snapshot restore, aiogram synthetic responses and LM Studio CLI status. Inngest and Editly were source reviews. Ranks 108–117 share one evidence PR. Continue at FastVideo.
 
 ## Kanvis layers
 

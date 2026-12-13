@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 113–117
+
+The [batch report](OSS_RANKS_113_TO_117_20261213.md) closes ranks 113–117. Windows ran Rapier snapshot restore, aiogram synthetic responses and LM Studio CLI status. Inngest and Editly were source reviews. Ranks 108–117 share one evidence PR. The portfolio now records 104 documentation-only, 78 source-only and 119 runtime-evidenced GitHub projects. Resume at FastVideo, rank 118. This is stacked on [#222](https://github.com/nugamak/AIContentFactory/pull/222) at `97c35364d98528416bac5e1a1cabc7474b3b64ad`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 108–112
 
 The [batch report](OSS_RANKS_108_TO_112_20261213.md) closes ranks 108–112. Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. The portfolio now records 109 documentation-only, 76 source-only and 116 runtime-evidenced GitHub projects. Resume at Rapier, rank 113. This is stacked on [#222](https://github.com/nugamak/AIContentFactory/pull/222) at `97c35364d98528416bac5e1a1cabc7474b3b64ad`. Keep separate CI receipts for each actual head and base.
