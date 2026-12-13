@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Daily template launch
+
+The [local template path](DAILY_TEMPLATE_PREFLIGHT.md) combines the saved Creative Library workflow, shared one-off Daily assignment, provider and cost preflight, and exact Whole Review master. It is an independent proposal built on the Workspace assignment API. Keep other provider and entitlement work separate. The primary application chat owns main integration.
+
 ## Saved Daily layers
 
 The [pinned Kanvis qualification](KANVIS_DAILY_LAYERS.md) adds a duration-preserving partner banner move, maximum width, dialogue caption position and layer undo to saved Daily editions. It exercises the existing queue, FFmpeg and Whole Review. Continue the independent OSS portfolio. For animation, qualify one native SVG motion component as transparent timed media before adding any renderer.
