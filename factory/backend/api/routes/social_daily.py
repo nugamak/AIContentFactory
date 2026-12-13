@@ -39,6 +39,7 @@ class BannerPolicy(Body):
 class AssemblyBanner(BannerPolicy):
     width_percent: int = Field(default=60, strict=True, ge=25, le=90)
     motion: Literal["slide-fade-v1"] | None = None
+    color_recipe: Literal["review-sdr-v1"] | None = None
 
 
 class EpisodePolicy(Body):

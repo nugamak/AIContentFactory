@@ -46,18 +46,22 @@ def owned_wave(seconds=2):
 
 @pytest.fixture
 def story(studio):
+    return cut_story(studio)
+
+
+def cut_story(studio, *, resolution="480p", ratio="1:1", video_takes=None):
     api, engine = studio
     refs = []
-    for role, rgb in zip(("front", "three_quarter", "profile"), COLORS, strict=True):
-        blob = png(rgb)
-        response = api.post(f"{ROOT}/references?media=image&rights=OWN", headers=UI, content=blob)
+    media = "video" if video_takes else "image"
+    for role, blob in zip(("front", "three_quarter", "profile"), video_takes or [png(rgb) for rgb in COLORS], strict=True):
+        response = api.post(f"{ROOT}/references?media={media}&rights=OWN", headers=UI, content=blob)
         assert response.status_code == 200
         digest = sha256(blob).hexdigest()
-        refs.append({"role": role, "digest": digest, "media": "image", "rights": "OWN", "evidence": "Local test artwork"})
+        refs.append({"role": role, "digest": digest, "media": media, "rights": "OWN", "evidence": "Local test artwork"})
     actor, payload = character(api, references=refs)
     sheet = str(uuid4())
     description = plan(actor)
-    description.update(profile="structured_previs", resolution="480p", ratio="1:1")
+    description.update(profile="structured_previs", resolution=resolution, ratio=ratio)
     for shot, pin in zip(description["shots"], refs, strict=True):
         shot["bindings"] = [f"{actor}:{pin['role']}:{pin['digest']}"]
     frozen = api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=description)

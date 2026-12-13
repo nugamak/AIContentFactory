@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocalCopy } from "./socialTools";
 
 export type BannerGrant = { digest: string; rights: "OWN" | "LICENSED"; evidence: string; start_s: number; end_s: number;
-  width_percent?: number; motion?: "slide-fade-v1" };
+  width_percent?: number; motion?: "slide-fade-v1"; color_recipe?: "review-sdr-v1" };
 export type BannerDraft = Omit<BannerGrant, "digest"> & { digest?: string; file?: File };
 
 export function validBanner(banner: BannerDraft | null) {

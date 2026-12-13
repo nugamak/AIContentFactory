@@ -25,7 +25,7 @@ from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import daily_assembly as assembly
 from factory.backend.workers.runner import Worker
 from test_creative_library import ROOT, UI, studio
-from test_creative_reference_cut import owned_wave, png, story
+from test_creative_reference_cut import cut_story, owned_wave, png, story
 from test_pipeline_prepare import media_settings, tools_or_skip
 from test_social_daily import DAY, api_daily, ok, prepare
 
@@ -268,7 +268,8 @@ def test_animated_banner_uses_saved_frames_and_recovers_one_exact_export(story, 
                           "digest": voice["digest"], "rights": "OWN", "evidence": "Owned dialogue stand-in",
                           "caption": "Проверка двух строк субтитров при сохранении движения баннера.", "push_in": False}]}
     animated = {**control, "partner_banner": {"digest": graphic["digest"], "rights": "OWN", "evidence": "Owned test PNG",
-                                             "start_s": 4, "end_s": 6, "width_percent": 30, "motion": "slide-fade-v1"}}
+                                             "start_s": 4, "end_s": 6, "width_percent": 30, "motion": "slide-fade-v1",
+                                             "color_recipe": "review-sdr-v1"}}
     unknown = {**animated, "partner_banner": {**animated["partner_banner"], "motion": "future-preset"}}
     assert api.post(root, headers=UI, json=unknown).status_code == 422
 
@@ -419,6 +420,138 @@ def test_animated_banner_uses_saved_frames_and_recovers_one_exact_export(story, 
         "audio_packets": len(expected_audio["packets"]), "export_sha256": receipt["sha256"],
         "font_sha256": captions.FONT_SHA256, "review_master_sha256": sha256(master.content).hexdigest(),
     }, indent=2), encoding="utf-8")
+
+
+def test_hd_banner_recipe_matches_review_color_and_preserves_legacy_master(studio, migrated, tmp_path):
+    settings = media_settings(migrated)
+    tools = tools_or_skip(settings)
+    encoder = encoding_binary(tools.ffmpeg, "ffmpeg")
+    probe = encoding_binary(tools.ffprobe, "ffprobe")
+    assert encoder and probe
+    takes = []
+    for i, color in enumerate(("0x34445c", "0x56667c", "0x788898")):
+        path = tmp_path / f"take-{i}.mp4"
+        subprocess.run([encoder, "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:s=720x1280:r=24:d=5",
+                        "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", str(path)], check=True, timeout=30)
+        takes.append(path.read_bytes())
+    story = cut_story(studio, resolution="720p", ratio="9:16", video_takes=takes)
+    api, engine, _, _, _, _ = story
+    root, body = request_for(story)
+    wave = owned_wave()
+    voice = ok(api.post(f"{ROOT}/references?media=audio&rights=OWN", headers=UI, content=wave))
+    rgba = (255, 235, 0, 240)
+    graphic = ok(api.post(f"{ROOT}/references?media=image&rights=OWN", headers=UI,
+                          content=png(rgba, width=160, height=36)))
+    control = {**body, "narration": {"digest": voice["digest"], "rights": "OWN", "evidence": "Owned HD test tone"}}
+    still = {"digest": graphic["digest"], "rights": "OWN", "evidence": "Owned saturated PNG",
+             "start_s": 4, "end_s": 11, "width_percent": 40}
+    legacy = {**still, "motion": "slide-fade-v1"}
+    corrected = {**legacy, "color_recipe": "review-sdr-v1"}
+    assert api.post(root, headers=UI, json={**control, "partner_banner": {**corrected, "color_recipe": "future"}}).status_code == 422
+
+    def work():
+        assert Worker(settings, engine, ResourceClass.CPU, max_jobs=1, idle_exit_s=0).run() == 0
+
+    def export(client, name, grant, *, review=True):
+        request = {**control, "partner_banner": grant}
+        job = ok(client.post(root, headers=UI, json=request))["job_id"]
+        work()
+        saved = ok(client.get(root, params={"job_id": job}))
+        assert saved["state"] == "COMPLETED", saved
+        receipt = saved["receipt"]
+        params = {"job_id": job}
+        response = client.get(root + "/video", params=params)
+        assert response.status_code == 200 and sha256(response.content).hexdigest() == receipt["sha256"]
+        assert client.get(root + "/video", params={**params, "inline": "true"}).content == response.content
+        (tmp_path / f"{name}-daily.mp4").write_bytes(response.content)
+        if not review:
+            return job, receipt, None, None
+        handed = ok(client.post(root + "/review", headers=UI, json={**params, "sha256": receipt["sha256"],
+                                                                    "audio_intent": "AUDIBLE", "rights_confirmed": True}))
+        item = f"/api/accounts/gaming/content-items/{handed['item_id']}"
+        ok(client.post(item + "/approval-render", headers=UI, json={"edit_version_id": handed["edit_version_id"]}))
+        work()
+        ready = ok(client.get(item + "/approval-render"))["approval_render"]
+        path = item + "/approval-renders/" + ready["artifact_id"]
+        master = client.get(path)
+        digest = sha256(master.content).hexdigest()
+        assert ready["state"] == "READY" and master.status_code == 200 and master.headers["etag"] == f'"{digest}"'
+        (tmp_path / f"{name}-review.mp4").write_bytes(master.content)
+        return job, receipt, path, digest
+
+    export(api, "control", None)
+    old_job, old_receipt, old_master, old_digest = export(api, "legacy", legacy)
+    with TestClient(create_app(settings)) as reopened:
+        new_job, receipt, new_master, _ = export(reopened, "motion", corrected)
+        export(reopened, "still", {**still, "color_recipe": "review-sdr-v1"}, review=False)
+        history = {row["job_id"]: row for row in ok(reopened.get(root + "-options"))["history"]}
+        assert history[old_job]["partner_banner"] == legacy
+        assert history[new_job]["partner_banner"] == corrected
+        assert old_job != new_job and old_master != new_master
+        assert "color_recipe" not in old_receipt["partner_banner"]
+        assert receipt["partner_banner"]["color_recipe"] == "review-sdr-v1"
+        assert receipt["partner_banner"]["motion"] == {"preset": "slide-fade-v1", "fps": 24,
+                                                       "first_frame": 96, "end_frame_exclusive": 264}
+        assert ok(reopened.post(root, headers=UI, json={**control, "partner_banner": legacy}))["job_id"] == old_job
+        assert reopened.get(root + "/video", params={"job_id": old_job}).headers["etag"] == f'"{old_receipt["sha256"]}"'
+        assert sha256(reopened.get(old_master).content).hexdigest() == old_digest
+    with engine.connect() as conn:
+        assert conn.scalar(select(CreativeReference.data).where(CreativeReference.digest == voice["digest"])) == wave
+
+    def inspect(name, *args):
+        return json.loads(subprocess.check_output([probe, "-v", "error", *args, "-of", "json",
+                                                    str(tmp_path / f"{name}.mp4")], timeout=30))
+
+    def rgb(name, fps, *, outside=False, stationary=False):
+        y = ("ih/8" if outside else "ih/9" if stationary
+             else f"ih/12+ih/24*(1-clip((n/{fps}-4)/7,0,1))+ih/36")
+        x = "iw/8" if outside else "iw/2"
+        filters = f"crop=2:2:{x}:'{y}',scale=in_color_matrix=bt709:in_range=limited,format=rgb24"
+        raw = subprocess.check_output([encoder, "-v", "error", "-i", str(tmp_path / f"{name}.mp4"), "-an", "-vf", filters,
+                                       "-fps_mode", "passthrough", "-threads", "1", "-f", "rawvideo", "-"], timeout=60)
+        assert len(raw) == 15 * fps * 12
+        return [tuple(raw[i:i + 3]) for i in range(0, len(raw), 12)]
+
+    audio = ("-select_streams", "a", "-show_packets", "-show_data_hash", "sha256", "-show_entries",
+             "packet=stream_index,pts,dts,duration,size,flags,data_hash:packet_side_data=side_data_type,skip_samples,discard_padding")
+    measurements = {}
+    for stage, fps in (("daily", 24), ("review", 30)):
+        baseline = rgb(f"control-{stage}", fps)
+        original = rgb(f"legacy-{stage}", fps)
+        enhanced = rgb(f"motion-{stage}", fps)
+
+        def opacity(frame):
+            phase = (frame / fps - 4) / 7
+            return rgba[3] / 255 * max(0, min(1, 4 * phase, 4 * (1 - phase)))
+
+        def errors(samples):
+            return [max(abs(observed - (base + (target - base) * opacity(i)))
+                        for observed, base, target in zip(result, pixel, rgba[:3], strict=True))
+                    for i, (result, pixel) in enumerate(zip(samples, baseline, strict=True))]
+
+        old_errors, new_errors = errors(original), errors(enhanced)
+        assert max(new_errors) <= 12, (stage, max(new_errors))
+        assert max(old_errors) > max(new_errors) + 2, (stage, max(old_errors), max(new_errors))
+        outside = [rgb(f"{name}-{stage}", fps, outside=True) for name in ("control", "motion")]
+        outside_peak = max(abs(a - b) for old, new in zip(*outside, strict=True) for a, b in zip(old, new, strict=True))
+        assert outside_peak <= 5, (stage, outside_peak)
+        for i in (0, 4 * fps - 1, 4 * fps, 11 * fps, 11 * fps + 1, len(baseline) - 1):
+            assert new_errors[i] <= 5, (stage, i, new_errors[i])
+        expected_audio = inspect(f"control-{stage}", *audio)
+        assert len(expected_audio["packets"]) == 705
+        assert expected_audio == inspect(f"motion-{stage}", *audio)
+        streams = inspect(f"motion-{stage}", "-show_streams")["streams"]
+        assert [(stream["codec_type"], stream["start_time"], stream["duration"]) for stream in streams] == [
+            ("video", "0.000000", "15.000000"), ("audio", "0.000000", "15.000000")]
+        if stage == "review":
+            assert (streams[0]["color_space"], streams[0]["color_range"]) == ("bt709", "tv")
+        measurements[stage] = {"peak_error_legacy": max(old_errors), "peak_error_corrected": max(new_errors),
+                               "out_of_area_peak_error": outside_peak, "same_audio_packets": 705}
+
+    base = rgb("control-daily", 24, stationary=True)[180]
+    sampled = rgb("still-daily", 24, stationary=True)[180]
+    assert max(abs(c - (p + (q - p) * rgba[3] / 255)) for p, q, c in zip(base, rgba[:3], sampled, strict=True)) <= 12
+    (tmp_path / "hd-color-evidence.json").write_text(json.dumps(measurements, indent=2), encoding="utf-8")
 
 
 def add_recording(api, body):

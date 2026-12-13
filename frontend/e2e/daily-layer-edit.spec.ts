@@ -18,7 +18,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   };
   const revised = {
     ...original, job_id:"revision", caption_position:"middle",
-    partner_banner:{...original.partner_banner,start_s:7,end_s:9,width_percent:30,motion:"slide-fade-v1"},
+    partner_banner:{...original.partner_banner,start_s:7,end_s:9,width_percent:30,motion:"slide-fade-v1",color_recipe:"review-sdr-v1"},
   };
   let latest = original;
   const writes: unknown[] = [];

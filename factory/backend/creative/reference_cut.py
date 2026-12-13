@@ -18,7 +18,7 @@ from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.creative import returned_take
 from factory.backend.creative.still_camera import push_in_filter
 from factory.backend.database.base import write_transaction
-from factory.backend.review import captions
+from factory.backend.review import captions, master
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily
 
@@ -31,6 +31,7 @@ FORMATS = {"image/png": ("png", "image2"), "image/jpeg": ("jpg", "image2"), "vid
 SIZES = {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080)}
 DAILY_FPS = 24
 BANNER_MOTION = "slide-fade-v1"
+BANNER_COLOR_RECIPE = "review-sdr-v1"
 
 
 def _context(conn, slug, packet):
@@ -115,6 +116,8 @@ def banner_receipt(grant):
                "preset": "top-center-v1", "permission_evidence_sha256": sha256_hex(grant["evidence"].strip())}
     if grant.get("width_percent", 60) != 60:
         receipt["width_percent"] = grant["width_percent"]
+    if grant.get("color_recipe") == BANNER_COLOR_RECIPE:
+        receipt["color_recipe"] = BANNER_COLOR_RECIPE
     if grant.get("motion") == BANNER_MOTION:
         receipt["motion"] = {"preset": BANNER_MOTION, "fps": DAILY_FPS,
                              "first_frame": grant["start_s"] * DAILY_FPS,
@@ -128,6 +131,7 @@ def _banner(conn, slug, grant, *, with_bytes):
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= 15
             or type(width) is not int or not 25 <= width <= 90
             or grant.get("motion") not in (None, BANNER_MOTION)
+            or grant.get("color_recipe") not in (None, BANNER_COLOR_RECIPE)
             or grant["rights"] not in {"OWN", "LICENSED"} or not 1 <= len(grant["evidence"].strip()) <= 300):
         refuse("CUT_BANNER_GRANT_INVALID")
     account = social_daily._account(conn, slug)
@@ -329,6 +333,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         refuse("CUT_FFMPEG_REQUIRED")
     lines = lines or {}
     sources = {}
+    edition_tags = {"width": width, "height": height}
     for digest, (kind, data) in media.items():
         suffix, demuxer = FORMATS[kind]
         path = work / f"{digest}.{suffix}"
@@ -337,7 +342,15 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         if (len(rows) != 1 or not 0 < rows[0]["width"] * rows[0]["height"] <= 16_777_216
                 or rows[0]["codec_name"] != {"image/png":"png","image/jpeg":"mjpeg","video/mp4":"h264"}[kind]):
             refuse("CUT_UNSUPPORTED_MEDIA")
+        if demuxer == "mov" and digest == frames[0]["sha256"]:
+            # The concatenated edition gets its stream parameters from the first shot.
+            edition_tags.update({key: rows[0].get(key) for key in ("color_space", "color_range", "pix_fmt")})
         sources[digest] = (path, demuxer)
+    hd_banner = False
+    if banner and label.get("color_recipe") == BANNER_COLOR_RECIPE:
+        default = master.source_color({"width": width, "height": height})
+        effective = master.source_color(edition_tags)
+        hd_banner = default.matrix == "bt709" and (effective.matrix, effective.range) == ("bt709", "limited")
     # Re-encode each short scene separately. Each segment must contain the full
     # requested number of frames, including clips with sparse or irregular PTS.
     segments = []
@@ -377,8 +390,15 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
                 y, alpha = _banner_position_and_alpha(motion, frame["start_s"])
                 y, clock = f"'{y}'", f"round(t*{DAILY_FPS})"
                 image_clock = ["-loop", "1", "-framerate", str(DAILY_FPS)]
+            # Keep alpha in RGB until the final conversion. Review interprets
+            # an untagged HD master as limited BT.709. Legacy recipes and the
+            # SD path retain the original graph and its segment cache keys.
+            rgba = color = ""
+            if hd_banner:
+                rgba = ",format=rgba"
+                color = ",scale=iw:ih:out_color_matrix=bt709:out_range=limited,format=yuva420p"
             graph = (f"[0:v]{filters}[scene];[1:v]format=rgba,scale={banner_width}:{height // 6}:"
-                     f"force_original_aspect_ratio=decrease{alpha}[logo];[scene][logo]overlay=x=(W-w)/2:y={y}:"
+                     f"force_original_aspect_ratio=decrease{rgba}{alpha}{color}[logo];[scene][logo]overlay=x=(W-w)/2:y={y}:"
                      f"enable='gte({clock},{first})*lt({clock},{stop})'[branded]")
             args += ["-f", "image2", *image_clock, "-pattern_type", "none", "-max_pixels", "4194304", "-i", graphic_name,
                      "-map", "[branded]", "-an", "-map_metadata", "-1", "-filter_complex_threads", "1", "-filter_complex", graph]
