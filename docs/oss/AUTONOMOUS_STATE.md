@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 133–137
+
+The [batch report](OSS_RANKS_133_TO_137_20261213.md) closes ranks 133–137. Windows ran the LightX2V camera math, iart evidence hook, openjutsu clip planner and DWPose canvas helper. dream-loop is source-reviewed. Ranks 128–137 share one evidence PR. The portfolio now records 84 documentation-only, 87 source-only and 130 runtime-evidenced GitHub projects. Resume at MimicMotion, rank 138. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 128–132
 
 The [batch report](OSS_RANKS_128_TO_132_20261213.md) closes ranks 128–132. Windows ran exact evidence manifest, transcript offset and shot validator leaves. OpenChatCut and the Social Media Agent received source reviews. The portfolio now records 89 documentation-only, 86 source-only and 126 runtime-evidenced GitHub projects. Resume at LightX2V, rank 133. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.

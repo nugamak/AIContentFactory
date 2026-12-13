@@ -28,6 +28,7 @@
 - [Ranks 118–122](OSS_RANKS_118_TO_122_20261213.md) Windows ran Tweakpane and OGL. FastVideo, SwarmUI and Restate were source reviews. Continue at HunyuanVideo-1.5.
 - [Ranks 123–127](OSS_RANKS_123_TO_127_20261213.md) Windows ran a Revideo placement fixture. VACE keeps existing real Diffusers GPU and opt-in Factory pilot evidence. HunyuanVideo, LottieFiles and MAGI-1 were source reviews. Ranks 118–127 share one evidence PR. Continue at threejs-game-skills.
 - [Ranks 128–132](OSS_RANKS_128_TO_132_20261213.md) Windows ran exact evidence manifest, transcript offset and shot validator leaves. OpenChatCut and the Social Media Agent received source reviews. Continue at LightX2V.
+- [Ranks 133–137](OSS_RANKS_133_TO_137_20261213.md) Windows ran the LightX2V camera math, iart evidence hook, openjutsu clip planner and DWPose canvas helper. dream-loop is source-reviewed. Ranks 128–137 share one evidence PR. Continue at MimicMotion.
 
 ## Kanvis layers
 
