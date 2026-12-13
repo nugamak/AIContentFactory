@@ -17,7 +17,7 @@ from factory.backend.database.models import Job
 from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.jobs.states import ResourceClass
-from factory.backend.services import social_daily as daily
+from factory.backend.services import managed_wan, social_daily as daily
 from factory.backend.review.service import ReviewError
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
@@ -142,6 +142,8 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
                    "account_id": account, "profile": profile, "workflow_sha256": hash_payload(request),
                    "port": settings.comfy_local_port, "prefix": prefix, "request": request,
                    "rights": body["rights"], "evidence": body["evidence"]}
+        if settings.desktop_cycle_sha:
+            payload["desktop_cycle_sha"] = settings.desktop_cycle_sha
         previous = conn.execute(query).one_or_none()
         if previous:
             if any(previous.payload[k] != payload[k] for k in ("rights", "evidence", "profile")):
@@ -277,16 +279,16 @@ def run(ctx):
         saved = conn.scalar(select(_jobs.c.result).where(_jobs.c.id == ctx.lease.job_id)) or {}
     if saved.get("phase") == "ATTACHED":
         return saved
-    if not ctx.settings.gpu_enabled or p["port"] != ctx.settings.comfy_local_port:
+    if (not ctx.settings.gpu_enabled or p["port"] != ctx.settings.comfy_local_port
+            or p.get("desktop_cycle_sha") != ctx.settings.desktop_cycle_sha):
         raise ResourceUnavailable("COMFY_CONFIGURATION_CHANGED")
     if saved.get("phase") in {"GENERATION_FAILED", "REJECTED"}:
         raise PermanentJobError("COMFY_PROMPT_REJECTED" if saved["phase"] == "REJECTED" else "COMFY_GENERATION_FAILED")
     prompt, prefix = p["request"]["prompt_id"], p["prefix"]
     try:
-        with ctx.gpu(vram_timeout_s=5) as lock, comfy_wire.Comfy(p["port"]) as service:
+        required = 0 if saved else PRESETS[p["profile"]].gpu_mb + ctx.settings.gpu_vram_margin_mb
+        with ctx.gpu(vram_timeout_s=5) as lock, managed_wan.session(ctx, lock, required) as service:
             if not saved:
-                if lock.gpu is None or lock.gpu.free_mb < PRESETS[p["profile"]].gpu_mb + ctx.settings.gpu_vram_margin_mb:
-                    raise ResourceUnavailable("COMFY_WAITING_FOR_VRAM")
                 if any(service.queue().values()):
                     raise ResourceUnavailable("COMFY_SERVICE_BUSY")
                 ctx.check_cancelled()

@@ -18,7 +18,12 @@ def files(folder):
             yield path
 
 
-def build(dest, ffmpeg):
+def build(dest, ffmpeg, cycle_root=None):
+    profile = None
+    if cycle_root:
+        sys.path.insert(0, str(ROOT))
+        from factory.local_cycle import MANIFEST, build_profile
+        profile = build_profile(cycle_root)
     if sys.platform != "win32" or sys.version_info[:2] != (3, 11) or sys.maxsize < 2**32:
         raise SystemExit("Use the standalone 64-bit Windows CPython 3.11 build with Tk")
     runtime = Path(sys.base_prefix).resolve(strict=True)
@@ -69,12 +74,15 @@ def build(dest, ffmpeg):
                     if path.is_file():
                         add(path, Path("notices") / name.removeprefix("node_modules/") / path.name)
             z.writestr("runtime/python311._pth", ".\nDLLs\nLib\n..\nimport site\n")
+            if profile:
+                z.writestr(MANIFEST, profile)
             z.writestr("portable-v1", "AI Content Factory Windows Beta\n")
         with archive.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         code = Path(__file__).with_name("Setup.cs").read_text(encoding="utf-8")
         src = Path(work) / "Setup.cs"
-        src.write_text(code.replace("@PAYLOAD@", digest), encoding="utf-8-sig")
+        src.write_text(code.replace("@PAYLOAD@", digest).replace(
+            "@CYCLE@", hashlib.sha256(profile).hexdigest() if profile else ""), encoding="utf-8-sig")
         compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/r:System.IO.Compression.dll",
                         "/r:Microsoft.CSharp.dll", "/out:" + str(dest / "Factory.exe"), src], check=True)
@@ -85,5 +93,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("destination", type=Path)
     parser.add_argument("ffmpeg_build", type=Path)
+    parser.add_argument("--cycle-root", type=Path, help="Trusted local provider installation under this user's home")
     args = parser.parse_args()
-    build(args.destination.resolve(), args.ffmpeg_build.resolve())
+    build(args.destination.resolve(), args.ffmpeg_build.resolve(), args.cycle_root)

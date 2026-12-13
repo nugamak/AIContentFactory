@@ -248,3 +248,21 @@ def test_detail_profile_pins_workflow_budget_and_visible_frame_size(studio, migr
         else:
             with pytest.raises(PermanentJobError, match="COMFY_OUTPUT_INVALID"):
                 daily_comfy._verify_video(ctx, path.read_bytes())
+
+
+@pytest.mark.parametrize("managed", [False, True])
+def test_unsubmitted_job_cannot_switch_between_owned_and_manual_endpoint(studio, migrated, managed):
+    api, engine = studio
+    settings = media_settings(migrated.model_copy(update={
+        "comfy_local_port": 18324, "desktop_cycle_sha": "a" * 64 if managed else None,
+    }))
+    api.app.state.settings = settings
+    root, body = saved_scene(api)
+    response = api.post(root + "/assembly/comfy", headers=UI, json=body)
+    assert response.status_code == 200
+    queue = JobQueue(engine)
+    lease = queue.lease("current", ResourceClass.GPU, job_id=response.json()["job_id"])
+    queue.start(lease)
+    changed = settings.model_copy(update={"desktop_cycle_sha": None if managed else "a" * 64})
+    with pytest.raises(ResourceUnavailable, match="COMFY_CONFIGURATION_CHANGED"):
+        daily_comfy.run(JobContext(lease, changed, engine, "current", None))
