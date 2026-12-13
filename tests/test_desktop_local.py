@@ -85,3 +85,32 @@ def test_portable_upgrade_shares_only_the_user_profile(tmp_path, monkeypatch):
                     assert conn.scalar(select(Account.name).where(Account.slug == "food")) == "Retained"
         finally:
             engine.dispose()
+
+
+def test_desktop_gpu_session_is_explicit_and_never_enables_publication(tmp_path, monkeypatch):
+    for name in ("GPU_ENABLED", "SOCPUBLIC_ENABLED", "AI_MOCK_ENABLED"):
+        monkeypatch.setenv("FACTORY_" + name, "true")
+    monkeypatch.setenv("FACTORY_COMFY_LOCAL_PORT", "8188")
+    isolated = desktop.session_settings(tmp_path, ["--local-gpu"])
+    assert isolated.gpu_enabled and isolated.comfy_local_port is None
+    video = desktop.session_settings(tmp_path, ["--local-gpu", "18324"])
+    assert video.gpu_enabled and video.comfy_local_port == 18324
+    normal = desktop.session_settings(tmp_path, [])
+    assert not normal.gpu_enabled and normal.comfy_local_port is None
+    for s in (normal, isolated, video):
+        assert s.host == "127.0.0.1" and s.port == 4771
+        assert s.net_workers == s.ai_workers == s.pub_workers == 0
+        assert not s.socpublic_enabled and not s.ai_mock_enabled
+        assert s.data_dir == normal.data_dir
+    assert not normal.data_dir.exists()
+
+
+@pytest.mark.parametrize("args", [
+    ["--gpu"], ["8188"], ["--local-gpu", "1"], ["--local-gpu", "4771"],
+    ["--local-gpu", "65536"], ["--local-gpu", "8188", "extra"],
+    ["--local-gpu", "http://example.test"], ["--local-gpu", "-8188"],
+])
+def test_desktop_refuses_invalid_session_before_opening_profile(tmp_path, args):
+    with pytest.raises(ValueError):
+        desktop.session_settings(tmp_path, args)
+    assert not list(tmp_path.iterdir())
