@@ -36,3 +36,9 @@
 @media(max-width:1050px){.creative-workbench {grid-template-columns:minmax(0,1fr);}}
 @media(max-width:600px){.creative-start {grid-template-columns:minmax(0,1fr);}.creative-start p {grid-row:auto;grid-column:auto;}}
 @media(max-width:760px){.creative-catalog {grid-template-columns:minmax(0,1fr)} .creative-catalog ul{max-height:14rem}}
+
+.stage-map [data-marker]:focus-visible circle {
+  stroke: var(--text, white);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}

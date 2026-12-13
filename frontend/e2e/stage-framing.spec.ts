@@ -32,15 +32,24 @@ test("the stage reports an off-axis marker after switching crop and reopening th
     await stage.getByLabel("X metres").fill(x);
     await stage.getByLabel("Z metres").fill(z);
   }
-  await place("primary","0","-1.6");
-  await place("secondary","0.1","-1.6");
-  await place("prop","0.6","-1.6");
+  await place("camera","0","4");
+  await place("primary","0","-3.8");
+  await place("secondary","-0.1","-3.8");
+  await place("prop","0.6","-3.8");
   const hint=stage.getByRole("status");
+  const sector=stage.locator("svg polygon");
+  const withinGuide=(x:number,z:number)=>sector.evaluate((polygon,point)=>{
+    return (polygon as SVGPolygonElement).isPointInFill(new DOMPoint(200+45*point.x,200+45*point.z));
+  },{x,z});
   const ratio=page.getByLabel("Aspect ratio");
   await ratio.selectOption("16:9");
   await expect(hint).toBeEmpty();
+  expect(await withinGuide(0,-3.8)).toBe(true);
+  expect(await withinGuide(0.6,-3.8)).toBe(true);
   await ratio.selectOption("9:16");
   await expect(hint).toContainText("Lamp");
+  expect(await withinGuide(0,-3.8)).toBe(true);
+  expect(await withinGuide(0.6,-3.8)).toBe(false);
   await stage.getByLabel("Camera focus").selectOption("prop");
   await expect(hint).toContainText("Primary character");
   await expect(hint).not.toContainText("Lamp");
@@ -50,6 +59,7 @@ test("the stage reports an off-axis marker after switching crop and reopening th
   await stage.getByLabel("Camera focus").selectOption("primary");
   await ratio.selectOption("adaptive");
   await expect(hint).toBeEmpty();
+  await expect(sector).toHaveCount(0);
   await ratio.selectOption("9:16");
   const response=page.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes(root+"/plans/"));
   await page.getByRole("button",{name:"Freeze storyboard"}).click();
@@ -62,4 +72,6 @@ test("the stage reports an off-axis marker after switching crop and reopening th
   await expect(ratio).toHaveValue("9:16");
   await advanced.press("Enter");
   await expect(hint).toContainText("Lamp");
+  expect(await withinGuide(0,-3.8)).toBe(true);
+  expect(await withinGuide(0.6,-3.8)).toBe(false);
 });
