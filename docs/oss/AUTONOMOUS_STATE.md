@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 168–172
+
+The [batch report](OSS_RANKS_168_TO_172_20261213.md) closes ranks 168–172. Windows ran ai-video-editor transient history, ConsisID image transforms and 40 FableCut playback/timeline tests. CutClaw and UniAnimate-DiT were source reviewed. The portfolio now records 49 documentation-only, 101 source-only and 151 runtime-evidenced GitHub projects. Resume at SteadyDancer, rank 173. This is stacked on [#228](https://github.com/nugamak/AIContentFactory/pull/228) at `b11c7d6434b7c46bef65d60abfe0947af6bed86f`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 163–167
 
 The [batch report](OSS_RANKS_163_TO_167_20261213.md) closes ranks 163–167. Windows ran exact claude-motion seek math, Cutie stable object IDs and SCAIL reference preprocessing. UniAnimate and MoCha were source-only. Ranks 158–167 share one evidence PR. The portfolio now records 54 documentation-only, 99 source-only and 148 runtime-evidenced GitHub projects. Resume at ai-video-editor, rank 168. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.

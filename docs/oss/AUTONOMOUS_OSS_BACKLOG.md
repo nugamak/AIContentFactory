@@ -35,6 +35,7 @@
 - [Ranks 153–157](OSS_RANKS_153_TO_157_20261213.md) Windows ran node-banana recovery tests, Phantom tensor export plus actual decoding, and three.quarks scalar curves. trypost and MatAnyone were source-only. Ranks 148–157 share one evidence PR. Continue at StableAnimator.
 - [Ranks 158–162](OSS_RANKS_158_TO_162_20261213.md) Windows ran exact Pika frame geometry, HuMo CPU projections and ComfyUI Florence-box node input. StableAnimator and SCAIL-2 were source reviewed. Continue at UniAnimate.
 - [Ranks 163–167](OSS_RANKS_163_TO_167_20261213.md) Windows ran exact claude-motion seek math, Cutie stable object IDs and SCAIL reference preprocessing. UniAnimate and MoCha were source-only. Ranks 158–167 share one evidence PR. Continue at ai-video-editor.
+- [Ranks 168–172](OSS_RANKS_168_TO_172_20261213.md) Windows ran ai-video-editor transient history, ConsisID image transforms and 40 FableCut playback/timeline tests. CutClaw and UniAnimate-DiT were source reviewed. Continue at SteadyDancer.
 
 ## Kanvis layers
 

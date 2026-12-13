@@ -1,0 +1,94 @@
+{
+  "editor": {
+    "source_sha256": "42a0df97100a392e67df7c9b540ad72ff6a91a4f8154e2d1fb87904b2d3630ff",
+    "history_limit": 2,
+    "kept_top": [
+      1,
+      2
+    ],
+    "undone_top": 2,
+    "redone_top": 3,
+    "branch_redo_invalidated": true,
+    "undefined_history_item_undo": false,
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1"
+  },
+  "fable": {
+    "sources": {
+      "app.js": "4e2137f3b2b0516713c62b4aeb763860fe48230ad02a120499baeb59764be825",
+      "edit-ops.js": "81780c221eb7f6be8a0ef0319ee8a9e0305bd1a1c39d80c286ca42917209d828",
+      "mask.js": "75cc8ceae8064002132fac3387550c0f3fec74eb10660b9e80772e779763013e",
+      "tracker.js": "df710fec18c0320d85eb8d8817ba4338192a9bdcb4f8efb54e8bd0feb506f10f",
+      "motion.js": "1dea84a783767cd1b4a3593eb92d3e26c2f56087e251271df9abc07f5a937249",
+      "test/helpers.js": "3ca4ba1b8f91c7d548807c7804915d143d03074d8f8c5d2fd05a56dee0748480",
+      "test/timeline-sandbox.js": "472a3d3dac3de79004867a21e7321ea7a22006c5a6a453b8818fa5bc4f0c27f9",
+      "test/playback-clock.test.js": "17c2be8478bb02a6f050f8e9b98fb8dfe26935a00906e73c05597b1635166a4d",
+      "test/timeline-controls.test.js": "1fd72db2060d67344fa4f640527d882c123ba021db6eb8630300a03a67143820"
+    },
+    "tests": 40,
+    "pass": 40,
+    "fail": 0,
+    "skips": 0,
+    "testLabels": [
+      "ok 1 - a slow frame moves the playhead by all of its time",
+      "ok 2 - over many slow frames the playhead keeps wall-clock time (no drift for syncMedia to seek away)",
+      "ok 3 - the preview rate and the Source monitor follow the same clock",
+      "ok 4 - reverse Source playback stops exactly at In, even though pausing adopts the player's time",
+      "ok 5 - paused, the playhead doesn't move; meters still get a capped step",
+      "ok 6 - a sound shorter than one slow frame still plays, from its In, instead of being skipped",
+      "ok 7 - a late turn ends when its clip is switched off",
+      "ok 8 - a seek past a short sound doesn't play it, and neither does a frame that never reached it",
+      "ok 9 - playback still stops at the end",
+      "ok 10 - a late sound's fades follow the rate it plays at, even when the preview rate changes",
+      "ok 11 - a sound the last frame jumps over plays out after playback stops at the end, then stops on time",
+      "ok 12 - pressing pause or seeking stops a late sound at once",
+      "ok 13 - reaching the end, the loop starts the last frame's sounds before it pauses, keeping them",
+      "ok 14 - the loop stays awake while a sound finishes after the end, so its fades keep moving",
+      "ok 15 - switching to Source, or playing it, stops a timeline sound still finishing after the end",
+      "ok 16 - a late sound's entry goes when its clip is released, or Audio Hold pauses playback (the loop can sleep again)",
+      "ok 17 - a realtime export starts the media under its first frame at once, as play() does",
+      "ok 18 - a late sound with a speed ramp keeps ramping",
+      "ok 19 - removing a file from the bin releases its clips' players (and a sound still playing late)",
+      "ok 20 - ripple delete leaves a locked track where it is while the rest closes up",
+      "ok 21 - a locked member pins its whole linked group during a ripple",
+      "ok 22 - insert ripples the targeted tracks but not a locked one",
+      "ok 23 - insert never splits a locked clip",
+      "ok 24 - close gap moves the targeted tracks and leaves locked clips alone",
+      "ok 25 - close gap ignores a locked track even when it has no gap",
+      "ok 26 - delete refuses a locked clip and reports it",
+      "ok 27 - delete removes the unlocked part of a mixed selection",
+      "ok 28 - split skips a locked clip and splits the rest",
+      "ok 29 - split with no selection touches targeted tracks only",
+      "ok 30 - a selected clip splits even when its track is untargeted",
+      "ok 31 - an output-disabled track is still edited \u2014 the eye toggle is output-only",
+      "ok 32 - a locked track is never an edit target, even when targeted",
+      "ok 33 - disabling a clip disables its whole linked group, and toggles back",
+      "ok 34 - a clip on a disabled track does not render; an enabled clip on an enabled track does",
+      "ok 35 - a locked clip cannot be disabled",
+      "ok 36 - locking a clip locks its group; unlocking says when the track still holds it",
+      "ok 37 - unlink survives the reload-time relink, and link restores the group",
+      "ok 38 - after unlink, deleting the picture leaves its audio behind",
+      "ok 39 - link refuses clips that don't line up or come from different files",
+      "ok 40 - a stale unlink does not block linking"
+    ],
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1"
+  },
+  "consisid": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.10.0+cu130",
+    "opencv": "5.0.0",
+    "source_sha256": "c8baab111813227ffab88fcfc648e5de39307a4cff2dbf4ddf43d10011d35f00",
+    "synthetic_tensor_shape": [
+      3,
+      24,
+      32
+    ],
+    "rgb": [
+      220.0,
+      17.0,
+      5.0
+    ],
+    "extreme_aspect_triggered_opencv_error": true
+  }
+}
