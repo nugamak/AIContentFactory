@@ -55,6 +55,15 @@ def inspect_task(settings: Settings, task: Task) -> dict:
         return {**result, "state": "GPU_DISABLED"}
     if not settings.comfy_local_port:
         return {**result, "state": "PORT_REQUIRED"}
+    if settings.desktop_cycle_sha:
+        from factory import local_cycle
+
+        try:
+            root, _ = local_cycle.read_profile(settings.project_root, settings.desktop_cycle_sha)
+            local_cycle.check_files(root)
+        except (KeyError, OSError, ValueError):
+            return {**result, "state": "CHANGED"}
+        return {**result, "state": "LOCAL_ON_DEMAND"}
     try:
         # Same fixed loopback endpoint, deadlines and schema as the actual worker.
         # Neither the queue nor any of its identifiers are exposed to the UI.

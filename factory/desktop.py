@@ -28,7 +28,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         _env_file=data / "tools.env", project_root=root, configs_dir=root / "configs",
         **({"ffmpeg_dir": root / "tools/ffmpeg/bin"} if portable else {}),
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
-        comfy_local_port=comfy_port,
+        comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
     )
     try:
@@ -130,6 +130,17 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     """Only the current launcher process opts in. A shortcut always starts in CPU mode."""
     if not args:
         return local_settings(root)
+    if len(args) == 2 and args[0] == "--local-cycle":
+        from factory import local_cycle as cycle
+
+        base, _ = cycle.read_profile(root, args[1])
+        settings = local_settings(root, gpu_session=True, comfy_port=cycle.PORT)
+        settings.desktop_cycle_sha = args[1]
+        settings.avatar_piper_bin = base / cycle.PIPER
+        settings.avatar_piper_sha256 = cycle.PIPER_SHA
+        if not (settings.data_dir / "voice-folder.txt").is_file():
+            settings.avatar_piper_models = base / cycle.VOICES
+        return settings
     if args[0] != "--local-gpu" or len(args) > 2:
         raise ValueError("Unknown desktop mode")
     port = None
@@ -164,6 +175,7 @@ def main() -> None:
     def run() -> None:
         nonlocal session
         try:
+            os.environ.pop("FACTORY_DESKTOP_CYCLE_SHA", None)
             settings = session_settings(PROJECT_ROOT, sys.argv[1:])
             if settings.gpu_enabled:
                 # The worker inherits this process. A blank port must stay disconnected.
@@ -171,6 +183,8 @@ def main() -> None:
                 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
                 endpoint = (f"ComfyUI 127.0.0.1:{settings.comfy_local_port}" if settings.comfy_local_port
                             else "без ComfyUI")
+                if settings.desktop_cycle_sha:
+                    endpoint = "Qwen + Wan по запросу + Piper"
                 session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
                 serve(settings, sock, stop, ready)
@@ -186,7 +200,7 @@ def main() -> None:
                          f"({type(exc).__name__})")
 
     def choose_voice() -> None:
-        settings = local_settings(PROJECT_ROOT)
+        settings = session_settings(PROJECT_ROOT, sys.argv[1:])
         if not settings.avatar_piper_bin or not settings.avatar_piper_sha256:
             messagebox.showinfo("Piper", "В этой сборке нет настроенной программы Piper. "
                                 "Используйте WAV или сборку с проверенным Piper.", parent=root)
