@@ -187,7 +187,10 @@ test("queue reflects the backend and accepts a self-test", async ({ page }) => {
   await expect(page.getByRole("list", { name: "Open jobs per pipeline stage" })).toBeVisible();
   await page.getByRole("button", { name: "Queue a self-test job" }).click();
   await page.getByRole("radiogroup", { name: "Diagnostic kind" }).getByText("No-op").click();
+  const receipt = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/queue/diagnostics" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Queue job" }).click();
+  const { job_id: jobId } = await (await receipt).json() as { job_id: string };
   await expect(page.getByText("Self-test queued")).toBeVisible();
   const row = page.locator("tbody tr", { hasText: "diag.noop" }).first();
   await expect(row).toBeVisible();
@@ -198,6 +201,21 @@ test("queue reflects the backend and accepts a self-test", async ({ page }) => {
   await expect(page.getByText("No jobs here")).toBeVisible();
   await page.getByLabel("Filter by account").selectOption("");
   await expect(page.locator("tbody").getByText("diag.noop").first()).toBeVisible();
+
+  await page.goto("/queue?job=" + jobId);
+  const expandedJob = page.locator("tbody dd").getByText(jobId, { exact: true });
+  await expect(expandedJob).toBeVisible();
+  await expect(page.getByRole("list", { name: "Open jobs per pipeline stage" })).toHaveCount(0);
+  await page.reload();
+  await expect(expandedJob).toBeVisible();
+  await expect(page.locator("tbody").getByText("diag.noop", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Show queue", exact: true }).click();
+  await expect(page).toHaveURL(/\/queue$/);
+  await expect(page.getByRole("list", { name: "Open jobs per pipeline stage" })).toBeVisible();
+
+  await page.goto("/queue?account=food&job=" + jobId);
+  await expect(page.getByText("This job is unavailable in the selected queue")).toBeVisible();
+  await expect(expandedJob).toHaveCount(0);
 });
 
 test("emergency stop engages and releases", async ({ page }) => {

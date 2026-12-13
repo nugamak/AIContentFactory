@@ -316,13 +316,15 @@ export function Queue() {
   const { accounts } = useCurrentAccount();
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter") as FilterKey | null;
-  const filter: FilterKey = requested && requested in FILTERS ? requested : "all";
+  const requestedJob = params.get("job") || null;
+  const filter: FilterKey = !requestedJob && requested && requested in FILTERS ? requested : "all";
   // The Queue covers the whole factory and filters inside the page (spec §7). The URL's
   // account goes to the backend as is, so an unknown one is an error, never "all jobs".
   const accountFilter = params.get("account") || null;
-  const jobs = useJobs(200, accountFilter);
-  const setParam = (key: "filter" | "account", value: string) => {
+  const jobs = useJobs(200, accountFilter, requestedJob);
+  const setParam = (key: "filter" | "account" | "job", value: string) => {
     const next = new URLSearchParams(params);
+    if (key === "account") next.delete("job");
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
@@ -331,7 +333,8 @@ export function Queue() {
   // "Factory" only for a job of no account; an account this page cannot name shows its short ID.
   const accountName = (job: Job) =>
     job.account_id === null ? x.factoryJob : (accounts.find((a) => a.id === job.account_id)?.name ?? shortId(job.account_id));
-  const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<{ requested: string | null; id: string | null } | null>(null);
+  const open = expanded?.requested === requestedJob ? expanded.id : requestedJob;
   const all = useMemo(() => jobs.data?.jobs ?? [], [jobs.data]);
   const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
 
@@ -366,7 +369,7 @@ export function Queue() {
         }
       />
       <div className="stack">
-        <Card title={x.pipeline} icon={<ListOrdered />} meta={x.openPerStage}>
+        {!requestedJob && <Card title={x.pipeline} icon={<ListOrdered />} meta={x.openPerStage}>
           <div className="stack">
             <JobStepper
               label={x.openPerStageLabel}
@@ -374,25 +377,28 @@ export function Queue() {
             />
             {perStep.every((n) => n === 0) && <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.noPipeline}</p>}
           </div>
-        </Card>
+        </Card>}
 
         <Card flush>
-          <div className="tabs" role="tablist" aria-label={x.filterLabel} style={{ margin: 0, padding: "0 var(--s-2)" }}>
+          {requestedJob ? <div className="btn-row" style={{ padding: "var(--s-2)" }}>
+            <span>{x.openedJob}</span>
+            <Button size="sm" variant="ghost" onClick={() => setParam("job", "")}>{x.clearJob}</Button>
+          </div> : <div className="tabs" role="tablist" aria-label={x.filterLabel} style={{ margin: 0, padding: "0 var(--s-2)" }}>
             {FILTER_KEYS.map((key) => (
               <button key={key} role="tab" className="tab" aria-selected={filter === key} onClick={() => setFilter(key)}>
                 {x.filters[key]}
                 <span className="tab__count">{counts[key] ?? 0}</span>
               </button>
             ))}
-          </div>
+          </div>}
           <QueryView
             query={jobs}
             loading={<div style={{ padding: 16 }}><SkeletonRows rows={6} /></div>}
             isEmpty={() => visible.length === 0}
             empty={
               <div style={{ padding: 16 }}>
-                <EmptyState icon={<ListOrdered />} title={filter === "all" && !accountFilter ? x.empty : x.emptyFilter} compact>
-                  {filter === "all" && !accountFilter ? x.emptyText : x.emptyFilterText}
+                <EmptyState icon={<ListOrdered />} title={requestedJob ? x.jobUnavailable : filter === "all" && !accountFilter ? x.empty : x.emptyFilter} compact>
+                  {requestedJob ? undefined : filter === "all" && !accountFilter ? x.emptyText : x.emptyFilterText}
                 </EmptyState>
               </div>
             }
@@ -420,7 +426,7 @@ export function Queue() {
                         accountName={accountName(job)}
                         accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
                         expanded={open === job.id}
-                        onToggle={() => setOpen(open === job.id ? null : job.id)}
+                        onToggle={() => setExpanded({requested: requestedJob, id: open === job.id ? null : job.id})}
                       />
                     ))}
                   </tbody>

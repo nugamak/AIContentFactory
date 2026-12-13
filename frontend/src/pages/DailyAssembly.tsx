@@ -253,7 +253,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
         imported={shot.options.filter(o => o.grant_sha256)}/>}
       {!localTemplate && options.data && <DailyComfyTake key={options.data.packet_sha256 + ":comfy:" + shot.scene_id}
-        root={root} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
+        root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
         attached={sha => void refreshOptions().then(result => {
           if (!result.data?.shots.find(s => s.scene_id === shot.scene_id)?.options.some(o => o.digest === sha)) return;
           setChoices(current => ({...current, [shot.scene_id]:sha}));

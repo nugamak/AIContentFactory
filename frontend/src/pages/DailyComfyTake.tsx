@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import { useLocalCopy } from "./socialTools";
 
-type Props = {root: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
+type Props = {root: string; slug: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
 const detailProfile = "wan-gguf-288x512/1";
 type State = {profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
   phase: string | null; prompt_id: string | null; take_sha256: string | null; reason: string | null};
@@ -17,7 +18,7 @@ export function DailyComfyTake(props: Props) {
   </details>;
 }
 
-function ComfyForm({root, packet, scene, disabled, attached}: Props) {
+function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
   const t = useLocalCopy();
   const [detail, setDetail] = useState(false);
   const [rights, setRights] = useState("OWN");
@@ -59,6 +60,9 @@ function ComfyForm({root, packet, scene, disabled, attached}: Props) {
       <p>ComfyUI · Wan · {row.profile === detailProfile ? "288 × 512" : "144 × 256"} · 5 s</p>
       <p>{t("ID ComfyUI", "ComfyUI ID")} <code>{row.prompt_id}</code></p>
       {row.reason && <small>{row.reason}</small>}
+      <Link to={"/queue?" + new URLSearchParams({account:slug, job:row.job_id})}>
+        {t("Открыть это задание в очереди", "Open this job in Queue")}
+      </Link>
       {ready && <button type="button" disabled={disabled} onClick={() => attached(ready)}>
         {t("Выбрать дубль для сборки", "Use this take in the edit")}</button>}
     </>}
