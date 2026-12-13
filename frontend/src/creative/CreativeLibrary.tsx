@@ -53,7 +53,7 @@ function Studio({slug}:{slug:string}) {
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
-  const [tab,setTab]=useState<Section>("camera");
+  const [tab,setTab]=useState<Section>(params.get("tab")==="character"?"character":"camera");
   const [search,setSearch]=useState("");
   const [category,setCategory]=useState("");
   const [busy,setBusy]=useState(false);

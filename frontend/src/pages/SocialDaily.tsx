@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { Badge, Button, Card, Field } from "../components/primitives";
 import { ErrorState } from "../components/states";
@@ -67,6 +67,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     onSettled:async()=>{try{await Promise.all([cache.invalidateQueries({queryKey:key,exact:true}),
       cache.invalidateQueries({queryKey:["daily-episodes",root]})]);}finally{lock.current=false;}}});
   const [day,setDay]=useState("");
+  const [params]=useSearchParams();
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
   if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
   const data=q.data, busy=mutation.isPending;
@@ -124,7 +125,10 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
-  const entries = data.entries.length > 0 && <ul className="social-list">{data.entries.map(e=><li key={e.id}><DailyEntry entry={e} slug={slug}
+  const focused=dedicated?params.get("entry"):null;
+  const rows=focused?[...data.entries].sort((a,b)=>Number(b.id===focused)-Number(a.id===focused)):data.entries;
+  const entries = rows.length > 0 && <ul className="social-list">{rows.map(e=><li key={e.id}>
+    {e.id===focused&&<strong>{t("Выбранное задание","Selected assignment")}</strong>}<DailyEntry entry={e} slug={slug}
     sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>)}</ul>;
   return <div className="stack social-daily">
     {dedicated ? <div className="social-grid">

@@ -1,8 +1,8 @@
+import { Agent } from "./Agent";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ArrowRight, Search, Layers3, Folder, Cpu, FileVideo, Radio, History, CalendarDays, Cable } from "lucide-react";
-import { api } from "../api/client";
+import { useLibrary } from "./library";
+import { ArrowUpRight, ArrowRight, Search, Sparkles, Layers3, Folder, Cpu, FileVideo, Radio, History, CalendarDays, Cable } from "lucide-react";
 import { useProviders } from "../api/hooks";
 import { LocalCheck } from "../components/TaskSetup";
 import { ErrorState } from "../components/states";
@@ -11,15 +11,7 @@ import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { useLocalCopy } from "../pages/socialTools";
 import { DailyEpisodes } from "../pages/DailyEpisodes";
 import { socialPath } from "../pages/socialTypes";
-import type { Library } from "../creative/types";
 import "./workspace.css";
-
-export function useLibrary(slug: string) {
-  return useQuery({
-    queryKey: ["workspace", slug, "library"], retry: false,
-    queryFn: ({signal}) => api<Library>("/api/accounts/"+encodeURIComponent(slug)+"/creative-library", "GET", undefined, {signal}),
-  });
-}
 
 export default function Workspace() {
   const {account} = useCurrentAccount();
@@ -30,6 +22,7 @@ function Desk({slug,name}:{slug:string;name:string}) {
   const t = useLocalCopy();
   const [params] = useSearchParams();
   const tabs = [
+    ["agent","Factory Agent",Sparkles],
     ["skills",t("Сценарии","Skills"),Layers3],
     ["models",t("Модели","Models"),Cpu],
     ["projects",t("Проекты","Projects"),Folder],
@@ -40,6 +33,7 @@ function Desk({slug,name}:{slug:string;name:string}) {
     <nav className="desk-tabs" aria-label={t("Инструменты студии","Workspace tools")}>
       {tabs.map(([key,label,Icon])=><Link aria-current={page[0]===key?"page":undefined} key={key} to={"?tab="+key}><Icon aria-hidden/>{label}</Link>)}
     </nav>
+    {page[0]==="agent" && <Agent slug={slug} preset={params.get("preset")}/>}
     {page[0]==="skills" && <Skills slug={slug}/>}
     {page[0]==="models" && <Models/>}
     {page[0]==="projects" && <Projects slug={slug}/>}
@@ -68,7 +62,7 @@ function Skills({slug}:{slug:string}) {
     <div className="desk-grid">{shown.map(([id,,title,detail,route,badge])=><article key={id}>
       <div className={"desk-art art-"+id} aria-hidden="true"><div>{Array.from({length:24},(_,i)=><i key={i} style={{height:(14+Math.round(Math.abs(Math.cos(i*0.49)*Math.sin(0.13*i))*85))+"%"}}/>)}</div><b>{badge}</b></div>
       <h2>{title}</h2><p>{detail}</p>
-      <Link aria-label={t("Открыть","Open")+" · "+title} to={accountPath(slug,route)}>{t("Открыть","Open")}<ArrowUpRight aria-hidden/></Link>
+      <Link aria-label={t("Открыть","Open")+" · "+title} to={id==="short"?"?tab=agent&preset=short":accountPath(slug,route)}>{t("Открыть","Open")}<ArrowUpRight aria-hidden/></Link>
     </article>)}</div>
   </>;
 }

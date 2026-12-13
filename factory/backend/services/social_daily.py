@@ -298,6 +298,33 @@ def get_daily(engine, slug, before=None):
                 "source_runs": _source_runs(conn, account)}
 
 
+def assign_once(engine, slug, day, plan_id, version, digest, timezone, confirmed):
+    """Pin one manual Daily entry. Version zero denotes an account with no recurring profile."""
+    if confirmed is not True:
+        fail("DAILY_CONFIRMATION_REQUIRED", 422)
+    with write_transaction(engine) as conn:
+        account = _account(conn, slug)
+        if kill_switch_engaged(conn):
+            fail("SOCIAL_FACTORY_STOPPED")
+        if _timezone(conn, slug) != timezone:
+            fail("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
+        if _plan(conn, account, plan_id, version)["sha256"] != digest:
+            fail("DAILY_PLAN_CHANGED")
+        previous = conn.execute(select(entries).where(
+            entries.c.account_id == account, entries.c.day == str(day))).mappings().one_or_none()
+        if previous:
+            if (previous["profile_version"], previous["plan_id"], previous["plan_version"],
+                    previous["plan_sha256"]) != (0, plan_id, version, digest):
+                fail("DAILY_DAY_ALREADY_PINNED")
+            return _dto(conn, previous)
+        if _profile(conn, account) is not None:
+            # Even a paused schedule is operator-owned. Never consume a scheduled date.
+            fail("DAILY_USE_SAVED_PROFILE")
+        manual = dict(enabled=True, timezone=timezone, version=0, plan_id=plan_id,
+                      plan_version=version, local_time="12:00", topics=[])
+        return _dto(conn, _new_entry(conn, account, manual, day, timezone))
+
+
 def prepare(engine, day, selected):
     if not 1 <= len(selected) <= 50 or len({row["slug"] for row in selected}) != len(selected):
         fail("DAILY_INVALID_ACCOUNT_SET", 422)
