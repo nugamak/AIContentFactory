@@ -2,6 +2,8 @@
 
 This addendum updates the [previous UX and access proposal, #193](https://github.com/nugamak/AIContentFactory/pull/193) against Factory `main` at `7198278f04980146e98f7f462b6e896b635ea43a`. It also uses the locally accepted [Daily template route, #196](https://github.com/nugamak/AIContentFactory/pull/196) at `639a274e3f29bfb82710feb2aa1982e8b03a4f43`. The 30 indexed PNGs, their index and the original UI brief were checked byte for byte against the owner's archive. The private Russian matrix links directly to the images and browser receipts. This design document uses the same reference IDs and describes Factory's own UI.
 
+[Beta07 workflow gaps and acceptance](SKILLERS_BETA07_GAPS.md) records the two verified product gaps from the baseline and the separate implementation slices.
+
 ## Evidence and route map
 
 **B** identifies an anonymous browser observation with a REA receipt. **R01–R30** identify the owner-supplied screenshots. **U** identifies an unverified transition, private behavior, marketing assertion or proposed Factory behavior. A control on a screenshot establishes its visible state. It takes an executed action to establish a transition, and a recorded completed job to establish a result.

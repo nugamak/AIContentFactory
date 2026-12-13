@@ -1,5 +1,13 @@
 # Autonomous continuation state
 
+## Replay and transparent asset trials
+
+The [ranked checkpoint](OSS_RANKS_27_TO_28_20261213.md) records two Windows component runs. LangGraph reused a completed task after an explicit pause and replayed the effect after an abrupt exit before the task result. Manim produced a two-second alpha layer and passed the independent FFmpeg pixel check. The Factory implementation path remains its existing queue and compositor. The next ranked source is `vercel-labs/skills`.
+
+## Stage marker input
+
+The [PixiJS comparison](PIXIJS_SHOTPLAN.md) qualifies the renderer and custom hit areas in Windows Edge. The ShotPlan change uses native SVG to give each visible marker a larger touch target. The test checks the exact saved position and reopening a new version. Resume ranked work with LangGraph checkpoint replay, then Manim.
+
 ## Saved Daily layers
 
 The [pinned Kanvis qualification](KANVIS_DAILY_LAYERS.md) adds a duration-preserving partner banner move, maximum width, dialogue caption position and layer undo to saved Daily editions. It exercises the existing queue, FFmpeg and Whole Review. Continue the independent OSS portfolio. For animation, qualify one native SVG motion component as transparent timed media before adding any renderer.
