@@ -28,6 +28,7 @@ import { Security } from "./pages/Security";
 import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
 
+const Access = lazy(() => import("./workspace/Access"));
 const Workspace = lazy(() => import("./workspace/Workspace"));
 const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
 const AvatarStudio = lazy(() => import("./pages/AvatarStudio"));
@@ -82,6 +83,7 @@ export function App() {
         <Route path="connections" element={<Connections />} />
         <Route path="connections/batch" element={<Suspense fallback={<SkeletonRows rows={2} />}><SocialBatch /></Suspense>} />
         <Route path="workers" element={<Workers />} />
+        <Route path="access" element={<Suspense fallback={<SkeletonRows rows={3} />}><Access /></Suspense>} />
         <Route path="costs" element={<Costs />} />
         <Route path="logs" element={<Logs />} />
         <Route path="security" element={<Security />} />
