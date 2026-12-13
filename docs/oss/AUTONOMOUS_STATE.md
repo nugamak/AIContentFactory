@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Ranked OSS checks 148–152
+
+The [batch report](OSS_RANKS_148_TO_152_20261213.md) closes ranks 148–152. Windows ran exact motion-graphics caption timing, Ovi size math, and a 3dviz asset contract test. OpenVideo and DBOS were source-only. The portfolio now records 69 documentation-only, 93 source-only and 139 runtime-evidenced GitHub projects. Resume at node-banana, rank 153. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
+
 ## Ranked OSS checks 143–147
 
 The [batch report](OSS_RANKS_143_TO_147_20261213.md) closes ranks 143–147. Native Windows ran ViTPose projection, motionmaxxing seek parity, and XGrammar release 0.2.9 with the working TVM FFI pin. React wrappers for Rapier and postprocessing were source reviewed. Ranks 138–147 share one evidence PR. The portfolio now records 74 documentation-only, 91 source-only and 136 runtime-evidenced GitHub projects. Resume at react-video-editor, rank 148. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.

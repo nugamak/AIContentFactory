@@ -31,6 +31,7 @@
 - [Ranks 133–137](OSS_RANKS_133_TO_137_20261213.md) Windows ran the LightX2V camera math, iart evidence hook, openjutsu clip planner and DWPose canvas helper. dream-loop is source-reviewed. Ranks 128–137 share one evidence PR. Continue at MimicMotion.
 - [Ranks 138–142](OSS_RANKS_138_TO_142_20261213.md) Native Windows ran MimicMotion window planning, MTCNN landmark geometry and koubo edit validation. LTX-Desktop and the current h3-ncnn-vulkan scheduler are source-reviewed. Continue at ViTPose.
 - [Ranks 143–147](OSS_RANKS_143_TO_147_20261213.md) Native Windows ran ViTPose projection, motionmaxxing seek parity, and XGrammar release 0.2.9 with the working TVM FFI pin. React wrappers for Rapier and postprocessing were source reviewed. Ranks 138–147 share one evidence PR. Continue at react-video-editor.
+- [Ranks 148–152](OSS_RANKS_148_TO_152_20261213.md) Windows ran exact motion-graphics caption timing, Ovi size math, and a 3dviz asset contract test. OpenVideo and DBOS were source-only. Continue at node-banana.
 
 ## Kanvis layers
 
