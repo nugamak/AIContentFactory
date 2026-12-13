@@ -1,0 +1,103 @@
+{
+  "launch": {
+    "source_sha256": "e632afa2ff53998084ae3c3390bb7b35efce30345472ec88d0bed2e6f8700ab4",
+    "word_timings": [
+      {
+        "w": "Demo",
+        "start": 0.125,
+        "end": 0.4
+      },
+      {
+        "w": "\u043a\u0430\u0434\u0440",
+        "start": 0.66,
+        "end": 0.93
+      },
+      {
+        "w": "pause",
+        "start": 1.02,
+        "end": null
+      },
+      {
+        "w": "end",
+        "start": 1.75,
+        "end": 1.1
+      }
+    ],
+    "expected_times_preserved": true,
+    "missing_end_retained": true,
+    "reversed_interval_retained": true,
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1"
+  },
+  "twick": {
+    "source_sha256": "5581bbc0d1287513bc1e70cee6aaac352bbf643872514f308b9570e9eea82588",
+    "inputs": [
+      0,
+      0.001,
+      0.5,
+      1,
+      2
+    ],
+    "db": [
+      -60,
+      -60,
+      -6.020599913279624,
+      0,
+      6
+    ],
+    "restored": [
+      0,
+      0,
+      0.5,
+      1,
+      1.9952623149688795
+    ],
+    "zero_and_floor_use_same_db": true,
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1"
+  },
+  "multipart": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sha256": {
+      "multipart.py": "3559e45efef04765879a98c53904781733846c9f466fb733e7ef25b4d35ebb25",
+      "decoders.py": "e40553258705796c004d5d09c7f0cbc00f323461786b207cf22afa571a966efd",
+      "exceptions.py": "53494d063851e1d408f7bcd5d36690a542d06c38e32eac9693dd21e4dac2c560"
+    },
+    "chunk_trials": [
+      {
+        "chunk_bytes": 1,
+        "body_bytes": 330,
+        "parts": [
+          12,
+          96
+        ]
+      },
+      {
+        "chunk_bytes": 7,
+        "body_bytes": 330,
+        "parts": [
+          12,
+          96
+        ]
+      },
+      {
+        "chunk_bytes": 32,
+        "body_bytes": 330,
+        "parts": [
+          12,
+          96
+        ]
+      },
+      {
+        "chunk_bytes": 330,
+        "body_bytes": 330,
+        "parts": [
+          12,
+          96
+        ]
+      }
+    ],
+    "rgb_sha256": "08359b108fa567f5dcf319fa3434da6abbc1d595f426372666447f09cc5a87dc"
+  }
+}

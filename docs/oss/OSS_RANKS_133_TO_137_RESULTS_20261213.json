@@ -1,0 +1,65 @@
+{
+  "camera": {
+    "numpy": "2.1.2",
+    "torch": "2.10.0+cu130",
+    "frames_including_origin": 36,
+    "end_xyz": [
+      0.23999999999999977,
+      0.0,
+      0.15999999999999992
+    ],
+    "max_position_error": 2.220446049250313e-16,
+    "fractional_latent_counts": [
+      0,
+      1
+    ],
+    "source_sha256": "0ff1dd22d2a6294908fd6ab46b7fb1740ae9a89bbb39833a0c28f4ef3e3902ba",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  },
+  "motion": {
+    "windows_edit_no_read_exit": 2,
+    "synthetic_current_png_read_exit": 0,
+    "synthetic_other_project_png_read_exit": 0,
+    "source_sha256": "83ebb33a66f428a0af6e9fe9ac3742b04834fc792e88e37c48a493ca973950b4",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  },
+  "clips": {
+    "source_sha256": "fd98ba65bb8e629d9024c9fb924dedcd4d4e8d6e2b9ce1e915668b5288d596c5",
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "ten_seconds_at_24_fps": {
+      "count": 4,
+      "starts": [
+        0,
+        51,
+        102,
+        153
+      ]
+    },
+    "below_minimum_four_frames": {
+      "count": 0,
+      "starts": [
+        0
+      ]
+    }
+  },
+  "dwpose": {
+    "numpy": "2.1.2",
+    "opencv": "5.0.0",
+    "support_bounds_xmin_ymin_xmax_ymax": [
+      36,
+      41,
+      124,
+      49
+    ],
+    "nonzero_pixels": 665,
+    "empty_joint_pixels": 0,
+    "input_gray": 100,
+    "empty_overlay_gray": 60,
+    "source_sha256": "f8c73d120b59c83e1c9538fff0025ec1c2bde4303ad84fc3da18baa7dc756877",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14"
+  }
+}

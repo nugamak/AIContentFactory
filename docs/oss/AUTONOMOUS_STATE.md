@@ -2,11 +2,187 @@
 
 ## Product adoption queue
 
-The [adoption shortlist](PRODUCT_ADOPTION_20261213.md) reconciles the portfolio proofs with Factory main. The [per-shot Daily OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) passed the Windows Daily-to-Kdenlive check. Continue with the advisory Review seek action. The prior broad results and the two unavailable source records remain in the ranked evidence chain.
+The [adoption shortlist](PRODUCT_ADOPTION_20261213.md) reconciles the portfolio proofs with Factory main. The [per-shot Daily OTIOZ](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) passed the Windows Daily-to-Kdenlive check. The Beta09 integration includes the [Review source cue](REVIEW_BOUNDARY_CUE_20261213.md), [saved banner preview](DAILY_BANNER_FRAME_PREVIEW_20261213.md) and [exact Daily queue link](DAILY_QUEUE_JOB_LINK_20261213.md). The prior broad results and the two unavailable source records remain in the ranked evidence chain.
+
+## Native editor qualification before the per-shot export in #239
+
+The public ranked queue ends at position 220. The additional unranked [Kdenlive qualification](KDENLIVE_DAILY_OTIO_20261213.md) brings the verified inventory to 302 GitHub projects with 2 documentation-only, 120 source-only and 180 runtime-evidenced records. There are also 39 unresolved historical entries. OmniInsert needs published implementation and Genmo Mochi needs an exact reachable public pin.
+
+Kdenlive 26.08.3 moved the isolated dialogue from frame 120 to 144 and retained separate audio. The current OTIO import reset the third picture source range in both path controls. The Cyrillic path also changed the project aspect ratio. A separate segment-per-shot prototype fixed the picture in the ASCII control with all 360 source frames preserved before editor export. Keep the existing Blender handoff documented as qualified. The subsequent [per-shot export](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) in #239 checks packet timing before splitting and keeps the original shared-media export available.
+
+Product work at the time of the original qualification was in [Daily banner preview #236](https://github.com/nugamak/AIContentFactory/pull/236) at `af1f42e0216c6ed45ae5f9172330abbcf496106e` and [ShotPlan guide #237](https://github.com/nugamak/AIContentFactory/pull/237) at `16dc5d179fa15ab041f366dcdef2ebe518547057`. The latter depends on [keyboard controls #209](https://github.com/nugamak/AIContentFactory/pull/209). Keep hosted results with the specific candidates. The primary application chat owns main integration.
+
+## Ranked OSS checks 218–220
+
+The [batch report](OSS_RANKS_218_TO_220_20261213.md) closes ranks 218–220. Windows ran exact Vigenx port/clock validation. Faridktx MotionForge and the rules-ai-video-breaks static viewer were source reviewed. OmniInsert lacks published implementation and Genmo Mochi remains unreachable by exact URL and numeric ID, so both remain documentation-only. The portfolio now records 2 documentation-only, 120 source-only and 179 runtime-evidenced GitHub projects. The public ranked queue is exhausted. Continue with the independently isolated Daily banner preview check. This is stacked on [#234](https://github.com/nugamak/AIContentFactory/pull/234) at `7d0535e07867bd2b45fbe251e5586ed90f351e0c`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 213–217
+
+The [batch report](OSS_RANKS_213_TO_217_20261213.md) closes ranks 213–217. Windows ran exact LeMontage ASS clock, ComfyUI-vlo batch validation, abekyo frame boundaries and Arena overlap selection. The codewithwan MotionForge derivative was source reviewed. Ranks 208–217 share one evidence PR. The portfolio now records 5 documentation-only, 118 source-only and 178 runtime-evidenced GitHub projects. Resume at vigenx, rank 218. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 208–212
+
+The [batch report](OSS_RANKS_208_TO_212_20261213.md) closes ranks 208–212. Windows ran exact Frontstage timecode, Cutaway RGBA interpolation and MediaGateway validation. tjameswilliams/ai-video-editor and topnodes were source-only. The portfolio now records 10 documentation-only, 117 source-only and 174 runtime-evidenced GitHub projects. Resume at LeMontage, rank 213. This is stacked on [#233](https://github.com/nugamak/AIContentFactory/pull/233) at `a2bc11c4c80f503b05a438d758900706eb233d48`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 203–207
+
+The [batch report](OSS_RANKS_203_TO_207_20261213.md) closes ranks 203–207. Windows ran exact podcli timelines and caption clocks, MilimoVideo keyframes and OpenSlop tick spacing. Montage AI and X Developer Docs tooling were source reviewed. Ranks 198–207 share one evidence PR. The portfolio now records 15 documentation-only, 115 source-only and 171 runtime-evidenced GitHub projects. Resume at tjameswilliams/ai-video-editor, rank 208. This is stacked on [#232](https://github.com/nugamak/AIContentFactory/pull/232) at `83fcc5ce283f4977cad2a0d4bf71ed3bac7fedb5`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 198–202
+
+The [batch report](OSS_RANKS_198_TO_202_20261213.md) closes ranks 198–202. Windows ran exact Henge workflow packaging, podcast ASS timing and LR-ASD CPU input shapes. Motion AI Kit source content was reviewed. OmniInsert remains docs-only because its pinned tree contains no implementation. The portfolio now records 20 documentation-only, 113 source-only and 168 runtime-evidenced GitHub projects. Resume at podcli, rank 203. This is stacked on [#232](https://github.com/nugamak/AIContentFactory/pull/232) at `83fcc5ce283f4977cad2a0d4bf71ed3bac7fedb5`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 193–197
+
+The [batch report](OSS_RANKS_193_TO_197_20261213.md) closes ranks 193–197. Windows ran exact OpenReels overlapping caption timing, OpenField status math and Light-ASD CPU input shapes. Motion.dev skill and Lumos-Custom were source reviewed. Ranks 188–197 share one evidence PR. The portfolio now records 24 documentation-only, 112 source-only and 165 runtime-evidenced GitHub projects. Resume at motiondivision/ai-kit, rank 198. This is stacked on [#230](https://github.com/nugamak/AIContentFactory/pull/230) at `2c7dc165be2395da96107a057df7dce3db90e6cb`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 188–192
+
+The [batch report](OSS_RANKS_188_TO_192_20261213.md) closes ranks 188–192. Windows ran exact Kandinsky progress, motionforge safe-area geometry and vlo artifact store. BindWeave and Lynx were source-only. The portfolio now records 29 documentation-only, 110 source-only and 162 runtime-evidenced GitHub projects. Resume at OpenReels, rank 193. This is stacked on [#230](https://github.com/nugamak/AIContentFactory/pull/230) at `2c7dc165be2395da96107a057df7dce3db90e6cb`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 183–187
+
+The [batch report](OSS_RANKS_183_TO_187_20261213.md) closes ranks 183–187. Windows ran exact BeatDesign stereo mix filter, H3 Guide canvas validation, and Angelo socket rename mapping. TTM and Postmill were source-only. Ranks 178–187 share one evidence PR. The portfolio now records 34 documentation-only, 108 source-only and 159 runtime-evidenced GitHub projects. Resume at kandinsky-6, rank 188. This is stacked on [#229](https://github.com/nugamak/AIContentFactory/pull/229) at `3785666141158498cefbf8286b75bd53fb05e9fa`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 178–182
+
+The [batch report](OSS_RANKS_178_TO_182_20261213.md) closes ranks 178–182. Windows ran exact MagoStudio ComfyUI polling/queue positions and the Seedance toolkit lens calculation. One-to-All-Animation, Autocrop-vertical and Wan-Animate-2 were source reviewed. The portfolio now records 39 documentation-only, 106 source-only and 156 runtime-evidenced GitHub projects. Resume at BeatDesign, rank 183. This is stacked on [#229](https://github.com/nugamak/AIContentFactory/pull/229) at `3785666141158498cefbf8286b75bd53fb05e9fa`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 173–177
+
+The [batch report](OSS_RANKS_173_TO_177_20261213.md) closes ranks 173–177. Windows ran exact launch cue timing, Twick gain math and the python-multipart stream parser. SteadyDancer and SkyReels-V3 were source-only. Ranks 168–177 share one evidence PR. The portfolio now records 44 documentation-only, 103 source-only and 154 runtime-evidenced GitHub projects. Resume at One-to-All-Animation, rank 178. This is stacked on [#228](https://github.com/nugamak/AIContentFactory/pull/228) at `b11c7d6434b7c46bef65d60abfe0947af6bed86f`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 168–172
+
+The [batch report](OSS_RANKS_168_TO_172_20261213.md) closes ranks 168–172. Windows ran ai-video-editor transient history, ConsisID image transforms and 40 FableCut playback/timeline tests. CutClaw and UniAnimate-DiT were source reviewed. The portfolio now records 49 documentation-only, 101 source-only and 151 runtime-evidenced GitHub projects. Resume at SteadyDancer, rank 173. This is stacked on [#228](https://github.com/nugamak/AIContentFactory/pull/228) at `b11c7d6434b7c46bef65d60abfe0947af6bed86f`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 163–167
+
+The [batch report](OSS_RANKS_163_TO_167_20261213.md) closes ranks 163–167. Windows ran exact claude-motion seek math, Cutie stable object IDs and SCAIL reference preprocessing. UniAnimate and MoCha were source-only. Ranks 158–167 share one evidence PR. The portfolio now records 54 documentation-only, 99 source-only and 148 runtime-evidenced GitHub projects. Resume at ai-video-editor, rank 168. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 158–162
+
+The [batch report](OSS_RANKS_158_TO_162_20261213.md) closes ranks 158–162. Windows ran exact Pika frame geometry, HuMo CPU projections and ComfyUI Florence-box node input. StableAnimator and SCAIL-2 were source reviewed. The portfolio now records 59 documentation-only, 97 source-only and 145 runtime-evidenced GitHub projects. Resume at UniAnimate, rank 163. This is stacked on [#227](https://github.com/nugamak/AIContentFactory/pull/227) at `89fb3433366fd6eb7dd8751d560d427ee72b7c13`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 153–157
+
+The [batch report](OSS_RANKS_153_TO_157_20261213.md) closes ranks 153–157. Windows ran node-banana recovery tests, Phantom tensor export plus actual decoding, and three.quarks scalar curves. trypost and MatAnyone were source-only. Ranks 148–157 share one evidence PR. The portfolio now records 64 documentation-only, 95 source-only and 142 runtime-evidenced GitHub projects. Resume at StableAnimator, rank 158. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 148–152
+
+The [batch report](OSS_RANKS_148_TO_152_20261213.md) closes ranks 148–152. Windows ran exact motion-graphics caption timing, Ovi size math, and a 3dviz asset contract test. OpenVideo and DBOS were source-only. The portfolio now records 69 documentation-only, 93 source-only and 139 runtime-evidenced GitHub projects. Resume at node-banana, rank 153. This is stacked on [#226](https://github.com/nugamak/AIContentFactory/pull/226) at `feb789908fa31556dbc5e81033f2cf0755834be7`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 143–147
+
+The [batch report](OSS_RANKS_143_TO_147_20261213.md) closes ranks 143–147. Native Windows ran ViTPose projection, motionmaxxing seek parity, and XGrammar release 0.2.9 with the working TVM FFI pin. React wrappers for Rapier and postprocessing were source reviewed. Ranks 138–147 share one evidence PR. The portfolio now records 74 documentation-only, 91 source-only and 136 runtime-evidenced GitHub projects. Resume at react-video-editor, rank 148. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 138–142
+
+The [batch report](OSS_RANKS_138_TO_142_20261213.md) closes ranks 138–142. Native Windows ran MimicMotion window planning, MTCNN landmark geometry and koubo edit validation. LTX-Desktop and the current h3-ncnn-vulkan scheduler are source-reviewed. The portfolio now records 79 documentation-only, 89 source-only and 133 runtime-evidenced GitHub projects. Resume at ViTPose, rank 143. This is stacked on [#225](https://github.com/nugamak/AIContentFactory/pull/225) at `8e0e168e18e2ff88f98269e13d4d9fa8fc69ad69`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 133–137
+
+The [batch report](OSS_RANKS_133_TO_137_20261213.md) closes ranks 133–137. Windows ran the LightX2V camera math, iart evidence hook, openjutsu clip planner and DWPose canvas helper. dream-loop is source-reviewed. Ranks 128–137 share one evidence PR. The portfolio now records 84 documentation-only, 87 source-only and 130 runtime-evidenced GitHub projects. Resume at MimicMotion, rank 138. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 128–132
+
+The [batch report](OSS_RANKS_128_TO_132_20261213.md) closes ranks 128–132. Windows ran exact evidence manifest, transcript offset and shot validator leaves. OpenChatCut and the Social Media Agent received source reviews. The portfolio now records 89 documentation-only, 86 source-only and 126 runtime-evidenced GitHub projects. Resume at LightX2V, rank 133. This is stacked on [#224](https://github.com/nugamak/AIContentFactory/pull/224) at `acb46888f1d57d6427fec366dc1cbab67a017cd7`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 123–127
+
+The [batch report](OSS_RANKS_123_TO_127_20261213.md) closes ranks 123–127. Windows ran a Revideo placement fixture. VACE keeps existing real Diffusers GPU and opt-in Factory pilot evidence. HunyuanVideo, LottieFiles and MAGI-1 were source reviews. Ranks 118–127 share one evidence PR. The portfolio now records 94 documentation-only, 84 source-only and 123 runtime-evidenced GitHub projects. Resume at threejs-game-skills, rank 128. This is stacked on [#223](https://github.com/nugamak/AIContentFactory/pull/223) at `fb9556ed7b1ad00145f9ad73ba4682dde3993385`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 118–122
+
+The [batch report](OSS_RANKS_118_TO_122_20261213.md) closes ranks 118–122. Windows ran Tweakpane and OGL. FastVideo, SwarmUI and Restate were source reviews. The portfolio now records 99 documentation-only, 81 source-only and 121 runtime-evidenced GitHub projects. Resume at HunyuanVideo-1.5, rank 123. This is stacked on [#223](https://github.com/nugamak/AIContentFactory/pull/223) at `fb9556ed7b1ad00145f9ad73ba4682dde3993385`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 113–117
+
+The [batch report](OSS_RANKS_113_TO_117_20261213.md) closes ranks 113–117. Windows ran Rapier snapshot restore, aiogram synthetic responses and LM Studio CLI status. Inngest and Editly were source reviews. Ranks 108–117 share one evidence PR. The portfolio now records 104 documentation-only, 78 source-only and 119 runtime-evidenced GitHub projects. Resume at FastVideo, rank 118. This is stacked on [#222](https://github.com/nugamak/AIContentFactory/pull/222) at `97c35364d98528416bac5e1a1cabc7474b3b64ad`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 108–112
+
+The [batch report](OSS_RANKS_108_TO_112_20261213.md) closes ranks 108–112. Windows ran two parser probes, Pedalboard limiting and portable auto-editor stereo selections. WanVideoWrapper was source reviewed. The portfolio now records 109 documentation-only, 76 source-only and 116 runtime-evidenced GitHub projects. Resume at Rapier, rank 113. This is stacked on [#222](https://github.com/nugamak/AIContentFactory/pull/222) at `97c35364d98528416bac5e1a1cabc7474b3b64ad`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 103–107
+
+The [batch report](OSS_RANKS_103_TO_107_20261213.md) closes ranks 103–107. Windows fixtures verify Ultra-Light box NMS, fractional MuseTalk audio windows and Track-Anything preview blend. Final2x and Blender Skills were source reviews. Ranks 98–107 share one evidence PR. The portfolio now records 114 documentation-only, 75 source-only and 112 runtime-evidenced GitHub projects. Resume at Podcastfy, rank 108. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 98–102
+
+The [batch report](OSS_RANKS_98_TO_102_20261213.md) closes ranks 98–102. Windows fixtures verify a hash cache, ShortGPT caption timing and local runtime-folder checks. Pinokio and Hatchet were source reviews. The portfolio now records 119 documentation-only, 73 source-only and 109 runtime-evidenced GitHub projects. Resume at Ultra-Light-Fast-Generic-Face-Detector-1MB, rank 103. This is stacked on [#221](https://github.com/nugamak/AIContentFactory/pull/221) at `8157f547b479411444c71894407d4257fe4f5386`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 93–97
+
+The [batch report](OSS_RANKS_93_TO_97_20261213.md) closes ranks 93–97. Windows ran the retention CSV helper, BullMQ backoff leaf and tsParticles RNG. ScrapeCreators and Remotion Skills were source reviews. Ranks 88–97 share one evidence PR. The portfolio now records 124 documentation-only, 71 source-only and 106 runtime-evidenced GitHub projects. Resume at StabilityMatrix, rank 98. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 88–92
+
+The [batch report](OSS_RANKS_88_TO_92_20261213.md) closes ranks 88–92. Windows ran the pose recipe, stereo energy split and guided alpha filter. SANA and Local Deep Research were source reviews. [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) passed all three jobs on #206 candidate a2cc31bf. Main 60b5795 now gives #206 tree 63996b92 and #209 tree cac11c56. Prior hosted results refer to the earlier merge candidates. The portfolio now records 129 documentation-only, 69 source-only and 103 runtime-evidenced GitHub projects. Resume at youtube-agent-skill, rank 93. This is stacked on [#220](https://github.com/nugamak/AIContentFactory/pull/220) at `17be544dea4c3bf23fb85bbfe8c10064511b0eb5`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 83–87
+
+The [batch report](OSS_RANKS_83_TO_87_20261213.md) closes ranks 83–87. Windows tests cover Numba CPU JIT and Kokoro text splitting. Pipedream, pyannote and LTX-2 were source reviews. Ranks 78–87 share one evidence PR. The portfolio now records 134 documentation-only, 67 source-only and 100 runtime-evidenced GitHub projects. Resume at ai-pose-gallery-zh, rank 88. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 78–82
+
+The [batch report](OSS_RANKS_78_TO_82_20261213.md) closes ranks 78–82. Windows tests cover one PixelFX Snow effect and Factory token contrast. MiniMax H3, SAM 3 and KoboldCpp were source reviews. GitHub main advanced to 60b5795; older CI remains pinned to its actual checked trees. The portfolio now records 139 documentation-only, 64 source-only and 98 runtime-evidenced GitHub projects. Resume at Pipedream, rank 83. This is stacked on [#219](https://github.com/nugamak/AIContentFactory/pull/219) at `e691dbb9af53b6abe0bdd6fcd3124d1c6471d0d0`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 73–77
+
+The [batch report](OSS_RANKS_73_TO_77_20261213.md) closes ranks 73–77. Windows fixtures verify OpenCreator SRT, Tone.js stereo timing and a DiffSynth CPU loader. CogVideo and WanGP were source reviews. Ranks 68–77 share one evidence PR. The portfolio now records 144 documentation-only, 61 source-only and 96 runtime-evidenced GitHub projects. Resume at MiniMax-H3, rank 78. This is stacked on [#218](https://github.com/nugamak/AIContentFactory/pull/218) at `d0b794a9d04676e736f2b2be477b173d959e991f`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 68–72
+
+The [batch report](OSS_RANKS_68_TO_72_20261213.md) closes ranks 68–72. Windows fixtures verify Outlines schema translation, ACE-Step stereo helpers, SciPy filtering and Paper.js geometry. Shotcut was source reviewed. The portfolio now records 149 documentation-only, 59 source-only and 93 runtime-evidenced GitHub projects. Resume at OpenCreator, rank 73. This is stacked on [#218](https://github.com/nugamak/AIContentFactory/pull/218) at `d0b794a9d04676e736f2b2be477b173d959e991f`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 63–67
+
+The [batch report](OSS_RANKS_63_TO_67_20261213.md) closes ranks 63–67. rea-video keeps its prior Windows evidence. FramePack ran its bucket selector. Wan2.1, the public catalog and Trigger.dev were source reviews. The portfolio now records 154 documentation-only, 58 source-only and 89 runtime-evidenced GitHub projects. Resume at Outlines, rank 68. This is stacked on [#217](https://github.com/nugamak/AIContentFactory/pull/217) at `80464f9c80d9577b85183189e9d7b9b142231138`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 59–62
+
+The [batch report](OSS_RANKS_59_TO_62_20261213.md) closes ranks 59–62. Windows tests cover NeMo interval helpers and Matter.js fixed-step replay. Windmill and Huobao Drama were source reviews. The portfolio now records 159 documentation-only, 55 source-only and 87 runtime-evidenced GitHub projects. Resume at rea-video, rank 63. This is stacked on [#216](https://github.com/nugamak/AIContentFactory/pull/216) at `cd529c0c1626c9c77f13d60229215884480e2c77`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 55–58
+
+The [batch report](OSS_RANKS_55_TO_58_20261213.md) closes ranks 55–58. Windows probes verify two leaf components. GSAP Skills and Wan2.2 were source reviews. The portfolio now records 163 documentation-only, 53 source-only and 85 runtime-evidenced GitHub projects. Resume at Windmill, rank 59. This is stacked on [#215](https://github.com/nugamak/AIContentFactory/pull/215) at `ad6ecab3772245042b8b58ab18fad8e8f20e642e`. Keep separate CI receipts for each actual head and base.
+
+## Ranked OSS checks 51–54
+
+The [batch report](OSS_RANKS_51_TO_54_20261213.md) closes ranks 51–54. P5.js and the Node-RED utility ran on Windows. Prefect and Toonflow were source reviewed. The portfolio now records 167 documentation-only, 51 source-only and 83 runtime-evidenced GitHub projects. Resume at Motion Canvas, rank 55. The cumulative parent is [#214](https://github.com/nugamak/AIContentFactory/pull/214) at `50da29d10db6b93a0ea297a38baefacb0936c5fd`. The current oldest OSS alignment uses [CI #452](https://github.com/nugamak/AIContentFactory/actions/runs/49117302927) for [#206](https://github.com/nugamak/AIContentFactory/pull/206) on `9b2a8081b63888ff7f9106ca05edbdfafe93ef38`. Continue research while hosted jobs run.
+
+## Ranked OSS checks 47–50
+
+The [batch report](OSS_RANKS_47_TO_50_20261213.md) closes ranks 47–50. The manifest key and in-memory MCP receipt ran on Windows. Activepieces and Temporal were source reviews. The portfolio now records 171 documentation-only, 49 source-only and 81 runtime-evidenced GitHub projects. The cumulative parent is [#213](https://github.com/nugamak/AIContentFactory/pull/213) at `974ccea399c6e90e9c9c898298e97ee7d88d4d0d`. [#206](https://github.com/nugamak/AIContentFactory/pull/206) passed its earlier exact matrix and has been advanced to `9b2a8081b63888ff7f9106ca05edbdfafe93ef38` on current main. It needs the matrix for its new tree. Keep dependent PRs stacked until their ancestors are integrated.
+
+## Ranked OSS checks 43–46
+
+The [batch report](OSS_RANKS_43_TO_46_20261213.md) closes ranks 43–46 with four Windows component trials. Telegram used a fixture transport, React Spring used explicit frame values, EGM used only its JSON schema, and WhisperX used four synthetic words with model-free overlap logic. The portfolio now records 175 documentation-only, 47 source-only and 79 runtime-evidenced GitHub projects. The cumulative parent is [#212](https://github.com/nugamak/AIContentFactory/pull/212) at `46a818a88be4834ac33612d72f6b7cb3f7f5a3d4`, with [CI #450](https://github.com/nugamak/AIContentFactory/actions/runs/49116051678). Stacked results retain their current bases until the integrator advances the parent chain.
+
+## Ranked OSS checks 39–42
+
+The [batch report](OSS_RANKS_39_TO_42_20261213.md) closes ranks 39–42. Anatomy bounds and the model-free InsightFace geometry ran on Windows. The Kestra and Modern Web Guidance results are source reviews. The portfolio now records 179 documentation-only, 47 source-only and 75 runtime-evidenced GitHub projects. The cumulative parent is [#210](https://github.com/nugamak/AIContentFactory/pull/210) at `55bbb8c19a25711892490715046c2a817276700a`. The independent [ShotPlan keyboard change #209](https://github.com/nugamak/AIContentFactory/pull/209) is `c042ba942cb4eb7b8b977d929033578739095bc4` with local Windows touch and keyboard evidence. Its hosted checks are tracked in [CI #447](https://github.com/nugamak/AIContentFactory/actions/runs/49115335936).
+
+## Ranked OSS checks 35–38
+
+The [batch report](OSS_RANKS_35_TO_38_20261213.md) closes ranks 35–38. Motion and NumPy ran locally on Windows. The review of Fish Speech and Hypit is confined to source and distribution terms. The portfolio now records 183 documentation-only, 45 source-only and 73 runtime-evidenced GitHub projects. The earlier batch is [#208](https://github.com/nugamak/AIContentFactory/pull/208) at `f553cf8c1159a28397b4e1eb38b929aff51cfc98`. Retain the stacked base pending integration and keep active hosted runs attached to their own revisions.
+
+## Ranked OSS checks 31–34
+
+The [batch report](OSS_RANKS_31_TO_34_20261213.md) closes ranks 31–34. XYFlow, MediaPipe's frame container and the defensive skill linter ran on Windows. The Blender MCP comparison is source-only. The portfolio now records 187 documentation-only, 43 source-only and 71 runtime-evidenced GitHub projects. The cumulative parents are [#206](https://github.com/nugamak/AIContentFactory/pull/206) and [#207](https://github.com/nugamak/AIContentFactory/pull/207). Keep hosted results pinned to their actual heads and continue independent probes while they run.
+
+## SGLang Windows package boundary
+
+The [rank 30 check](OSS_RANK_30_SGLANG_WINDOWS_20261213.md) reviewed SGLang v1.0.0 and compared public wheel tags with the Factory Windows interpreter. The release and three mandatory platform packages had zero compatible wheels. Keep the existing llama.cpp route.
+
+## Skill source and lock trial
+
+The [rank 29 check](OSS_RANK_29_VERCEL_SKILLS_20261213.md) ran Vercel Labs skills 1.10.1 on Windows. The resolver reported both paths for a duplicate and the list API detected edited files. A malformed lock silently returned untracked rows. Keep this as an isolated intake aid and preserve the Factory inventory as the audit source.
 
 ## Replay and transparent asset trials
 
-The [ranked checkpoint](OSS_RANKS_27_TO_28_20261213.md) records two Windows component runs. LangGraph reused a completed task after an explicit pause and replayed the effect after an abrupt exit before the task result. Manim produced a two-second alpha layer and passed the independent FFmpeg pixel check. The Factory implementation path remains its existing queue and compositor. The next ranked source is `vercel-labs/skills`.
+The [ranked checkpoint](OSS_RANKS_27_TO_28_20261213.md) records two Windows component runs. LangGraph reused a completed task after an explicit pause and replayed the effect after an abrupt exit before the task result. Manim produced a two-second alpha layer and passed the independent FFmpeg pixel check. The Factory implementation path remains its existing queue and compositor. The next ranked check follows this checkpoint.
 
 ## Stage marker input
 

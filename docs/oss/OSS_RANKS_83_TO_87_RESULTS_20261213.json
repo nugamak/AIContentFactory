@@ -1,0 +1,49 @@
+{
+  "numba": {
+    "platform": "Windows",
+    "numba": "0.67.0",
+    "llvmlite": "0.49.0",
+    "numpy": "2.1.2",
+    "shape": [
+      720,
+      1280
+    ],
+    "signedThresholdExclusive": 3,
+    "maskedPixelsAboveThreshold": 2000,
+    "jitFirstCallMs": 2046.925,
+    "jitHotMedianMs": 1.155,
+    "numpyMedianMs": 6.551,
+    "samplesPerMedian": 15,
+    "diskCacheEnabled": false
+  },
+  "kokoro_splitter": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "sourceSha256": "fe0c9c6d3deaef78c6acbfe5c32ea5734b8d05922c5ba67fded37fb5bfb46bb0",
+    "controls": {
+      "ru": [
+        "\u0414\u043e\u043a\u0442\u043e\u0440 \u0418\u0432\u0430\u043d\u043e\u0432 \u0436\u0438\u0432\u0451\u0442 \u0432 \u0433.",
+        "\u041c\u043e\u0441\u043a\u0432\u0435.",
+        "\u0414\u0430\u043b\u0435\u0435 \u2014 \u043d\u043e\u0432\u0430\u044f \u0441\u0446\u0435\u043d\u0430."
+      ],
+      "en": [
+        "Dr. Smith lives in St. Louis.",
+        "Next scene, ready!"
+      ],
+      "mixed": [
+        "\u0427\u0438\u0441\u043b\u043e 12.5.",
+        "Now a second scene."
+      ],
+      "terminal": [
+        "\u0424\u0438\u043d\u0430\u043b \u0431\u0435\u0437 \u0437\u043d\u0430\u043a\u0430"
+      ]
+    },
+    "splitRussianAfterAbbreviation": true,
+    "streamed": [
+      "Dr. Smith lives in St. Louis.",
+      "Next scene, ready!"
+    ],
+    "modelsLoaded": false,
+    "phonemizerStarted": false
+  }
+}

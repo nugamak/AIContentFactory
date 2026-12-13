@@ -1,0 +1,68 @@
+{
+  "podcli": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "sha256": {
+      "services/integrations/_shared/fcpxml.py": "e53e9b53de51f27ce4cb66010c4f02904c59ae8fb1d7f3800e7c29ee80709e5a",
+      "services/integrations/_shared/multicam_xml.py": "0d9058e07a796cc93c78cf55f1c97cb58521f8d290679f6b25a14457e6434a16",
+      "services/integrations/_shared/shorts_timeline.py": "52dc2c09d91311beca63fb427b8922b82798b75cafdfd859c8dac857ccc762e2",
+      "services/integrations/_shared/timeline_ir.py": "982837303bd1e28d17ef76e18b2b7be651babe6ec7ff40d05cc7edbb5c736e39",
+      "services/subtitle_export.py": "557113255537a52c87e2bb980fb318e33cb2491e02e288e3525937f3ab5e380f"
+    },
+    "rate_fraction": "30000/1001",
+    "fcpxml_duration": "1001/1000s",
+    "caption_intervals": [
+      "00:00:00,000 --> 00:00:00,200",
+      "00:00:00,500 --> 00:00:01,001"
+    ],
+    "xml_audio_tracks": 2,
+    "xmeml_file_url_references": 1,
+    "contain_absolute_file_urls": true,
+    "structural_fixture_only": true
+  },
+  "milimo": {
+    "sha256": {
+      "culling.ts": "caa594041f9f3be4c1844b2bddb86a494285fed606028bc8bf3f687e61e8de60",
+      "keyframes.ts": "3b6e93d15a9adaa2805f116faa1e34ffedcb5fab98596a93f4f5a0ec7c17e1c6"
+    },
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "total": 30000,
+    "visible": [
+      14997,
+      14998,
+      14999,
+      15000,
+      15001,
+      15002,
+      15003,
+      15004,
+      15005,
+      15006,
+      15007,
+      15008,
+      15009,
+      15010,
+      15011,
+      15012
+    ],
+    "midpoint_alpha": 0.4,
+    "non_numeric_alpha_becomes_nan": true
+  },
+  "openslop": {
+    "sha256": {
+      "timeline-ticks.ts": "971551e7d53b14a49e9b8666ecc2e4658a842a4cabb19c82f5468ba3eaed146a"
+    },
+    "platform": "win32 10.0.26300",
+    "node": "v24.14.1",
+    "normal_interval_seconds": 5,
+    "normal_ticks": [
+      0,
+      5,
+      10
+    ],
+    "dots_px": 20,
+    "low_zoom_interval_seconds": 600,
+    "actual_label_gap_px": 48
+  }
+}

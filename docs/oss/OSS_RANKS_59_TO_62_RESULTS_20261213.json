@@ -1,0 +1,96 @@
+{
+  "nemo": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "torch": "2.10.0+cu130",
+    "sourceSha256": "0a3d047e3dd2f1986f5984201ebbfbd8da01e7e01b7aa4ce10ad5c2304d53fe6",
+    "device": "cpu",
+    "testClock": "synthetic seconds",
+    "touchingOutput": [
+      [
+        0.0,
+        3.0
+      ],
+      [
+        4.0,
+        5.0
+      ]
+    ],
+    "nestedOutput": [
+      [
+        0.0,
+        2.0
+      ],
+      [
+        3.0,
+        5.0
+      ]
+    ],
+    "nestedExpectedUnion": [
+      [
+        0.0,
+        5.0
+      ]
+    ],
+    "thresholdSeconds": 0.25,
+    "thresholdOutput": [
+      [
+        1.0,
+        1.25
+      ],
+      [
+        2.0,
+        2.5
+      ]
+    ],
+    "calls": 100,
+    "elapsedMs": 24.334,
+    "modelsLoaded": false
+  },
+  "matter_js": {
+    "os": "win32",
+    "node": "v24.14.1",
+    "matter": "0.20.0",
+    "buildSha256": "016f108075a42e8bb8f75c43cf5b6d9f07b1d88857975ed9d96b0ede921416ce",
+    "fixedDeltaMs": 16.666666666666668,
+    "sequential": {
+      "0": [
+        0,
+        0,
+        0,
+        false
+      ],
+      "30": [
+        0,
+        80.05000027777808,
+        0,
+        false
+      ],
+      "60": [
+        0,
+        80.05000027777808,
+        0,
+        false
+      ],
+      "120": [
+        0,
+        80.05000027777808,
+        0,
+        true
+      ],
+      "180": [
+        0,
+        80.05000027777808,
+        0,
+        true
+      ]
+    },
+    "backwardAndForwardByReplay": [
+      120,
+      30,
+      60
+    ],
+    "elapsedMs": 37.421,
+    "renderStarted": false
+  }
+}

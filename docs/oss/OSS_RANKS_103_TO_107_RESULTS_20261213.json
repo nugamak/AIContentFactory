@@ -1,0 +1,115 @@
+{
+  "ultralight": {
+    "platform": "Windows",
+    "numpy": "2.1.2",
+    "sourceSha256": "2b23965cd99e9e462e5ce3d52a86e816c17006514edba7ade11fb29688247aab",
+    "iouThreshold": 0.5,
+    "retained": [
+      [
+        0.0,
+        0.0,
+        10.0,
+        10.0,
+        0.95
+      ],
+      [
+        20.0,
+        20.0,
+        30.0,
+        30.0,
+        0.7
+      ]
+    ],
+    "candidateSizeOne": [
+      [
+        0.0,
+        0.0,
+        10.0,
+        10.0,
+        0.95
+      ]
+    ],
+    "emptyShape": [
+      0,
+      5
+    ],
+    "detectionModelStarted": false
+  },
+  "musetalk": {
+    "platform": "Windows",
+    "torch": "2.10.0+cu130",
+    "sourceSha256": "b7b62f3daa99678576138bf581a6394a10d346571a2530a760d1299ffd622b81",
+    "durationSeconds": 2,
+    "comparison": [
+      {
+        "fps": 24,
+        "upstreamFrames": 48,
+        "floorAtProvidedRate": 48,
+        "firstWindowShape": [
+          20,
+          8
+        ]
+      },
+      {
+        "fps": 23.976023976023978,
+        "upstreamFrames": 46,
+        "floorAtProvidedRate": 47,
+        "firstWindowShape": [
+          20,
+          8
+        ]
+      },
+      {
+        "fps": 25,
+        "upstreamFrames": 50,
+        "floorAtProvidedRate": 50,
+        "firstWindowShape": [
+          20,
+          8
+        ]
+      },
+      {
+        "fps": 30,
+        "upstreamFrames": 60,
+        "floorAtProvidedRate": 60,
+        "firstWindowShape": [
+          20,
+          8
+        ]
+      },
+      {
+        "fps": 29.97002997002997,
+        "upstreamFrames": 58,
+        "floorAtProvidedRate": 59,
+        "firstWindowShape": [
+          20,
+          8
+        ]
+      }
+    ],
+    "syntheticHiddenStates": true,
+    "modelLoaded": false
+  },
+  "track_anything": {
+    "platform": "Windows",
+    "numpy": "2.1.2",
+    "sourceSha256": "23f33d25d706a5a2bfabe9bd2a393d01df2b4ebd1232498659dc9a9e18a1d848",
+    "background": [
+      100,
+      100,
+      100
+    ],
+    "foregroundPreview": [
+      150,
+      50,
+      50
+    ],
+    "outputShape": [
+      2,
+      2,
+      3
+    ],
+    "mutatedInput": true,
+    "trackingStarted": false
+  }
+}
