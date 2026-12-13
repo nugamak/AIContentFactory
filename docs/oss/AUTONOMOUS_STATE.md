@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## Stage marker input
+
+The [PixiJS comparison](PIXIJS_SHOTPLAN.md) qualifies the renderer and custom hit areas in Windows Edge. The ShotPlan change uses native SVG to give each visible marker a larger touch target. The test checks the exact saved position and reopening a new version. Resume ranked work with LangGraph checkpoint replay, then Manim.
+
 ## Saved Daily layers
 
 The [pinned Kanvis qualification](KANVIS_DAILY_LAYERS.md) adds a duration-preserving partner banner move, maximum width, dialogue caption position and layer undo to saved Daily editions. It exercises the existing queue, FFmpeg and Whole Review. Continue the independent OSS portfolio. For animation, qualify one native SVG motion component as transparent timed media before adding any renderer.
