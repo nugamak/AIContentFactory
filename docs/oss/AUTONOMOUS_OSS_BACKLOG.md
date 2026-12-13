@@ -2,7 +2,7 @@
 
 ## External editor compatibility
 
-- [Kdenlive native Windows check](KDENLIVE_DAILY_OTIO_20261213.md) passed separate narration and dialogue editing. The tested importer repeated the first source range for the last scene. Its profile detection also differed between ASCII and Cyrillic paths. The segment-per-shot sample restores the three-shot picture. Check retained segment boundaries, relocation and a wider sample before offering another export option. The current Blender route remains qualified.
+- [Kdenlive native Windows check](KDENLIVE_DAILY_OTIO_20261213.md) passed separate narration and dialogue editing. The tested importer repeated the first source range for the last scene. Its profile detection also differed between ASCII and Cyrillic paths. The segment-per-shot sample restores the three-shot picture. The [optional per-shot export](DAILY_OTIO_SOURCE_EXPORT.md#optional-video-per-shot) shipped in #239. Retain the single-stream default and verify profile selection after relocation, especially with non-ASCII paths. The current Blender route remains qualified.
 
 ## Ranked portfolio continuation
 
