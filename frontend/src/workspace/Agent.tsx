@@ -9,6 +9,7 @@ import { useLocalCopy } from "../pages/socialTools";
 import { ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useLibrary } from "./library";
+import { QwenProposal } from "../creative/QwenProposal";
 import { Assignment } from "../pages/DailyAssignment";
 
 type Saved = Revision<Compiled>;
@@ -22,6 +23,7 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
     t("Лёгкий завтрак","A quick breakfast"),
   ];
   const [brief,setBrief]=useState(preset==="short"?examples[0]!:"");
+  const [fromModel,setFromModel]=useState(false);
   const [project,setProject]=useState(""),[actor,setActor]=useState("");
   const [draft,setDraft]=useState<Plan|null>(null),[saved,setSaved]=useState<Saved|null>(null);
   const [source,setSource]=useState("clips"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -55,6 +57,7 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
     }
     const cues=[t("Общий план","Wide shot"),t("Деталь","Detail"),t("Результат","Result")];
     const shots=cues.map((cue,i)=>shot(cue,lines[i+1]??(cue+" — "+title).slice(0,100)));
+    setFromModel(false);
     id.current=crypto.randomUUID();
     setDraft({name:title,goal:title,character:{id:"",version:1},second_character:null,workflow:null,ratio:"9:16",
       resolution:"720p",language:lang,profile:"structured_previs",music:"unspecified",captions:"unspecified",shots});
@@ -62,6 +65,7 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
   }
   async function save(){
     if(!draft||!selected||lock.current)return;
+    if(fromModel&&(selected.id!==draft.character.id||selected.version!==draft.character.version))return;
     setError(""); setBusy(true);lock.current=true;
     try{
       const data={...draft,character:{id:selected.id,version:selected.version}};
@@ -94,8 +98,8 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
     t("Wan · ComfyUI → Piper → FFmpeg. Проверьте модели отдельно.","Wan · ComfyUI → Piper → FFmpeg. Check the models separately.");
   return <div className="desk-agent">
     {!draft&&<div className="agent-heading"><Sparkles aria-hidden/><h2>{t("Какой ролик соберём?","What shall we make?")}</h2>
-      <p>{t("Локальный планировщик по шаблону. Перед выходом из студии или сменой аккаунта сохраните проект.","Local template planner. Save your project before leaving the workspace or switching accounts.")}</p></div>}
-    {!draft?<form className="agent-input" onSubmit={e=>{e.preventDefault();compose();}}>
+      <p>{t("Опишите идею. Qwen предложит три сцены по пять секунд. Без модели можно начать с резервного шаблона.","Describe your idea. Qwen can draft three five-second shots. A fallback template works without a model.")}</p></div>}
+    {!draft?<div className="agent-input">
       <label>{t("Задача для Factory Agent","Task for Factory Agent")}
         <textarea ref={composer} disabled={busy||!!chosen} rows={4} maxLength={406} value={brief} onChange={e=>setBrief(e.target.value)}
           placeholder={t("Опишите тему. На следующих строках можно задать действия для трёх сцен.","Enter a topic. Add up to three more lines for the scene actions.")}/></label>
@@ -110,15 +114,39 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
           <option value="clips">{t("Свои файлы","My files")}</option><option value="local">{t("Локальная GPU","Local GPU")}</option>
           <option disabled>{t("Внешний API · недоступен","External API · unavailable")}</option>
         </select>
-        {!chosen&&<button type="submit" className="btn btn--primary" disabled={busy||!brief.trim()}>{t("Составить план","Plan video")}<ArrowRight aria-hidden/></button>}
       </div>
-    </form>:<div className="agent-request">{brief}</div>}
+      {!chosen&&<>
+        <div className="agent-bar">
+          <label>{t("Герой для Qwen","Character for Qwen")}
+            <select className="input" disabled={busy} value={actor} onChange={e=>setActor(e.target.value)}>
+              <option value="">{t("Выберите вымышленного героя","Choose a fictional character")}</option>
+              {chars.map(c=><option value={c.id+"@"+c.version} key={c.id}>{c.name} · v{c.version}</option>)}
+            </select>
+          </label>
+          <Link target="_blank" rel="noopener" to={accountPath(slug,"creative-library")+"?tab=character"}>{t("Новый персонаж","New character")} ↗</Link>
+          <button type="button" className="btn" onClick={()=>void library.refetch()}>{t("Обновить героев","Refresh characters")}</button>
+        </div>
+        <QwenProposal slug={slug} brief={brief} source={selected&&!busy?{mode:"initial",character_id:selected.id,character_version:selected.version}:null}
+          apply={(lines,request)=>{
+            if (!selected || request.source.mode!=="initial") return;
+            const name=request.instruction.split(/\r?\n/)[0]!.slice(0,100);
+            setBrief(request.instruction);setFromModel(true);setError("");id.current=crypto.randomUUID();
+            setDraft({name,goal:name,character:{id:selected.id,version:selected.version},second_character:null,workflow:null,ratio:"9:16",
+              resolution:"720p",language:"ru",profile:"structured_previs",music:"unspecified",captions:"unspecified",
+              shots:lines.map(row=>({...shot(),...row}))});
+          }}/>
+        <button type="button" className="btn" disabled={busy||!brief.trim()} onClick={compose}>
+          {t("Составить план по шаблону · без ИИ","Plan video from template · no AI")}<ArrowRight aria-hidden/>
+        </button>
+      </>}
+    </div>:<div className="agent-request">{brief}</div>}
     {!draft&&!chosen&&suggestion&&<p>{t("Для этой задачи есть отдельный инструмент.","There is a dedicated tool for this task.")} <Link to={accountPath(slug,suggestion[1])}>{suggestion[2]} <ArrowRight aria-hidden/></Link></p>}
     {library.isError && <ErrorState error={library.error} onRetry={()=>void library.refetch()}/>}
     {chosen&&!draft?<Assignment slug={slug} project={chosen} key={chosen.id+":"+chosen.version}/>:!draft?
       <div className="agent-examples">{examples.map(x=><button type="button" className="btn" key={x} onClick={()=>setBrief(x)}>{x}</button>)}</div>:
       <section className="agent-plan">
         <h2 tabIndex={-1} ref={titleRef}><Clapperboard aria-hidden/> {draft.name}</h2>
+        <strong>{fromModel?t("Основа — ответ локального Qwen","Based on local Qwen output"):t("Резервный шаблон · без ИИ","Fallback template · no AI")}</strong>
         <p>{route} · 9:16 · 15 {t("сек","s")}</p>
         {source==="local" && <div>
           <p>{t("Это рекомендуемый маршрут. Выбор исполнителя и запуск остаются в Daily.","Suggested route only. Choose the runner and start generation in Daily.")}</p>
@@ -130,19 +158,21 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
           <Link to={accountPath(slug,"creative-library")+"?plan="+saved.id+"&version="+saved.version}>{t("Редактировать версию","Edit revision")}</Link></>:
         <fieldset disabled={busy}>
           <legend>{t("Проверьте сцены до сохранения","Check the shots before saving")}</legend>
-          {draft.shots.map((s,i)=><div className="agent-shot" key={s.scene_id}>
+          {draft.shots.map((s,i)=><div className={fromModel?"agent-shot agent-shot--qwen":"agent-shot"} key={s.scene_id}>
             <strong>{i*5}–{i*5+5} {t("с","s")}</strong>
+            {fromModel&&<label>{t("Место","Location")} {i+1}<input className="input" maxLength={100} value={s.scene}
+              onChange={e=>setDraft({...draft,shots:draft.shots.map((v,j)=>i===j?{...v,scene:e.target.value}:v)})}/></label>}
             <label>{t("Действие","Action")} {i+1}<input className="input" maxLength={100} value={s.action} onChange={e=>setDraft({...draft,shots:draft.shots.map((v,j)=>i===j?{...v,action:e.target.value}:v)})}/></label>
             <label>{t("Реплика","Line")} {i+1}<input className="input" maxLength={200} value={s.dialogue} onChange={e=>setDraft({...draft,shots:draft.shots.map((v,j)=>i===j?{...v,dialogue:e.target.value}:v)})}/></label>
           </div>)}
           <label>{t("Версия персонажа","Character revision")}
-            <select className="input" value={actor} onChange={e=>setActor(e.target.value)}>
+            <select className="input" disabled={fromModel} value={actor} onChange={e=>setActor(e.target.value)}>
               <option value="">{t("Выберите персонажа","Select a character")}</option>
               {chars.map(c=><option value={c.id+"@"+c.version} key={c.id}>{c.name} · v{c.version}</option>)}
             </select></label>
           <Link target="_blank" rel="noopener" to={accountPath(slug,"creative-library")+"?tab=character"}>{t("Создать персонажа в новой вкладке","Create character in new tab")} ↗</Link>
           <div className="agent-bar"><button type="button" className="btn" onClick={()=>void library.refetch()}>{t("Обновить список","Refresh list")}</button>
-            <button type="button" className="btn btn--primary" onClick={()=>void save()} disabled={!selected||draft.shots.some(s=>!s.action.trim())}>{t("Подтвердить и сохранить проект","Confirm and save project")}</button></div>
+            <button type="button" className="btn btn--primary" onClick={()=>void save()} disabled={!selected||draft.shots.some(s=>!s.scene.trim()||!s.action.trim())}>{t("Подтвердить и сохранить проект","Confirm and save project")}</button></div>
         </fieldset>}
         <button disabled={busy} className="btn" onClick={()=>{setDraft(null);setSaved(null);setError("");}}>{t("Вернуться к запросу","Back to brief")}</button>
       </section>}

@@ -7,7 +7,7 @@ test("a draft must be frozen again before a separate Daily confirmation", async 
   const actor=randomUUID(), id=randomUUID();
   await page.request.put("/api/ui/preferences",{headers,data:{language:"en"}});
   expect((await page.request.put(root+"/characters/"+actor+"?expected=0",{headers,
-    data:{name:"Mint",person:"fictional",traits:{iris_pattern:'UNKNOWN'}}})).ok()).toBe(true);
+    data:{name:"Storyboard actor "+actor.slice(0,8),person:"fictional",traits:{iris_pattern:'UNKNOWN'}}})).ok()).toBe(true);
   const shots=[1,2,3].map(i=>({scene_id:randomUUID(),duration:5,scene:"Studio",action:"Turn "+i,
     camera:"camera.dolly_in",light:"light.soft_window",style:"style.natural_documentary",recipe:"recipe.video_shot"}));
   const created=await page.request.put(root+"/plans/"+id+"?expected=0",{headers,data:{
