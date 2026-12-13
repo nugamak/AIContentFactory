@@ -117,8 +117,8 @@ def validate_packet(engine, slug, packet):
             refuse("SCRIPT_FICTIONAL_CHARACTER_REQUIRED")
 
 
-def validate_shots(content):
-    if not isinstance(content, dict) or set(content) != {"shots"} or not isinstance(content["shots"], list) or len(content["shots"]) != 3:
+def validate_shots(content, *, count=3):
+    if not isinstance(content, dict) or set(content) != {"shots"} or not isinstance(content["shots"], list) or len(content["shots"]) != count:
         refuse("SCRIPT_RESPONSE_FORMAT")
     for row in content["shots"]:
         if not isinstance(row, dict) or set(row) != {"scene", "action", "dialogue"}:
@@ -167,30 +167,14 @@ class LocalServer:
         finally:
             conn.close()
 
-    def generate(self, engine, slug, packet, seed, cancel=None):
-        validate_packet(engine, slug, packet)
-        if not isinstance(seed,int) or not 0 <= seed < 2**32:
-            refuse("SCRIPT_SEED_INVALID")
-        actor = packet["cast"][0]
-        with engine.connect() as conn:
-            account = social_daily._account(conn, slug)
-            plan = social_daily._plan(conn, account, packet["plan_id"], packet["plan_version"])
-        directions = {"задание":packet["scenario"], "цель раскадровки":plan["document"]["plan"]["goal"],
-                      "персонаж":actor["name"],"постоянные черты":actor["traits"],
-                      "площадки и секунды":[{k:r[k] for k in ("scene","start_s","end_s")} for r in packet["shots"]]}
-        context = json.dumps(directions, ensure_ascii=False)
-        if len(context) > 5000:
+    def complete(self, system, context, seed, cancel, *, count=3):
+        if count not in (1, 3) or len(context) > 5000:
             refuse("SCRIPT_CONTEXT_TOO_LARGE")
-        system = ("Ты редактор короткого авторского ролика. Получишь тему дня, вымышленного героя, площадки и тайминг. "
-                  "Придумай новый конкретный маленький сюжет по теме с этим героем. "
-                  "Сохрани предмет и цель раскадровки. Покажи результат действия в последнем кадре. "
-                  "Три последовательных кадра по пять секунд: начало, изменение, развязка. Верни только JSON "
-                  "с shots из трех объектов. В каждом scene — место действия, action — конкретное видимое движение, "
-                  "dialogue — короткая естественная реплика из 2–7 русских слов. Каждое поле короче 90 символов. "
-                  "Пиши по-русски только кириллицей, без брендов, чужих персонажей и технических комментариев.")
+        schema = SCHEMA if count == 3 else {
+            **SCHEMA, "properties":{"shots":{**SCHEMA["properties"]["shots"], "minItems":1, "maxItems":1}}}
         query = {"model":ALIAS, "messages":[{"role":"system","content":system},{"role":"user","content":context}],
                  "max_tokens":640,"temperature":0.6,"seed":seed,"stream":False,
-                 "response_format":{"type":"json_schema","json_schema":{"name":"daily_script","strict":True,"schema":SCHEMA}}}
+                 "response_format":{"type":"json_schema","json_schema":{"name":"daily_script","strict":True,"schema":schema}}}
         deadline = time.monotonic()+120
         check(cancel, deadline)
         done = threading.Event()
@@ -220,7 +204,30 @@ class LocalServer:
         rows = result.get("choices",[])
         if len(rows) != 1 or rows[0].get("finish_reason") != "stop":
             refuse("SCRIPT_INCOMPLETE")
-        shots = validate_shots(json.loads(rows[0]["message"]["content"]))
+        return validate_shots(json.loads(rows[0]["message"]["content"]), count=count)
+
+    def generate(self, engine, slug, packet, seed, cancel=None):
+        validate_packet(engine, slug, packet)
+        if not isinstance(seed,int) or not 0 <= seed < 2**32:
+            refuse("SCRIPT_SEED_INVALID")
+        actor = packet["cast"][0]
+        with engine.connect() as conn:
+            account = social_daily._account(conn, slug)
+            plan = social_daily._plan(conn, account, packet["plan_id"], packet["plan_version"])
+        directions = {"задание":packet["scenario"], "цель раскадровки":plan["document"]["plan"]["goal"],
+                      "персонаж":actor["name"],"постоянные черты":actor["traits"],
+                      "площадки и секунды":[{k:r[k] for k in ("scene","start_s","end_s")} for r in packet["shots"]]}
+        context = json.dumps(directions, ensure_ascii=False)
+        if len(context) > 5000:
+            refuse("SCRIPT_CONTEXT_TOO_LARGE")
+        system = ("Ты редактор короткого авторского ролика. Получишь тему дня, вымышленного героя, площадки и тайминг. "
+                  "Придумай новый конкретный маленький сюжет по теме с этим героем. "
+                  "Сохрани предмет и цель раскадровки. Покажи результат действия в последнем кадре. "
+                  "Три последовательных кадра по пять секунд: начало, изменение, развязка. Верни только JSON "
+                  "с shots из трех объектов. В каждом scene — место действия, action — конкретное видимое движение, "
+                  "dialogue — короткая естественная реплика из 2–7 русских слов. Каждое поле короче 90 символов. "
+                  "Пиши по-русски только кириллицей, без брендов, чужих персонажей и технических комментариев.")
+        shots = self.complete(system, context, seed, cancel)
         validate_variation(packet, shots)
         validate_packet(engine, slug, packet)
         out = {k:packet[k] for k in ("account_slug","entry_id","packet_sha256","plan_id","plan_version","plan_sha256","language")}
