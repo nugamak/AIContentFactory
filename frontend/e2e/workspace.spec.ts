@@ -9,6 +9,9 @@ test("Workspace requires two confirmations and pins the exact account revision",
   const actor={id:"479e9cf2-50f7-44b9-993f-149231d6dfd0",version:2,name:"Original actor",kind:"character"};
   const writes:string[]=[];
   const digest="5".repeat(64);
+  const writer=daily+"/entries/only-this-entry/script-proposal";
+  const packet="8".repeat(64);
+  const writerVisits:string[]=[];
   let saved:{id:string;version:number;payload:unknown}|undefined;
   await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
   await page.route("**/api/**",route=>{
@@ -27,6 +30,16 @@ test("Workspace requires two confirmations and pins the exact account revision",
     if(path==="/api/accounts/gaming/creative-library")return respond({documents:[]});
     if(path===library+"/documents/plan/"+saved?.id)return respond(saved);
     if(path===daily)return respond({profile:null,timezone:"UTC"});
+    if(path===writer){
+      writerVisits.push(req.method());
+      const common={packet_sha256:packet,model_available:true};
+      if(req.method()==="GET")return respond({...common,state:"READY",job_id:null});
+      expect(req.postDataJSON()).toEqual({packet_sha256:packet});
+      return respond({...common,state:"COMPLETED",job_id:"only-this-draft",proposal:{
+        account_slug:"food",entry_id:"only-this-entry",packet_sha256:packet,
+        plan_id:saved!.id,plan_version:1,shots:[{scene:"1",action:"Steam",dialogue:"Чай готов."}],
+      }});
+    }
     if(path===daily+"/assignment"){
       expect(req.postDataJSON()).toEqual({day:"2027-01-03",plan_id:saved!.id,plan_version:1,timezone:"UTC",confirmed:true,plan_sha256:digest});
       return respond({id:"only-this-entry"});
@@ -47,6 +60,16 @@ test("Workspace requires two confirmations and pins the exact account revision",
   await page.getByRole("button",{name:"Confirm Daily assignment"}).click();
   await expect(page.getByRole("link",{name:"Open Daily assignment"})).toHaveAttribute("href","/a/food/daily?entry=only-this-entry");
   expect(writes).toEqual(["PUT "+library+"/plans/"+saved?.id,"POST "+daily+"/assignment"]);
+  expect(writerVisits).toEqual([]);
+  await page.getByText("Local script writer",{exact:true}).press("Enter");
+  const generate=page.getByRole("button",{name:"Suggest a script locally"});
+  await expect(generate).toBeEnabled();
+  expect(writerVisits).toEqual(["GET"]);
+  await generate.press("Enter");
+  await expect(page.getByRole("link",{name:"Review in storyboard"})).toHaveAttribute("href",
+    "/a/food/creative-library?plan="+saved?.id+"&version=1&entry=only-this-entry&job=only-this-draft");
+  expect(writerVisits).toEqual(["GET","POST"]);
+  expect(writes.at(-1)).toBe("POST "+writer);
   await page.goto("/a/gaming/workspace");
   await expect(page.getByLabel("Task for Factory Agent")).toHaveValue("");
   await expect(page.getByText("Original actor",{exact:false})).toHaveCount(0);

@@ -78,3 +78,7 @@
 .desk-account .desk-grid article .agent-bar {margin-top:auto}
 .agent-plan h2,.agent-input textarea {scroll-margin-top:94px}
 .agent-plan h2:focus-visible {outline:2px solid var(--accent-2);outline-offset:3px}
+.desk-assignment details {min-width:0;line-height:1.55}
+.desk-assignment summary {cursor:pointer;font-weight:600;color:var(--accent-2);padding-block:10px}
+.desk-assignment ol {padding-inline-start:24px}
+.desk-assignment li+li {margin-top:8px}
