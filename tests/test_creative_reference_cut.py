@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import struct
 import wave
 import zlib
@@ -70,6 +71,23 @@ def cut_story(studio, *, resolution="480p", ratio="1:1", video_takes=None):
     entry = prepare(api, "gaming")
     packet = social_daily.production_packet(engine, "gaming", entry["id"])
     return api, engine, packet, [r["digest"] for r in refs], actor, payload
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows CreateProcess working-directory limit")
+def test_windows_long_cut_parent(story, migrated, tmp_path):
+    _, engine, packet, selected, _, _ = story
+    settings = media_settings(migrated)
+    tools_or_skip(settings)
+    # The former scratch folder reached 259 UTF-16 units even with a valid 237-unit parent.
+    base = tmp_path.resolve()
+    count = 236 - len(str(base).encode("utf-16-le")) // 2
+    assert count > 0
+    parent = base / ("д" * count)
+    parent.mkdir()
+    out = parent / "output"
+    receipt = cuts.create_cut(settings, engine, "gaming", packet, selected, out)
+    assert receipt["sha256"] == sha256_file(out / "cut" / "reference-cut.mp4")
+    assert list(parent.iterdir()) == [out]
 
 
 def test_cli_exports_exact_frames_with_separate_receipt(story, migrated, tmp_path, monkeypatch):
