@@ -1,5 +1,7 @@
 """Read one completed Replicate prediction into a local file for manual Daily import."""
+import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -74,7 +76,7 @@ def _output(record, prediction, model):
     return url
 
 
-def fetch(prediction: str, model: str, out: Path, ffprobe: Path) -> dict:
+def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_prompt_sha256: str | None = None) -> dict:
     """No create, polling, automatic retry, rights assignment or write to the Factory database."""
     if not re.fullmatch(r"[a-z0-9]{1,64}", prediction) or not re.fullmatch(r"[\w.-]{1,80}/[\w.-]{1,80}", model, re.ASCII):
         raise ResultError("INVALID_PREDICTION_OR_MODEL")
@@ -82,6 +84,11 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path) -> dict:
         out = local_path(out)
     except ValueError:
         raise ResultError("NEW_MP4_PATH_REQUIRED") from None
+    # FFprobe starts in a temporary child directory. Avoid a network read if a
+    # conventional Windows working directory cannot represent it (UTF-16).
+    if os.name == "nt" and (len(str(out.parent).encode("utf-16-le")) // 2 + 12 >= 248
+                            or len(str(out).encode("utf-16-le")) // 2 >= 260):
+        raise ResultError("RESULT_SHORTER_PATH_REQUIRED")
     if out.suffix.lower() != ".mp4" or not out.parent.is_dir() or out.exists() or out.is_symlink():
         raise ResultError("NEW_MP4_PATH_REQUIRED")
     token = read_credential("replicate", "REPLICATE_API_TOKEN")
@@ -92,7 +99,13 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path) -> dict:
         with httpx.HTTPTransport(retries=0, trust_env=False) as transport:
             raw = _read(transport, f"https://api.replicate.com/v1/predictions/{prediction}",
                         512 * 1024, deadline, token=token)
-            url = _output(json.loads(raw), prediction, model)
+            record = json.loads(raw)
+            url = _output(record, prediction, model)
+            if expected_prompt_sha256 is not None:
+                inputs = record.get("input")
+                prompt = inputs.get("prompt") if isinstance(inputs, dict) else None
+                if not isinstance(prompt, str) or hashlib.sha256(prompt.encode()).hexdigest() != expected_prompt_sha256:
+                    raise ResultError("PREDICTION_PROMPT_MISMATCH")
             media = _read(transport, url, MAX_TAKE, deadline)
     except httpx.TimeoutException:
         raise ResultError("RESULT_TIMEOUT") from None
@@ -113,5 +126,9 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path) -> dict:
             raise ResultError("DAILY_H264_MP4_REQUIRED") from None
         digest = sha256_file(path)
         move_no_overwrite(path, out)
-    return {"provider": f"Replicate {prediction}", "model": model, "prediction_id": prediction,
+    binding = {}
+    if expected_prompt_sha256 is not None:
+        binding = {"prompt_sha256": expected_prompt_sha256,
+                   "input_sha256": hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+    return {**binding, "provider": f"Replicate {prediction}", "model": model, "prediction_id": prediction,
             "sha256": digest, "size_bytes": len(media), "state": "LOCAL_FILE_ONLY"}
