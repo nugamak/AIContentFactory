@@ -55,6 +55,7 @@ for (const language of ["en", "ru"] as const) {
         result: null, error_class: null, started_at: null, finished_at: null, heartbeat_at: null,
         created_at: "2026-11-20T00:00:00Z", updated_at: "2026-11-20T00:00:00Z", next_attempt_at: "2026-11-20T00:00:00Z",
       };
+      let inspections = 0;
       const unexpected: string[] = [];
       const studioVisits: { url: string; referrer?: string }[] = [];
       await context.route("https://studio.youtube.com/**", route => {
@@ -66,6 +67,13 @@ for (const language of ["en", "ru"] as const) {
         const request = route.request();
         const path = new URL(request.url()).pathname;
         if (request.method() === "GET") {
+          if (path === "/api/accounts/gaming/queue/jobs/" + job.id + "/youtube-transfer") {
+            inspections++;
+            return route.fulfill({ json: {job_id:job.id, pinned:true, acknowledged:0, dispatched_end:262144,
+              total_bytes:300000, stopped:false, missing_operations:["resumable.status","resumable.chunk"],
+              quota_day:"2026-12-13", time_zone:"America/Los_Angeles",
+              upload_bucket:{used:1, factory_allowance:100, provider_exhausted:false}} });
+          }
           if (path === "/api/queue/jobs") return route.fulfill({ json: { jobs: [job], pipeline: ["publish"] } });
           if (path in data) return route.fulfill({ json: data[path] });
         }
@@ -85,10 +93,19 @@ for (const language of ["en", "ru"] as const) {
       await expect(studio).toHaveCount(0);
       await expect(page.getByText("FIXTURE raw technical detail")).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^(Retry|Повторить)$/ })).toHaveCount(0);
+      expect(inspections).toBe(0);
+      const journal = page.getByRole("button", {name:language === "en" ?
+        "Check local upload journal" : "Проверить локальный журнал загрузки"});
+      await journal.click();
+      await expect(page.getByText(/resumable.status, resumable.chunk/)).toBeVisible();
+      await expect(page.getByText(/0 \/ 300000.*262144/)).toBeVisible();
+      expect(inspections).toBe(1);
+      await toggle.focus();
       job.state = "COMPLETED";
       job.upload_observation = { outcome: "VIDEO_CONFIRMED", video_id: "oldVideo_ID" };
       job.result = { state: "UPLOAD_ACCEPTED", publication_id: "01K00000000000000000000002", video_id: "invalid" };
       await expect(status).toContainText(language === "en" ? "without a confirmed YouTube video ID" : "нет подтверждённого идентификатора", {timeout: 15000});
+      await expect(journal).toHaveCount(0);
       await expect(studio).toHaveCount(0);
       job.result.video_id = "abcdefghijk";
       await expect(status).toContainText(language === "en" ? "does not confirm public visibility" : "не подтверждает публичную видимость", {timeout: 15000});
@@ -196,7 +213,10 @@ for (const language of ["en", "ru"] as const) {
         }
       }
       await expect(details.getByRole("link")).toHaveCount(0);
-      await expect(details.getByRole("button")).toHaveCount(0);
+      // Only a local journal read is offered. No retry, upload or settlement.
+      await expect(details.getByRole("button")).toHaveCount(1);
+      await expect(details.getByRole("button")).toHaveAccessibleName(language === "en" ?
+        "Check local upload journal" : "Проверить локальный журнал загрузки");
       await expect(toggle).toBeFocused();
     }
     await expect(page.getByRole("button", { name: /^(Retry|Повторить)$/ })).toHaveCount(0);

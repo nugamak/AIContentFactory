@@ -132,7 +132,7 @@ def test_worker_transfers_approved_bytes_and_finishes_original_job(s2, private_j
     assert channel.calls == ["POST", (0, CHUNK_SIZE), (CHUNK_SIZE, len(channel.master) - CHUNK_SIZE)]
 
 
-@pytest.mark.parametrize("resolution", ["continue", "no-price", "contradiction", "premature-final", "expired", "rights", "cancel"])
+@pytest.mark.parametrize("resolution", ["continue", "retry-after", "no-price", "contradiction", "premature-final", "expired", "rights", "cancel"])
 def test_lost_ack_only_resumes_proven_original_prefix(s2, private_job, channel, resolution):
     grant, lease, _, vault, _ = private_job
     def dropped():
@@ -145,12 +145,31 @@ def test_lost_ack_only_resumes_proven_original_prefix(s2, private_job, channel, 
     assert queue.release_owned_by(lease.worker_uuid, reason="lost worker") == [lease.job_id]
     assert cursor(s2.engine) == (0, CHUNK_SIZE, False)
     binding = ids(s2.engine)
+    if resolution == "continue":
+        from fastapi.testclient import TestClient
+        from factory.backend.api.app import create_app
+        path = f"/api/accounts/gaming/queue/jobs/{lease.job_id}/youtube-transfer"
+        before = ledger(s2.engine)
+        with TestClient(create_app(s2.settings)) as api:
+            assert api.get(path.replace("gaming", "food")).status_code == 404
+            response = api.get(path)
+            assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+            body = response.json()
+            assert body["job_id"] == lease.job_id and body["pinned"] and not body["stopped"]
+            assert (body["acknowledged"], body["dispatched_end"], body["total_bytes"]) == (0, CHUNK_SIZE, len(channel.master))
+            assert body["missing_operations"] == ["resumable.status", "resumable.chunk"]
+            assert body["upload_bucket"]["used"] == 1
+            assert URI not in response.text and FAKE_BEARER not in response.text
+        assert ledger(s2.engine) == before
     channel.after = None
     if resolution == "rights":
         set_rights(s2, "UNKNOWN", None, None)
     if resolution == "cancel":
         assert not queue.cancel(lease.job_id)
     def answer(req):
+        if not req.content and resolution == "retry-after":
+            channel.calls.append("status")
+            return httpx.Response(308, headers={"Range": f"bytes=0-{CHUNK_SIZE - 1}", "Retry-After": "120"})
         if not req.content and resolution == "premature-final":
             channel.calls.append("status")
             return httpx.Response(201, json={"kind": "youtube#video", "id": "video123456",
@@ -169,12 +188,16 @@ def test_lost_ack_only_resumes_proven_original_prefix(s2, private_job, channel, 
         result = worker.resume(*binding, actor="user:operator")
         if resolution == "continue":
             assert result.video_id == "video123456" and channel.received == channel.master
+            with TestClient(create_app(s2.settings)) as api:
+                assert api.get(path).status_code == 404
             assert queue.get(lease.job_id)["state"] == "COMPLETED"
             assert channel.calls == ["POST", (0, CHUNK_SIZE), "status", (CHUNK_SIZE, len(channel.master) - CHUNK_SIZE)]
             assert ledger(s2.engine) == [("videos.insert", "OK", 1), ("resumable.chunk", "ERROR", 1),
                                          ("resumable.status", "OK", 1), ("resumable.chunk", "OK", 1)]
             return
         assert result.state == "UNKNOWN"
+        if resolution == "retry-after":
+            assert result.reason == "SESSION_RETRY_LATER"
     assert queue.get(lease.job_id)["state"] == "PUBLISH_STATUS_UNKNOWN"
     assert channel.calls == ["POST", (0, CHUNK_SIZE)] + ([] if resolution in ("cancel", "no-price") else ["status"])
     assert queue.lease("replacement", "PUB") is None
