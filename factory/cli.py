@@ -121,6 +121,27 @@ def cmd_relink_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_fetch_replicate_video(args: argparse.Namespace) -> int:
+    from factory.backend.core import ffmpeg
+    from factory.backend.creative.replicate_result import ResultError, fetch
+
+    tools = ffmpeg.locate(get_settings().ffmpeg_candidates())
+    probe = ffmpeg.encoding_binary(tools.ffprobe, "ffprobe") if tools and tools.ffprobe else None
+    if not probe:
+        print("FFPROBE_REQUIRED", file=sys.stderr)
+        return 1
+    try:
+        result = fetch(args.prediction, args.model, args.out, probe)
+    except ResultError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except OSError:
+        print("LOCAL_RESULT_UNAVAILABLE", file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_check_timeline_profile(args: argparse.Namespace) -> int:
     from factory.backend.core import ffmpeg
     from factory.backend.creative.edit_timeline import check_timeline_profile
@@ -859,6 +880,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeline", type=Path, required=True, help=".otio beside factory-media.json and the media directory")
     p.add_argument("--out", type=Path, required=True, help="new .otio file with verified local references")
     p.set_defaults(func=cmd_relink_timeline)
+
+    p = sub.add_parser("fetch-replicate-video", help="save a completed prediction as a local Daily take (read only)")
+    p.add_argument("--prediction", required=True, help="existing Replicate prediction ID")
+    p.add_argument("--model", required=True, help="expected owner/model")
+    p.add_argument("--out", type=Path, required=True, help="new .mp4 path for manual import")
+    p.set_defaults(func=cmd_fetch_replicate_video)
 
     p = sub.add_parser("check-timeline-profile", help="show the Daily picture profile or check an editor MP4")
     p.add_argument("--project", type=Path, required=True, help="directory containing factory-media.json and media")

@@ -1,0 +1,117 @@
+"""Read one completed Replicate prediction into a local file for manual Daily import."""
+import json
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+import httpx
+
+from factory.backend.ai.providers import read_credential
+from factory.backend.core.atomic import move_no_overwrite, sha256_file
+from factory.backend.creative import reference_cut
+from factory.backend.creative.vace_worker import local_path
+from factory.backend.review.service import ReviewError
+
+
+class ResultError(Exception):
+    """Only locally defined messages may reach the console."""
+
+
+MAX_TAKE = 4 * 1024 * 1024
+_DELIVERY = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*replicate\.delivery")
+
+
+def _read(transport, url, cap, deadline, *, token=None):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise ResultError("RESULT_TIMEOUT")
+    headers = {"Accept-Encoding": "identity"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    # A transport sends exactly this request. No client URL logging, redirects or shared cookies.
+    request = httpx.Request("GET", url, headers=headers,
+                            extensions={"timeout": httpx.Timeout(min(15, remaining)).as_dict()})
+    response = transport.handle_request(request)
+    try:
+        if response.status_code != 200:
+            raise ResultError("PREDICTION_READ_FAILED" if token else "DELIVERY_READ_FAILED")
+        if response.headers.get("content-encoding", "identity").lower() != "identity":
+            raise ResultError("RESULT_ENCODING_UNSUPPORTED")
+        length = response.headers.get("content-length")
+        if length is not None and (not re.fullmatch(r"[0-9]{1,10}", length) or int(length) > cap):
+            raise ResultError("RESULT_SIZE_INVALID")
+        data = bytearray()
+        for block in response.iter_bytes():
+            if monotonic() >= deadline:
+                raise ResultError("RESULT_TIMEOUT")
+            if len(data) + len(block) > cap:
+                raise ResultError("RESULT_SIZE_INVALID")
+            data.extend(block)
+        if not data or (length is not None and len(data) != int(length)):
+            raise ResultError("RESULT_SIZE_INVALID")
+        return data
+    finally:
+        response.close()
+
+
+def _output(record, prediction, model):
+    if not isinstance(record, dict) or record.get("id") != prediction or record.get("model") != model:
+        raise ResultError("PREDICTION_MISMATCH")
+    if record.get("status") in ("starting", "processing"):
+        raise ResultError("PREDICTION_PENDING")
+    if record.get("status") != "succeeded" or record.get("error") is not None or record.get("data_removed"):
+        raise ResultError("PREDICTION_UNAVAILABLE")
+    output = record.get("output")
+    if isinstance(output, list) and len(output) == 1:
+        output = output[0]
+    if not isinstance(output, str) or not re.fullmatch(r"https://[!-~]{1,8192}", output) or "\\" in output:
+        raise ResultError("SINGLE_DELIVERY_URL_REQUIRED")
+    url = httpx.URL(output)
+    if (url.scheme != "https" or not _DELIVERY.fullmatch(url.host) or url.port is not None
+            or url.userinfo or "#" in output or "@" in output[8:].split("/", 1)[0]):
+        raise ResultError("SINGLE_DELIVERY_URL_REQUIRED")
+    return url
+
+
+def fetch(prediction: str, model: str, out: Path, ffprobe: Path) -> dict:
+    """No create, polling, automatic retry, rights assignment or write to the Factory database."""
+    if not re.fullmatch(r"[a-z0-9]{1,64}", prediction) or not re.fullmatch(r"[\w.-]{1,80}/[\w.-]{1,80}", model, re.ASCII):
+        raise ResultError("INVALID_PREDICTION_OR_MODEL")
+    try:
+        out = local_path(out)
+    except ValueError:
+        raise ResultError("NEW_MP4_PATH_REQUIRED") from None
+    if out.suffix.lower() != ".mp4" or not out.parent.is_dir() or out.exists() or out.is_symlink():
+        raise ResultError("NEW_MP4_PATH_REQUIRED")
+    token = read_credential("replicate", "REPLICATE_API_TOKEN")
+    if not token:
+        raise ResultError("REPLICATE_CREDENTIAL_REQUIRED")
+    deadline = monotonic() + 60
+    try:
+        with httpx.HTTPTransport(retries=0, trust_env=False) as transport:
+            raw = _read(transport, f"https://api.replicate.com/v1/predictions/{prediction}",
+                        512 * 1024, deadline, token=token)
+            url = _output(json.loads(raw), prediction, model)
+            media = _read(transport, url, MAX_TAKE, deadline)
+    except httpx.TimeoutException:
+        raise ResultError("RESULT_TIMEOUT") from None
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, RecursionError, OSError):
+        raise ResultError("RESULT_READ_FAILED") from None
+    if media[4:8] != b"ftyp":
+        raise ResultError("DAILY_H264_MP4_REQUIRED")
+    with TemporaryDirectory(dir=out.parent) as temp:
+        path = Path(temp) / "take.mp4"
+        path.write_bytes(media)
+        try:
+            rows = reference_cut._probe(ffprobe, path, "mov", path.parent)
+            video = [r for r in rows if r["codec_type"] == "video"]
+            if (len(video) != 1 or video[0]["codec_name"] != "h264"
+                    or not 0 < video[0]["width"] * video[0]["height"] <= 16_777_216):
+                raise ResultError("DAILY_H264_MP4_REQUIRED")
+        except (ReviewError, KeyError, TypeError, ValueError):
+            raise ResultError("DAILY_H264_MP4_REQUIRED") from None
+        digest = sha256_file(path)
+        move_no_overwrite(path, out)
+    return {"provider": f"Replicate {prediction}", "model": model, "prediction_id": prediction,
+            "sha256": digest, "size_bytes": len(media), "state": "LOCAL_FILE_ONLY"}
