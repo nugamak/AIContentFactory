@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from factory.backend.core import comfy_wire, ffmpeg
 from factory.backend.core.ids import hash_payload, sha256_hex
-from factory.backend.creative import reference_cut, returned_take
+from factory.backend.creative import reference_cut, returned_take, wan_prop
 from factory.backend.creative.models import CreativeReference
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -47,7 +47,7 @@ OBSERVE_SECONDS = 240
 _jobs = Job.__table__
 
 
-def _scene(engine, conn, slug, entry_id, packet_sha, scene):
+def _scene(engine, conn, slug, entry_id, packet_sha, scene, *, managed=False):
     packet = daily.production_packet(engine, slug, entry_id, connection=conn)
     if packet["packet_sha256"] != packet_sha:
         daily.fail("CUT_PACKET_STALE")
@@ -55,9 +55,17 @@ def _scene(engine, conn, slug, entry_id, packet_sha, scene):
     doc = daily._plan(conn, account, packet["plan_id"], packet["plan_version"])["document"]
     shot = next((shot for shot in shots if shot["scene_id"] == scene), None)
     if (shot is None or packet["ratio"] != "9:16" or not doc["character"] or doc.get("second_character")
-            or shot["end_s"] - shot["start_s"] != 5 or shot["operation"] != "direct" or shot["references"]):
+            or shot["end_s"] - shot["start_s"] != 5 or shot["operation"] != "direct"):
         daily.fail("COMFY_SHOT_UNSUPPORTED", 422)
-    return account, packet, shot, doc["plan"]["goal"]
+    goal = doc["plan"]["goal"]
+    if shot["references"]:
+        refs = shot["references"]
+        if (not managed or len(refs) != 1 or wan_prop.image(conn, account, refs[0]) is None):
+            daily.fail("COMFY_SHOT_UNSUPPORTED", 422)
+        # Shared subject from the locked plan, then only the visual direction for this shot.
+        authored = doc["plan"]["shots"][shot["number"] - 1]
+        goal = "\n".join((goal, authored["scene"], authored["action"]))
+    return account, packet, shot, goal
 
 
 def _graph(packet, shot, goal, prompt_id, preset):
@@ -105,6 +113,7 @@ def _view(row, configured, eligible=True):
             "state": row.state if row else None, "phase": result.get("phase"),
             "prompt_id": row.payload["request"]["prompt_id"] if row else None,
             "profile": row.payload["profile"] if row else None, "take_sha256": result.get("digest"),
+            **({"prop_sha256": row.payload["prop_sha256"]} if row and row.payload.get("prop_sha256") else {}),
             "reason": error[1] if error else None}
 
 
@@ -112,12 +121,14 @@ def status(engine, settings, slug, entry, packet, scene):
     configured = settings.gpu_enabled and settings.comfy_local_port is not None
     with engine.connect() as conn:
         try:
-            account, *_ = _scene(engine, conn, slug, entry, packet, scene)
+            account, _, shot, _ = _scene(engine, conn, slug, entry, packet, scene, managed=bool(settings.desktop_cycle_sha))
         except ReviewError as exc:
             if exc.code != "COMFY_SHOT_UNSUPPORTED":
                 raise
             return _view(None, configured, eligible=False)
         view = _view(conn.execute(_query(account, entry, packet, scene)).one_or_none(), configured)
+        if shot["references"]:
+            view["prop_sha256"] = shot["references"][0]["digest"]
         if not view["job_id"]:
             view["detail_free_mb"] = PRESETS[DETAIL].gpu_mb + settings.gpu_vram_margin_mb
         return view
@@ -131,17 +142,25 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
     with write_transaction(engine) as conn:
         if fence is not None:
             fence(conn)
-        account, packet, shot, goal = _scene(engine, conn, slug, entry, body["packet_sha256"], body["scene_id"])
+        account, packet, shot, goal = _scene(engine, conn, slug, entry, body["packet_sha256"], body["scene_id"],
+                                             managed=bool(settings.desktop_cycle_sha))
+        ref = shot["references"][0] if shot["references"] else None
+        if body.get("prop_sha256") != (ref["digest"] if ref else None):
+            daily.fail("CUT_TAKE_PERMISSION_REQUIRED", 422)
         query = _query(account, entry, packet["packet_sha256"], shot["scene_id"])
         # A profile conflict cannot authorize a second submit for the same frozen scene.
         key = hash_payload([comfy_wire.STAGE, account, entry, packet["packet_sha256"], shot["scene_id"]])
         profile = body.get("profile", PROFILE)
         prefix, request = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), PRESETS[profile])
+        if ref:
+            wan_prop.condition(request, ref, goal)
         payload = {"account_slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
                    "scene_id": shot["scene_id"], "direction_sha256": reference_cut._direction_key(shot),
                    "account_id": account, "profile": profile, "workflow_sha256": hash_payload(request),
                    "port": settings.comfy_local_port, "prefix": prefix, "request": request,
                    "rights": body["rights"], "evidence": body["evidence"]}
+        if ref:
+            payload["prop_sha256"] = ref["digest"]
         if settings.desktop_cycle_sha:
             payload["desktop_cycle_sha"] = settings.desktop_cycle_sha
         previous = conn.execute(query).one_or_none()
@@ -156,13 +175,23 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
 def _validated(ctx, conn):
     daily._fenced(conn, ctx.lease)
     p = ctx.payload
-    account, packet, shot, _ = _scene(ctx.engine, conn, p["account_slug"], p["entry_id"], p["packet_sha256"], p["scene_id"])
+    account, packet, shot, goal = _scene(ctx.engine, conn, p["account_slug"], p["entry_id"], p["packet_sha256"],
+                                         p["scene_id"], managed=bool(ctx.settings.desktop_cycle_sha))
     preset = PRESETS.get(p["profile"])
     dimensions = p["request"]["prompt"]["6"]["inputs"]
     if (not preset or (dimensions["width"], dimensions["height"]) != (preset.width, preset.height)
             or account != p["account_id"] or reference_cut._direction_key(shot) != p["direction_sha256"]
             or hash_payload(p["request"]) != p["workflow_sha256"]):
         daily.fail("CUT_PACKET_STALE")
+    ref = shot["references"][0] if shot["references"] else None
+    if p.get("prop_sha256") != (ref["digest"] if ref else None):
+        daily.fail("CUT_PACKET_STALE")
+    if ref:
+        key = hash_payload([comfy_wire.STAGE, account, p["entry_id"], packet["packet_sha256"], shot["scene_id"]])
+        prefix, expected = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), preset)
+        wan_prop.condition(expected, ref, goal)
+        if p["prefix"] != prefix or hash_payload(expected) != p["workflow_sha256"]:
+            daily.fail("CUT_PACKET_STALE")
     return packet, shot
 
 
@@ -262,6 +291,8 @@ def _attach(ctx, data, filename):
         if not conn.scalar(select(blob.c.digest).where(blob.c.account_id == p["account_id"], blob.c.digest == digest)):
             conn.execute(blob.insert().values(account_id=p["account_id"], digest=digest, data=data, media_type="video/mp4"))
         grant = {k: p[k] for k in ("packet_sha256", "scene_id", "direction_sha256", "rights", "evidence")}
+        if shot["references"]:
+            grant["local_prop"] = shot["references"][0]
         attached = returned_take.attach(conn, p["account_id"], packet["packet_sha256"],
             {**shot, "direction_sha256": p["direction_sha256"]},
             {**grant, "digest": digest, "provider": PRESETS[p["profile"]].label, "fictional_visual_only": True,
@@ -275,7 +306,7 @@ def _attach(ctx, data, filename):
 def run(ctx):
     p = ctx.payload
     with ctx.engine.connect() as conn:
-        _validated(ctx, conn)
+        _, shot = _validated(ctx, conn)
         saved = conn.scalar(select(_jobs.c.result).where(_jobs.c.id == ctx.lease.job_id)) or {}
     if saved.get("phase") == "ATTACHED":
         return saved
@@ -288,32 +319,46 @@ def run(ctx):
     try:
         required = 0 if saved else PRESETS[p["profile"]].gpu_mb + ctx.settings.gpu_vram_margin_mb
         with ctx.gpu(vram_timeout_s=5) as lock, managed_wan.session(ctx, lock, required) as service:
-            if not saved:
-                if any(service.queue().values()):
-                    raise ResourceUnavailable("COMFY_SERVICE_BUSY")
-                ctx.check_cancelled()
-                # Commit intent before the only POST. A crash here is ambiguous even if zero bytes were sent.
-                _save(ctx, "SUBMITTING")
-                try:
-                    if service.json("POST", "/prompt", json=p["request"]).get("prompt_id") == prompt:
-                        _save(ctx, "ACCEPTED")
-                except comfy_wire.Rejected:
-                    _save(ctx, "REJECTED")
-                    raise PermanentJobError("COMFY_PROMPT_REJECTED") from None
-                except comfy_wire.Unavailable:
-                    pass
-            for filename in _observe(ctx, service, prompt, prefix, saved):
-                # Never recover another prompt or an arbitrary path reported by the provider.
-                try:
-                    data = service.video(filename, prefix)
-                except ValueError as exc:
-                    raise PermanentJobError(str(exc)) from None
-                if data is not None:
-                    _save(ctx, "VERIFYING", filename=filename)
-                    break
-            else:
-                raise ResourceUnavailable("COMFY_AWAITING_OUTPUT")
+            prop_data = None
+            if shot["references"] and not saved:
+                with ctx.engine.connect() as conn:
+                    _, current = _validated(ctx, conn)
+                    prop_data = wan_prop.image(conn, p["account_id"], current["references"][0])
+                    if prop_data is None:
+                        daily.fail("CUT_PACKET_STALE")
+            with wan_prop.stage(ctx, prop_data):
+                data, name = _generate(ctx, service, prompt, prefix, saved)
         _verify_video(ctx, data)
-        return _attach(ctx, data, filename)
+        return _attach(ctx, data, name)
     except comfy_wire.Unavailable:
         raise ResourceUnavailable("COMFY_SERVICE_UNAVAILABLE") from None
+
+
+def _generate(ctx, service, prompt, prefix, saved):
+    p = ctx.payload
+    if not saved:
+        if any(service.queue().values()):
+            raise ResourceUnavailable("COMFY_SERVICE_BUSY")
+        ctx.check_cancelled()
+        # Commit intent before the only POST. A crash here is ambiguous even if zero bytes were sent.
+        _save(ctx, "SUBMITTING")
+        try:
+            if service.json("POST", "/prompt", json=p["request"]).get("prompt_id") == prompt:
+                _save(ctx, "ACCEPTED")
+        except comfy_wire.Rejected:
+            _save(ctx, "REJECTED")
+            raise PermanentJobError("COMFY_PROMPT_REJECTED") from None
+        except comfy_wire.Unavailable:
+            pass
+    for filename in _observe(ctx, service, prompt, prefix, saved):
+        # Never recover another prompt or an arbitrary path reported by the provider.
+        try:
+            data = service.video(filename, prefix)
+        except ValueError as exc:
+            raise PermanentJobError(str(exc)) from None
+        if data is not None:
+            _save(ctx, "VERIFYING", filename=filename)
+            break
+    else:
+        raise ResourceUnavailable("COMFY_AWAITING_OUTPUT")
+    return data, filename

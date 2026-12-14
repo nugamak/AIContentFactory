@@ -7,7 +7,7 @@ import { detailProfile } from "./wanProfile";
 
 type Props = {root: string; slug: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
 
-type State = {profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
+type State = {prop_sha256?: string; profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
   phase: string | null; prompt_id: string | null; take_sha256: string | null; reason: string | null};
 
 export function DailyComfyTake(props: Props) {
@@ -21,6 +21,7 @@ export function DailyComfyTake(props: Props) {
 
 function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
   const t = useLocalCopy();
+  const [allowedProp, setAllowedProp] = useState<string>();
   const [detail, setDetail] = useState(false);
   const [rights, setRights] = useState("OWN");
   const [evidence, setEvidence] = useState("");
@@ -34,9 +35,11 @@ function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
   const {refetch} = job;
   const submit = useMutation({retry:false, mutationFn: () => api<State>(path, "POST", {
     packet_sha256:packet, scene_id:scene, provider:"COMFYUI_LOCAL",
+    ...(job.data?.prop_sha256 && allowedProp === job.data.prop_sha256 ? {prop_sha256:allowedProp} : {}),
     ...(detail ? {profile:detailProfile} : {}), rights, evidence:evidence.trim(), confirmed,
   }), onSettled: () => refetch()});
   const row = job.data;
+  const prop = row?.prop_sha256;
   const phase = row?.phase;
   const state = row?.state;
   const ready = phase === "ATTACHED" && row?.take_sha256;
@@ -59,6 +62,7 @@ function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
     {(job.error || submit.error) && <p role="alert">{errorMessage(job.error ?? submit.error)}</p>}
     {row?.job_id && <><p role="status">{status}</p>
       <p>ComfyUI · Wan · {row.profile === detailProfile ? "288 × 512" : "144 × 256"} · 5 s</p>
+      {prop && <p>{t("Предмет · PNG", "Object · PNG")} <code style={{overflowWrap:"anywhere"}}>{prop}</code></p>}
       <p>{t("ID ComfyUI", "ComfyUI ID")} <code>{row.prompt_id}</code></p>
       {row.reason && <small>{row.reason}</small>}
       <Link to={"/queue?" + new URLSearchParams({account:slug, job:row.job_id})}>
@@ -72,6 +76,16 @@ function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
       "Для генерации настройте локальный ComfyUI и GPU-воркер Factory.", "Configure local ComfyUI and the Factory GPU worker to generate.")}</p> :
       <fieldset disabled={disabled || submit.isPending || job.isError}>
         <legend>{t("Исполнитель", "Provider")}</legend>
+        {prop && <div className="stack-sm">
+          <strong>{t("Предмет из плана", "Object from the plan")}</strong>
+          <small>{t("Wan возьмёт предмет с PNG и использует цель плана, место и действие сцены. Черты лица и реплика в запрос не войдут. Точное движение не гарантируется.",
+            "Wan uses the PNG, plan goal, location and shot action. Facial traits and dialogue are omitted. Motion can vary.")}</small>
+          <code style={{overflowWrap:"anywhere"}}>{prop}</code>
+          <label><input type="checkbox" checked={allowedProp === prop} onChange={event => {
+            setAllowedProp(event.target.checked ? prop : undefined); setConfirmed(false);
+          }}/>{t(" Это мой рисунок предмета без реальных людей. Разрешаю использовать его в локальном Wan.",
+            " I own this object image. It depicts no real people. Use it with local Wan.")}</label>
+        </div>}
         <label>{t("Детализация дубля", "Take detail")} <select value={detail ? "detail" : "quick"}
           onChange={event => { setDetail(event.target.value === "detail"); setConfirmed(false); }}>
           <option value="quick">{t("Быстро · 144 × 256", "Fast · 144 × 256")}</option>
@@ -83,12 +97,12 @@ function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
         <label>{t("Права на дубль", "Take rights")} <select value={rights} onChange={event => {
           setRights(event.target.value); setConfirmed(false);
         }}><option value="OWN">{t("Собственный", "Owned")}</option><option value="LICENSED">{t("По лицензии", "Licensed")}</option></select></label>
-        <label>{t("Основание для использования в монтаже", "Permission for editing")}
+        <label>{t("Основание для использования дубля Wan в монтаже", "Permission for editing this Wan take")}
           <input value={evidence} maxLength={300} onChange={event => { setEvidence(event.target.value); setConfirmed(false); }}/></label>
         <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/>
           {t(" Подтверждаю право на локальную генерацию и монтаж вымышленного дубля.",
              " I hold the rights to generate and edit this fictional take locally.")}</label>
-        <button type="button" disabled={!confirmed || !evidence.trim() || submit.isPending}
+        <button type="button" disabled={!confirmed || !evidence.trim() || submit.isPending || (!!prop && prop !== allowedProp)}
           onClick={() => submit.mutate()}>{t("Поставить генерацию в очередь", "Queue generation")}</button>
       </fieldset>)}
     {job.isError && <button type="button" onClick={() => void refetch()}>{t("Обновить статус", "Refresh status")}</button>}

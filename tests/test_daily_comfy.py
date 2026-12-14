@@ -266,3 +266,75 @@ def test_unsubmitted_job_cannot_switch_between_owned_and_manual_endpoint(studio,
     changed = settings.model_copy(update={"desktop_cycle_sha": None if managed else "a" * 64})
     with pytest.raises(ResourceUnavailable, match="COMFY_CONFIGURATION_CHANGED"):
         daily_comfy.run(JobContext(lease, changed, engine, "current", None))
+
+
+def test_managed_prop_uses_only_pinned_visual_direction_and_rechecks_rights(studio, migrated):
+    from factory.backend.creative import returned_take, wan_prop
+    from test_creative_reference_cut import png
+
+    api, engine = studio
+    settings = media_settings(migrated.model_copy(update={"comfy_local_port": 18324}))
+    api.app.state.settings = settings
+    data = png((245, 111, 63))
+    assert wan_prop._still(data) and not wan_prop._still(data[:-1]) and not wan_prop._still(data + data)
+    digest = api.post(ROOT + "/references?media=image&rights=OWN", headers=UI, content=data).json()["digest"]
+    ref = {"role": "prop", "rights": "OWN", "evidence": "Owned drawing", "digest": digest}
+    actor, doc = character(api, references=[ref])
+    sheet = str(uuid4())
+    packet = plan(actor)
+    packet["goal"] = "One red and white folded paper boat"
+    for shot in packet["shots"]:
+        shot.update(scene="Sunny stream", action="Drift", dialogue="A secret line", bindings=[f"{actor}:prop:{digest}"])
+    assert api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=packet).status_code == 200
+    configure(api, "gaming", sheet)
+    entry = prepare(api, "gaming")
+    root = f"/api/accounts/gaming/social/daily/entries/{entry['id']}"
+    options = api.get(root + "/assembly-options").json()
+    path = root + "/assembly/comfy"
+    lookup = dict(packet_sha256=options["packet_sha256"], scene_id=options["shots"][0]["scene_id"])
+    body = dict(**lookup, provider="COMFYUI_LOCAL", rights="OWN", evidence="Local artwork", confirmed=True)
+    # A configured generic loopback service never receives an image.
+    assert not api.get(path, params=lookup).json()["eligible"]
+    assert api.post(path, headers=UI, json={**body, "prop_sha256": digest}).status_code == 422
+    settings.desktop_cycle_sha = "b" * 64
+    status = api.get(path, params=lookup).json()
+    assert status["eligible"] and status["prop_sha256"] == digest
+    assert api.post(path, headers=UI, json=body).status_code == 422
+    assert api.post(path, headers=UI, json={**body, "prop_sha256": "c" * 64}).status_code == 422
+    body["prop_sha256"] = digest
+    assert api.post(path.replace("/gaming/", "/food/"), headers=UI, json=body).status_code == 404
+    first = api.post(path, headers=UI, json=body)
+    assert first.status_code == 200, first.text
+    assert first.json()["prop_sha256"] == digest
+    assert api.get(path, params=lookup).json() == first.json()
+    assert api.post(path, headers=UI, json=body).json() == first.json()
+    queue = JobQueue(engine)
+    job = queue.lease("prop", ResourceClass.GPU, job_id=first.json()["job_id"])
+    queue.start(job)
+    ctx = JobContext(job, settings, engine, "prop", None)
+    graph = ctx.payload["request"]["prompt"]
+    assert graph["4"]["inputs"]["text"] == "One red and white folded paper boat\nSunny stream\nDrift"
+    assert graph["6"]["inputs"]["reference_image"] == ["12", 0]
+    assert graph["12"]["inputs"]["image"] == digest + ".png"
+    assert graph["13"]["inputs"]["trim_amount"] == ["6", 3]
+    assert graph["9"]["inputs"]["samples"] == ["13", 0]
+    path_on_disk = ctx.attempt_dir / "wan" / "input" / (digest + ".png")
+    with pytest.raises(InterruptedError), wan_prop.stage(ctx, data):
+        assert path_on_disk.read_bytes() == data
+        raise InterruptedError()
+    assert not path_on_disk.exists()
+    with engine.connect() as conn:
+        account = job.payload["account_id"]
+        _, shot = daily_comfy._validated(ctx, conn)
+        source = shot["references"][0]
+        for changes in ({"role": "front"}, {"rights": "LICENSED"}, {"depicts_real_person": True},
+                        {"exclusions": "not for generation"}):
+            assert wan_prop.image(conn, account, {**source, **changes}) is None
+    # Unit boundary: the worker's video verifier is covered by the real FFmpeg tests.
+    attached = daily_comfy._attach(ctx, b"verified take fixture", "test.mp4")
+    with engine.connect() as conn:
+        assert (lookup["scene_id"], attached["digest"]) in returned_take.eligible(conn, account, lookup["packet_sha256"])
+    assert api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={**doc, "references": []}).status_code == 200
+    with engine.connect() as conn:
+        assert not returned_take.eligible(conn, account, lookup["packet_sha256"])
+    assert not api.get(path, params=lookup).json()["eligible"]

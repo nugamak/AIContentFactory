@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-test("FIXTURE a more detailed Daily take needs renewed consent and keeps its profile on reload", async ({page}) => {
+for (const withProp of [false, true]) {
+test("FIXTURE Daily take needs renewed consent and retains the profile · " + (withProp ? "owned prop" : "text"), async ({page}) => {
   const fixtures = fixtureResponses();
   fixtures["/api/ui/preferences"] = {language:"en"};
   fixtures["/api/accounts"] = [{slug:"gaming",name:"Gaming",id:"one",status:"ACTIVE"}];
@@ -22,7 +23,7 @@ test("FIXTURE a more detailed Daily take needs renewed consent and keeps its pro
     if (path === root && req.method() === "GET") return route.fulfill({json:{job_id:null,state:null}});
     if (path === root+"/comfy") {
       if (req.method() === "POST") writes.push(req.postDataJSON());
-      return route.fulfill({json:{eligible:true,configured:true,...(writes.length ?
+      return route.fulfill({json:{eligible:true,configured:true,...(withProp ? {prop_sha256:"f".repeat(64)} : {}),...(writes.length ?
         {job_id:"job",prompt_id:"one",state:"QUEUED",profile:"wan-gguf-288x512/1"} :
         {detail_free_mb:3840,job_id:null})}});
     }
@@ -47,12 +48,20 @@ test("FIXTURE a more detailed Daily take needs renewed consent and keeps its pro
   await expect(consent).not.toBeChecked();
   await expect(submit).toBeDisabled();
   await consent.check();
+  if (withProp) {
+    await expect(submit).toBeDisabled();
+    await page.getByLabel(/I own this object image/).check();
+    await expect(consent).not.toBeChecked();
+    await consent.check();
+  }
   await submit.press("Enter");
   await expect(page.getByText(/288 × 512/)).toBeVisible();
   await page.reload();
   await open();
   await expect(page.getByText(/288 × 512/)).toBeVisible();
   await expect(submit).toHaveCount(0);
+  if (withProp) await expect(page.getByText("f".repeat(64),{exact:true})).toBeVisible();
   expect(writes).toEqual([{packet_sha256:packet,scene_id:"scene",provider:"COMFYUI_LOCAL",
-    profile:"wan-gguf-288x512/1",rights:"OWN",evidence:"Fictional cup",confirmed:true}]);
+    ...(withProp ? {prop_sha256:"f".repeat(64)} : {}),profile:"wan-gguf-288x512/1",rights:"OWN",evidence:"Fictional cup",confirmed:true}]);
 });
+}
