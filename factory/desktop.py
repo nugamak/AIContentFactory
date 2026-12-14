@@ -30,7 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
-        desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
+        desktop_social_mock_only=False, desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -163,6 +163,20 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     return local_settings(root, gpu_session=True, comfy_port=port)
 
 
+def autopilot_settings(root: Path, *, discovery: bool, cycle_sha: str | None, social_mock: bool) -> Settings:
+    """Only explicit native choices may widen this process's worker pools."""
+    if type(discovery) is not bool or type(social_mock) is not bool or not (discovery or cycle_sha or social_mock):
+        raise ValueError("Select at least one stage")
+    settings = session_settings(root, ["--local-cycle", cycle_sha] if cycle_sha is not None else [])
+    if discovery:
+        settings.desktop_discovery_only = True
+        settings.net_workers = 1
+    if social_mock:
+        settings.desktop_social_mock_only = True
+        settings.pub_workers = 1
+    return settings
+
+
 def _speech_location(settings: Settings):
     from factory.backend.asr.config import asr_config
     from factory.backend.asr.models import model_dir
@@ -203,6 +217,23 @@ def main() -> None:
     stop, ready = threading.Event(), threading.Event()
     error: list[str] = []
 
+    options = None
+    if sys.argv[1:2] == ["--autopilot"]:
+        from factory.desktop_autopilot import choose
+
+        if len(sys.argv) not in (2, 3):
+            root.destroy()
+            return
+        options = choose(root, sys.argv[2] if len(sys.argv) == 3 else None)
+        if options is None:
+            root.destroy()
+            return
+
+    def current_settings():
+        if options is not None:
+            return autopilot_settings(PROJECT_ROOT, **options)
+        return session_settings(PROJECT_ROOT, sys.argv[1:])
+
     speech_source = None
     generation_session = False
     if sys.argv[1:] == ["--replicate"]:
@@ -225,7 +256,7 @@ def main() -> None:
         ):
             root.destroy()
             return
-    if sys.argv[1:] == ["--discovery"]:
+    if sys.argv[1:] == ["--discovery"] or (options and options["discovery"]):
         discovery = session_settings(PROJECT_ROOT, ["--discovery"])
         if not messagebox.askokcancel(
             "Discovery · один запуск",
@@ -250,7 +281,7 @@ def main() -> None:
         nonlocal session
         try:
             os.environ.pop("FACTORY_DESKTOP_CYCLE_SHA", None)
-            settings = session_settings(PROJECT_ROOT, sys.argv[1:])
+            settings = current_settings()
             if settings.gpu_enabled:
                 # The worker inherits this process. A blank port must stay disconnected.
                 os.environ.pop("FACTORY_COMFY_LOCAL_PORT", None)
@@ -280,6 +311,11 @@ def main() -> None:
                         return
                     if stop.is_set():
                         return
+                if options:
+                    labels = [title for key, title in (
+                        ("discovery", "Discovery"), ("cycle_sha", "локальная GPU"),
+                        ("social_mock", "имитация Social Hub")) if options[key]]
+                    session = "Автопилот · " + " + ".join(labels) + " · без отправки"
                 serve(settings, sock, stop, ready)
         except FileNotFoundError:
             error.append("Не найдены файлы сборки. Откройте подготовленную копию Factory.")
@@ -295,15 +331,15 @@ def main() -> None:
     def open_originals() -> None:
         from factory.desktop_originals import show_originals
 
-        show_originals(root, session_settings(PROJECT_ROOT, sys.argv[1:]))
+        show_originals(root, current_settings())
 
     def open_timeline() -> None:
         from factory.desktop_timeline import show_transfer
 
-        show_transfer(root, session_settings(PROJECT_ROOT, sys.argv[1:]).ffmpeg_candidates())
+        show_transfer(root, current_settings().ffmpeg_candidates())
 
     def choose_voice() -> None:
-        settings = session_settings(PROJECT_ROOT, sys.argv[1:])
+        settings = current_settings()
         if not settings.avatar_piper_bin or not settings.avatar_piper_sha256:
             messagebox.showinfo("Piper", "В этой сборке нет настроенной программы Piper. "
                                 "Используйте WAV или сборку с проверенным Piper.", parent=root)

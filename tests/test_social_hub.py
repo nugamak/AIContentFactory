@@ -112,6 +112,71 @@ def actor_overview(env):
     return hub.overview(env.engine, env.account, "UTC")
 
 
+def test_autopilot_shows_only_reviewable_clips_and_active_account_schedules(env):
+    from factory.backend.database.models import ContentItem, DiscoveryProfile
+    from factory.backend.services.social_daily_tables import profiles
+
+    with write_transaction(env.engine) as conn:
+        for slug, status in (("gaming", "ACTIVE"), ("gaming", "PAUSED"), ("food", "ACTIVE")):
+            conn.execute(DiscoveryProfile.__table__.insert().values(
+                account_id=env.accounts[slug], name=slug + status, intent="CLIP_SOURCE", provider="YOUTUBE",
+                status=status, params={"schedule": "DAILY", "schedule_time": "12:30"}))
+        conn.execute(profiles.insert().values(
+            account_id=env.account, version=1, plan_id="fixture", plan_version=3, timezone=env.timezone,
+            local_time="10:15", enabled=True, topics=["fixture"], automation={"mode": "fixture"}))
+        clips = conn.execute(select(ContentItem.id, ContentItem.pipeline_run_id).where(
+            ContentItem.account_id == env.account, ContentItem.review_state == "NEW")).all()
+        assert len(clips) == 2
+        conn.execute(update(ContentItem).where(ContentItem.id == clips[0].id).values(preview_state="FAILED"))
+
+    with TestClient(create_app(env.settings)) as api:
+        result = api.get("/api/accounts/gaming/social/autopilot").json()
+        assert result["review"] == {"count": 1, "run": clips[1].pipeline_run_id, "item": clips[1].id}
+        assert result["searches"] == [{"name": "gamingACTIVE", "time": "12:30"}]
+        assert result["daily"]["plan_version"] == 3 and result["daily"]["automatic"]
+        assert api.get("/api/accounts/food/social/autopilot").json()["daily"] is None
+
+
+def test_autopilot_leases_only_due_mock_jobs_and_respects_pause_and_scope(env, tmp_path):
+    from factory.backend.jobs.control import set_kill_switch
+    from factory.backend.jobs.queue import JobSpec
+    from factory.desktop import autopilot_settings
+
+    settings = autopilot_settings(tmp_path, discovery=False, cycle_sha=None, social_mock=True)
+    settings = settings.model_copy(update={"data_dir": env.settings.data_dir, "configs_dir": env.settings.configs_dir})
+    queue = JobQueue(env.engine)
+    foreign = [queue.enqueue(JobSpec(stage, ResourceClass.PUB, {"test": stage}, account_id=env.account)).job_id
+               for stage in ("s3.youtube.upload", "s3.x.publish", "future.platform")]
+    later = (env.now + timedelta(days=1)).astimezone(ZoneInfo(env.timezone)).strftime("%Y-%m-%dT%H:%M")
+    future, = schedule(env, body(env, destination(env, "100"), local_time=later))
+    due, = schedule(env, body(env, destination(env, "101")))
+    root = "/api/accounts/gaming/social/autopilot"
+
+    def run():
+        assert Worker(settings, env.engine, ResourceClass.PUB, max_jobs=1, idle_exit_s=0).run() == 0
+
+    with TestClient(create_app(settings, ui_dir=tmp_path / "none")) as client:
+        before = client.get(root).json()
+        assert before["session"]["simulation"] and not before["session"]["discovery"]
+        assert before["social"]["waiting"] == 2 and before["social"]["destinations"] == 2
+        other = client.get(root.replace("gaming", "food")).json()
+        assert not other["social"]["waiting"] and not other["social"]["destinations"]
+        assert other["review"]["item"] is None
+        set_kill_switch(env.engine, True, actor="test")
+        assert client.get(root).json()["session"]["paused"]
+        run()
+        assert client.get(root).json()["social"]["confirmed"] == 0
+        set_kill_switch(env.engine, False, actor="test")
+        run()
+        run()  # A fresh worker cannot redeliver the completed take.
+        after = client.get(root).json()
+        assert after["social"]["waiting"] == after["social"]["confirmed"] == 1
+        assert after["social"]["next"] > before["social"]["next"]
+    with env.engine.connect() as conn:
+        assert conn.scalar(select(Job.attempts).where(Job.id == due)) == 1
+        assert all(n == 0 for n in conn.scalars(select(Job.attempts).where(Job.id.in_([*foreign, future]))))
+
+
 def test_ten_accounts_real_routes_and_same_platform_destinations(env, tmp_path):
     with TestClient(create_app(env.settings, ui_dir=tmp_path / "none")) as client:
         make_link = {"platform": "X", "external_id": "301", "label": "Original", "scopes": providers.CATALOG["X"]["required_scopes"]}

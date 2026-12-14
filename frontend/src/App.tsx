@@ -33,6 +33,7 @@ const Workspace = lazy(() => import("./workspace/Workspace"));
 const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
 const AvatarStudio = lazy(() => import("./pages/AvatarStudio"));
 const SocialBatch = lazy(() => import("./pages/SocialBatch"));
+const Autopilot = lazy(() => import("./pages/Autopilot"));
 const SocialHub = lazy(() => import("./pages/SocialHub").then(m=>({default:m.SocialHub})));
 const DailyProduction = lazy(() => import("./pages/SocialHub").then(m => ({ default: m.DailyProduction })));
 
@@ -93,6 +94,7 @@ export function App() {
         <Route path="a/:slug" element={<AccountScope />}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="discovery" element={<Discovery />} />
+          <Route path="autopilot" element={<Suspense fallback={<SkeletonRows rows={3} />}><Autopilot /></Suspense>} />
           <Route path="workspace" element={<Suspense fallback={<SkeletonRows rows={3} />}><Workspace /></Suspense>} />
           <Route path="daily" element={<Suspense fallback={<SkeletonRows rows={3} />}><DailyProduction /></Suspense>} />
           <Route path="review" element={<Review />} />
@@ -112,6 +114,7 @@ export function App() {
         <Route path="accounts/:slug" element={<OldAccountLink />} />
         <Route path="accounts/:slug/:tab" element={<OldAccountLink />} />
         <Route path="discovery" element={<OldAccountLink section="discovery" />} />
+        <Route path="autopilot" element={<OldAccountLink section="autopilot" />} />
         <Route path="content" element={<OldAccountLink section="content" />} />
         <Route path="content/:id" element={<OldAccountLink section="content" />} />
         <Route path="branding" element={<OldAccountLink section="branding" />} />

@@ -6,7 +6,7 @@ import type { ReviewRun } from "../src/review/types";
 test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
 const reviewUrl = "/a/gaming/review?run=studio-empty";
-const accountPaths = ["overview", "workspace", "daily", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
+const accountPaths = ["overview", "workspace", "daily", "autopilot", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
 const factoryPaths = ["/", "/accounts", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security", "/settings"];
 const expectedPaths = (slug = "gaming") => [...accountPaths.map(path => `/a/${slug}/${path}`), ...factoryPaths];
 
@@ -24,6 +24,18 @@ async function shellFixture(page: Page, language: "en" | "ru" = "en") {
   data["/api/accounts/gaming/review/inbox"] = { runs };
   data["/api/accounts/food/review/inbox"] = { runs };
   data["/api/queue/jobs"] = { jobs: [], pipeline: [] };
+  for (const slug of ["gaming", "food"]) {
+    const first = slug === "gaming";
+    data["/api/accounts/" + slug + "/social/autopilot"] = {
+      active: true, timezone: "UTC",
+      session: { workers: ["CPU", "NET"], paused: false, cycle: false, discovery: true, simulation: false },
+      searches: first ? [{ name: "Original Gaming", time: "07:15" }] : [],
+      daily: { enabled: true, automatic: true, time: "08:00", timezone: "UTC", plan_version: first ? 2 : 1, next: null },
+      review: first ? { count: 1, run: "studio-second", item: "clip99" } : { count: 0, run: null, item: null },
+      social: { destinations: 4, waiting: 0, next: null, confirmed: first ? 4 : 0 },
+      attention: first ? [{ id: "job99", state: "PUBLISH_STATUS_UNKNOWN", stage: "s3.mock" }] : [],
+    };
+  }
   const audit = { mutations: [] as string[], unexpected: [] as string[], errors: [] as string[] };
   page.on("pageerror", error => audit.errors.push(error.message));
   await page.addInitScript(lang => {
@@ -54,6 +66,26 @@ function readOnly(audit: Awaited<ReturnType<typeof shellFixture>>) {
   expect(audit.unexpected).toEqual([]);
   expect(audit.errors).toEqual([]);
 }
+
+test("FIXTURE autopilot keeps exact links inside the selected account and never submits", async ({ page }) => {
+  const audit = await shellFixture(page, "ru");
+  await page.goto(reviewUrl);
+  await page.locator('#studio-navigation a[href="/a/gaming/autopilot"]').click();
+  await expect(page.getByText("07:15 · Original Gaming")).toBeVisible();
+  await expect(page.getByText("Локальные квитанции · 4")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Открыть последний клип" })).toHaveAttribute(
+    "href", "/a/gaming/review?run=studio-second&clip=clip99");
+  await expect(page.getByRole("link", { name: "Детали задания" })).toHaveAttribute(
+    "href", "/queue?account=gaming&job=job99");
+  await page.getByRole("combobox", { name: "Текущий аккаунт", exact: true }).selectOption("food");
+  await expect(page).toHaveURL(/\/a\/food\/autopilot$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText("Локальные квитанции · 0")).toBeVisible();
+  await expect(page.getByText("07:15 · Original Gaming")).toHaveCount(0);
+  await expect(page.locator('a[href*="clip99"],a[href*="job99"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  readOnly(audit);
+});
 
 for (const language of ["en", "ru"] as const) {
   test(`FIXTURE studio preserves account/factory routes and labels (${language})`, async ({ page }) => {

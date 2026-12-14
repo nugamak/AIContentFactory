@@ -114,6 +114,13 @@ def overview(slug: str, request: Request):
     return data
 
 
+@router.get("/autopilot")
+def autopilot_status(slug: str, request: Request):
+    from factory.backend.services.autopilot import snapshot
+
+    return _call(snapshot, *_scope(request, slug), request.app.state.settings, _zone(request.app.state.engine, slug))
+
+
 @router.put("/connections")
 def link(slug: str, body: Link, request: Request):
     return _call(hub.link, *_scope(request, slug), body.model_dump())

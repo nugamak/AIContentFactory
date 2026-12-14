@@ -288,7 +288,9 @@ def acquire(ctx) -> dict:
             except (JobCancelled, PermanentJobError):
                 raise ingest.IngestError("ORIGINAL_PERMISSION_CHANGED", "Approval or job ownership changed.") from None
 
-        run = ingest.activate_original(engine, paths, settings=settings, account_id=account, upload_id=uid,
+        # A combined desktop session checks only the small CPU ASR pin. Reserve the GPU for Daily.
+        speech = settings.model_copy(update={"gpu_enabled": False}) if settings.desktop_discovery_only else settings
+        run = ingest.activate_original(engine, paths, settings=speech, account_id=account, upload_id=uid,
                                        expected=item.sha256, request=request, rights=rights,
                                        provenance=original, guard=guard)
         return {"pipeline_id": run["id"], "artifact_id": run["source_artifact_id"], "sha256": item.sha256}
