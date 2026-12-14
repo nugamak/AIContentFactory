@@ -490,7 +490,9 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
     out = Path(out).absolute()
     if out.exists() or not out.parent.is_dir():
         refuse("CUT_NEW_OUTPUT_DIRECTORY_REQUIRED")
-    with tempfile.TemporaryDirectory(prefix=".factory-cut-", dir=out.parent) as tmp:
+    # On Windows CreateProcess can reject a valid 259-unit cwd (error 267).
+    # Retain the job-owned parent and tempfile's random suffix, shorten only its private child.
+    with tempfile.TemporaryDirectory(prefix=".fc-", dir=out.parent) as tmp:
         work = Path(tmp)
         if any(caption for _, caption in local_lines.values()):
             work = _stage_caption_font(work)

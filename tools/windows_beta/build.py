@@ -18,7 +18,7 @@ def files(folder):
             yield path
 
 
-def build(dest, ffmpeg, cycle_root=None):
+def build(dest, ffmpeg, cycle_root=None, *, discovery=False):
     profile = None
     if cycle_root:
         sys.path.insert(0, str(ROOT))
@@ -37,7 +37,8 @@ def build(dest, ffmpeg, cycle_root=None):
     with tempfile.TemporaryDirectory(prefix="factory-stage-") as work:
         env = dict(os.environ, UV_PROJECT_ENVIRONMENT=str(Path(work) / "deps"))
         subprocess.run(["uv", "sync", "--locked", "--offline", "--no-install-project", "--no-dev",
-                        "--extra", "editing", "--link-mode", "copy"], cwd=ROOT, env=env, check=True)
+                        "--extra", "editing", *(["--extra", "asr"] if discovery else []),
+                        "--link-mode", "copy"], cwd=ROOT, env=env, check=True)
         deps = Path(work) / "deps/Lib/site-packages"
         seen = set()
         with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=2) as z:
@@ -81,7 +82,7 @@ def build(dest, ffmpeg, cycle_root=None):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         code = Path(__file__).with_name("Setup.cs").read_text(encoding="utf-8")
         src = Path(work) / "Setup.cs"
-        src.write_text(code.replace("@PAYLOAD@", digest).replace(
+        src.write_text(code.replace("@PAYLOAD@", digest).replace("@DISCOVERY@", str(discovery).lower()).replace(
             "@CYCLE@", hashlib.sha256(profile).hexdigest() if profile else ""), encoding="utf-8-sig")
         compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/r:System.IO.Compression.dll",
@@ -94,5 +95,6 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path)
     parser.add_argument("ffmpeg_build", type=Path)
     parser.add_argument("--cycle-root", type=Path, help="Trusted local provider installation under this user's home")
+    parser.add_argument("--with-discovery", action="store_true", help="Include the offline CPU ASR runtime, without weights")
     args = parser.parse_args()
-    build(args.destination.resolve(), args.ffmpeg_build.resolve(), args.cycle_root)
+    build(args.destination.resolve(), args.ffmpeg_build.resolve(), args.cycle_root, discovery=args.with_discovery)

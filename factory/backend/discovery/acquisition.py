@@ -16,7 +16,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 
 from factory.backend.core import ffmpeg
@@ -34,6 +34,30 @@ STAGE = "discovery.original"
 MAX_BYTES = 2 * 1024**3
 
 
+class ReviewClip(BaseModel):
+    """Optional speech-only production rule. It has no publication authority."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    version: Literal[1]
+    min_seconds: int = Field(strict=True, ge=1, le=180)
+    max_seconds: int = Field(strict=True, ge=1, le=180)
+    topic_words: list[str] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def _valid_range(self):
+        if self.min_seconds > self.max_seconds:
+            raise ValueError("Invalid target duration")
+        return self
+
+    @field_validator("topic_words")
+    @classmethod
+    def _single_words(cls, words):
+        if not all(word.isalnum() and len(word) <= 64 for word in words):
+            raise ValueError("Provide separate words")
+        return words
+
+
 class Permission(BaseModel):
     """One explicit permission per original, including the immutable file characteristics."""
 
@@ -48,6 +72,7 @@ class Permission(BaseModel):
     basis: str = Field(min_length=1, max_length=1000)
     evidence: str = Field(min_length=1, max_length=1000)
     use: Literal["CLIP_ONLY"]
+    review_clip: ReviewClip | None = None
 
 
 class Mirror(BaseModel):
@@ -107,7 +132,7 @@ def _mirror(settings, account: str, profile: str, revision: int) -> Mirror | Non
 
 def _fingerprint(cfg: Mirror, item: Permission) -> str:
     return ingest.request_sha256({"origin": cfg.origin, "version": cfg.profile_version,
-                                  "item": item.model_dump(mode="json")})
+                                  "item": item.model_dump(mode="json", exclude_none=True)})
 
 
 def schedule(conn, settings, run_id: str, now: datetime) -> None:
@@ -133,7 +158,7 @@ def schedule(conn, settings, run_id: str, now: datetime) -> None:
                                  account_id=run.account_id, max_attempts=3), now=now)
 
 
-def _permit(conn, ctx):
+def _permit(conn, ctx, stage=STAGE):
     p = ctx.payload
     if not fence.holds(conn, ctx.lease.job_id, ctx.lease.token):
         raise JobCancelled("Original transfer superseded")
@@ -145,7 +170,7 @@ def _permit(conn, ctx):
         .join(Account, Account.id == DiscoveryRun.account_id)
         .join(Source, Source.id == DiscoveryEvent.source_id)
         .join(Job, Job.account_id == Account.id)
-        .where(Job.id == ctx.lease.job_id, Job.stage == STAGE, Job.state == "RUNNING",
+        .where(Job.id == ctx.lease.job_id, Job.stage == stage, Job.state == "RUNNING",
                Account.id == p["account_id"], Account.status == "ACTIVE",
                DiscoveryRun.id == p["run_id"], DiscoveryRun.state == "COMPLETED",
                DiscoveryRun.provider == "YOUTUBE", DiscoveryRun.intent == "CLIP_SOURCE",
@@ -244,6 +269,8 @@ def acquire(ctx) -> dict:
                     "profile_id": p["profile_id"], "expires_at": item.expires_at.isoformat(),
                     "source_id": p["source_id"], "discovery_run_id": p["run_id"],
                     "permission": p["permission"], "job_id": ctx.lease.job_id, "external_id": item.external_id}
+        if item.review_clip:
+            original["review_clip"] = item.review_clip.model_dump(mode="json")
         rights = ingest.check_attestation(item.rights_class, item.basis, item.evidence)
 
         def guard(conn):
@@ -292,3 +319,33 @@ def attach_transfers(conn, account_id: str, run: dict, kept: list[dict]) -> None
         item["original"] = {"job_id": job.id, "state": job.state, "sha256": job.payload["sha256"],
                             "pipeline_id": result.get("pipeline_id"), "duplicate": bool(result.get("duplicate")),
                             "error_code": code, "discovery_run_id": job.payload["run_id"]}
+    # Resolve automatic work in one account-scoped query, including the gap before QA.
+    linked = {x["original"]["pipeline_id"]: x["original"] for x in kept
+              if x.get("original", {}).get("pipeline_id")}
+    if not linked:
+        return
+    from factory.backend.database.models import Artifact, ContentItem
+    from factory.backend.discovery.production import STAGE as REVIEW_STAGE
+    from sqlalchemy import and_
+
+    pending = conn.execute(select(PipelineRun.id, PipelineRun.state, Job.id.label("job_id"),
+                                  Job.state.label("job_state"), Job.result, ContentItem.current_edit_version_id)
+        .join(Artifact, Artifact.id == PipelineRun.source_artifact_id)
+        .outerjoin(Job, and_(Job.pipeline_id == PipelineRun.id, Job.stage == REVIEW_STAGE, Job.account_id == account_id))
+        .outerjoin(ContentItem, and_(ContentItem.id == Job.result["clip_id"].as_string(),
+                                    ContentItem.pipeline_run_id == PipelineRun.id, ContentItem.account_id == account_id))
+        .where(PipelineRun.account_id == account_id, PipelineRun.id.in_(linked),
+               Artifact.account_id == account_id, Artifact.producer["review_clip"].as_string().is_not(None)))
+    for row in pending:
+        result = row.result or {}
+        state = "PROCESSING"
+        clip = result.get("clip_id")
+        if row.job_state == "COMPLETED":
+            if clip and result.get("edit_id") and row.current_edit_version_id == result["edit_id"]:
+                state = "RENDER_REQUESTED"
+            else:
+                state = "MANUAL"
+        elif row.job_state in ("FAILED", "CANCELLED", "DEAD_LETTER") or row.state in ("FAILED", "CANCELLED"):
+            state = "BLOCKED"
+        linked[row.id]["production"] = {"state": state, "job_id": row.job_id,
+                                        "clip_id": clip if state == "RENDER_REQUESTED" else None}

@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     retry_cap_s: float = 600.0
     cpu_workers: int = Field(default=1, ge=0, le=4)
     net_workers: int = Field(default=1, ge=0, le=2)
+    desktop_discovery_only: bool = False  # Session restriction, never a permission to start workers.
     pub_workers: int = Field(default=1, ge=0, le=1)
     ai_workers: int = Field(default=1, ge=0, le=2)
     gpu_enabled: bool = True
