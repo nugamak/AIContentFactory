@@ -97,7 +97,8 @@ def one_run(conn: Connection, account_id: str, run_id: str) -> dict[str, Any] | 
     if row is None:
         return None
     result = run_view(row, row.job_state, run_quota(conn, [run_id]).get(run_id))
-    if row.provider == "INSTAGRAM" and row.data_origin == "LOCAL_IMPORT":
+    if row.data_origin == "LOCAL_IMPORT":
+        result["local_topic"] = row.params.get("local_topic")
         from factory.backend.database.models import PipelineRun
         original = row.params["local_artifact_id"]
         result["local_pipeline_id"] = conn.scalar(select(PipelineRun.id).where(
