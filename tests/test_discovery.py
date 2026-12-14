@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import shutil
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -1415,7 +1415,17 @@ def test_the_committed_quota_facts_match_the_verified_google_model():
     assert (c.operations["videos.insert"].bucket, c.operations["videos.insert"].units) == ("VIDEO_UPLOADS", 1)
     for name in ("videos.list", "channels.list", "playlistItems.list"):
         assert (c.operations[name].bucket, c.operations[name].units) == ("DEFAULT", 1)
-    assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-11-23" in c.api.facts_checked
+    assert c.api.quota_time_zone == "America/Los_Angeles"
+    # The ledger version changes with the quota model, independently of documentation rechecks.
+    assert c.api.facts_version == "youtube-quota-2026-11-23"
+    checked, sources = c.api.facts_checked.split(": ", 1)
+    verified = date.fromisoformat(checked)
+    assert checked == verified.isoformat() and verified >= date(2026, 12, 14)
+    assert sources == (
+        "https://developers.google.com/youtube/data/determine_quota_cost and "
+        "https://developers.google.com/youtube/data/reference/rest/v3/videos/insert"
+    )
+    assert {"resumable.status", "resumable.chunk"}.isdisjoint(c.operations)
 
 
 # -- P5-SCORE-UNIQ ------------------------------------------------------------------------------------
