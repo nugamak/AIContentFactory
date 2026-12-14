@@ -10,7 +10,9 @@
 base_url = "https://www.googleapis.com/youtube/v3"
 quota_time_zone = "America/Los_Angeles"     # Google resets the daily quota at midnight Pacific Time
 facts_version = "youtube-quota-2026-11-23"
-facts_checked = "2026-11-23: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/data/reference/rest/v3/videos/insert"
+# Rechecked the same daily model. No separate documented method entry for the session
+# status PUT or a media chunk PUT. Keep both unconfigured pending project evidence.
+facts_checked = "2026-12-14: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/data/reference/rest/v3/videos/insert"
 env_var = "YOUTUBE_API_KEY"                 # or Windows Credential Manager: `factory youtube set-key`
 
 # Since 1 June 2026 search.list has its own daily bucket (100 calls by default);

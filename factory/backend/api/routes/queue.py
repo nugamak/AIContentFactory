@@ -9,14 +9,16 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine, select
 
 from factory.backend.api import deps
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.process import is_alive
-from factory.backend.database.models import Account, Job, Publication, PublicationAttempt, Worker, YouTubeUploadObservation
+from factory.backend.database.models import Account, Job, Publication, PublicationAttempt, Worker, YouTubeTransfer, YouTubeUploadObservation
+from factory.backend.discovery.config import youtube_config
+from factory.backend.discovery.quota import bucket_status
 from factory.backend.jobs.queue import X_UPLOAD_STAGE, YOUTUBE_UPLOAD_STAGE, JobNotFound, JobQueue, JobSpec
 from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
 from factory.backend.settings import Settings
@@ -128,6 +130,34 @@ def list_jobs(engine: EngineDep, state: Annotated[list[JobState] | None, Query()
             stmt = stmt.where(Job.account_id == account_id)
         rows = conn.execute(stmt).mappings().all()
     return {"jobs": [job_view(r) for r in rows], "pipeline": PIPELINE}
+
+
+@router.get("/accounts/{slug}/queue/jobs/{job_id}/youtube-transfer")
+def saved_transfer(slug: str, job_id: str, engine: EngineDep, settings: SettingsDep, response: Response):
+    """Read the parked attempt only. No credential lookup, remote probe, quota booking or new work."""
+    response.headers["Cache-Control"] = "private, no-store"
+    parked = JobState.PUBLISH_STATUS_UNKNOWN.value
+    query = (select(PublicationAttempt.size_bytes, PublicationAttempt.session_uri_sha256.is_not(None).label("pinned"),
+                    YouTubeTransfer.acknowledged, YouTubeTransfer.dispatched_end, YouTubeTransfer.stopped)
+             .select_from(Job).join(Account, Account.id == Job.account_id)
+             .join(PublicationAttempt, PublicationAttempt.job_id == Job.id)
+             .join(Publication, Publication.id == PublicationAttempt.publication_id)
+             .outerjoin(YouTubeTransfer, YouTubeTransfer.job_id == Job.id)
+             .where(Account.slug == slug, Publication.account_id == Account.id, Job.id == job_id,
+                    Job.stage == YOUTUBE_UPLOAD_STAGE, Job.resource_class == "PUB",
+                    Job.state == parked, PublicationAttempt.state == parked))
+    with engine.connect() as conn:
+        row = conn.execute(query).one_or_none()
+        if row is None:
+            raise HTTPException(404, "No matching parked upload")
+        cfg = youtube_config(settings.configs_dir)
+        quota = bucket_status(conn, cfg, utcnow())
+    missing = [k for k in ("channels.list", "videos.insert", "resumable.status", "resumable.chunk")
+               if k not in cfg.operations]
+    return {"job_id": job_id, "total_bytes": row.size_bytes, "pinned": row.pinned,
+            "acknowledged": row.acknowledged, "dispatched_end": row.dispatched_end, "stopped": row.stopped,
+            "missing_operations": missing, "quota_day": quota["quota_day"], "time_zone": quota["time_zone"],
+            "upload_bucket": quota["buckets"].get("VIDEO_UPLOADS")}
 
 
 @router.get("/queue/summary")
