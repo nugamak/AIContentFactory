@@ -1,5 +1,7 @@
 # Current release — reuse-first connected MVP (2026-12-04)
 
+- [x] [Desktop session controls and account overview](BETA14_AUTOPILOT.md) for scheduled original retrieval, local Daily and mock dispatch. Keep live publication and paid generation separately gated.
+
 - [x] [Retrieve a completed Replicate video](oss/CONNECTED_SOURCE_TRIALS.md#completed-video-handoff) for manual Daily import. Offline transport tested through an unapproved Review master. Live account acceptance remains open.
 
 - [x] [Windows Daily OTIOZ transfer](oss/DAILY_OTIO_SOURCE_EXPORT.md#desktop-transfer) with native file selection, verified copies, repair after a move and editor profile comparison.

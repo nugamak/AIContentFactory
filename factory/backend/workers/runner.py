@@ -86,6 +86,9 @@ class Worker:
         # A Discovery desktop session cannot consume previously queued provider jobs.
         excluded_net = None
         allowed = None
+        if self.kind == ResourceClass.PUB and self.settings.desktop_social_mock_only:
+            from factory.backend.jobs.social_journal import STAGE as mock_stage
+            allowed = (mock_stage,)
         if self.kind == ResourceClass.NET:
             if not self.settings.media_generation_enabled:
                 from factory.backend.services.media_generation import STAGE as excluded_net

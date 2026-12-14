@@ -47,7 +47,6 @@ export interface NavItem {
  */
 export const UPCOMING: (NavItem & { key: UpcomingKey; soon: number })[] = [
   { to: "planner", key: "planner", icon: CalendarDays, soon: 13 },
-  { to: "autopilot", key: "autopilot", icon: Bot, soon: 0 },
   { to: "generators", key: "generators", icon: Sparkles, soon: 16 },
   { to: "templates", key: "templates", icon: LayoutTemplate, soon: 11 },
   { to: "analytics", key: "analytics", icon: ChartColumn, soon: 13 },
@@ -61,6 +60,7 @@ export const ACCOUNT_NAV: NavItem[] = [
   { to: "overview", key: "overview", icon: CircleUser },
   { to: "workspace", key: "workspace", icon: Sparkles },
   { to: "daily", key: "daily", icon: CalendarDays },
+  { to: "autopilot", key: "autopilot", icon: Bot },
   { to: "discovery", key: "discovery", icon: Compass },
   { to: "creative-library", key: "creativeLibrary", icon: LayoutTemplate },
   { to: "avatar", key: "avatarStudio", icon: Bot },

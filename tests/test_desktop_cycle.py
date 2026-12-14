@@ -53,6 +53,35 @@ def test_explicit_cycle_never_enables_publication_or_inherits_a_profile(kit, mon
     assert daily_tools.inspect_task(s, "video")["state"] == "CHANGED"
 
 
+def test_combined_session_is_explicit_and_never_grants_live_publication(kit, monkeypatch):
+    from factory.backend.workers.supervisor import worker_env
+
+    app, _, sha = kit
+    for name in ("DESKTOP_SOCIAL_MOCK_ONLY", "MEDIA_GENERATION_ENABLED", "DESKTOP_REPLICATE_ONLY"):
+        monkeypatch.setenv("FACTORY_" + name, "true")
+    monkeypatch.setenv("FACTORY_PUB_WORKERS", "1")
+    for args in ([], ["--discovery"], ["--replicate"], ["--local-cycle", sha]):
+        ordinary = desktop.session_settings(app, args)
+        assert not ordinary.pub_workers and not ordinary.desktop_social_mock_only
+        assert not ordinary.media_generation_enabled
+    with pytest.raises(ValueError):
+        desktop.autopilot_settings(app, discovery=False, cycle_sha=None, social_mock=False)
+    with pytest.raises(ValueError):
+        desktop.autopilot_settings(app, discovery=True, cycle_sha="0" * 64, social_mock=True)
+    enabled = desktop.autopilot_settings(app, discovery=True, cycle_sha=sha, social_mock=True)
+    assert enabled.gpu_enabled and enabled.desktop_cycle_sha == sha
+    assert enabled.net_workers == enabled.pub_workers == enabled.cpu_workers == 1
+    assert enabled.desktop_discovery_only and enabled.desktop_social_mock_only
+    assert not (enabled.media_generation_enabled or enabled.desktop_replicate_only or enabled.ai_workers)
+    env = worker_env(enabled)
+    assert all(env["FACTORY_" + k] == v for k, v in (
+        ("DESKTOP_SOCIAL_MOCK_ONLY", "true"), ("DESKTOP_DISCOVERY_ONLY", "true"),
+        ("MEDIA_GENERATION_ENABLED", "false"), ("DESKTOP_REPLICATE_ONLY", "false")))
+    only = desktop.autopilot_settings(app, discovery=False, cycle_sha=None, social_mock=True)
+    assert only.desktop_social_mock_only and only.pub_workers == 1
+    assert not (only.net_workers or only.ai_workers or only.gpu_enabled or only.media_generation_enabled)
+
+
 def test_recheck_before_inference_includes_equal_size_replacement_and_extra_nodes(kit):
     app, root, sha = kit
     _, code = cycle.read_profile(app, sha)
