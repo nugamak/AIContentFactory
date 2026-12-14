@@ -44,3 +44,23 @@ Size is bounded by the smaller of the upload setting and 2 GiB. Duration is capp
 S1 suggestions can overlap. They are alternatives for Review, not independent publication instructions. This feature does not imply semantic uniqueness, full visual analysis, automatic approval or a live upload.
 
 Run the isolated tests with `python -m pytest -q tests/test_discovery_original.py tests/test_s3_publication_readiness.py`. No provider credentials are needed.
+
+
+## Optional automatic production of one master
+
+A grant may additionally contain this member inside the individual original entry.
+
+```json
+"review_clip": {
+  "version": 1,
+  "min_seconds": 18,
+  "max_seconds": 24,
+  "topic_words": ["sailing", "game", "phone"]
+}
+```
+
+This is a local speech filter. It matches all of one to eight separate alphanumeric words, using the existing S1 token normalization. It checks the source range against inclusive integer-second bounds (1–180), the surrounding word timings and sentence punctuation. A word of zero length, a clipped word or a missing sentence boundary disqualifies a suggestion. The rule cannot infer meaning, score action in silent footage, guarantee a clean audible boundary, or infer ownership. Do not rely on it as visual QA.
+
+The S1 quality transaction schedules one CPU job for the original. It requests the highest-ranked matching QA-passing suggestion through the existing S2 renderer. The original, its permission, profile, account, job lease and item versions are checked again at the S2 transaction. The first request creates the immutable seed edit with actor `policy:discovery-review-v1` and reserves its render together. A lost completion acknowledgement reuses this edit. No Review decision is recorded. No subsequent suggestion is rendered automatically.
+
+Discovery links to the selected clip. Check the actual render status and play the master in Review. If a user has started editing or no suggestion matches, the alternatives remain in Review. Terminal render failures use the usual Review recovery. This setting applies to new sources only. Existing transfers keep their original identity when the optional member is omitted. Editing a grant is not a request to process an existing source again.
