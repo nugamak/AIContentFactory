@@ -1415,7 +1415,14 @@ def test_the_committed_quota_facts_match_the_verified_google_model():
     assert (c.operations["videos.insert"].bucket, c.operations["videos.insert"].units) == ("VIDEO_UPLOADS", 1)
     for name in ("videos.list", "channels.list", "playlistItems.list"):
         assert (c.operations[name].bucket, c.operations[name].units) == ("DEFAULT", 1)
-    assert c.api.quota_time_zone == "America/Los_Angeles" and "2026-11-23" in c.api.facts_checked
+    assert c.api.quota_time_zone == "America/Los_Angeles"
+    # The ledger keeps the quota model version across documentation rechecks.
+    assert c.api.facts_version == "youtube-quota-2026-11-23"
+    assert c.api.facts_checked == (
+        "2026-12-14: https://developers.google.com/youtube/data/determine_quota_cost and "
+        "https://developers.google.com/youtube/data/reference/rest/v3/videos/insert"
+    )
+    assert {"resumable.status", "resumable.chunk"}.isdisjoint(c.operations)
 
 
 # -- P5-SCORE-UNIQ ------------------------------------------------------------------------------------
