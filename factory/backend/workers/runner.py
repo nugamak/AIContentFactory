@@ -84,20 +84,25 @@ class Worker:
         done = 0
         idle_since = time.monotonic()
         # A Discovery desktop session cannot consume previously queued provider jobs.
+        excluded_net = None
         allowed = None
         if self.kind == ResourceClass.NET:
+            if not self.settings.media_generation_enabled:
+                from factory.backend.services.media_generation import STAGE as excluded_net
             if self.settings.desktop_discovery_only:
                 from factory.backend.discovery import acquisition, runs
                 allowed = (runs.STAGE, acquisition.STAGE)
             if self.settings.desktop_replicate_only:
                 from factory.backend.services.daily_prediction import STAGE
                 # Contradictory inherited restrictions must never widen a lease.
-                allowed = (STAGE,) if allowed is None else ()
+                from factory.backend.services.media_generation import STAGE as generate
+                scopes = (STAGE, generate) if self.settings.media_generation_enabled else (STAGE,)
+                allowed = scopes if allowed is None else ()
         try:
             while not self.stop.is_set():
                 try:
                     # A general PUB worker has no interactive upload grant. Leave those jobs for the bound worker.
-                    exclude = YOUTUBE_UPLOAD_STAGE if self.kind == ResourceClass.PUB and YOUTUBE_UPLOAD_STAGE not in self.handlers else None
+                    exclude = YOUTUBE_UPLOAD_STAGE if self.kind == ResourceClass.PUB and YOUTUBE_UPLOAD_STAGE not in self.handlers else excluded_net
                     lease = self.queue.lease(self.uuid, self.kind, job_id=job_id, exclude_stage=exclude,
                                              allowed_stages=allowed)
                 except OperationalError as exc:        # SQLITE_BUSY beyond busy_timeout: try again

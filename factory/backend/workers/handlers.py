@@ -35,6 +35,7 @@ def load_handlers(*, private_upload: Handler | None = None) -> dict[str, Handler
     importlib.import_module("factory.backend.services.daily_assembly")
     importlib.import_module("factory.backend.services.daily_comfy")
     importlib.import_module("factory.backend.services.daily_prediction")
+    importlib.import_module("factory.backend.services.media_generation")
     importlib.import_module("factory.backend.services.daily_episode")
     importlib.import_module("factory.backend.services.daily_script")
     importlib.import_module("factory.backend.services.plan_script")

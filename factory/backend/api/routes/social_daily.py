@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import daily_prediction, plan_script, social_daily as daily
+from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
@@ -220,6 +220,29 @@ SceneId = Annotated[str, Field(min_length=1, max_length=100)]
 class ShotRequest(Body):
     packet_sha256: Digest
     scene_id: SceneId
+
+
+class GenerateRequest(ShotRequest):
+    direction_sha256: Digest
+    request_sha256: Digest
+    rights: Literal["OWN", "LICENSED"]
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    confirmed: StrictBool
+
+
+@router.get(ASSEMBLY + "/generation")
+def generation_quote(slug: str, entry_id: Identifier, packet_sha256: Digest, scene_id: SceneId,
+                     request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    state = request.app.state
+    return _call(media_generation.quote, state.engine, state.settings, slug, entry_id, packet_sha256, scene_id)
+
+
+@router.post(ASSEMBLY + "/generation")
+def create_generation(slug: str, entry_id: Identifier, body: GenerateRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    state = request.app.state
+    return _call(media_generation.enqueue, state.engine, state.settings, slug, entry_id, body.model_dump())
 
 
 class PredictionRequest(ShotRequest):

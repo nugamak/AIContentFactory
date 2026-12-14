@@ -30,7 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
-        desktop_discovery_only=False, desktop_replicate_only=False,
+        desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -204,7 +204,18 @@ def main() -> None:
     error: list[str] = []
 
     speech_source = None
+    generation_session = False
     if sys.argv[1:] == ["--replicate"]:
+        from factory.backend.services.media_generation import PERMIT
+
+        if (local_settings(PROJECT_ROOT).data_dir / PERMIT).is_file():
+            generation_session = messagebox.askyesno(
+                "Replicate · разрешённые сцены",
+                "Включить также создание оплачиваемых дублей Wan по отдельному разрешению владельца? "
+                "Могут продолжиться подтверждённые задания. Передаётся текст сцены. "
+                "Оценка 0,05 USD за дубль. Нет — только получение уже созданных дублей.",
+                parent=root, default="no")
+    if sys.argv[1:] == ["--replicate"] and not generation_session:
         if not messagebox.askokcancel(
             "Replicate · один запуск",
             "Проверять существующие задания Replicate и получать готовые дубли? "
@@ -252,6 +263,9 @@ def main() -> None:
             with reserve(settings) as sock:
                 if settings.desktop_replicate_only:
                     session = "Replicate · проверка готовых дублей · CPU · без публикации"
+                    if generation_session:
+                        settings.media_generation_enabled = True
+                        session = "Replicate · разрешённая генерация Wan · без публикации"
                 if settings.desktop_discovery_only:
                     session = "Discovery · поиск и оригиналы · CPU · без публикации"
                     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
@@ -277,6 +291,11 @@ def main() -> None:
         except Exception as exc:
             error.append("Не удалось запустить студию. Проверьте сборку и локальные инструменты. "
                          f"({type(exc).__name__})")
+
+    def open_originals() -> None:
+        from factory.desktop_originals import show_originals
+
+        show_originals(root, session_settings(PROJECT_ROOT, sys.argv[1:]))
 
     def open_timeline() -> None:
         from factory.desktop_timeline import show_transfer
@@ -309,6 +328,7 @@ def main() -> None:
         launch.configure(state="disabled")
         login.configure(state="disabled")
         voice.configure(state="disabled")
+        originals.configure(state="disabled")
         timeline.configure(state="disabled")
         finish.configure(state="disabled")
         stop.set()
@@ -326,6 +346,7 @@ def main() -> None:
             launch.configure(state="normal")
             login.configure(state="normal")
             voice.configure(state="normal")
+            originals.configure(state="normal")
             timeline.configure(state="normal")
         root.after(200, poll)
 
@@ -334,6 +355,8 @@ def main() -> None:
     launch.pack(fill="x", pady=4)
     timeline = ttk.Button(panel, text="Перенос монтажа · OTIOZ…", state="disabled", command=open_timeline)
     timeline.pack(fill="x", pady=4)
+    originals = ttk.Button(panel, text="Discovery · оригинал для Shorts…", state="disabled", command=open_originals)
+    originals.pack(fill="x", pady=4)
     login = ttk.Button(panel, text="Войти · тестовый кабинет", state="disabled",
                        command=lambda: webbrowser.open(URL + "access"))
     login.pack(fill="x", pady=4)
