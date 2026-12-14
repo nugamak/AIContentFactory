@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DailyPrediction } from "./DailyPrediction";
 import { api, errorMessage } from "../api/client";
 import { Button } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
@@ -69,6 +70,8 @@ export function DailyReturnedTake({root, slug, packet, scene, direction, prompt,
   return <details>
     <summary>{t("Импортировать дубль от исполнителя", "Import a take from a provider")}</summary>
     <label>{t("Задание этой сцены", "Prompt for this shot")}<textarea readOnly value={prompt} rows={3}/></label>
+    <DailyPrediction key={root + packet + scene} root={root} packet={packet} scene={scene} direction={direction}
+      disabled={disabled || busy} refresh={refresh} imported={imported}/>
     <p>{t("Выберите полученный MP4 до 4 МиБ. Монтаж использует только изображение. Озвучку можно добавить отдельно.",
       "Choose the returned MP4, up to 4 MiB. The edit uses its picture only. You can add narration separately.")}</p>
     <fieldset disabled={disabled || busy} className="stack-sm" onChange={() => {setAttached(""); setProblem("");}}>
