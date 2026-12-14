@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
+from factory.backend.core.ids import hash_payload
 from factory.backend.discovery.quota import QuotaGuard
 from factory.backend.discovery.youtube import CHANNEL_ID_RE, PLAYLIST_ID_RE, classify_error, error_reason
 from factory.backend.services.youtube_reconciliation import valid_page_token
@@ -236,9 +237,13 @@ class GoogleReadOnly:
             params["pageToken"] = token
         raise VerificationError("CHANNEL_PAGE_BUDGET")
 
-    def video_visibility(self, access: str, video_id: str, channel_id: str, quota: QuotaGuard) -> dict:
+    def video_visibility(self, access: str, video_id: str, channel_id: str, quota: QuotaGuard, *,
+                         snippet_digest: str | None = None) -> dict:
         params = {"part": "snippet,status", "id": video_id,
                   "fields": "nextPageToken,items(kind,id,snippet/channelId,status(privacyStatus,uploadStatus))"}
+        if snippet_digest:
+            params["fields"] = ("nextPageToken,items(kind,id,snippet(channelId,title,description),"
+                                "status(privacyStatus,uploadStatus,publishAt))")
         data = self._items_page(access, VIDEOS, params, quota, "videos.list")
         unknown = {"state": "UNKNOWN", "privacy": None, "upload_status": None}
         if len(data["items"]) != 1 or data.get("nextPageToken"):
@@ -252,4 +257,17 @@ class GoogleReadOnly:
         upload = video["status"].get("uploadStatus")
         if privacy not in ("private", "unlisted", "public") or upload not in ("uploaded", "processed", "failed", "rejected", "deleted"):
             return unknown
-        return {"state": "OBSERVED", "privacy": privacy, "upload_status": upload}
+        result = {"state": "OBSERVED", "privacy": privacy, "upload_status": upload}
+        if snippet_digest:
+            snippet = {k: video["snippet"].get(k) for k in ("title", "description")}
+            if privacy != "private":
+                result["private_check"] = "NOT_PRIVATE"
+            elif "publishAt" in video["status"]:
+                result["private_check"] = "SCHEDULED"
+            elif upload != "processed" or not all(isinstance(v, str) for v in snippet.values()):
+                result["private_check"] = "UNCONFIRMED"
+            elif hash_payload(snippet) != snippet_digest:
+                result["private_check"] = "METADATA_CHANGED"
+            else:
+                result["private_check"] = "MATCHED"
+        return result

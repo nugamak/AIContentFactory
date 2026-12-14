@@ -1,5 +1,10 @@
 # Running an attended desktop session with unattended jobs
 
+**Current operating conditions.** Keep the computer awake and the Factory desktop session
+started by Factory.exe running. The installer window itself can close. After each new launch,
+select the desired stages again. A saved schedule does not turn its executors back on.
+Windows autostart and installation on a clean Windows PC remain unverified.
+
 The account menu opens Autopilot. This is a read-only view over the normal account schedules,
 queue and Review inbox. The desktop process controls the worker pools. One selection applies to
 **all** active accounts in this data directory until the desktop process exits. No Windows task,

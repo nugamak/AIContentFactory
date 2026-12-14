@@ -8,6 +8,8 @@ type Observation = {
   video_id: string;
   state: "OBSERVED" | "UNKNOWN";
   checked_at: string;
+  local_master?: { artifact_id: string; sha256: string; generation: number };
+  private_check?: "MATCHED" | "NOT_PRIVATE" | "SCHEDULED" | "METADATA_CHANGED" | "UNCONFIRMED";
   privacy: "public" | "unlisted" | "private" | null;
   upload_status: "processed" | "uploaded" | "failed" | "rejected" | "deleted" | null;
 };
@@ -58,12 +60,23 @@ export function PublicationVisibility({ account, publication, video }: { account
       message = x[phase];
     }
   }
+  const proof = result?.local_master;
+  const match = result?.state === "OBSERVED" && result.upload_status === "processed" &&
+    result.privacy === "private" && result.private_check === "MATCHED" && /^[a-f0-9]{64}$/.test(proof?.sha256 ?? "");
+  const detail = match ? x.matched : result?.private_check === "SCHEDULED" ? x.scheduled
+    : result?.private_check === "METADATA_CHANGED" ? x.metadataChanged : x.unconfirmed;
   return (
     <div className="stack-sm">
       <div><Button size="sm" aria-disabled={pending} onClick={check}>{x.check}</Button></div>
       <div role="status" aria-atomic="true">
         {pending ? x.checking : problem ? x[problem] : result ? (
-          <p>{message} <time dateTime={result.checked_at}>{fmt.dateTime(result.checked_at)}</time></p>
+          <>
+            <p>{message} <time dateTime={result.checked_at}>{fmt.dateTime(result.checked_at)}</time></p>
+            {proof && <>
+              <p>{detail}</p>
+              <p className="muted">{x.localMaster} <code style={{ overflowWrap: "anywhere" }}>{proof.sha256}</code></p>
+            </>}
+          </>
         ) : null}
       </div>
     </div>

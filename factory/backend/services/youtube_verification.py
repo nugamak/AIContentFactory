@@ -12,7 +12,7 @@ from factory.backend.database.base import write_transaction
 from factory.backend.discovery.config import youtube_config
 from factory.backend.discovery.quota import QuotaGuard, QuotaRefused, bucket_status
 from factory.backend.services import youtube_channels as channels
-from factory.backend.services.publication_attempts import confirmed_destination
+from factory.backend.services.publication_attempts import confirmed_upload
 from factory.backend.services.youtube_google import GoogleReadOnly, VerificationError
 from factory.backend.services.youtube_reconciliation import Attempt, Evidence, reconcile_unknown
 from factory.backend.services.youtube_recovery_reader import YouTubeRecoveryReader
@@ -101,15 +101,19 @@ class ChannelVerification:
 
     def observe_upload(self, account: str, publication_id: str, video_id: str) -> dict:
         with self.engine.connect() as conn:
-            binding = confirmed_destination(conn, account, publication_id, video_id)
-        connection_id, channel_id = binding
+            binding = confirmed_upload(conn, account, publication_id, video_id)
+        connection_id, channel_id, proof = binding
 
         def confirm(conn):
-            if confirmed_destination(conn, account, publication_id, video_id) != binding:
+            if confirmed_upload(conn, account, publication_id, video_id) != binding:
                 raise VerificationError("SELECTION_CHANGED")
 
         with self._cached_read(account, connection_id, "videos.list", confirm) as (google, access, quota):
-            observation = google.video_visibility(access, video_id, channel_id, quota)
+            observation = google.video_visibility(access, video_id, channel_id, quota,
+                                                  snippet_digest=proof.snippet_digest if proof else None)
+        if proof:
+            observation["local_master"] = {"artifact_id": proof.artifact_id, "sha256": proof.sha256,
+                                           "generation": proof.generation}
         return {"video_id": video_id, "channel_id": channel_id, "checked_at": utcnow().isoformat(), **observation}
 
     def observe_marked_upload(self, attempt: Attempt, *, page_budget: int) -> Evidence:

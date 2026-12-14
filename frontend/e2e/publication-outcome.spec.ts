@@ -242,6 +242,7 @@ for (const language of ["en", "ru"] as const) {
     const hold = new Promise<void>(resolve => { release = resolve; });
     const calls: string[] = [];
     const unexpected: string[] = [];
+    let privateCheck = "MATCHED";
     let privacy = "private";
     let upload = "processed";
     let readId = video;
@@ -256,7 +257,9 @@ for (const language of ["en", "ru"] as const) {
         await hold;
         if (quota) return route.fulfill({ status: 429, json: { detail: { code: "CHANNEL_QUOTA_EXHAUSTED" } } });
         return route.fulfill({ json: { video_id: readId, channel_id: "UC" + "a".repeat(22), state: "OBSERVED",
-          checked_at: "2026-11-23T12:00:00Z", privacy, upload_status: upload } });
+          checked_at: "2026-11-23T12:00:00Z", privacy, upload_status: upload,
+          local_master: { artifact_id: "local-take", sha256: "f".repeat(64), generation: 1 },
+          private_check: privateCheck } });
       }
       unexpected.push(req.method() + " " + path);
       return route.fulfill({ status: 418, json: {} });
@@ -274,6 +277,16 @@ for (const language of ["en", "ru"] as const) {
     await expect(message("Processed and private", "Доступ ограничен")).toBeVisible();
     expect(calls).toEqual([video]);
     await expect(check).toBeFocused();
+    const matched = message("No publication is scheduled", "Публикация не запланирована");
+    await expect(matched).toContainText("f".repeat(64));
+    privateCheck = "SCHEDULED";
+    await check.press("Enter");
+    await expect(message("Check the schedule", "проверьте расписание")).toBeVisible();
+    await expect(matched).toHaveCount(0);
+    privateCheck = "METADATA_CHANGED";
+    await check.press("Enter");
+    await expect(message("marked description differs", "описание с меткой отличается")).toBeVisible();
+    privateCheck = "UNCONFIRMED";
     privacy = "public";
     upload = "uploaded";
     await check.press("Enter");
@@ -290,7 +303,7 @@ for (const language of ["en", "ru"] as const) {
     quota = true;
     await check.press("Enter");
     await expect(message("quota is exhausted", "Исчерпана квота")).toBeVisible();
-    expect(calls).toEqual(Array(5).fill(video));
+    expect(calls).toEqual(Array(7).fill(video));
     expect(unexpected).toEqual([]);
   });
 }
