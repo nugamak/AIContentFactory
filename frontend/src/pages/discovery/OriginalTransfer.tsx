@@ -12,6 +12,7 @@ export function OriginalTransfer({ item, slug }: {item: ResultItem; slug: string
     "Upload a permitted file in the account overview or use the link as a reference for an original script.");
   if (!job) return <details className="src__why">
     <summary>{t("Как получить оригинал?", "How can I get the original?")}</summary>
+    <p>{t("Есть оригинал на сервере правообладателя? В окне запуска Factory выберите «Discovery · оригинал для Shorts», укажите этот ID и обновите результаты после подтверждения.", "For a file on the rights holder’s server, open Discovery · оригинал для Shorts in the Factory launcher, select this ID and refresh the results after confirmation.")} <code>{item.source.external_id}</code></p>
     <p>{t("Для этого результата нет задания на получение разрешённого оригинала. С YouTube скачивания нет.",
           "No permitted original transfer is registered for this match. Factory does not download the YouTube video.")} {fallback}</p>
   </details>;

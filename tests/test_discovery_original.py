@@ -220,3 +220,41 @@ def test_revocation_after_transfer_before_activation(found, tmp_path, monkeypatc
         assert calls == [route]
     assert not rows(engine, PipelineRun)
     assert not rows(engine, Artifact)
+
+
+def test_desktop_permission_after_scan_and_replay(found, monkeypatch):
+    from dataclasses import replace
+    from factory.backend.discovery import original_grant as grants
+
+    s, engine, account, profile, keys = found
+    match = next(m for m in grants.choices(engine, s) if m.external_id == keys[0])
+    origin = "http://127.0.0.1:5349"
+    item = acquisition.Permission(**rule(b"owned", match.external_id),
+                                  review_clip=dict(version=1, min_seconds=10, max_seconds=20, topic_words=["test"]))
+    path = s.data_dir / "permitted-originals" / account.id / (profile["id"] + ".json")
+    for bad in [replace(match, account="A" * 26), replace(match, revision=2), replace(match, external_id=keys[1])]:
+        with pytest.raises(ValueError):
+            grants.register(engine, s, bad, origin, item)
+    with pytest.raises(ValueError):
+        grants.register(engine, s, match, "https://youtube.com", item)
+    assert not path.exists()
+    with monkeypatch.context() as patch:
+        def interrupted(*args, **kwargs):
+            raise OSError()
+        patch.setattr(acquisition, "schedule", interrupted)
+        with pytest.raises(OSError):
+            grants.register(engine, s, match, origin, item)
+    assert path.exists() and not rows(engine, Job, Job.stage == acquisition.STAGE)
+    saved = path.read_bytes()
+    job = grants.register(engine, s, match, origin, item)
+    assert job.created
+    assert not grants.register(engine, s, match, origin, item).created
+    with pytest.raises(ValueError):
+        grants.register(engine, s, match, origin, item.model_copy(update={"size": 6}))
+    assert saved == path.read_bytes()
+    result = service.run_detail(engine, s, account, match.run)
+    kept = next(x for x in result["results"]["kept"] if x["source"]["external_id"] == match.external_id)
+    assert kept["original"]["job_id"] == job.job_id
+    take(engine, s, rows(engine, Job, Job.stage == acquisition.STAGE)[0])
+    run_now(s, engine, account, profile["id"])
+    assert len(rows(engine, Job, Job.stage == acquisition.STAGE)) == 1

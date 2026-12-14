@@ -278,6 +278,11 @@ def main() -> None:
             error.append("Не удалось запустить студию. Проверьте сборку и локальные инструменты. "
                          f"({type(exc).__name__})")
 
+    def open_originals() -> None:
+        from factory.desktop_originals import show_originals
+
+        show_originals(root, session_settings(PROJECT_ROOT, sys.argv[1:]))
+
     def open_timeline() -> None:
         from factory.desktop_timeline import show_transfer
 
@@ -309,6 +314,7 @@ def main() -> None:
         launch.configure(state="disabled")
         login.configure(state="disabled")
         voice.configure(state="disabled")
+        originals.configure(state="disabled")
         timeline.configure(state="disabled")
         finish.configure(state="disabled")
         stop.set()
@@ -326,6 +332,7 @@ def main() -> None:
             launch.configure(state="normal")
             login.configure(state="normal")
             voice.configure(state="normal")
+            originals.configure(state="normal")
             timeline.configure(state="normal")
         root.after(200, poll)
 
@@ -334,6 +341,8 @@ def main() -> None:
     launch.pack(fill="x", pady=4)
     timeline = ttk.Button(panel, text="Перенос монтажа · OTIOZ…", state="disabled", command=open_timeline)
     timeline.pack(fill="x", pady=4)
+    originals = ttk.Button(panel, text="Discovery · оригинал для Shorts…", state="disabled", command=open_originals)
+    originals.pack(fill="x", pady=4)
     login = ttk.Button(panel, text="Войти · тестовый кабинет", state="disabled",
                        command=lambda: webbrowser.open(URL + "access"))
     login.pack(fill="x", pady=4)

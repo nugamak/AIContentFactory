@@ -102,6 +102,24 @@ class Mirror(BaseModel):
         return approved
 
 
+def valid_origin(settings, origin: str) -> bool:
+    # A local administrator supplies only the origin. Media is addressed by
+    # its digest. No userinfo, query, path, redirects or inherited proxies.
+    url = urlsplit(origin)
+    if not url.hostname or url.username is not None or url.password is not None:
+        return False
+    host = url.hostname
+    port = f":{url.port}" if url.port else ""
+    if origin != f"{url.scheme}://{host}{port}" or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", host):
+        return False
+    local = host == "127.0.0.1" and url.scheme == "http" and (url.port or 0) >= 1024
+    if not local and (url.scheme != "https" or settings.youtube_fixture_file is not None
+                      or any(host == d or host.endswith("." + d) for d in
+                             ("youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com"))):
+        return False
+    return True
+
+
 def _mirror(settings, account: str, profile: str, revision: int) -> Mirror | None:
     root = settings.data_dir / "permitted-originals"
     src = root / account / (profile + ".json")
@@ -111,21 +129,7 @@ def _mirror(settings, account: str, profile: str, revision: int) -> Mirror | Non
         cfg = Mirror.model_validate_json(src.read_bytes())
         if (cfg.account_id, cfg.profile_id, cfg.profile_version) != (account, profile, revision):
             return None
-        # A local administrator supplies only the origin. Media is addressed by
-        # its digest. No userinfo, query, path, redirects or inherited proxies.
-        url = urlsplit(cfg.origin)
-        if not url.hostname or url.username is not None or url.password is not None:
-            return None
-        host = url.hostname
-        port = f":{url.port}" if url.port else ""
-        if cfg.origin != f"{url.scheme}://{host}{port}" or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", host):
-            return None
-        local = host == "127.0.0.1" and url.scheme == "http" and (url.port or 0) >= 1024
-        if not local and (url.scheme != "https" or settings.youtube_fixture_file is not None
-                          or any(host == d or host.endswith("." + d) for d in
-                                 ("youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com"))):
-            return None
-        return cfg
+        return cfg if valid_origin(settings, cfg.origin) else None
     except (OSError, ValueError, RuntimeError, OverflowError):
         return None
 
@@ -135,7 +139,7 @@ def _fingerprint(cfg: Mirror, item: Permission) -> str:
                                   "item": item.model_dump(mode="json", exclude_none=True)})
 
 
-def schedule(conn, settings, run_id: str, now: datetime) -> None:
+def schedule(conn, settings, run_id: str, now: datetime, *, only: str | None = None):
     """Same transaction as Discovery completion, at most one job per permission."""
     run = conn.execute(select(DiscoveryRun.__table__).where(DiscoveryRun.id == run_id)).one()
     cfg = _mirror(settings, run.account_id, run.profile_id, run.profile_version)
@@ -147,15 +151,19 @@ def schedule(conn, settings, run_id: str, now: datetime) -> None:
         DiscoveryEvent.status == "KEPT", Source.provider == run.provider,
         Source.metadata_state == "AVAILABLE", Source.refresh_due_at > now)).all())
     for item in cfg.originals:
+        if only is not None and only != item.external_id:
+            continue
         if item.external_id not in matches or item.expires_at <= now:
             continue
         identity = {"account_id": run.account_id, "profile_id": run.profile_id,
                     "source_id": matches[item.external_id], "permission": _fingerprint(cfg, item)}
-        enqueue_in(conn, JobSpec(STAGE, ResourceClass.NET,
+        result = enqueue_in(conn, JobSpec(STAGE, ResourceClass.NET,
                                  {**identity, "run_id": run.id, "profile_version": run.profile_version,
                                   "external_id": item.external_id, "sha256": item.sha256},
                                  idempotency_key=ingest.request_sha256({"stage": STAGE, **identity}),
                                  account_id=run.account_id, max_attempts=3), now=now)
+        if only is not None:
+            return result
 
 
 def _permit(conn, ctx, stage=STAGE):
@@ -302,7 +310,8 @@ def attach_transfers(conn, account_id: str, run: dict, kept: list[dict]) -> None
     by_id = {i["source"]["id"]: i for i in kept}
     jobs = conn.execute(select(Job.id, Job.payload, Job.state, Job.result, Job.last_error)
                         .where(Job.account_id == account_id, Job.stage == STAGE,
-                               Job.created_at <= datetime.fromisoformat(run["finished_at"]),
+                               ((Job.created_at <= datetime.fromisoformat(run["finished_at"])) |
+                                (Job.payload["run_id"].as_string() == run["id"])),
                                Job.payload["profile_id"].as_string() == run["profile_id"],
                                Job.payload["profile_version"].as_integer() == run["profile_version"],
                                Job.payload["source_id"].as_string().in_(by_id))
