@@ -67,6 +67,17 @@ def confirm(conn: Connection, receipt: dict, video: dict, marker: str, expected_
     return {"confirmed": True, "receipt": receipt, "video": video, "marker": marker}
 
 
+def export_confirmation(conn: Connection, receipt: dict, video: dict, marker: str) -> dict:
+    """Read the exact private-session input, without issuing or confirming any marker."""
+    _require_open(conn, receipt["id"])
+    scope = _generation(receipt["id"], receipt["generation"])
+    if _current(conn, scope) != marker:
+        raise ReviewError("MARKED_PACKAGE_CHANGED", "Check the currently confirmed package.")
+    check_claim(conn, receipt["id"], receipt["generation"], hash_payload(video),
+                video["snippet"]["description"], require_confirmed=True)
+    return {"confirmed": True, "receipt": receipt, "video": video, "marker": marker}
+
+
 def check_claim(conn: Connection, publication_id: str, generation: int, package_sha: str, description: str, *,
                 require_confirmed: bool = False) -> None:
     """Confirm every issued marker used in a job, without locking an ordinary draft on preview."""
