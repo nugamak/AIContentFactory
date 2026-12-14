@@ -47,6 +47,35 @@ def confirmations(s2):
         return conn.scalars(select(AuditLog.detail).where(AuditLog.action == "publication.confirm_package")).all()
 
 
+def test_export_rechecks_the_current_marker_and_master_without_confirming(s2, prepared, scenario):
+    receipt, _ = prepared
+    api, path, _ = scenario
+    url = path + "/youtube-confirmation-export"
+    offer = draft(scenario, receipt).json()
+    body = consent(offer)
+    del body["expected_current"]
+    assert api.post(url, json=body).status_code == 403
+    assert api.post(url, headers=UI, json=body).status_code == 409
+    assert not confirmations(s2)
+    approved_package = confirm(scenario, offer).json()
+    assert api.post(url.replace("/gaming/", "/food/"), headers=UI, json=body).status_code == 404
+    for changes in ({"description": body["description"].replace("\r\n", "\n")}, {"made_for_kids": True},
+                    {"title": TITLE + "!"}, {"expected_generation": receipt["generation"] + 1}):
+        assert api.post(url, headers=UI, json={**body, **changes}).status_code == 409
+    for _ in range(2):
+        result = api.post(url, headers=UI, json=body)
+        assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+        assert result.json() == approved_package
+    assert len(confirmations(s2)) == 1 and counts(s2.engine) == (0, 0)
+    other = draft(scenario, receipt, text="Different").json()
+    assert confirm(scenario, other).status_code == 200
+    assert api.post(url, headers=UI, json=body).status_code == 409
+    set_rights(s2, "UNKNOWN", None, None)
+    replaced = consent(other)
+    del replaced["expected_current"]
+    assert api.post(url, headers=UI, json=replaced).status_code == 409
+
+
 def test_exact_bytes_and_metadata_from_preview_to_attempt_and_recovery(s2, prepared, scenario, monkeypatch):
     receipt, grant = prepared
     api, path, _ = scenario

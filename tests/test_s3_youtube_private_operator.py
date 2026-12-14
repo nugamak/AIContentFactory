@@ -17,7 +17,7 @@ from factory.backend.services.publication_attempts import claim_submission
 from factory.backend.services.youtube_google import CHANNELS, TOKEN
 from factory.backend.services.youtube_private_session import private_session
 from factory.backend.workers.runner import Worker
-from master_helpers import file_of
+from master_helpers import UI, file_of
 from test_s3_bound_upload_sessions import TestVault, URI
 from test_s3_confirmed_marker import confirm, draft
 from test_s3_local_publications import A
@@ -42,11 +42,17 @@ def no_transport(*args, **kwargs):
     pytest.fail("Offline check or replay reached authorization or transport")
 
 
-def test_cli_default_checks_only_original_confirmation_without_net_or_mutations(s2, operator, tmp_path, monkeypatch,
+def test_cli_default_checks_only_original_confirmation_without_net_or_mutations(s2, operator, scenario, tmp_path, monkeypatch,
                                                                                  capsys):
     settings, opts = operator
     confirmation = tmp_path / "confirmed.json"
-    confirmation.write_text(json.dumps(opts["confirmation"]), encoding="utf-8")
+    api, path, _ = scenario
+    saved = opts["confirmation"]
+    exported = api.post(path + "/youtube-confirmation-export", headers=UI, json={
+        **saved["video"]["snippet"], "expected_generation": saved["receipt"]["generation"],
+        "marker": saved["marker"], "made_for_kids": False})
+    assert exported.status_code == 200 and exported.json() == saved
+    confirmation.write_bytes(exported.content)
     argv = ["youtube", "private-session", "--account", "gaming", "--confirmation", str(confirmation),
             "--master-sha256", opts["master_sha256"]]
     parser = cli.build_parser()
