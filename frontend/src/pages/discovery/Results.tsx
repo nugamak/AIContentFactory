@@ -1,3 +1,4 @@
+import { RunProgress } from "../../ingest/RunProgress";
 import { OriginalTransfer } from "./OriginalTransfer";
 import { CircleStop, Info, Play, Plus, Radio, SearchX, ShieldAlert, TriangleAlert } from "lucide-react";
 import { runIsActive, useCancelRun, useRunDetail, useWorkers } from "../../api/hooks";
@@ -273,6 +274,14 @@ function RunResults({ detail, retentionDays, slug }: { slug: string; detail: Run
   const { t, f } = useI18n();
   const x = t.discovery;
   const { kept, filtered, unavailable } = detail.results;
+  if (detail.run.data_origin === "LOCAL_IMPORT") {
+    return <Card title="Instagram">
+      <p>{t.ingest.originalNote}</p>
+      {detail.run.local_pipeline_id && <RunProgress key={detail.run.local_pipeline_id}
+        slug={slug} runId={detail.run.local_pipeline_id}/>}
+      {kept.map(({source}) => <a key={source.id} href={source.url} target="_blank" rel="noopener noreferrer">{source.url}</a>)}
+    </Card>;
+  }
   const done = detail.run.state === "COMPLETED" || detail.run.state === "FAILED" || detail.run.state === "CANCELLED";
 
   return (
@@ -350,7 +359,8 @@ export function Results({
   const runs = overview.runs;
   const selected = runId ?? runs[0]?.id ?? null;
   const detail = useRunDetail(overview.account.slug, selected);
-  const profileName = (id: string) => overview.profiles.find((p) => p.id === id)?.name ?? "—";
+  const profileName = (item: DiscoveryRun) => item.provider === "INSTAGRAM" ? "Instagram" :
+    overview.profiles.find((p) => p.id === item.profile_id)?.name ?? "—";
 
   if (runs.length === 0 && !runId) {
     const ready = overview.profiles.filter((p) => p.status === "ACTIVE");
@@ -374,18 +384,18 @@ export function Results({
 
   return (
     <div className="stack">
-      <Card title={run ? profileName(run.profile_id) : x.runPick}>
+      <Card title={run ? profileName(run) : x.runPick}>
         <div className="stack-sm">
           {runs.length > 1 && (
             <select className="select select--sm" aria-label={x.runPick} value={selected ?? ""} onChange={(e) => onShowRun(e.target.value)}>
               {runs.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {f(x.runOption, { time: fmt.dateTime(r.created_at), profile: profileName(r.profile_id), state: x.runState[r.state] })}
+                  {f(x.runOption, { time: fmt.dateTime(r.created_at), profile: profileName(r), state: x.runState[r.state] })}
                 </option>
               ))}
             </select>
           )}
-          {run ? <RunSummary overview={overview} run={run} onShowRun={onShowRun} /> : detail.isError ? <ErrorState error={detail.error} compact /> : <SkeletonRows rows={4} />}
+          {run?.data_origin === "LOCAL_IMPORT" ? fmt.dateTime(run.created_at) : run ? <RunSummary overview={overview} run={run} onShowRun={onShowRun} /> : detail.isError ? <ErrorState error={detail.error} compact /> : <SkeletonRows rows={4} />}
         </div>
       </Card>
       {detail.isError && run ? (
@@ -397,9 +407,9 @@ export function Results({
           <SkeletonRows rows={6} />
         </Card>
       )}
-      <p className="faint row" style={{ fontSize: "var(--fs-xs)", alignItems: "flex-start" }}>
+      {run?.data_origin !== "LOCAL_IMPORT" && <p className="faint row" style={{ fontSize: "var(--fs-xs)", alignItems: "flex-start" }}>
         <Info size={12} aria-hidden style={{ flex: "none", marginTop: 3 }} /> {f(x.provenance, { days: overview.youtube.retention_days })}
-      </p>
+      </p>}
     </div>
   );
 }

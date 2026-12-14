@@ -15,6 +15,7 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
+import { SavedUpload } from "./SavedUpload";
 import { PublicationVisibility } from "./PublicationVisibility";
 import { socialCopy } from "./socialCopy";
 
@@ -189,6 +190,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             {acceptedVideo && <p>{x.youtubeVideoId} <code translate="no">{acceptedVideo}</code></p>}
           </div>
         )}
+        {upload && job.state === "PUBLISH_STATUS_UNKNOWN" && accountSlug &&
+          <SavedUpload key={accountSlug + "/" + job.id} account={accountSlug} job={job.id}/>}
         {acceptedVideo && (
           <a href={`https://studio.youtube.com/video/${acceptedVideo}/edit`} target="_blank" rel="noopener noreferrer">
             {x.openVideoInStudio}

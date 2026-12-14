@@ -120,7 +120,8 @@ class JobQueue:
 
     # -- worker side -----------------------------------------------------
     def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None,
-              job_id: str | None = None, exclude_stage: str | None = None, x_account: str | None = None) -> Lease | None:
+              job_id: str | None = None, exclude_stage: str | None = None, x_account: str | None = None,
+              allowed_stages: tuple[str, ...] | None = None) -> Lease | None:
         """Atomically take the best ready job of this class, or None.
 
         Returns None while the kill switch is engaged.
@@ -140,6 +141,8 @@ class JobQueue:
                 ready = ready.where(_jobs.c.stage != X_UPLOAD_STAGE)
             else:
                 ready = ready.where(_jobs.c.stage == X_UPLOAD_STAGE, _jobs.c.account_id == x_account)
+            if allowed_stages is not None:
+                ready = ready.where(_jobs.c.stage.in_(allowed_stages))
             if exclude_stage is not None:
                 ready = ready.where(_jobs.c.stage != exclude_stage)
             pick = ready.order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id).limit(1).scalar_subquery()
