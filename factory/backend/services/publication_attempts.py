@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, Engine, select, update
 
-from factory.backend.core.ids import canonical_json, sha256_hex, utcnow
+from factory.backend.core.ids import canonical_json, hash_payload, sha256_hex, utcnow
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job, Publication, PublicationAttempt, QuotaLedgerEntry, YouTubeTransfer
 from factory.backend.discovery.quota import Ticket
@@ -77,6 +77,53 @@ def confirmed_destination(conn: Connection, account: str, publication_id: str, e
     if publications._selected_channel(conn, account, row.connection_id) != row.channel_id:
         raise review.ReviewError("CHANNEL_SELECTION_CHANGED", "Select the original upload destination.")
     return row.connection_id, row.channel_id
+
+
+@dataclass(frozen=True)
+class PrivateProof:
+    artifact_id: str
+    sha256: str
+    generation: int
+    snippet_digest: str
+
+
+def confirmed_upload(conn: Connection, account: str, publication_id: str, video_id: str) -> tuple[str, str, PrivateProof | None]:
+    """Bind the explicit visibility read to the original accepted attempt, never to a later edit."""
+    connection, channel = confirmed_destination(conn, account, publication_id, video_id)
+    row = conn.execute(select(Publication.content_item_id, Publication.edit_version_id, PublicationAttempt.generation,
+                              PublicationAttempt.decision_id, PublicationAttempt.artifact_id, PublicationAttempt.sha256,
+                              PublicationAttempt.package_sha256, PublicationAttempt.job_id, Job.payload,
+                              YouTubeTransfer.job_id.label("transfer"))
+                       .join(PublicationAttempt, PublicationAttempt.publication_id == Publication.id)
+                       .outerjoin(Job, (Job.id == PublicationAttempt.job_id) & (Job.account_id == account)
+                                  & (Job.stage == STAGE) & (Job.resource_class == "PUB"))
+                       .outerjoin(YouTubeTransfer, YouTubeTransfer.job_id == PublicationAttempt.job_id)
+                       .where(Publication.account_id == account, Publication.id == publication_id,
+                              PublicationAttempt.state == "UPLOAD_ACCEPTED", PublicationAttempt.video_id == video_id,
+                              PublicationAttempt.channel_id == channel)).one_or_none()
+    changed = review.ReviewError("RECEIPT_CHANGED", "The private upload no longer matches its local evidence.")
+    if row is None:
+        raise changed
+    markers = youtube_markers.markers.c
+    marked = conn.execute(select(markers.marker, markers.package_sha256, markers.description_sha256).where(
+        markers.publication_id == publication_id, markers.generation == row.generation, markers.confirmed.is_(True)
+    )).one_or_none()
+    if marked is None and row.transfer is None:
+        return connection, channel, None  # Older uploads only have a visibility observation.
+    receipt = publications._receipt(conn, account, row.content_item_id, row.edit_version_id, connection)
+    payload = row.payload
+    if (not receipt or marked is None or any(receipt[key] != getattr(row, key)
+            for key in ("generation", "decision_id", "artifact_id", "sha256"))
+            or not isinstance(payload, dict) or payload.get("publication_id") != publication_id
+            or payload.get("connection_id") != connection or payload.get("channel_id") != channel
+            or type(payload.get("generation")) is not int or payload["generation"] != row.generation):
+        raise changed
+    video = _private_package(payload)
+    description = video["snippet"]["description"]
+    if (hash_payload(video) != row.package_sha256 or row.package_sha256 != marked.package_sha256
+            or marked.description_sha256 != sha256_hex(description) or marked.marker not in description.splitlines()):
+        raise changed
+    return connection, channel, PrivateProof(row.artifact_id, row.sha256, row.generation, hash_payload(video["snippet"]))
 
 
 def _bound_job(conn: Connection, job_id: str, token: str, grant: UploadGrant) -> dict:

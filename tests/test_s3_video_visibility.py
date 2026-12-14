@@ -6,13 +6,14 @@ import httpx
 import pytest
 from sqlalchemy import select, update
 
-from factory.backend.database.models import PublicationAttempt, QuotaLedgerEntry
+from factory.backend.database.models import Job, PublicationAttempt, QuotaLedgerEntry
 from factory.backend.jobs.queue import JobQueue
 from factory.backend.services import publication_attempts as attempts
 from factory.backend.services import youtube_channels
 from factory.backend.services.youtube_google import GoogleReadOnly, SCOPE, TOKEN, VIDEOS
 from factory.backend.services.youtube_verification import ChannelVerification
 from master_helpers import UI
+from test_s3_confirmed_marker import confirm, draft
 from test_s3_publication_attempts import A, B, approved, book_fixture, leased, media, prepare_env, prepared, s2, scenario
 from test_s3_youtube_verification import TestVault
 
@@ -45,6 +46,7 @@ class FakeStatus:
         assert request.url.params["id"] == VIDEO and request.url.params["part"] == "snippet,status"
         assert set(request.url.params.keys()) == {"id", "part", "fields"}
         assert request.headers["Authorization"] == "Bearer fixture-access" and not request.content
+        self.fields = request.url.params["fields"]
         if self.during_read:
             self.during_read()
         if self.failure:
@@ -62,16 +64,21 @@ class FakeStatus:
 
 
 @pytest.fixture
-def visibility(s2, scenario, prepared):
+def visibility(s2, scenario, prepared, request):
     api, _, _ = scenario
     receipt, grant = prepared
     s2.settings.youtube_oauth_client_id = "fixture-readonly"
     vault, fake = TestVault(), FakeStatus()
     checker = ChannelVerification(s2.settings, s2.engine, vault=vault, provider=fake.provider)
     api.app.state.youtube_verification = checker
-    lease = leased(JobQueue(s2.engine), receipt, grant)
+    marked = getattr(request, "param", False)
+    kwargs = {}
+    if marked:
+        package = confirm(scenario, draft(scenario, receipt).json()).json()
+        kwargs["video"] = package["video"]
+    lease = leased(JobQueue(s2.engine), receipt, grant, **kwargs)
     claim = attempts.claim_submission(s2.engine, s2.paths, lease.job_id, lease.token, grant,
-                                      reserve_in=book_fixture(s2.account))
+                                      reserve_in=book_fixture(s2.account), require_confirmed_package=marked)
     locator = checker.locator(receipt["connection_id"])
     url = "/api/accounts/gaming/publications/" + receipt["id"] + "/visibility"
 
@@ -195,3 +202,59 @@ def test_unusable_or_denied_response_never_confirms_visibility(visibility, s2):
     assert provider.calls == [("POST", TOKEN), ("GET", VIDEOS)] * len(outcomes)
     assert rows(s2.engine, "videos.list") == [(s2.account, "OAUTH", "ERROR", 1, status) for status, _, _ in outcomes]
     assert vault.read(locator, "refresh") == "fixture-refresh"
+
+
+@pytest.mark.parametrize("visibility", [True], indirect=True)
+def test_private_match_requires_exact_package_channel_processed_and_no_public_schedule(visibility, s2, prepared):
+    import json
+
+    api, path, acknowledge, vault, locator, provider, claim = visibility
+    receipt, _ = prepared
+    acknowledge()
+    vault.write(locator, "refresh", "fixture-refresh")
+    snippet = json.loads(claim.metadata)["snippet"]
+    body = {"expected_video_id": VIDEO}
+    checks = [
+        ({}, {}, "MATCHED"),
+        ({"publishAt": "2027-01-01T00:00:00Z"}, {}, "SCHEDULED"),
+        ({"publishAt": None}, {}, "SCHEDULED"),
+        ({"privacyStatus": "unlisted"}, {}, "NOT_PRIVATE"),
+        ({"privacyStatus": "public"}, {}, "NOT_PRIVATE"),
+        ({"uploadStatus": "uploaded"}, {}, "UNCONFIRMED"),
+        ({}, {"title": "different"}, "METADATA_CHANGED"),
+        ({}, {"description": snippet["description"].split("aicf:")[0]}, "METADATA_CHANGED"),
+        ({}, {"description": None}, "UNCONFIRMED"),
+        ({}, {"channelId": B}, None),
+    ]
+    for status, change, expected in checks:
+        video = resource(privacy="private")
+        video["status"].update(status)
+        video["snippet"].update({**snippet, **change})
+        provider.reply = {"items": [video]}
+        response = api.post(path, headers=UI, json=body)
+        assert response.status_code == 200 and "aicf:" not in response.text
+        assert "publishAt" in provider.fields and "title,description" in provider.fields
+        result = response.json()
+        assert result.get("private_check") == expected
+        assert result["local_master"] == {k: receipt[k] for k in ("artifact_id", "sha256", "generation")}
+        assert result["state"] == ("OBSERVED" if expected else "UNKNOWN")
+    assert len(rows(s2.engine, "videos.list")) == len(checks)
+    assert len(rows(s2.engine, "videos.insert")) == 1
+
+    def change_job():
+        with s2.engine.begin() as conn:
+            job = conn.scalar(select(PublicationAttempt.job_id).where(PublicationAttempt.publication_id == receipt["id"]))
+            payload = conn.scalar(select(Job.payload).where(Job.id == job))
+            payload["video"]["snippet"]["title"] += "!"
+            conn.execute(update(Job).where(Job.id == job).values(payload=payload))
+
+    provider.during_read = change_job
+    exact = resource(privacy="private")
+    exact["snippet"].update(snippet)
+    provider.reply = {"items": [exact]}
+    before = len(provider.calls)
+    for _ in range(2):
+        response = api.post(path, headers=UI, json=body)
+        assert response.status_code == 409 and response.json()["detail"]["code"] == "RECEIPT_CHANGED"
+        assert "MATCHED" not in response.text
+    assert len(provider.calls) == before + 2

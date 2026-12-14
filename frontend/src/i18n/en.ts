@@ -871,6 +871,11 @@ export const en = {
     xMediaUnknown: "X did not confirm a media transfer step. This attempt stopped before sending a post. Automatic upload is blocked.",
     openVideoInStudio: "Open video in YouTube Studio (new tab)",
     visibility: {
+      matched: "Channel, video ID, title and marked description match. No publication is scheduled. Check playback in YouTube Studio.",
+      scheduled: "A publication date was returned. Check the schedule in YouTube Studio immediately.",
+      metadataChanged: "The title or marked description differs from the submitted package. Check YouTube Studio.",
+      unconfirmed: "The private test has not been confirmed. Check YouTube Studio before taking further action.",
+      localMaster: "Local master SHA-256",
       check: "Check visibility on YouTube", checking: "Checking visibility…", unknown: "YouTube did not confirm this video’s status.",
       public: "Processed and public.", private: "Processed and private.", unlisted: "Processed and unlisted.",
       uploaded: "Received. Processing has yet to be confirmed.", failed: "Processing failed.", rejected: "YouTube rejected the video.",

@@ -68,3 +68,40 @@ The local export rechecks the account, selected channel, generation, rights, dec
 Use the default local check documented above on a trusted installation with the same database. This file authorizes no network action. The shipped quota policy still yields RECOVERY_QUOTA_UNCONFIGURED until both session costs are verified. No upload or approval controls were added.
 
 Windows acceptance on base 5e4751e3b6cd9ade8071635c506245000e482ca8 used a disposable account, synthetic channel and test approval with actual FFmpeg media. Chrome, SQLite and the real loopback routes produced a downloaded object identical to the confirmation response. The default CLI check stopped at the quota gate. With test-only quota entries in memory, the same JSON passed check for the original master. Zero submission attempts and zero quota entries. No Google connection or live acceptance. Reproduce with tests/test_s3_confirmed_marker.py, tests/test_s3_youtube_private_operator.py and e2e/review-publication-readiness.spec.ts.
+
+## Evidence after acceptance of a private pilot
+
+A receipt records acceptance, not processing or current visibility. In Queue, use the existing
+YouTube check beside the accepted attempt. This explicit read uses the cached read-only grant
+for the selected channel. No second upload, OAuth prompt, update or polling loop follows it.
+
+For a marked private submission, check the frozen generation, decision, artifact, SHA-256,
+confirmed marker and package hash before and after the network call. Request the exact video ID
+and channel, processing state, privacy, title, description and publishAt in the same videos.list.
+A match needs one processed private result with the original title and marked description and
+no publishAt field. Even a private video can be [scheduled for public release](https://developers.google.com/youtube/v3/docs/videos#status.publishAt).
+Any mismatch, missing evidence or concurrent change requires inspection. Never submit again
+on the strength of this observation. Legacy unmarked receipts retain visibility-only results.
+The SHA-256 shown belongs to the reviewed local file. YouTube does not attest to its digest.
+Open the same ID in Studio under the original channel and check visibility, schedule,
+processing, picture and audio. No decision or new credentials are created by this check.
+
+### Before any live action
+
+* The owner selects the exact channel ID and personally reviews the master, rights and
+  disclosures. Keep the approved artifact and full file hash pinned through the session.
+  A read-only identity check does not grant upload permission. Limit the pilot to one
+  operator-authorized private upload with no schedule, no cross-posting and USD 0 spend.
+* [Quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
+  and [videos.insert](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert)
+  document one Video Uploads unit per insert (default 100 calls per day). Each videos.list,
+  channels.list or playlistItems.list request uses one general unit. Actual project limits,
+  current usage and local caps all matter. Leave separate media and status PUT costs unset.
+  The [resumable protocol](https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol)
+  describes offsets and acknowledgements, not sufficient quota attribution for those operations.
+* RECOVERY_QUOTA_UNCONFIGURED blocks the transport before consent. Require provider evidence
+  for both costs and buckets, or a separately authorized isolated measurement with no other
+  traffic and settled before/after counters per operation. An aggregate or delayed counter
+  cannot establish a zero cost. Never use fixture costs or bypass the gate to measure it.
+  After any ambiguous submission, reconcile the original session or exact marker first.
+  A missing result alone never permits a new insert.
