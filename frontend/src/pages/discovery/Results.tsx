@@ -275,7 +275,8 @@ function RunResults({ detail, retentionDays, slug }: { slug: string; detail: Run
   const x = t.discovery;
   const { kept, filtered, unavailable } = detail.results;
   if (detail.run.data_origin === "LOCAL_IMPORT") {
-    return <Card title="Instagram">
+    return <Card title={detail.run.provider === "YOUTUBE" ? "YouTube" : "Instagram"}>
+      {detail.run.local_topic && <p>{t.ingest.topic} · {detail.run.local_topic}</p>}
       <p>{t.ingest.originalNote}</p>
       {detail.run.local_pipeline_id && <RunProgress key={detail.run.local_pipeline_id}
         slug={slug} runId={detail.run.local_pipeline_id}/>}
@@ -359,7 +360,8 @@ export function Results({
   const runs = overview.runs;
   const selected = runId ?? runs[0]?.id ?? null;
   const detail = useRunDetail(overview.account.slug, selected);
-  const profileName = (item: DiscoveryRun) => item.provider === "INSTAGRAM" ? "Instagram" :
+  const profileName = (item: DiscoveryRun) => item.data_origin === "LOCAL_IMPORT"
+    ? (item.provider === "YOUTUBE" ? "YouTube" : "Instagram") :
     overview.profiles.find((p) => p.id === item.profile_id)?.name ?? "—";
 
   if (runs.length === 0 && !runId) {

@@ -34,7 +34,9 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
   const [staged, setStaged] = useState(false);
   const [sourceDigest, setSourceDigest] = useState<string>();
   const [duplicate, setDuplicate] = useState<CurrentRights | null>(null);
-  const [instagram, setInstagram] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [topic, setTopic] = useState("");
+  const [previousRun, setPreviousRun] = useState<string>();
   const [rightsClass, setRightsClass] = useState<RightsClass | "">("");
   const [basis, setBasis] = useState("");
   const [evidence, setEvidence] = useState("");
@@ -58,7 +60,9 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
     setDuplicate(null);
     setConfirmed(false);
     setRightsClass("");
-    setInstagram("");
+    setSourceUrl("");
+    setTopic("");
+    setPreviousRun(undefined);
     setBasis("");
     setEvidence("");
     setFile(assignment?.prepared?.file ?? null);
@@ -93,6 +97,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           || (assignment.prepared && received.sha256 !== assignment.prepared.sha256))) throw new Error(c.missingDigest);
       setSourceDigest(received.sha256);
       setDuplicate(received.duplicate?.current_rights ?? null);
+      setPreviousRun(received.duplicate?.runs?.[0]);
       setStaged(true);
     });
   }
@@ -130,6 +135,12 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           pendingStarts.delete(scopeKey);
           setPending(null);
           setConfirmed(false);
+          if (cause.code === "YOUTUBE_ORIGINAL_LINKED" && !assignment) {
+            const original = cause.detail?.original_run_id;
+            if (typeof original === "string" && original) setPreviousRun(original);
+            setError(c.linkedOriginal);
+            return;
+          }
           if (cause.code === "RIGHTS_VERSION_CONFLICT") {
             const rights = currentRights(cause.detail?.current_rights);
             if (rights) setDuplicate(rights);
@@ -146,7 +157,11 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
     const rights: RunRights = duplicate
       ? { confirm_current: true, expected_rights_version: duplicate.version }
       : { class: rightsClass as RightsClass, basis: basis.trim() || null, evidence_note: evidence.trim() || null };
-    const body = { upload_id: uploadId, rights, ...(instagram.trim() ? { instagram_url: instagram.trim() } : {}) };
+    const url = sourceUrl.trim();
+    const reference = !url || duplicate || assignment ? {} : /^https:\/\/(?:www\.)?instagram\.com\//.test(url)
+      ? { instagram_url: url }
+      : { youtube_url: url, youtube_topic: topic.trim() || undefined };
+    const body = { upload_id: uploadId, rights, ...reference };
     let attempt = lastAttempt.current;
     if (!attempt || JSON.stringify(attempt.body) !== JSON.stringify(body)) {
       attempt = { body, key: crypto.randomUUID(), sourceDigest };
@@ -164,6 +179,16 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
         {!busy && <p role="status">{c.startUncertain}</p>}
         <Button variant="primary" disabled={!!busy} onClick={() => submit(pending)}>{c.repeatStart}</Button>
       </> : <>
+        {!assignment && !duplicate && <details>
+          <summary>{c.findVideo}</summary>
+          <label className="field"><span className="field__label">{c.topic}</span>
+            <input className="input" value={topic} maxLength={160} disabled={!!busy}
+              onChange={event => { setTopic(event.currentTarget.value); setConfirmed(false); }} />
+          </label>
+          {topic.trim() && <a target="_blank" rel="noopener noreferrer"
+            href={"https://www.youtube.com/results?search_query=" + encodeURIComponent(topic.trim())}>{c.browserSearch}</a>}
+          <p className="faint">{c.searchNote}</p>
+        </details>}
         {assignment?.prepared ? <p>{assignment.prepared.file.name} · <code>{assignment.prepared.sha256}</code></p> : <label className="field" htmlFor={id}>
           <span className="field__label">{c.chooseFile}</span>
           <input className="input" key={inputRevision} id={id} type="file" accept="video/*,.mkv"
@@ -175,12 +200,12 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           {duplicate
             ? <p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>
             : <>
-              {!assignment && <label className="field"><span className="field__label">{c.instagram}</span>
-                <input className="input" type="url" maxLength={120} value={instagram} disabled={!!busy}
-                  placeholder="https://www.instagram.com/reel/…/" onChange={event => {
-                    setInstagram(event.currentTarget.value); setConfirmed(false);
+              {!assignment && <label className="field"><span className="field__label">{c.sourceUrl}</span>
+                <input className="input" type="url" maxLength={120} value={sourceUrl} disabled={!!busy}
+                  placeholder="https://www.youtube.com/watch?v=…" onChange={event => {
+                    setSourceUrl(event.currentTarget.value); setConfirmed(false); setPreviousRun(undefined); setError("");
                   }} />
-                <span className="faint">{c.instagramHint}</span>
+                <span className="faint">{c.sourceHint}</span>
               </label>}
               <label className="field"><span className="field__label">{c.rights}</span>
                 <select className="select" value={rightsClass} disabled={!!busy} onChange={event => {
@@ -203,12 +228,15 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
             onChange={event => setConfirmed(event.currentTarget.checked)} />{c.confirmRights}</label>
           <div><Button variant="primary" onClick={start} disabled={!!busy || !confirmed ||
             (!duplicate && (!rightsClass || (needsBasis && !basis.trim()) || (needsEvidence && !evidence.trim()) ||
-              (!!instagram.trim() && rightsClass === "UNKNOWN")))}>{c.start}</Button></div>
+              (!!sourceUrl.trim() && rightsClass === "UNKNOWN")))}>{c.start}</Button></div>
         </div>}
         {uploadId && <div><Button variant="ghost" disabled={!!busy} onClick={discard}>{c.discard}</Button></div>}
       </>}
       {busy && <p role="status">{c[busy]}</p>}
       {error && <p role="alert">{error}</p>}
+      {!assignment && previousRun && <div><Button variant="ghost" disabled={!!busy} onClick={() => setRunId(previousRun)}>
+        {c.existingRun}
+      </Button></div>}
       {runId && <RunProgress key={runId} slug={slug} runId={runId} />}
     </div>
   </Card>;

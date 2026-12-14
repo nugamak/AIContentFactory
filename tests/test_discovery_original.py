@@ -258,3 +258,22 @@ def test_desktop_permission_after_scan_and_replay(found, monkeypatch):
     take(engine, s, rows(engine, Job, Job.stage == acquisition.STAGE)[0])
     run_now(s, engine, account, profile["id"])
     assert len(rows(engine, Job, Job.stage == acquisition.STAGE)) == 1
+
+
+def test_local_original_blocks_pending_mirror_before_any_get(found, tmp_path):
+    from fastapi.testclient import TestClient
+    from test_pipeline_ingest import finalize, staged_upload
+    from factory.backend.api.app import create_app
+
+    s, engine, account, profile, keys = found
+    s = activation_settings(s, tmp_path / "active").model_copy(update={"disk_critical_gb": 0.0})
+    item = rule(b"separate encode" * 1024, keys[0])
+    with mirror({}) as (origin, calls):
+        configure(s, account, profile, origin, [item])
+        run_now(s, engine, account, profile["id"])
+        job, = rows(engine, Job, Job.stage == acquisition.STAGE)
+        with TestClient(create_app(s, ui_dir=tmp_path / "no-ui")) as api:
+            response = finalize(api, staged_upload(api), youtube_url="https://youtu.be/" + keys[0])
+            assert response.status_code == 201, response.text
+        assert acquisition.acquire(take(engine, s, job))["duplicate"]
+        assert not calls and len(rows(engine, PipelineRun)) == 1

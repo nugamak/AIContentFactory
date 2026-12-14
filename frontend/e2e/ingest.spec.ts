@@ -155,3 +155,48 @@ test("FIXTURE stale duplicate rights require fresh confirmation and a different 
   ]);
   expect(attempts[0].key).not.toBe(attempts[1].key);
 });
+
+
+test("FIXTURE external YouTube search and the declared link stay separate from a provider call", async ({ page }) => {
+  await useLanguage(page, "en");
+  const starts: unknown[] = [];
+  await page.route(url => url.pathname.startsWith(api), route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === api + "/uploads") return route.fulfill({ json: { upload_id: "upload-yt" } });
+    if (path === api + "/uploads/upload-yt") return route.fulfill({ json: { upload_id: "upload-yt", duplicate: null } });
+    if (path === api && req.method() === "POST") starts.push(req.postDataJSON());
+    if (path === api + "/earlier/review") {
+      return route.fulfill({ json: { id: "earlier", state: "COMPLETED", counts: { reviewable: 5 } } });
+    }
+    return route.fulfill({ status: 409, json: { detail: { code: "YOUTUBE_ORIGINAL_LINKED", original_run_id: "earlier" } } });
+  });
+  await page.goto("/a/gaming/overview");
+  await page.getByText("Find a video on YouTube", { exact: true }).click();
+  const topic = page.getByLabel("Search topic");
+  await expect(page.getByRole("link", { name: "Search YouTube in a new tab" })).toHaveCount(0);
+  await topic.fill("Drawing & music");
+  await expect(page.getByRole("link", { name: "Search YouTube in a new tab" }))
+    .toHaveAttribute("href", "https://www.youtube.com/results?search_query=Drawing%20%26%20music");
+  await page.getByLabel("Choose a video file").setInputFiles(file);
+  await page.getByRole("button", { name: "Upload video" }).click();
+  const link = "https://youtu.be/Ab3_567-901";
+  await page.getByLabel("YouTube video or Instagram").fill(link);
+  await page.getByLabel("Source rights").selectOption("OWN");
+  await page.getByLabel("Basis for use").fill("Test fixture");
+  const check = page.getByRole("checkbox", { name: "I confirm these rights for this run." });
+  await check.check();
+  await topic.fill("Новая тема");
+  await expect(check).not.toBeChecked();
+  await check.check();
+  await page.getByRole("button", { name: "Start S1 processing" }).click();
+  await expect.poll(() => starts.length).toBe(1);
+  expect(starts[0]).toMatchObject({ youtube_url: link, youtube_topic: "Новая тема" });
+  expect(starts[0]).not.toHaveProperty("instagram_url");
+  await expect(page.getByText(/No new processing started/)).toBeVisible();
+  await page.getByRole("button", { name: "Show the original run without processing again" }).click();
+  await expect(page.getByRole("link", { name: "Open this run in Review" })).toHaveAttribute("href", "/a/gaming/review?run=earlier");
+  await page.getByLabel("YouTube video or Instagram").fill("https://youtu.be/Ab3_567-902");
+  await expect(page.getByRole("button", { name: "Show the original run without processing again" })).toHaveCount(0);
+  expect(starts).toHaveLength(1);
+});
