@@ -109,6 +109,11 @@ def test_generation_resumes_by_id_and_attaches_once(pilot, tmp_path, monkeypatch
         if req.method == "POST":
             assert req.url.path == "/v1/models/wan-video/wan-2.2-t2v-fast/predictions"
             record.update(json.loads(req.content))
+            inputs = record["input"]
+            assert inputs["num_frames"] == 81 and inputs["frames_per_second"] == 16
+            assert inputs.get("interpolate_output", True) is False
+            assert inputs["optimize_prompt"] is False
+            assert inputs["disable_safety_checker"] is False
             return httpx.Response(201, json=record)
         with engine.connect() as conn:
             meta = conn.scalar(select(AICall.provider_meta).where(AICall.job_id == job))

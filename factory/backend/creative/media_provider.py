@@ -32,7 +32,9 @@ class ReplicateWan:
         if ratio not in ("9:16", "16:9") or not prompt.strip():
             raise result.ResultError("PREDICTION_UNSUPPORTED_SHOT")
         return {"prompt": prompt, "aspect_ratio": ratio, "go_fast": True, "resolution": "480p",
-                "num_frames": 81, "frames_per_second": 16, "sample_shift": 12}
+                "num_frames": 81, "frames_per_second": 16, "sample_shift": 12,
+                # The provider defaults to a 30 fps interpolation pass. Keep the 81 source frames.
+                "interpolate_output": False, "optimize_prompt": False, "disable_safety_checker": False}
 
     def create(self, inputs: dict, token: str) -> str:
         # No Prefer:wait, automatic redirects, inherited proxies, request logging or retries.
