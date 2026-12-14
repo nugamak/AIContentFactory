@@ -166,7 +166,10 @@ test("FIXTURE external YouTube search and the declared link stay separate from a
     if (path === api + "/uploads") return route.fulfill({ json: { upload_id: "upload-yt" } });
     if (path === api + "/uploads/upload-yt") return route.fulfill({ json: { upload_id: "upload-yt", duplicate: null } });
     if (path === api && req.method() === "POST") starts.push(req.postDataJSON());
-    return route.fulfill({ status: 409, json: { detail: { code: "YOUTUBE_ORIGINAL_LINKED" } } });
+    if (path === api + "/earlier/review") {
+      return route.fulfill({ json: { id: "earlier", state: "COMPLETED", counts: { reviewable: 5 } } });
+    }
+    return route.fulfill({ status: 409, json: { detail: { code: "YOUTUBE_ORIGINAL_LINKED", original_run_id: "earlier" } } });
   });
   await page.goto("/a/gaming/overview");
   await page.getByText("Find a video on YouTube", { exact: true }).click();
@@ -190,4 +193,10 @@ test("FIXTURE external YouTube search and the declared link stay separate from a
   await expect.poll(() => starts.length).toBe(1);
   expect(starts[0]).toMatchObject({ youtube_url: link, youtube_topic: "Новая тема" });
   expect(starts[0]).not.toHaveProperty("instagram_url");
+  await expect(page.getByText(/No new processing started/)).toBeVisible();
+  await page.getByRole("button", { name: "Show the original run without processing again" }).click();
+  await expect(page.getByRole("link", { name: "Open this run in Review" })).toHaveAttribute("href", "/a/gaming/review?run=earlier");
+  await page.getByLabel("YouTube video or Instagram").fill("https://youtu.be/Ab3_567-902");
+  await expect(page.getByRole("button", { name: "Show the original run without processing again" })).toHaveCount(0);
+  expect(starts).toHaveLength(1);
 });

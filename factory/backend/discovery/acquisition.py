@@ -240,7 +240,7 @@ def _stream(ctx, cfg, item, writer) -> None:
 
 def acquire(ctx) -> dict:
     p, engine, settings = ctx.payload, ctx.engine, ctx.settings
-    from factory.backend.discovery.local_original import already_linked
+    from factory.backend.discovery.local_original import linked_artifact_id
     account = p["account_id"]
     request = "original-" + ctx.lease.job_id
     ctx.check_cancelled()
@@ -251,7 +251,7 @@ def acquire(ctx) -> dict:
         if done:
             return {"pipeline_id": done.id, "artifact_id": done.source_artifact_id, "sha256": p["sha256"]}
         cfg, item = _permit(conn, ctx)
-        if already_linked(conn, account, p["source_id"]):
+        if linked_artifact_id(conn, account, p["source_id"]):
             return {"duplicate": True, "sha256": item.sha256}
     if ingest.duplicate_info(engine, account, item.sha256):
         return {"duplicate": True, "sha256": item.sha256}
@@ -288,7 +288,7 @@ def acquire(ctx) -> dict:
             try:
                 ctx.check_cancelled()
                 _permit(conn, ctx)
-                if already_linked(conn, account, p["source_id"]):
+                if linked_artifact_id(conn, account, p["source_id"]):
                     raise ingest.IngestError("DUPLICATE", "This source was already supplied.")
             except (JobCancelled, PermanentJobError):
                 raise ingest.IngestError("ORIGINAL_PERMISSION_CHANGED", "Approval or job ownership changed.") from None

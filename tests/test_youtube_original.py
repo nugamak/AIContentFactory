@@ -19,6 +19,7 @@ def test_local_match_is_idempotent_account_scoped_and_never_a_live_search(client
     changed = staged_upload(client, data=b"different edition" * 800)
     conflict = finalize(client, changed, youtube_url=f"https://youtu.be/{ID}")
     assert conflict.status_code == 409 and conflict.json()["detail"]["code"] == "YOUTUBE_ORIGINAL_LINKED"
+    assert conflict.json()["detail"]["original_run_id"] == first.json()["id"]
     assert not paths(app_settings).resolve_rel(account_id(engine, "gaming"), f"src/{changed}.mp4").exists()
     assert len(rows(engine, DiscoveryEvent)) == len(rows(engine, DiscoveryRun)) == 1
     assert len(rows(engine, Job)) == len(rows(engine, PipelineRun)) == len(rows(engine, Artifact)) == 1
@@ -37,7 +38,12 @@ def test_local_match_is_idempotent_account_scoped_and_never_a_live_search(client
     assert item["source"]["url"] == WATCH and item["metrics"] is None
     assert item["source"]["rights"]["status"] == "UNKNOWN"
     other = staged_upload(client, slug="food")
-    assert finalize(client, other, slug="food", youtube_url=WATCH).status_code == 201
+    second = finalize(client, other, slug="food", youtube_url=WATCH)
+    assert second.status_code == 201
+    another = staged_upload(client, slug="food", data=b"other encode" * 800)
+    blocked = finalize(client, another, slug="food", youtube_url=WATCH)
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"]["original_run_id"] == second.json()["id"] != first.json()["id"]
     source, = rows(engine, Source)
     assert source["external_id"] == ID and source["metadata_state"] == "UNAVAILABLE"
     assert len(rows(engine, DiscoveryEvent)) == len(rows(engine, Job)) == 2

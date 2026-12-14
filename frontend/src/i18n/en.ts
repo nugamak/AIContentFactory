@@ -11,6 +11,7 @@ export const en = {
     "searchNote": "Search opens on YouTube. Get the original from the rights holder. After uploading the file, add the video link to save it with this topic in Discovery.",
     "sourceUrl": "YouTube video or Instagram post or reel link (optional)",
     "sourceHint": "Use a watch?v=…, shorts/…, youtu.be or Instagram link without extra parameters. Factory never downloads from this link.",
+    "linkedOriginal": "This YouTube video already has an original in this account. No new processing started.",
     "existingRun": "Show the original run without processing again",
     "originalNote": "Original supplied locally. The operator declared this link. Platform metadata and rights have not been verified.",
     "newSource": "New source",

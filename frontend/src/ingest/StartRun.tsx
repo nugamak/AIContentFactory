@@ -135,6 +135,12 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           pendingStarts.delete(scopeKey);
           setPending(null);
           setConfirmed(false);
+          if (cause.code === "YOUTUBE_ORIGINAL_LINKED" && !assignment) {
+            const original = cause.detail?.original_run_id;
+            if (typeof original === "string" && original) setPreviousRun(original);
+            setError(c.linkedOriginal);
+            return;
+          }
           if (cause.code === "RIGHTS_VERSION_CONFLICT") {
             const rights = currentRights(cause.detail?.current_rights);
             if (rights) setDuplicate(rights);
@@ -192,15 +198,12 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           {assignment?.prepared && assignment.onClearPrepared && <Button variant="ghost" disabled={!!busy} onClick={assignment.onClearPrepared}>{c.chooseFile}</Button>}</div>}
         {staged && <div className="stack-sm">
           {duplicate
-            ? <><p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>
-                {!assignment && previousRun && <div><Button variant="ghost" onClick={() => setRunId(previousRun)}>
-                  {c.existingRun}
-                </Button></div>}</>
+            ? <p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>
             : <>
               {!assignment && <label className="field"><span className="field__label">{c.sourceUrl}</span>
                 <input className="input" type="url" maxLength={120} value={sourceUrl} disabled={!!busy}
                   placeholder="https://www.youtube.com/watch?v=…" onChange={event => {
-                    setSourceUrl(event.currentTarget.value); setConfirmed(false);
+                    setSourceUrl(event.currentTarget.value); setConfirmed(false); setPreviousRun(undefined); setError("");
                   }} />
                 <span className="faint">{c.sourceHint}</span>
               </label>}
@@ -231,6 +234,9 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
       </>}
       {busy && <p role="status">{c[busy]}</p>}
       {error && <p role="alert">{error}</p>}
+      {!assignment && previousRun && <div><Button variant="ghost" disabled={!!busy} onClick={() => setRunId(previousRun)}>
+        {c.existingRun}
+      </Button></div>}
       {runId && <RunProgress key={runId} slug={slug} runId={runId} />}
     </div>
   </Card>;

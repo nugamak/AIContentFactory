@@ -4,7 +4,7 @@ import re
 from sqlalchemy import insert, select
 
 from factory.backend.core.ids import new_ulid
-from factory.backend.database.models import Artifact, DiscoveryEvent, DiscoveryProfile, DiscoveryRun, Source
+from factory.backend.database.models import Artifact, DiscoveryEvent, DiscoveryProfile, DiscoveryRun, PipelineRun, Source
 from factory.backend.discovery.sources import ensure_source
 from factory.backend.services import audit
 
@@ -22,18 +22,23 @@ def youtube_id(url: str) -> str | None:
     return normalize_youtube_id(url)
 
 
-def already_linked(conn, account_id, source_id):
+def linked_artifact_id(conn, account_id, source_id):
     return conn.scalar(select(Artifact.id).where(
         Artifact.account_id == account_id, Artifact.artifact_class == "SOURCE_LOCAL",
-        Artifact.producer["source_id"].as_string() == source_id).limit(1)) is not None
+        Artifact.producer["source_id"].as_string() == source_id).limit(1))
 
 
 def reject_linked_youtube(conn, account_id, code):
     """Fast rejection before placing a second encode. The write transaction checks again."""
     from factory.backend.pipeline.ingest import IngestError
     source_id = conn.scalar(select(Source.id).where(Source.provider == "YOUTUBE", Source.external_id == code))
-    if source_id and already_linked(conn, account_id, source_id):
-        raise IngestError("YOUTUBE_ORIGINAL_LINKED", "This video already has an original in this account. Open Discovery.")
+    artifact_id = linked_artifact_id(conn, account_id, source_id) if source_id else None
+    if artifact_id:
+        run_id = conn.scalar(select(PipelineRun.id).where(
+            PipelineRun.account_id == account_id, PipelineRun.source_artifact_id == artifact_id
+        ).order_by(PipelineRun.created_at, PipelineRun.id).limit(1))
+        raise IngestError("YOUTUBE_ORIGINAL_LINKED", "This video already has an original in this account.",
+                          original_run_id=run_id)
 
 
 def associate(conn, account_id, actor, provider, code, artifact_id, now, topic=None):
