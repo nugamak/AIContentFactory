@@ -32,6 +32,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, BinaryIO
 
 from sqlalchemy import Connection, Engine, insert, select, update
@@ -489,9 +490,33 @@ def finalize(engine: Engine, paths: MediaPaths, *, settings: Settings, account_i
     return run
 
 
+def activate_original(engine: Engine, paths: MediaPaths, *, settings: Settings, account_id: str, upload_id: str,
+                      expected: str, request: str, rights: Attestation, provenance: dict[str, Any],
+                      guard: Callable[[Connection], None]) -> dict[str, Any]:
+    """An explicitly permitted original may only create a new source, never change existing rights."""
+    now = utcnow()
+    manifest = _load(paths, account_id, upload_id)
+    sha = _check_finalizable(manifest, ttl_s=settings.staging_ttl_s, margin_s=settings.staging_finalize_margin_s, now=now)
+    if sha != expected or not _same_file(paths.staged(account_id, upload_id), manifest.size, expected):
+        raise IngestError("ORIGINAL_DIGEST_MISMATCH", "The original no longer matches its permission.")
+    snapshot = _activation_snapshot(engine, settings, account_id, now)
+    run = _finalize_new(engine, paths, manifest, sha, rights, None, DEFAULT_CANDIDATES, request,
+                        provenance["permission"], "policy:permitted-original", now, snapshot,
+                        guard=guard, provenance=provenance)
+    manifest.state = UploadState.FINALIZED
+    manifest.finalized_run_id = run["id"]
+    try:
+        write_manifest(paths.manifest(account_id, upload_id), manifest)
+    except OSError:
+        pass  # The committed run is authoritative, exactly as with a browser upload.
+    return run
+
+
 def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: str, rights: Attestation,
                   title: str | None, candidates: int, client_request_id: str, body_sha: str, actor: str,
-                  now: datetime, config_snapshot: dict[str, Any]) -> dict[str, Any]:
+                  now: datetime, config_snapshot: dict[str, Any], *,
+                  guard: Callable[[Connection], None] | None = None,
+                  provenance: dict[str, Any] | None = None) -> dict[str, Any]:
     account_id, upload_id = manifest.account_id, manifest.upload_id
     rel_path = paths.source_rel_path(upload_id, manifest.ext)
     # Resolve/create the confined source directory before resolving a missing child.
@@ -529,11 +554,13 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
             replayed = _replay(conn, account_id, client_request_id, body_sha, upload_id)
             if replayed is not None:
                 return replayed
+            if guard is not None:
+                guard(conn)
             conn.execute(insert(_art).values(
                 id=upload_id, account_id=account_id, pipeline_run_id=None, artifact_class="SOURCE_LOCAL",
                 state="COMPLETE", producer_key=f"upload:{upload_id}", rel_path=rel_path, sha256=sha,
                 size_bytes=manifest.size, time_domain="SOURCE",
-                producer={"tool": "upload", "upload_id": upload_id, "staged_at": manifest.staged_at},
+                producer={"tool": "upload", "upload_id": upload_id, "staged_at": manifest.staged_at, **(provenance or {})},
                 original_name=manifest.original_name, retention_class="KEEP_WITH_RUN",
                 rights_class=rights.rights_class, rights_basis=rights.basis, rights_evidence_note=rights.evidence_note,
                 rights_attested_by=actor, rights_attested_at=now, rights_version=1,

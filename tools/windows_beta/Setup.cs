@@ -11,6 +11,7 @@ using System.Windows.Forms;
 
 internal static class Setup {
     static readonly string Cycle = "@CYCLE@";
+    static readonly bool Discovery = "@DISCOVERY@" == "true";
     const string Digest = "@PAYLOAD@";
     static readonly string Kit = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Home = Path.Combine(Kit, "Factory Beta");
@@ -153,7 +154,7 @@ internal static class Setup {
     [STAThread]
     static void Main() {
         Application.EnableVisualStyles();
-        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = 370,
+        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = Discovery ? 406 : 370,
                               FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false };
         var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
             Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
@@ -166,19 +167,27 @@ internal static class Setup {
         var port = new TextBox { Left = 353, Top = 106, Width = 90, MaxLength = 5, Enabled = false,
             AccessibleName = "Порт локального ComfyUI" };
         gpu.CheckedChanged += (sender, e) => { port.Enabled = gpu.Checked; };
-        var status = new Label { Left = 18, Top = 218, Width = 490, Height = 88, Text = Home };
-        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, status});
+        var discovery = new CheckBox { Left = 18, Top = 139, Width = 490, Height = 26, Visible = Discovery,
+            Text = "Discovery на один запуск · поиск и оригиналы · CPU" };
+        discovery.CheckedChanged += (sender, e) => {
+            if (discovery.Checked) gpu.Checked = false;
+            gpu.Enabled = !discovery.Checked;
+        };
+        int offset = Discovery ? 34 : 0;
+        var status = new Label { Left = 18, Top = 218 + offset, Width = 490, Height = 88, Text = Home };
+        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, discovery, status});
         int left = 18;
         foreach (var mode in new[]{"install","check","remove"}) {
             var action = mode;
-            var button = new Button { Left = left, Top = 150, Width = 156, Height = 46,
+            var button = new Button { Left = left, Top = 150 + offset, Width = 156, Height = 46,
                 Text = action == "install" ? "Установить и открыть" : action == "check" ? "Диагностика" : "Удалить версию" };
             left += 164;
             form.Controls.Add(button);
             button.Click += async (sender, e) => {
                 if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
                     "AI Content Factory", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                bool useGpu = action == "install" && gpu.Checked;
+                bool useDiscovery = action == "install" && Discovery && discovery.Checked;
+                bool useGpu = action == "install" && !useDiscovery && gpu.Checked;
                 string gpuArgs = "-E -s -B -m factory.desktop --local-gpu";
                 if (useGpu && port.Text.Length != 0) {
                     int number;
@@ -198,12 +207,15 @@ internal static class Setup {
                 try {
                     await System.Threading.Tasks.Task.Run(() => Manage(action));
                     if (action == "install") {
-                        if (useGpu) {
-                            Process.Start(new ProcessStartInfo(Python, gpuArgs) {
+                        if (useGpu || useDiscovery) {
+                            string arguments = useDiscovery ? "-E -s -B -m factory.desktop --discovery" : gpuArgs;
+                            Process.Start(new ProcessStartInfo(Python, arguments) {
                                 WorkingDirectory = App, UseShellExecute = false });
                             gpu.Checked = false;
                             port.Clear();
-                            status.Text = "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
+                            discovery.Checked = false;
+                            status.Text = useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
+                                : "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
                         } else {
                             Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
                             status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";

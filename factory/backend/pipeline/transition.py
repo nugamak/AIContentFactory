@@ -380,6 +380,9 @@ def finish_quality(engine: Engine, *, run_id: str, job_id: str, token: str,
         if not passed:
             values["outcome_code"] = QUALITY_CHECKS_FAILED
         conn.execute(update(_run).where(_run.c.id == run_id).values(**values))
+        if passed and run["created_by"] == "policy:permitted-original":
+            from factory.backend.discovery.production import schedule
+            schedule(conn, run, now)
         return values["state"]
 
 

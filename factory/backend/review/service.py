@@ -586,6 +586,9 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
             or version["source_artifact_id"] != source["id"]
             or version["payload"]["source"] != {"artifact_id": source["id"], "sha256": source["sha256"]}):
         raise ReviewError("SOURCE_MISMATCH", "The current source does not match the approved edit.")
+    # Permission to fetch and clip a source is not an attestation of distribution rights.
+    if source["rights_attested_by"] == "policy:permitted-original":
+        raise ReviewError("RIGHTS_UNKNOWN", "The original was granted for clipping only. Confirm distribution rights.")
     if source["rights_class"] == "UNKNOWN":
         raise ReviewError("RIGHTS_UNKNOWN", "Publishing is blocked until rights to the source are confirmed.")
     if not (source["rights_attested_by"] or "").strip() or source["rights_attested_at"] is None:

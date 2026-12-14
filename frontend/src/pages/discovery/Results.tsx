@@ -1,3 +1,4 @@
+import { OriginalTransfer } from "./OriginalTransfer";
 import { CircleStop, Info, Play, Plus, Radio, SearchX, ShieldAlert, TriangleAlert } from "lucide-react";
 import { runIsActive, useCancelRun, useRunDetail, useWorkers } from "../../api/hooks";
 import type { DiscoveryOverview, DiscoveryRun, ResultItem, RunDetail, ScoreComponent } from "../../api/types";
@@ -37,7 +38,7 @@ function Count({ value, label }: { value: number | null; label: string }) {
   );
 }
 
-function SourceCard({ item, rank, retentionDays }: { item: ResultItem; rank?: number; retentionDays: number }) {
+function SourceCard({ item, rank, retentionDays, slug }: { slug?: string; item: ResultItem; rank?: number; retentionDays: number }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const x = t.discovery;
@@ -102,6 +103,7 @@ function SourceCard({ item, rank, retentionDays }: { item: ResultItem; rank?: nu
           ))}
           {ev.status !== "KEPT" && ev.filter_reason && <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{text.filter(ev.filter_reason)}</span>}
         </div>
+        {slug && <OriginalTransfer item={item} slug={slug} />}
         <details className="src__why">
           <summary>
             {s.whyFound} · {s.whyRanked}
@@ -267,7 +269,7 @@ function RunSummary({ overview, run, onShowRun }: { overview: DiscoveryOverview;
   );
 }
 
-function RunResults({ detail, retentionDays }: { detail: RunDetail; retentionDays: number }) {
+function RunResults({ detail, retentionDays, slug }: { slug: string; detail: RunDetail; retentionDays: number }) {
   const { t, f } = useI18n();
   const x = t.discovery;
   const { kept, filtered, unavailable } = detail.results;
@@ -295,7 +297,7 @@ function RunResults({ detail, retentionDays }: { detail: RunDetail; retentionDay
             <p className="faint src-note">{x.orderNote}</p>
             <div className="src-list">
               {kept.map((item, i) => (
-                <SourceCard key={item.source.id} item={item} rank={i + 1} retentionDays={retentionDays} />
+                <SourceCard key={item.source.id} item={item} rank={i + 1} slug={slug} retentionDays={retentionDays} />
               ))}
             </div>
           </>
@@ -389,7 +391,7 @@ export function Results({
       {detail.isError && run ? (
         <ErrorState error={detail.error} onRetry={() => void detail.refetch()} compact />
       ) : detail.data ? (
-        <RunResults detail={detail.data} retentionDays={overview.youtube.retention_days} />
+        <RunResults slug={overview.account.slug} detail={detail.data} retentionDays={overview.youtube.retention_days} />
       ) : (
         <Card>
           <SkeletonRows rows={6} />
