@@ -8,6 +8,7 @@ import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import type { Compiled, Revision } from "../creative/types";
 import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
 import { useLocalCopy } from "./socialTools";
+import { detailProfile, previewProfile, wanDimensions, type WanProfile } from "./wanProfile";
 import { DailySourceImport } from "./DailySourceImport";
 import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 import { DailyScriptProposal } from "./DailyScriptProposal";
@@ -15,7 +16,7 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type AutoPolicy={rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type AutoPolicy={wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
   automation?:AutoPolicy|null};
@@ -99,7 +100,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
           ? `${template.data.payload.document.plan.ratio} · ${template.data.payload.document.duration_s} ${t("с","s")}`
           : template.isError ? t("Не удалось прочитать", "Could not load") : t("Загрузка…", "Loading…")}</dd></div>
         <div><dt>{t("Исполнитель сцен", "Scene generator")}</dt><dd>{automatic
-          ? t("Локальный ComfyUI · Wan", "Local ComfyUI · Wan") : t("Выбираете при сборке", "Chosen during assembly")}</dd></div>
+          ? t("Локальный ComfyUI · Wan", "Local ComfyUI · Wan") + " · " + wanDimensions(saved?.automation?.wan_profile) : t("Выбираете при сборке", "Chosen during assembly")}</dd></div>
       </dl>
       {issue && <div id="daily-launch-blocker" role="status" className="daily-launch-blocker">
         <p>{issue === "sources"
@@ -204,6 +205,22 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
       <legend>{t("Локальная подготовка выпуска","Local episode production")}</legend>
       <p>{t("Русский шаблон, один вымышленный персонаж, три сцены по 5 с. Используются настроенные локальные llama.cpp, Piper и ComfyUI.",
         "Use a Russian template with one fictional character and three five-second shots. Requires local llama.cpp, Piper and ComfyUI.")}</p>
+      <Field htmlFor="daily-wan" label={t("Профиль Wan для всех сцен","Wan profile for all scenes")}>
+        <select id="daily-wan" className="input" value={policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
+          onChange={event => {
+            const updated = {...policy};
+            if (event.target.value === detailProfile) updated.wan_profile = detailProfile;
+            else delete updated.wan_profile;
+            setDraft({...values,automation:updated});
+          }}>
+          <option value={previewProfile}>{t("Быстрое превью · 144 × 256 · 4 шага","Fast preview · 144 × 256 · 4 steps")}</option>
+          <option value={detailProfile}>{t("Больше деталей · 288 × 512 · 16 шагов","More detail · 288 × 512 · 16 steps")}</option>
+        </select>
+      </Field>
+      <p className="muted" id="daily-wan-help">
+        {t("Это размер исходных дублей. Второй режим требует больше времени и видеопамяти. Меняйте профиль после окончания текущего выпуска.",
+          "These are source take dimensions. More detail needs more time and VRAM. Change profiles after the current episode finishes.")}
+      </p>
       <label>{t("Права на монтаж","Editing rights")} <select className="input" value={policy.rights}
         onChange={e=>setDraft({...values,automation:{...policy,rights:e.target.value as AutoPolicy["rights"]}})}>
         <option value="OWN">{t("Собственные материалы","Owned materials")}</option>

@@ -9,6 +9,7 @@ from factory.backend.jobs import social_journal
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.states import ACTIVE, LEASABLE, JobState
 from factory.backend.review.service import REVIEWABLE_RUN_STATE, reviewable
+from factory.backend.services import daily_comfy
 from factory.backend.services.social_daily_tables import profiles
 from factory.backend.services.social_tables import links
 from factory.backend.workers.registry import LIVE_STATES
@@ -40,6 +41,7 @@ def snapshot(engine, account, settings, zone):
         daily = None
         if row:
             daily = {"enabled": row.enabled, "plan_version": row.plan_version, "automatic": bool(row.automation),
+                     "wan_profile": row.automation.get("wan_profile", daily_comfy.PROFILE) if row.automation else None,
                      "time": row.local_time, "timezone": row.timezone,
                      "next": row.next_attempt_at if row.enabled and row.state in LEASABLE else None}
         # NEW also includes in-progress and failed suggestions. Use Review's own eligibility

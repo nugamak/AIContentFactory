@@ -9,3 +9,12 @@ The coordinator uses the existing CPU queue and persists stage identities. It pi
 Disabling the Daily profile pauses new coordinator steps and future scheduled ticks. Existing child jobs can finish or be cancelled from Factory Queue. Resume the same saved profile to continue. Cancelling a coordinator stops its future steps. A ComfyUI process may finish work it already accepted. A resumed lookup of that task uses the stored ID.
 
 If a generated line cannot fit its saved scene, the coordinator reports the speech engine failure and retains the scene results. Existing Daily take controls remain available for manual finishing. Review and publication rights remain account-scoped, and automatic production does not request publication.
+
+## Local source quality
+
+The saved automatic profile selects one existing Wan preset for all three shots. Legacy
+profiles keep the 144 × 256 four-step preview. The optional 288 × 512 sixteen-step preset
+uses more time and GPU memory. Neither setting changes the master resolution or guarantees
+visual fidelity. Inspect the result in Review. Change the profile between episodes. A
+policy change stops further steps under the previous policy and never regenerates an
+already pinned shot. The one-off approved-input workflow does not invoke Wan.
