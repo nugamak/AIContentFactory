@@ -168,7 +168,7 @@ internal static class Setup {
             AccessibleName = "Порт локального ComfyUI" };
         gpu.CheckedChanged += (sender, e) => { port.Enabled = gpu.Checked; };
         var discovery = new CheckBox { Left = 18, Top = 139, Width = 490, Height = 26, Visible = Discovery,
-            Text = "Discovery на один запуск · поиск и оригиналы · CPU" };
+            Text = "Discovery на один запуск · поиск и импорт · CPU + NET" };
         discovery.CheckedChanged += (sender, e) => {
             if (discovery.Checked) gpu.Checked = false;
             gpu.Enabled = !discovery.Checked;

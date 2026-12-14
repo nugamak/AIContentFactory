@@ -53,6 +53,10 @@ function Form({root, packet, scene, direction, disabled, refresh, imported}: Pro
   return <div className="stack-sm">
     <p>{t("Только существующее задание с точным текстом этой сцены. Нужен NET-воркер. Одна проверка скачивает готовый MP4 до 4 МиБ с начала. Новая генерация не запускается.",
       "Use an existing prediction with this exact shot prompt. Requires a NET worker. One check downloads a ready MP4 up to 4 MiB from the start. No new generation.")}</p>
+    <p className="faint">{t(
+      "В Windows обычный ярлык запускает только CPU. Для сетевой проверки закройте студию и выберите Discovery в Factory.exe. Продолжатся сетевые задачи всех аккаунтов.",
+      "On Windows the regular shortcut starts CPU only. For a network check, close the studio and select Discovery in Factory.exe. Network jobs for all accounts will resume.",
+    )}</p>
     {row && <div role="status">
       <p>{row.model} · {row.prediction} · v{row.plan_version} · {row.state}</p>
       {busy ? t("Ожидаем результат проверки в очереди.", "Waiting for the queued check.") :

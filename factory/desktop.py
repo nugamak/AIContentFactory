@@ -203,7 +203,9 @@ def main() -> None:
         discovery = session_settings(PROJECT_ROOT, ["--discovery"])
         if not messagebox.askokcancel(
             "Discovery · один запуск",
-            "Продолжить очередь поиска всех активных профилей и получение разрешённых оригиналов? "
+            "Продолжить сетевые задания всех аккаунтов на этот сеанс? "
+            "Возобновятся поиск по активным профилям, получение разрешённых оригиналов "
+            "и поставленные в очередь проверки готовых дублей Replicate. "
             "Поиск может использовать квоту YouTube. Платное ранжирование и публикация выключены.",
             parent=root, default="cancel",
         ):
@@ -235,7 +237,7 @@ def main() -> None:
                 session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
                 if settings.desktop_discovery_only:
-                    session = "Discovery · поиск и оригиналы · CPU · без публикации"
+                    session = "Discovery · CPU и NET · без публикации"
                     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
                     try:
                         import faster_whisper  # noqa: F401 - optional kit dependency
