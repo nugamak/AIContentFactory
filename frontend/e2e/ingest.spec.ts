@@ -94,6 +94,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
   await upload.evaluate(button => { button.click(); button.click(); });
   const start = page.getByRole("button", { name: "Start S1 processing" });
   await expect(start).toBeDisabled();
+  await page.getByLabel("Instagram post or reel link").fill("https://www.instagram.com/reel/Fixture_001/");
   await page.getByLabel("Source rights").selectOption("LICENSED");
   await page.getByLabel("Basis for use").fill("Local fixture permission");
   await page.getByLabel("Evidence or licence note").fill("Synthetic test");
@@ -110,6 +111,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
   expect(transfers).toBe(1);
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
+  expect(attempts[0].body).toMatchObject({ instagram_url: "https://www.instagram.com/reel/Fixture_001/" });
   expect(await page.evaluate(() => sessionStorage.getItem("aicf.s1-run:gaming"))).toBe("run-1");
   complete = true;
   await expect(page.locator("[data-run-progress]").getByText("S1 completed. This run has no clips eligible for review.", { exact: true })).toBeVisible({ timeout: 14_000 });

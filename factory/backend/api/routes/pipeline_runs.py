@@ -64,6 +64,7 @@ class FinalizeBody(BaseModel):
     rights: AttestationIn | ConfirmCurrentIn
     title: str | None = Field(default=None, max_length=200)
     candidates: int | None = Field(default=None, ge=3, le=5)
+    instagram_url: str | None = Field(default=None, max_length=120)
 
 
 def _error(code: str, message: str, status: int, **extra: Any) -> HTTPException:
@@ -204,7 +205,7 @@ async def start_processing(slug: str, body: FinalizeBody, request: Request, resp
     async with _Held(request, body.upload_id):
         run = await _run(ingest.finalize, engine=engine, paths=paths, settings=settings, account_id=account_id, upload_id=body.upload_id,
                          client_request_id=idempotency_key, rights=rights, title=body.title,
-                         candidates=body.candidates, actor="ui", staging_ttl_s=settings.staging_ttl_s,
+                         candidates=body.candidates, instagram_url=body.instagram_url, actor="ui", staging_ttl_s=settings.staging_ttl_s,
                          finalize_margin_s=settings.staging_finalize_margin_s)
     if run.get("replayed"):
         response.status_code = 200

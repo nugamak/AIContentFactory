@@ -512,7 +512,7 @@ class DiscoveryProfile(Base):
     __table_args__ = (
         Index("ix_discovery_profiles_account", "account_id", "status"),
         CheckConstraint("intent IN ('CLIP_SOURCE')", name="intent_phase5"),
-        CheckConstraint("provider IN ('YOUTUBE')", name="provider_phase5"),
+        CheckConstraint("provider IN ('YOUTUBE', 'INSTAGRAM')", name="provider_supported"),
         CheckConstraint("status IN ('ACTIVE', 'PAUSED', 'ARCHIVED')", name="status_known"),
     )
 
@@ -580,7 +580,7 @@ class Source(Base):
     __table_args__ = (
         UniqueConstraint("provider", "external_id"),
         Index("ix_sources_refresh_due_at", "refresh_due_at"),
-        CheckConstraint("provider IN ('YOUTUBE')", name="provider_phase5"),
+        CheckConstraint("provider IN ('YOUTUBE', 'INSTAGRAM')", name="provider_supported"),
         CheckConstraint("metadata_state IN ('AVAILABLE', 'UNAVAILABLE', 'PURGED')", name="metadata_state_known"),
         CheckConstraint("rights_status IN ('OWN', 'LICENSED', 'PUBLIC_DOMAIN', 'CREATIVE_COMMONS', 'PARTNER', 'UNKNOWN')",
                         name="rights_status_known"),

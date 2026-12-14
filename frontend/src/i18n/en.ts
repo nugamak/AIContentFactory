@@ -5,6 +5,9 @@
  */
 export const en = {
   ingest: {
+    "instagram": "Instagram post or reel link (optional)",
+    "instagramHint": "Use a clean link without query parameters and a file you have permission to clip. Factory records the link without fetching it.",
+    "originalNote": "Original supplied locally. The operator declared this link. Instagram metadata and rights have not been verified.",
     "newSource": "New source",
     "chooseFile": "Choose a video file",
     "missingDigest": "Factory could not verify the received file. Discard this upload and select the source again.",

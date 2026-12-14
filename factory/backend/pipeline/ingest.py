@@ -423,7 +423,8 @@ def _same_file(path: Path, size: int, sha: str) -> bool:
 
 def finalize(engine: Engine, paths: MediaPaths, *, settings: Settings, account_id: str, upload_id: str, client_request_id: str,
              rights: Attestation | ConfirmCurrent, title: str | None, candidates: int | None, actor: str,
-             staging_ttl_s: float, finalize_margin_s: float, now: datetime | None = None) -> dict[str, Any]:
+             staging_ttl_s: float, finalize_margin_s: float, now: datetime | None = None,
+             instagram_url: str | None = None) -> dict[str, Any]:
     audit.check_person(actor)
     now = now or utcnow()
     candidates = DEFAULT_CANDIDATES if candidates is None else candidates
@@ -431,6 +432,14 @@ def finalize(engine: Engine, paths: MediaPaths, *, settings: Settings, account_i
         raise IngestError("CANDIDATES_OUT_OF_RANGE", "Ask for 3 to 5 suggestions.", 422)
     body = {"upload_id": upload_id, "title": title, "candidates": candidates,
             "rights": (vars(rights) | {"kind": type(rights).__name__})}
+    code = None
+    if instagram_url is not None:
+        from factory.backend.discovery.instagram_original import shortcode
+        code = shortcode(instagram_url)
+        if not code or isinstance(rights, ConfirmCurrent) or rights.rights_class == "UNKNOWN":
+            raise IngestError("INSTAGRAM_ORIGINAL_REQUIRED",
+                              "Supply a clean Instagram post or reel link and a new rights-cleared original.", 422)
+        body["instagram_shortcode"] = code
     body_sha = request_sha256(body)
 
     with engine.connect() as conn:
@@ -457,7 +466,7 @@ def finalize(engine: Engine, paths: MediaPaths, *, settings: Settings, account_i
         snapshot = _activation_snapshot(engine, settings, account_id, now)
         try:
             run = _finalize_new(engine, paths, manifest, sha, rights, title, candidates, client_request_id,
-                                body_sha, actor, now, snapshot)
+                                body_sha, actor, now, snapshot, instagram_code=code)
         except SQLAlchemyError:
             raise IngestError("ACTIVATION_UNAVAILABLE", "Processing could not be scheduled; retry this request.", 503) from None
     else:
@@ -516,7 +525,7 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
                   title: str | None, candidates: int, client_request_id: str, body_sha: str, actor: str,
                   now: datetime, config_snapshot: dict[str, Any], *,
                   guard: Callable[[Connection], None] | None = None,
-                  provenance: dict[str, Any] | None = None) -> dict[str, Any]:
+                  provenance: dict[str, Any] | None = None, instagram_code: str | None = None) -> dict[str, Any]:
     account_id, upload_id = manifest.account_id, manifest.upload_id
     rel_path = paths.source_rel_path(upload_id, manifest.ext)
     # Resolve/create the confined source directory before resolving a missing child.
@@ -556,6 +565,9 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
                 return replayed
             if guard is not None:
                 guard(conn)
+            if instagram_code:
+                from factory.backend.discovery.instagram_original import associate
+                provenance = associate(conn, account_id, actor, instagram_code, upload_id, now)
             conn.execute(insert(_art).values(
                 id=upload_id, account_id=account_id, pipeline_run_id=None, artifact_class="SOURCE_LOCAL",
                 state="COMPLETE", producer_key=f"upload:{upload_id}", rel_path=rel_path, sha256=sha,

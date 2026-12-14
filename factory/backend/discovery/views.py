@@ -96,7 +96,14 @@ def one_run(conn: Connection, account_id: str, run_id: str) -> dict[str, Any] | 
                        .where(_runs.c.id == run_id, _runs.c.account_id == account_id)).first()
     if row is None:
         return None
-    return run_view(row, row.job_state, run_quota(conn, [run_id]).get(run_id))
+    result = run_view(row, row.job_state, run_quota(conn, [run_id]).get(run_id))
+    if row.provider == "INSTAGRAM" and row.data_origin == "LOCAL_IMPORT":
+        from factory.backend.database.models import PipelineRun
+        original = row.params["local_artifact_id"]
+        result["local_pipeline_id"] = conn.scalar(select(PipelineRun.id).where(
+            PipelineRun.account_id == account_id, PipelineRun.source_artifact_id == original,
+            PipelineRun.source_upload_id == original))
+    return result
 
 
 def _component(score: Any) -> dict[str, Any]:
