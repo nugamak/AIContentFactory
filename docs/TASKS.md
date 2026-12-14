@@ -1,5 +1,7 @@
 # Current release — reuse-first connected MVP (2026-12-04)
 
+- [x] [Retrieve a completed Replicate video](oss/CONNECTED_SOURCE_TRIALS.md#completed-video-handoff) for manual Daily import. Offline transport tested through an unapproved Review master. Live account acceptance remains open.
+
 - [x] [Windows Daily OTIOZ transfer](oss/DAILY_OTIO_SOURCE_EXPORT.md#desktop-transfer) with native file selection, verified copies, repair after a move and editor profile comparison.
 
 The [Factory Studio design handoff](STUDIO_DESIGN.md) records the product page, shared design system, dedicated Daily entry point and screen audit for integration.
