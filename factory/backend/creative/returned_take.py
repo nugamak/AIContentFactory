@@ -4,6 +4,7 @@ from uuid import NAMESPACE_URL, uuid5
 from sqlalchemy import func, select
 
 from factory.backend.core.ids import hash_payload
+from factory.backend.creative import wan_prop
 from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.review.service import ReviewError
 
@@ -44,6 +45,8 @@ def eligible(conn, account, packet):
     for grant, identity in rows:
         if hash_payload(grant) != identity:
             raise ReviewError("CUT_TAKE_CHANGED", "Stored take provenance changed")
+        if "local_prop" in grant and wan_prop.image(conn, account, grant["local_prop"]) is None:
+            continue
         if grant["digest"] in available:
             grants[(grant["scene_id"], grant["digest"])] = (grant, identity)
     return grants

@@ -276,6 +276,7 @@ def observe_prediction(slug: str, entry_id: Identifier, body: PredictionRequest,
 
 
 class ComfyRequest(ShotRequest):
+    prop_sha256: Digest | None = None
     profile: WanProfile = daily_comfy.PROFILE
     provider: Literal["COMFYUI_LOCAL"]
     rights: Literal["OWN", "LICENSED"]

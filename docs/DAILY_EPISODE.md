@@ -18,3 +18,33 @@ uses more time and GPU memory. Neither setting changes the master resolution or 
 visual fidelity. Inspect the result in Review. Change the profile between episodes. A
 policy change stops further steps under the previous policy and never regenerates an
 already pinned shot. The one-off approved-input workflow does not invoke Wan.
+
+## An owned object across manual local takes
+
+Use a fictional character with a single owned, still prop image per shot. In Creative Library
+assign the PNG the Prop role, document its origin and bind that same reference in each
+direct five-second shot of a vertical plan. Write one concrete description of the object in
+the plan goal. Set the location and action in each shot. Use a single character and no
+exclusions or real people. Save the version and assign it to Daily.
+
+Start the desktop local generation cycle. Open the saved Daily assignment, expand the
+assembly and select Generate a take for the shot. Verify the prop digest. Grant explicit
+permission to use that image with local Wan, choose the take preset and confirm editing
+rights. This action is per shot. Binding a reference for planning alone never starts a job.
+Review the returned takes before assembly. Review of the exact master is still separate.
+
+* Managed on-device Wan only. No arbitrary ComfyUI endpoint, external provider, product
+  background upload or new queue. The original PNG is staged in the worker's private attempt
+  directory only for local inference and is removed on normal exit or cancellation. Crash
+  remnants follow normal local attempt cleanup. No input bytes are in the graph or logs.
+* Conservative first format: RGB/RGBA still PNG, 8 bit, non-interlaced, at most 2048 pixels
+  per side and 4 MiB. Export a plain PNG without embedded profiles or text chunks if needed.
+  Other media, multiple references, real people or revoked rights are ineligible.
+* Use the plan goal, location and action directly without facial traits, speech or pose
+  boilerplate. The reference occupies a separate VACE latent which is trimmed before decode.
+  This changes neither the plan version nor the original text-only workflow. Recovery uses
+  the same prompt ID. Changing consent or preset cannot create a second take for that shot.
+* This is appearance guidance, not an identity guarantee or a motion track. Scheduled
+  text-only episodes still reject bound references. The three-shot paper boat experiment
+  used additional custom animated guidance via an isolated local run. Its exact trajectories
+  are not reproduced by this single-image feature.
