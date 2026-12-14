@@ -54,8 +54,8 @@ function Form({root, packet, scene, direction, disabled, refresh, imported}: Pro
     <p>{t("Только существующее задание с точным текстом этой сцены. Нужен NET-воркер. Одна проверка скачивает готовый MP4 до 4 МиБ с начала. Новая генерация не запускается.",
       "Use an existing prediction with this exact shot prompt. Requires a NET worker. One check downloads a ready MP4 up to 4 MiB from the start. No new generation.")}</p>
     <p className="faint">{t(
-      "В Windows обычный ярлык запускает только CPU. Для сетевой проверки закройте студию и выберите Discovery в Factory.exe. Продолжатся сетевые задачи всех аккаунтов.",
-      "On Windows the regular shortcut starts CPU only. For a network check, close the studio and select Discovery in Factory.exe. Network jobs for all accounts will resume.",
+      "В Windows обычный ярлык запускает только CPU. Для получения дубля закройте студию и выберите Replicate в Factory.exe. Продолжатся проверки Replicate всех аккаунтов.",
+      "On Windows the regular shortcut starts CPU only. To retrieve a take, close the studio and select Replicate in Factory.exe. Queued Replicate checks for all accounts will resume.",
     )}</p>
     {row && <div role="status">
       <p>{row.model} · {row.prediction} · v{row.plan_version} · {row.state}</p>
@@ -74,8 +74,8 @@ function Form({root, packet, scene, direction, disabled, refresh, imported}: Pro
     <Button variant="ghost" disabled={status.isFetching} onClick={() => void status.refetch()}>
       {t("Обновить локальный статус", "Refresh local status")}</Button>
     {status.data?.discovery_only && <p role="status">{t(
-      "В режиме Discovery доступен только локальный статус. Для получения дубля нужен отдельный запуск с NET-воркером.",
-      "Discovery mode only shows local status. Retrieval requires a separate session with a general NET worker.")}</p>}
+      "В режиме Discovery доступен только локальный статус. Для получения дубля выберите отдельный режим Replicate.",
+      "Discovery mode only shows local status. Open a separate Replicate session to retrieve a take.")}</p>}
     <fieldset className="stack-sm" disabled={disabled || status.data?.discovery_only || busy || status.isError || !status.data || submit.isPending}>
       <legend>Replicate</legend>
       <label>Prediction ID<input value={id} maxLength={64} onChange={e => { setPrediction(e.target.value); setConfirmed(false); }}/></label>

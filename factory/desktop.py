@@ -30,7 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
-        desktop_discovery_only=False,
+        desktop_discovery_only=False, desktop_replicate_only=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -131,6 +131,11 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     """Only the current launcher process opts in. A shortcut always starts in CPU mode."""
     if not args:
         return local_settings(root)
+    if args == ["--replicate"]:
+        settings = local_settings(root)
+        settings.net_workers = 1
+        settings.desktop_replicate_only = True
+        return settings
     if args == ["--discovery"]:
         settings = local_settings(root)
         settings.net_workers = 1
@@ -199,13 +204,22 @@ def main() -> None:
     error: list[str] = []
 
     speech_source = None
+    if sys.argv[1:] == ["--replicate"]:
+        if not messagebox.askokcancel(
+            "Replicate · один запуск",
+            "Проверять существующие задания Replicate и получать готовые дубли? "
+            "Продолжатся поставленные в очередь проверки всех аккаунтов. "
+            "Новая генерация, сетевой поиск и публикация выключены.",
+            parent=root, default="cancel",
+        ):
+            root.destroy()
+            return
     if sys.argv[1:] == ["--discovery"]:
         discovery = session_settings(PROJECT_ROOT, ["--discovery"])
         if not messagebox.askokcancel(
             "Discovery · один запуск",
-            "Продолжить сетевые задания всех аккаунтов на этот сеанс? "
-            "Возобновятся поиск по активным профилям, получение разрешённых оригиналов "
-            "и поставленные в очередь проверки готовых дублей Replicate. "
+            "Продолжить поиск по активным профилям всех аккаунтов и получение разрешённых оригиналов? "
+            "Задания Replicate останутся в очереди. "
             "Поиск может использовать квоту YouTube. Платное ранжирование и публикация выключены.",
             parent=root, default="cancel",
         ):
@@ -236,8 +250,10 @@ def main() -> None:
                     endpoint = "Qwen + Wan по запросу + Piper"
                 session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
+                if settings.desktop_replicate_only:
+                    session = "Replicate · проверка готовых дублей · CPU · без публикации"
                 if settings.desktop_discovery_only:
-                    session = "Discovery · CPU и NET · без публикации"
+                    session = "Discovery · поиск и оригиналы · CPU · без публикации"
                     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
                     try:
                         import faster_whisper  # noqa: F401 - optional kit dependency

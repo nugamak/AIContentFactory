@@ -154,7 +154,7 @@ internal static class Setup {
     [STAThread]
     static void Main() {
         Application.EnableVisualStyles();
-        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = Discovery ? 406 : 370,
+        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = Discovery ? 438 : 370,
                               FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false };
         var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
             Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
@@ -168,14 +168,20 @@ internal static class Setup {
             AccessibleName = "Порт локального ComfyUI" };
         gpu.CheckedChanged += (sender, e) => { port.Enabled = gpu.Checked; };
         var discovery = new CheckBox { Left = 18, Top = 139, Width = 490, Height = 26, Visible = Discovery,
-            Text = "Discovery на один запуск · поиск и импорт · CPU + NET" };
+            Text = "Discovery на один запуск · поиск и оригиналы · CPU" };
+        var replicate = new CheckBox { Left = 18, Top = 169, Width = 490, Height = 26, Visible = Discovery,
+            Text = "Replicate на один запуск · получить готовые дубли · CPU" };
         discovery.CheckedChanged += (sender, e) => {
-            if (discovery.Checked) gpu.Checked = false;
-            gpu.Enabled = !discovery.Checked;
+            if (discovery.Checked) gpu.Checked = replicate.Checked = false;
+            gpu.Enabled = !discovery.Checked && !replicate.Checked;
         };
-        int offset = Discovery ? 34 : 0;
+        replicate.CheckedChanged += (sender, e) => {
+            if (replicate.Checked) gpu.Checked = discovery.Checked = false;
+            gpu.Enabled = !discovery.Checked && !replicate.Checked;
+        };
+        int offset = Discovery ? 66 : 0;
         var status = new Label { Left = 18, Top = 218 + offset, Width = 490, Height = 88, Text = Home };
-        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, discovery, status});
+        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, discovery, replicate, status});
         int left = 18;
         foreach (var mode in new[]{"install","check","remove"}) {
             var action = mode;
@@ -187,7 +193,8 @@ internal static class Setup {
                 if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
                     "AI Content Factory", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 bool useDiscovery = action == "install" && Discovery && discovery.Checked;
-                bool useGpu = action == "install" && !useDiscovery && gpu.Checked;
+                bool useReplicate = action == "install" && Discovery && replicate.Checked;
+                bool useGpu = action == "install" && !useDiscovery && !useReplicate && gpu.Checked;
                 string gpuArgs = "-E -s -B -m factory.desktop --local-gpu";
                 if (useGpu && port.Text.Length != 0) {
                     int number;
@@ -207,14 +214,17 @@ internal static class Setup {
                 try {
                     await System.Threading.Tasks.Task.Run(() => Manage(action));
                     if (action == "install") {
-                        if (useGpu || useDiscovery) {
-                            string arguments = useDiscovery ? "-E -s -B -m factory.desktop --discovery" : gpuArgs;
+                        if (useGpu || useDiscovery || useReplicate) {
+                            string arguments = useReplicate ? "-E -s -B -m factory.desktop --replicate"
+                                : useDiscovery ? "-E -s -B -m factory.desktop --discovery" : gpuArgs;
                             Process.Start(new ProcessStartInfo(Python, arguments) {
                                 WorkingDirectory = App, UseShellExecute = false });
                             gpu.Checked = false;
                             port.Clear();
                             discovery.Checked = false;
-                            status.Text = useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
+                            replicate.Checked = false;
+                            status.Text = useReplicate ? "Подтвердите проверку Replicate. Ярлык Factory запускает только CPU."
+                                : useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
                                 : "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
                         } else {
                             Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });

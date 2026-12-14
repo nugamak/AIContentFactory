@@ -85,9 +85,14 @@ class Worker:
         idle_since = time.monotonic()
         # A Discovery desktop session cannot consume previously queued provider jobs.
         allowed = None
-        if self.kind == ResourceClass.NET and self.settings.desktop_discovery_only:
-            from factory.backend.discovery import acquisition, runs
-            allowed = (runs.STAGE, acquisition.STAGE)
+        if self.kind == ResourceClass.NET:
+            if self.settings.desktop_discovery_only:
+                from factory.backend.discovery import acquisition, runs
+                allowed = (runs.STAGE, acquisition.STAGE)
+            if self.settings.desktop_replicate_only:
+                from factory.backend.services.daily_prediction import STAGE
+                # Contradictory inherited restrictions must never widen a lease.
+                allowed = (STAGE,) if allowed is None else ()
         try:
             while not self.stop.is_set():
                 try:

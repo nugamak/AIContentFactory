@@ -169,3 +169,50 @@ def test_worker_rejects_mismatch_and_oversize(story, migrated, monkeypatch, fail
         error = conn.scalar(select(Job.last_error).where(Job.id == job))
     view = ok(api.get(url, params=lookup))["observation"]
     assert view["reason"] == ("RESULT_SIZE_INVALID" if failure == "size" else "PREDICTION_PROMPT_MISMATCH"), error
+
+
+def test_replicate_session_is_explicit_and_never_consumes_search_or_other_net_jobs(
+    story, migrated, tmp_path, monkeypatch,
+):
+    from factory import desktop
+    from factory.backend.workers.supervisor import worker_env
+
+    monkeypatch.setenv("FACTORY_DESKTOP_REPLICATE_ONLY", "true")
+    monkeypatch.setenv("FACTORY_DESKTOP_DISCOVERY_ONLY", "true")
+    for args in ([], ["--discovery"], ["--local-gpu"]):
+        assert not desktop.session_settings(tmp_path, args).desktop_replicate_only
+    with pytest.raises(ValueError):
+        desktop.session_settings(tmp_path, ["--replicate", "--discovery"])
+    session = desktop.session_settings(tmp_path, ["--replicate"])
+    assert session.desktop_replicate_only and not session.desktop_discovery_only
+    assert session.net_workers == session.cpu_workers == 1
+    assert not (session.pub_workers or session.ai_workers or session.gpu_enabled or session.socpublic_enabled)
+    assert worker_env(session)["FACTORY_DESKTOP_REPLICATE_ONLY"] == "true"
+
+    api, engine, root, shot, lookup, body = request(story)
+    queue = JobQueue(engine)
+    others = ("discovery.run", "discovery.original", "future.net")
+    for stage in others:
+        queue.enqueue(JobSpec(stage, ResourceClass.NET, {}, priority=100))
+    saved = ok(api.post(root + "/prediction", headers=UI, json=body))["observation"]["job_id"]
+    calls = []
+
+    def record(ctx):
+        calls.append(ctx.lease.stage)
+        return {}
+
+    def run(discovery=False, target=None):
+        settings = migrated.model_copy(update={"desktop_replicate_only": True, "desktop_discovery_only": discovery})
+        handlers = {stage: record for stage in (*others, "creative.daily.replicate")}
+        worker = Worker(settings, engine, ResourceClass.NET, max_jobs=4, idle_exit_s=0, handlers=handlers)
+        assert worker.run(job_id=target) == 0
+
+    run(discovery=True)
+    with engine.connect() as conn:
+        original = conn.scalar(select(Job.id).where(Job.stage == "discovery.original"))
+    assert original
+    run(target=original)
+    assert not calls and queue.get(saved)["attempts"] == 0
+    run()
+    assert calls == ["creative.daily.replicate"]
+    assert queue.get(saved)["attempts"] == 1 and queue.get(original)["attempts"] == 0
