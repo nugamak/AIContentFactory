@@ -236,12 +236,15 @@ class PredictionRequest(ShotRequest):
 def observation(slug: str, entry_id: Identifier, packet_sha256: Digest, scene_id: SceneId,
                 request: Request, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
-    return _call(daily_prediction.status, request.app.state.engine, slug, entry_id, packet_sha256, scene_id)
+    view = _call(daily_prediction.status, request.app.state.engine, slug, entry_id, packet_sha256, scene_id)
+    return {**view, "discovery_only": request.app.state.settings.desktop_discovery_only}
 
 
 @router.post(ASSEMBLY + "/prediction")
 def observe_prediction(slug: str, entry_id: Identifier, body: PredictionRequest, request: Request, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
+    if request.app.state.settings.desktop_discovery_only:
+        return _call(daily.fail, "PREDICTION_DISCOVERY_ONLY", 409)
     return _call(daily_prediction.enqueue, request.app.state.engine, slug, entry_id, body.model_dump())
 
 

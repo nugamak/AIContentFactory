@@ -19,6 +19,7 @@ from factory.backend.core.ffmpeg import encoding_binary
 from factory.backend.creative import replicate_result
 from factory.backend.creative.models import CreativeVersion
 from factory.backend.database.models import Job
+from factory.backend.jobs.queue import JobQueue, JobSpec
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.workers.runner import Worker
 
@@ -114,6 +115,41 @@ def test_reopen_pending_then_attach_and_render(story, migrated, tmp_path, monkey
         assert receipt["frames"][0]["grant_sha256"]
         ok(new.post(root + "/review", headers=UI, json={"job_id": job, "sha256": receipt["sha256"],
                   "audio_intent": "INTENTIONAL_SILENCE", "rights_confirmed": True}))
+
+
+def test_discovery_session_cannot_enqueue_or_claim_a_saved_prediction(story, migrated):
+    api, engine, root, shot, lookup, body = request(story)
+    url = root + "/prediction"
+    restricted = migrated.model_copy(update={"desktop_discovery_only": True, "net_workers": 1})
+    with TestClient(create_app(restricted)) as local:
+        assert ok(local.get(url, params=lookup))["discovery_only"]
+        assert local.post(url, headers=UI, json=body).status_code == 409
+        assert ok(local.get(url, params=lookup))["observation"] is None
+        saved = ok(api.post(url, headers=UI, json=body))["observation"]["job_id"]
+        assert ok(local.get(url, params=lookup))["observation"]["job_id"] == saved
+
+    calls = []
+
+    def record(ctx):
+        calls.append(ctx.lease.stage)
+        return {}
+
+    queue = JobQueue(engine)
+    allowed = ("discovery.run", "discovery.original")
+    for i, stage in enumerate(allowed):
+        queue.enqueue(JobSpec(stage, ResourceClass.NET, {}, priority=-1 - i))
+    handlers = {stage: record for stage in (*allowed, "creative.daily.replicate")}
+
+    def run(settings, job_id=None):
+        worker = Worker(settings, engine, ResourceClass.NET, max_jobs=3, idle_exit_s=0, handlers=handlers)
+        assert worker.run(job_id=job_id) == 0
+
+    run(restricted, saved)
+    run(restricted)
+    assert calls == list(allowed)
+    assert queue.get(saved)["attempts"] == 0
+    run(migrated, saved)
+    assert calls[-1] == "creative.daily.replicate" and queue.get(saved)["attempts"] == 1
 
 
 @pytest.mark.parametrize("failure", ["prompt", "size"])
