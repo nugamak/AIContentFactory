@@ -1,3 +1,4 @@
+import { wanDimensions, type WanProfile } from "./wanProfile";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clapperboard, Compass, Radio } from "lucide-react";
 import { api } from "../api/client";
@@ -13,7 +14,7 @@ type Snapshot = {
   session: { workers: string[]; paused: boolean; cycle: boolean; simulation: boolean; discovery: boolean };
   searches: { name: string; time: string }[];
   daily: null | { enabled: boolean; automatic: boolean; timezone: string; time: string;
-    plan_version: number; next: string | null };
+    wan_profile?: WanProfile | null; plan_version: number; next: string | null };
   review: { count: number; run: string | null; item: string | null };
   social: { destinations: number; waiting: number; next: string | null; confirmed: number };
   attention: { id: string; state: string; stage: string }[];
@@ -74,7 +75,7 @@ export default function Autopilot() {
           {daily ? <>
             <p>{daily.enabled ? daily.time + " · " + daily.timezone : t("Расписание на паузе", "Schedule paused")}
               {" · v"}{daily.plan_version}</p>
-            <p>{daily.automatic ? t("Автоматическое производство", "Automatic production") :
+            <p>{daily.automatic ? t("Автоматическое производство", "Automatic production") + " · Wan " + wanDimensions(daily.wan_profile) :
               t("Только задание и превью", "Assignment and preview only")}</p>
             {daily.next && <p>{t("Назначено", "Scheduled")} · {format(daily.next)}</p>}
           </> : <p>{t("Расписание не задано.", "No schedule saved.")}</p>}

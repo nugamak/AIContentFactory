@@ -279,6 +279,7 @@ def run(ctx):
                 continue
             ctx.check_cancelled()
             body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
+                    "profile": p["policy"].get("wan_profile", daily_comfy.PROFILE),
                     "rights": p["policy"]["rights"], "evidence": p["policy"]["evidence"]}
             state["scenes"][scene] = daily_comfy.enqueue(ctx.engine, settings, slug, entry, body, fence=fence)["job_id"]
             _save(ctx, state)

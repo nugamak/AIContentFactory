@@ -24,7 +24,7 @@ from test_social_daily import ok
 ROOT_DAILY = "/api/accounts/gaming/social/daily"
 
 
-def build_profile(api, *, timer="15:01"):
+def build_profile(api, *, timer="15:01", wan=None):
     actor, _ = character(api, avatar_voice="piper-denis-ru/1")
     key = str(uuid4())
     p = plan(actor)
@@ -32,7 +32,8 @@ def build_profile(api, *, timer="15:01"):
     assert api.put(f"{ROOT}/plans/{key}?expected=0", headers=UI, json=p).status_code == 200
     result = api.put(ROOT_DAILY + "/profile", headers=UI, json={
         "expected_version": 0, "plan_id": key, "plan_version": 1, "local_time": timer, "enabled": True,
-        "automation": {"rights": "OWN", "evidence": "Owned original fictional production", "captions": True},
+        "automation": {"rights": "OWN", "evidence": "Owned original fictional production", "captions": True,
+                       **({"wan_profile": wan} if wan else {})},
     })
     assert result.status_code == 200, result.text
     return result.json()
@@ -61,10 +62,12 @@ def test_scheduled_episode_reuses_same_job_after_lost_start_response(studio, mig
     assert api.get(ROOT_DAILY.replace("gaming", "food") + "/episodes").json() == {"episodes": []}
 
 
-@pytest.mark.parametrize("interrupt", [None, "cancel", "pause"])
-def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, migrated, monkeypatch, interrupt):
+@pytest.mark.parametrize(("interrupt", "wan"), [
+    (None, None), ("cancel", None), ("pause", None), (None, daily_episode.daily_comfy.DETAIL),
+])
+def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, migrated, monkeypatch, interrupt, wan):
     api, engine = studio
-    build_profile(api)
+    build_profile(api, wan=wan)
     body = {"day": "2026-12-11", "expected_version": 1}
     job = api.post(ROOT_DAILY + "/episodes", headers=UI, json=body).json()["job_id"]
     entry = api.get(ROOT_DAILY).json()["entries"][0]
@@ -115,8 +118,38 @@ def test_generated_plan_is_pinned_before_scenes_and_survives_reclaim(studio, mig
     with engine.connect() as conn:
         generated_jobs = list(conn.scalars(select(Job.payload).where(Job.stage == "creative.daily.comfy")))
     assert len(generated_jobs) == 3
+    preset = wan or daily_episode.daily_comfy.PROFILE
+    assert {s["profile"] for s in generated_jobs} == {preset}
+    for child in generated_jobs:
+        graph = child["request"]["prompt"]
+        assert graph["6"]["inputs"]["width"] == (288 if wan else 144)
+        assert graph["8"]["inputs"]["steps"] == (16 if wan else 4)
     assert {s["packet_sha256"] for s in generated_jobs} == {generated["packet_sha256"]}
     assert len({s["request"]["prompt_id"] for s in generated_jobs}) == 3
+
+
+def test_only_known_wan_profiles_roundtrip_and_preview_keeps_legacy_policy(studio):
+    api, _ = studio
+    build_profile(api)
+    profile = api.get(ROOT_DAILY).json()["profile"]
+    assert "wan_profile" not in profile["automation"]
+    body = {key: profile[key] for key in ("plan_id", "plan_version", "local_time", "enabled", "automation")}
+    body["automation"] = dict(profile["automation"])  # Keep the original API response for comparison.
+    body["expected_version"] = profile["version"]
+    url = ROOT_DAILY + "/profile"
+    body["automation"]["wan_profile"] = "unqualified"
+    assert api.put(url, headers=UI, json=body).status_code == 422
+    for name in (daily_episode.daily_comfy.DETAIL, daily_episode.daily_comfy.PROFILE):
+        body["automation"]["wan_profile"] = name
+        saved = api.put(url, headers=UI, json=body)
+        assert saved.status_code == 200, saved.text
+        actual = api.get(ROOT_DAILY).json()["profile"]
+        assert actual["automation"].get("wan_profile", daily_episode.daily_comfy.PROFILE) == name
+        if name == daily_episode.daily_comfy.PROFILE:
+            assert actual["automation"] == profile["automation"]
+        summary = api.get("/api/accounts/gaming/social/autopilot").json()
+        assert summary["daily"]["wan_profile"] == name
+        body["expected_version"] = actual["version"]
 
 
 def test_pausing_saved_profile_blocks_new_steps_and_resumes_same_episode(studio, migrated):

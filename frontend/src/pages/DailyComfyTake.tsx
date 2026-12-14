@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import { useLocalCopy } from "./socialTools";
+import { detailProfile } from "./wanProfile";
 
 type Props = {root: string; slug: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
-const detailProfile = "wan-gguf-288x512/1";
+
 type State = {profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
   phase: string | null; prompt_id: string | null; take_sha256: string | null; reason: string | null};
 

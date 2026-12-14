@@ -76,7 +76,11 @@ class AssemblyBanner(BannerPolicy):
     color_recipe: Literal["review-sdr-v1"] | None = None
 
 
+WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
+
+
 class EpisodePolicy(Body):
+    wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     captions: StrictBool
@@ -272,7 +276,7 @@ def observe_prediction(slug: str, entry_id: Identifier, body: PredictionRequest,
 
 
 class ComfyRequest(ShotRequest):
-    profile: Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"] = daily_comfy.PROFILE
+    profile: WanProfile = daily_comfy.PROFILE
     provider: Literal["COMFYUI_LOCAL"]
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -483,7 +487,12 @@ def workspace(slug: str, request: Request, before: date | None = None):
 
 @router.put(ROOT + "/profile")
 def configure(slug: str, body: Profile, request: Request):
-    return _call(daily.configure, request.app.state.engine, slug, body.model_dump(mode="json"))
+    packet = body.model_dump(mode="json")
+    # Keep the byte shape of legacy preview policies. A mere save must not trip the
+    # immutable policy fence of an already scheduled episode.
+    if packet["automation"] and packet["automation"]["wan_profile"] == daily_comfy.PROFILE:
+        del packet["automation"]["wan_profile"]
+    return _call(daily.configure, request.app.state.engine, slug, packet)
 
 
 @router.post(ROOT + "/prepare")

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-const checkEpisode = (dedicated: boolean, withReference = false) => async ({ page }: { page: Page }) => {
+const checkEpisode = (dedicated: boolean, withReference = false, changeProfile = false) => async ({ page }: { page: Page }) => {
   const language = withReference ? "ru" : "en";
   const fixtures = fixtureResponses();
   fixtures["/api/ui/preferences"] = { language };
@@ -99,6 +99,18 @@ const checkEpisode = (dedicated: boolean, withReference = false) => async ({ pag
     await expect(launch).toContainText("9:16 · 15 s");
     await expect(launch).toContainText("Local ComfyUI · Wan");
   }
+  const quality = daily.getByLabel("Wan profile for all scenes");
+  await expect(quality).toHaveValue("wan-gguf-144x256/1");
+  if (changeProfile) {
+    await quality.selectOption("wan-gguf-288x512/1");
+    await expect(daily.getByLabel("Episode to launch")).toContainText("144 × 256");
+    await daily.getByRole("button", { name: "Save profile", exact: true }).click();
+    await expect(daily.getByLabel("Episode to launch")).toContainText("288 × 512");
+    await page.reload();
+    await expect(quality).toHaveValue("wan-gguf-288x512/1");
+    expect(starts).toHaveLength(0);
+    return;
+  }
   await daily.getByLabel("Production day · UTC").fill("2026-12-11");
   const button = daily.getByRole("button", { name: "Create episode", exact: true });
   try {
@@ -129,3 +141,5 @@ const checkEpisode = (dedicated: boolean, withReference = false) => async ({ pag
 test("FIXTURE Social Hub Daily starts one episode and links its exact Review item", checkEpisode(false));
 test("FIXTURE the dedicated Daily page starts one episode and links its exact Review item", checkEpisode(true));
 test("FIXTURE a storyboard with references guides the operator to manual assembly", checkEpisode(true, true));
+
+test("Daily pins the selected local Wan preset only on save and restores it", checkEpisode(true, false, true));
