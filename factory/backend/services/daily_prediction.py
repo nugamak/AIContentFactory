@@ -71,6 +71,8 @@ def enqueue(engine, slug, entry, body):
             daily.fail("PREDICTION_RELOAD")
         if previous and previous.state not in ("COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"):
             daily.fail("PREDICTION_IN_PROGRESS")
+        from factory.backend.services.media_generation import check_prediction_owner
+        check_prediction_owner(conn, body["prediction"], ref, body["model"])
         # A shared provider credential must never reassign another shot's prediction.
         owner = conn.scalar(select(jobs.c.payload).where(
             jobs.c.stage == STAGE, jobs.c.payload["prediction"].as_string() == body["prediction"]
@@ -123,20 +125,7 @@ def observe(ctx):
             shot, saved = _check(ctx, conn)
             if saved:
                 return saved
-            blob = CreativeReference.__table__
-            digest = receipt["sha256"]
-            current = conn.scalar(select(blob.c.data).where(blob.c.account_id == p["account_id"], blob.c.digest == digest))
-            if current is None:
-                conn.execute(blob.insert().values(account_id=p["account_id"], digest=digest,
-                                                  data=data, media_type="video/mp4"))
-            elif current != data:
-                daily.fail("CUT_TAKE_CHANGED")
-            grant = {k: p[k] for k in ("packet_sha256", "scene_id", "direction_sha256", "rights", "evidence",
-                                        "prompt_sha256", "model", "plan_version")}
-            grant.update(digest=digest, provider=receipt["provider"], provider_job_id=p["prediction"],
-                         input_sha256=receipt["input_sha256"], fictional_visual_only=True)
-            result = returned_take.attach(conn, p["account_id"], p["packet_sha256"], shot, grant)
-            result.update(phase="ATTACHED", size_bytes=len(data), input_sha256=receipt["input_sha256"])
+            result = attach_result(conn, p, shot, receipt, data)
             conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=result))
         return result
     except replicate_result.ResultError as exc:
@@ -148,3 +137,21 @@ def observe(ctx):
         raise PermanentJobError(exc.code) from None
     except OSError:
         raise PermanentJobError("PREDICTION_LOCAL_IO") from None
+
+
+def attach_result(conn, p, shot, receipt, data):
+    blob = CreativeReference.__table__
+    digest = receipt["sha256"]
+    current = conn.scalar(select(blob.c.data).where(blob.c.account_id == p["account_id"], blob.c.digest == digest))
+    if current is None:
+        conn.execute(blob.insert().values(account_id=p["account_id"], digest=digest,
+                                          data=data, media_type="video/mp4"))
+    elif current != data:
+        daily.fail("CUT_TAKE_CHANGED")
+    grant = {k: p[k] for k in ("packet_sha256", "scene_id", "direction_sha256", "rights", "evidence",
+                                "prompt_sha256", "model", "plan_version")}
+    grant.update(digest=digest, provider=receipt["provider"], provider_job_id=p["prediction"],
+                 input_sha256=receipt["input_sha256"], fictional_visual_only=True)
+    result = returned_take.attach(conn, p["account_id"], p["packet_sha256"], shot, grant)
+    result.update(phase="ATTACHED", size_bytes=len(data), input_sha256=receipt["input_sha256"])
+    return result

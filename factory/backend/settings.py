@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     retry_cap_s: float = 600.0
     cpu_workers: int = Field(default=1, ge=0, le=4)
     net_workers: int = Field(default=1, ge=0, le=2)
+    media_generation_enabled: bool = False  # Extra session scope, never a budget grant.
     desktop_replicate_only: bool = False  # Limits NET leases, never starts a worker.
     desktop_discovery_only: bool = False  # Session restriction, never a permission to start workers.
     pub_workers: int = Field(default=1, ge=0, le=1)

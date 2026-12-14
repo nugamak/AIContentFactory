@@ -30,7 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
-        desktop_discovery_only=False, desktop_replicate_only=False,
+        desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -204,7 +204,18 @@ def main() -> None:
     error: list[str] = []
 
     speech_source = None
+    generation_session = False
     if sys.argv[1:] == ["--replicate"]:
+        from factory.backend.services.media_generation import PERMIT
+
+        if (local_settings(PROJECT_ROOT).data_dir / PERMIT).is_file():
+            generation_session = messagebox.askyesno(
+                "Replicate · разрешённые сцены",
+                "Включить также создание оплачиваемых дублей Wan по отдельному разрешению владельца? "
+                "Могут продолжиться подтверждённые задания. Передаётся текст сцены. "
+                "Оценка 0,05 USD за дубль. Нет — только получение уже созданных дублей.",
+                parent=root, default="no")
+    if sys.argv[1:] == ["--replicate"] and not generation_session:
         if not messagebox.askokcancel(
             "Replicate · один запуск",
             "Проверять существующие задания Replicate и получать готовые дубли? "
@@ -252,6 +263,9 @@ def main() -> None:
             with reserve(settings) as sock:
                 if settings.desktop_replicate_only:
                     session = "Replicate · проверка готовых дублей · CPU · без публикации"
+                    if generation_session:
+                        settings.media_generation_enabled = True
+                        session = "Replicate · разрешённая генерация Wan · без публикации"
                 if settings.desktop_discovery_only:
                     session = "Discovery · поиск и оригиналы · CPU · без публикации"
                     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")

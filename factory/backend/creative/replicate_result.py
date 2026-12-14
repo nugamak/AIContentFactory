@@ -24,7 +24,7 @@ MAX_TAKE = 4 * 1024 * 1024
 _DELIVERY = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*replicate\.delivery")
 
 
-def _read(transport, url, cap, deadline, *, token=None):
+def _read(transport, url, cap, deadline, *, token=None, create=None):
     remaining = deadline - monotonic()
     if remaining <= 0:
         raise ResultError("RESULT_TIMEOUT")
@@ -32,11 +32,11 @@ def _read(transport, url, cap, deadline, *, token=None):
     if token:
         headers["Authorization"] = f"Bearer {token}"
     # A transport sends exactly this request. No client URL logging, redirects or shared cookies.
-    request = httpx.Request("GET", url, headers=headers,
+    request = httpx.Request("GET" if create is None else "POST", url, headers=headers, json=create,
                             extensions={"timeout": httpx.Timeout(min(15, remaining)).as_dict()})
     response = transport.handle_request(request)
     try:
-        if response.status_code != 200:
+        if response.status_code not in ((201, 202) if create is not None else (200,)):
             raise ResultError("PREDICTION_READ_FAILED" if token else "DELIVERY_READ_FAILED")
         if response.headers.get("content-encoding", "identity").lower() != "identity":
             raise ResultError("RESULT_ENCODING_UNSUPPORTED")
@@ -76,10 +76,7 @@ def _output(record, prediction, model):
     return url
 
 
-def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_prompt_sha256: str | None = None) -> dict:
-    """No create, polling, automatic retry, rights assignment or write to the Factory database."""
-    if not re.fullmatch(r"[a-z0-9]{1,64}", prediction) or not re.fullmatch(r"[\w.-]{1,80}/[\w.-]{1,80}", model, re.ASCII):
-        raise ResultError("INVALID_PREDICTION_OR_MODEL")
+def check_destination(out: Path) -> Path:
     try:
         out = local_path(out)
     except ValueError:
@@ -91,6 +88,15 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_pro
         raise ResultError("RESULT_SHORTER_PATH_REQUIRED")
     if out.suffix.lower() != ".mp4" or not out.parent.is_dir() or out.exists() or out.is_symlink():
         raise ResultError("NEW_MP4_PATH_REQUIRED")
+    return out
+
+
+def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_prompt_sha256: str | None = None,
+          expected_input: dict | None = None) -> dict:
+    """No create, polling, automatic retry, rights assignment or write to the Factory database."""
+    if not re.fullmatch(r"[a-z0-9]{1,64}", prediction) or not re.fullmatch(r"[\w.-]{1,80}/[\w.-]{1,80}", model, re.ASCII):
+        raise ResultError("INVALID_PREDICTION_OR_MODEL")
+    out = check_destination(out)
     token = read_credential("replicate", "REPLICATE_API_TOKEN")
     if not token:
         raise ResultError("REPLICATE_CREDENTIAL_REQUIRED")
@@ -106,6 +112,8 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_pro
                 prompt = inputs.get("prompt") if isinstance(inputs, dict) else None
                 if not isinstance(prompt, str) or hashlib.sha256(prompt.encode()).hexdigest() != expected_prompt_sha256:
                     raise ResultError("PREDICTION_PROMPT_MISMATCH")
+            if expected_input is not None and record.get("input") != expected_input:
+                raise ResultError("PREDICTION_INPUT_MISMATCH")
             media = _read(transport, url, MAX_TAKE, deadline)
     except httpx.TimeoutException:
         raise ResultError("RESULT_TIMEOUT") from None
@@ -122,6 +130,12 @@ def fetch(prediction: str, model: str, out: Path, ffprobe: Path, *, expected_pro
             if (len(video) != 1 or video[0]["codec_name"] != "h264"
                     or not 0 < video[0]["width"] * video[0]["height"] <= 16_777_216):
                 raise ResultError("DAILY_H264_MP4_REQUIRED")
+            if expected_input is not None:
+                stream = video[0]
+                size = (480, 832) if expected_input["aspect_ratio"] == "9:16" else (832, 480)
+                if ((stream["width"], stream["height"]) != size or int(stream["nb_frames"]) != 81
+                        or not 5 <= float(stream["duration"]) <= 5.1):
+                    raise ResultError("PREDICTION_PROFILE_MISMATCH")
         except (ReviewError, KeyError, TypeError, ValueError):
             raise ResultError("DAILY_H264_MP4_REQUIRED") from None
         digest = sha256_file(path)

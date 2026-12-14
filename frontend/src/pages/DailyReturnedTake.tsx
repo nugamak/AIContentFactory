@@ -1,3 +1,4 @@
+import { DailyGeneration } from "./DailyGeneration";
 import { useEffect, useRef, useState } from "react";
 import { DailyPrediction } from "./DailyPrediction";
 import { api, errorMessage } from "../api/client";
@@ -70,6 +71,8 @@ export function DailyReturnedTake({root, slug, packet, scene, direction, prompt,
   return <details>
     <summary>{t("Импортировать дубль от исполнителя", "Import a take from a provider")}</summary>
     <label>{t("Задание этой сцены", "Prompt for this shot")}<textarea readOnly value={prompt} rows={3}/></label>
+    <DailyGeneration key={root + packet + scene + direction} root={root} packet={packet} scene={scene}
+      direction={direction} prompt={prompt} disabled={disabled || busy} refresh={refresh} imported={imported}/>
     <DailyPrediction key={root + packet + scene} root={root} packet={packet} scene={scene} direction={direction}
       disabled={disabled || busy} refresh={refresh} imported={imported}/>
     <p>{t("Выберите полученный MP4 до 4 МиБ. Монтаж использует только изображение. Озвучку можно добавить отдельно.",
