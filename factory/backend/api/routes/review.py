@@ -324,8 +324,11 @@ def youtube_package_preview(slug: str, item_id: ID, edit_id: ID, connection_id: 
                                                               connection_id, **body.model_dump()))
 
 
-class MarkedPackageConfirmation(YouTubePackagePreviewBody):
+class MarkedPackage(YouTubePackagePreviewBody):
     marker: str = Field(pattern="^" + MARKER_PATTERN + "$")
+
+
+class MarkedPackageConfirmation(MarkedPackage):
     expected_current: Annotated[str, Field(pattern="^" + MARKER_PATTERN + "$")] | None
 
 
@@ -355,6 +358,21 @@ def youtube_marker_confirmation(slug: str, item_id: ID, edit_id: ID, connection_
                                               body.expected_generation, write=True) as (conn, receipt):
             return youtube_markers.confirm(conn, receipt, video, body.marker, body.expected_current)
     return _call(confirm)
+
+
+@router.post(_PREPARATION + "/youtube-confirmation-export")
+def youtube_confirmation_export(slug: str, item_id: ID, edit_id: ID, connection_id: ID, body: MarkedPackage,
+                                request: Request, response: Response) -> dict:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+
+    def export():
+        video = body.private_video()
+        # Serialize the approval, marker and attempt checks with confirmation and claim.
+        with publications.checked_preparation(engine, paths, account, item_id, edit_id, connection_id,
+                                              body.expected_generation, write=True) as (conn, receipt):
+            return youtube_markers.export_confirmation(conn, receipt, video, body.marker)
+    return _call(export)
 
 
 @router.post("/content-items/{item_id}/review")

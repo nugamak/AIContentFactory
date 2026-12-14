@@ -14,6 +14,7 @@ type Package = {
     status: { privacyStatus: string; selfDeclaredMadeForKids?: boolean; containsSyntheticMedia?: boolean };
   };
 };
+type Confirmation = Pick<Package, "receipt" | "video"> & {confirmed: boolean; marker: string};
 type Offer = Package & { marker: string; current_marker: string | null };
 type PreviewReply = Package & Partial<Pick<Offer, "marker" | "current_marker">>;
 const markerPattern = /^aicf:[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$/;
@@ -59,7 +60,7 @@ export function YouTubePackagePreview({ url, receipt, c }: {
   const [marked, setMarked] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [phase, setPhase] = useState<"idle" | "busy" | "ready" | "invalid" | "changed" | "failed" |
-    "confirming" | "confirmed" | "markerChanged" | "markerSize" | "markerExists" | "locked" | "uncertain">("idle");
+    "confirming" | "confirmed" | "exporting" | "markerChanged" | "markerSize" | "markerExists" | "locked" | "uncertain">("idle");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -118,7 +119,7 @@ export function YouTubePackagePreview({ url, receipt, c }: {
     setPhase("confirming");
     const { snippet, status } = offer.video;
     try {
-      const result = await api<{ confirmed: boolean; marker: string; receipt: PreparationReceipt; video: Package["video"] }>(
+      const result = await api<Confirmation>(
         url + "/youtube-marker-confirmation", "PUT", {
           expected_generation: receipt.generation, marker: offer.marker, expected_current: offer.current_marker,
           title: snippet.title, description: snippet.description, made_for_kids: status.selfDeclaredMadeForKids,
@@ -139,7 +140,41 @@ export function YouTubePackagePreview({ url, receipt, c }: {
     }
   }
 
-  const message = { idle: "", busy: c.packageChecking, ready: c.packageReady, invalid: c.packageInvalid,
+  async function download() {
+    if (!offer || phase !== "confirmed" || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPhase("exporting");
+    const { snippet, status } = offer.video;
+    try {
+      const result = await api<Confirmation>(url + "/youtube-confirmation-export", "POST", {
+        expected_generation: receipt.generation, marker: offer.marker,
+        title: snippet.title, description: snippet.description, made_for_kids: status.selfDeclaredMadeForKids,
+        contains_synthetic_media: status.containsSyntheticMedia,
+      }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (result?.confirmed !== true || result.marker !== offer.marker || !samePreparation(result.receipt, receipt) ||
+          !sameVideo(result.video, snippet.title, snippet.description, status.selfDeclaredMadeForKids, status.containsSyntheticMedia)) {
+        setPhase("markerChanged");
+        return;
+      }
+      const file = new Blob([JSON.stringify(result)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.download = "youtube-private-" + receipt.sha256.slice(0, 12) + "-v" + receipt.generation + ".json";
+      link.href = URL.createObjectURL(file);
+      try { link.click(); } finally { window.setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
+      setPhase("confirmed");
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (error instanceof ApiError && error.code === "SUBMISSION_ALREADY_CLAIMED") setPhase("locked");
+        else setPhase(error instanceof ApiError && [404, 409].includes(error.status) ? "markerChanged" : "failed");
+      }
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }
+
+  const message = { exporting: c.markerDownloadBusy, idle: "", busy: c.packageChecking, ready: c.packageReady, invalid: c.packageInvalid,
     changed: c.prepareChanged, failed: c.packageFailed, confirming: c.markerSaving, confirmed: c.markerSaved,
     markerChanged: c.markerChanged, markerSize: c.markerSize, markerExists: c.markerExists,
     locked: c.markerLocked, uncertain: c.markerUncertain }[phase];
@@ -153,12 +188,16 @@ export function YouTubePackagePreview({ url, receipt, c }: {
       <DeclarationField label={c.packageAudience} value={audience} change={setAudience} c={c} />
       <DeclarationField label={c.packageSynthetic} value={synthetic} change={setSynthetic} c={c} />
       <label><input type="checkbox" checked={marked} onChange={event => setMarked(event.target.checked)} /> {c.markerOption}</label>
-      <div><Button type="submit" aria-disabled={phase === "busy" || phase === "confirming"}>{c.packageCheck}</Button></div>
+      <div><Button type="submit" aria-disabled={phase === "busy" || phase === "confirming" || phase === "exporting"}>{c.packageCheck}</Button></div>
       {offer && <>
         <label className="review-field">{c.markerFinalText}
           <textarea readOnly rows={4} value={offer.video.snippet.description} />
         </label>
         <div><Button type="button" aria-disabled={phase !== "ready"} onClick={() => void confirm()}>{c.markerConfirm}</Button></div>
+        {(phase === "confirmed" || phase === "exporting") && <div>
+          <Button type="button" aria-disabled={phase === "exporting"} onClick={() => void download()}>{c.markerDownload}</Button>
+          <p className="review-muted">{c.markerDownloadNote}</p>
+        </div>}
       </>}
       <p role="status" aria-atomic="true" className="review-muted">{message}</p>
     </form>

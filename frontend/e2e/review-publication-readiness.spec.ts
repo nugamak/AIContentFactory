@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { ReviewRun } from "../src/review/types";
 import { fixtureResponses, reviewFixture } from "./fixtures/review-r409";
@@ -318,7 +319,7 @@ async function openPackage(page: Page, respond: (route: Route, receipt: Record<s
     }
     if (marked) {
       const confirmation = url === path + "/youtube-marker-confirmation";
-      if (!confirmation) expect(url).toBe(path + "/youtube-marker-preview");
+      if (!confirmation) expect([path + "/youtube-marker-preview", path + "/youtube-confirmation-export"]).toContain(url);
       expect(route.request().method()).toBe(confirmation ? "PUT" : "POST");
     } else {
       expect(url).toBe(path + "/youtube-package-preview");
@@ -345,11 +346,18 @@ for (const lang of ["ru", "en"]) {
     const video = { snippet: { title, description }, status: { privacyStatus: "private" } };
     const methods: string[] = [];
     let saved = false;
+    let boundReceipt: Record<string, unknown> | undefined;
     let finish!: () => void;
     const release = new Promise<void>(r => { finish = r; });
     await openPackage(page, async (route, receipt) => {
       const req = route.request();
       methods.push(req.method());
+      if (new URL(req.url()).pathname.endsWith("/youtube-confirmation-export")) {
+        expect(saved).toBe(true);
+        expect(req.postDataJSON()).toEqual({ title, description, expected_generation: 2, marker });
+        boundReceipt = receipt;
+        return route.fulfill({ json: { confirmed: true, marker, receipt, video } });
+      }
       if (req.method() === "PUT") {
         expect(req.postDataJSON()).toEqual({ title, description, expected_generation: 2, marker, expected_current: null });
         await release;
@@ -371,6 +379,8 @@ for (const lang of ["ru", "en"]) {
     await expect(display).toHaveValue(description);
     await expect(display).toHaveAttribute("readonly", "");
     const confirm = page.getByRole("button", {name: ru ? "Подтвердить именно это описание" : "Confirm this exact description"});
+    const download = page.getByRole("button", {name: ru ? "Скачать подтверждение JSON" : "Download confirmation JSON"});
+    await expect(download).toHaveCount(0);
     await confirm.press("Enter");
     await expect(confirm).toBeDisabled();
     await page.keyboard.press("Space");
@@ -379,12 +389,20 @@ for (const lang of ["ru", "en"]) {
     await expect(notice).toBeVisible();
     await expect(confirm).toBeFocused();
     expect(methods).toEqual(["POST", "PUT"]);
+    const next = page.waitForEvent("download");
+    await download.press("Enter");
+    const file = await next;
+    expect(file.suggestedFilename()).toBe("youtube-private-cccccccccccc-v2.json");
+    expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual({confirmed:true, marker, receipt:boundReceipt, video});
+    await check.press("Enter");
+    await expect(download).toBeVisible();
     await draft.fill(text + "!");
+    await expect(download).toHaveCount(0);
     await expect(display).toHaveCount(0);
     await expect(confirm).toHaveCount(0);
     await expect(notice).toHaveCount(0);
     await expect(draft).toHaveValue(text + "!");
-    expect(methods).toEqual(["POST", "PUT"]);
+    expect(methods).toEqual(["POST", "PUT", "POST", "POST"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
