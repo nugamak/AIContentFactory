@@ -34,6 +34,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
   const [staged, setStaged] = useState(false);
   const [sourceDigest, setSourceDigest] = useState<string>();
   const [duplicate, setDuplicate] = useState<CurrentRights | null>(null);
+  const [instagram, setInstagram] = useState("");
   const [rightsClass, setRightsClass] = useState<RightsClass | "">("");
   const [basis, setBasis] = useState("");
   const [evidence, setEvidence] = useState("");
@@ -57,6 +58,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
     setDuplicate(null);
     setConfirmed(false);
     setRightsClass("");
+    setInstagram("");
     setBasis("");
     setEvidence("");
     setFile(assignment?.prepared?.file ?? null);
@@ -144,7 +146,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
     const rights: RunRights = duplicate
       ? { confirm_current: true, expected_rights_version: duplicate.version }
       : { class: rightsClass as RightsClass, basis: basis.trim() || null, evidence_note: evidence.trim() || null };
-    const body = { upload_id: uploadId, rights };
+    const body = { upload_id: uploadId, rights, ...(instagram.trim() ? { instagram_url: instagram.trim() } : {}) };
     let attempt = lastAttempt.current;
     if (!attempt || JSON.stringify(attempt.body) !== JSON.stringify(body)) {
       attempt = { body, key: crypto.randomUUID(), sourceDigest };
@@ -173,6 +175,13 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           {duplicate
             ? <p>{c.duplicate} {c.rightsClasses[duplicate.class]} · v{duplicate.version}</p>
             : <>
+              {!assignment && <label className="field"><span className="field__label">{c.instagram}</span>
+                <input className="input" type="url" maxLength={120} value={instagram} disabled={!!busy}
+                  placeholder="https://www.instagram.com/reel/…/" onChange={event => {
+                    setInstagram(event.currentTarget.value); setConfirmed(false);
+                  }} />
+                <span className="faint">{c.instagramHint}</span>
+              </label>}
               <label className="field"><span className="field__label">{c.rights}</span>
                 <select className="select" value={rightsClass} disabled={!!busy} onChange={event => {
                   setRightsClass(event.currentTarget.value as RightsClass | ""); setConfirmed(false);
@@ -193,7 +202,8 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           <label className="row"><input type="checkbox" checked={confirmed} disabled={!!busy || (!duplicate && !rightsClass)}
             onChange={event => setConfirmed(event.currentTarget.checked)} />{c.confirmRights}</label>
           <div><Button variant="primary" onClick={start} disabled={!!busy || !confirmed ||
-            (!duplicate && (!rightsClass || (needsBasis && !basis.trim()) || (needsEvidence && !evidence.trim())))}>{c.start}</Button></div>
+            (!duplicate && (!rightsClass || (needsBasis && !basis.trim()) || (needsEvidence && !evidence.trim()) ||
+              (!!instagram.trim() && rightsClass === "UNKNOWN")))}>{c.start}</Button></div>
         </div>}
         {uploadId && <div><Button variant="ghost" disabled={!!busy} onClick={discard}>{c.discard}</Button></div>}
       </>}

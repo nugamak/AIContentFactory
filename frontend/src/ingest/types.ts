@@ -11,7 +11,7 @@ export type RunRights =
   | { class: RightsClass; basis: string | null; evidence_note: string | null }
   | { confirm_current: true; expected_rights_version: number };
 
-export interface FinalizeBody { upload_id: string; rights: RunRights }
+export interface FinalizeBody { upload_id: string; rights: RunRights; instagram_url?: string }
 export interface FinalizeAttempt { key: string; body: FinalizeBody; sourceDigest?: string }
 export interface StartedRun { id: string; state: string; replayed?: boolean }
 export interface RunJob { id: string; pipeline_id: string | null; stage: string; state: string }

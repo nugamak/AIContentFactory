@@ -397,12 +397,13 @@ export interface DiscoveryRun {
   id: string;
   profile_id: string;
   intent: "CLIP_SOURCE";
-  provider: "YOUTUBE";
+  provider: "YOUTUBE" | "INSTAGRAM";
   trigger: "MANUAL" | "SCHEDULED";
   requested_by: string;
   profile_version: number;
   state: RunState;
-  data_origin: "YOUTUBE_API" | "FIXTURE";
+  data_origin: "YOUTUBE_API" | "FIXTURE" | "LOCAL_IMPORT";
+  local_pipeline_id?: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -457,7 +458,7 @@ export interface ScoreComponent {
 
 export interface SourceView {
   id: string;
-  provider: "YOUTUBE";
+  provider: "YOUTUBE" | "INSTAGRAM";
   external_id: string;
   url: string;
   metadata_state: "AVAILABLE" | "UNAVAILABLE" | "PURGED";
