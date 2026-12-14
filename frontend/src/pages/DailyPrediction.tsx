@@ -8,7 +8,7 @@ type Props = {
   root: string; packet: string; scene: string; direction: string; disabled: boolean;
   refresh: () => Promise<unknown>; imported: {digest: string}[];
 };
-type Check = {observation: null | {
+type Check = {discovery_only: boolean; observation: null | {
   job_id: string; model: string; prediction: string; plan_version: number; state: string;
   phase: string | null; reason: string | null; take_sha256: string | null;
 }};
@@ -69,7 +69,10 @@ function Form({root, packet, scene, direction, disabled, refresh, imported}: Pro
     {(status.error || submit.error) && <p role="alert">{errorMessage(status.error ?? submit.error)}</p>}
     <Button variant="ghost" disabled={status.isFetching} onClick={() => void status.refetch()}>
       {t("Обновить локальный статус", "Refresh local status")}</Button>
-    <fieldset className="stack-sm" disabled={disabled || busy || status.isError || !status.data || submit.isPending}>
+    {status.data?.discovery_only && <p role="status">{t(
+      "В режиме Discovery доступен только локальный статус. Для получения дубля нужен отдельный запуск с NET-воркером.",
+      "Discovery mode only shows local status. Retrieval requires a separate session with a general NET worker.")}</p>}
+    <fieldset className="stack-sm" disabled={disabled || status.data?.discovery_only || busy || status.isError || !status.data || submit.isPending}>
       <legend>Replicate</legend>
       <label>Prediction ID<input value={id} maxLength={64} onChange={e => { setPrediction(e.target.value); setConfirmed(false); }}/></label>
       <label>{t("Модель", "Model")}<input placeholder="owner/model" value={name} maxLength={161}
