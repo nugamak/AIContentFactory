@@ -74,14 +74,17 @@ def _espeak(settings: Settings, profile: VoiceProfile, text: str, output: Path) 
                    stderr=subprocess.DEVNULL, check=True, timeout=15)
 
 
-def synthesize(settings: Settings, profile: VoiceProfile, text: str, seconds: int) -> bytes:
+def synthesize(settings: Settings, profile: VoiceProfile, text: str, seconds: int, *,
+               recipe: str | None = None) -> bytes:
+    if recipe is not None and profile not in piper_speech.VOICES:
+        raise service.AvatarError("AVATAR_TTS_UNCONFIGURED", 422)
     if not any(char.isalnum() for char in text) or "\0" in text:
         raise service.AvatarError("AVATAR_TTS_TEXT_INVALID", 422)
     try:
         with TemporaryDirectory(prefix="factory-speech-") as directory:
             output = Path(directory) / "speech.wav"
             if profile in piper_speech.VOICES:
-                piper_speech.render(settings, profile, text, output)
+                piper_speech.render(settings, profile, text, output, recipe=recipe)
             else:
                 _espeak(settings, profile, text, output)
             with output.open("rb") as wav:

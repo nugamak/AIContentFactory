@@ -107,6 +107,7 @@ def test_locked_motion_is_one_daily_episode(studio, migrated, monkeypatch):
     assert start(evidence="Different").status_code == 409
     queue = JobQueue(engine)
     parent = queue.lease("local", ResourceClass.CPU, job_id=first.json()["job_id"])
+    assert parent.payload["policy"]["speech_recipe"] == "piper-denis-stable/1"
     queue.start(parent)
     ctx = JobContext(parent, settings, engine, "local", None)
     for _ in range(2):

@@ -68,7 +68,7 @@ def _motion_offer(conn, settings, slug, packet):
     if not motion:
         return None
     directions = daily_dialogue.directions(conn, settings, slug, packet)
-    if len(directions) != 3 or not all(d["voice"].startswith("piper-") for d in directions.values()):
+    if len(directions) != 3 or not all(d["voice"] == "piper-denis-ru/1" for d in directions.values()):
         return None
     configured = (settings.gpu_enabled and settings.comfy_local_port is not None
                   and bool(settings.desktop_cycle_sha) and all(d["available"] for d in directions.values()))
@@ -109,7 +109,8 @@ def start_motion(engine, settings, slug, entry, body):
         if (not offer or packet["packet_sha256"] != body["packet_sha256"]
                 or any(offer[k] != body[k] for k in ("prop_sha256", "recipe"))):
             daily.fail("CUT_PACKET_STALE")
-        policy = {"wan_profile": daily_comfy.DETAIL, "rights": "OWN", "evidence": body["evidence"], "captions": True}
+        policy = {"wan_profile": daily_comfy.DETAIL, "rights": "OWN", "evidence": body["evidence"],
+                  "captions": True, "speech_recipe": speech.piper_speech.STABLE_LINE}
         motion = {k: offer[k] for k in ("prop_sha256", "recipe", "moves")}
         payload = {"account": account, "slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
                    "template_sha256": packet["plan_sha256"], "motion": motion, "policy": policy}
@@ -264,7 +265,9 @@ def _line(ctx, packet, scene):
     if not direction or not direction["available"] or not direction["voice"].startswith("piper-"):
         daily.fail("EPISODE_PINNED_PIPER_REQUIRED")
     try:
-        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"])
+        recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
+        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
+                                  **({"recipe": recipe} if recipe else {}))
     except avatar.AvatarError as exc:
         daily.fail(exc.code, exc.status)
     return direction, audio

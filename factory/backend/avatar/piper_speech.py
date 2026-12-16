@@ -42,7 +42,10 @@ def verified_paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
     return exe, model, config
 
 
-def render(settings: Settings, profile: str, text: str, output: Path) -> None:
+STABLE_LINE = "piper-denis-stable/1"
+
+
+def render(settings: Settings, profile: str, text: str, output: Path, *, recipe: str | None = None) -> None:
     if not _slot.acquire(blocking=False):
         raise AvatarError("AVATAR_TTS_BUSY", 409)
     try:
@@ -50,8 +53,13 @@ def render(settings: Settings, profile: str, text: str, output: Path) -> None:
         # A UTF-8 input file avoids Windows console encoding and keeps speech out of process arguments.
         source = output.with_name("line.txt")
         source.write_text(text, encoding="utf-8")
-        result = ffmpeg.run(exe, ["--model", str(model), "--input-file", source.name, "--output-file", output.name],
-                            cwd=output.parent, timeout=45)
+        args = ["--model", str(model), "--input-file", source.name, "--output-file", output.name]
+        if recipe is not None:
+            if recipe != STABLE_LINE or profile != "piper-denis-ru/1":
+                raise AvatarError("AVATAR_TTS_UNCONFIGURED", 422)
+            # Fixed phoneme durations and noise. Leave headroom for resampling and AAC.
+            args.extend(["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60"])
+        result = ffmpeg.run(exe, args, cwd=output.parent, timeout=45)
         if not result.ok:
             raise AvatarError("AVATAR_TTS_FAILED", 503)
     finally:

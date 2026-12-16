@@ -60,6 +60,8 @@ Windows startup and clean-machine installation are separate acceptance tasks.
 The first recipe, `paper-current/2`, is intentionally narrow.
 
 - Use a Russian vertical plan with a fictional narrator and pinned Russian Piper voice.
+  The episode pins the Denis voice with both noise scales set to zero and
+  volume 0.60 for AAC headroom. This does not change older speech jobs.
   Bind the same owned object PNG to three direct five-second scenes. Give each a
   short spoken line, a stream setting and one unambiguous movement. Use one
   red folded paper boat with a bright triangular centre, on blue-green water,
