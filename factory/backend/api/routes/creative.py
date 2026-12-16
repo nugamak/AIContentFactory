@@ -1,12 +1,13 @@
 """Account-scoped offline authoring. Only explicit writes append creative revisions."""
 from datetime import datetime, timezone
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from factory.backend.api import deps
 from factory.backend.core.ids import hash_payload, sha256_hex
@@ -17,7 +18,6 @@ from factory.backend.database.models import Account
 
 router = APIRouter(prefix="/api/accounts/{slug}/creative-library", tags=["creative-library"])
 Read = Annotated[Session, Depends(deps.read_session)]
-Write = Annotated[Session, Depends(deps.write_session)]
 Kind = Literal["character","consent","plan"]
 
 
@@ -128,10 +128,23 @@ def save_character(slug: str,key: UUID,body: Character,session: VersionWrite,exp
     return append(session,aid,"character",key,expected,payload)
 
 
-@router.post("/references")
-async def save_reference(slug: str,request: Request,session: Write,media: Literal["image","audio","video"],
-                         rights: Literal["OWN","LICENSED"]):
-    aid=owner(session,slug)
+class _Upload(NamedTuple):
+    account_id: str
+    data: bytes
+    media_type: str
+    rights: str
+    digest: str
+
+
+def _upload_owner(request: Request, slug: str) -> str:
+    with request.app.state.session_factory() as session:
+        return owner(session, slug)
+
+
+async def _read_reference(slug: str, request: Request, media: Literal["image","audio","video"],
+                          rights: Literal["OWN","LICENSED"]) -> _Upload:
+    # Finish the account read before streaming. Another request may commit during the upload.
+    aid = await run_in_threadpool(_upload_owner, request, slug)
     limit=4*1024*1024
     data=bytearray()
     async for chunk in request.stream():
@@ -145,14 +158,25 @@ async def save_reference(slug: str,request: Request,session: Write,media: Litera
     elif data[4:8]==b"ftyp": media_type="video/mp4"
     if not media_type or media_type.split("/")[0]!=media:
         fail(422,"LOCAL_MEDIA_TYPE_UNSUPPORTED")
-    digest=sha256_hex(bytes(data))
-    if not session.get(CreativeReference,(aid,digest)):
-        session.add(CreativeReference(account_id=aid,digest=digest,media_type=media_type,data=bytes(data)))
+    content = bytes(data)
+    return _Upload(aid, content, media_type, rights, sha256_hex(content))
+
+
+@router.post("/references")
+def save_reference(slug: str, upload: Annotated[_Upload, Depends(_read_reference)], session: VersionWrite):
+    # Resolve the body dependency first, then reserve the writer for the check and insert only.
+    aid = owner(session, slug)
+    if aid != upload.account_id:
+        fail(409, "REFERENCE_SAVE_CONFLICT")
+    if not session.get(CreativeReference, (aid, upload.digest)):
+        session.add(CreativeReference(account_id=aid, digest=upload.digest,
+                                      media_type=upload.media_type, data=upload.data))
         try:
             session.flush()
         except IntegrityError:
             fail(409,"REFERENCE_SAVE_CONFLICT")
-    return {"digest":digest,"media":media,"bytes":len(data),"rights":rights}
+    return {"digest":upload.digest, "media":upload.media_type.split("/")[0],
+            "bytes":len(upload.data), "rights":upload.rights}
 
 
 def compile_checked(session,aid,slug,plan):
