@@ -56,6 +56,22 @@ def test_local_match_is_idempotent_account_scoped_and_never_a_live_search(client
         assert a["producer"]["discovery_run_id"] == run["id"]
 
 
+def test_before_upload_only_the_same_account_can_recover_its_own_run(client, engine):
+    path = "/api/accounts/{}/pipeline-runs/youtube-originals/" + ID
+    absent = {"linked": False, "original_run_id": None}
+    assert client.get(path.format("gaming")).json() == absent
+    assert client.get(path.format("nobody")).status_code == 404
+    assert client.get(path.format("gaming") + "x").status_code == 422
+    assert not rows(engine, Source)
+    first = finalize(client, staged_upload(client), youtube_url=WATCH)
+    for _ in range(2):
+        found = client.get(path.format("gaming"))
+        assert found.headers["cache-control"] == "no-store"
+        assert found.json() == {"linked": True, "original_run_id": first.json()["id"]}
+        assert client.get(path.format("food")).json() == absent
+    assert len(rows(engine, DiscoveryRun)) == len(rows(engine, Job)) == len(rows(engine, PipelineRun)) == 1
+
+
 def test_invalid_or_unlicensed_links_create_nothing(client, engine):
     uid = staged_upload(client)
     for url in (ID, WATCH + "&key=example", WATCH + "&v=" + ID, WATCH + "#t=30", WATCH[:-1],
