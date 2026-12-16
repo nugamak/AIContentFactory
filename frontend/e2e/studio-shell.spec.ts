@@ -469,3 +469,116 @@ test("FIXTURE graphite navigation contrast and Review screenshots", async ({ pag
   await page.screenshot({ path: testInfo.outputPath("review-mobile.png") });
   readOnly(audit);
 });
+
+const glassUrl = reviewUrl + "&sidebar=glass";
+
+for (const language of ["en", "ru"] as const) {
+  test(`FIXTURE glass rail preserves destinations, account scope and focus (${language})`, async ({ page }) => {
+    const audit = await shellFixture(page, language);
+    await page.goto(glassUrl);
+    const nav = page.locator("#studio-navigation");
+    const toggle = nav.locator(".glass-sidebar__expand");
+    const links = nav.getByRole("link");
+    const current = nav.locator('a[aria-current="page"]');
+    const paths = () => links.evaluateAll(nodes => nodes.map(n => n.getAttribute("href")).sort());
+    await expect(links).toHaveCount(expectedPaths().length);
+    expect(await paths()).toEqual(expectedPaths().sort());
+    await expect(current).toHaveAttribute("href", "/a/gaming/review");
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toHaveAccessibleName(language === "ru" ? "Развернуть боковую панель" : "Expand sidebar");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.locator(".glass-sidebar__link-label").first()).toBeHidden();
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAccessibleName(language === "ru" ? "Свернуть боковую панель" : "Collapse sidebar");
+    await expect(current).toHaveText(language === "ru" ? "Студия клипов" : "Review studio");
+    await page.locator(".acct-select__control").selectOption("food");
+    await expect(page).toHaveURL(/\/a\/food\/review$/);
+    expect(await paths()).toEqual(expectedPaths("food").sort());
+    await expect(current).toHaveAttribute("href", "/a/food/review");
+    await expect(nav.locator(".glass-sidebar__account-link")).toContainText("FIXTURE Food");
+    await expect(page.locator("main")).toBeFocused();
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Tab");
+    await expect(links.first()).toBeFocused();
+    await expect(links.first().locator(".glass-sidebar__link-label")).toBeInViewport({ ratio: 1 });
+    await nav.locator('a[href="/queue"]').press("Enter");
+    await expect(page).toHaveURL(/\/queue$/);
+    await expect(current).toHaveAttribute("href", "/queue");
+    await expect(page.locator("main")).toBeFocused();
+    expect(await paths()).toEqual(expectedPaths("food").sort());
+    readOnly(audit);
+  });
+}
+
+test("FIXTURE glass drawer keeps labels, keyboard wrap and focus across breakpoints", async ({ page }) => {
+  const audit = await shellFixture(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(glassUrl);
+  const nav = page.locator("#studio-navigation");
+  const menu = page.locator(".topbar__menu");
+  const close = nav.getByRole("button", { name: "Close navigation" });
+  const toggle = nav.locator(".glass-sidebar__expand");
+  const last = nav.locator('a[href="/settings"]');
+  await toggle.focus();
+  for (const width of [960, 390, 320]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 700 : 640 });
+    await expect(nav).toBeHidden();
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(close).toBeFocused();
+    await expect(toggle).toBeHidden();
+    await expect(nav.locator(".glass-sidebar__link-label").first()).toBeVisible();
+    await expect(page.locator(".shell__main")).toHaveAttribute("inert", "");
+    await expect(nav).toHaveCSS("transition-duration", "0s");
+    await page.keyboard.press("Shift+Tab");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    await expect(nav).toBeHidden();
+  }
+  await menu.click();
+  await page.locator(".scrim").click({ position: { x: 310, y: 380 } });
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await nav.locator('a[href="/queue"]').click();
+  await expect(nav).toBeHidden();
+  await expect(page.locator("main")).toBeFocused();
+  await expect(page.locator(".shell__main")).not.toHaveAttribute("inert");
+  await menu.click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await expect(page.locator("main")).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(nav.getByText("Review studio", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+  readOnly(audit);
+});
+
+test("FIXTURE glass sidebar follows upcoming sections and handles an empty account list", async ({ page }) => {
+  const audit = await shellFixture(page, "ru");
+  await page.goto(glassUrl);
+  const nav = page.locator("#studio-navigation");
+  await expect(nav.locator(".is-soon")).toHaveCount(0);
+  await page.evaluate(() => {
+    localStorage.setItem("aicf.upcoming", "1");
+    window.dispatchEvent(new Event("aicf.upcoming.changed"));
+  });
+  await expect(nav.locator(".is-soon")).toHaveCount(7);
+  const planner = nav.locator('a[href="/a/gaming/planner"]');
+  await expect(planner).toHaveAccessibleName(/Контент-план.*скоро/);
+  await nav.locator(".glass-sidebar__expand").click();
+  await expect(planner.locator(".nav-link__soon")).toBeVisible();
+  await page.route("**/api/accounts", route => route.fulfill({ json: [] }));
+  await page.goto("/queue?sidebar=glass");
+  await expect(nav.getByRole("link")).toHaveCount(factoryPaths.length);
+  await expect(nav.locator('a[href="/accounts"]')).toHaveAccessibleName("Аккаунты");
+  await expect(page.locator(".topbar .acct-select__control")).toBeDisabled();
+  readOnly(audit);
+});

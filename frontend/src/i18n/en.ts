@@ -266,6 +266,8 @@ export const en = {
     main: "Main navigation",
     open: "Open navigation",
     close: "Close navigation",
+    expandSidebar: "Expand sidebar",
+    collapseSidebar: "Collapse sidebar",
     skip: "Skip to content",
   },
   topbar: {
