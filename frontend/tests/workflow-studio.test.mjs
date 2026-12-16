@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  copyFlow,
+  create,
+  keyFor,
+  link,
+  mayConnect,
+  parseShelf,
+  restore,
+  snapshot,
+  step,
+  types,
+  validate,
+  without,
+  words,
+} from "../src/workflow/graph.ts";
+
+const t = words("en");
+test("recover partial work, reject dangling references or damaged versions", () => {
+  const flow = snapshot(create("story", t));
+  flow.graph.edges.pop();
+  const data = () => JSON.stringify({ items: [flow] });
+  assert.equal(parseShelf(data()).items.length, 1);
+  flow.versions[0].graph.edges[0].target = "missing";
+  assert.throws(() => parseShelf(data()));
+  flow.versions = [];
+  flow.graph.nodes[0].position.x = { private: "file-id" };
+  assert.throws(() => parseShelf(data()));
+});
+for (const preset of types)
+  test(preset + " has one path to human review", () => {
+    const { graph: g } = create(preset, t);
+    g.nodes[0].note = "An idea";
+    assert.deepEqual(validate(g, t), []);
+    assert.equal(g.nodes.at(-1).kind, "review");
+    assert.ok(validate(without(g, g.nodes[1].id), t).length);
+  });
+test("validate the Agent handoff against the topic and three actions limit", () => {
+  const { graph: g } = create("story", t);
+  for (const text of ["x".repeat(101), "a\nb\nc\nd\ne"]) {
+    g.nodes[0].note = text;
+    assert.equal(validate(g, t).length, 1);
+  }
+  g.nodes[0].note = "a\nb\nc\nd";
+  assert.deepEqual(validate(g, t), []);
+});
+test("reject self, missing, occupied, incompatible and duplicate ports", () => {
+  const { graph: g } = create("story", t);
+  const [a, b, c] = g.nodes.map((n) => n.id);
+  const base = { ...g, edges: [] };
+  const again = step("script", { x: 1, y: 2 });
+  const valid = link(base, a, b);
+  for (const [x, y] of [
+    [a, a],
+    [a, c],
+    [c, a],
+    [a, "oops"],
+    [a, b],
+    [a, again.id],
+  ]) {
+    assert.equal(mayConnect({ ...valid, nodes: [...g.nodes, again] }, x, y), false);
+  }
+  assert.equal(valid.edges.length, 1);
+  assert.equal(link(valid, a, b), valid);
+  assert.ok(validate({ ...valid, edges: [...valid.edges, { source: c, target: a }] }, t).length);
+});
+test("cross-account copy reconstructs a new allowlisted graph", () => {
+  const original = create("story", t);
+  original.name = "private";
+  original.graph.nodes[0].note = "private";
+  original.graph.nodes[1].setting = "private";
+  original.graph.nodes[1].position.extra = "private";
+  original.graph.nodes[4].media = { rights: "private", artifact: "private" };
+  original.graph.nodes[6].decision = "private";
+  original.graph.edges[1].secret = "private";
+  original.graph.group = original.graph.nodes.slice(1, 3).map((n) => n.id);
+  const flow = snapshot(original, ["private"]);
+  const copy = copyFlow(flow, false, t);
+  assert.equal(JSON.stringify(copy).includes("private"), false);
+  assert.notEqual(copy.id, flow.id);
+  assert.equal(copy.versions.length, 0);
+  assert.equal(copy.graph.group.length, 2);
+  assert.equal(copy.graph.edges.length, 6);
+  assert.ok(copy.graph.nodes.every((n) => !flow.graph.nodes.some((m) => m.id === n.id)));
+  assert.deepEqual(validate(copy.graph, t), ["Enter a brief"]);
+  assert.equal(copyFlow(flow, true, t).graph.nodes[0].note, "private");
+  assert.notEqual(keyFor("a"), keyFor("b"));
+});
+test("restoring a version retains the newer draft as a separate checkpoint", () => {
+  const flow = snapshot(create("story", t));
+  flow.graph.nodes[0].note = "current";
+  const result = restore(flow, flow.versions[0]);
+  assert.equal(result.versions[1].graph.nodes[0].note, "current");
+  assert.equal(result.graph.nodes[0].note, "");
+  result.graph.nodes[0].note = "edit";
+  assert.equal(result.versions[0].graph.nodes[0].note, "");
+});
