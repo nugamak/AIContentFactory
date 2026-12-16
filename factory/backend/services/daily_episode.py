@@ -268,6 +268,15 @@ def _freeze(ctx, state, packet, proposal):
         conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
 
 
+def _linked_speech(continuity):
+    tts = speech.piper_speech
+    return {
+        daily_script.local_script.LINKED: tts.STABLE_LINE,
+        daily_script.local_script.STABLE: tts.CLEAR_LINE,
+        daily_script.local_script.NATURAL: tts.ARTICULATE_LINE,
+    }[continuity]
+
+
 def _line(ctx, packet, scene):
     p = ctx.payload
     with ctx.engine.connect() as conn:
@@ -277,9 +286,7 @@ def _line(ctx, packet, scene):
     try:
         recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
         if p["policy"].get("continuity") and direction["voice"] == "piper-denis-ru/1":
-            recipe = (speech.piper_speech.CLEAR_LINE
-                      if p["policy"]["continuity"] == daily_script.local_script.STABLE
-                      else speech.piper_speech.STABLE_LINE)
+            recipe = _linked_speech(p["policy"]["continuity"])
         audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
                                   **({"recipe": recipe} if recipe else {}))
     except avatar.AvatarError as exc:
@@ -305,12 +312,13 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
             if not conn.scalar(select(blob.c.digest).where(blob.c.account_id == p["account"], blob.c.digest == line["digest"])):
                 conn.execute(blob.insert().values(account_id=p["account"], digest=line["digest"],
                                                    data=audio, media_type="audio/wav"))
-            if p["policy"].get("continuity") == daily_script.local_script.STABLE:
+            if p["policy"].get("continuity") in daily_script.local_script.SEEDED_POLICIES:
                 tts = speech.piper_speech
+                recipe = _linked_speech(p["policy"]["continuity"])
                 state.setdefault("speech", {})[scene] = {
                     "voice": direction["voice"], "wav_sha256": line["digest"],
-                    **({"recipe": tts.CLEAR_LINE,
-                        "input_sha256": sha256_hex(tts.clear_input(direction["text"]).encode("utf-8"))}
+                    **({"recipe": recipe,
+                        "input_sha256": sha256_hex(tts.project(direction["text"], recipe).encode("utf-8"))}
                        if direction["voice"] == "piper-denis-ru/1" else {}),
                 }
             state["lines"][scene] = line
@@ -337,7 +345,7 @@ def run(ctx):
     policy = p.get("policy", {})
     linked = policy.get("continuity") in daily_script.local_script.LINKED_POLICIES
     if ((policy.get("continuity") and not linked)
-            or ("writer_seed" in policy and policy.get("continuity") != daily_script.local_script.STABLE)):
+            or ("writer_seed" in policy and policy.get("continuity") not in daily_script.local_script.SEEDED_POLICIES)):
         daily.fail("EPISODE_CHILD_CHANGED")
     if linked and not settings.desktop_cycle_sha:
         raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)

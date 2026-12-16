@@ -1,5 +1,6 @@
 """Condition sequential local Wan shots using this episode's own, verified output."""
 
+import re
 from contextlib import contextmanager, ExitStack
 
 from sqlalchemy import select
@@ -84,10 +85,15 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     # Hold the subject from the first shot and continue from the last visible frame.
     # VACE downsamples the time mask. Two leading samples cover its first latent.
     # The node pads the remaining 23 frames with a full generation mask.
-    stable = info["version"] == local_script.STABLE
+    stable = info["version"] in local_script.SEEDED_POLICIES
+    moving = info["version"] == local_script.NATURAL and index == 2
     # Use a later identity sample to include subjects still entering the first
     # shot. The legacy graph and both of its frame addresses are immutable.
-    info["frames"] = [{"digest": sources[0]["digest"], "index": 21 if stable else 12},
+    appearance = 21 if stable else 12
+    direction = _vertical_travel(visual["subject"], visual["cues"][index]) if moving else 0
+    if moving and not direction:
+        appearance = 18
+    info["frames"] = [{"digest": sources[0]["digest"], "index": appearance},
                       {"digest": sources[-1]["digest"], "index": 24}]
     for node, frame in zip(("12", "14"), info["frames"], strict=True):
         graph[node] = {"class_type": "LoadImage", "inputs": {"image": hash_payload(frame) + ".png"}}
@@ -98,8 +104,86 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     graph["17"] = {"class_type": "ImageToMask", "inputs": {"image": ["16", 0], "channel": "red"}}
     graph["6"]["inputs"].update(reference_image=["12", 0], control_video=["15", 0], control_masks=["17", 0])
 
-    if stable:
+    if moving:
+        _finish_motion(graph, visual, index, direction)
+    elif stable:
         _steady(graph, visual, index)
+
+
+def _vertical_travel(subject: str, cue: str) -> int:
+    """Recognize a narrow subset of English motion cues. Ambiguity leaves Wan free."""
+    cue = cue.casefold()
+    if re.search(r"\b(?:camera|shot|view|pan|tilt|zoom|not|never|no|without|stops?|avoids?)\b|n't\b", cue):
+        return 0
+    travel = list(re.finditer(
+        r"\b(?:ascend(?:s|ing)?|ris(?:e|es|ing)|descend(?:s|ing)?|"
+        r"(?:moves?|drifts?|floats?) (?:up|down)wards?)\b", cue))
+    if len(travel) != 1:
+        return 0
+    action = travel[0]
+    # Require the actor of the first action to be named in the shared
+    # description. A camera tilt or lowering a paw is not whole-object travel.
+    actor = re.fullmatch(r"(?:[a-z-]+ )*?([a-z-]+) (?:[a-z-]+ly )?", cue[:action.start()])
+    if not actor or actor[1] not in re.findall("[a-z-]+", subject.casefold()):
+        return 0
+    return 1 if action[0].startswith("descend") or "downward" in action[0] else -1
+
+
+def _finish_motion(graph, visual, index, direction):
+    """Free the final movement after the middle shot has stabilized the subject."""
+    subject = visual["subject"].partition(",")[0].strip() or visual["subject"]
+    cue = visual["cues"][index].rstrip(". ")
+    action = f"{cue}. {subject}" if direction else f"{subject}. {cue}"
+    graph["4"]["inputs"]["text"] = (
+        f"{action}. {visual['setting']}. "
+        "One fluid action. Full body in frame, moving naturally, fixed camera, consistent lighting and colors.")
+    graph["5"]["inputs"]["text"] = (
+        "morphing, stretching, growing, shrinking, discoloration, spots, smears, "
+        "new objects, duplication, distortion, jump cut, zoom, flicker, still image, text, logo, people")
+    graph["6"]["inputs"]["strength"] = 1.08
+    if direction:
+        # A feathered centre patch supplies a single possible destination
+        # to VACE. No transformation is applied to any decoded output frame.
+        graph["25"] = {"class_type": "ImageCrop", "inputs": {
+            "image": ["14", 0], "width": 192, "height": 288, "x": 48, "y": 64}}
+        _motion_mask(graph, direction)
+        graph["28"] = {"class_type": "ImageCompositeMasked", "inputs": {
+            "destination": ["14", 0], "source": ["25", 0], "x": 48, "y": 64 + 48 * direction,
+            "resize_source": False, "mask": ["27", 0]}}
+        graph["29"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["28", 0], "amount": 2}}
+        _closing_hint(graph, end="29", level=64, strength=1.04)
+
+
+def _motion_mask(graph, direction):
+    """Keep the neutral background from following a colourful subject."""
+    def node(key, kind, **inputs):
+        graph[str(key)] = {"class_type": kind, "inputs": inputs}
+
+    def combine(key, a, b, operation="add"):
+        node(key, "MaskComposite", destination=[str(a), 0], source=[str(b), 0],
+             x=0, y=0, operation=operation)
+
+    # Comfy clamps subtraction at zero. The sum of the three positive
+    # cyclic differences is max(R, G, B) - min(R, G, B), regardless of hue.
+    for key, channel in enumerate(("red", "green", "blue"), 30):
+        node(key, "ImageToMask", image=["14", 0], channel=channel)
+    combine(33, 30, 31, "subtract")
+    combine(34, 31, 32, "subtract")
+    combine(35, 32, 30, "subtract")
+    combine(36, 33, 34)
+    combine(37, 36, 35)
+    node(38, "ThresholdMask", mask=["37", 0], value=0.34)
+    node(39, "GrowMask", mask=["38", 0], expand=3, tapered_corners=True)
+    node(40, "CropMask", mask=["39", 0], x=48, y=64, width=192, height=288)
+
+    # Give the old position a soft fill, but limit the leading edge of
+    # the hint to colour detail. The camera and output frames are untouched.
+    node(43, "SolidMask", value=1.0, width=192, height=208)
+    node(44, "FeatherMask", mask=["43", 0], left=0, right=0,
+         top=32 if direction < 0 else 0, bottom=32 if direction > 0 else 0)
+    node(42, "MaskComposite", destination=["40", 0], source=["44", 0],
+         x=0, y=80 if direction < 0 else 0, operation="add")
+    node(27, "FeatherMask", mask=["42", 0], left=16, right=16, top=32, bottom=24)
 
 
 def _steady(graph, visual, index):
@@ -130,6 +214,11 @@ def _steady(graph, visual, index):
     # A full-strength repeat of the opening pose at the end can freeze motion.
     # Give VACE a weak appearance cue there, with an open middle. All 25 output
     # frames are generated, including both boundaries.
+    _closing_hint(graph, end="15", level=224, strength=1.0)
+
+
+def _closing_hint(graph, *, end, level, strength):
+    """Two endpoint samples separated by 21 fully generated frames."""
     def solid(count, level):
         return {"class_type": "EmptyImage",
                 "inputs": {"width": 288, "height": 512, "batch_size": count, "color": level * 0x010101}}
@@ -139,13 +228,13 @@ def _steady(graph, visual, index):
 
     graph["18"] = solid(21, 128)
     graph["19"] = solid(21, 255)
-    graph["20"] = solid(2, 224)
+    graph["20"] = solid(2, level)
     graph["21"] = batch("15", "18")
-    graph["22"] = batch("21", "15")
+    graph["22"] = batch("21", end)
     graph["23"] = batch("16", "19")
     graph["24"] = batch("23", "20")
     graph["17"]["inputs"]["image"] = ["24", 0]
-    graph["6"]["inputs"].update(control_video=["22", 0], strength=1.0)
+    graph["6"]["inputs"].update(control_video=["22", 0], strength=strength)
 
 
 @contextmanager
