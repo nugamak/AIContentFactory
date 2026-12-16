@@ -50,6 +50,13 @@ def test_vertical_hint_is_an_input_to_wan_only(verb, direction):
     assert graph["22"]["inputs"]["image2"] == ["29", 0]
     assert graph["25"]["inputs"]["image"] == ["14", 0]
     assert graph["28"]["inputs"]["y"] == 64 + 48 * direction
+    assert [graph[str(i)]["inputs"]["channel"] for i in (30, 31, 32)] == ["red", "green", "blue"]
+    assert graph["28"]["inputs"]["mask"] == ["27", 0]
+    assert graph["27"]["inputs"]["mask"] == ["42", 0]
+    assert graph["42"]["inputs"]["operation"] == "add"
+    assert graph["42"]["inputs"]["y"] == (80 if direction < 0 else 0)
+    assert graph["44"]["inputs"]["top"] == (32 if direction < 0 else 0)
+    assert graph["44"]["inputs"]["bottom"] == (0 if direction < 0 else 32)
     assert graph["20"]["inputs"]["color"] == 0x404040
     assert graph["6"]["inputs"]["strength"] == 1.04
     assert graph["4"]["inputs"]["text"].startswith(f"The kite slowly {verb}.")

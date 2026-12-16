@@ -82,7 +82,10 @@ it explicitly in the saved Daily profile. Existing assignments keep their versio
   appearance sample from frame 18 of shot 1 and an open ending. For explicit
   ascent or descent of a named subject in the English cue, it gets frame 21 and
   a soft endpoint derived from the centre of the last verified frame. Only
-  the conditioning input changes. All 25 output frames pass through Wan,
+  the conditioning input changes. A channel-range mask limits movement of
+  neutral scenery. Muted subjects and colourful backgrounds can still confuse
+  this heuristic.
+  All 25 output frames pass through Wan,
   the VAE and the existing encoder. There is no user path to draw.
 - This is a conservative wording heuristic. It assumes a centrally framed
   subject. It does not segment the subject, identify it across cuts, or verify

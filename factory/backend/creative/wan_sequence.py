@@ -146,15 +146,44 @@ def _finish_motion(graph, visual, index, direction):
         # to VACE. No transformation is applied to any decoded output frame.
         graph["25"] = {"class_type": "ImageCrop", "inputs": {
             "image": ["14", 0], "width": 192, "height": 288, "x": 48, "y": 64}}
-        graph["26"] = {"class_type": "SolidMask", "inputs": {
-            "value": 1.0, "width": 192, "height": 288}}
-        graph["27"] = {"class_type": "FeatherMask", "inputs": {
-            "mask": ["26", 0], "left": 16, "right": 16, "top": 32, "bottom": 24}}
+        _motion_mask(graph, direction)
         graph["28"] = {"class_type": "ImageCompositeMasked", "inputs": {
             "destination": ["14", 0], "source": ["25", 0], "x": 48, "y": 64 + 48 * direction,
             "resize_source": False, "mask": ["27", 0]}}
         graph["29"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["28", 0], "amount": 2}}
         _closing_hint(graph, end="29", level=64, strength=1.04)
+
+
+def _motion_mask(graph, direction):
+    """Keep the neutral background from following a colourful subject."""
+    def node(key, kind, **inputs):
+        graph[str(key)] = {"class_type": kind, "inputs": inputs}
+
+    def combine(key, a, b, operation="add"):
+        node(key, "MaskComposite", destination=[str(a), 0], source=[str(b), 0],
+             x=0, y=0, operation=operation)
+
+    # Comfy clamps subtraction at zero. The sum of the three positive
+    # cyclic differences is max(R, G, B) - min(R, G, B), regardless of hue.
+    for key, channel in enumerate(("red", "green", "blue"), 30):
+        node(key, "ImageToMask", image=["14", 0], channel=channel)
+    combine(33, 30, 31, "subtract")
+    combine(34, 31, 32, "subtract")
+    combine(35, 32, 30, "subtract")
+    combine(36, 33, 34)
+    combine(37, 36, 35)
+    node(38, "ThresholdMask", mask=["37", 0], value=0.34)
+    node(39, "GrowMask", mask=["38", 0], expand=3, tapered_corners=True)
+    node(40, "CropMask", mask=["39", 0], x=48, y=64, width=192, height=288)
+
+    # Give the old position a soft fill, but limit the leading edge of
+    # the hint to colour detail. The camera and output frames are untouched.
+    node(43, "SolidMask", value=1.0, width=192, height=208)
+    node(44, "FeatherMask", mask=["43", 0], left=0, right=0,
+         top=32 if direction < 0 else 0, bottom=32 if direction > 0 else 0)
+    node(42, "MaskComposite", destination=["40", 0], source=["44", 0],
+         x=0, y=80 if direction < 0 else 0, operation="add")
+    node(27, "FeatherMask", mask=["42", 0], left=16, right=16, top=32, bottom=24)
 
 
 def _steady(graph, visual, index):
