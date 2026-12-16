@@ -16,7 +16,7 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type AutoPolicy={wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type AutoPolicy={continuity?:"wan-linked/1";wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
   automation?:AutoPolicy|null};
@@ -167,7 +167,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   const topics=values.topics.split("\n").map(v=>v.trim()).filter(Boolean);
   const valid=topics.length<=31 && topics.every(v=>v.length<=120) && new Set(topics.map(v=>v.toLowerCase())).size===topics.length;
   const policy=values.automation;
-  const policyValid=!policy || (!!policy.evidence.trim() && validBanner(policy.partner_banner));
+  const policyValid=!policy || ((!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
   return <form className="stack-sm" onSubmit={async e=>{
     e.preventDefault();if(!story||busy||stale||same||!valid||!policyValid||uploadLock.current)return;
     uploadLock.current=true;setUploading(true);setUploadError(false);
@@ -206,19 +206,25 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
       <p>{t("Русский шаблон, один вымышленный персонаж, три сцены по 5 с. Используются настроенные локальные llama.cpp, Piper и ComfyUI.",
         "Use a Russian template with one fictional character and three five-second shots. Requires local llama.cpp, Piper and ComfyUI.")}</p>
       <Field htmlFor="daily-wan" label={t("Профиль Wan для всех сцен","Wan profile for all scenes")}>
-        <select id="daily-wan" className="input" value={policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
+        <select id="daily-wan" className="input" value={policy.continuity ?? policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
           onChange={event => {
             const updated = {...policy};
-            if (event.target.value === detailProfile) updated.wan_profile = detailProfile;
+            if (event.target.value === "wan-linked/1") updated.continuity = "wan-linked/1";
+            else delete updated.continuity;
+            if (event.target.value !== previewProfile) updated.wan_profile = detailProfile;
             else delete updated.wan_profile;
             setDraft({...values,automation:updated});
           }}>
           <option value={previewProfile}>{t("Быстрое превью · 144 × 256 · 4 шага","Fast preview · 144 × 256 · 4 steps")}</option>
+          <option value="wan-linked/1">{t("Связанные сцены по теме · 288 × 512", "Connected shots from a topic · 288 × 512")}</option>
           <option value={detailProfile}>{t("Больше деталей · 288 × 512 · 16 шагов","More detail · 288 × 512 · 16 steps")}</option>
         </select>
       </Field>
       <p className="muted" id="daily-wan-help">
-        {t("Это размер исходных дублей. Второй режим требует больше времени и видеопамяти. Меняйте профиль после окончания текущего выпуска.",
+        {policy.continuity ? t(
+          "Qwen пишет новый сюжет на тему дня. Из раскадровки берутся формат и голос. Wan использует кадры самого выпуска для связи сцен. Нужен запуск Factory.exe с локальной GPU, без загруженных референсов.",
+          "Qwen writes a new story from the day’s topic. The storyboard supplies timing and voice. Wan uses frames from this episode to connect shots. Start Factory.exe with local GPU and use a storyboard without reference uploads."
+        ) : t("Это размер исходных дублей. Детальные сцены требуют больше времени и видеопамяти. Меняйте профиль после окончания текущего выпуска.",
           "These are source take dimensions. More detail needs more time and VRAM. Change profiles after the current episode finishes.")}
       </p>
       <label>{t("Права на монтаж","Editing rights")} <select className="input" value={policy.rights}
@@ -234,6 +240,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
     </fieldset>}
     <Field htmlFor="daily-topics" label={t("Темы по очереди, по одной на строку","Rotating topics, one per line")}>
       <textarea className="input" id="daily-topics" rows={2} value={values.topics} onChange={e=>setDraft({...values,topics:e.target.value})}/></Field>
+    {policy?.continuity && !topics.length && <p role="alert">{t("Укажите хотя бы одну тему выпуска.", "Enter at least one episode topic.")}</p>}
     {!valid && <p role="alert">{t("До 31 уникальной темы, не более 120 знаков каждая.","Use up to 31 unique topics of 120 characters each.")}</p>}
     {uploadError && <p role="alert">{t("Не удалось сохранить баннер.","Could not save the banner.")}</p>}
     <div className="btn-row"><Button type="submit" disabled={busy||uploading||!story||!values.time||!!stale||same||!valid||!policyValid}>{t("Сохранить профиль","Save profile")}</Button>

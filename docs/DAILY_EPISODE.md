@@ -19,6 +19,40 @@ visual fidelity. Inspect the result in Review. Change the profile between episod
 policy change stops further steps under the previous policy and never regenerates an
 already pinned shot. The one-off approved-input workflow does not invoke Wan.
 
+## Connected shots from a topic
+
+In Daily, choose a saved 9:16 RU template with three direct five-second text shots,
+a fictional narrator and a configured local Piper voice. Enable assignments and
+automatic production. In the Wan selector choose **Connected shots from a topic**.
+Enter one or more topics, one per line. Set the account-local time and provide the
+rights basis. Save the profile. There is no need to press **Create episode**.
+Keep the PC and Factory running, with the local GPU cycle selected for that session.
+Select the same executors on the next launch. Windows startup is separate.
+
+The scheduler selects the topic for that day using its normal rotation. This mode
+uses the template for format and voice. The writer sees the topic and local date
+instead of the old story. A single pinned local Qwen call generates new Russian
+directions and narration, one visual subject and setting, and three English motion
+descriptions for Wan. The last three fields are data for fixed text nodes only.
+An invalid script stops the automatic episode. It cannot fall back to template shots.
+The saved new storyboard and script receipt remain linked to the account and entry.
+
+The managed GPU worker generates shot 1 from text. Shots 2 and 3 use the middle
+frame of shot 1 for appearance and the final frame of the preceding take for
+continuity. Wan VACE receives the latter as a short starting condition. It
+generates the rest of the movement. No user image, object detector, custom
+trajectory, external video service or per-subject recipe is needed. The workflow
+uses 25 frames per shot at 288 × 512 and 16 steps. It can drift or miss actions.
+Use Review to inspect the exact result before making any publication decision.
+
+Camera inputs come only from the same episode's completed, authorized MP4s.
+The coordinator reuses each frozen scene job and waits for its verified predecessor.
+The worker validates the script, predecessor grants, account and packet, verifies
+source bytes before decoding, and retains frame hashes across ambiguous submits.
+Retiring a source grant also excludes derived takes. Changing the profile cannot
+reassign an existing production day. Existing independent-shot profiles, approved
+inputs and the one-off paper boat workflow retain their behavior.
+
 ## An owned object across manual local takes
 
 Use a fictional character with a single owned, still prop image per shot. In Creative Library

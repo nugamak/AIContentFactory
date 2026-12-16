@@ -42,6 +42,8 @@ def _profile(engine, slug, packet, gpu_enabled):
 
 def _verify_result(result, packet, payload):
     expected = {k: packet[k] for k in ("account_slug", "entry_id", "packet_sha256", "plan_id", "plan_version", "plan_sha256", "language")}
+    if payload.get("topic"):
+        expected.update(continuity=local_script.LINKED, topic=payload["topic"])
     actor, = packet["cast"]
     expected.update(character_id=actor["id"], character_version=actor["version"])
     if (not isinstance(result, dict) or result.get("schema") != "factory.local-script.v1"
@@ -106,7 +108,7 @@ def status(engine, slug, entry_id, job_id=None, *, gpu_enabled):
         return _dto(row, packet, *_profile(engine, slug, packet, gpu_enabled))
 
 
-def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None):
+def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None, linked=False):
     with write_transaction(engine) as conn:
         if fence is not None:
             fence(conn)
@@ -118,6 +120,10 @@ def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None):
         payload = {"account_id": account, "account_slug": slug, "entry_id": entry_id,
                    "packet_sha256": body.packet_sha256, "seed": int(body.packet_sha256[:8], 16) & 0x7fffffff,
                    "model_sha256": runtime["model_sha256"]}
+        if linked:
+            if fence is None:
+                daily.fail("SCRIPT_PACKET_STALE")
+            payload.update(topic=daily._entry(conn, account, entry_id)["brief"]["topic"], continuity=local_script.LINKED)
         if body.previous_job_id:
             payload["previous_job_id"] = body.previous_job_id
         spec = JobSpec(STAGE, ResourceClass.GPU, payload, account_id=account, max_attempts=1)
@@ -159,7 +165,8 @@ def generate(ctx):
         daily.fail(reason or "SCRIPT_MODEL_CHANGED")
     with ctx.gpu():
         ctx.check_cancelled()
-        result = local_script.generate_draft(ctx.engine, p["account_slug"], packet, seed=p["seed"], cancel=ctx.cancel)
+        result = local_script.generate_draft(ctx.engine, p["account_slug"], packet, seed=p["seed"], cancel=ctx.cancel,
+                                           **({"topic": p["topic"]} if p.get("continuity") else {}))
     ctx.check_cancelled()
     packet = current()
     local_script.validate_packet(ctx.engine, p["account_slug"], packet)

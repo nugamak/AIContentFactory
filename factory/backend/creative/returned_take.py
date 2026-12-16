@@ -49,7 +49,10 @@ def eligible(conn, account, packet):
             continue
         if grant["digest"] in available:
             grants[(grant["scene_id"], grant["digest"])] = (grant, identity)
-    return grants
+    # A linked take pins every predecessor, including transitive frame dependencies.
+    # Retiring an earlier grant also invalidates its derivatives at edit and Review time.
+    live = {identity for _, identity in grants.values()}
+    return {key: pair for key, pair in grants.items() if live.issuperset(pair[0].get("source_grants", []))}
 
 
 def _character_assets(conn, account):
