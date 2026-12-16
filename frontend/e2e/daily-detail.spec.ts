@@ -65,3 +65,48 @@ test("FIXTURE Daily take needs renewed consent and retains the profile · " + (w
     ...(withProp ? {prop_sha256:"f".repeat(64)} : {}),profile:"wan-gguf-288x512/1",rights:"OWN",evidence:"Fictional cup",confirmed:true}]);
 });
 }
+
+test("FIXTURE local motion requires fresh consent on the exact artwork and text", async ({page}) => {
+  const fixtures = fixtureResponses();
+  fixtures["/api/ui/preferences"] = {language:"en"};
+  fixtures["/api/accounts"] = [{slug:"gaming",name:"Gaming",id:"one",status:"ACTIVE"}];
+  const social = "/api/accounts/gaming/social";
+  const daily = social + "/daily";
+  const root = daily + "/entries/entry/assembly";
+  const packet = "b".repeat(64);
+  const writes: unknown[] = [];
+  await page.route("**/api/**", route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (path === social) return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],masters:[]}});
+    if (path === daily) return route.fulfill({json:{timezone:"UTC",profile:null,plan_options:[],source_runs:[],
+      entries:[{id:"entry",day:"2026-12-13",stage:"PLANNED",plan_name:"Tea",plan_version:1,scenario:"Workshop",
+        candidate_runs:[],job_id:null,job_state:null,preview_sha256:null}]}});
+    if (path === daily+"/episodes") return route.fulfill({json:{episodes:[]}});
+    if (path === root+"-options") return route.fulfill({json:{packet_sha256:packet,shots:[],history:[],
+      motion:{recipe:"paper-current/1",prop_sha256:packet,available:true,voice:"piper-denis-ru/1",
+        moves:[{shot:1,direction:1,close:false,from:[50,280,50],to:[80,256,50]}]}}});
+    if (path === root && req.method() === "GET") return route.fulfill({json:{job_id:null,state:"NOT_STARTED"}});
+    if (path === daily+"/entries/entry/motion-episode" && req.method() === "POST") {
+      writes.push(req.postDataJSON());
+      return route.fulfill({json:{job_id:"guided-123"}});
+    }
+    return route.fulfill(path in fixtures ? {json:fixtures[path]} : {status:404,json:{}});
+  });
+  await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/a/gaming/daily");
+  await page.getByText("Edit a video from references",{exact:true}).click();
+  const button = page.getByRole("button",{name:"Generate moving episode"});
+  await expect(button).toBeDisabled();
+  const origin = page.getByLabel("Origin of artwork and text");
+  await origin.fill("My artwork");
+  const consent = page.getByLabel(/I own the artwork/);
+  await consent.check();
+  await origin.fill("My artwork and text");
+  await expect(button).toBeDisabled();
+  await consent.check();
+  await button.click();
+  await expect(page.getByText("guided-123")).toBeVisible();
+  expect(writes).toEqual([{packet_sha256:packet,prop_sha256:packet,recipe:"paper-current/1",
+    confirmed:true,rights_confirmed:true,evidence:"My artwork and text"}]);
+});

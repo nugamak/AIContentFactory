@@ -8,6 +8,7 @@ import zlib
 from sqlalchemy import select
 
 from factory.backend.core.ids import sha256_hex
+from factory.backend.creative import river_motion
 from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.review.service import ReviewError
 
@@ -87,6 +88,7 @@ def stage(ctx, data):
     with file.open("xb") as stream:
         stream.write(data)
     try:
-        yield
+        with river_motion.stage(ctx, workspace, file) as digest:
+            yield digest
     finally:
         file.unlink(missing_ok=True)

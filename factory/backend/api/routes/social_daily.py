@@ -330,6 +330,11 @@ def validate_script_import(slug: str, entry_id: Identifier, body: dict, request:
 @router.get(ASSEMBLY + "-options")
 def assembly_options(slug: str, entry_id: Identifier, request: Request):
     options = _call(daily_assembly.options, request.app.state.engine, request.app.state.settings, slug, entry_id)
+    if len(options["shots"]) == 3:
+        motion = _call(daily_episode.motion_options, request.app.state.engine, request.app.state.settings,
+                       slug, entry_id, options["packet_sha256"])
+        if motion:
+            options["motion"] = motion
     return {**options, "source_timeline_available": edit_timeline.available()}
 
 
@@ -347,6 +352,21 @@ def withdraw_returned_take(slug: str, entry_id: Identifier, body: WithdrawTake, 
 def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
     return _call(daily_assembly.enqueue, request.app.state.engine, slug, entry_id, body.model_dump(),
                  settings=request.app.state.settings)
+
+
+class MotionEpisode(Body):
+    recipe: Literal["paper-current/1"]
+    packet_sha256: Digest
+    prop_sha256: Digest
+    confirmed: StrictBool
+    rights_confirmed: StrictBool
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+@router.post(ROOT + "/entries/{entry_id}/motion-episode")
+def motion_episode(slug: str, entry_id: Identifier, body: MotionEpisode, request: Request):
+    return _call(daily_episode.start_motion, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
 
 
 @router.post(ROOT + "/entries/{entry_id}/approved-episode")
