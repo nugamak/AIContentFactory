@@ -4,7 +4,7 @@ import { Button, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { discardUpload, finalizeUpload, reserveUpload, stageUpload } from "./api";
 import { RunProgress } from "./RunProgress";
-import { currentRights, rightsClasses, type CurrentRights, type FinalizeAttempt, type RightsClass, type RunRights } from "./types";
+import { currentRights, rightsClasses, type CurrentRights, type FinalizeAttempt, type RightsClass, type RunRights, type StartedRun } from "./types";
 
 // An interrupted finalize may have committed. Keep its exact request within this tab
 // across account navigation without persisting rights text to browser storage.
@@ -43,6 +43,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
   const [confirmed, setConfirmed] = useState(false);
   const scopeKey = assignment ? slug + "/daily/" + assignment.id : slug;
   const [runId, setRunId] = useState(() => assignment ? null : rememberedRun(slug));
+  const [receipt, setReceipt] = useState<Pick<StartedRun, "id" | "stem_origin">>();
   const [pending, setPending] = useState(() => pendingStarts.get(scopeKey) ?? null);
   const [busy, setBusy] = useState<"uploading" | "starting" | "discarding" | null>(null);
   const [error, setError] = useState("");
@@ -124,6 +125,7 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
           assignment.onStarted(created.id, attempt.sourceDigest);
         } else {
           try { sessionStorage.setItem(runStorageKey(slug), created.id); } catch { /* Optional storage. */ }
+          setReceipt({ id: created.id, stem_origin: created.stem_origin });
           setRunId(created.id);
         }
         clearUpload();
@@ -237,6 +239,9 @@ export function StartRun({ slug, assignment }: { slug: string; assignment?: Assi
       {!assignment && previousRun && <div><Button variant="ghost" disabled={!!busy} onClick={() => setRunId(previousRun)}>
         {c.existingRun}
       </Button></div>}
+      {runId && receipt?.id === runId && receipt.stem_origin && <p role="status">
+        {receipt.stem_origin === "RECORDED" ? c.stemsRecorded : c.stemsUnverified}
+      </p>}
       {runId && <RunProgress key={runId} slug={slug} runId={runId} />}
     </div>
   </Card>;

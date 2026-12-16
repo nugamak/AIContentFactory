@@ -82,7 +82,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
       expect(key).toMatch(/^[a-zA-Z0-9_-]{8,64}$/);
       attempts.push({ body: request.postDataJSON(), key });
       if (attempts.length === 1) return route.abort("failed");
-      return route.fulfill({ json: { id: "run-1", state: "QUEUED", replayed: true } });
+      return route.fulfill({ json: { id: "run-1", state: "QUEUED", replayed: true, stem_origin: "RECORDED" } });
     }
     expect(path).toBe(api + "/run-1/review");
     if (!complete) return route.fulfill({ status: 409, json: { detail: { code: "RUN_NOT_REVIEWABLE", message: "Not reviewable" } } });
@@ -105,6 +105,7 @@ test("FIXTURE upload and explicit start replay keep the same body and key; only 
   await expect(repeat).toBeEnabled();
   expect(attempts).toHaveLength(1);
   await repeat.click();
+  await expect(page.getByText(/original import matched the registered dialogue/)).toBeVisible();
   await expect(page.getByText("Completion is not confirmed.", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open this run in Review" })).toHaveCount(0);
   expect(reserves).toBe(1);

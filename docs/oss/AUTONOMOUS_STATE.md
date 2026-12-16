@@ -2,6 +2,8 @@
 
 ## Product adoption queue
 
+- [Source stem registration](STEM_ORIGIN.md) records independent operator evidence at first import. Two lossless linear deliveries matched on Windows. The same-duration production mix failed. No Review suppression or change to the original audio. Test issuer only. Blind listening remains pending.
+
 - Desktop [one-session autopilot](../BETA14_AUTOPILOT.md) reuses the existing pools and account schedules. No additional OSS runtime. Live channel acceptance and an explicit, versioned publication policy remain open.
 
 The [Windows transfer follow-up](DAILY_OTIO_SOURCE_EXPORT.md#check-the-kdenlive-profile-before-and-after-the-edit) reproduced a 480-square to HD mismatch. The read-only CLI comparison detected all four mismatched outputs among eleven saved controls. The shared-source negative control confirms why a matching profile still requires visual inspection. Keep dialogue protection opt-in pending blinded word ratings. Operator timing for the Review cue remains unmeasured.
