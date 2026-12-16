@@ -268,6 +268,8 @@ export const ru: Messages = {
     main: "Главное меню",
     open: "Открыть меню",
     close: "Закрыть меню",
+    expandSidebar: "Развернуть боковую панель",
+    collapseSidebar: "Свернуть боковую панель",
     skip: "Перейти к содержимому",
   },
   topbar: {
