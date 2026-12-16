@@ -108,6 +108,15 @@ def test_piper_checks_each_voice_and_refuses_a_modified_config(settings, tmp_pat
         return piper.ffmpeg.RunResult(0, "", "")
     monkeypatch.setattr(piper.ffmpeg, "run", generate)
     assert speech.synthesize(settings, profile, "Привет", 5) == wav()
+
+    def stable(exe, args, *, cwd, timeout):
+        assert args[6:] == ["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60"]
+        return generate(exe, args[:6], cwd=cwd, timeout=timeout)
+
+    monkeypatch.setattr(piper.ffmpeg, "run", stable)
+    assert speech.synthesize(settings, profile, "Привет", 5, recipe=piper.STABLE_LINE) == wav()
+    with pytest.raises(service.AvatarError, match="AVATAR_TTS_UNCONFIGURED"):
+        speech.synthesize(settings, profile, "Привет", 5, recipe="unknown")
     config.write_bytes(b"changed")
     with pytest.raises(service.AvatarError, match="AVATAR_TTS_RUNTIME_CHANGED"):
         speech.synthesize(settings, profile, "Привет", 5)

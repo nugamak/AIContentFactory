@@ -2,6 +2,7 @@
 
 import json
 import re
+import struct
 from dataclasses import dataclass
 from time import monotonic
 from uuid import NAMESPACE_URL, uuid5
@@ -10,7 +11,7 @@ from sqlalchemy import select
 
 from factory.backend.core import comfy_wire, ffmpeg
 from factory.backend.core.ids import hash_payload, sha256_hex
-from factory.backend.creative import reference_cut, returned_take, wan_prop
+from factory.backend.creative import reference_cut, returned_take, river_motion, wan_prop
 from factory.backend.creative.models import CreativeReference
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -134,7 +135,40 @@ def status(engine, settings, slug, entry, packet, scene):
         return view
 
 
-def enqueue(engine, settings, slug, entry, body, *, fence=None):
+def motion_plan(conn, slug, packet):
+    """Only one continuously bound, owned prop on a locked vertical cut is supported."""
+    if packet["language"] != "ru" or packet["ratio"] != "9:16":
+        return None
+    account, shots, _, _ = reference_cut._context(conn, slug, packet)
+    if len(shots) != 3 or len(shots[0]["references"]) != 1:
+        return None
+    ref = shots[0]["references"][0]
+    if any(s["end_s"] - s["start_s"] != 5 or s["operation"] != "direct" or
+           s["references"] != [ref] for s in shots):
+        return None
+    doc = daily._plan(conn, account, packet["plan_id"], packet["plan_version"])["document"]
+    if not doc["character"] or doc.get("second_character"):
+        return None
+    plan = doc["plan"]
+    moves = river_motion.route(plan["goal"], plan["shots"])
+    if not moves:
+        return None
+    data = wan_prop.image(conn, account, ref)
+    if not data:
+        return None
+    w, h = struct.unpack_from(">II", data, 16)
+    if w*16 != h*9:
+        return None
+    return {"recipe": river_motion.RECIPE, "prop_sha256": ref["digest"], "moves": moves}
+
+
+def _bind_motion(conn, slug, packet, shot, request, motion, profile):
+    if profile != DETAIL or motion != motion_plan(conn, slug, packet):
+        daily.fail("CUT_PACKET_STALE")
+    river_motion.bind(request, motion["moves"][shot["number"] - 1])
+
+
+def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None):
     if not settings.gpu_enabled or settings.comfy_local_port is None:
         daily.fail("COMFY_NOT_CONFIGURED", 422)
     if body["confirmed"] is not True:
@@ -154,6 +188,13 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
         prefix, request = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), PRESETS[profile])
         if ref:
             wan_prop.condition(request, ref, goal)
+        if motion:
+            if not fence or not ref:
+                daily.fail("CUT_TAKE_PERMISSION_REQUIRED", 422)
+            _bind_motion(conn, slug, packet, shot, request, motion, profile)
+        elif conn.scalar(select(Job.id).where(Job.account_id == account, Job.stage == "creative.daily.episode",
+                Job.payload["entry_id"].as_string() == entry, Job.payload["motion"]["recipe"].as_string().is_not(None))):
+            daily.fail("EPISODE_ENTRY_IN_USE")
         payload = {"account_slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
                    "scene_id": shot["scene_id"], "direction_sha256": reference_cut._direction_key(shot),
                    "account_id": account, "profile": profile, "workflow_sha256": hash_payload(request),
@@ -161,11 +202,13 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None):
                    "rights": body["rights"], "evidence": body["evidence"]}
         if ref:
             payload["prop_sha256"] = ref["digest"]
+        if motion:
+            payload["motion"] = motion
         if settings.desktop_cycle_sha:
             payload["desktop_cycle_sha"] = settings.desktop_cycle_sha
         previous = conn.execute(query).one_or_none()
         if previous:
-            if any(previous.payload[k] != payload[k] for k in ("rights", "evidence", "profile")):
+            if any(previous.payload[k] != payload[k] for k in ("rights", "evidence", "profile", "workflow_sha256")):
                 daily.fail("COMFY_EXISTING_JOB")
             return _view(previous, True)
         enqueue_in(conn, JobSpec(comfy_wire.STAGE, ResourceClass.GPU, payload, idempotency_key=key, account_id=account))
@@ -190,6 +233,8 @@ def _validated(ctx, conn):
         key = hash_payload([comfy_wire.STAGE, account, p["entry_id"], packet["packet_sha256"], shot["scene_id"]])
         prefix, expected = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), preset)
         wan_prop.condition(expected, ref, goal)
+        if p.get("motion"):
+            _bind_motion(conn, p["account_slug"], packet, shot, expected, p["motion"], p["profile"])
         if p["prefix"] != prefix or hash_payload(expected) != p["workflow_sha256"]:
             daily.fail("CUT_PACKET_STALE")
     return packet, shot
@@ -198,6 +243,9 @@ def _validated(ctx, conn):
 def _save(ctx, phase, **extra):
     with write_transaction(ctx.engine) as conn:
         daily._fenced(conn, ctx.lease)
+        if ctx.payload.get("motion") and "guide_sha256" not in extra:
+            previous = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))
+            extra["guide_sha256"] = previous["guide_sha256"]
         conn.execute(_jobs.update().where(_jobs.c.id == ctx.lease.job_id).values(result={"phase": phase, **extra}))
 
 
@@ -205,7 +253,7 @@ def _observe(ctx, service, prompt, prefix, saved):
     if saved.get("filename"):
         yield saved["filename"]
         return
-    end = monotonic() + OBSERVE_SECONDS
+    end = monotonic() + (600 if ctx.payload.get("motion") else OBSERVE_SECONDS)
     absent = 0
     phase = saved.get("phase")
     shot = ctx.payload["request"]["extra_data"]["factory_shot"]
@@ -298,6 +346,9 @@ def _attach(ctx, data, filename):
             {**grant, "digest": digest, "provider": PRESETS[p["profile"]].label, "fictional_visual_only": True,
              "workflow_sha256": p["workflow_sha256"], "provider_job_id": p["request"]["prompt_id"], "profile": p["profile"]})
         receipt = {"phase": "ATTACHED", **attached, "filename": filename, "workflow_sha256": p["workflow_sha256"]}
+        if p.get("motion"):
+            previous = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))
+            receipt["guide_sha256"] = previous["guide_sha256"]
         conn.execute(_jobs.update().where(_jobs.c.id == ctx.lease.job_id).values(result=receipt))
     return receipt
 
@@ -326,22 +377,29 @@ def run(ctx):
                     prop_data = wan_prop.image(conn, p["account_id"], current["references"][0])
                     if prop_data is None:
                         daily.fail("CUT_PACKET_STALE")
-            with wan_prop.stage(ctx, prop_data):
-                data, name = _generate(ctx, service, prompt, prefix, saved)
+            with wan_prop.stage(ctx, prop_data) as guide:
+                data, name = _generate(ctx, service, prompt, prefix, saved, guide)
         _verify_video(ctx, data)
         return _attach(ctx, data, name)
     except comfy_wire.Unavailable:
         raise ResourceUnavailable("COMFY_SERVICE_UNAVAILABLE") from None
 
 
-def _generate(ctx, service, prompt, prefix, saved):
+def _generate(ctx, service, prompt, prefix, saved, guide=None):
     p = ctx.payload
     if not saved:
         if any(service.queue().values()):
             raise ResourceUnavailable("COMFY_SERVICE_BUSY")
         ctx.check_cancelled()
         # Commit intent before the only POST. A crash here is ambiguous even if zero bytes were sent.
-        _save(ctx, "SUBMITTING")
+        if p.get("motion"):
+            if not guide:
+                raise PermanentJobError("COMFY_MOTION_SUBJECT")
+            with ctx.engine.connect() as conn:
+                _validated(ctx, conn)
+            _save(ctx, "SUBMITTING", guide_sha256=guide)
+        else:
+            _save(ctx, "SUBMITTING")
         try:
             if service.json("POST", "/prompt", json=p["request"]).get("prompt_id") == prompt:
                 _save(ctx, "ACCEPTED")

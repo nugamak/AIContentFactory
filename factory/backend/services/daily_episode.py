@@ -63,6 +63,69 @@ def start(engine, slug, day, version):
         return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
 
 
+def _motion_offer(conn, settings, slug, packet):
+    motion = daily_comfy.motion_plan(conn, slug, packet)
+    if not motion:
+        return None
+    directions = daily_dialogue.directions(conn, settings, slug, packet)
+    if len(directions) != 3 or not all(d["voice"] == "piper-denis-ru/1" for d in directions.values()):
+        return None
+    configured = (settings.gpu_enabled and settings.comfy_local_port is not None
+                  and bool(settings.desktop_cycle_sha) and all(d["available"] for d in directions.values()))
+    return dict(motion, available=configured, voice=next(iter(directions.values()))["voice"])
+
+
+def motion_options(engine, settings, slug, entry, digest):
+    with engine.connect() as conn:
+        packet = daily.production_packet(engine, slug, entry, connection=conn)
+        if packet["packet_sha256"] != digest:
+            daily.fail("CUT_PACKET_STALE")
+        offer = _motion_offer(conn, settings, slug, packet)
+        if offer:
+            account = daily._account(conn, slug)
+            row = conn.execute(_query(account, entry)).mappings().one_or_none()
+            if row and row["payload"].get("motion"):
+                return dict(offer, job_id=row["id"])
+            if not row and not _occupied(conn, account, entry):
+                return offer
+        return None
+
+
+def _occupied(conn, account, entry):
+    row = daily._entry(conn, account, entry)
+    return row["run_id"] or row["job_id"] or conn.scalar(select(Job.id).where(
+        Job.account_id == account, Job.payload["entry_id"].as_string() == entry,
+        Job.stage.in_((comfy_wire.STAGE, daily_assembly.STAGE, daily_script.STAGE))))
+
+
+def start_motion(engine, settings, slug, entry, body):
+    """One explicit local run. Neither a standing policy nor permission to publish."""
+    if body["confirmed"] is not True or body["rights_confirmed"] is not True or not body["evidence"].strip():
+        daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
+    with write_transaction(engine) as conn:
+        account = daily._account(conn, slug)
+        packet = daily.production_packet(engine, slug, entry, connection=conn)
+        offer = _motion_offer(conn, settings, slug, packet)
+        if (not offer or packet["packet_sha256"] != body["packet_sha256"]
+                or any(offer[k] != body[k] for k in ("prop_sha256", "recipe"))):
+            daily.fail("CUT_PACKET_STALE")
+        policy = {"wan_profile": daily_comfy.DETAIL, "rights": "OWN", "evidence": body["evidence"],
+                  "captions": True, "speech_recipe": speech.piper_speech.STABLE_LINE}
+        motion = {k: offer[k] for k in ("prop_sha256", "recipe", "moves")}
+        payload = {"account": account, "slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
+                   "template_sha256": packet["plan_sha256"], "motion": motion, "policy": policy}
+        previous = conn.execute(_query(account, entry)).mappings().one_or_none()
+        if previous and previous["payload"] == payload:
+            return {"job_id": previous["id"]}
+        if previous or _occupied(conn, account, entry):
+            daily.fail("EPISODE_ENTRY_IN_USE")
+        if not offer["available"]:
+            daily.fail("COMFY_NOT_CONFIGURED", 422)
+        job = enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
+                                       idempotency_key=hash_payload([STAGE, account, entry])))
+        return {"job_id": job.job_id}
+
+
 def start_approved(engine, slug, entry_id, body):
     if body["rights_confirmed"] is not True:
         daily.fail("WHOLE_RIGHTS_REQUIRED", 422)
@@ -104,7 +167,8 @@ def _preflight(ctx, packet):
         _, shots, _, _ = reference_cut._context(conn, p["slug"], packet)
         document = daily._plan(conn, p["account"], packet["plan_id"], packet["plan_version"])["document"]
         if (packet["language"] != "ru" or packet["ratio"] != "9:16" or len(shots) != 3
-                or any(s["end_s"] - s["start_s"] != 5 or s["operation"] != "direct" or s["references"] for s in shots)
+                or any(s["end_s"] - s["start_s"] != 5 or s["operation"] != "direct" or (s["references"] and not p.get("motion"))
+                       for s in shots)
                 or not document["character"] or document.get("second_character")):
             daily.fail("EPISODE_UNSUPPORTED_TEMPLATE")
         voice = document["character"]["payload"].get("avatar_voice")
@@ -133,7 +197,7 @@ def _fence(ctx, conn):
     p = ctx.payload
     if daily._account(conn, p["slug"]) != p["account"]:
         daily.fail("EPISODE_ACCOUNT_CHANGED")
-    if p.get("approved_assembly_job"):
+    if p.get("approved_assembly_job") or p.get("motion"):
         return
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
@@ -201,7 +265,9 @@ def _line(ctx, packet, scene):
     if not direction or not direction["available"] or not direction["voice"].startswith("piper-"):
         daily.fail("EPISODE_PINNED_PIPER_REQUIRED")
     try:
-        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"])
+        recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
+        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
+                                  **({"recipe": recipe} if recipe else {}))
     except avatar.AvatarError as exc:
         daily.fail(exc.code, exc.status)
     return direction, audio
@@ -257,6 +323,17 @@ def run(ctx):
         if initial:
             _save(ctx, state)
         return _finish(ctx, state, fence)
+    if p.get("motion"):
+        with ctx.engine.connect() as conn:
+            if (packet["packet_sha256"] != p["packet_sha256"]
+                    or daily_comfy.motion_plan(conn, slug, packet) != p["motion"]):
+                daily.fail("CUT_PACKET_STALE")
+        if not settings.desktop_cycle_sha:
+            raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
+        if initial:
+            _preflight(ctx, packet)
+            state.update(plan_id=packet["plan_id"], plan_sha256=packet["plan_sha256"], phase="SCENES")
+            _save(ctx, state)
     if not state.get("plan_id"):
         if "script_job" not in state:
             _preflight(ctx, packet)
@@ -281,7 +358,10 @@ def run(ctx):
             body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
                     "profile": p["policy"].get("wan_profile", daily_comfy.PROFILE),
                     "rights": p["policy"]["rights"], "evidence": p["policy"]["evidence"]}
-            state["scenes"][scene] = daily_comfy.enqueue(ctx.engine, settings, slug, entry, body, fence=fence)["job_id"]
+            if p.get("motion"):
+                body["prop_sha256"] = p["motion"]["prop_sha256"]
+            state["scenes"][scene] = daily_comfy.enqueue(
+                ctx.engine, settings, slug, entry, body, fence=fence, motion=p.get("motion"))["job_id"]
             _save(ctx, state)
     choices = {}
     for scene, job in state["scenes"].items():

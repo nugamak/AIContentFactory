@@ -9,6 +9,7 @@ import { useLocalCopy } from "./socialTools";
 import { socialPath } from "./socialTypes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyReturnedTake } from "./DailyReturnedTake";
+import { DailyMotion, type MotionOffer } from "./DailyMotion";
 import { DailyComfyTake } from "./DailyComfyTake";
 import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
 import { LocalEditPreflight, readyLocalEdit, type LocalEditQuote } from "./DailyTemplateLaunch";
@@ -20,7 +21,7 @@ type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:stri
 type CaptionPosition = "top"|"middle"|"bottom";
 interface Edition {job_id:string; entry_id?:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
   caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
+interface Options { packet_sha256:string; motion?:MotionOffer; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
   shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
@@ -234,6 +235,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     finally{transfer.current=null;if(!control.signal.aborted)setImporting(false);}
   }
   return <div className="stack-sm">
+    {options.data?.motion && <DailyMotion key={options.data.packet_sha256+options.data.motion.prop_sha256}
+      root={root} slug={slug} packet={options.data.packet_sha256} offer={options.data.motion} disabled={disabled}/>}
     <p>{t("Для каждой сцены выберите своё изображение или видео. Локальный монтаж использует тайминг раскадровки.","Choose an image or video you can use for each shot. The local edit follows the storyboard timing.")}</p>
     {localTemplate && <div>
       <LocalEditPreflight quote={quote}/>

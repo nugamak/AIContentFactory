@@ -48,3 +48,39 @@ Review the returned takes before assembly. Review of the exact master is still s
   text-only episodes still reject bound references. The three-shot paper boat experiment
   used additional custom animated guidance via an isolated local run. Its exact trajectories
   are not reproduced by this single-image feature.
+
+## Local paper boat motion
+
+Open a saved Daily assignment and expand **Edit a video from references**.
+This opt-in path uses the assigned version directly. It does not update the script,
+enable a timer, or grant publication or master approval. Keep the computer and
+Factory.exe running. Select local GPU again when resuming after a restart.
+Windows startup and clean-machine installation are separate acceptance tasks.
+
+The first recipe, `paper-current/2`, is intentionally narrow.
+
+- Use a Russian vertical plan with a fictional narrator and pinned Russian Piper voice.
+  The episode pins the Denis voice with both noise scales set to zero and
+  volume 0.60 for AAC headroom. This does not change older speech jobs.
+  Bind the same owned object PNG to three direct five-second scenes. Give each a
+  short spoken line, a stream setting and one unambiguous movement. Use one
+  red folded paper boat with a bright triangular centre, on blue-green water,
+  in the middle of a 9:16 PNG. A real face or an excluded reference is ineligible.
+- Describe leaving the left bank, drifting right in close-up, then receding.
+  The recipe interprets directional cues and shot scale across the three actions.
+  The supplied plan and PNG remain immutable. No imported track is needed.
+- Check the directions and the reference digest. Declare the origin and authorize
+  local use once. The existing episode coordinator creates three managed local
+  Wan tasks at 288 × 512. The GPU worker measures the illustration, projects
+  paper facets and reflections, and produces 25 control frames per shot.
+  VACE receives both the single still and the generated controls. Only Wan
+  output can become a take. The worker records the control digest and removes
+  temporary inputs. Unsupported artwork fails before prompt submission.
+- Automatic episodes shows assembly, master checks and the link to Review.
+  The original manual edit and text-based scheduled modes remain available.
+  A different mode needs a new assignment if the scene is already reserved.
+  A retry of the original request refers to the same parent and children.
+  An ambiguous provider outcome never authorizes another POST.
+
+The guide is an object-specific model of motion. It does not infer general
+object geometry, guarantee identity or support arbitrary multi-object tracking.
