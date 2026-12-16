@@ -1,0 +1,323 @@
+/* Desktop width belongs to the existing shell grid. The mobile drawer always has labels. */
+@media (width > 960px) {
+  .studio-shell.glass-shell { --sidebar-w: 275px; }
+  .studio-shell.glass-shell:has(.factory-glass-sidebar.is-collapsed) { --sidebar-w: 102px; }
+}
+
+.studio-shell .sidebar.factory-glass-sidebar {
+  position: sticky;
+  top: 12px;
+  margin: 12px;
+  width: auto;
+  min-width: 0;
+  height: calc(100dvh - 24px);
+  overflow: visible;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgb(232 234 237 / 19%);
+  border-radius: 38px;
+  background:
+    radial-gradient(ellipse at 10% 12%, rgb(105 124 157 / 22%), transparent 58%),
+    linear-gradient(160deg, rgb(46 51 65 / 90%) 0%, rgb(26 30 41 / 92%) 42%, rgb(17 19 27 / 95%) 100%), var(--bg);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 13%),
+    inset 0 -1px 0 rgb(255 255 255 / 8%),
+    10px 12px 35px rgb(0 0 0 / 24%);
+  /* The desktop surface sits over a solid canvas. Blur only the open mobile drawer. */
+  z-index: 40;
+}
+
+.studio-shell .factory-glass-sidebar::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.4px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 8%) 24%, transparent 48%, rgb(255 133 76 / 10%) 85%, rgb(255 255 255 / 26%));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.studio-shell .factory-glass-sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  border-radius: 32px;
+  border: 1px solid rgb(232 234 237 / 16%);
+  background: linear-gradient(170deg, rgb(255 255 255 / 5%), transparent 30%, rgb(0 0 0 / 12%));
+  box-shadow: inset 0 1px 5px #090b1366, 0 1px 1px #ffffff12;
+  z-index: -1;
+}
+
+.studio-shell .glass-sidebar__brand {
+  position: relative;
+  height: 81px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 18px 9px;
+}
+.studio-shell .glass-sidebar__brandmark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 49px;
+  height: 49px;
+  border-radius: 50%;
+  color: var(--text-on-accent);
+  background: linear-gradient(150deg, #ffab73, var(--accent) 56%, #aa3400);
+  box-shadow: 0 0 0 5px rgb(255 88 0 / 10%), 0 6px 19px rgb(255 88 0 / 20%);
+}
+.studio-shell .glass-sidebar__brandmark svg { width: 21px; height: 21px; }
+.studio-shell .glass-sidebar__brandname { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.studio-shell .glass-sidebar__brandname strong { font: 800 17px/1 var(--font-sans); letter-spacing: -.03em; }
+.studio-shell .glass-sidebar__brandname small { font: 500 10px/1.5 var(--font-mono); color: var(--text-2); }
+.studio-shell .glass-sidebar__close { display: none; flex: none; width: 44px; height: 44px; color: var(--text); background: #ffffff10; border-radius: 50%; }
+.studio-shell .glass-sidebar__close svg { width: 20px; height: 20px; }
+
+.studio-shell .glass-sidebar__expand {
+  position: absolute;
+  right: -20px;
+  top: 45%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(145deg, rgb(83 89 105 / 95%), rgb(29 34 47 / 96%));
+  box-shadow: 0 7px 21px rgb(0 0 0 / 45%), inset 0 1px rgb(255 255 255 / 18%);
+  color: var(--text);
+  cursor: pointer;
+  z-index: 3;
+}
+.studio-shell .glass-sidebar__expand svg { width: 18px; height: 18px; }
+.studio-shell .glass-sidebar__expand:hover { border-color: var(--accent-2); color: var(--accent-2); }
+
+.studio-shell .glass-sidebar__nav {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scroll-padding-block: 10px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #697386 transparent;
+  padding: 12px 14px;
+  border-block: 1px solid rgb(255 255 255 / 7%);
+}
+.studio-shell .glass-sidebar__group { margin-top: 6px; }
+.studio-shell .glass-sidebar__group + .glass-sidebar__group { border-top: 1px solid rgb(255 255 255 / 12%); margin-top: 15px; padding-top: 15px; }
+.studio-shell .glass-sidebar__group:last-child:not(:first-child) { min-height: calc(100% - 6px); }
+.studio-shell .glass-sidebar__group-label { color: var(--text-2); font: 600 11px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; padding: 0 10px 8px; }
+.studio-shell .glass-sidebar__items { display: flex; flex-direction: column; gap: 4px; padding: 0; margin: 0; list-style: none; }
+
+.studio-shell .nav-link.glass-sidebar__link {
+  position: relative;
+  min-height: 46px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: #b6becc;
+  background: transparent;
+  font: 520 14px/1.3 var(--font-sans);
+  text-decoration: none;
+}
+.studio-shell .glass-sidebar__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 11px;
+  color: inherit;
+}
+.studio-shell .glass-sidebar__link svg { width: 20px; height: 20px; color: inherit; }
+.studio-shell .nav-link.glass-sidebar__link:hover { background: rgb(255 255 255 / 6%); color: var(--text); }
+.studio-shell .nav-link.glass-sidebar__link.is-active {
+  color: #ffc19c;
+  background: radial-gradient(ellipse at 50% 110%, rgb(255 88 0 / 20%), transparent 68%), rgb(255 88 0 / 9%);
+  border-color: rgb(255 133 76 / 44%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 0 18px rgb(255 88 0 / 10%);
+}
+.studio-shell .nav-link.glass-sidebar__link.is-active::before { content: none; }
+.studio-shell .glass-sidebar__link-label { overflow-wrap: anywhere; }
+.studio-shell .nav-link.glass-sidebar__link.is-soon:not(.is-active),
+.studio-shell .nav-link.glass-sidebar__link .glass-sidebar__soon { color: var(--text-2); }
+.studio-shell .glass-sidebar__soon { margin-left: auto; font-size: 9px; }
+
+.studio-shell .glass-sidebar__brandname { flex: 1; }
+.studio-shell .glass-sidebar__footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 15px;
+  border-top: 1px solid #ffffff17;
+}
+.studio-shell .glass-sidebar__account-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  color: var(--text);
+  border-radius: 15px;
+  padding: 4px 8px;
+}
+.studio-shell .glass-sidebar__account-link:hover { background: rgb(255 255 255 / 6%); }
+.studio-shell .glass-sidebar__avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 31%);
+  border-radius: 50%;
+  color: #f1f3f5;
+  font: 700 16px var(--font-sans);
+  background: radial-gradient(circle at 23% 20%, #5f7384, #263044 55%, #131824);
+  box-shadow: inset 0 2px 6px rgb(255 255 255 / 11%);
+}
+.studio-shell .glass-sidebar__account-copy { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.studio-shell .glass-sidebar__account-copy strong { font-size: 14px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.studio-shell .glass-sidebar__account-copy small { color: var(--text-2); font-size: 12px; }
+.studio-shell .glass-sidebar__account-link[aria-current] .glass-sidebar__avatar {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--accent-dim), inset 0 -7px 14px #ff580046;
+}
+.studio-shell .glass-sidebar__avatar svg { width: 20px; height: 20px; }
+.studio-shell .glass-sidebar__settings { margin-top: 1px; }
+
+.studio-shell .factory-glass-sidebar :is(.glass-sidebar__link, .glass-sidebar__expand, .glass-sidebar__close, .glass-sidebar__account-link):focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+@media (width > 960px) {
+  .studio-shell .factory-glass-sidebar.is-collapsed :is(.glass-sidebar__brandname, .glass-sidebar__link-label,
+    .glass-sidebar__group-label, .glass-sidebar__account-copy, .glass-sidebar__soon) { display: none; }
+  .studio-shell .factory-glass-sidebar.is-collapsed .glass-sidebar__brand { padding-inline: 0; }
+  .studio-shell .is-collapsed .glass-sidebar__nav {
+    scrollbar-width: none;
+    padding: 6px 12px 14px;
+  }
+  .studio-shell .is-collapsed .glass-sidebar__footer { padding-inline: 12px; }
+  .studio-shell .is-collapsed .glass-sidebar__account-link { justify-content: center; padding-inline: 0; }
+  .studio-shell .is-collapsed .nav-link.glass-sidebar__link {
+    height: 50px;
+    width: 50px;
+    margin-inline: auto;
+    border-radius: 50%;
+    padding: 0;
+    justify-content: center;
+  }
+  .studio-shell .is-collapsed .glass-sidebar__link svg { height: 21px; width: 21px; }
+  /* The keyboard label is outside the scroll clip. The accessible name remains on the link. */
+  .factory-glass-sidebar.is-collapsed a:focus-visible { anchor-name: --rail-focus; }
+  .factory-glass-sidebar.is-collapsed a:focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
+    display: flex;
+    position: fixed;
+    position-anchor: --rail-focus;
+    left: 116px;
+    top: anchor(center);
+    z-index: 4;
+    max-width: 290px;
+    padding: 9px 14px;
+    color: var(--text);
+    font: 550 14px/1.35 var(--font-sans);
+    background: var(--surface-1);
+    border: 1px solid var(--line-control);
+    border-radius: 10px;
+    box-shadow: var(--shadow-pop);
+    pointer-events: none;
+  }
+  @supports (top: anchor(center)) {
+    .factory-glass-sidebar.is-collapsed a:focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
+      translate: 0 -50%;
+    }
+  }
+  .studio-shell .is-collapsed .nav-link.glass-sidebar__link.is-active {
+    background: radial-gradient(ellipse at 50% 116%, var(--accent), #ff580050 33%, transparent 65%),
+                linear-gradient(#161722,#27222a);
+    border-color: #ffac7b85;
+    box-shadow: 0 0 0 3px #ffffff09, 0 4px 14px #ff580023, inset 0 1px 0 #ffffff36;
+    color: #fff6f1;
+  }
+  .studio-shell .is-collapsed .glass-sidebar__link.is-soon::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--text-2);
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .studio-shell .is-collapsed .glass-sidebar__group + .glass-sidebar__group {
+    background: linear-gradient(#090c14b0, #090c1420);
+    border-radius: 27px;
+    border: 1px solid #ffffff20;
+    box-shadow: inset 0 2px 6px #03050a90;
+    padding-block: 3px;
+  }
+}
+
+@media (max-width: 960px) {
+  .studio-shell .sidebar.factory-glass-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: auto;
+    margin: 0;
+    width: min(320px, 88vw);
+    height: 100dvh;
+    border-radius: 0 30px 30px 0;
+    transform: translateX(-105%);
+    transition: transform var(--t) var(--ease);
+    visibility: hidden;
+    z-index: 40;
+  }
+  .studio-shell .sidebar.factory-glass-sidebar.is-open { transform: none; visibility: visible; }
+  .studio-shell .factory-glass-sidebar .glass-sidebar__expand { display: none; }
+  .studio-shell .factory-glass-sidebar .glass-sidebar__close { display: grid; place-items: center; margin-left: auto; }
+  .studio-shell .factory-glass-sidebar::after { border-radius: 0 24px 24px 0; }
+  .studio-shell .sidebar.factory-glass-sidebar.is-open {
+    background-color: transparent;
+    backdrop-filter: blur(10px);
+  }
+}
+@media (max-height: 590px) {
+  .studio-shell .glass-sidebar__brand { height: 62px; padding-block: 10px 6px; }
+  .studio-shell .glass-sidebar__brandmark { width: 36px; height: 36px; }
+  .studio-shell .glass-sidebar__footer { padding-block: 4px 10px; gap: 2px; }
+}
+@media (max-height: 410px) and (360px <= width <= 960px) {
+  .studio-shell .factory-glass-sidebar .glass-sidebar__footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .studio-shell .glass-sidebar__footer > * { min-width: 0; }
+  .studio-shell .glass-sidebar__footer .glass-sidebar__settings { width: auto; flex: none; }
+}
+@media (forced-colors: active) {
+  .factory-glass-sidebar a[aria-current] { outline: 2px solid LinkText; outline-offset: -3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-shell .sidebar.factory-glass-sidebar,
+  .studio-shell .factory-glass-sidebar :is(.glass-sidebar__link, .glass-sidebar__expand) { transition: none; }
+}
