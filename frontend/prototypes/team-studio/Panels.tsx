@@ -424,6 +424,38 @@ function Page() {
               "This is a local check. No jobs submitted. The author transfers the brief to Factory Agent.",
             )}
           </Note>
+          {d.direction && (
+            <details className="dirOriginal" data-handoff>
+              <summary>AI Director · {t("Передача по этапам", "Manual handoff")}</summary>
+              <p>
+                {t(
+                  "Снимок режиссёрского плана хранится в этом черновике. Последующие изменения графа требуют сверки с ним.",
+                  "This draft includes a snapshot of the direction. Compare later workflow edits against it.",
+                )}
+              </p>
+              <ol>
+                <li>
+                  {t(
+                    "В TXT для Agent входят только тема и три действия. Сверьте реплики и камеру с планом в Copilot.",
+                    "Agent TXT includes the topic and actions only. Check dialogue and camera against the Copilot plan.",
+                  )}
+                </li>
+                <li>
+                  {t(
+                    "В Creative Library выберите персонажа и права, внесите параметры кадров. Соберите промпт и сохраните версию.",
+                    "Choose the character and rights in Creative Library and enter the shot details. Compile and freeze a revision.",
+                  )}
+                </li>
+                <li>
+                  {t(
+                    "Для сохранённой раскадровки проверьте назначение Daily. В Review сверьте точную версию мастера, стыки, звук и субтитры.",
+                    "Check the frozen plan in Daily. Verify the exact master, cuts, audio and captions in Review.",
+                  )}
+                </li>
+              </ol>
+              <External to="creative-library">Creative Library</External>
+            </details>
+          )}
           {missing.map((k) => (
             <button
               className="link issue"
