@@ -1,0 +1,304 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "../../src/styles/tokens.css";
+import "../../src/styles/base.css";
+import { get, live, offline, useFeed, type Profile } from "./data";
+import {
+  add,
+  safeCopy,
+  shelfKey,
+  readShelf,
+  gaps,
+  type Shelf,
+  type Text,
+  type Id,
+  type Draft,
+} from "./graph";
+import { Ctx, type Studio, type Layer } from "./context";
+import { WorkflowStudio } from "../../src/workflow/WorkflowStudio";
+import { create as createClassic, insert, keyFor, readShelf as readClassic } from "../../src/workflow/graph";
+import { Shell } from "./Shell";
+import { Panels } from "./Panels";
+import "./studio.css";
+
+const opts = new URLSearchParams(location.search);
+function read(k: string) {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function save(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function App() {
+  const [accounts, list] = useState<Profile[] | null>(live ? null : offline),
+    [target, switchTo] = useState(() => read("lab.account") ?? "gaming");
+  const [en, lang] = useState(() => read("lab.language") === "en");
+  const t: Text = (ru, enText) => (en ? enText : ru);
+  const [variant, setV] = useState<"A" | "B">(() =>
+    (opts.get("bar") ?? read("lab.bar")) === "B" ? "B" : "A",
+  );
+  const [pro, setP] = useState(() => (opts.get("view") ?? read("lab.mode")) === "pro");
+  useEffect(() => {
+    if (!live) return;
+    const ctl = new AbortController();
+    void get<Profile[]>("accounts", ctl.signal).then((data) => {
+      if (!ctl.signal.aborted) list(data ?? []);
+    });
+    return () => ctl.abort();
+  }, []);
+  if (!accounts)
+    return <p className="loading">{t("Читаем аккаунты Factory…", "Loading Factory accounts…")}</p>;
+  const a = accounts.find((a) => a.slug === target) ?? accounts[0];
+  if (!a)
+    return (
+      <main className="loading">
+        <h1>{t("Аккаунты недоступны", "Accounts unavailable")}</h1>
+        <button onClick={() => location.reload()}>{t("Обновить", "Retry")}</button>
+      </main>
+    );
+  return (
+    <Session
+      key={a.id}
+      base={{
+        accounts,
+        a,
+        t,
+        en,
+        pro,
+        variant,
+        online: live,
+        switchTo: (slug) => {
+          save("lab.account", slug);
+          switchTo(slug);
+        },
+        setVariant: (v) => {
+          save("lab.bar", v);
+          setV(v);
+        },
+        setMode: (v) => {
+          save("lab.mode", v ? "pro" : "simple");
+          setP(v);
+        },
+        toggleLang: () => {
+          save("lab.language", en ? "ru" : "en");
+          lang(!en);
+        },
+      }}
+    />
+  );
+}
+function Session({
+  base,
+}: {
+  base: Pick<
+    Studio,
+    | "a"
+    | "accounts"
+    | "t"
+    | "en"
+    | "pro"
+    | "variant"
+    | "online"
+    | "switchTo"
+    | "setMode"
+    | "setVariant"
+    | "toggleLang"
+  >;
+}) {
+  const { a, t, variant } = base;
+  const { data: f, reload } = useFeed(a);
+  const key = shelfKey(a.id);
+  const [initial] = useState(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return { raw, s: readShelf(raw, t), failed: false };
+    } catch {
+      return { raw: null, s: readShelf(null, t), failed: true };
+    }
+  });
+  const expected = useRef(initial.raw);
+  const [s, set] = useState<Shelf>(initial.s),
+    [failed, fail] = useState(initial.failed);
+  const [legacy, openLegacy] = useState(false);
+  const [modal, show] = useState<Layer | null>(() =>
+      !initial.raw && !initial.failed && !opts.has("view") ? "home" : null,
+    ),
+    [node, choose] = useState<Id>("research");
+  const [message, announce] = useState("");
+  const flow = s.items.find((x) => x.draft.uid === s.current)!;
+  const d = flow.draft;
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => announce(""), 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
+  useEffect(() => {
+    function guard(e: BeforeUnloadEvent) {
+      if (failed) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    function changed(e: StorageEvent) {
+      if (!e.key || e.key === key) fail(true);
+    }
+    function keys(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        show("search");
+      }
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("beforeunload", guard);
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("beforeunload", guard);
+      window.removeEventListener("keydown", keys);
+    };
+  }, [key, failed]);
+  function store(next: Shelf) {
+    const raw = JSON.stringify(next);
+    const ok = !failed && expected.current === read(key) && save(key, raw);
+    if (ok) expected.current = raw;
+    else fail(true);
+    set(next);
+    return ok;
+  }
+  function write(x: typeof flow) {
+    return store({ ...s, items: s.items.map((v) => (v.draft.uid === s.current ? x : v)) });
+  }
+  function update(delta: Partial<Draft>) {
+    write({ ...flow, draft: { ...d, ...delta, stamp: Date.now() } });
+  }
+  function checkpoint(kind: "save" | "check", restore?: Draft) {
+    const next = {
+      draft: restore ? { ...structuredClone(restore), archived: false, stamp: Date.now() } : d,
+      versions: [
+        ...flow.versions,
+        { draft: structuredClone(d), time: Date.now(), kind, issues: kind === "check" ? gaps(d) : [] },
+      ],
+    };
+    if (write(next)) {
+      show(kind === "check" ? "start" : null);
+      if (kind === "save")
+        announce(
+          restore ? t("Версия восстановлена", "Version restored") : t("Версия сохранена", "Version saved"),
+        );
+    }
+  }
+  function copy(dest: Profile) {
+    if (failed || !base.accounts.find((x) => x.id === dest.id) || dest.id === a.id) return;
+    try {
+      const k = shelfKey(dest.id),
+        raw = localStorage.getItem(k);
+      const existing = raw === null ? { current: "", items: [] } : readShelf(raw, t);
+      const data = JSON.stringify(add(existing, safeCopy(d, t)));
+      if (raw !== localStorage.getItem(k) || !save(k, data)) throw Error();
+      base.switchTo(dest.slug);
+    } catch {
+      announce(t("Копия не создана. Проверьте хранилище.", "Copy failed. Check local storage."));
+    }
+  }
+  function openExisting(k: "story" | "cut" | "blank" | "saved") {
+    if (failed) return;
+    try {
+      if (k !== "saved") {
+        const old = readClassic(a.id);
+        if (!save(keyFor(a.id), JSON.stringify(insert(old, createClassic(k, t))))) throw Error();
+      }
+      if (location.protocol === "file:") location.replace(k === "saved" ? "#home" : "#board");
+      else {
+        const url = new URL(location.href);
+        url.searchParams.set("view", k === "saved" ? "home" : "board");
+        history.replaceState(null, "", url);
+      }
+      show(null);
+      openLegacy(true);
+    } catch {
+      announce(
+        t(
+          "Процесс недоступен. Проверьте локальное хранилище.",
+          "Unable to open workflow. Check local storage.",
+        ),
+      );
+    }
+  }
+  if (legacy)
+    return (
+      <div className="classicStudio">
+        <button
+          className="returnTeam"
+          onClick={() => {
+            openLegacy(false);
+            show("home");
+          }}
+        >
+          ← {t("К шаблонам Factory", "Back to Factory templates")}
+        </button>
+        <WorkflowStudio
+          key={a.id}
+          feed={{
+            account: a,
+            accounts: base.accounts,
+            live: live,
+            counts: f.activity,
+            providers: f.providers,
+            runs: f.runs,
+            hub: f.hub,
+            session: f.session,
+            jobs: f.jobs,
+          }}
+          initialLanguage={base.en ? "en" : "ru"}
+          switchTo={base.switchTo}
+        />
+      </div>
+    );
+  const api: Studio = {
+    ...base,
+    openExisting,
+    test: (id) => {
+      choose(id);
+      show("test");
+    },
+    flow,
+    s,
+    f,
+    node,
+    failed,
+    modal,
+    show,
+    update,
+    store,
+    copy,
+    reload,
+    announce,
+    checkpoint,
+    edit: (n) => {
+      choose(n);
+      show("node");
+    },
+  };
+  return (
+    <Ctx.Provider value={api}>
+      <div className={"lab bar" + variant} lang={base.en ? "en" : "ru"}>
+        <Shell />
+        {modal && <Panels key={modal} />}
+        <div role="status" className={message ? "toast" : "sr"}>
+          {message}
+        </div>
+      </div>
+    </Ctx.Provider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
