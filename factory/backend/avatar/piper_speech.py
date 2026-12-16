@@ -44,6 +44,7 @@ def verified_paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
 
 STABLE_LINE = "piper-denis-stable/1"
 CLEAR_LINE = "piper-denis-clear/1"
+ARTICULATE_LINE = "piper-denis-articulate/1"
 
 # Narrow pronunciation overrides for the pinned Denis release. Combining acute
 # is eSpeak stress, [[...]] is a fixed Piper phoneme hint for a swallowed onset.
@@ -59,7 +60,34 @@ _DENIS_WORDS.update({
 })
 
 
+# Only the pinned Denis voice interprets these hints. Keep the ending with
+# eSpeak where possible so punctuation and stress on the next word survive.
+_ARTICULATION = {word.replace("\u0301", ""): word for word in (
+    "звони́т", "звоня́т", "поняла́", "приняла́", "начала́сь",
+    "догово́р", "кварта́л", "краси́вее", "то́рты", "щаве́ль",
+)}
+_ARTICULATION.update({
+    "завихряется": "[[zʌvʲˌixː]]ря́ется",
+    "завихряются": "[[zʌvʲˌixː]]ря́ются",
+})
+
+
+_ONSET = "[бвгджзклмнпрстфхцчшщ]"
+
+
 def clear_input(text: str) -> str:
+    return _project(text, articulate=False)
+
+
+def articulate_input(text: str) -> str:
+    return _project(text, articulate=True)
+
+
+def project(text: str, recipe: str) -> str:
+    return {CLEAR_LINE: clear_input, ARTICULATE_LINE: articulate_input}[recipe](text)
+
+
+def _project(text: str, *, articulate: bool) -> str:
     """Project a short Russian utterance for synthesis only."""
     if "[[" in text or "]]" in text:
         raise AvatarError("AVATAR_TTS_TEXT_INVALID", 422)
@@ -68,7 +96,17 @@ def clear_input(text: str) -> str:
         value = match.group()
         if not (value.islower() or value.istitle()) or "\u0301" in value:
             return value
-        hint = _DENIS_WORDS.get(value.lower(), value)
+        key = value.lower()
+        hint = _DENIS_WORDS.get(key, value)
+        if articulate:
+            hint = _ARTICULATION.get(key, hint)
+            tail = text[match.end():]
+            # Do not let a full phoneme override eat an adjacent punctuation
+            # break. Limit it to a terminal statement or a following word.
+            if key == "вглядываясь" and tail.strip() in ("", "."):
+                hint = "[[vgɡːɭʲˈɑdyvʌjʌsʲ]]"
+            elif key == "шар" and re.match(rf"\s+{_ONSET}{{2}}", tail, re.IGNORECASE):
+                hint = "[[ʃˈɑɹr]]"
         return hint[:1].upper() + hint[1:] if value.istitle() else hint
 
     text = re.sub(r"[\w\u0301-]+", word, text)
@@ -76,9 +114,7 @@ def clear_input(text: str) -> str:
     # Separate sibilants across a liquid and give a short opening word
     # room before a consonant cluster. Never divide arbitrary long phrases.
     text = re.sub(r"([шжШЖ][ауоы]р)(?=[жш])", r"\1-", text)
-    onset = "[бвгджзклмнпрстфхцчшщ]"
-    return re.sub(rf"^((?i:{onset})[аоуыиэяёюе]р) (?={onset}{{2}})", r"\1. ", text)
-
+    return re.sub(rf"^((?i:{_ONSET})[аоуыиэяёюе]р) (?={_ONSET}{{2}})", r"\1. ", text)
 
 
 def render(settings: Settings, profile: str, text: str, output: Path, *, recipe: str | None = None) -> None:
@@ -90,12 +126,12 @@ def render(settings: Settings, profile: str, text: str, output: Path, *, recipe:
         source = output.with_name("line.txt")
         args = ["--model", str(model), "--input-file", source.name, "--output-file", output.name]
         if recipe is not None:
-            if recipe not in (STABLE_LINE, CLEAR_LINE) or profile != "piper-denis-ru/1":
+            if recipe not in (STABLE_LINE, CLEAR_LINE, ARTICULATE_LINE) or profile != "piper-denis-ru/1":
                 raise AvatarError("AVATAR_TTS_UNCONFIGURED", 422)
             # Fixed phoneme durations and noise. Leave headroom for resampling and AAC.
             args.extend(["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60"])
-            if recipe == CLEAR_LINE:
-                text = clear_input(text)
+            if recipe in (CLEAR_LINE, ARTICULATE_LINE):
+                text = project(text, recipe)
                 args.extend(["--length-scale", "1.06"])
         source.write_text(text, encoding="utf-8")
         result = ffmpeg.run(exe, args, cwd=output.parent, timeout=45)

@@ -102,6 +102,22 @@ def test_denis_pronunciation_is_scoped_to_plain_words_and_respects_user_stress()
     assert project(raw) == raw
 
 
+def test_denis_articulation_is_contextual_and_never_uses_caller_phonemes():
+    piper = speech.piper_speech
+    project = piper.articulate_input
+    assert project("Шар плавно завихряется.") == "[[ʃˈɑɹr]] плавно [[zʌvʲˌixː]]ря́ется."
+    assert project("Шар летит. Шар!") == "Шар летит. Шар!"
+    assert project("Идёт, вглядываясь.") == "Идёт, [[vgɡːɭʲˈɑdyvʌjʌsʲ]]."
+    assert project("Вглядываясь, она замерла.") == piper.clear_input("Вглядываясь, она замерла.")
+    assert project("Звонит. Договор, квартал.") == "Звони́т. Догово́р, кварта́л."
+    text = "Зво́нит. ШАР плывёт. Ли́са Шар-1 лиса_2. На шаре. Alice."
+    assert project(text) == text
+    assert project("Лиса шуршит.") == "Лиса́ шур-шит."
+    for unsafe in ("[[ipa]]", "Шар [[", "]] звонит"):
+        with pytest.raises(service.AvatarError, match="AVATAR_TTS_TEXT_INVALID"):
+            project(unsafe)
+
+
 def test_piper_checks_each_voice_and_refuses_a_modified_config(settings, tmp_path, monkeypatch):
     piper = speech.piper_speech
     profile = "piper-denis-ru/1"
@@ -139,6 +155,15 @@ def test_piper_checks_each_voice_and_refuses_a_modified_config(settings, tmp_pat
     assert speech.synthesize(settings, profile, "Тропа замёрзла.", 5, recipe=piper.CLEAR_LINE) == wav()
     with pytest.raises(service.AvatarError, match="AVATAR_TTS_TEXT_INVALID"):
         speech.synthesize(settings, profile, "[[test]]", 5, recipe=piper.CLEAR_LINE)
+    def articulate(exe, args, *, cwd, timeout):
+        assert args[6:] == ["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60",
+                            "--length-scale", "1.06"]
+        assert (cwd / "line.txt").read_text(encoding="utf-8") == "[[ʃˈɑɹr]] плывёт."
+        (cwd / "speech.wav").write_bytes(wav())
+        return piper.ffmpeg.RunResult(0, "", "")
+
+    monkeypatch.setattr(piper.ffmpeg, "run", articulate)
+    assert speech.synthesize(settings, profile, "Шар плывёт.", 5, recipe=piper.ARTICULATE_LINE) == wav()
     config.write_bytes(b"changed")
     with pytest.raises(service.AvatarError, match="AVATAR_TTS_RUNTIME_CHANGED"):
         speech.synthesize(settings, profile, "Привет", 5)

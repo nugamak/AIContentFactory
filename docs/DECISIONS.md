@@ -647,3 +647,14 @@ A seed cannot bypass the day, account, permission, packet or prior submit checks
 the field empty for ordinary topic rotation. Compare generated text and all three sampler
 seeds before treating two runs as matched. Keep presentation text separate from the
 Piper pronunciation input. No new weights, network inference or publication changes.
+
+## 2026-12-16 — Motion and diction in scheduled Daily
+
+The optional writer seed also applies to the new linked profile. Saving it still
+requires a new policy version. Do not change the meaning of older scheduled jobs.
+Compare against an independent copy of the same empty assignment history with
+the same theme, date, template, writer seed, samplers and approved local weights.
+Match the generated lines, visual cues and actual plan digest before attributing
+differences to the recipe. A scene's visible movement must be distinguishable from
+a camera move or a change of exposure. Inspect the final audio as well as local
+transcript differences. Neither test takes a Review decision for the owner.

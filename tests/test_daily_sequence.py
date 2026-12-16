@@ -29,6 +29,33 @@ def story():
         dict(scene="У озера", action="Поезд тормозит", dialogue="Вот и станция.", visual="Train slows down")])
 
 
+@pytest.mark.parametrize("subject,cue,expected", [
+    ("Red kite", "A kite slowly descends.", 1), ("Lanterns", "Lanterns drift upwards", -1),
+    ("A flock", "A flock ascending above snow", -1), ("Train", "The train slows down.", 0),
+    ("Leaf", "A leaf rises then descends.", 0), ("A ship", "Camera descends over a ship.", 0),
+    ("Subject", "The subject is not descending.", 0), ("A squirrel", "A squirrel lowers a paw.", 0),
+    ("Toy", "Smoke rises behind the toy.", 0), ("Kite", "The kite never ascends.", 0),
+])
+def test_linked_motion_follows_only_unambiguous_actions(subject, cue, expected):
+    assert wan_sequence._vertical_travel(subject, cue) == expected
+
+
+@pytest.mark.parametrize("verb,direction", [("ascends", -1), ("descends", 1)])
+def test_vertical_hint_is_an_input_to_wan_only(verb, direction):
+    visual = {"subject": "Small kite", "cues": ["", "", f"The kite slowly {verb}."], "setting": "Sky"}
+    graph = {key: {"inputs": {}} for key in ("4", "5", "6", "17")}
+    wan_sequence._finish_motion(graph, visual, 2, direction)
+    assert graph["6"]["inputs"]["control_video"] == ["22", 0]
+    assert graph["17"]["inputs"]["image"] == ["24", 0]
+    assert graph["22"]["inputs"]["image2"] == ["29", 0]
+    assert graph["25"]["inputs"]["image"] == ["14", 0]
+    assert graph["28"]["inputs"]["y"] == 64 + 48 * direction
+    assert graph["20"]["inputs"]["color"] == 0x404040
+    assert graph["6"]["inputs"]["strength"] == 1.04
+    assert graph["4"]["inputs"]["text"].startswith(f"The kite slowly {verb}.")
+    assert set(graph).isdisjoint({"8", "9", "10", "11"})
+
+
 def test_validate_sequence_before_freezing():
     shots, visual = local_script.linked_result(story())
     assert shots[0]["action"] == "Поезд трогается"
@@ -44,7 +71,10 @@ def test_validate_sequence_before_freezing():
         local_script.linked_result(bad)
 
 
-@pytest.mark.parametrize("linked,seed", [(local_script.LINKED, None), (local_script.STABLE, 0), (local_script.STABLE, None)])
+@pytest.mark.parametrize("linked,seed", [
+    (local_script.LINKED, None), (local_script.STABLE, 0), (local_script.STABLE, None),
+    (local_script.NATURAL, 0), (local_script.NATURAL, None),
+])
 def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated, tmp_path, monkeypatch, linked, seed):
     api, engine = studio
     settings = media_settings(migrated.model_copy(update={
@@ -93,10 +123,15 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext())
     server = local_script.LocalServer(None, 0, "test")
 
+    vertical = linked == local_script.NATURAL and seed == 0
+
     def completion(system, context, seed, cancel, **kw):
         assert kw["linked"] and json.loads(context)["тема"] == body["topics"][0]
         assert "Studio" not in context and "mechanism" not in context
-        return local_script.linked_result(story())
+        answer = story()
+        if vertical:
+            answer["shots"][2]["visual"] = "Train slowly descends"
+        return local_script.linked_result(answer)
 
     monkeypatch.setattr(local_script, "open_server", lambda **_: nullcontext(server))
     monkeypatch.setattr(server, "complete", completion)
@@ -127,7 +162,11 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     monkeypatch.setattr(daily_episode.speech, "synthesize",
                         lambda settings, voice, text, seconds, *, recipe: utterances.append((voice, text, recipe)))
     daily_episode._line(ctx, fresh, first.payload["scene_id"])
-    expected_recipe = "piper-denis-clear/1" if linked == local_script.STABLE else "piper-denis-stable/1"
+    expected_recipe = {
+        local_script.LINKED: "piper-denis-stable/1",
+        local_script.STABLE: "piper-denis-clear/1",
+        local_script.NATURAL: "piper-denis-articulate/1",
+    }[linked]
     assert utterances == [("piper-denis-ru/1", proposal["shots"][0]["dialogue"], expected_recipe)]
     call = {**first.payload, "confirmed": True}
     with pytest.raises(ReviewError, match="EPISODE_ENTRY_IN_USE"):
@@ -159,8 +198,11 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             if i:
                 assert len(set(hashes)) == 2
                 assert graph["6"]["inputs"]["reference_image"] == ["12", 0]
-                stable = linked == local_script.STABLE
-                assert [f["index"] for f in info["frames"]] == [21 if stable else 12, 24]
+                stable = linked in (local_script.STABLE, local_script.NATURAL)
+                appearance = 21 if stable else 12
+                if linked == local_script.NATURAL and i == 2 and not vertical:
+                    appearance = 18
+                assert [f["index"] for f in info["frames"]] == [appearance, 24]
                 if stable and i == 1:
                     assert graph["6"]["inputs"]["control_video"] == ["22", 0]
                     assert graph["17"]["inputs"]["image"] == ["24", 0]
@@ -169,11 +211,23 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
                     assert graph["19"]["inputs"]["batch_size"] == 21
                     assert graph["22"]["inputs"]["image2"] == ["15", 0]
                     assert graph["6"]["inputs"]["strength"] == 1.0
+                elif vertical:
+                    assert i == 2 and graph["6"]["inputs"]["control_video"] == ["22", 0]
+                    assert graph["22"]["inputs"]["image2"] == ["29", 0]
+                    assert graph["28"]["inputs"]["y"] == 112
+                    altered = deepcopy(gpu.lease)
+                    altered.payload["request"]["prompt"]["28"]["inputs"]["y"] = 0
+                    altered.payload["workflow_sha256"] = hash_payload(altered.payload["request"])
+                    with engine.connect() as conn, pytest.raises(ReviewError, match="CUT_PACKET_STALE"):
+                        daily_comfy._validated(JobContext(altered, settings, engine, "worker", None), conn)
                 else:
                     assert graph["6"]["inputs"]["control_video"] == ["15", 0]
                     assert graph["17"]["inputs"]["image"] == ["16", 0]
                     assert "18" not in graph
-                    if stable:
+                    if linked == local_script.NATURAL:
+                        assert graph["6"]["inputs"]["strength"] == 1.08
+                        assert "One fluid action" in graph["4"]["inputs"]["text"]
+                    elif stable:
                         assert graph["6"]["inputs"]["strength"] == 1.04
                         assert "Continuous natural motion" in graph["4"]["inputs"]["text"]
             else:

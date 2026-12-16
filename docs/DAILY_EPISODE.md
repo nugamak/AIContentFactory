@@ -47,7 +47,7 @@ uses 25 frames per shot at 288 × 512 and 16 steps. It can drift or miss actions
 Use Review to inspect the exact result before making any publication decision.
 
 For the revised profile choose **Connected shots · clear speech and steady subject**
-(`wan-linked/2`) before saving a new schedule. Both revisions use the same writer
+(`wan-linked/2`) before saving a new schedule. The first two revisions use the same writer
 protocol and require the same rights. Both are local and end at an undecided Review.
 
 - In the revised profile the appearance sample is frame 21 (zero-based) of
@@ -72,6 +72,29 @@ protocol and require the same rights. Both are local and end at an undecided Rev
   day. The date, template, models and script affect reproducibility. Compare the
   actual script, storyboard digest, sampler seeds and first take before attributing
   differences to rendering.
+
+**Connected shots · motion and diction** (`wan-linked/3`) keeps the same writer
+contract, optional comparison seed, local weights and 15-second format. Select
+it explicitly in the saved Daily profile. Existing assignments keep their version.
+
+- Shots 1 and 2 use the graphs from revision 2. The last shot still starts
+  from frame 24 of the preceding take. For local gestures Wan gets an earlier
+  appearance sample from frame 18 of shot 1 and an open ending. For explicit
+  ascent or descent of a named subject in the English cue, it gets frame 21 and
+  a soft endpoint derived from the centre of the last verified frame. Only
+  the conditioning input changes. All 25 output frames pass through Wan,
+  the VAE and the existing encoder. There is no user path to draw.
+- This is a conservative wording heuristic. It assumes a centrally framed
+  subject. It does not segment the subject, identify it across cuts, or verify
+  the intended action. Watch for edge echoes, displaced background details
+  and missing markings. A camera instruction, a negation or ambiguous travel
+  verbs disable the directional hint. The native take still runs at 5 fps.
+- The new Denis recipe `piper-denis-articulate/1` adds word stress and fixed
+  phoneme hints for difficult Russian clusters. The voice input alone receives
+  the hints. Existing stress marks and mixed identifiers bypass dictionary
+  substitutions. Raw phoneme markup from the writer is rejected. An unfamiliar
+  word may still sound wrong. Check pronunciation by listening to the downloaded
+  master. Local recognition can miss or add letters on its own.
 
 Camera inputs come only from the same episode's completed, authorized MP4s.
 The coordinator reuses each frozen scene job and waits for its verified predecessor.

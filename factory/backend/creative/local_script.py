@@ -43,7 +43,9 @@ SCHEMA = {"type":"object","additionalProperties":False,"required":["shots"],
 # The writer's result schema stays at v1. The render policy has its own revision.
 LINKED = "wan-linked/1"
 STABLE = "wan-linked/2"
-LINKED_POLICIES = (LINKED, STABLE)
+NATURAL = "wan-linked/3"
+SEEDED_POLICIES = (STABLE, NATURAL)
+LINKED_POLICIES = (LINKED, *SEEDED_POLICIES)
 ENGLISH = r"^[A-Za-z0-9 ,.'!-]+$"
 CUE = {"type": "string", "pattern": ENGLISH}
 LINKED_SCENE = {**SCENE, "required": [*SCENE["required"], "visual"],

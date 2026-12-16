@@ -130,6 +130,17 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     await page.reload();
     await expect(quality).toHaveValue("wan-linked/2");
     await expect(seed).toHaveValue("0");
+    await quality.selectOption("wan-linked/3");
+    await expect(daily.getByText(/Pronunciation hints affect only the Denis voice/)).toBeVisible();
+    const moving = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
+    await save.click();
+    expect((await moving).postDataJSON().automation).toMatchObject({
+      continuity:"wan-linked/3", writer_seed:0, wan_profile:"wan-gguf-288x512/1"
+    });
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(quality).toHaveValue("wan-linked/3");
+    await expect(seed).toHaveValue("0");
     await quality.selectOption("wan-linked/1");
     await expect(seed).toHaveCount(0);
     const reverted = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
