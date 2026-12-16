@@ -635,3 +635,15 @@ motion cues. Generate the first shot from text, then condition Wan on verified f
 the same episode. Only attached, still authorized takes may be used. Keep the existing
 queue, GPU lock, rights, immutable edit and human Review boundary. No new weights,
 network providers, timers or automatic approvals. Preserve legacy profiles and one-off edits.
+
+## 2026-12-16 — Comparable linked Daily revisions
+
+How can the owner compare changes to narration and subject continuity without replacing a completed take?
+Keep the existing linked policy, its queued work and its renderer intact. Offer the revised
+recipe in the same Daily selector. Save it with the profile version, bind it to the existing
+episode and reuse the same script protocol. For reproducible local comparisons allow an
+optional writer seed on this revision only. A new entry still has a distinct identity.
+A seed cannot bypass the day, account, permission, packet or prior submit checks. Leave
+the field empty for ordinary topic rotation. Compare generated text and all three sampler
+seeds before treating two runs as matched. Keep presentation text separate from the
+Piper pronunciation input. No new weights, network inference or publication changes.

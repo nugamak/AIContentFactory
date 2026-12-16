@@ -108,7 +108,7 @@ def status(engine, slug, entry_id, job_id=None, *, gpu_enabled):
         return _dto(row, packet, *_profile(engine, slug, packet, gpu_enabled))
 
 
-def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None, linked=False):
+def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None, linked=False, writer_seed=None):
     with write_transaction(engine) as conn:
         if fence is not None:
             fence(conn)
@@ -120,6 +120,10 @@ def enqueue(engine, slug, entry_id, body, *, gpu_enabled, fence=None, linked=Fal
         payload = {"account_id": account, "account_slug": slug, "entry_id": entry_id,
                    "packet_sha256": body.packet_sha256, "seed": int(body.packet_sha256[:8], 16) & 0x7fffffff,
                    "model_sha256": runtime["model_sha256"]}
+        if writer_seed is not None:
+            if not linked or not fence or type(writer_seed) is not int or not 0 <= writer_seed < 2**31:
+                daily.fail("SCRIPT_PACKET_STALE")
+            payload["seed"] = writer_seed
         if linked:
             if fence is None:
                 daily.fail("SCRIPT_PACKET_STALE")

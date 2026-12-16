@@ -40,7 +40,10 @@ SCHEMA = {"type":"object","additionalProperties":False,"required":["shots"],
           "properties":{"shots":{"type":"array","minItems":3,"maxItems":3,"items":SCENE}}}
 
 
+# The writer's result schema stays at v1. The render policy has its own revision.
 LINKED = "wan-linked/1"
+STABLE = "wan-linked/2"
+LINKED_POLICIES = (LINKED, STABLE)
 ENGLISH = r"^[A-Za-z0-9 ,.'!-]+$"
 CUE = {"type": "string", "pattern": ENGLISH}
 LINKED_SCENE = {**SCENE, "required": [*SCENE["required"], "visual"],

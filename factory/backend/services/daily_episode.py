@@ -247,6 +247,9 @@ def _freeze(ctx, state, packet, proposal):
             if (proposal.get("continuity") != local.LINKED or proposal.get("topic") != p["brief"]["topic"]
                     or proposal["proposal_sha256"] != hash_payload({k: v for k, v in proposal.items() if k != "proposal_sha256"})):
                 daily.fail("SCRIPT_RESULT_CHANGED")
+            seed = p["policy"].get("writer_seed")
+            if seed is not None and proposal["provenance"]["seed"] != seed:
+                daily.fail("SCRIPT_RESULT_CHANGED")
             local.validate_visual(proposal.get("visual"))
         plan["goal"] = p["brief"]["topic"][:100]
         plan["name"] = ("Daily " + row["day"] + " · " + p["brief"]["topic"])[:100]
@@ -274,7 +277,9 @@ def _line(ctx, packet, scene):
     try:
         recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
         if p["policy"].get("continuity") and direction["voice"] == "piper-denis-ru/1":
-            recipe = speech.piper_speech.STABLE_LINE
+            recipe = (speech.piper_speech.CLEAR_LINE
+                      if p["policy"]["continuity"] == daily_script.local_script.STABLE
+                      else speech.piper_speech.STABLE_LINE)
         audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
                                   **({"recipe": recipe} if recipe else {}))
     except avatar.AvatarError as exc:
@@ -300,6 +305,14 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
             if not conn.scalar(select(blob.c.digest).where(blob.c.account_id == p["account"], blob.c.digest == line["digest"])):
                 conn.execute(blob.insert().values(account_id=p["account"], digest=line["digest"],
                                                    data=audio, media_type="audio/wav"))
+            if p["policy"].get("continuity") == daily_script.local_script.STABLE:
+                tts = speech.piper_speech
+                state.setdefault("speech", {})[scene] = {
+                    "voice": direction["voice"], "wav_sha256": line["digest"],
+                    **({"recipe": tts.CLEAR_LINE,
+                        "input_sha256": sha256_hex(tts.clear_input(direction["text"]).encode("utf-8"))}
+                       if direction["voice"] == "piper-denis-ru/1" else {}),
+                }
             state["lines"][scene] = line
             conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
     body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
@@ -321,7 +334,11 @@ def run(ctx):
         packet = daily.production_packet(ctx.engine, slug, entry, connection=conn)
     if state and state["phase"] == "READY":
         return state
-    linked = p.get("policy", {}).get("continuity") == daily_script.local_script.LINKED
+    policy = p.get("policy", {})
+    linked = policy.get("continuity") in daily_script.local_script.LINKED_POLICIES
+    if ((policy.get("continuity") and not linked)
+            or ("writer_seed" in policy and policy.get("continuity") != daily_script.local_script.STABLE)):
+        daily.fail("EPISODE_CHILD_CHANGED")
     if linked and not settings.desktop_cycle_sha:
         raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
     if not approved and (not settings.gpu_enabled or settings.comfy_local_port is None):
@@ -351,7 +368,8 @@ def run(ctx):
             _preflight(ctx, packet)
             body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
             state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
-                                                       fence=fence, linked=linked)["job_id"]
+                                                       fence=fence, linked=linked,
+                                                       writer_seed=policy.get("writer_seed"))["job_id"]
             _save(ctx, state)
         proposal = _child(ctx, state["script_job"], daily_script.STAGE, "SCRIPT")
         if proposal is None:
