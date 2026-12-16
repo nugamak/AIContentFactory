@@ -29,7 +29,7 @@ async function signIn() {
   await api(demo+"exchange", "POST", {code, verifier});
 }
 
-export default function Access() {
+export default function Access({ embedded = false }: { embedded?: boolean }) {
   const t = useLocalCopy();
   const [info, setInfo] = useState<Status>();
   const [busy, setBusy] = useState(true);
@@ -65,6 +65,7 @@ export default function Access() {
     return () => clearTimeout(timer);
   }, [busy, info]);
 
+  const Heading = embedded ? "h2" : "h1";
   const active = info?.state === "active";
   const message = busy ? t("Запрос к локальному серверу…","Checking the local server…")
     : error === "offline" ? t("Сервер Factory недоступен. Запустите приложение и повторите проверку.","Factory is offline. Start the app and check again.")
@@ -75,7 +76,7 @@ export default function Access() {
     : t("Тестовый вход действует 15 минут. Почта и пароль не нужны.","Test sign-in lasts 15 minutes. No email or password needed.");
 
   return <div className="workdesk desk-account">
-    <div className="desk-head"><h1>{t("Личный кабинет","My plan")}</h1><span>{t("Тестовый режим","Sandbox")}</span></div>
+    <div className="desk-head"><Heading>{t("Личный кабинет","My plan")}</Heading><span>{t("Тестовый режим","Sandbox")}</span></div>
     <div className="desk-grid">
       <article>
         <small><Monitor aria-hidden/> AI Content Factory</small>
