@@ -1,7 +1,11 @@
 import { createContext, useContext } from "react";
 import type { Text, Id, Shelf, Doc, Draft } from "./graph";
 import type { Feed, Profile } from "./data";
+import type { Recipe } from "./graph";
+import type { Proposal } from "./assistant";
 export type Layer =
+  | "ai"
+  | "models"
   | "test"
   | "menu"
   | "home"
@@ -19,11 +23,20 @@ export type Layer =
   | "publish"
   | "resources"
   | "start"
+  | "handoff"
   | "node"
   | "rights"
   | "brief"
   | "versions";
 export type Studio = {
+  landing: boolean;
+  board: (home?: boolean) => void;
+  start: (recipe: Recipe) => void;
+  seed: string;
+  ask: (question?: string) => void;
+  apply: (proposal: Proposal) => void;
+  files: Record<string, string>;
+  attachMedia: (slot: number, file?: File) => Promise<void>;
   t: Text;
   en: boolean;
   variant: "A" | "B";

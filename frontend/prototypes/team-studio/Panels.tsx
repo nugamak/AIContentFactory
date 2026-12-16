@@ -1,3 +1,5 @@
+import { Copilot } from "./Copilot";
+import { Gallery, Screens } from "./Catalog";
 import { NodeTest, Readiness, Templates } from "./Checks";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -26,7 +28,7 @@ import {
   gaps,
   getSetting,
   inputs,
-  keys,
+  visible,
   outputs,
   parent,
   portNames,
@@ -40,8 +42,10 @@ import { alarmJobs, clipUrl, halt, jobUrl, masterUrl, pathFor, statusLine, summa
 import { useStudio, type Layer } from "./context";
 import { AccountButton, Rail, StopButton } from "./Shell";
 export function Panels() {
-  const { t, modal, show, node, flow, pro } = useStudio();
+  const { t, modal, show, node, flow, pro, ask } = useStudio();
   const titles: Record<Layer, string> = {
+    ai: "Factory AI Copilot",
+    models: t("Каталог моделей", "Model catalog"),
     test: t("Тест узла", "Test node"),
     menu: t("Меню", "Menu"),
     home: t("Мои процессы", "My workflows"),
@@ -58,7 +62,8 @@ export function Panels() {
     tools: t("Система и инструменты", "System & tools"),
     publish: t("Публикации", "Publishing"),
     resources: t("Ресурсы компьютера", "Computer resources"),
-    start: t("Подготовка запуска", "Launch preparation"),
+    handoff: t("Подготовить запуск", "Prepare to run"),
+    start: t("Проверить процесс", "Check workflow"),
     node: crew(t)[parent(node)].title,
     rights: t("Права на исходники", "Source rights"),
     brief: t("Тема выпуска", "Episode topic"),
@@ -148,6 +153,11 @@ export function Panels() {
         <div className="inside">
           <div className="dialogHead">
             <h2>{titles[modal!]}</h2>
+            {modal !== "ai" && modal !== "stop" && (
+              <button className="dialogAI" aria-label="Factory AI Copilot" onClick={() => ask()}>
+                AI
+              </button>
+            )}
             <button className="circle" aria-label={t("Закрыть", "Close")} onClick={() => show(null)}>
               <X />
             </button>
@@ -236,6 +246,7 @@ function Page() {
     setVariant,
     en,
     toggleLang,
+    board,
   } = useStudio();
   const d = flow.draft;
   const [name, setName] = useState(d.name),
@@ -256,7 +267,7 @@ function Page() {
         items: s.items.map((x) => (x === doc ? { ...x, draft: { ...x.draft, archived: false } } : x)),
       })
     )
-      show(null);
+      board();
   }
   function create(duplicate = false) {
     const next = fresh(t);
@@ -276,9 +287,13 @@ function Page() {
       !Object.keys(d.nodes).length &&
       d.edges.length === 12;
     if (store(add(!duplicate && first && !hasStoredDraft(a.id) ? { current: "", items: [] } : s, next)))
-      show(null);
+      board();
   }
   switch (modal) {
+    case "ai":
+      return <Copilot />;
+    case "models":
+      return <Gallery />;
     case "test":
       return <NodeTest key={node} />;
     case "node":
@@ -383,14 +398,18 @@ function Page() {
             {d.brief.length} / 100 · {t("Тема для Factory Agent", "Topic for Factory Agent")}
           </small>
           <Rights />
+          {d.recipe === "product" && <Screens />}
           <button className="action" disabled={!d.brief.trim()} onClick={() => show(null)}>
-            {t("К команде", "Back to team")}
+            {t("К этапам", "Back to stages")}
           </button>
-          <button className="secondary" onClick={() => edit("script")}>
-            {t("Добавить действия трёх сцен", "Add three scene actions")}
-          </button>
+          {visible(d).includes("script") && (
+            <button className="secondary" onClick={() => edit("script")}>
+              {t("Добавить действия трёх сцен", "Add three scene actions")}
+            </button>
+          )}
         </>
       );
+    case "handoff":
     case "start": {
       const missing = gaps(d);
       return (
@@ -411,22 +430,45 @@ function Page() {
               key={k}
               onClick={() => (k === "research" ? show("brief") : edit(k))}
             >
-              {k === "research"
-                ? t("Заполнить тему", "Enter topic")
-                : k === "rights"
-                  ? t("Проверить основание и связь прав", "Check rights evidence and link")
-                  : k === "script"
-                    ? t(
-                        "Проверьте вход и до 3 строк по 100 знаков",
-                        "Check the input and up to 3 lines of 100 characters",
-                      )
-                    : crew(t)[k].title + t(" · восстановить вход", " · reconnect input")}
+              {k === "product"
+                ? t("Приложить снимок продукта", "Attach product screen")
+                : k === "research"
+                  ? t("Заполнить тему", "Enter topic")
+                  : k === "rights"
+                    ? t("Проверить основание и связь прав", "Check rights evidence and link")
+                    : k === "script"
+                      ? t(
+                          "Проверьте вход и до 3 строк по 100 знаков",
+                          "Check the input and up to 3 lines of 100 characters",
+                        )
+                      : crew(t)[k].title + t(" · восстановить вход", " · reconnect input")}
               <ChevronRight />
             </button>
           ))}
+          {modal === "handoff" && (
+            <Note>
+              {t(
+                "Запуск графа недоступен. Передайте задание вручную. В Factory ещё раз проверьте аккаунт и исходники.",
+                "Graph execution unavailable. Hand off manually and verify the account and sources again in Factory.",
+              )}
+            </Note>
+          )}
+          {modal === "handoff" && (
+            <External
+              to={visible(d).includes("script") ? "daily" : d.recipe === "publish" ? "review" : "overview"}
+            >
+              {visible(d).includes("script")
+                ? t("Настроить в Daily", "Set up in Daily")
+                : d.recipe === "publish"
+                  ? t("Выбрать версию в Review", "Choose version in Review")
+                  : t("Открыть исходники", "Open sources")}
+            </External>
+          )}
           <Readiness />
-
-          {!missing.length && (
+          {modal === "start" && (
+            <LinkButton page="handoff">{t("Подготовить передачу", "Prepare handoff")}</LinkButton>
+          )}
+          {modal === "handoff" && !missing.length && visible(d).includes("script") && (
             <>
               <label>
                 {t("Задание для шаблона без ИИ", "Brief for the no-AI template")}
@@ -488,6 +530,16 @@ function Page() {
     case "files":
       return (
         <>
+          {flow.versions.at(-1)?.origin === "copilot" && flow.versions.at(-2) && (
+            <button
+              data-undo
+              className="link"
+              disabled={failed}
+              onClick={() => checkpoint("save", flow.versions.at(-2)!.draft)}
+            >
+              {t("Вернуть версию до Copilot", "Restore pre-Copilot version")}
+            </button>
+          )}
           <LinkButton page="home">{t("Все процессы", "All workflows")}</LinkButton>
           <LinkButton page="rename">{t("Переименовать", "Rename")}</LinkButton>
           <button className="link" onClick={() => create(true)}>
@@ -555,7 +607,8 @@ function Page() {
           </p>
           {[...flow.versions].reverse().map((v, i) => (
             <button className="link" key={i} disabled={failed} onClick={() => checkpoint("save", v.draft)}>
-              v{flow.versions.length - i} · {date(v.time)}
+              v{flow.versions.length - i} · {v.origin === "copilot" ? "AI · DEMO · " : ""}
+              {date(v.time)}
               <span>{t("Вернуть", "Restore")}</span>
             </button>
           ))}
@@ -688,11 +741,26 @@ function Inspector() {
     r = all[id],
     s = getSetting(d, id, all),
     Icon = r.icon,
-    peers = children(parent(id));
+    peers = children(parent(id)).filter((k) => visible(d).includes(k));
   const save = (change: Partial<Setting>) =>
     update({ nodes: { ...d.nodes, [id]: { tool: s.tool, format: s.format, ...d.nodes[id], ...change } } });
   const helper = statusLine(id, s.tool, f, t);
-  const canAuthor = ["research", "hook", "script", "art", "video", "edit", "voice", "publish"].includes(id);
+  const canAuthor = [
+    "scene",
+    "camera",
+    "actor",
+    "product",
+    "recut",
+    "captions",
+    "research",
+    "hook",
+    "script",
+    "art",
+    "video",
+    "edit",
+    "voice",
+    "publish",
+  ].includes(id);
   const [advanced, set] = useState(pro);
   return (
     <>
@@ -725,6 +793,36 @@ function Inspector() {
         </div>
       )}
       <p>{r.about}</p>
+      {["scene", "camera", "blend"].includes(id) && (
+        <Note>
+          {t(
+            "UNAVAILABLE · автоматического исполнителя нет. В Daily можно получить OTIOZ с отдельными дорожками. MP4 из Blender импортируется вручную.",
+            "UNAVAILABLE · no automatic executor. Daily offers OTIOZ with separate audio. Import the Blender MP4 manually.",
+          )}
+        </Note>
+      )}
+      {id === "art" && s.tool === 2 && (
+        <Note>
+          {t(
+            "Gemini · только пожелание. Генератор кадров не подключён.",
+            "Gemini · preference only. Frame generator unavailable.",
+          )}
+        </Note>
+      )}
+      {pro && (
+        <>
+          <small>
+            {t(
+              "Результат узла отсутствует · серверный запуск не привязан",
+              "No node result · no server run association",
+            )}
+          </small>
+          <button className="link" onClick={() => show("runs")}>
+            {t("Задания и ошибки аккаунта", "Account jobs and errors")}
+            <ChevronRight />
+          </button>
+        </>
+      )}
       {pro && (
         <small>
           {t("Условие", "Condition")} ·{" "}
@@ -747,6 +845,8 @@ function Inspector() {
           <PencilLine />
         </button>
       )}
+      {id === "product" && <Screens />}
+      {id === "clip" && <LinkButton page="videos">{t("Мастера аккаунта", "Account masters")}</LinkButton>}
       {id === "rights" && <Rights />}
       {id === "manager" && (
         <>
@@ -763,6 +863,10 @@ function Inspector() {
               "The operator checks rights and approves an exact master in Review. Account results are independent of this draft.",
             )}
           </Note>
+          <details className="inspectClip">
+            <summary>{t("Просмотреть результат аккаунта", "Preview account result")}</summary>
+            <Videos compact />
+          </details>
           <LinkButton page="videos">{t("Выбрать master", "Choose master")}</LinkButton>
           <button className="link" onClick={() => test("review")}>
             {t("Речь и связность кадров · проверить файл", "Speech & continuity · inspect file")}
@@ -868,7 +972,7 @@ function Wires({ id }: { id: Id }) {
     <section className="wires">
       {inputs[id].map((p) => {
         const from = d.edges.find((e) => e.target === id && p === e.port)?.source;
-        const sources = keys.filter((k) => outputs[k].includes(p));
+        const sources = visible(d).filter((k) => outputs[k].includes(p));
         return (
           <label key={p}>
             {t("Вход", "Input")} · {names[p]}
@@ -893,7 +997,8 @@ function Wires({ id }: { id: Id }) {
       {!inputs[id].length && <p>{t("Входом служит тема выпуска.", "The episode topic is the input.")}</p>}
       {outputs[id].map((p) => {
         const wire = d.edges.find((e) => e.port === p && e.source === id),
-          target = keys.find((k) => inputs[k].includes(p))!;
+          target = visible(d).find((k) => inputs[k].includes(p));
+        if (!target) return null;
         return (
           <div key={p}>
             <small>
@@ -1009,7 +1114,7 @@ function Metrics({ byStage }: { byStage: boolean }) {
     </section>
   );
 }
-function Videos() {
+function Videos({ compact = false }: { compact?: boolean }) {
   const { f, a, t } = useStudio(),
     [id, pick] = useState("");
   const clip = f.clips?.find((c) => c.id === id) ?? f.clips?.[0];
@@ -1037,7 +1142,14 @@ function Videos() {
           )}
           <b>{clip.label}</b>
           {url ? (
-            <video key={url} controls playsInline preload="metadata" src={url} aria-label="Master" />
+            <video
+              key={url}
+              controls
+              playsInline
+              preload={compact ? "none" : "metadata"}
+              src={url}
+              aria-label="Master"
+            />
           ) : (
             <p>
               {clip.rights.blocked
@@ -1080,7 +1192,7 @@ function Publishing() {
 }
 
 function Finder() {
-  const { a, s, t, f, modal, edit, store, show, failed } = useStudio(),
+  const { a, s, t, f, modal, edit, store, show, failed, flow, board } = useStudio(),
     [q, search] = useState("");
   const match = (v: string) => v.toLowerCase().includes(q.trim().toLowerCase());
   const tools = modal === "tools",
@@ -1088,7 +1200,7 @@ function Finder() {
   const items = library(t)
     .flatMap((g) => g.items)
     .filter(([u, v]) => match(u + " " + v));
-  const nodes = keys.filter((k) => match(k + " " + all[k].title + " " + all[k].node));
+  const nodes = visible(flow.draft).filter((k) => match(k + " " + all[k].title + " " + all[k].node));
   const docs = s.items.filter((x) => !x.draft.archived && match(x.draft.name));
   const jobs = f.jobs?.filter((x) => match(x.stage + " " + x.id + " " + x.state)) ?? [];
   const clips = f.clips?.filter((c) => match(c.label + " " + c.id)) ?? [];
@@ -1134,7 +1246,7 @@ function Finder() {
               key={doc.draft.uid}
               disabled={failed}
               onClick={() => {
-                if (store({ ...s, current: doc.draft.uid })) show(null);
+                if (store({ ...s, current: doc.draft.uid })) board();
               }}
             >
               {doc.draft.name}

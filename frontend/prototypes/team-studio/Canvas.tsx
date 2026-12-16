@@ -21,9 +21,9 @@ import {
   inputs,
   outputs,
   portNames,
-  startPositions,
-  phonePositions,
-  keys,
+  visible,
+  resetPositions,
+  portsFor,
   layout,
   getSetting,
   crew,
@@ -46,6 +46,7 @@ type Args = {
 type Tile = Node<
   {
     mobile: boolean;
+    pin: (p: Port, input: boolean) => P;
     key: Id;
     r: Role;
     label: string;
@@ -66,25 +67,30 @@ function socket(id: Id, port: Port, input: boolean, mobile: boolean) {
   if (port === "dialog") return input ? P.Top : P.Bottom;
   if (port === "video") return P.Bottom;
   if (port === "art" || port === "job") return input ? P.Top : P.Bottom;
-  const back = layout[id][1] === 1;
+  const back = layout[id as keyof typeof layout]?.[1] === 1;
   return back === input ? P.Right : P.Left;
 }
-function Step({ data: { key: id, r, note, num, t, lost, label, edit, mobile } }: NodeProps<Tile>) {
+function Step({ data: { key: id, r, note, num, t, lost, label, edit, pin } }: NodeProps<Tile>) {
   const Icon = r.icon;
+  function offset(port: Port, input: boolean) {
+    const side = pin(port, input);
+    const shared = [
+      ...inputs[id].map((p) => ({ p, input: true })),
+      ...outputs[id].map((p) => ({ p, input: false })),
+    ].filter((v) => pin(v.p, v.input) === side);
+    if (shared.length < 2) return;
+    const i = shared.findIndex((v) => v.p === port && v.input === input);
+    const value = (i ? 75 : 25) + "%";
+    return side === P.Top || side === P.Bottom ? { left: value } : { top: value };
+  }
   const pins = (list: Port[], isIn: boolean) =>
     list.map((port) => (
       <Handle
         key={port}
         id={port}
         type={isIn ? "target" : "source"}
-        position={socket(id, port, isIn, mobile)}
-        style={
-          mobile && id === "edit" && isIn
-            ? { left: port === "video" ? "25%" : "75%" }
-            : mobile && id === "hook" && port === "dialog"
-              ? { left: "17%" }
-              : undefined
-        }
+        position={pin(port, isIn)}
+        style={offset(port, isIn)}
         title={(isIn ? t("Вход", "Input") : t("Выход", "Output")) + " · " + portNames(t)[port]}
       />
     ));
@@ -132,7 +138,10 @@ const regular = { padding: { x: 36, top: 32, bottom: 96 }, maxZoom: 1.12 };
 const compact = { padding: { x: 14, top: 20, bottom: 76 }, maxZoom: 1.02 };
 function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean }) {
   const options = mobile ? compact : regular;
-  const pos = mobile ? (d.phone ?? phonePositions()) : d.positions;
+  const base = resetPositions(d, mobile),
+    members = visible(d),
+    sockets = portsFor(d);
+  const pos = mobile ? (d.phone ?? base) : d.positions;
   const positionKey = mobile ? "phone" : "positions";
   const ref = useRef<HTMLDivElement>(null),
     flow = useReactFlow<Tile, Edge>();
@@ -154,7 +163,7 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
       clearTimeout(timer);
     };
   }, [flow, d.uid]);
-  const nodes: Tile[] = keys.map((id, i) => {
+  const nodes: Tile[] = members.map((id, i) => {
     const r = all[id],
       s = getSetting(d, id, all);
     const lost = inputs[id].some((p) => !d.edges.some((e) => e.target === id && p === e.port));
@@ -168,11 +177,29 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
       data: {
         key: id,
         mobile,
+        pin: (port, isIn) => {
+          if ((!d.recipe || d.recipe === "team") && !d.blender) return socket(id, port, isIn, mobile);
+          if (port === "dialog") return isIn ? P.Top : P.Bottom;
+          const e = sockets.find((w) => w.port === port);
+          if (!e) return isIn ? P.Left : P.Right;
+          const a = base[id],
+            b = base[isIn ? e.source : e.target];
+          if (port === "video" && a.y === b.y && Math.abs(a.x - b.x) > 280) return P.Bottom;
+          if (a.y !== b.y) return b.y > a.y ? P.Bottom : P.Top;
+          return b.x > a.x ? P.Right : P.Left;
+        },
         r,
         t,
         label: r.tools[s.tool] || r.node,
         note,
-        num: id === "rights" ? 8 : id === "voice" ? 6 : i + 1,
+        num:
+          (!d.recipe || d.recipe === "team") && !d.blender
+            ? id === "rights"
+              ? 8
+              : id === "voice"
+                ? 6
+                : i + 1
+            : i + 1,
         lost,
         edit: () => {
           pick(id);
@@ -295,7 +322,7 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
         <button
           aria-label={t("Выровнять узлы", "Reset layout")}
           onClick={() => {
-            update({ [positionKey]: mobile ? phonePositions() : startPositions() });
+            update({ [positionKey]: resetPositions(d, mobile) });
             requestAnimationFrame(fit);
           }}
         >
@@ -314,7 +341,7 @@ export function Canvas(props: Args) {
     return () => media.removeEventListener("change", apply);
   }, []);
   return (
-    <ReactFlowProvider key={String(mobile)}>
+    <ReactFlowProvider key={String(mobile) + props.d.recipe + String(props.d.blender)}>
       <Graph {...props} mobile={mobile} />
     </ReactFlowProvider>
   );

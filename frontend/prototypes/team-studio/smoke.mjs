@@ -30,17 +30,37 @@ try {
   const press = (sel) => p.locator(sel).first().click();
   const close = () => p.keyboard.press("Escape");
   await p.goto(url);
-  await p.locator("dialog.home").waitFor();
+  await p.locator(".launchpad").waitFor();
   await shot("start-local");
-  for (const k of ["story", "cut", "blank"]) {
-    await press("dialog [data-template=" + k + "]");
-    await p.locator(".wf.board").waitFor();
-    await expect(p.locator(".wf")).toContainText(
-      { story: "Видео из идеи", cut: "Shorts из видео", blank: "Новый процесс" }[k],
-    );
-    await shot("original-" + k);
-    await press(".returnTeam");
+  for (const k of ["story", "shorts", "product"]) {
+    await press("[data-template=" + k + "]");
+    await expect(p.locator(".phases details")).toHaveCount(3);
+    await press(".brand");
   }
+  const prompt = p.locator(".launchpad input");
+  await prompt.fill("Собери Workflow для ежедневных Shorts про автомобили");
+  await prompt.press("Enter");
+  await expect(p.locator("[data-confirm]")).toHaveCount(0);
+  await press("[data-validate]");
+  await expect(p.locator(".checkResult")).toContainText("NEEDS_SETUP");
+  await press("[data-confirm]");
+  await expect(p.locator(".topic")).toContainText("автомобили");
+  await press(".top .copilotKey");
+  await press('[data-example="2"]');
+  await press("[data-validate]");
+  await press("[data-confirm]");
+  await expect(p.locator("[data-role=blend]")).toHaveCount(1);
+  await p.reload();
+  await expect(p.locator("[data-role=blend]")).toHaveCount(1);
+  await press(".docAction");
+  await press("[data-undo]");
+  await expect(p.locator("[data-role=blend]")).toHaveCount(0);
+  await expect(p.locator("[data-role=video]")).toHaveCount(1);
+  await press(".brand");
+  await press(".quickLinks button");
+  await p.locator(".wf.board").waitFor();
+  await shot("original-blank");
+  await press(".returnTeam");
   await press("dialog [data-template=team]");
   await expect(p.locator(".row")).toHaveCount(10);
   await press(".actions .action");
@@ -129,7 +149,8 @@ try {
   await expect(p.locator("dialog")).toContainText("Queue unavailable");
   await close();
   await p.locator(".top select").selectOption("food");
-  await expect(p.locator(".topic")).not.toContainText("A single");
+  await expect(p.locator(".launchpad")).toBeVisible();
+  await expect(p.locator(".launchpad")).not.toContainText("A single");
   if (await p.locator("dialog").count()) await close();
   await p.locator(".top select").selectOption("gaming");
   await expect(p.locator(".topic")).toContainText("A single");

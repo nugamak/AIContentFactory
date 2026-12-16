@@ -7,6 +7,8 @@ import "../../src/styles/base.css";
 import { get, live, offline, useFeed, type Profile } from "./data";
 import {
   add,
+  template,
+  visible,
   safeCopy,
   shelfKey,
   readShelf,
@@ -22,6 +24,8 @@ import { create as createClassic, insert, keyFor, readShelf as readClassic } fro
 import { Shell } from "./Shell";
 import { Panels } from "./Panels";
 import "./studio.css";
+import "./copilot.css";
+import { preview, versioned, type Proposal } from "./assistant";
 
 const opts = new URLSearchParams(location.search);
 function read(k: string) {
@@ -130,13 +134,58 @@ function Session({
   const [s, set] = useState<Shelf>(initial.s),
     [failed, fail] = useState(initial.failed);
   const [legacy, openLegacy] = useState(false);
-  const [modal, show] = useState<Layer | null>(() =>
-      !initial.raw && !initial.failed && !opts.has("view") ? "home" : null,
-    ),
-    [node, choose] = useState<Id>("research");
+  const [landing, home] = useState(() => opts.get("view") === "home" || (!initial.raw && !opts.has("view")));
+  const [modal, show] = useState<Layer | null>(null),
+    [node, choose] = useState<Id>("research"),
+    [seed, prompt] = useState("");
+  const board = (atHome = false) => {
+    home(atHome);
+    show(null);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>("#content")?.focus({ preventScroll: true }),
+    );
+  };
+  const [files, retain] = useState<Record<string, string>>({});
+  const revision = useRef(0);
   const [message, announce] = useState("");
   const flow = s.items.find((x) => x.draft.uid === s.current)!;
   const d = flow.draft;
+  useEffect(() => {
+    revision.current++;
+    return () => {
+      revision.current++;
+    };
+  }, [d]);
+  async function attachMedia(slot: number, file?: File) {
+    const keep = d.screens?.filter((x) => x.slot !== slot) ?? [];
+    if (!file) {
+      update({ screens: keep });
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024)
+      throw Error(t("Нужен PNG, JPEG или WebP до 8 МБ", "Expected PNG, JPEG or WebP up to 8 MB"));
+    const at = revision.current;
+    const buf = await file.arrayBuffer();
+    const bitmap = await createImageBitmap(file);
+    bitmap.close();
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", buf)), (n) =>
+      n.toString(16).padStart(2, "0"),
+    ).join("");
+    if (revision.current !== at) throw Error(t("Черновик изменился", "Draft changed"));
+    const url = URL.createObjectURL(file);
+    retain((old) => ({ ...old, [digest]: url }));
+    update({ screens: [...keep, { slot, digest, name: file.name.slice(0, 200) }] });
+  }
+  const urls = useRef(new Set<string>());
+  useEffect(() => {
+    for (const url of Object.values(files)) urls.current.add(url);
+  }, [files]);
+  useEffect(
+    () => () => {
+      for (const url of urls.current) URL.revokeObjectURL(url);
+    },
+    [],
+  );
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => announce(""), 3000);
@@ -179,7 +228,7 @@ function Session({
     return store({ ...s, items: s.items.map((v) => (v.draft.uid === s.current ? x : v)) });
   }
   function update(delta: Partial<Draft>) {
-    write({ ...flow, draft: { ...d, ...delta, stamp: Date.now() } });
+    write({ ...flow, draft: { ...d, ...delta, stamp: Math.max(Date.now(), d.stamp + 1) } });
   }
   function checkpoint(kind: "save" | "check", restore?: Draft) {
     const next = {
@@ -197,17 +246,64 @@ function Session({
         );
     }
   }
-  function copy(dest: Profile) {
+  function copy(dest: Profile, language?: "ru" | "en") {
     if (failed || !base.accounts.find((x) => x.id === dest.id) || dest.id === a.id) return;
     try {
       const k = shelfKey(dest.id),
         raw = localStorage.getItem(k);
       const existing = raw === null ? { current: "", items: [] } : readShelf(raw, t);
-      const data = JSON.stringify(add(existing, safeCopy(d, t)));
+      const clean = safeCopy(d, t);
+      if (language) clean.draft.language = language;
+      const data = JSON.stringify(add(existing, clean));
       if (raw !== localStorage.getItem(k) || !save(k, data)) throw Error();
       base.switchTo(dest.slug);
     } catch {
       announce(t("Копия не создана. Проверьте хранилище.", "Copy failed. Check local storage."));
+    }
+  }
+  function start(recipe: import("./graph").Recipe) {
+    if (failed) return;
+    const newDoc = template(recipe, t);
+    const shelf = expected.current === null ? { current: "", items: [] } : s;
+    if (store(add(shelf, newDoc))) {
+      choose(visible(newDoc.draft)[0]!);
+      base.setMode(false);
+      board();
+    }
+  }
+  function apply(p: Proposal) {
+    if (failed || expected.current !== read(key))
+      throw Error(t("Черновик изменился в другом окне.", "Draft changed in another window."));
+    const { next, target } = preview(p, flow, a, base.accounts, t);
+    if (target) {
+      copy(target, p.change.language);
+      return;
+    }
+    if (landing && p.change.recipe) {
+      const source = template(p.change.recipe, t);
+      const added = versioned(source, { ...next, uid: source.draft.uid });
+      if (store(add(expected.current === null ? { current: "", items: [] } : s, added))) {
+        choose(visible(next)[0]!);
+        base.setMode(false);
+        board();
+        announce(
+          t(
+            "Создан отдельный черновик. Версии доступны в меню процесса.",
+            "New draft created. See versions in the workflow menu.",
+          ),
+        );
+      }
+      return;
+    }
+    if (write(versioned(flow, next))) {
+      choose(visible(next)[0]!);
+      board();
+      announce(
+        t(
+          "Сохранена версия. Отмена доступна в меню процесса.",
+          "Saved a version. Undo via the workflow menu.",
+        ),
+      );
     }
   }
   function openExisting(k: "story" | "cut" | "blank" | "saved") {
@@ -266,6 +362,17 @@ function Session({
     );
   const api: Studio = {
     ...base,
+    landing,
+    board,
+    start,
+    seed,
+    apply,
+    files,
+    attachMedia,
+    ask: (q) => {
+      prompt(q ?? "");
+      show("ai");
+    },
     openExisting,
     test: (id) => {
       choose(id);
@@ -274,7 +381,7 @@ function Session({
     flow,
     s,
     f,
-    node,
+    node: visible(d).includes(node) ? node : visible(d)[0]!,
     failed,
     modal,
     show,

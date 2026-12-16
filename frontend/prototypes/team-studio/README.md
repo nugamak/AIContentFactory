@@ -1,4 +1,4 @@
-# Workflow Studio – team template and header comparison
+# Workflow Studio, template library and Factory AI Copilot
 
 [Issue #280](https://github.com/nugamak/AIContentFactory/issues/280) · [Navigation inventory and prior UX research](../../../docs/WORKFLOW_STUDIO.md)
 
@@ -6,20 +6,29 @@ This design study is isolated from the installed application. The same PR retain
 
 ```sh
 node ../../node_modules/typescript/bin/tsc -p tsconfig.json
-node --experimental-strip-types --test graph.test.mjs
+node --experimental-strip-types --test graph.test.mjs assistant.test.mjs
 node build.mjs
 node smoke.mjs
 ```
 
 Open `out/Team-Studio.html` in a browser. The smoke check uses an installed Playwright Chromium browser. Set `STUDIO_BROWSER=msedge` to choose Edge. The document includes local fonts and third-party notices. Its CSP blocks network connections. Files in `out` are disposable. No credentials, real clips or production data are required. The user menu switches between headers A and B and between RU and EN. Use the two-letter content language next to the account to distinguish content preferences from UI language.
 
-## What to try
+## Acceptance entry
+
+Open the generated file with a fresh browser profile. Home starts with four cards and a task field. All nine recipes open editable typed plans. The older opt-in route is still the earlier canvas. No shell, sidebar, landing, production provider or worker integration is included in this iteration. See [integration contracts, Skillers map, proposed APIs and rollout](COPILOT_CONTRACTS.md).
+
+1. In Gaming RU choose Video from an idea. Add a brief and rights note. Switch between the same steps and graph. Use AI in the top bar. The explicitly labeled DEMO is a deterministic local interpreter with examples, no LLM.
+2. Ask “Use Qwen for script, Gemini for frames, Wan 288 × 512 for video and Piper for voice”. Inspect before and after, check the proposal, then confirm. The editor records versions before and after the edit. Use the workflow menu to undo. A new task from Home creates a separate plan. A request to change a saved workflow from the editor displays the reset warning. A daily preference never changes the schedule.
+3. Check workflow shows local structural findings and unmet requirements. Run opens manual handoff only. The optional Blender path is a plan for an external editor. No server preflight, quote, inference, or graph execution is implied. Files selected in the product plan keep only a name and a SHA-256 digest on device. Reattach the matching screen after reload.
+4. Ask to copy the workflow to Food EN and change language. Review the destination, confirm and verify that the new project has no brief, evidence or chosen models. Return to Gaming to see the source. Diagnosis reports only authorized task evidence. The offline sample has no live jobs or media.
+
+## Other paths
 
 1. Choose Gaming, then AI content team. Provide a brief, a source basis and a reference for the owner's inspection. Open Scriptwriter and add three scene actions. The sample text belongs to this local plan. Never enter credentials.
 2. Select Video generator, choose a Wan profile and inspect its requirements. Switch to Professional. Move nodes, change the dialogue source from Script to Hook, detach the input and reconnect compatible ports. The inspector provides keyboard controls for the same connections.
-3. Save a version. Run the preflight with and without a required connection. Inspect the dry-run checks, then restore a version. A valid plan allows a text export for the stock Agent template. Local checks never start a job. A working stock Agent still requires a separate handoff.
+3. Save a version. Check the graph with and without a required connection. Inspect the local findings, then restore a version. The manual handoff on a complete script plan allows a text export for the stock Agent template. Local checks never start a job. A working stock Agent still requires a separate handoff.
 4. Copy the structure into Food. Confirm that choices, free text, media, rights, credentials, approvals, schedules, versions and grants are absent. Return to Gaming to verify the original draft. A storage error disables context changes and offers a local backup.
-5. Use Home to try the other templates. The idea, licensed source, custom board and optional externally rendered 3D plan use the existing Workflow Studio component, graph factory and storage. The new branching template has a separate local schema to protect previous drafts. A production rollout needs a migration to one versioned graph contract.
+5. Use Home to try the other templates. The idea, cleared source, product, voice, avatar, recut, external 3D, delivery and team plans share the same graph schema. The original custom board uses the existing Workflow Studio component and its own storage to protect previous drafts. A production rollout needs a migration to one versioned graph contract.
 6. In the isolated QA instance only, choose a saved render under Test node → Master check. Explicit reuse requires a current edit, a READY technical check and unblocked rights. Verify browser decoding, inspect provenance and open the exact run and clip in the stock Review. Select Current master there. Neither decoding nor the checklist grants approval.
 
 ## Acceptance boundaries
@@ -39,6 +48,15 @@ Open `out/Team-Studio.html` in a browser. The smoke check uses an installed Play
 
 The seven owner-supplied AI Company OS examples informed the role → task → output hierarchy. The supplied Lucent Dashboard reference informed compact circular controls, separation of content account and operator, and resource visibility. Only design principles were used. No office illustration, outside logo, example metrics, or third-party screenshot is redistributed. Factory artwork, tokens and already installed dependencies are reused.
 
-The Windows lab compared both headers with folded and expanded navigation at 1440, 1024 and 390 CSS pixels. A uses 82, 82 and 116 px with folded navigation. B uses 128, 128 and 168 px. At 390 px, A shows three complete roles and B shows two. Prefer A by default and retain B for a permanently visible search field. Additional layout checks covered 320 and 768 px. These were browser checks on Windows, with simulated viewport widths.
+The previous team-only Windows lab at `9b86841` compared both headers with folded and expanded navigation at 1440, 1024 and 390 CSS pixels. A uses 82, 82 and 116 px with folded navigation. B uses 128, 128 and 168 px. At 390 px, A shows three complete roles and B shows two. Prefer A by default and retain B for a permanently visible search field. Additional layout checks covered 320 and 768 px. These were browser checks on Windows, with simulated viewport widths.
 
 For the private acceptance recording, Gaming RU used a saved, explicitly identified 1080 × 1920 MP4. The player in stock Review requested the same artifact ID. The Wan selection was a plan only. The 50-node stress fixture repeated the actual React Flow node renderer for four team graphs and two more nodes, with 49 edges. A short playback sample lost 1 of 214 frames at idle and 0 of 218 frames with background NVDEC/NVENC on an RTX 3060 Laptop. These samples cover video-codec activity only. Test again with real generation and longer sessions before production.
+
+
+### Copilot acceptance run
+
+On Windows with Edge 159, both UI languages, both headers, folded and open Glass Sidebar or drawer, and widths 320, 390, 768, 1024 and 1440 produced 40 combinations without observed header control overlaps or horizontal document overflow. At 1440 / 1024 / 390 with folded navigation, A used 83 / 83 / 114 CSS px and B used 122 / 119 / 165. Prefer A. In the packaged test instance the stock navigation contained 23 links, versus five main choices and collapsed System in the study. These are scripted observations, with no user timing study.
+
+Type checks and builds passed for both frontend and prototype. All 14 frontend and 45 prototype unit tests passed. Seven original route Playwright tests passed with fixtures. The offline smoke test covers 20 layout states plus draft and proposal flows. Additional private Windows checks verified all nine graphs, keyboard focus, reload, undo, missing providers, stale-tab protection and account copy. A saved 1080 × 1920 clip matched the exact stock Review artifact. The QA host used the isolated Windows package from the glass sidebar integration, a copied test database, no workers and same-origin reads. The prototype was served alongside that UI. This does not certify a newly packaged Beta19 installer or a new Daily run.
+
+The rendering fixture repeated the current node renderer on a 50-node, 49-edge board. Edge reported 0 dropped of 215 frames with ordinary playback and 0 of 215 during concurrent NVDEC/NVENC transcoding. The 12-node control dropped 2 of 216 frames. Repeating in reverse order for 15.73 s per sample produced 0 of 470 and 0 of 471 drops, respectively, with no background transcode. No continuous animation was active. No Wan inference ran. Repeat under a real GPU lease and during a longer editing session before deciding on production performance.

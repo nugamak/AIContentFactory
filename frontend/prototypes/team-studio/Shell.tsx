@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import {
   Activity,
+  Sparkles,
+  Layers,
   Bell,
   ChevronDown,
   ChevronRight,
@@ -32,7 +34,8 @@ import {
   Check,
 } from "lucide-react";
 import { Poster } from "../../src/workflow/Posters";
-import { crew, roles, children, keys, inputs } from "./graph";
+import { Home, guide } from "./Catalog";
+import { crew, roles, children, visible, recipeTitle, inputs, type Id } from "./graph";
 import { useStudio } from "./context";
 import { alarmJobs } from "./data";
 import { Canvas } from "./Canvas";
@@ -46,7 +49,7 @@ export function Rail({
   toggle: () => void;
   phone?: boolean;
 }) {
-  const { t, show, online } = useStudio();
+  const { t, show, online, board, landing } = useStudio();
   const links = [
     { icon: House, title: t("Главная", "Home"), page: "home" },
     { icon: Workflow, title: t("Конструктор", "Builder"), page: null },
@@ -56,7 +59,7 @@ export function Rail({
   ] as const;
   return (
     <aside className={"rail " + (wide ? "expanded" : "folded")}>
-      <button className="brand" onClick={() => show("home")} aria-label="Factory">
+      <button className="brand" onClick={() => board(true)} aria-label="Factory">
         <i>
           <Clapperboard />
         </i>
@@ -68,9 +71,10 @@ export function Rail({
             key={title}
             title={title}
             aria-label={title}
-            aria-current={page ? undefined : "page"}
+            aria-current={(landing ? page === "home" : !page) ? "page" : undefined}
             onClick={() => {
-              show(page);
+              if (page === "home" || !page) board(page === "home");
+              else show(page);
               if (!page) document.querySelector<HTMLElement>(".scroll")?.scrollTo(0, 0);
             }}
           >
@@ -148,9 +152,13 @@ export function StopButton() {
   );
 }
 function Header() {
-  const { a, f, t, show, flow, failed, checkpoint } = useStudio();
+  const { a, f, t, show, flow, failed, checkpoint, ask } = useStudio();
   const alarm = alarmJobs(f).length + (f.status?.notices.length ?? 0);
   const meter = f.tel?.cpu.available ? Math.round(f.tel.cpu.percent) + "%" : "—";
+  const gpu =
+    f.tel?.gpu.available && f.tel.gpu.utilization_pct != null
+      ? Math.round(f.tel.gpu.utilization_pct) + "%"
+      : "—";
   const work = (
     <button
       className="docAction"
@@ -181,6 +189,16 @@ function Header() {
   const run = (
     <div className="actions">
       <button
+        className="circle checkDraft"
+        aria-label={t("Проверить процесс", "Check workflow")}
+        disabled={failed}
+        title={t("Проверить процесс", "Check workflow")}
+        onClick={() => checkpoint("check")}
+      >
+        <Scan />
+        <span>{t("Проверить", "Check")}</span>
+      </button>
+      <button
         className="circle history"
         title={t("История запусков", "Run history")}
         aria-label={t("История запусков", "Run history")}
@@ -193,7 +211,7 @@ function Header() {
         className="action"
         disabled={failed}
         title={t("Проверить и подготовить выпуск", "Check and prepare episode")}
-        onClick={() => checkpoint("check")}
+        onClick={() => show("handoff")}
       >
         <Play fill="currentColor" />
         {t("Запуск", "Run")}
@@ -205,12 +223,25 @@ function Header() {
       <button
         className="circle met"
         style={{ "--cpu": meter === "—" ? "0%" : meter } as React.CSSProperties}
-        title={t("Ресурсы компьютера", "Computer resources") + " · CPU " + meter}
-        aria-label={t("Ресурсы компьютера", "Computer resources") + " · CPU " + meter}
+        title={t("Ресурсы компьютера", "Computer resources") + " · CPU " + meter + " · GPU " + gpu}
+        aria-label={t("Ресурсы компьютера", "Computer resources") + " · CPU " + meter + " · GPU " + gpu}
         onClick={() => show("resources")}
       >
         <Activity />
-        <span>CPU {meter}</span>
+        <span>
+          CPU {meter}
+          <br />
+          GPU {gpu}
+        </span>
+      </button>
+      <button
+        className="copilotKey"
+        aria-label="Factory AI Copilot"
+        title="Factory AI Copilot · DEMO"
+        onClick={() => ask()}
+      >
+        <Sparkles />
+        <b>AI</b>
       </button>
       <button
         className="circle alerts"
@@ -253,7 +284,7 @@ function Header() {
     </div>
   );
   return (
-    <header className="top">
+    <header className="top unified">
       {account}
       {work}
       {search}
@@ -294,15 +325,11 @@ function Brief() {
     <section className="brief">
       <div className="eyebrow">
         <span />
-        DEMO · {t("Командный шаблон", "Team template")}
+        DEMO · {t("Шаблон", "Template")} v1 · {(d.language ?? "").toUpperCase()}{" "}
+        {d.cadence === "daily" && t("Ежедневно · план", "Daily · plan")}
       </div>
-      <h1>{t("AI-команда для контента", "AI content team")}</h1>
-      <p>
-        {t(
-          "Одна тема, три сцены и ручная проверка перед выпуском.",
-          "One topic, three scenes and human review before release.",
-        )}
-      </p>
+      <h1>{recipeTitle(d.recipe ?? "team", t)}</h1>
+      <p>{guide(d.recipe ?? "team", t)}</p>
       <button aria-label={t("Задать тему", "Set topic")} className="topic" onClick={() => show("brief")}>
         <PencilLine />
         <span className={d.brief ? "has" : ""}>
@@ -314,10 +341,78 @@ function Brief() {
     </section>
   );
 }
+function Phases() {
+  const { t, flow, edit } = useStudio(),
+    spec = crew(t),
+    members = visible(flow.draft);
+  const groups: { title: string; items: Id[] }[] = [
+    {
+      title: t("Замысел и источники", "Brief & sources"),
+      items: ["research", "product", "clip", "source", "hook", "script", "asr"],
+    },
+    {
+      title: t("Производство", "Production"),
+      items: [
+        "art",
+        "footage",
+        "video",
+        "scene",
+        "camera",
+        "blend",
+        "actor",
+        "voice",
+        "recut",
+        "cut",
+        "captions",
+        "edit",
+      ],
+    },
+    {
+      title: t("Проверка и выпуск", "Review & delivery"),
+      items: ["manager", "rights", "review", "publish", "analyst"],
+    },
+  ];
+  return (
+    <div className="phases">
+      {groups.map((g) => {
+        const list = members.filter((k) => g.items.includes(k));
+        if (!list.length) return null;
+        return (
+          <details key={g.title} open>
+            <summary>
+              {g.title}
+              <small>{list.length}</small>
+            </summary>
+            {list.map((id) => {
+              const r = spec[id],
+                Icon = r.icon;
+              const lost = inputs[id].some(
+                (p) => !flow.draft.edges.some((w) => w.port === p && w.target === id),
+              );
+              return (
+                <button key={id} className="phaseStep" data-role={id} onClick={() => edit(id)}>
+                  <Icon style={{ color: r.tone }} />
+                  <span>
+                    <b>{r.node}</b>
+                    <small>
+                      {lost ? t("Восстановите обязательный вход", "Reconnect required input") : r.about}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              );
+            })}
+          </details>
+        );
+      })}
+    </div>
+  );
+}
 function Stages() {
   const { t, flow, edit } = useStudio(),
     all = crew(t),
     d = flow.draft;
+  if ((d.recipe && d.recipe !== "team") || d.blender) return <Phases />;
   return (
     <div className="stages">
       {[0, 1].map((col) => (
@@ -418,7 +513,8 @@ function ViewBar() {
   );
 }
 export function Shell() {
-  const { t, f, s, flow, online, failed, variant, pro, show, edit, update, announce } = useStudio();
+  const { t, f, s, flow, online, failed, variant, pro, show, edit, update, announce, landing } = useStudio();
+  const [groups, group] = useState(false);
   const [wide, toggle] = useState(() => new URLSearchParams(location.search).get("rail") === "open");
   const d = flow.draft;
   return (
@@ -448,46 +544,63 @@ export function Shell() {
             {t("Остановка включена на тестовом стенде", "Test system stopped")}
           </div>
         )}
-        <main className={"scroll" + (pro ? " pro" : "")} id="content" key={d.uid + pro} tabIndex={-1}>
+        <main
+          className={"scroll" + (!landing && pro ? " pro" : "")}
+          id="content"
+          key={d.uid + pro + String(landing)}
+          tabIndex={-1}
+        >
           <div className="workspace">
-            {!pro && <Brief />}
-            <ViewBar />
-            {!pro ? (
-              <Stages />
+            {landing ? (
+              <Home />
             ) : (
               <>
-                <div className="graphhelp">
-                  <button onClick={() => show("search")}>
-                    <Search />
-                    {t("Узлы и шаблоны", "Nodes & templates")}
-                  </button>
-                  <span>
-                    {t("Перетащите линию между портами или откройте узел", "Draw a wire or open a node")}
-                  </span>
-                  <button onClick={() => show("brief")}>
-                    <PencilLine />
-                    {d.brief || t("Задать тему", "Set topic")}
-                  </button>
-                </div>
-                <div className="graphlayout">
-                  <Canvas
-                    d={d}
-                    f={f}
-                    t={t}
-                    edit={edit}
-                    update={update}
-                    bad={() => announce(t("Выберите совместимый вход", "Choose a compatible input"))}
-                  />
-                  <div id="dock" />
-                </div>
-                <div className="nodeList">
-                  {keys.map((k) => (
-                    <button key={k} onClick={() => edit(k)}>
-                      {crew(t)[k].node}
-                      <ChevronRight />
-                    </button>
-                  ))}
-                </div>
+                {!pro && <Brief />}
+                <ViewBar />
+                {!pro ? (
+                  <Stages />
+                ) : (
+                  <>
+                    <div className="graphhelp">
+                      <button onClick={() => show("search")}>
+                        <Search />
+                        {t("Узлы и шаблоны", "Nodes & templates")}
+                      </button>
+                      <button className="groupToggle" aria-expanded={groups} onClick={() => group(!groups)}>
+                        <Layers />
+                        {t("Этапы", "Groups")}
+                      </button>
+                      <button onClick={() => show("brief")}>
+                        <PencilLine />
+                        {d.brief || t("Задать тему", "Set topic")}
+                      </button>
+                    </div>
+                    <div className="graphlayout">
+                      {groups && (
+                        <aside className="phaseAside">
+                          <Phases />
+                        </aside>
+                      )}
+                      <Canvas
+                        d={d}
+                        f={f}
+                        t={t}
+                        edit={edit}
+                        update={update}
+                        bad={() => announce(t("Выберите совместимый вход", "Choose a compatible input"))}
+                      />
+                      <div id="dock" />
+                    </div>
+                    <div className="nodeList">
+                      {visible(d).map((k) => (
+                        <button key={k} onClick={() => edit(k)}>
+                          {crew(t)[k].node}
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </>
             )}
             <footer>
