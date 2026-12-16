@@ -28,15 +28,23 @@ def linked_artifact_id(conn, account_id, source_id):
         Artifact.producer["source_id"].as_string() == source_id).limit(1))
 
 
+def youtube_original(conn, account_id: str, code: str) -> tuple[bool, str | None]:
+    """Only an account's own declared original counts. Discovery metadata alone isn't a match."""
+    source_id = conn.scalar(select(Source.id).where(Source.provider == "YOUTUBE", Source.external_id == code))
+    artifact_id = linked_artifact_id(conn, account_id, source_id) if source_id else None
+    if not artifact_id:
+        return False, None
+    run_id = conn.scalar(select(PipelineRun.id).where(
+        PipelineRun.account_id == account_id, PipelineRun.source_artifact_id == artifact_id
+    ).order_by(PipelineRun.created_at, PipelineRun.id).limit(1))
+    return True, run_id
+
+
 def reject_linked_youtube(conn, account_id, code):
     """Fast rejection before placing a second encode. The write transaction checks again."""
     from factory.backend.pipeline.ingest import IngestError
-    source_id = conn.scalar(select(Source.id).where(Source.provider == "YOUTUBE", Source.external_id == code))
-    artifact_id = linked_artifact_id(conn, account_id, source_id) if source_id else None
-    if artifact_id:
-        run_id = conn.scalar(select(PipelineRun.id).where(
-            PipelineRun.account_id == account_id, PipelineRun.source_artifact_id == artifact_id
-        ).order_by(PipelineRun.created_at, PipelineRun.id).limit(1))
+    linked, run_id = youtube_original(conn, account_id, code)
+    if linked:
         raise IngestError("YOUTUBE_ORIGINAL_LINKED", "This video already has an original in this account.",
                           original_run_id=run_id)
 

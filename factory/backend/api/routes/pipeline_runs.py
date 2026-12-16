@@ -141,6 +141,22 @@ async def _abort_upload(paths: MediaPaths, writer: ingest.StageWriter, *, accoun
             log.warning("upload.abort_failed", upload_id=upload_id, error=type(exc).__name__)
 
 
+@router.get("/youtube-originals/{video_id}")
+def check_youtube_original(slug: str, video_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{11}$")],
+                           request: Request, response: Response) -> dict[str, Any]:
+    """Read-only hint before upload. Finalization still rechecks the ID inside its write transaction."""
+    from factory.backend.discovery.local_original import youtube_original
+    engine = request.app.state.engine
+    try:
+        account = ingest.account_id_for_slug(engine, slug)
+    except ingest.IngestError as exc:
+        raise _error(exc.code, exc.message, exc.status) from exc
+    with engine.connect() as conn:
+        linked, run_id = youtube_original(conn, account, video_id)
+    response.headers["Cache-Control"] = "no-store"
+    return {"linked": linked, "original_run_id": run_id}
+
+
 @router.post("/uploads", status_code=201)
 async def reserve_upload(slug: str, body: ReserveBody, request: Request) -> dict[str, Any]:
     settings = request.app.state.settings

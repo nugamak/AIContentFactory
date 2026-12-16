@@ -3,7 +3,7 @@
 ## Operator path
 
 1. Open Overview → New source → Find a video on YouTube. Enter a public topic and follow the link. Only this click sends the query to YouTube in another tab. Search does not require a YouTube Data API credential in Factory.
-2. Check the publisher and rights independently. Obtain an authorized original from its owner. Upload that file, supply a clean watch, Shorts or youtu.be URL, declare the actual rights and evidence, then start once.
+2. Paste a result link. The client recognizes a clean watch, Shorts or youtu.be link and strips a single supported YouTube search or share tag. Check for an existing original before uploading. A hit can reopen that account's first run. A miss means only that this account has no declared original under that video ID. Check the publisher and rights independently. Obtain an authorized original from its owner, upload it, declare rights and evidence, then start once.
 3. Reopen the local entry under Discovery and follow its run into Review. This is a declared association. No inferred license, scraped metrics, API quota charges or live search results are stored. No download from the supplied URL. The existing Instagram path still accepts post and reel links.
 4. An identical upload lets the operator open the first run. A different file tagged with the same YouTube ID in this account is refused with a route back to that account's original run. Repeating an idempotent request returns the original run. Deliberate reprocessing after explicit confirmation of current rights remains available. Different IDs **and** different bytes are outside this check.
 
@@ -36,6 +36,31 @@ For each preview and v2, correlate decoded 16 kHz mono with the MOV at the plann
 The last default VAD interval ends at 423.184 s. A second read finds dialogue around 519, 535 and 559–566 s. Only 51 of 76 reference cues intersect default VAD by ≥80 ms. Thresholds 0.35 and 0.25 hit 56 and 57 but still miss the exchange around 519–535. Cue counts are not lost-word counts. No threshold change. Check these windows by ear before changing selection.
 
 A read-only rebuild of the stored pool from the same transcript reproduced all five ranges. The shared span of 2 and 5 is 208 per mille of the shorter clip after integer truncation. With only `pool.max_shared_permille` changed in memory, 207 still shared 6.09 s because a longer fifth candidate survived. At 100 there was no overlap, but the fifth pick became 117.500–138.070, losing the apology. Keep the existing default. These trials test selection only.
+
+## Checking a result before upload on Windows, 2026-12-16
+
+The public [query](https://www.youtube.com/results?search_query=Blender%20open%20movie%20science%20fiction%20robots%20relationships) opened from Overview in a signed-out Chrome profile at 15:35:07–15:35:24 UTC. Twelve visible result cards were recorded locally. These are positions in that observation, with rounded view and age labels. No view velocity or trend was established.
+
+| Position | Candidate | Views, age | Selection evidence |
+|---|---|---|---|
+| 1 | [Charge rescore](https://www.youtube.com/watch?v=mUFldGHWPeI) | 83, 1 year | A short rescore, no original for this edition |
+| 2 | [Blender release](https://www.youtube.com/watch?v=R6MlUcmOul8) | 2.7M, 14 years | Human and robot conflict, dialogue, publisher file and attribution available |
+| 3 | [Planet Unknown](https://www.youtube.com/watch?v=nTpR1QayngU) | 5.8M, 8 years | Higher view count, no verified local original for this test |
+| 4 | [CHARGE](https://www.youtube.com/watch?v=UXqq0ZvbOnk) | 2.5M, 4 years | Relevant robot conflict, no authorized file staged here |
+
+Use the [publisher release](https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov) of Tears of Steel, © Blender Foundation 2012, [CC BY 3.0 and credits](https://mango.blender.org/about/). The full original was retained locally from December 14. Its 372,178,639 bytes hashed to `efa9062d9cdb7a338e40ad530dfdf234806743f29ae6a1a136b97ece4e588e8f`. Local vertical excerpts only. No download from YouTube, redistribution, licensing inference or automatic proof that two editions are identical.
+
+On `a34ae750976d0a2f4abe1b2c3a31c4c411c0b7ae` the copied result had 131 characters including `pp`. The form allowed 120 characters and required upload before reference entry. With the clean URL, desktop services and one CPU supervisor slot completed run `01M9ZQYAVV87EE8201XJ5Z08DP` in 379.894 s from prepare start to QA finish. Ten jobs ran once each. The model was the installed Small revision `536b0662742c02347bc0e980a01041f333bce120`. No manual worker step or SRT input.
+
+After restarting with this change, paste the **copied** result, check the account and show the original run. The two account reads returned the same run in 3.067 s in one observation. Zero new upload bytes or jobs. Chrome played all five 720×1280 previews. The five edit ranges and preview IDs were unchanged. The same 500 ms correlation method above peaked at zero samples in 15/15 windows, minimum r 0.986481. Mechanical playback and signal alignment cannot certify spoken boundaries.
+
+The advisory lookup sends only the 11-character ID. Unknown suffixes and additional IDs fail closed. Finalization still checks the clean URL and file, including the transactional recheck after an earlier miss. The browser test covers a stale miss followed by a conflict. The API test covers a different account and validates read-only behavior.
+
+In a second isolated database with this change, the raw result produced a miss before upload. A single upload and start with rights evidence stored only the clean watch URL and original topic. Discovery reopened `01M9ZRKYFEX52G8RDVMRR7145R`. All ten jobs ran once, 305.292 s from prepare to QA. Timing varies with worker load and fan-in. This is not a processing speed claim. Rechecking the same pasted result reached the link in 3.044 s with no upload. The database still contained one source, one run, five NEW items and zero decisions, submissions or publication attempts. All five preview hashes, ranges and 15 offsets matched the baseline. Local SHA-256 receipts:
+
+- Queue history `03c49e16ebd9d60e53b73013d16bb6cca38a7c29bd1b3b938a7de01f4e79ea8f`
+- Source, artifact and audio measurements `afcf3930ba8075c9285cde17ab6abd0538b653c2fcd34d3e2bb41081b4bafb7c`
+- Read-only replay and playback `e1a864bcb6d992d37a0e2525ec3c5d460228d8afb8f40fbcad1969d03f2d8148`
 
 ## Focused regression checks
 
