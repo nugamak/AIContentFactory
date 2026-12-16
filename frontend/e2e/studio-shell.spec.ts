@@ -7,8 +7,9 @@ test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
 const reviewUrl = "/a/gaming/review?run=studio-empty";
 const accountPaths = ["overview", "workspace", "daily", "autopilot", "discovery", "creative-library", "avatar", "review", "content", "social", "branding"];
-const factoryPaths = ["/", "/accounts", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security", "/settings"];
-const expectedPaths = (slug = "gaming") => [...accountPaths.map(path => `/a/${slug}/${path}`), ...factoryPaths];
+const factoryPaths = ["/", "/queue", "/providers", "/connections", "/workers", "/costs", "/logs", "/security"];
+const dockPaths = ["/accounts", "/settings"];
+const expectedPaths = (slug = "gaming") => [...factoryPaths, ...accountPaths.map(path => `/a/${slug}/${path}`), ...dockPaths];
 
 async function shellFixture(page: Page, language: "en" | "ru" = "en") {
   const data = fixtureResponses();
@@ -96,8 +97,11 @@ for (const language of ["en", "ru"] as const) {
     expect(await nav.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(expectedPaths());
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", "/a/gaming/review");
-    await expect(nav.locator(".sidebar__group-label").first()).toContainText(language === "en" ? "This account" : "Текущий аккаунт");
-    await expect(nav.locator(".sidebar__group-label").last()).toContainText(language === "en" ? "Whole factory" : "Вся фабрика");
+    await nav.getByRole("button", { name: language === "en" ? "Expand sidebar" : "Развернуть боковую панель" }).click();
+    const groups = nav.locator(".sidebar__group-label");
+    await expect(groups).toHaveText(language === "en" ? ["Whole factory", "This account"] : ["Вся фабрика", "Текущий аккаунт"]);
+    await expect(groups.first()).toBeVisible();
+    await expect(groups.last()).toBeVisible();
     await expect(nav.getByRole("link", { name: language === "en" ? "Review studio" : "Студия клипов", exact: true })).toBeVisible();
     await expect(nav.locator(".is-soon")).toHaveCount(0);
 
@@ -435,6 +439,7 @@ test("FIXTURE graphite navigation contrast and Review screenshots", async ({ pag
   await page.route("**/api/accounts/gaming/review/inbox", route => route.fulfill({ json: original["/api/accounts/gaming/review/inbox"] }));
   await page.goto("/a/gaming/review?run=fixture-run");
   await expect(page.getByRole("heading", { name: "FIXTURE: isolated Review conflict 0", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Развернуть боковую панель" }).click();
   const contrast = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
@@ -470,12 +475,10 @@ test("FIXTURE graphite navigation contrast and Review screenshots", async ({ pag
   readOnly(audit);
 });
 
-const glassUrl = reviewUrl + "&sidebar=glass";
-
 for (const language of ["en", "ru"] as const) {
   test(`FIXTURE glass rail preserves destinations, account scope and focus (${language})`, async ({ page }) => {
     const audit = await shellFixture(page, language);
-    await page.goto(glassUrl);
+    await page.goto(reviewUrl);
     const nav = page.locator("#studio-navigation");
     const toggle = nav.locator(".glass-sidebar__expand");
     const links = nav.getByRole("link");
@@ -517,7 +520,7 @@ for (const language of ["en", "ru"] as const) {
 test("FIXTURE glass drawer keeps labels, keyboard wrap and focus across breakpoints", async ({ page }) => {
   const audit = await shellFixture(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(glassUrl);
+  await page.goto(reviewUrl);
   const nav = page.locator("#studio-navigation");
   const menu = page.locator(".topbar__menu");
   const close = nav.getByRole("button", { name: "Close navigation" });
@@ -563,7 +566,7 @@ test("FIXTURE glass drawer keeps labels, keyboard wrap and focus across breakpoi
 
 test("FIXTURE glass sidebar follows upcoming sections and handles an empty account list", async ({ page }) => {
   const audit = await shellFixture(page, "ru");
-  await page.goto(glassUrl);
+  await page.goto(reviewUrl);
   const nav = page.locator("#studio-navigation");
   await expect(nav.locator(".is-soon")).toHaveCount(0);
   await page.evaluate(() => {
@@ -576,8 +579,8 @@ test("FIXTURE glass sidebar follows upcoming sections and handles an empty accou
   await nav.locator(".glass-sidebar__expand").click();
   await expect(planner.locator(".nav-link__soon")).toBeVisible();
   await page.route("**/api/accounts", route => route.fulfill({ json: [] }));
-  await page.goto("/queue?sidebar=glass");
-  await expect(nav.getByRole("link")).toHaveCount(factoryPaths.length);
+  await page.goto("/queue");
+  await expect(nav.getByRole("link")).toHaveCount(factoryPaths.length + dockPaths.length);
   await expect(nav.locator('a[href="/accounts"]')).toHaveAccessibleName("Аккаунты");
   await expect(page.locator(".topbar .acct-select__control")).toBeDisabled();
   readOnly(audit);

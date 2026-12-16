@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { RunAnnouncementProvider } from "../components/RunAnnouncement";
-import { Sidebar } from "./Sidebar";
 import { GlassSidebar } from "./GlassSidebar";
 import { TopBar } from "./TopBar";
 import "../styles/graphite-studio.css";
@@ -11,10 +10,7 @@ import "../styles/glass-sidebar.css";
 export function AppShell() {
   const { t } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
-  // The preview is scoped to this shell. Keep actual route and account URLs intact.
-  const [glass] = useState(() => new URLSearchParams(window.location.search).get("sidebar") === "glass");
   const [collapsed, setCollapsed] = useState(true);
-  const Navigation = glass ? GlassSidebar : Sidebar;
   const menuRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const focusMainAfterClose = useRef(false);
@@ -108,11 +104,11 @@ export function AppShell() {
   }, [closeNav, navOpen]);
 
   return (
-    <RunAnnouncementProvider><div className={`shell studio-shell${glass ? " glass-shell" : ""}`}>
+    <RunAnnouncementProvider><div className="shell studio-shell glass-shell">
       <a href="#main" className="skip-link" inert={navOpen}>
         {t.nav.skip}
       </a>
-      <Navigation
+      <GlassSidebar
         ref={sidebarRef}
         open={navOpen}
         collapsed={collapsed}

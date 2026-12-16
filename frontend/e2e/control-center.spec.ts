@@ -94,6 +94,7 @@ test("an unknown account or section gets a clear answer, not a guess", async ({ 
     await expect(page.getByLabel("Current account")).toHaveValue("");
   }
   const nav = page.getByRole("complementary", { name: "Main navigation" });
+  await nav.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(nav.getByText("Gaming", { exact: true })).toBeVisible();   // a bad link does not replace it
   await page.goto("/a/gaming/analitycs");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -122,6 +123,7 @@ test("branding shows the account in the URL only", async ({ page }) => {
 test("the sidebar separates this account from the whole factory", async ({ page }) => {
   await page.goto("/a/food/overview");
   const nav = page.getByRole("complementary", { name: "Main navigation" });
+  await nav.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(nav.getByText("This account")).toBeVisible();
   await expect(nav.getByText("Food", { exact: true })).toBeVisible();
   await expect(nav.getByText("Whole factory")).toBeVisible();
