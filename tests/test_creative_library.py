@@ -1,14 +1,17 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select, update
 
 from factory.backend.api.app import create_app
 from factory.backend.core.ids import hash_payload
-from factory.backend.creative.models import CreativeVersion
+from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.database.base import make_engine, make_session_factory
+from factory.backend.database.models import Account
 from factory.backend.services.config_service import seed_from_files
 
 UI = {"X-Factory-Request":"1"}
@@ -98,6 +101,50 @@ def test_immutable_characters_and_frozen_shots(studio):
     assert api.put(f"{ROOT}/characters/{key}?expected=1",json=data,headers=UI).status_code==409
     original=api.get(f"{ROOT}/documents/plan/{pid}?version=1").json()
     assert original==frozen and original["payload"]["document"]["character"]["payload"]["traits"]["scars"]=="left temple"
+
+
+@pytest.mark.parametrize("rebind", [False, True], ids=["stable-account", "slug-reassigned"])
+def test_preference_commit_during_reference_stream_keeps_account_binding(studio, rebind):
+    api, engine = studio
+    url = ROOT + "/references?media=image&rights=OWN"
+    picture = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(30)
+
+    async def upload():
+        async with AsyncClient(transport=ASGITransport(app=api.app), base_url="http://testserver",
+                               headers=UI) as client:
+            async def parts():
+                yield picture[:12]
+                # A second request commits after the account lookup but before the last bytes arrive.
+                changed = await client.put("/api/ui/preferences", json={"language": "en"})
+                assert changed.status_code == 200
+                if rebind:
+                    with engine.begin() as conn:
+                        conn.execute(update(Account).where(Account.slug == "gaming").values(slug="moved"))
+                        conn.execute(update(Account).where(Account.slug == "food").values(slug="gaming"))
+                yield picture[12:]
+
+            return await client.post(url, content=parts())
+
+    saved = asyncio.run(upload())
+    assert api.get("/api/ui/preferences").json()["language"] == "en"
+    if rebind:
+        assert saved.status_code == 409
+        assert saved.json()["detail"]["code"] == "REFERENCE_SAVE_CONFLICT"
+    else:
+        assert saved.status_code == 200, saved.text
+        assert api.post(url, headers=UI, content=picture).json() == saved.json()
+    with engine.connect() as conn:
+        assert conn.scalars(select(CreativeReference.data)).all() == ([] if rebind else [picture])
+
+
+def test_upload_still_enforces_size_media_and_rights(studio):
+    api, engine = studio
+    url = ROOT + "/references?media=image&rights="
+    assert api.post(url+"OWN", headers=UI, content=bytes(4*1024*1024+1)).status_code == 413
+    assert api.post(url+"OWN", headers=UI, content=b"RIFF1234WAVE").status_code == 422
+    assert api.post(url+"OTHER", headers=UI, content=b"\xff\xd8\xff").status_code == 422
+    with engine.connect() as conn:
+        assert conn.scalar(select(func.count()).select_from(CreativeReference)) == 0
 
 
 def test_subject_scoped_revocable_consent_and_media(studio):
