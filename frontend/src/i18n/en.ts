@@ -5,6 +5,8 @@
  */
 export const en = {
   ingest: {
+    "stemsRecorded": "The original import matched the registered dialogue, music and effects. Processing uses the original mix. Rights are checked separately.",
+    "stemsUnverified": "The original import could not verify the separate tracks. Processing uses the original mix.",
     "findVideo": "Find a video on YouTube",
     "topic": "Search topic",
     "browserSearch": "Search YouTube in a new tab",

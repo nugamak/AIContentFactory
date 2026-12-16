@@ -45,6 +45,7 @@ from factory.backend.database.models import Account, Artifact, AuditLog, Pipelin
 from factory.backend.pipeline.rights_history import retain_current
 from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.pipeline.activation import ActivationError, snapshot_for_new_run
+from factory.backend.pipeline.stem_origin import check_import
 from factory.backend.pipeline.stages import ENTRY, run_resource_class
 from factory.backend.settings import Settings
 from factory.backend.pipeline.storage import (
@@ -327,8 +328,14 @@ def request_sha256(payload: dict[str, Any]) -> str:
                                      ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def _run_dto(run: dict[str, Any], **flags: bool) -> dict[str, Any]:
+def _run_dto(conn: Connection, run: dict[str, Any], **flags: bool) -> dict[str, Any]:
     created = run["created_at"]
+    # Report the original import snapshot on replay too. Never expose producer metadata or paths.
+    producer = conn.execute(select(_art.c.producer).where(
+        _art.c.account_id == run["account_id"], _art.c.id == run["source_artifact_id"],
+        _art.c.artifact_class == "SOURCE_LOCAL")).scalar_one_or_none()
+    origin = (producer or {}).get("stem_origin")
+    status = origin.get("status") if isinstance(origin, dict) else None
     return {
         "id": run["id"], "state": run["state"], "title": run["title"],
         "source_artifact_id": run["source_artifact_id"], "source_upload_id": run["source_upload_id"],
@@ -336,6 +343,7 @@ def _run_dto(run: dict[str, Any], **flags: bool) -> dict[str, Any]:
         "rights_snapshot": {"class": run["rights_class_snapshot"], "version": run["rights_version_snapshot"]},
         "requested_candidates": run["requested_candidates"],
         "created_at": created.isoformat() if isinstance(created, datetime) else created,
+        **({"stem_origin": status} if status in ("RECORDED", "UNVERIFIED") else {}),
         **flags,
     }
 
@@ -352,7 +360,7 @@ def _replay(conn: Connection, account_id: str, client_request_id: str, body_sha:
         if snapshot.get("schema") == 1 and row["state"] == "QUEUED" and row["current_job_id"] is None:
             raise IngestError("LEGACY_RUN_NOT_ACTIVATED",
                               "This development run predates activation; start a new upload.", run_id=row["id"])
-        return _run_dto(dict(row), replayed=True)
+        return _run_dto(conn, dict(row), replayed=True)
     run = _run_for_upload(conn, account_id, upload_id)
     if run is not None:
         raise IngestError("UPLOAD_ALREADY_FINALIZED", "This upload already started processing.", run_id=run["id"])
@@ -581,6 +589,8 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
         raise IngestError("FILE_LOCKED", "The file is locked by another program; try again.", 503) from None
     if not moved and not _same_file(dst, manifest.size, sha):
         raise IngestError("UPLOAD_DATA_MISSING", "The received file is missing; upload it again.")
+    origin = check_import(paths, account_id, sha, dst)
+    evidence = {"stem_origin": origin} if origin is not None else {}
     # 2. One short transaction.
     failure: IntegrityError | IngestError
     try:
@@ -598,7 +608,8 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
                 id=upload_id, account_id=account_id, pipeline_run_id=None, artifact_class="SOURCE_LOCAL",
                 state="COMPLETE", producer_key=f"upload:{upload_id}", rel_path=rel_path, sha256=sha,
                 size_bytes=manifest.size, time_domain="SOURCE",
-                producer={"tool": "upload", "upload_id": upload_id, "staged_at": manifest.staged_at, **(provenance or {})},
+                producer={"tool": "upload", "upload_id": upload_id, "staged_at": manifest.staged_at,
+                          **(provenance or {}), **evidence},
                 original_name=manifest.original_name, retention_class="KEEP_WITH_RUN",
                 rights_class=rights.rights_class, rights_basis=rights.basis, rights_evidence_note=rights.evidence_note,
                 rights_attested_by=actor, rights_attested_at=now, rights_version=1,
@@ -612,7 +623,7 @@ def _finalize_new(engine: Engine, paths: MediaPaths, manifest: Manifest, sha: st
                          detail={"class": rights.rights_class, "version": 1})
             audit.record(conn, actor=actor, action="pipeline_run.created", entity_type="pipeline_run",
                          entity_id=values["id"], detail={"source_artifact_id": upload_id, "upload_id": upload_id})
-            return _run_dto(_read_run(conn, values["id"]), duplicate_source=False, source_restored=False)
+            return _run_dto(conn, _read_run(conn, values["id"]), duplicate_source=False, source_restored=False)
     except (IntegrityError, IngestError) as exc:
         failure = exc
     # 3. Restore a staging COPY for retry/rights confirmation. Never move/delete dst:
@@ -726,7 +737,7 @@ def _finalize_existing(engine: Engine, paths: MediaPaths, manifest: Manifest, so
                              "version": current["rights_version"], "upload_id": upload_id})
         audit.record(conn, actor=actor, action="pipeline_run.created", entity_type="pipeline_run",
                      entity_id=values["id"], detail={"source_artifact_id": source["id"], "upload_id": upload_id})
-        run = _run_dto(_read_run(conn, values["id"]), duplicate_source=True,
+        run = _run_dto(conn, _read_run(conn, values["id"]), duplicate_source=True,
                        source_restored=restored or restored_earlier)
     try:
         staged.unlink(missing_ok=True)                       # only the committing request deletes the duplicate bytes

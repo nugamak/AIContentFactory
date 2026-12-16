@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Source stem provenance
+
+- [Import evidence](STEM_ORIGIN.md) covers a second Russian production and a separate reconstructed mix. Before consuming any tracks, qualify a real producer-issued digest via an independent channel and recheck current rights, bytes, run and edit. Keep the existing Review warnings pending blind listening. Do not infer speech quality from a matching sum.
+
 ## External editor compatibility
 
 - [Kdenlive native Windows check](KDENLIVE_DAILY_OTIO_20261213.md) passed separate narration and dialogue editing. Use the [per-shot delivery and profile check](DAILY_OTIO_SOURCE_EXPORT.md#check-the-kdenlive-profile-before-and-after-the-edit). The shared-source range error and HD fallback are separate risks. On a clean editor profile and a rights-cleared moving episode, compare fresh imports across paths and check the actual cuts as well as export dimensions. Preserve the single-stream default and the qualified Blender route.
