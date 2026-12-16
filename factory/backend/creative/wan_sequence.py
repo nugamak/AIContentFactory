@@ -52,7 +52,7 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     entry = packet["entry_id"]
     parent = _job(conn, account, entry, episode, "creative.daily.episode", completed=False)
     saved = parent.payload["policy"]
-    if (shot["references"] or len(shots) != 3 or saved.get("continuity") != local_script.LINKED
+    if (shot["references"] or len(shots) != 3 or saved.get("continuity") not in local_script.LINKED_POLICIES
             or saved["wan_profile"] != policy["profile"] or saved["rights"] != policy["rights"]
             or saved["evidence"] != policy["evidence"]
             or parent.result["plan_sha256"] != packet["plan_sha256"]
@@ -68,7 +68,9 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     visual = local_script.validate_visual(proposal["visual"])
     index = shot["number"] - 1
     sources = _sources(conn, account, packet, parent, shots[:index])
-    info = {"version": local_script.LINKED, "episode": episode, "script": proposal["proposal_sha256"],
+    if "writer_seed" in saved and saved["writer_seed"] != proposal["provenance"]["seed"]:
+        daily.fail("SCRIPT_RESULT_CHANGED")
+    info = {"version": saved["continuity"], "episode": episode, "script": proposal["proposal_sha256"],
             "sources": sources}
     request["extra_data"]["factory_shot"]["sequence"] = info
     graph = request["prompt"]
@@ -82,7 +84,10 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     # Hold the subject from the first shot and continue from the last visible frame.
     # VACE downsamples the time mask. Two leading samples cover its first latent.
     # The node pads the remaining 23 frames with a full generation mask.
-    info["frames"] = [{"digest": sources[0]["digest"], "index": 12},
+    stable = info["version"] == local_script.STABLE
+    # Use a later identity sample to include subjects still entering the first
+    # shot. The legacy graph and both of its frame addresses are immutable.
+    info["frames"] = [{"digest": sources[0]["digest"], "index": 21 if stable else 12},
                       {"digest": sources[-1]["digest"], "index": 24}]
     for node, frame in zip(("12", "14"), info["frames"], strict=True):
         graph[node] = {"class_type": "LoadImage", "inputs": {"image": hash_payload(frame) + ".png"}}
@@ -92,6 +97,55 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     graph["16"] = {"class_type": "EmptyImage", "inputs": {"width": 288, "height": 512, "batch_size": 2, "color": 0}}
     graph["17"] = {"class_type": "ImageToMask", "inputs": {"image": ["16", 0], "channel": "red"}}
     graph["6"]["inputs"].update(reference_image=["12", 0], control_video=["15", 0], control_masks=["17", 0])
+
+    if stable:
+        _steady(graph, visual, index)
+
+
+def _steady(graph, visual, index):
+    """Condition the two continuation shots using only previously verified media."""
+    if index == 2:
+        # The final take need not rejoin the opening pose. Keep its start
+        # and reference, let the last cue finish the action. The subject
+        # often includes earlier motion after a comma.
+        subject = visual["subject"].partition(",")[0].strip() or visual["subject"]
+        graph["4"]["inputs"]["text"] = (
+            f"{subject}. {visual['cues'][index]} {visual['setting']}. "
+            "Continuous natural motion. The same subject retains its shape, proportions and colors. "
+            "Fixed camera, steady light, detailed animation.")
+        graph["5"]["inputs"]["text"] = (
+            "text, captions, logos, people, cuts, flicker, duplicate subjects, still frame, distortion, "
+            "morphing, stretching, zoom, stains")
+        graph["6"]["inputs"]["strength"] = 1.04
+        return
+
+    graph["4"]["inputs"]["text"] = (
+        f"{visual['subject']}. {visual['cues'][index]} {visual['setting']}. "
+        "One continuous shot. The exact same subject keeps its original shape, colors, size and proportions. "
+        "Visible natural motion, fixed camera, consistent lighting.")
+    graph["5"]["inputs"]["text"] = (
+        "morphing, stretching, growing, shrinking, discoloration, spots, smears, "
+        "new objects, duplication, distortion, jump cut, zoom, flicker, still image, text, logo, people")
+
+    # A full-strength repeat of the opening pose at the end can freeze motion.
+    # Give VACE a weak appearance cue there, with an open middle. All 25 output
+    # frames are generated, including both boundaries.
+    def solid(count, level):
+        return {"class_type": "EmptyImage",
+                "inputs": {"width": 288, "height": 512, "batch_size": count, "color": level * 0x010101}}
+
+    def batch(first, second):
+        return {"class_type": "ImageBatch", "inputs": {"image1": [first, 0], "image2": [second, 0]}}
+
+    graph["18"] = solid(21, 128)
+    graph["19"] = solid(21, 255)
+    graph["20"] = solid(2, 224)
+    graph["21"] = batch("15", "18")
+    graph["22"] = batch("21", "15")
+    graph["23"] = batch("16", "19")
+    graph["24"] = batch("23", "20")
+    graph["17"]["inputs"]["image"] = ["24", 0]
+    graph["6"]["inputs"].update(control_video=["22", 0], strength=1.0)
 
 
 @contextmanager

@@ -44,7 +44,8 @@ def test_validate_sequence_before_freezing():
         local_script.linked_result(bad)
 
 
-def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated, tmp_path, monkeypatch):
+@pytest.mark.parametrize("linked,seed", [(local_script.LINKED, None), (local_script.STABLE, 0), (local_script.STABLE, None)])
+def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated, tmp_path, monkeypatch, linked, seed):
     api, engine = studio
     settings = media_settings(migrated.model_copy(update={
         "gpu_enabled": True, "comfy_local_port": 18324, "desktop_cycle_sha": "b"*64}))
@@ -54,11 +55,16 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     profile = build_profile(api)
     body = {k: profile[k] for k in ("enabled", "plan_id", "plan_version", "local_time", "automation")}
     body.update(expected_version=1, topics=["Поезд у озера"])
-    body["automation"]["continuity"] = local_script.LINKED
+    body["automation"]["continuity"] = linked
     url = ROOT_DAILY + "/profile"
     assert api.put(url, headers=UI, json=body).status_code == 422
     body["automation"]["wan_profile"] = daily_comfy.DETAIL
     assert api.put(url, headers=UI, json={**body, "topics": []}).status_code == 422
+    for wrong in ([0] if linked == local_script.LINKED else [True, -1, 2**31, "1", 1.5]):
+        invalid = {**body, "automation": {**body["automation"], "writer_seed": wrong}}
+        assert api.put(url, headers=UI, json=invalid).status_code == 422
+    if seed is not None:
+        body["automation"]["writer_seed"] = seed
     saved = api.put(url, headers=UI, json=body).json()
     assert saved["automation"] == body["automation"]
     queue = JobQueue(engine, retry_base_s=0)
@@ -100,6 +106,8 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     assert not rows(comfy_wire.STAGE)
     script = start(rows(daily_script.STAGE)[0].id, ResourceClass.GPU)
     proposal = daily_script.generate(script)
+    expected = seed if seed is not None else int(script.payload["packet_sha256"][:8], 16) & 0x7fffffff
+    assert proposal["provenance"]["seed"] == script.payload["seed"] == expected
     queue.complete(script.lease, proposal)
     for _ in range(2):
         with pytest.raises(ResourceUnavailable, match="WAITING_SCENES"):
@@ -115,6 +123,12 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     assert fresh["plan_id"] != saved["plan_id"] and fresh["shots"][0]["action"] == "Поезд трогается"
     assert rows(daily_episode.STAGE)[0].result["script_sha256"] == proposal["proposal_sha256"]
     assert api.get(ROOT_DAILY.replace("gaming", "food")+"/episodes").json()["episodes"] == []
+    utterances = []
+    monkeypatch.setattr(daily_episode.speech, "synthesize",
+                        lambda settings, voice, text, seconds, *, recipe: utterances.append((voice, text, recipe)))
+    daily_episode._line(ctx, fresh, first.payload["scene_id"])
+    expected_recipe = "piper-denis-clear/1" if linked == local_script.STABLE else "piper-denis-stable/1"
+    assert utterances == [("piper-denis-ru/1", proposal["shots"][0]["dialogue"], expected_recipe)]
     call = {**first.payload, "confirmed": True}
     with pytest.raises(ReviewError, match="EPISODE_ENTRY_IN_USE"):
         daily_comfy.enqueue(engine, settings, "gaming", trigger["entry_id"], call)
@@ -132,6 +146,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert "One green train" in graph["4"]["inputs"]["text"]
         assert proposal["visual"]["cues"][i] in graph["4"]["inputs"]["text"]
         info = request["extra_data"]["factory_shot"]["sequence"]
+        assert info["version"] == linked
         assert [s["grant"] for s in info["sources"]] == [r["grant_sha256"] for r in receipts]
         with engine.connect() as conn:
             daily_comfy._validated(gpu, conn)
@@ -144,7 +159,23 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             if i:
                 assert len(set(hashes)) == 2
                 assert graph["6"]["inputs"]["reference_image"] == ["12", 0]
-                assert graph["6"]["inputs"]["control_video"] == ["15", 0]
+                stable = linked == local_script.STABLE
+                assert [f["index"] for f in info["frames"]] == [21 if stable else 12, 24]
+                if stable and i == 1:
+                    assert graph["6"]["inputs"]["control_video"] == ["22", 0]
+                    assert graph["17"]["inputs"]["image"] == ["24", 0]
+                    assert graph["20"]["inputs"]["color"] == 0xE0E0E0
+                    assert graph["19"]["inputs"]["color"] == 0xFFFFFF
+                    assert graph["19"]["inputs"]["batch_size"] == 21
+                    assert graph["22"]["inputs"]["image2"] == ["15", 0]
+                    assert graph["6"]["inputs"]["strength"] == 1.0
+                else:
+                    assert graph["6"]["inputs"]["control_video"] == ["15", 0]
+                    assert graph["17"]["inputs"]["image"] == ["16", 0]
+                    assert "18" not in graph
+                    if stable:
+                        assert graph["6"]["inputs"]["strength"] == 1.04
+                        assert "Continuous natural motion" in graph["4"]["inputs"]["text"]
             else:
                 assert "reference_image" not in graph["6"]["inputs"] and not hashes
         assert not list(gpu.attempt_dir.rglob("*.png"))

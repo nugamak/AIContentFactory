@@ -80,7 +80,8 @@ WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
 
 
 class EpisodePolicy(Body):
-    continuity: Literal["wan-linked/1"] | None = None
+    continuity: Literal["wan-linked/1", "wan-linked/2"] | None = None
+    writer_seed: Annotated[StrictInt, Field(ge=0, le=2147483647)] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -511,6 +512,10 @@ def workspace(slug: str, request: Request, before: date | None = None):
 def configure(slug: str, body: Profile, request: Request):
     packet = body.model_dump(mode="json")
     policy = packet["automation"]
+    if policy and policy["writer_seed"] is None:
+        del policy["writer_seed"]
+    elif policy and policy["continuity"] != "wan-linked/2":
+        raise HTTPException(422, "EPISODE_SEQUENCE_SEED_UNSUPPORTED")
     if policy and policy["continuity"]:
         if policy["wan_profile"] != daily_comfy.DETAIL or not packet["topics"]:
             raise HTTPException(422, "EPISODE_SEQUENCE_REQUIRES_TOPIC_AND_DETAIL")
