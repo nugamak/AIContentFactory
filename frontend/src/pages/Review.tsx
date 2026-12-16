@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
+import { TopicClips, type TopicCue } from "../review/TopicClips";
 import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
 import { PublicationReadiness } from "../review/PublicationReadiness";
@@ -46,6 +47,7 @@ function ReviewAccount() {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<ReviewState | "ALL">("ALL");
   const [locked, setLocked] = useState(false);
+  const [cue, setCue] = useState<TopicCue | null>(null);
   const [notice, setNotice] = useState("");
   const inbox = useReviewInbox(slug);
   const [showClips, setShowClips] = useState(false);
@@ -59,8 +61,9 @@ function ReviewAccount() {
   const resultAnnouncement = inbox.isPending || inbox.isError ? "" : missing ? c.missing : zeroResult && run
     ? `${run.title || run.id}. ${c.runCompleted} ${run.counts.items === 0 ? c.runNoClips : c.runNoReviewable}` : "";
   useRunAnnouncement(resultAnnouncement);
-  function choose(runId: string, itemId?: string) {
+  function choose(runId: string, itemId?: string, topicCue: TopicCue | null = null) {
     if (locked) { setNotice(c.saveFirst); return; }
+    setCue(topicCue);
     setNotice(""); setShowClips(false);
     setParams({ run: runId, ...(itemId ? { clip: itemId } : {}) });
   }
@@ -82,6 +85,8 @@ function ReviewAccount() {
             }}>{f === "ALL" ? c.all : c[f]} <span>{f === "ALL" ? run?.items.length ?? 0 : run?.items.filter(i => i.review_state === f).length ?? 0}</span></button>)}
           </div>}
         </div>}
+        {!missing && !zeroResult && slug && run?.local_topic &&
+          <TopicClips key={run.id} slug={slug} topic={run.local_topic} items={items} onChoose={hit => choose(run.id, hit.id, hit)} />}
         {notice && locked && <p className="review-alert" role="status">{notice}</p>}
         {missing ? <EmptyState icon={<Film />} title={c.missing}>
           {params.has("run") && <p className="mono">{c.runId}: {params.get("run")}</p>}
@@ -93,13 +98,13 @@ function ReviewAccount() {
             <div className="review-clips__head"><Scissors size={15} /> {c.clips} <span className="mono">{items.length.toString().padStart(2, "0")}</span></div>
             {!items.length && <p className="review-muted">{c.noFilter}</p>}
             {items.map((item, index) => <button key={item.id} className={`review-clip ${selected?.id === item.id ? "is-selected" : ""}`} aria-pressed={selected?.id === item.id} onClick={() => run && choose(run.id, item.id)}>
-              <span className="review-clip__number mono">{(index + 1).toString().padStart(2, "0")}</span>
+              <span className="review-clip__number mono">{(run?.local_topic ? item.rank : index + 1).toString().padStart(2, "0")}</span>
               <span className="review-clip__content"><span className="review-clip__label">{item.label || `Clip ${item.rank}`}</span>
                 <span className="review-clip__time mono">{time(item.edit.range.start_us)} — {time(item.edit.range.end_us)}</span>
                 <Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
               </span><CirclePlay size={18} /></button>)}
           </aside></div>
-          {selected && slug ? <ReviewEditor key={`${slug}:${selected.id}`} slug={slug} item={selected} c={c} onLock={setLocked} onMove={direction => {
+          {selected && slug ? <ReviewEditor key={`${slug}:${selected.id}`} slug={slug} item={selected} c={c} cue={cue} consumeCue={setCue} onLock={setLocked} onMove={direction => {
             const index = items.findIndex(i => i.id === selected.id);
             const next = items[index + direction]; if (next && run) choose(run.id, next.id);
           }} canPrevious={items.findIndex(i => i.id === selected.id) > 0} canNext={items.findIndex(i => i.id === selected.id) < items.length - 1} /> :
@@ -109,7 +114,8 @@ function ReviewAccount() {
   </div>;
 }
 
-function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
+function ReviewEditor({ slug, item, c, cue, consumeCue, onLock, onMove, canPrevious, canNext }: {
+  cue: TopicCue | null; consumeCue: (value: null) => void;
   slug: string; item: ReviewItem; c: Copy; onLock: (locked: boolean) => void;
   onMove: (direction: number) => void; canPrevious: boolean; canNext: boolean;
 }) {
@@ -236,6 +242,18 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
   useEffect(() => { setMediaFailed(false); setWatched(null); }, [src, playbackIdentity]);
+  // An explicit click targets the immutable source preview, even when a master was selected.
+  useEffect(() => {
+    // The old editor can still render while the router transitions to the requested clip.
+    if (cue?.id !== item.id || edit.isPending || history.isPending || (!draft && !queryError)) return;
+    consumeCue(null);
+    if (queryError || conflict || cue.version !== item.item_version || cue.version !== edit.data?.item_version ||
+        !previewSrc || !seedRange || cue.start < seedRange.start_us || cue.start >= seedRange.end_us) {
+      setSeekNotice(c.topicUnavailable);
+      return;
+    }
+    cuePreview(cue.start, seedRange.start_us);
+  }, [cue, item, draft, queryError, conflict, edit.data, edit.isPending, history.isPending, seedRange, previewSrc, consumeCue]);
   async function reload({ resetDraft = false } = {}) {
     setError(""); setMessage("");
     const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: [...prefix, "inbox"] })]);
@@ -353,15 +371,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     player.scrollIntoView({ block: "nearest" });
     setSeekNotice(c.boundaryCueReady);
   }
+  function cuePreview(sourceUs: number, previewStart: number) {
+    pendingBoundarySeek.current = Math.max(0, sourceUs - previewStart - BOUNDARY_PREROLL_US) / 1_000_000;
+    setSeekNotice("");
+    if (mobile && view !== "preview") switchView("preview");
+    if (videoMode === "suggestion" && video.current) positionBoundaryCue(video.current);
+    else setVideoMode("suggestion");
+  }
   function boundaryCue(sourceUs: number, label: string) {
     if (!previewSrc || !seedRange || sourceUs < seedRange.start_us || sourceUs > seedRange.end_us) return null;
-    return <Button variant="ghost" onClick={() => {
-      pendingBoundarySeek.current = Math.max(0, sourceUs - seedRange.start_us - BOUNDARY_PREROLL_US) / 1_000_000;
-      setSeekNotice("");
-      if (mobile && view !== "preview") switchView("preview");
-      if (videoMode === "suggestion" && video.current) positionBoundaryCue(video.current);
-      else setVideoMode("suggestion");
-    }} disabled={videoMode === "suggestion" && mediaFailed}>{label}</Button>;
+    return <Button variant="ghost" onClick={() => cuePreview(sourceUs, seedRange.start_us)}
+      disabled={videoMode === "suggestion" && mediaFailed}>{label}</Button>;
   }
   function untimedCues(start: typeof first, end: typeof last) {
     const startCue = start && start.start_us === start.end_us && boundaryCue(start.start_us, c.boundaryCueStart);

@@ -1,4 +1,11 @@
 const en = {
+  discoveryTopic: "Find clips by Discovery topic",
+  topicWords: "Words in the original speech",
+  topicHelp: "Try words in the speaker’s language. Matches use the saved cut and original transcript in this filter. More distinct matches come first, then Factory rank. Times refer to the source. Check the meaning and boundaries by ear.",
+  topicLoading: "Checking saved ranges…",
+  topicUnavailable: "This match is unavailable in the current suggestion preview. Check the saved cut.",
+  topicIncomplete: "Some current transcripts could not be verified. Matches may be incomplete.",
+  noTopicWords: "No matching timed words in these clips. Try another word or review the suggestions below.",
   packageHeading: "YouTube metadata preview",
   markerOption: "Include a visible recovery marker in the video description",
   markerFinalText: "Final description with recovery marker",
@@ -172,6 +179,13 @@ const en = {
 };
 type Copy = { [K in keyof typeof en]: string };
 const ru: Copy = {
+  discoveryTopic: "Найти клипы по теме из Discovery",
+  topicWords: "Слова в оригинальной речи",
+  topicHelp: "Введите слова на языке записи. Поиск идёт по исходной расшифровке в сохранённых границах клипов текущего фильтра. Сначала идут клипы с большим числом разных совпадений, затем по рейтингу Factory. Время указано по оригиналу. Проверьте смысл и стыки на слух.",
+  topicLoading: "Проверяем сохранённые границы…",
+  topicUnavailable: "Совпадение недоступно в текущем превью. Проверьте сохранённую версию.",
+  topicIncomplete: "Часть актуальных расшифровок проверить не удалось. Возможны пропуски.",
+  noTopicWords: "В этих клипах нет совпадений по словам с таймкодами. Измените запрос или просмотрите подборку ниже.",
   packageHeading: "Предпросмотр метаданных YouTube",
   markerOption: "Добавить видимый маркер восстановления в описание видео",
   markerFinalText: "Итоговое описание с маркером восстановления",

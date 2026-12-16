@@ -1,5 +1,9 @@
 /* Review uses the existing Control Center tokens and native media controls. */
 .review-page { max-width: 1600px; margin-inline:auto; }
+.review-topics { margin-bottom:16px; overflow-wrap:anywhere; color:var(--text-2); font-size:var(--fs-sm); }
+.review-topics summary { cursor:pointer; padding:8px 0; color:var(--text); }
+.review-topics .btn-row { flex-wrap:wrap; }
+.review-topics .btn-row button { white-space:normal; height:auto; min-height:36px; max-width:100%; overflow-wrap:anywhere; }
 .review-context { display:flex; justify-content:space-between; color:var(--text-3); font-size:11px; padding:0 0 18px; letter-spacing:.08em; }
 .review-eyebrow { text-transform:uppercase; font-size:10px; letter-spacing:.12em; color:var(--text-2); }
 .review-toolbar { display:flex; align-items:end; gap:24px; justify-content:space-between; padding:16px 0 24px; border-top:1px solid var(--line); }
