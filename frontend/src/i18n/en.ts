@@ -5,9 +5,15 @@
  */
 export const en = {
   ingest: {
-    "instagram": "Instagram post or reel link (optional)",
-    "instagramHint": "Use a clean link without query parameters and a file you have permission to clip. Factory records the link without fetching it.",
-    "originalNote": "Original supplied locally. The operator declared this link. Instagram metadata and rights have not been verified.",
+    "findVideo": "Find a video on YouTube",
+    "topic": "Search topic",
+    "browserSearch": "Search YouTube in a new tab",
+    "searchNote": "Search opens on YouTube. Get the original from the rights holder. After uploading the file, add the video link to save it with this topic in Discovery.",
+    "sourceUrl": "YouTube video or Instagram post or reel link (optional)",
+    "sourceHint": "Use a watch?v=…, shorts/…, youtu.be or Instagram link without extra parameters. Factory never downloads from this link.",
+    "linkedOriginal": "This YouTube video already has an original in this account. No new processing started.",
+    "existingRun": "Show the original run without processing again",
+    "originalNote": "Original supplied locally. The operator declared this link. Platform metadata and rights have not been verified.",
     "newSource": "New source",
     "chooseFile": "Choose a video file",
     "missingDigest": "Factory could not verify the received file. Discard this upload and select the source again.",

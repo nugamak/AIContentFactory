@@ -5,13 +5,13 @@ export interface CurrentRights { class: RightsClass; version: number }
 export interface StagedUpload {
   upload_id: string;
   sha256: string;
-  duplicate: { current_rights: CurrentRights } | null;
+  duplicate: { current_rights: CurrentRights; runs?: string[] } | null;
 }
 export type RunRights =
   | { class: RightsClass; basis: string | null; evidence_note: string | null }
   | { confirm_current: true; expected_rights_version: number };
 
-export interface FinalizeBody { upload_id: string; rights: RunRights; instagram_url?: string }
+export interface FinalizeBody { upload_id: string; rights: RunRights; instagram_url?: string; youtube_url?: string; youtube_topic?: string }
 export interface FinalizeAttempt { key: string; body: FinalizeBody; sourceDigest?: string }
 export interface StartedRun { id: string; state: string; replayed?: boolean }
 export interface RunJob { id: string; pipeline_id: string | null; stage: string; state: string }

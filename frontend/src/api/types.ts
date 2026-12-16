@@ -404,6 +404,7 @@ export interface DiscoveryRun {
   state: RunState;
   data_origin: "YOUTUBE_API" | "FIXTURE" | "LOCAL_IMPORT";
   local_pipeline_id?: string | null;
+  local_topic?: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
