@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zipfile import ZipFile, ZipInfo
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictBool, StrictInt, StringConstraints, field_validator
 from starlette.background import BackgroundTask
@@ -80,6 +80,7 @@ WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
 
 
 class EpisodePolicy(Body):
+    continuity: Literal["wan-linked/1"] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -509,6 +510,12 @@ def workspace(slug: str, request: Request, before: date | None = None):
 @router.put(ROOT + "/profile")
 def configure(slug: str, body: Profile, request: Request):
     packet = body.model_dump(mode="json")
+    policy = packet["automation"]
+    if policy and policy["continuity"]:
+        if policy["wan_profile"] != daily_comfy.DETAIL or not packet["topics"]:
+            raise HTTPException(422, "EPISODE_SEQUENCE_REQUIRES_TOPIC_AND_DETAIL")
+    elif policy:
+        del policy["continuity"]
     # Keep the byte shape of legacy preview policies. A mere save must not trip the
     # immutable policy fence of an already scheduled episode.
     if packet["automation"] and packet["automation"]["wan_profile"] == daily_comfy.PROFILE:

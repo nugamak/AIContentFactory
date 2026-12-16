@@ -10,6 +10,8 @@ import { useLocalCopy } from "./socialTools";
 
 type Episode = {
   job_id: string;
+  continuity?: string;
+  topic?: string;
   state: JobState;
   reason?: string | null;
   scenes?: Record<string, JobState | null>;
@@ -21,6 +23,7 @@ const FAILURES: readonly JobState[] = ["FAILED", "DEAD_LETTER"];
 function useEpisodeGuidance() {
   const t = useLocalCopy();
   return {
+    EPISODE_SOURCE_CHANGED: t("Исходный дубль изменился или его права отозваны. Проверьте материалы выпуска.", "An earlier take changed or lost its permission. Check the episode inputs."),
     EPISODE_PROFILE_PAUSED: t("Профиль приостановлен. Включите и сохраните тот же профиль, чтобы продолжить.", "The profile is paused. Enable and save the same profile to continue."),
     EPISODE_LOCAL_GPU_REQUIRED: t("Ожидание GPU. Проверьте GPU-воркер и доступность локального ComfyUI. Задание продолжит попытки из очереди.", "Waiting for a GPU. Check the GPU worker and local ComfyUI. The queued job will retry."),
     EPISODE_PINNED_PIPER_REQUIRED: t("Для этой версии персонажа нужен настроенный голос Piper. Проверьте голос в творческой библиотеке.", "The pinned character revision needs a configured Piper voice. Check the voice in Creative Library."),
@@ -73,6 +76,7 @@ export function DailyEpisodes({ root, slug, automatic, launchBlocked }: {
           <strong>{phase?.[1] ?? t("Подготовка выпуска", "Preparing episode")}</strong>
           <JobStateBadge state={job.state} />
         </div>
+        {job.continuity && <p>{t("Связанные сцены", "Connected shots")} · {job.topic}</p>}
         {!!scenes.length && <div className="daily-episode__progress">
           <label>
             <span>{t("Технически проверено сцен", "Technically verified shots")} {completed} / 3</span>

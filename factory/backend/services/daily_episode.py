@@ -186,7 +186,9 @@ def _view(row, states):
     reason = re.fullmatch(r"(?:[A-Za-z]+: )?((?:EPISODE|DAILY|SCRIPT|AVATAR|CUT|COMFY|WHOLE)_[A-Z0-9_]+)",
                           row["last_error"] or "")
     checks = {scene: states.get(job) for scene, job in progress.get("scenes", {}).items()}
-    return {"job_id": row["id"], "entry_id": row["payload"]["entry_id"], "state": row["state"], "scenes": checks,
+    sequence = row["payload"].get("policy", {}).get("continuity")
+    return {**({"continuity": sequence, "topic": row["payload"]["brief"]["topic"]} if sequence else {}),
+            "job_id": row["id"], "entry_id": row["payload"]["entry_id"], "state": row["state"], "scenes": checks,
             "progress": {k: progress[k] for k in ("phase", "review", "master") if k in progress},
             "reason": reason[1] if reason else "EPISODE_FAILED" if row["state"] in ERROR else None}
 
@@ -241,7 +243,12 @@ def _freeze(ctx, state, packet, proposal):
             daily.fail("EPISODE_ENTRY_IN_USE")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
-        plan["goal"] = p["brief"]["topic"]
+        if p["policy"].get("continuity"):
+            if (proposal.get("continuity") != local.LINKED or proposal.get("topic") != p["brief"]["topic"]
+                    or proposal["proposal_sha256"] != hash_payload({k: v for k, v in proposal.items() if k != "proposal_sha256"})):
+                daily.fail("SCRIPT_RESULT_CHANGED")
+            local.validate_visual(proposal.get("visual"))
+        plan["goal"] = p["brief"]["topic"][:100]
         plan["name"] = ("Daily " + row["day"] + " · " + p["brief"]["topic"])[:100]
         plan["shots"] = [{**original, **generated} for original, generated in zip(plan["shots"], shots, strict=True)]
         with Session(conn) as session:
@@ -266,6 +273,8 @@ def _line(ctx, packet, scene):
         daily.fail("EPISODE_PINNED_PIPER_REQUIRED")
     try:
         recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
+        if p["policy"].get("continuity") and direction["voice"] == "piper-denis-ru/1":
+            recipe = speech.piper_speech.STABLE_LINE
         audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
                                   **({"recipe": recipe} if recipe else {}))
     except avatar.AvatarError as exc:
@@ -312,6 +321,9 @@ def run(ctx):
         packet = daily.production_packet(ctx.engine, slug, entry, connection=conn)
     if state and state["phase"] == "READY":
         return state
+    linked = p.get("policy", {}).get("continuity") == daily_script.local_script.LINKED
+    if linked and not settings.desktop_cycle_sha:
+        raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
     if not approved and (not settings.gpu_enabled or settings.comfy_local_port is None):
         raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
     initial = state is None
@@ -339,7 +351,7 @@ def run(ctx):
             _preflight(ctx, packet)
             body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
             state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
-                                                       fence=fence)["job_id"]
+                                                       fence=fence, linked=linked)["job_id"]
             _save(ctx, state)
         proposal = _child(ctx, state["script_job"], daily_script.STAGE, "SCRIPT")
         if proposal is None:
@@ -354,6 +366,10 @@ def run(ctx):
             scene = shot["scene_id"]
             if scene in state["scenes"]:
                 continue
+            if linked and shot["number"] > 1:
+                prior = shots[shot["number"] - 2]["scene_id"]
+                if not _child(ctx, state["scenes"][prior], comfy_wire.STAGE, "SCENE"):
+                    raise ResourceUnavailable("EPISODE_WAITING_SCENES", retry_after_s=4)
             ctx.check_cancelled()
             body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
                     "profile": p["policy"].get("wan_profile", daily_comfy.PROFILE),
@@ -361,7 +377,8 @@ def run(ctx):
             if p.get("motion"):
                 body["prop_sha256"] = p["motion"]["prop_sha256"]
             state["scenes"][scene] = daily_comfy.enqueue(
-                ctx.engine, settings, slug, entry, body, fence=fence, motion=p.get("motion"))["job_id"]
+                ctx.engine, settings, slug, entry, body, fence=fence, motion=p.get("motion"),
+                **({"sequence_id": ctx.lease.job_id} if linked else {}))["job_id"]
             _save(ctx, state)
     choices = {}
     for scene, job in state["scenes"].items():

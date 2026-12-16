@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-const checkEpisode = (dedicated: boolean, withReference = false, changeProfile = false) => async ({ page }: { page: Page }) => {
+const checkEpisode = (dedicated: boolean, withReference = false, changeProfile = false, linked = false) => async ({ page }: { page: Page }) => {
   const language = withReference ? "ru" : "en";
   const fixtures = fixtureResponses();
   fixtures["/api/ui/preferences"] = { language };
@@ -39,7 +39,7 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
       } });
     }
     if (path === root + "/daily/profile" && req.method() === "PUT") {
-      profile = { ...profile, automation: req.postDataJSON().automation, version: 4 };
+      profile = { ...profile, automation: req.postDataJSON().automation, topics: req.postDataJSON().topics, version: 4 };
       return route.fulfill({ json: profile });
     }
     if (path === root + "/daily/prepare" && req.method() === "POST") {
@@ -101,6 +101,24 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
   }
   const quality = daily.getByLabel("Wan profile for all scenes");
   await expect(quality).toHaveValue("wan-gguf-144x256/1");
+  if (linked) {
+    await quality.selectOption("wan-linked/1");
+    const save = daily.getByRole("button", { name: "Save profile", exact: true });
+    await expect(save).toBeDisabled();
+    await expect(daily.getByText("Enter at least one episode topic.")).toBeVisible();
+    await daily.locator("#daily-topics").fill("Лиса на лесной тропе");
+    const sent = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
+    await save.click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      topics: ["Лиса на лесной тропе"], automation: {continuity: "wan-linked/1", wan_profile: "wan-gguf-288x512/1"}
+    });
+    await expect(daily.getByLabel("Episode to launch")).toContainText("288 × 512");
+    await page.reload();
+    await expect(quality).toHaveValue("wan-linked/1");
+    await expect(daily.locator("#daily-topics")).toHaveValue("Лиса на лесной тропе");
+    expect(starts).toHaveLength(0);
+    return;
+  }
   if (changeProfile) {
     await quality.selectOption("wan-gguf-288x512/1");
     await expect(daily.getByLabel("Episode to launch")).toContainText("144 × 256");
@@ -143,3 +161,5 @@ test("FIXTURE the dedicated Daily page starts one episode and links its exact Re
 test("FIXTURE a storyboard with references guides the operator to manual assembly", checkEpisode(true, true));
 
 test("Daily pins the selected local Wan preset only on save and restores it", checkEpisode(true, false, true));
+
+test("Daily linked schedule requires a topic and persists without manual start", checkEpisode(true, false, false, true));

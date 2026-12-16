@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from factory.backend.core import comfy_wire, ffmpeg
 from factory.backend.core.ids import hash_payload, sha256_hex
-from factory.backend.creative import reference_cut, returned_take, river_motion, wan_prop
+from factory.backend.creative import reference_cut, returned_take, river_motion, wan_prop, wan_sequence
 from factory.backend.creative.models import CreativeReference
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -168,7 +168,7 @@ def _bind_motion(conn, slug, packet, shot, request, motion, profile):
     river_motion.bind(request, motion["moves"][shot["number"] - 1])
 
 
-def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None):
+def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None, sequence_id=None):
     if not settings.gpu_enabled or settings.comfy_local_port is None:
         daily.fail("COMFY_NOT_CONFIGURED", 422)
     if body["confirmed"] is not True:
@@ -186,14 +186,21 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None):
         key = hash_payload([comfy_wire.STAGE, account, entry, packet["packet_sha256"], shot["scene_id"]])
         profile = body.get("profile", PROFILE)
         prefix, request = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), PRESETS[profile])
-        if ref:
+        if sequence_id:
+            if not fence or ref or motion or profile != DETAIL or not settings.desktop_cycle_sha:
+                daily.fail("COMFY_SHOT_UNSUPPORTED", 422)
+            wan_sequence.bind(conn, slug, packet, shot, request, sequence_id, body)
+        elif ref:
             wan_prop.condition(request, ref, goal)
         if motion:
             if not fence or not ref:
                 daily.fail("CUT_TAKE_PERMISSION_REQUIRED", 422)
             _bind_motion(conn, slug, packet, shot, request, motion, profile)
-        elif conn.scalar(select(Job.id).where(Job.account_id == account, Job.stage == "creative.daily.episode",
-                Job.payload["entry_id"].as_string() == entry, Job.payload["motion"]["recipe"].as_string().is_not(None))):
+        elif not sequence_id and conn.scalar(select(Job.id).where(
+                Job.account_id == account, Job.stage == "creative.daily.episode",
+                Job.payload["entry_id"].as_string() == entry,
+                Job.payload["motion"]["recipe"].as_string().is_not(None)
+                | Job.payload["policy"]["continuity"].as_string().is_not(None))):
             daily.fail("EPISODE_ENTRY_IN_USE")
         payload = {"account_slug": slug, "entry_id": entry, "packet_sha256": packet["packet_sha256"],
                    "scene_id": shot["scene_id"], "direction_sha256": reference_cut._direction_key(shot),
@@ -204,6 +211,8 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None):
             payload["prop_sha256"] = ref["digest"]
         if motion:
             payload["motion"] = motion
+        if sequence_id:
+            payload["sequence_id"] = sequence_id
         if settings.desktop_cycle_sha:
             payload["desktop_cycle_sha"] = settings.desktop_cycle_sha
         previous = conn.execute(query).one_or_none()
@@ -229,10 +238,15 @@ def _validated(ctx, conn):
     ref = shot["references"][0] if shot["references"] else None
     if p.get("prop_sha256") != (ref["digest"] if ref else None):
         daily.fail("CUT_PACKET_STALE")
-    if ref:
+    if ref or p.get("sequence_id"):
         key = hash_payload([comfy_wire.STAGE, account, p["entry_id"], packet["packet_sha256"], shot["scene_id"]])
         prefix, expected = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), preset)
-        wan_prop.condition(expected, ref, goal)
+        if p.get("sequence_id"):
+            if not p.get("desktop_cycle_sha") or p["profile"] != DETAIL:
+                daily.fail("CUT_PACKET_STALE")
+            wan_sequence.bind(conn, p["account_slug"], packet, shot, expected, p["sequence_id"], p)
+        else:
+            wan_prop.condition(expected, ref, goal)
         if p.get("motion"):
             _bind_motion(conn, p["account_slug"], packet, shot, expected, p["motion"], p["profile"])
         if p["prefix"] != prefix or hash_payload(expected) != p["workflow_sha256"]:
@@ -243,6 +257,9 @@ def _validated(ctx, conn):
 def _save(ctx, phase, **extra):
     with write_transaction(ctx.engine) as conn:
         daily._fenced(conn, ctx.lease)
+        if ctx.payload.get("sequence_id") and "frame_hashes" not in extra:
+            previous = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))
+            extra["frame_hashes"] = previous["frame_hashes"]
         if ctx.payload.get("motion") and "guide_sha256" not in extra:
             previous = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))
             extra["guide_sha256"] = previous["guide_sha256"]
@@ -253,7 +270,7 @@ def _observe(ctx, service, prompt, prefix, saved):
     if saved.get("filename"):
         yield saved["filename"]
         return
-    end = monotonic() + (600 if ctx.payload.get("motion") else OBSERVE_SECONDS)
+    end = monotonic() + (600 if ctx.payload.get("motion") or ctx.payload.get("sequence_id") else OBSERVE_SECONDS)
     absent = 0
     phase = saved.get("phase")
     shot = ctx.payload["request"]["extra_data"]["factory_shot"]
@@ -341,6 +358,9 @@ def _attach(ctx, data, filename):
         grant = {k: p[k] for k in ("packet_sha256", "scene_id", "direction_sha256", "rights", "evidence")}
         if shot["references"]:
             grant["local_prop"] = shot["references"][0]
+        if p.get("sequence_id"):
+            sequence = p["request"]["extra_data"]["factory_shot"]["sequence"]
+            grant["source_grants"] = [s["grant"] for s in sequence["sources"]]
         attached = returned_take.attach(conn, p["account_id"], packet["packet_sha256"],
             {**shot, "direction_sha256": p["direction_sha256"]},
             {**grant, "digest": digest, "provider": PRESETS[p["profile"]].label, "fictional_visual_only": True,
@@ -349,6 +369,8 @@ def _attach(ctx, data, filename):
         if p.get("motion"):
             previous = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))
             receipt["guide_sha256"] = previous["guide_sha256"]
+        if p.get("sequence_id"):
+            receipt["frame_hashes"] = conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id))["frame_hashes"]
         conn.execute(_jobs.update().where(_jobs.c.id == ctx.lease.job_id).values(result=receipt))
     return receipt
 
@@ -377,7 +399,12 @@ def run(ctx):
                     prop_data = wan_prop.image(conn, p["account_id"], current["references"][0])
                     if prop_data is None:
                         daily.fail("CUT_PACKET_STALE")
-            with wan_prop.stage(ctx, prop_data) as guide:
+            if p.get("sequence_id"):
+                frames = p["request"]["extra_data"]["factory_shot"]["sequence"].get("frames", [])
+                inputs = wan_sequence.stage(ctx, [] if saved else frames)
+            else:
+                inputs = wan_prop.stage(ctx, prop_data)
+            with inputs as guide:
                 data, name = _generate(ctx, service, prompt, prefix, saved, guide)
         _verify_video(ctx, data)
         return _attach(ctx, data, name)
@@ -392,7 +419,11 @@ def _generate(ctx, service, prompt, prefix, saved, guide=None):
             raise ResourceUnavailable("COMFY_SERVICE_BUSY")
         ctx.check_cancelled()
         # Commit intent before the only POST. A crash here is ambiguous even if zero bytes were sent.
-        if p.get("motion"):
+        if p.get("sequence_id"):
+            with ctx.engine.connect() as conn:
+                _validated(ctx, conn)
+            _save(ctx, "SUBMITTING", frame_hashes=guide or [])
+        elif p.get("motion"):
             if not guide:
                 raise PermanentJobError("COMFY_MOTION_SUBJECT")
             with ctx.engine.connect() as conn:

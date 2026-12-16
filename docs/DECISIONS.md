@@ -625,3 +625,13 @@ Kdenlive 26.08.3 selected 1920×1080 at 24 fps for a 480×480 source. An XML pro
 ## 2026-12-14 — Local OTIOZ handoff in the Windows studio
 
 How can a Daily editor move an archive and repair a moved project without CLI or exposing local paths over HTTP? Use the existing Windows studio window and native file pickers. Reuse Factory's OTIOZ reader, bounded media manifest verification, non-overwriting OTIO writer and profile check. A transfer makes a new copy of the selected timeline and its declared media. Keep the originals and user edits. A moved project can be rebound in place to a new OTIO file. Keep these owner-selected local file operations separate from Review, workers and publication. Kdenlive project settings, shot order and sound still need independent verification.
+
+## 2026-12-16 — Scheduled scene continuity
+
+How should a topic become a connected local Daily episode without object-specific animation?
+Use the existing profile, scheduler and script worker. An explicit local sequence option gives
+Qwen the rotating topic and date. Freeze its new script, shared visual description and three
+motion cues. Generate the first shot from text, then condition Wan on verified frames from
+the same episode. Only attached, still authorized takes may be used. Keep the existing
+queue, GPU lock, rights, immutable edit and human Review boundary. No new weights,
+network providers, timers or automatic approvals. Preserve legacy profiles and one-off edits.
