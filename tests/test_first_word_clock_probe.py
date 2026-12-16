@@ -66,6 +66,37 @@ def test_recorded_starts_at_a_vad_break_only_propose_listening(blocks, normal, o
     assert cue["contiguous_us"][0][0] == other[0][0]*1000
 
 
+@pytest.mark.parametrize(("second_start", "blocks", "support"), [
+    # TS3003a, 660 s cut. Midpoint in block 1, continuous onset in block 2.
+    (22_860_000, [(24.24, 25.232), (25.456, 26.864)], 2),
+    (22_860_000, [(24.24, 26.864)], 1),
+    (22_860_000, [(24.24, 25.48), (25.6, 26.864)], None),  # in a gap
+    (22_860_000, [(24.24, 25.48), (25.48, 26.864)], 2),  # half-open
+    (23_240_000, [(24.24, 26.864)], None),  # exactly one second
+    (23_239_999, [(24.24, 26.864)], 1),
+])
+def test_stable_anchor_end_can_mask_an_early_onset_in_the_same_cue(second_start, blocks, support):
+    speech = [interval(0, 3.344)] + [interval(*bounds) for bounds in blocks]
+    original = [word(1.78, 1.96, "one"), probe.Word(second_start, 25_780_000, "two")]
+    continuous = [word(24.96, 25.48, "one"), word(25.48, 26, "two")]
+    cue, = probe.alerts(original, continuous, speech, 30*S)
+    assert cue["retained_blocks"] == [0, 1]
+    assert cue["action"] == "LISTEN_ONLY" and cue["reason"] == "WORD_CROSSES_VAD_BREAK"
+    assert cue["vad_us"][1] == [second_start, 25_780_000]
+    assert cue["contiguous_us"][1] == [25_480_000, 26*S]
+    if support is None:
+        assert "second_word_check" not in cue
+    else:
+        assert cue["second_word_check"] == {
+            "reason": "ONSET_BEFORE_RETAINED_BLOCK",
+            "lead_us": 24_240_000 - second_start,
+            "contiguous_onset_block": support,
+        }
+    # An unstable end or repeated pair cannot create a standalone second-word warning.
+    assert not list(probe.alerts(original, [continuous[0], word(25.48, 26.5, "two")], speech, 30*S))
+    assert not list(probe.alerts(original, continuous*2, speech, 30*S))
+
+
 def test_intervening_speech_must_intersect_the_alternative():
     blocks = [BLOCKS[0], interval(5, 5.2), interval(5.45, 6)]
     hit, = probe.alerts(VAD, SPAN, blocks, 6*S)

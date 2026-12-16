@@ -20,6 +20,7 @@ from factory.backend.asr.types import Interval, Word
 from compare_asr_word_clock import lexical
 
 MAX_DRIFT_US = 600_000
+SECOND_ONSET_LEAD_US = 1_000_000
 
 
 def pairs(words):
@@ -65,7 +66,7 @@ def alerts(normal, contiguous, speech, duration_us):
             continue
         if j > i + 1 and not any(t.overlaps(Interval(c.start_us, c.end_us)) for t in speech[i + 1:j]):
             continue
-        yield {
+        cue = {
             "action": "LISTEN_ONLY",
             "reason": "ZERO_DURATION" if collapsed else "WORD_CROSSES_VAD_BREAK",
             "words": [a.text, b.text],
@@ -73,6 +74,20 @@ def alerts(normal, contiguous, speech, duration_us):
             "contiguous_us": [[c.start_us, c.end_us], [d.start_us, d.end_us]],
             "retained_blocks": [i, j],
         }
+        # A stable anchor end can hide an early start. The word can span another
+        # break, so the continuous onset may fall in a later retained block.
+        lead = right - b.start_us
+        if lead > SECOND_ONSET_LEAD_US:
+            for k in range(j, len(speech)):
+                if speech[k].start_us <= d.start_us < speech[k].end_us:
+                    # The overlap check above puts this onset inside b as well.
+                    cue["second_word_check"] = {
+                        "reason": "ONSET_BEFORE_RETAINED_BLOCK",
+                        "lead_us": lead,
+                        "contiguous_onset_block": k,
+                    }
+                    break
+        yield cue
 
 
 def compare(engine, samples, options, start, end, language):
