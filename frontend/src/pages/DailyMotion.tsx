@@ -7,7 +7,7 @@ import { socialPath } from "./socialTypes";
 
 export interface MotionOffer {
   available: boolean;
-  recipe: "paper-current/1";
+  recipe: "paper-current/2";
   prop_sha256: string;
   voice: string;
   job_id?: string;

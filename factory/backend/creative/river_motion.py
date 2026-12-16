@@ -15,7 +15,7 @@ from factory.backend.core.ids import hash_payload, sha256_hex
 from factory.backend.jobs.retry import PermanentJobError
 from factory.backend.workers.context import ResourceUnavailable
 
-RECIPE = "paper-current/1"
+RECIPE = "paper-current/2"
 W, H, COUNT = 288, 512, 25
 
 
@@ -113,28 +113,51 @@ def _sample(rgb):
         return None
     colour = tuple(int(median(c)) for c in list(zip(*hull))[2:])
     aspect = max(.7, min(1.05, 2*(bottom-min(white))/width))
-    # Reconstruct the occluded surface from adjacent scan lines. Keep the banks untouched.
+    # The tips and their mirror image can cover part of either bank. Rebuild a
+    # continuous channel across that whole band. Sampling only warm pixels leaves
+    # dark triangular holes between the hull, the bank and the old reflection.
     rng = Random(934)
-    start, stop = top-6, min(H-1, bottom+int(width*.53))
+    start, stop = top-12, min(H-1, bottom+int(width*.58))
     def nearby(k):
         return water[min(water, key=lambda a: abs(k-a))]
-    light, dark = nearby(start-4), nearby(stop)
-    for y in range(min(white)-3,stop):
+    light, dark = nearby(start-3), nearby(stop)
+    # Overlapping round shadows soften the edge of the reconstructed bank.
+    def shade_mask(side):
+        return [(y, rng.uniform(.10,.19)*width, rng.uniform(10,21))
+                for y in range(start-side*4, stop+16, 16)]
+    banks = [shade_mask(side) for side in (-1, 1)]
+    for y in range(min(white)-4,stop):
         t = max(0, (y-start)/(stop-start))
         palette = nearby(y) if y < start else [a*(1-t)+b*t for a,b in zip(light, dark)]
-        extent = (width*.14 + .55*max(0, y-min(white))) if y < start else width*.57
         row = bytearray(rows[y])
+        margin = (.55 + .06*t)*width
+        edges = [[radius*(1-((y-cy)/ry)**2)**.5 for cy,radius,ry in shapes if abs(y-cy)<ry]
+                 for shapes in banks]
+        left_bank = centre-margin + max(edges[0],default=0)
+        right_bank = centre+margin - max(edges[1],default=0) + width*.05
         shade = 0
-        for x in range(max(0, int(centre-extent)), min(W, int(centre+extent+1))):
+        for x in range(W):
             if rng.random() < .08:
-                shade = rng.randint(-7, 7)
+                shade = rng.randint(-6, 6)
+            d = min(x-left_bank, right_bank-x)
             r,g,b = row[3*x:3*x+3]
-            if ((y < start and r > 165) or (start <= y < bottom+.28*width and (r>g or r>60))
-                    or (y >= bottom+.28*width and abs(x-centre) < (stop-y)*.57+15)):
-                row[3*x:3*x+3] = bytes(max(0,min(255,round(v+shade))) for v in palette)
-        if start < y < stop-5 and rng.random() < .3:
-            cx = centre+rng.randint(-48,48)
-            _span(row,cx-7,cx+rng.randint(1,12), bytes(round(v+.24*(220-v)) for v in palette))
+            if y < start:
+                if abs(x-centre) < width*.28 and r > 165:
+                    row[3*x:3*x+3] = bytes(palette)
+                continue
+            distance = abs(x-centre)
+            if distance > width*.61:
+                continue
+            blend = min(1., (y-start+1)/12, (stop-y)/8, (width*.61-distance)/(.066*width))
+            if distance < width*.27 and r > 165:
+                blend = 1.
+            if t>.7 and distance>width*.24:
+                blend *= (1-t)/.3
+            # Shade the channel continuously into the banks even where the
+            # original drawing left no unobscured pixels in this scan line.
+            shadow = .46 + .32*max(0.,min(1., d/3)) + .22*max(0.,min(1., (d+9)/27))
+            fill = [max(0,min(255,round((v+shade)*shadow))) for v in palette]
+            row[3*x:3*x+3] = bytes(round(a+(b-a)*blend) for a,b in zip((r,g,b), fill))
         rows[y] = bytes(row)
     return rows, colour, aspect
 
@@ -162,6 +185,17 @@ def _frame(background, colour, aspect, move, i):
     roll, pitch = .08*sin(t*2.04), .025*sin(t*2.63)
     yaw = .18 + .09*sin(t*.73) + (.16*u if not move["direction"] else 0)
     rows = list(map(bytearray, background))
+    # Soft moving light on the reconstructed water, independent of the boat.
+    glints = Random(518)
+    for j in range(95):
+        sy = round(H*(.395+.42*glints.random())+sin(t*1.6+j))
+        sx = W*(.32+.36*glints.random())+3*sin(j+t)
+        span = glints.uniform(2,15)
+        k = (.27+.17*sin(t*1.8+j))*glints.random()
+        for xx in range(round(sx-span),round(sx+span)):
+            for channel, value in enumerate((255,244,184)):
+                idx = 3*xx+channel
+                rows[sy][idx] += int((value-rows[sy][idx])*k)
     def point(a, h, z):
         elevation = h*cos(roll)-z*sin(roll)+a*sin(pitch)
         depth = z*cos(roll)+h*sin(roll)
@@ -183,12 +217,18 @@ def _frame(background, colour, aspect, move, i):
     for j in range(2, int(radius*aspect)):
         src, dst = rows[round(y)-j], rows[round(y)+j]
         delta = round(3*sin(1.23*j+t*4)+sin(.45*j-t*6))
-        mix = .4*(1-j/radius)*(.82+.18*sin(j*1.72+t))
+        mix = (.78-.56*j/radius)*(.87+.13*sin(j*1.72+t))
         for xx in range(round(x-radius),round(x+radius)):
             p, q = 3*xx,3*(xx+delta)
             if src[p]>src[p+1] and src[p]>120:
                 for k in range(3):
                     dst[q+k] += int((src[p+k]-dst[q+k])*mix)
+    for j in range(11):
+        u = (j/11 + t*.14)%1
+        px = x + sin(j*2.83+t)*radius*.49
+        py = round(y + radius*u*.9)
+        if py-y < radius*.56:
+            _span(rows[py], px-5, px+6, b"\x71\xac\xa2")
     for j in range(5):
         phase = (j/5+t*.44)%1
         for side in (-1,1):

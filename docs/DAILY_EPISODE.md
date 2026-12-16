@@ -57,7 +57,7 @@ enable a timer, or grant publication or master approval. Keep the computer and
 Factory.exe running. Select local GPU again when resuming after a restart.
 Windows startup and clean-machine installation are separate acceptance tasks.
 
-The first recipe, `paper-current/1`, is intentionally narrow.
+The first recipe, `paper-current/2`, is intentionally narrow.
 
 - Use a Russian vertical plan with a fictional narrator and pinned Russian Piper voice.
   Bind the same owned object PNG to three direct five-second scenes. Give each a

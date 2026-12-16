@@ -355,7 +355,7 @@ def assemble(slug: str, entry_id: Identifier, body: Assembly, request: Request):
 
 
 class MotionEpisode(Body):
-    recipe: Literal["paper-current/1"]
+    recipe: Literal["paper-current/2"]
     packet_sha256: Digest
     prop_sha256: Digest
     confirmed: StrictBool

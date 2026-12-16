@@ -49,6 +49,26 @@ def test_route_inherits_position_and_rejects_ambiguous_staging():
         motion.render(bytes(288*512*3), a, lambda: None)
 
 
+def test_reconstructs_hull_shadow_as_water_and_reflects_the_moving_fold():
+    raw = bytearray(b"\x23\x9b\x92" * (288 * 512))
+    def block(x,y,width,rgb):
+        start = (288*y+x)*3
+        raw[start:start+3*width] = bytes(rgb)*width
+    for y in range(220,296):
+        block(80 if y >= 266 else 122,y,128 if y >= 266 else 44,
+              (239,36,24) if y >= 266 else (255,238,238))
+    for y in range(296,325):
+        block(102,y,315-y if y<315 else 1,(18,52,54))
+    background, colour, aspect = motion._sample(bytes(raw))
+    assert background[300][105*3+1] > 100
+    assert background[255][140*3] < 100
+    shot = motion.route("Кораблик", [dict(scene="Ручей",action=a) for a in actions])[0]
+    frame = motion._frame(background, colour, aspect, shot, 0)
+    # The reflected red hull moves with the paper above the waterline.
+    start = (shot["from"][1]+9)*(1+3*288) + 1
+    assert max(frame[start+65*3:start+90*3:3]) > 120
+
+
 def test_locked_motion_is_one_daily_episode(studio, migrated, monkeypatch):
     api, engine = studio
     settings = media_settings(migrated.model_copy(update={"comfy_local_port": 18324, "gpu_enabled": True}))

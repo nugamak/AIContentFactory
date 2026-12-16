@@ -83,7 +83,7 @@ test("FIXTURE local motion requires fresh consent on the exact artwork and text"
         candidate_runs:[],job_id:null,job_state:null,preview_sha256:null}]}});
     if (path === daily+"/episodes") return route.fulfill({json:{episodes:[]}});
     if (path === root+"-options") return route.fulfill({json:{packet_sha256:packet,shots:[],history:[],
-      motion:{recipe:"paper-current/1",prop_sha256:packet,available:true,voice:"piper-denis-ru/1",
+      motion:{recipe:"paper-current/2",prop_sha256:packet,available:true,voice:"piper-denis-ru/1",
         moves:[{shot:1,direction:1,close:false,from:[50,280,50],to:[80,256,50]}]}}});
     if (path === root && req.method() === "GET") return route.fulfill({json:{job_id:null,state:"NOT_STARTED"}});
     if (path === daily+"/entries/entry/motion-episode" && req.method() === "POST") {
@@ -107,6 +107,6 @@ test("FIXTURE local motion requires fresh consent on the exact artwork and text"
   await consent.check();
   await button.click();
   await expect(page.getByText("guided-123")).toBeVisible();
-  expect(writes).toEqual([{packet_sha256:packet,prop_sha256:packet,recipe:"paper-current/1",
+  expect(writes).toEqual([{packet_sha256:packet,prop_sha256:packet,recipe:"paper-current/2",
     confirmed:true,rights_confirmed:true,evidence:"My artwork and text"}]);
 });
