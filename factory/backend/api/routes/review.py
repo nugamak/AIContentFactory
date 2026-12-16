@@ -124,6 +124,14 @@ def preview(slug: str, item_id: ID, request: Request) -> FileResponse:
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-cache", "ETag": f'"{sha}"'})
 
 
+@router.get("/content-items/{item_id}/edit/boundary-check")
+def boundary_check(slug: str, item_id: ID, expected_item_version: int, request: Request,
+                   response: Response) -> dict[str, Any]:
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(lambda: service.boundary_check(engine, paths, account, item_id, expected_item_version))
+
+
 @router.get("/content-items/{item_id}/edit")
 def edit_view(slug: str, item_id: ID, request: Request) -> dict[str, Any]:
     engine, paths, account = _ctx(request, slug)

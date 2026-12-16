@@ -295,3 +295,36 @@ test("FIXTURE successful save replaces the estimate with API boundaries and keep
   expect(saves).toBe(1);
   readOnly(audit); // The one explicitly handled save above is the only permitted mutation.
 });
+
+test("FIXTURE speech edge report stays advisory and belongs to the saved version", async ({page}) => {
+  const { audit, data, f } = await setup(page);
+  const edit = data[f.path + "/edit"] as typeof f.edit;
+  const report = { item_id: f.item.id, item_version: 2, edit_version_id: "fixture-v2", time_domain: "SOURCE",
+    range: edit.range, findings: [{ edge: "end", original_us: 4_750_000, word_index: null, reason: "ACTIVE_GAP",
+      alternatives: [{ first_word: 3, last_word: 10, start_us: 1_250_000, end_us: 5_750_000 }] }] };
+  const path = f.path + "/edit/boundary-check";
+  data[path] = report;
+  const button = page.getByRole("button", { name: "Check speech at cuts" });
+  const request = page.waitForRequest(r => r.url().endsWith(path + "?expected_item_version=2"));
+  await button.click();
+  expect((await request).method()).toBe("GET");
+  const saved = page.locator(".review-saved-cut");
+  await expect(saved).toContainText("Sustained sound");
+  await expect(saved).toContainText("00:05.750");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download report JSON" }).click();
+  const file = await download;
+  const { readFile } = await import("node:fs/promises");
+  const payload = JSON.parse(await readFile(await file.path(), "utf8"));
+  expect(payload).toMatchObject(report);
+  expect(payload.findings[0].explanation).toContain("Sustained sound");
+  const last = page.getByLabel("Last word", { exact: true });
+  await expect(last).toHaveValue("8");
+  data[path] = { ...report, edit_version_id: "wrong-version" };
+  await button.click();
+  await expect(saved).toContainText("Check unavailable");
+  await expect(saved).not.toContainText("00:05.750");
+  await last.selectOption("10");
+  await expect(button).toHaveCount(0);
+  readOnly(audit);
+});
