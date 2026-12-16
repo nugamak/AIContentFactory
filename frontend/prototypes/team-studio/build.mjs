@@ -52,7 +52,7 @@ for (const dep of [...modules, "@fontsource-variable/inter", "@fontsource-variab
 }
 const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const html =
-  '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src blob:; font-src data:; connect-src \'none\'; base-uri \'none\'"><title>Factory · AI-команда для контента</title><style>' +
+  '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src blob:; font-src data:; connect-src \'none\'; base-uri \'none\'"><title>Factory · AI Director · DEMO</title><style>' +
   css +
   '</style></head><body><div id="root"></div><template id="open-source-notices"><pre>' +
   escape(licences.join("\n\n")) +

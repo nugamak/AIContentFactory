@@ -1,0 +1,359 @@
+.lab .directorEntry {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  border: 1px solid #8d5035;
+  background: linear-gradient(103deg, #38261f, #202330);
+  color: #ff854c;
+  border-radius: 16px;
+  padding: 13px 15px;
+}
+.directorEntry span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.directorEntry b {
+  color: #f4f4f6;
+  font-size: 16px;
+}
+.lab .directorEntry:hover {
+  border-color: #ff854c;
+  background-color: #322a2b;
+}
+@media (min-width: 761px) {
+  .lab dialog.ai:has(.directorFlow) {
+    width: min(630px, calc(100vw - 62px));
+  }
+}
+.directorFlow,
+.dirScene,
+.dirSummary,
+.dirCheck,
+.dirSteps,
+.dirFormat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lab .directorFlow h3,
+.dirCheck b,
+.dirLine b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.lab .directorFlow h3 {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+.lab .directorFlow h3 svg,
+.lab .directorFlow h3 + div .done,
+.dirLine svg {
+  color: #ff854c;
+}
+.dirStrip,
+.dirPair,
+.dirTimeline {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dirStrip {
+  grid-template-columns: repeat(4, auto);
+  gap: 4px;
+}
+.dirStrip span {
+  color: #adb5c8;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 7px 0;
+  font-weight: 600;
+  font-size: 13px;
+  border-top: 2px solid #404758;
+}
+.dirStrip span[aria-current] {
+  border-color: #ff5800;
+  color: #ffab7b;
+}
+.dirStrip svg {
+  flex-shrink: 0;
+}
+.dirLine,
+.dirMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dirMeta span {
+  font-size: 13px;
+  color: #c3cbdb;
+  margin-left: auto;
+}
+.dirMeta strong,
+.dirSteps span,
+.dirTimeline small {
+  font: 600 12px/1.3 var(--mono, monospace);
+  color: #ff9e74;
+}
+.lab .dirMeta button,
+.lab .dirLine button {
+  padding: 0;
+  min-height: 36px;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: #ffae81;
+}
+.dirLine small {
+  flex-shrink: 0;
+}
+.lab .directorFlow label {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  color: #d4d9e3;
+  font-weight: 550;
+  font-size: 13px;
+}
+.lab .directorFlow :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 41px;
+  border-radius: 10px;
+  background: #131622;
+  border: 1px solid #484e62;
+  color: #f1f3f8;
+  padding: 9px 10px;
+  font-weight: 400;
+}
+.lab .directorFlow textarea {
+  resize: vertical;
+  min-height: 0;
+}
+.lab .directorFlow :is(input, textarea, select, button, summary):focus-visible {
+  outline: 2px solid #ff854c;
+  outline-offset: 2px;
+}
+.dirFormat,
+.dirCheck,
+.dirScene,
+.dirSummary,
+.dirNotes,
+.dirRoute {
+  border: 1px solid #414657;
+  border-radius: 14px;
+  background: #1e2230;
+  padding: 14px;
+}
+.dirFormat,
+.dirSummary,
+.dirCheck {
+  gap: 6px;
+}
+.dirFormat {
+  padding: 10px 14px;
+}
+.lab .directorFlow small,
+.lab .directorEntry small {
+  color: #b9c3d5;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.lab .directorFlow p {
+  margin: 0;
+  color: #c3ccde;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.lab .directorFlow [role="alert"] {
+  color: #ffb38f;
+}
+.dirTimeline {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lab .dirTimeline button {
+  display: grid;
+  text-align: left;
+  gap: 5px;
+  background: #252939;
+  border: 1px solid #42495b;
+  border-radius: 12px;
+  padding: 11px 12px;
+  font-size: 14px;
+}
+.lab .dirTimeline button[aria-pressed="true"] {
+  background: #43291f;
+  border-color: #ff7f40;
+  color: #fff4e9;
+}
+.lab .dirTimeline button[aria-pressed="true"] small,
+.lab .dirSummary > small:first-child {
+  color: #ff9d67;
+}
+.lab .directorFlow summary {
+  font-weight: 550;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.45;
+  color: #ffac7e;
+  padding-block: 4px;
+}
+.lab .directorFlow details[open] > * + * {
+  margin-top: 11px;
+}
+.lab .directorFlow p.dirCarry {
+  border-left: 2px solid #ff854c;
+  padding-left: 9px;
+  color: #ffc39f;
+}
+.dirNotes {
+  padding: 8px 14px;
+}
+.dirOriginal p {
+  white-space: pre-wrap;
+}
+.dirSummary {
+  background: linear-gradient(110deg, #3b2822, #1e2230);
+  border-color: #745140;
+}
+.dirSummary h4 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.dirSteps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dirSteps li {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.dirSteps span {
+  padding-top: 2px;
+}
+.dirRoute {
+  line-height: 1.6;
+  font-size: 14px;
+  color: #e3e7f2;
+}
+.dirCheck {
+  background: #162b2a;
+  border-color: #33635a;
+}
+.dirCheck b {
+  color: #98decc;
+}
+.dirCheck strong {
+  color: #ffbd92;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .dirPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab .directorFlow :is(input, textarea, select) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .dirStrip {
+    grid-template-columns: 1fr 1.65fr 1.22fr 1.27fr;
+    font-size: 11px;
+  }
+  .dirStrip span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .dirStrip svg {
+    width: 11px;
+  }
+  .lab .dirLine,
+  .dirMeta {
+    flex-wrap: wrap;
+  }
+  .lab .directorFlow summary {
+    min-height: 42px;
+    padding-block: 11px;
+  }
+  .lab .dirTimeline button {
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+  .lab .dirTimeline button small {
+    font-size: 10px;
+  }
+  .lab .dirScene {
+    padding: 11px;
+  }
+  .lab .dirMeta button,
+  .lab .dirLine button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 365px) {
+  .dirStrip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lab .dirTimeline button {
+    font-size: 11px;
+  }
+}
+
+.lab .dirTimeline button {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+.lab .dirTimeline .dirSketch {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  margin-bottom: 3px;
+}
+.lab .directorFlow textarea {
+  field-sizing: content;
+  min-height: 60px;
+  max-height: 160px;
+}
+.lab .directorFlow [data-source] {
+  min-height: 93px;
+}
+.lab .directorFlow [data-field="action"] {
+  min-height: 64px;
+}
+.lab .directorFlow .dirLine .link {
+  padding-inline: 10px;
+}
+.lab .directorFlow .dirMeta strong {
+  letter-spacing: 0.045em;
+  font: 600 11px/1.35 monospace;
+}
+@media (max-width: 600px) {
+  .lab .directorFlow [data-goal],
+  .lab .directorFlow [data-field="action"] {
+    min-height: 94px;
+  }
+  .lab .directorFlow [data-source] {
+    min-height: 105px;
+  }
+  .lab .directorFlow .dirTimeline button {
+    justify-items: center;
+  }
+}

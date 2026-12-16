@@ -279,7 +279,7 @@ function Session({
       copy(target, p.change.language);
       return;
     }
-    if (landing && p.change.recipe) {
+    if ((landing || p.change.direction) && p.change.recipe) {
       const source = template(p.change.recipe, t);
       const added = versioned(source, { ...next, uid: source.draft.uid });
       if (store(add(expected.current === null ? { current: "", items: [] } : s, added))) {

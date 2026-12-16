@@ -13,6 +13,8 @@ import { propose, preview, engines, gpuInUse, type Response } from "./assistant"
 import { crew, visible } from "./graph";
 import { jobUrl, pathFor } from "./data";
 import { useStudio } from "./context";
+import { DirectorStudy } from "./DirectorStudy";
+import { Clapperboard } from "lucide-react";
 
 export function Copilot() {
   const { t, flow, a, accounts, seed, show, failed, landing, apply, online, f, checkpoint, files } =
@@ -48,7 +50,13 @@ export function Copilot() {
       : []),
     t("Как проверить мастер в Review?", "How do I check the master in Review?"),
   ];
+  const [direct, openDirector] = useState<string | null>(null);
   function send(value: string) {
+    const cue = /^\s*(?:AI Director|ИИ[- ]режисс[её]р|режисс[её]р)\s*[:.,—-]?\s*/i;
+    if (cue.test(value)) {
+      openDirector(value.replace(cue, ""));
+      return;
+    }
     const res = propose(value, flow, a, accounts, t, engine, !!seed && seed === value);
     set(res);
     check(false);
@@ -86,6 +94,19 @@ export function Copilot() {
     fail("");
     check(false);
   };
+  if (direct !== null)
+    return (
+      <DirectorStudy
+        initial={direct}
+        back={() => {
+          openDirector(null);
+          set(null);
+          requestAnimationFrame(() =>
+            ref.current?.querySelector<HTMLButtonElement>("[data-director]")?.focus(),
+          );
+        }}
+      />
+    );
   return (
     <div className="conversation" ref={ref}>
       <div className="aiContext">
@@ -166,6 +187,23 @@ export function Copilot() {
                   : t("Требуется проверка VRAM до загрузки.", "Verify VRAM before loading."))}
             </small>
           )}
+          <button
+            type="button"
+            className="directorEntry"
+            data-director
+            onClick={() => openDirector(input.trim())}
+          >
+            <Clapperboard />
+            <span>
+              <b>AI Director</b>
+              <small>
+                {d.direction
+                  ? t("Открыть сохранённый план", "Open saved direction")
+                  : t("От идеи к раскадровке · 3 × 5 с", "Idea to storyboard · 3 × 5 s")}
+              </small>
+            </span>
+            <ArrowRight />
+          </button>
           <h4>{t("Примеры запросов", "Try a request")}</h4>
           <section className="examples">
             {suggestions.map((s, i) => (
