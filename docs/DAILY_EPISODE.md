@@ -37,13 +37,41 @@ descriptions for Wan. The last three fields are data for fixed text nodes only.
 An invalid script stops the automatic episode. It cannot fall back to template shots.
 The saved new storyboard and script receipt remain linked to the account and entry.
 
-The managed GPU worker generates shot 1 from text. Shots 2 and 3 use the middle
+The managed GPU worker generates shot 1 from text. In the original linked profile
+(`wan-linked/1`), shots 2 and 3 use the middle
 frame of shot 1 for appearance and the final frame of the preceding take for
 continuity. Wan VACE receives the latter as a short starting condition. It
 generates the rest of the movement. No user image, object detector, custom
 trajectory, external video service or per-subject recipe is needed. The workflow
 uses 25 frames per shot at 288 × 512 and 16 steps. It can drift or miss actions.
 Use Review to inspect the exact result before making any publication decision.
+
+For the revised profile choose **Connected shots · clear speech and steady subject**
+(`wan-linked/2`) before saving a new schedule. Both revisions use the same writer
+protocol and require the same rights. Both are local and end at an undecided Review.
+
+- In the revised profile the appearance sample is frame 21 (zero-based) of
+  shot 1. This gives a subject more time to enter. The start of each subsequent
+  shot remains conditioned on the preceding take's actual frame 24.
+- The second shot receives two weakly conditioned closing samples to limit
+  cumulative drift. The third shot keeps the starting condition but leaves
+  the end open to motion. Its text repeats the first clause of the shared
+  subject and the complete final cue and setting. Only the model creates the
+  output frames. A missed detail in the first shot can persist. The middle
+  shot may move less, and the final one can still distort a moving subject.
+- For Denis, the revised profile selects `piper-denis-clear/1`. It projects
+  pronunciation hints, short pauses and a 1.06 duration multiplier into the private
+  UTF-8 CLI input. It keeps both noise settings at zero and the output volume at 0.60.
+  The original dialogue, subtitle and script digest do not change. The episode
+  stores the pronunciation input digest and WAV digest per scene. Other voices
+  retain their previous synthesis behavior. A recording that runs over the scene
+  must still fail validation. Listen for weak consonants and check stress in Review.
+- Leave **Qwen seed for comparison** empty for normal rotation. For local A/B
+  tests of independent profiles, set the original writer seed (0 through 2147483647).
+  It persists with the schedule until cleared. Changing it cannot repeat a reserved
+  day. The date, template, models and script affect reproducibility. Compare the
+  actual script, storyboard digest, sampler seeds and first take before attributing
+  differences to rendering.
 
 Camera inputs come only from the same episode's completed, authorized MP4s.
 The coordinator reuses each frozen scene job and waits for its verified predecessor.

@@ -16,7 +16,7 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type AutoPolicy={continuity?:"wan-linked/1";wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type AutoPolicy={continuity?:"wan-linked/1"|"wan-linked/2";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
   automation?:AutoPolicy|null};
@@ -167,7 +167,9 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   const topics=values.topics.split("\n").map(v=>v.trim()).filter(Boolean);
   const valid=topics.length<=31 && topics.every(v=>v.length<=120) && new Set(topics.map(v=>v.toLowerCase())).size===topics.length;
   const policy=values.automation;
-  const policyValid=!policy || ((!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
+  const seed=policy?.writer_seed;
+  const seedValid=seed===undefined || (Number.isInteger(seed) && seed>=0 && seed<=2147483647);
+  const policyValid=!policy || (seedValid && (!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
   return <form className="stack-sm" onSubmit={async e=>{
     e.preventDefault();if(!story||busy||stale||same||!valid||!policyValid||uploadLock.current)return;
     uploadLock.current=true;setUploading(true);setUploadError(false);
@@ -209,13 +211,15 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
         <select id="daily-wan" className="input" value={policy.continuity ?? policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
           onChange={event => {
             const updated = {...policy};
-            if (event.target.value === "wan-linked/1") updated.continuity = "wan-linked/1";
+            if (event.target.value !== "wan-linked/2") delete updated.writer_seed;
+            if (event.target.value === "wan-linked/1" || event.target.value === "wan-linked/2") updated.continuity = event.target.value;
             else delete updated.continuity;
             if (event.target.value !== previewProfile) updated.wan_profile = detailProfile;
             else delete updated.wan_profile;
             setDraft({...values,automation:updated});
           }}>
           <option value={previewProfile}>{t("Быстрое превью · 144 × 256 · 4 шага","Fast preview · 144 × 256 · 4 steps")}</option>
+          <option value="wan-linked/2">{t("Связанные сцены · чёткая речь и стабильный объект · 288 × 512", "Connected shots · clear speech and steady subject · 288 × 512")}</option>
           <option value="wan-linked/1">{t("Связанные сцены по теме · 288 × 512", "Connected shots from a topic · 288 × 512")}</option>
           <option value={detailProfile}>{t("Больше деталей · 288 × 512 · 16 шагов","More detail · 288 × 512 · 16 steps")}</option>
         </select>
@@ -227,6 +231,20 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
         ) : t("Это размер исходных дублей. Детальные сцены требуют больше времени и видеопамяти. Меняйте профиль после окончания текущего выпуска.",
           "These are source take dimensions. More detail needs more time and VRAM. Change profiles after the current episode finishes.")}
       </p>
+      {policy.continuity==="wan-linked/2" && <details>
+        <summary>{t("Повторяемость сценария Qwen", "Reproducing a Qwen script")}</summary>
+        <Field htmlFor="daily-writer-seed" label={t("Seed Qwen для сравнения · необязательно", "Qwen seed for comparison · optional")}>
+          <input className="input" type="number" id="daily-writer-seed" min={0} max={2147483647} step={1}
+            value={policy.writer_seed ?? ""} onChange={event=>{
+              const updated={...policy};
+              if (event.target.value==="") delete updated.writer_seed;
+              else updated.writer_seed=event.target.valueAsNumber;
+              setDraft({...values,automation:updated});
+            }}/>
+        </Field>
+        <p className="muted">{t("Для обычного расписания оставьте пустым. Число сохраняется для следующих выпусков. Тема, дата и версия модели тоже влияют на текст.",
+          "Leave empty for regular scheduling. A number stays in effect for future episodes. The topic, date and model version also affect the text.")}</p>
+      </details>}
       <label>{t("Права на монтаж","Editing rights")} <select className="input" value={policy.rights}
         onChange={e=>setDraft({...values,automation:{...policy,rights:e.target.value as AutoPolicy["rights"]}})}>
         <option value="OWN">{t("Собственные материалы","Owned materials")}</option>

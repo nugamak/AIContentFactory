@@ -116,6 +116,25 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     await page.reload();
     await expect(quality).toHaveValue("wan-linked/1");
     await expect(daily.locator("#daily-topics")).toHaveValue("Лиса на лесной тропе");
+    await quality.selectOption("wan-linked/2");
+    await daily.getByText("Reproducing a Qwen script").click();
+    const seed = daily.locator("#daily-writer-seed");
+    await expect(seed).toHaveValue("");
+    await seed.fill("2147483648");
+    await expect(save).toBeDisabled();
+    await seed.fill("0");
+    const updated = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
+    await save.click();
+    expect((await updated).postDataJSON().automation).toMatchObject({continuity:"wan-linked/2", writer_seed:0});
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(quality).toHaveValue("wan-linked/2");
+    await expect(seed).toHaveValue("0");
+    await quality.selectOption("wan-linked/1");
+    await expect(seed).toHaveCount(0);
+    const reverted = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
+    await save.click();
+    expect((await reverted).postDataJSON().automation).not.toHaveProperty("writer_seed");
     expect(starts).toHaveLength(0);
     return;
   }

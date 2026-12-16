@@ -43,6 +43,42 @@ def verified_paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
 
 
 STABLE_LINE = "piper-denis-stable/1"
+CLEAR_LINE = "piper-denis-clear/1"
+
+# Narrow pronunciation overrides for the pinned Denis release. Combining acute
+# is eSpeak stress, [[...]] is a fixed Piper phoneme hint for a swallowed onset.
+# Never write these into a storyboard, a caption or a publication description.
+_DENIS_WORDS = {word.replace("\u0301", ""): word for word in (
+    "лиса́", "вода́", "земля́", "волна́", "трава́", "тропа́", "река́", "весна́",
+    "гора́", "сосна́", "луна́", "зима́", "скала́", "звезда́", "тишина́",
+)}
+_DENIS_WORDS.update({
+    "замерла": "за́меррла", "замерло": "за́меррло", "замерли": "за́меррли",
+    "вглядываясь": "[[vgɡː]]ля́дываясь", "вглядывается": "[[vgɡː]]ля́дывается",
+    "вглядываются": "[[vgɡː]]ля́дываются",
+})
+
+
+def clear_input(text: str) -> str:
+    """Project a short Russian utterance for synthesis only."""
+    if "[[" in text or "]]" in text:
+        raise AvatarError("AVATAR_TTS_TEXT_INVALID", 422)
+
+    def word(match: re.Match) -> str:
+        value = match.group()
+        if not (value.islower() or value.istitle()) or "\u0301" in value:
+            return value
+        hint = _DENIS_WORDS.get(value.lower(), value)
+        return hint[:1].upper() + hint[1:] if value.istitle() else hint
+
+    text = re.sub(r"[\w\u0301-]+", word, text)
+    text = re.sub(r"(?:\.\s*){2,}$", ".", text)
+    # Separate sibilants across a liquid and give a short opening word
+    # room before a consonant cluster. Never divide arbitrary long phrases.
+    text = re.sub(r"([шжШЖ][ауоы]р)(?=[жш])", r"\1-", text)
+    onset = "[бвгджзклмнпрстфхцчшщ]"
+    return re.sub(rf"^((?i:{onset})[аоуыиэяёюе]р) (?={onset}{{2}})", r"\1. ", text)
+
 
 
 def render(settings: Settings, profile: str, text: str, output: Path, *, recipe: str | None = None) -> None:
@@ -52,13 +88,16 @@ def render(settings: Settings, profile: str, text: str, output: Path, *, recipe:
         exe, model, _ = verified_paths(settings, profile)
         # A UTF-8 input file avoids Windows console encoding and keeps speech out of process arguments.
         source = output.with_name("line.txt")
-        source.write_text(text, encoding="utf-8")
         args = ["--model", str(model), "--input-file", source.name, "--output-file", output.name]
         if recipe is not None:
-            if recipe != STABLE_LINE or profile != "piper-denis-ru/1":
+            if recipe not in (STABLE_LINE, CLEAR_LINE) or profile != "piper-denis-ru/1":
                 raise AvatarError("AVATAR_TTS_UNCONFIGURED", 422)
             # Fixed phoneme durations and noise. Leave headroom for resampling and AAC.
             args.extend(["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60"])
+            if recipe == CLEAR_LINE:
+                text = clear_input(text)
+                args.extend(["--length-scale", "1.06"])
+        source.write_text(text, encoding="utf-8")
         result = ffmpeg.run(exe, args, cwd=output.parent, timeout=45)
         if not result.ok:
             raise AvatarError("AVATAR_TTS_FAILED", 503)
