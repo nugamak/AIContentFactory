@@ -56,6 +56,7 @@ test("three original briefs bind one owned prop and leave the plan for explicit 
       const {id,version,payload:{document:doc}} = await result.json();
       expect(doc.plan.character).toEqual({id:subject,version:1});
       expect(doc.plan.workflow).toBeNull();
+      expect(doc.plan.goal).toBe("Blue ceramic cup");
       expect(doc.plan.shots[0].dialogue).toBe(opening);
       if (kind === "creator") expect(doc.plan.shots[1].dialogue).toBe("What do you notice up close?");
       expect(doc.shots).toHaveLength(3);
@@ -70,6 +71,29 @@ test("three original briefs bind one owned prop and leave the plan for explicit 
       const stored = await page.request.get(root + "/documents/plan/" + id + "?version=" + version);
       expect((await stored.json()).payload.document.plan).toEqual(doc.plan);
       await expect(page.getByRole("region",{name:"One-off assignment"})).toBeVisible();
+      if (kind === "affiliate") {
+        // An edited CTA belongs only to its new revision, even when the artwork is unchanged.
+        const last = page.getByRole("button", {name:"Shot 3 · 5s", exact:true});
+        const line = page.getByLabel("Dialogue and voice", {exact:true});
+        await last.click();
+        await expect(line).toHaveValue(doc.plan.shots[2].dialogue);
+        const change = "Compare the handle with the product card.";
+        await line.fill(change);
+        const next = page.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes(root+"/plans/"+id));
+        await page.getByRole("button",{name:"Freeze storyboard"}).click();
+        const edited = await next;
+        expect(edited.ok()).toBe(true);
+        const revision = await edited.json();
+        expect(revision.version).toBe(version+1);
+        const expected = structuredClone(doc.plan);
+        expected.shots[2].dialogue = change;
+        expect(revision.payload.document.plan).toEqual(expected);
+        expect(revision.payload.document.publication_authorized).toBe(false);
+        await field("Version").selectOption(String(version));
+        await expect(field("Version")).toHaveValue(String(version));
+        await last.click();
+        await expect(line).toHaveValue(doc.plan.shots[2].dialogue);
+      }
     }
     expect(writes).toEqual([]);
   } finally { await language("ru"); }
