@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="352" viewBox="0 0 500 352" role="img" aria-label="KadrDeck">
+  <title>KadrDeck</title>
+  <defs>
+    <linearGradient id="spine" x2="0" y2="1">
+      <stop stop-color="#FF854C"/>
+      <stop offset=".14" stop-color="#FF5800"/>
+      <stop offset=".46" stop-color="#FF854C"/>
+      <stop offset=".48" stop-color="#FF5800"/>
+      <stop offset=".71" stop-color="#FF5800"/>
+      <stop offset="1" stop-color="#FF854C"/>
+    </linearGradient>
+    <linearGradient id="bowl" x1="0" y1=".72" x2="1" y2=".22">
+      <stop stop-color="#FF854C"/>
+      <stop offset=".26" stop-color="#FF5800"/>
+      <stop offset=".56" stop-color="#FF854C"/>
+      <stop offset=".84" stop-color="#FF5800"/>
+      <stop offset="1" stop-color="#FF854C"/>
+    </linearGradient>
+    <linearGradient id="kick" x1=".13" y1="0" x2=".95" y2=".72">
+      <stop stop-color="#FF5800"/>
+      <stop offset=".47" stop-color="#FF854C"/>
+      <stop offset=".95" stop-color="#FF5800"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1=".88" x2=".91" y2=".12">
+      <stop stop-color="#FF5800"/>
+      <stop offset=".28" stop-color="#FF854C"/>
+      <stop offset=".54" stop-color="#FF5800"/>
+      <stop offset=".81" stop-color="#FF854C"/>
+      <stop offset="1" stop-color="#FF5800"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2=".55" y2="1">
+      <stop stop-color="#FF854C"/>
+      <stop offset=".36" stop-color="#FF854C"/>
+      <stop offset="1" stop-color="#FF5800"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".42" y1=".35" x2=".56" y2=".65">
+      <stop stop-color="#11131B" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#11131B" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0" y1=".45" x2="1" y2=".6">
+      <stop stop-color="#E8EAED" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#E8EAED" stop-opacity=".5"/>
+      <stop offset=".46" stop-color="#E8EAED" stop-opacity="0"/>
+      <stop offset=".94" stop-color="#E8EAED" stop-opacity=".25"/>
+    </linearGradient>
+  </defs>
+  <!-- The stem breaks under the ribbon so the counter is transparent on either ground. -->
+  <path fill="url(#spine)" d="M66 21H185V26C158 27 151 37 151 59V133L100 159V59C100 37 92 27 66 26ZM100 197L151 170V268C151 294 161 301 185 303V308H66V303C90 301 100 294 100 268Z"/>
+  <path fill="url(#bowl)" d="M259 104H348C433 104 490 149 490 219C490 292 433 341 348 341H216V336C240 334 254 322 258 297Q274 317 293 318L278 329H345C402 329 436 289 436 220C436 155 401 116 345 116H312V254L263 201V141C263 123 260 115 249 111Z"/>
+  <path fill="url(#kick)" d="M158 169L197 148L319 278C336 296 349 302 369 303V308H302C282 308 275 303 260 286Z"/>
+  <g fill="url(#ribbon)"><path id="orbit" d="M103 339C49 331 10 305 10 266C10 210 86 178 154 141C213 109 250 76 274 51Q306 40 332 38C279 94 216 126 152 160C79 200 30 231 30 273C30 303 55 326 103 339Z"/></g>
+  <path fill="url(#spine)" d="M220 60C249 23 308 7 351 7C430 7 502 65 487 153C490 76 427 18 347 18C300 18 252 31 220 60Z"/>
+  <path fill="url(#fold)" d="M100 197L151 170V238H100ZM158 169L197 148L246 201L207 225Z"/>
+  <path fill="url(#play)" d="M348 180Q348 172 355 176L399 202Q406 206 399 211L355 237Q348 241 348 233Z"/>
+  <use href="#orbit" fill="url(#glint)"/>
+  <g fill="#E8EAED" opacity=".43">
+    <path d="M348 180Q348 172 355 176L399 202Q406 206 399 211Q403 206 397 204L354 178Q350 176 348 182ZM66 21H185V23H66ZM259 104H348C388 104 418 114 440 129Q401 107 348 107H254ZM220 60C249 23 308 7 351 7Q400 7 440 36C364 -10 257 23 220 60Z"/>
+    <path d="M20 233C42 197 99 171 154 141C213 109 250 76 274 51Q306 40 332 38Q306 43 276 53C207 132 66 168 20 233ZM197 148L319 278L196 151L158 169Z"/>
+  </g>
+</svg>

@@ -1,20 +1,20 @@
 const en = {
-  title: "AI Content Factory · Local-first video studio",
+  title: "KadrDeck · Local-first video studio",
   skip: "Skip to content",
   nav: "Main navigation",
   language: "Page language",
   links: { workflow: "Workflow", tools: "Local & connected tools", faq: "FAQ" },
-  open: "Open Factory",
+  open: "Open KadrDeck",
   explore: "Explore the workflow",
   hero: {
     label: "Local-first video production",
     first: "From first idea",
     second: "to final cut.",
     description: "Create original episodes or turn authorized recordings into shorts. Plan scenes, edit captions and review the exact video master in one studio.",
-    preview: "Inside Factory",
+    preview: "Inside KadrDeck",
     sample: "Review workspace · demo material",
     enlarge: "Open full-size preview",
-    alt: "Factory Review showing a vertical clip preview, editable cut boundaries, and a transcript.",
+    alt: "KadrDeck Review showing a vertical clip preview, editable cut boundaries, and a transcript.",
   },
   workflow: {
     title: "A workflow for every release",
@@ -47,33 +47,33 @@ const en = {
   faq: {
     title: "Questions before your first cut",
     items: [
-      ["Where do I start?", "Use Open Factory to reach the studio served by this installation. Open Accounts, select a profile and use the Overview shortcuts to configure tools and start production."],
+      ["Where do I start?", "Use Open KadrDeck to reach the studio served by this installation. Open Accounts, select a profile and use the Overview shortcuts to configure tools and start production."],
       ["What can Daily automate?", "The current automated profile uses a Russian-language vertical storyboard with one fictional character and three five-second shots. It needs local llama.cpp, Piper and ComfyUI. A person reviews the finished master before release."],
       ["Can I work without paid AI?", "Use local processing for supported script, voice, transcription and assembly tasks after installing the relevant tools and models. External paid requests require the installation’s spending controls and explicit approval."],
-      ["Can Factory publish to my channels?", "Social Hub rehearses schedules and records simulated delivery. Scoped YouTube private uploads and the X pilot require supported, authorized connections. Review and source rights are checked before a real submission."],
+      ["Can KadrDeck publish to my channels?", "Social Hub rehearses schedules and records simulated delivery. Scoped YouTube private uploads and the X pilot require supported, authorized connections. Review and source rights are checked before a real submission."],
     ],
   },
-  final: { title: "Make the next cut.", description: "Open your Factory workspace to start with a profile, a storyboard or a recording." },
+  final: { title: "Make the next cut.", description: "Open your KadrDeck workspace to start with a profile, a storyboard or a recording." },
   footer: { docs: "Project documentation", top: "Back to top" },
 };
 
 const ru: typeof en = {
-  title: "AI Content Factory · Локальная видеостудия",
+  title: "KadrDeck · Локальная видеостудия",
   skip: "Перейти к содержанию",
   nav: "Главная навигация",
   language: "Язык страницы",
   links: { workflow: "Конвейер", tools: "Инструменты", faq: "Вопросы" },
-  open: "Открыть Factory",
+  open: "Открыть KadrDeck",
   explore: "Посмотреть конвейер",
   hero: {
     label: "Локальное видеопроизводство",
     first: "От идеи",
     second: "до финального кадра.",
     description: "Создавайте оригинальные выпуски и нарезайте клипы из записей, на которые у вас есть права. Планируйте сцены, правьте субтитры и проверяйте итоговый мастер в одной студии.",
-    preview: "Интерфейс Factory",
+    preview: "Интерфейс KadrDeck",
     sample: "Раздел Review · демонстрационный материал",
     enlarge: "Открыть скриншот целиком",
-    alt: "Раздел Review в Factory с предпросмотром вертикального клипа, границами нарезки и расшифровкой.",
+    alt: "Раздел Review в KadrDeck с предпросмотром вертикального клипа, границами нарезки и расшифровкой.",
   },
   workflow: {
     title: "От задачи до готового выпуска",
@@ -106,13 +106,13 @@ const ru: typeof en = {
   faq: {
     title: "Вопросы перед первым монтажом",
     items: [
-      ["С чего начать?", "Кнопка «Открыть Factory» ведёт в студию этой установки. Откройте «Аккаунты», выберите профиль и воспользуйтесь ссылками на обзорной странице, чтобы настроить инструменты и начать работу."],
+      ["С чего начать?", "Кнопка «Открыть KadrDeck» ведёт в студию этой установки. Откройте «Аккаунты», выберите профиль и воспользуйтесь ссылками на обзорной странице, чтобы настроить инструменты и начать работу."],
       ["Что можно автоматизировать в Daily?", "Автоматический профиль работает с русскоязычной вертикальной раскадровкой, одним вымышленным персонажем и тремя сценами по пять секунд. Нужны локальные llama.cpp, Piper и ComfyUI. Готовый мастер перед выпуском проверяет человек."],
       ["Можно работать без платного ИИ?", "Локальные инструменты поддерживают сценарии, голос, расшифровку и сборку после установки нужных моделей и программ. Платные внешние вызовы учитывают лимиты установки и требуют явного одобрения."],
       ["Можно публиковать видео на своих каналах?", "Social Hub позволяет проверить расписание и сохраняет тестовые результаты. Приватная загрузка в YouTube и пилот X требуют поддерживаемого подключения с выданным доступом. Перед реальной отправкой проверяются мастер и права на исходник."],
     ],
   },
-  final: { title: "Начните следующий выпуск.", description: "Откройте Factory и начните с профиля, раскадровки или готовой записи." },
+  final: { title: "Начните следующий выпуск.", description: "Откройте KadrDeck и начните с профиля, раскадровки или готовой записи." },
   footer: { docs: "Документация проекта", top: "Наверх" },
 };
 

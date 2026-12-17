@@ -78,7 +78,7 @@ export default function Access() {
     <div className="desk-head"><h1>{t("Личный кабинет","My plan")}</h1><span>{t("Тестовый режим","Sandbox")}</span></div>
     <div className="desk-grid">
       <article>
-        <small><Monitor aria-hidden/> AI Content Factory</small>
+        <small><Monitor aria-hidden/> KadrDeck</small>
         <strong>{t("Локальная студия","Local studio")}</strong>
         <p>{t("Монтаж, Daily, Review и скачивание сохранённых мастеров доступны без входа. Для генерации настройте локальные модели.","Edit, run Daily, review and download saved masters without signing in. Connect local models for generation.")}</p>
         <Link to="/providers">{t("Настроить модели","Set up models")}<ArrowUpRight aria-hidden/></Link>

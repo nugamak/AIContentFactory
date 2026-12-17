@@ -1,10 +1,11 @@
-import { CalendarRange, ChevronLeft, ChevronRight, Film, PanelsTopLeft, ScanFace, WandSparkles, X } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, PanelsTopLeft, ScanFace, WandSparkles, X } from "lucide-react";
 import { forwardRef, useLayoutEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
 import { useI18n } from "../i18n";
 import { useShowUpcoming } from "../lib/useUpcoming";
 import { accountPath, useCurrentAccount } from "./AccountContext";
+import { KadrMark, Wordmark } from "../brand/KadrDeck";
 import { ACCOUNT_NAV, FACTORY_NAV, type NavItem } from "./nav";
 
 export type GlassSidebarProps = {
@@ -106,9 +107,9 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
         aria-label={t.nav.main}
       >
         <div className="glass-sidebar__brand">
-          <span className="glass-sidebar__brandmark" aria-hidden="true"><Film /></span>
+          <span className="glass-sidebar__brandmark"><KadrMark /></span>
           <span className="glass-sidebar__brandname">
-            <strong>FACTORY</strong>
+            <Wordmark />
             <small>{version ? `v${version}` : t.nav.controlCenter}</small>
           </span>
           <button type="button" className="glass-sidebar__close" aria-label={t.nav.close} onClick={onClose}>

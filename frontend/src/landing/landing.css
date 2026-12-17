@@ -18,8 +18,7 @@
 }
 .landing-header__inner { min-height: 76px; justify-content: space-between; gap: 20px; }
 .landing-header__actions { gap: 16px; }
-.landing-brand { gap: 11px; color: var(--text); font-size: 17px; white-space: nowrap; letter-spacing: -.035em; }
-.landing-brand strong { font-weight: 750; }
+.landing-brand { min-height: 44px; }
 .landing-nav { gap: clamp(18px, 2.2vw, 34px); }
 .landing-nav a, .landing-footer a { padding-block: 10px; color: var(--text-2); }
 .landing-nav a:hover, .landing-footer a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
@@ -138,7 +137,7 @@
 .landing-final p { margin-top: 12px; }
 .landing-final .landing-button { flex: none; }
 .landing-footer { min-height: 96px; padding-block: 20px; display: flex; align-items: center; gap: 10px 24px; flex-wrap: wrap; }
-.landing-footer span { margin-right: auto; font-weight: 650; }
+.landing-footer > .kd-lockup { margin-right: auto; width: 170px; }
 .landing-footer a { display: inline-flex; gap: 6px; align-items: center; }
 @media (hover: hover) {
   .landing-button { transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }

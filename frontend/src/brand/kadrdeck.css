@@ -1,0 +1,50 @@
+.kd-mark, .kd-type {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.kd-lockup {
+  display: inline-flex;
+  width: clamp(164px, 21vw, 218px);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kd-emblem { width: 27%; position: relative; }
+.kd-mask { width: 68%; overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (mask-image: url("./kd.svg")) {
+    .kd-shine {
+      position: absolute;
+      inset: 0;
+      mask: url("./kd.svg") center / contain no-repeat;
+      pointer-events: none;
+    }
+
+    .kd-shine::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(112deg, transparent 20%, #FF854C 41%, #E8EAED 50%, #FF854C 59%, transparent 80%);
+      opacity: 0;
+      animation: kd-spotlight 900ms 80ms ease-in-out;
+    }
+  }
+
+  .kd-reveal .kd-type {
+    animation: kd-rise 620ms 140ms cubic-bezier(.2,.7,.25,1) backwards;
+  }
+}
+
+@keyframes kd-spotlight {
+  from { transform: translateX(-100%); opacity: 0; }
+  45%, 60% { opacity: .94; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+
+@keyframes kd-rise {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
