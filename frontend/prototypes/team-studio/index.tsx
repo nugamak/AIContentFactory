@@ -25,6 +25,8 @@ import { Shell } from "./Shell";
 import { Panels } from "./Panels";
 import "./studio.css";
 import "./copilot.css";
+import { ComposerScope } from "./Composer";
+import "./composer.css";
 import { preview, versioned, type Proposal } from "./assistant";
 
 const opts = new URLSearchParams(location.search);
@@ -216,16 +218,16 @@ function Session({
       window.removeEventListener("keydown", keys);
     };
   }, [key, failed]);
-  function store(next: Shelf) {
+  function store(next: Shelf, requireSave = false) {
     const raw = JSON.stringify(next);
     const ok = !failed && expected.current === read(key) && save(key, raw);
     if (ok) expected.current = raw;
     else fail(true);
-    set(next);
+    if (ok || (!requireSave && next.current === s.current)) set(next);
     return ok;
   }
-  function write(x: typeof flow) {
-    return store({ ...s, items: s.items.map((v) => (v.draft.uid === s.current ? x : v)) });
+  function write(x: typeof flow, requireSave = false) {
+    return store({ ...s, items: s.items.map((v) => (v.draft.uid === s.current ? x : v)) }, requireSave);
   }
   function update(delta: Partial<Draft>) {
     write({ ...flow, draft: { ...d, ...delta, stamp: Math.max(Date.now(), d.stamp + 1) } });
@@ -257,6 +259,7 @@ function Session({
       const data = JSON.stringify(add(existing, clean));
       if (raw !== localStorage.getItem(k) || !save(k, data)) throw Error();
       base.switchTo(dest.slug);
+      return true;
     } catch {
       announce(t("Копия не создана. Проверьте хранилище.", "Copy failed. Check local storage."));
     }
@@ -276,13 +279,13 @@ function Session({
       throw Error(t("Черновик изменился в другом окне.", "Draft changed in another window."));
     const { next, target } = preview(p, flow, a, base.accounts, t);
     if (target) {
-      copy(target, p.change.language);
+      if (!copy(target, p.change.language)) throw Error(t("Копия не создана.", "Copy failed."));
       return;
     }
     if (landing && p.change.recipe) {
       const source = template(p.change.recipe, t);
       const added = versioned(source, { ...next, uid: source.draft.uid });
-      if (store(add(expected.current === null ? { current: "", items: [] } : s, added))) {
+      if (store(add(expected.current === null ? { current: "", items: [] } : s, added), true)) {
         choose(visible(next)[0]!);
         base.setMode(false);
         board();
@@ -292,10 +295,10 @@ function Session({
             "New draft created. See versions in the workflow menu.",
           ),
         );
-      }
+      } else throw Error(t("Не удалось сохранить черновик.", "Could not save draft."));
       return;
     }
-    if (write(versioned(flow, next))) {
+    if (write(versioned(flow, next), true)) {
       choose(visible(next)[0]!);
       board();
       announce(
@@ -304,7 +307,7 @@ function Session({
           "Saved a version. Undo via the workflow menu.",
         ),
       );
-    }
+    } else throw Error(t("Не удалось сохранить версию.", "Could not save version."));
   }
   function openExisting(k: "story" | "cut" | "blank" | "saved") {
     if (failed) return;
@@ -398,13 +401,15 @@ function Session({
   };
   return (
     <Ctx.Provider value={api}>
-      <div className={"lab bar" + variant} lang={base.en ? "en" : "ru"}>
-        <Shell />
-        {modal && <Panels key={modal} />}
-        <div role="status" className={message ? "toast" : "sr"}>
-          {message}
+      <ComposerScope key={d.uid}>
+        <div className={"lab bar" + variant} lang={base.en ? "en" : "ru"}>
+          <Shell />
+          {modal && <Panels key={modal} />}
+          <div role="status" className={message ? "toast" : "sr"}>
+            {message}
+          </div>
         </div>
-      </div>
+      </ComposerScope>
     </Ctx.Provider>
   );
 }

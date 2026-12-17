@@ -37,7 +37,7 @@ try {
     await expect(p.locator(".phases details")).toHaveCount(3);
     await press(".brand");
   }
-  const prompt = p.locator(".launchpad input");
+  const prompt = p.locator(".launchpad textarea");
   await prompt.fill("Собери Workflow для ежедневных Shorts про автомобили");
   await prompt.press("Enter");
   await expect(p.locator("[data-confirm]")).toHaveCount(0);

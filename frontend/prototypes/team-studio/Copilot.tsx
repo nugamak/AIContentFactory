@@ -9,7 +9,8 @@ import {
   Sparkles,
   Undo2,
 } from "lucide-react";
-import { propose, preview, engines, gpuInUse, type Response } from "./assistant";
+import { Composer, useInput } from "./Composer";
+import { propose, preview, gpuInUse, type Response } from "./assistant";
 import { crew, visible } from "./graph";
 import { jobUrl, pathFor } from "./data";
 import { useStudio } from "./context";
@@ -18,9 +19,10 @@ export function Copilot() {
   const { t, flow, a, accounts, seed, show, failed, landing, apply, online, f, checkpoint, files } =
     useStudio();
   const other = accounts.find((x) => x.id !== a.id);
-  const [engine, choose] = useState<(typeof engines)[number]>("DEMO");
-  const [input, type] = useState(seed),
-    [response, set] = useState<Response | null>(null),
+  const { text: input, type, mode, files: attachments, retain, prefer } = useInput();
+  // Model availability can be inspected, but this reducer runs locally.
+  const engine = "DEMO";
+  const [response, set] = useState<Response | null>(null),
     [question, sent] = useState("");
   const [checked, check] = useState(false),
     [error, fail] = useState("");
@@ -54,7 +56,6 @@ export function Copilot() {
     check(false);
     fail("");
     sent(res.kind === "blocked" ? "" : value);
-    type("");
   }
   useEffect(() => {
     if (seed) send(seed);
@@ -62,6 +63,8 @@ export function Copilot() {
   useEffect(() => {
     const el = ref.current?.closest(".body");
     if (el) el.scrollTop = 0;
+    if (response) ref.current?.querySelector<HTMLElement>(".proposalFocus")?.focus({ preventScroll: true });
+    else ref.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
   }, [response]);
   const plan = response?.kind === "plan" ? response.proposal : null;
   let data: ReturnType<typeof preview> | undefined,
@@ -82,7 +85,7 @@ export function Copilot() {
     JSON.stringify({ ...d, stamp: 0 }) === JSON.stringify({ ...last.draft, stamp: 0 });
   const reset = () => {
     set(null);
-    type(question);
+    if (question && question !== input) type(question.replace(/^(AI Director|Workflow): /i, ""));
     fail("");
     check(false);
   };
@@ -115,55 +118,13 @@ export function Copilot() {
               {t("Отменить последнее предложение", "Undo last proposal")}
             </button>
           )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.trim()) send(input);
-            }}
-          >
-            <textarea
-              data-first
-              maxLength={700}
-              aria-label={t("Запрос", "Request")}
-              value={input}
-              rows={3}
-              placeholder={t("Опишите задачу без ключей и паролей", "Describe the task without credentials")}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  if (input.trim()) send(input);
-                }
-              }}
-            />
-            <div>
-              <select
-                aria-label={t("Предпочтение модели", "Model preference")}
-                value={engine}
-                onChange={(e) => choose(e.target.value as typeof engine)}
-              >
-                {engines.map((x) => (
-                  <option key={x} value={x}>
-                    {x === "DEMO" ? t("Локальный DEMO", "Local DEMO") : x}
-                  </option>
-                ))}
-              </select>
-              <button className="action" disabled={!input.trim()}>
-                {t("Спросить", "Ask")}
-                <ArrowRight />
-              </button>
-            </div>
-          </form>
-          {engine !== "DEMO" && (
-            <small className="caution">
+          <Composer send={send} />
+          {mode === "director" && (
+            <small>
               {t(
-                "Только пожелание для черновика. Подключение не подтверждено.",
-                "Draft preference only. Connection unverified.",
-              )}{" "}
-              {engine === "Qwen · Factory" &&
-                (busy
-                  ? t("GPU занят. Запрос отложен без постановки в очередь.", "GPU busy. No job submitted.")
-                  : t("Требуется проверка VRAM до загрузки.", "Verify VRAM before loading."))}
+                "Соберите основу для раскадровки. Подробный редактор сцен доступен в версии с AI Director.",
+                "Start a storyboard outline. Detailed shot editing requires the AI Director extension.",
+              )}
             </small>
           )}
           <h4>{t("Примеры запросов", "Try a request")}</h4>
@@ -179,7 +140,21 @@ export function Copilot() {
       )}
       {response && (
         <>
-          {question && <p className="bubble">{question}</p>}
+          <div tabIndex={-1} className="proposalFocus" role="status">
+            {question ? (
+              <p className="bubble">{question.replace(/^(AI Director|Workflow): /i, "")}</p>
+            ) : (
+              t("Проверьте запрос", "Check request")
+            )}
+          </div>
+          {attachments.length > 0 && (
+            <small>
+              {t(
+                "Вложения остались на устройстве. Предложение составлено только по тексту.",
+                "Attachments stay on this device. The proposal uses text only.",
+              )}
+            </small>
+          )}
           {response.kind !== "plan" && (
             <p className="answer" role="status">
               {response.text}
@@ -290,14 +265,7 @@ export function Copilot() {
                     .join(" → ")}
                 </p>
               )}
-              {plan.change.recipe && (
-                <small>
-                  {t(
-                    "Текущая версия сохранится. Новый план заменит настройки и данные текущего черновика.",
-                    "The previous version will be saved. The new plan replaces this draft's settings and data.",
-                  )}
-                </small>
-              )}
+
               {plan.change.blender && (
                 <small>
                   {t(
@@ -355,6 +323,9 @@ export function Copilot() {
                     onClick={() => {
                       try {
                         apply(plan);
+                        type("");
+                        retain([]);
+                        prefer("");
                       } catch (e) {
                         fail(String(e));
                         check(false);

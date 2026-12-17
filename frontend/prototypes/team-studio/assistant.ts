@@ -57,7 +57,8 @@ export function propose(
   engine: (typeof engines)[number] = "DEMO",
   briefFromHome = false,
 ): Response {
-  const q = question.trim(),
+  const director = /^AI Director: /i.test(question);
+  const q = question.trim().replace(/^(?:AI Director|Workflow):\s*/i, ""),
     d = doc.draft;
   const patch: Intent = {};
   const reply = (kind: "help" | "models" | "diagnose" | "settings" | "blocked", text: string): Response => ({
@@ -154,13 +155,20 @@ export function propose(
       ),
     );
   }
+  // Detailed direction lives in the stacked Director study. Base Studio can
+  // only prepare the existing three-shot recipe.
+  if (director) {
+    patch.recipe = "story";
+    patch.brief = q.slice(0, 100);
+    return plan();
+  }
   const build =
     /shorts|созда|собер|сдела|спроект|план для|workflow для|build|create|make |draft a|plan for|нуж(ен|но|на)/i.test(
       q,
     );
   if (
     build ||
-    (briefFromHome &&
+    ((briefFromHome || /^Workflow: /i.test(question)) &&
       !/распис|schedule|настрой|setting|аккаунт|qwen|piper|gemini|\bwan\b|добав|add blender/i.test(q))
   ) {
     patch.recipe = /продукт|товар|скриншот|product|demo of/i.test(q)
@@ -326,6 +334,7 @@ export function preview(p: Proposal, doc: Doc, a: Profile, accounts: Profile[], 
 }
 export function gpuInUse(f: Feed) {
   return (
+    f.gpuReserved === true ||
     f.jobs?.some((j) => j.resource_class === "GPU" && ["RUNNING", "LEASED"].includes(j.state)) ||
     !!(f.tel?.gpu.available && (f.tel.gpu.utilization_pct ?? 0) > 80)
   );

@@ -336,39 +336,6 @@
   line-height: 1.5;
   color: #c5cad6;
 }
-.lead form {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #11141eee;
-  border-radius: 17px;
-  border: 1px solid #58535a;
-  padding: 7px;
-  margin-top: 12px;
-  max-width: 690px;
-}
-.lead form:focus-within {
-  border-color: var(--accent-2);
-}
-.lead input {
-  border: 0;
-  background: none;
-  color: var(--ink);
-  min-width: 0;
-  flex: 1;
-  padding: 8px 10px;
-  min-height: 44px;
-  border-radius: 8px;
-  font-size: 15px;
-}
-.lead input::placeholder {
-  color: #969eaf;
-}
-.lead form button {
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-}
 .lead small {
   margin-left: 3px;
 }
@@ -708,7 +675,6 @@
 }
 .conversation,
 .examples,
-.conversation form,
 .shots > div {
   display: grid;
   gap: 12px;
@@ -739,32 +705,6 @@
 .conversation p {
   line-height: 1.54;
   font-size: 14px;
-}
-.conversation form {
-  border-radius: 14px;
-  border: 1px solid #555968;
-  background: var(--bg);
-  padding: 10px;
-}
-.conversation form:focus-within {
-  border-color: var(--accent-2);
-}
-.lab .conversation form textarea {
-  border: 0;
-  background: transparent;
-  padding: 6px;
-  min-height: 94px;
-}
-.conversation form > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.lab .conversation form select {
-  min-width: 0;
-  font-size: 12px;
-  flex: 1;
-  text-overflow: ellipsis;
 }
 .conversation h4 {
   font-size: 13px;
@@ -958,16 +898,6 @@
     max-width: 76%;
     font-size: 13px;
   }
-  .lead form {
-    margin-top: 2px;
-    padding: 5px;
-    gap: 1px;
-    border-radius: 14px;
-  }
-  .lead input {
-    font-size: 13px;
-    padding: 5px;
-  }
   .lead small {
     font-size: 11px;
   }
@@ -1083,12 +1013,6 @@
   }
   .lab .ai .dialogHead h2 {
     font-size: 18px;
-  }
-  .conversation form > div {
-    flex-wrap: wrap;
-  }
-  .lab .conversation form select {
-    padding-inline: 7px;
   }
   .lab .dialogHead {
     gap: 8px;

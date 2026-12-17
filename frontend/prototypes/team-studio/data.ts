@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Account, Job, SystemStatus, Telemetry, ProvidersResponse } from "../../src/api/types";
+import type {
+  Account,
+  Job,
+  SystemStatus,
+  Telemetry,
+  ProvidersResponse,
+  CostsResponse,
+} from "../../src/api/types";
 import type { ReviewRun, ReviewItem } from "../../src/review/types";
 import type { Hub } from "../../src/pages/socialTypes";
 import type { Text, Id } from "./graph";
@@ -16,6 +23,8 @@ export const offline: Profile[] = ["Gaming", "Food"].map((name, i) => ({
   budgets: { per_job_usd: 0, daily_usd: 0, monthly_usd: 0 },
 }));
 export type Feed = {
+  costs?: CostsResponse;
+  gpuReserved?: boolean;
   runs?: ReviewRun[];
   activity?: Record<string, number>;
   status?: SystemStatus;
@@ -53,7 +62,7 @@ export function useFeed(a: Profile) {
     async function load() {
       if (busy || document.hidden || s.aborted) return;
       busy = true;
-      const [status, tel, queue, inbox, providers, hub, session, other] = await Promise.all([
+      const [status, tel, queue, inbox, providers, hub, session, other, costs] = await Promise.all([
         get<SystemStatus>("system/status", s),
         get<Telemetry>("system/telemetry", s),
         get<{ jobs: Job[] }>("queue/jobs?limit=50&account=" + slug, s),
@@ -62,6 +71,7 @@ export function useFeed(a: Profile) {
         get<Hub>(path + "social", s),
         get<Feed["session"]>(path + "social/autopilot", s),
         get<{ jobs: Job[] }>("queue/jobs?limit=100", s),
+        get<CostsResponse>("costs", s),
       ]);
       busy = false;
       const activity = other ? (Object.create(null) as Record<string, number>) : undefined;
@@ -74,6 +84,10 @@ export function useFeed(a: Profile) {
           status,
           tel,
           activity,
+          costs,
+          gpuReserved: other?.jobs.some(
+            (j) => j.resource_class === "GPU" && ["RUNNING", "LEASED"].includes(j.state),
+          ),
           runs: inbox?.runs,
           providers,
           hub,
@@ -117,7 +131,7 @@ export function pathFor(a: Profile, path: string) {
   if (path === "/queue") return "/queue?account=" + slug;
   return path.startsWith("/") ? path : "/a/" + slug + "/" + path;
 }
-export const jobUrl = (j: Job) => "/queue?job=" + encodeURIComponent(j.id);
+export const jobUrl = (j: Pick<Job, "id">) => "/queue?job=" + encodeURIComponent(j.id);
 export const clipUrl = (c: ReviewItem) => "review?" + new URLSearchParams({ run: c.run_id, clip: c.id });
 export function masterUrl(a: Profile, c: ReviewItem) {
   const r = c.approval_render;

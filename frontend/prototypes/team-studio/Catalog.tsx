@@ -15,7 +15,6 @@ import {
   ScanEye,
   Scissors,
   Search,
-  Send,
   SlidersHorizontal,
   Sparkles,
   UserRound,
@@ -26,6 +25,8 @@ import { Poster } from "../../src/workflow/Posters";
 import { recipes, recipeTitle, visible, crew, type Recipe, type Id, type Text } from "./graph";
 import { useStudio } from "./context";
 import { pathFor } from "./data";
+import { Composer } from "./Composer";
+import { Orbit, Production } from "./Production";
 export function guide(k: Recipe, t: Text) {
   return {
     team: t("10 ролей от темы до Review", "10 roles from brief to Review"),
@@ -53,8 +54,7 @@ const glyphs = {
 const sets: Recipe[] = ["story", "shorts", "product", "team"];
 export function Home() {
   const { t, ask, start, failed, show, flow, board, s, a, openExisting } = useStudio();
-  const [input, type] = useState(""),
-    [expanded, expand] = useState(false);
+  const [expanded, expand] = useState(false);
   const saved = Boolean(flow.draft.brief || flow.draft.recipe || flow.versions.length || s.items.length > 1);
   return (
     <div className="launchpad">
@@ -71,39 +71,26 @@ export function Home() {
               "Choose a template or describe an idea. Review a plan first.",
             )}
           </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask(input.trim());
-            }}
-          >
-            <input
-              aria-label={t("Задача для Copilot", "Brief for Copilot")}
-              value={input}
-              onChange={(e) => type(e.target.value)}
-              maxLength={700}
-              placeholder={t("Например, ежедневные Shorts про автомобили", "Try daily Shorts about cars")}
-            />
-            <button className="action" aria-label="Factory AI Copilot">
-              <Send />
-            </button>
-          </form>
+          <Composer home send={ask} />
           <small>
             {t("Локальная демонстрация · без запросов к моделям", "Local simulation · no model requests")}
           </small>
         </div>
-        <div className="stripArt" aria-hidden>
-          <div className="reel rear">
-            <Poster kind="render" />
+        <Orbit>
+          <div className="stripArt" aria-hidden>
+            <div className="reel rear">
+              <Poster kind="render" />
+            </div>
+            <div className="reel front">
+              <Poster kind="story" />
+            </div>
+            <i>
+              01 <b /> 02 <b /> 03
+            </i>
           </div>
-          <div className="reel front">
-            <Poster kind="story" />
-          </div>
-          <i>
-            01 <b /> 02 <b /> 03
-          </i>
-        </div>
+        </Orbit>
       </section>
+      <Production />
       <div className="catalogTitle">
         <h2>{t("Быстрый старт", "Quick start")}</h2>
         <button aria-expanded={expanded} onClick={() => expand(!expanded)}>

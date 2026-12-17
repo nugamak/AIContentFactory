@@ -38,6 +38,7 @@ import { Home, guide } from "./Catalog";
 import { crew, roles, children, visible, recipeTitle, inputs, type Id } from "./graph";
 import { useStudio } from "./context";
 import { alarmJobs } from "./data";
+import { useInput } from "./Composer";
 import { Canvas } from "./Canvas";
 
 export function Rail({
@@ -118,6 +119,7 @@ export function Rail({
   );
 }
 export function AccountButton() {
+  const { confirmChange } = useInput();
   const { a, accounts, t, switchTo, failed } = useStudio();
   return (
     <label className="account" title={a.name}>
@@ -130,7 +132,9 @@ export function AccountButton() {
         value={a.slug}
         disabled={failed}
         aria-label={t("Контент-аккаунт", "Content account")}
-        onChange={(e) => switchTo(e.target.value)}
+        onChange={(e) => {
+          if (e.target.value !== a.slug && confirmChange()) switchTo(e.target.value);
+        }}
       >
         {accounts.map((z) => (
           <option key={z.id} value={z.slug}>

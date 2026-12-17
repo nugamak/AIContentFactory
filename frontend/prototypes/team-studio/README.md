@@ -1,6 +1,6 @@
 # Workflow Studio, template library and Factory AI Copilot
 
-[Issue #280](https://github.com/nugamak/AIContentFactory/issues/280) · [Navigation inventory and prior UX research](../../../docs/WORKFLOW_STUDIO.md)
+[Design scope and decisions](./DESIGN_CHECK.md) · [Issue #280](https://github.com/nugamak/AIContentFactory/issues/280) · [Navigation inventory and prior UX research](../../../docs/WORKFLOW_STUDIO.md)
 
 This design study is isolated from the installed application. The same PR retains its existing opt-in route. No route imports this folder. Use the existing frontend dependencies, then run these commands from `frontend/prototypes/team-studio`.
 
@@ -10,6 +10,8 @@ node --experimental-strip-types --test graph.test.mjs assistant.test.mjs
 node build.mjs
 node smoke.mjs
 ```
+
+Check the shared input, local attachment policy and provider filtering with `node --experimental-strip-types --test composer.test.mjs` and `node composer-smoke.mjs`. Attachments are memory-only previews. A provider catalog entry does not grant chat access. Use DEMO to edit a draft without calling any model.
 
 Open `out/Team-Studio.html` in a browser. The smoke check uses an installed Playwright Chromium browser. Set `STUDIO_BROWSER=msedge` to choose Edge. The document includes local fonts and third-party notices. Its CSP blocks network connections. Files in `out` are disposable. No credentials, real clips or production data are required. The user menu switches between headers A and B and between RU and EN. Use the two-letter content language next to the account to distinguish content preferences from UI language.
 
@@ -53,7 +55,7 @@ The previous team-only Windows lab at `9b86841` compared both headers with folde
 For the private acceptance recording, Gaming RU used a saved, explicitly identified 1080 × 1920 MP4. The player in stock Review requested the same artifact ID. The Wan selection was a plan only. The 50-node stress fixture repeated the actual React Flow node renderer for four team graphs and two more nodes, with 49 edges. A short playback sample lost 1 of 214 frames at idle and 0 of 218 frames with background NVDEC/NVENC on an RTX 3060 Laptop. These samples cover video-codec activity only. Test again with real generation and longer sessions before production.
 
 
-### Copilot acceptance run
+### Earlier Copilot acceptance run at 49008c3
 
 On Windows with Edge 159, both UI languages, both headers, folded and open Glass Sidebar or drawer, and widths 320, 390, 768, 1024 and 1440 produced 40 combinations without observed header control overlaps or horizontal document overflow. At 1440 / 1024 / 390 with folded navigation, A used 83 / 83 / 114 CSS px and B used 122 / 119 / 165. Prefer A. In the packaged test instance the stock navigation contained 23 links, versus five main choices and collapsed System in the study. These are scripted observations, with no user timing study.
 
