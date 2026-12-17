@@ -47,8 +47,11 @@ function save(k: string, v: string) {
 }
 function App() {
   const [accounts, list] = useState<Profile[] | null>(live ? null : offline),
-    [target, switchTo] = useState(() => read("lab.account") ?? "gaming");
-  const [en, lang] = useState(() => read("lab.language") === "en");
+    [target, switchTo] = useState(() => {
+      const account = opts.get("account");
+      return !live && offline.some(a => a.slug === account) ? account! : read("lab.account") ?? "gaming";
+    });
+  const [en, lang] = useState(() => (opts.get("lang") ?? read("lab.language")) === "en");
   const t: Text = (ru, enText) => (en ? enText : ru);
   const [variant, setV] = useState<"A" | "B">(() =>
     (opts.get("bar") ?? read("lab.bar")) === "B" ? "B" : "A",
@@ -135,6 +138,10 @@ function Session({
   const expected = useRef(initial.raw);
   const [s, set] = useState<Shelf>(initial.s),
     [failed, fail] = useState(initial.failed);
+  const [suggestion, suggest] = useState<"shorts" | "product" | null>(() => {
+    const next = opts.get("suggest");
+    return !live && (next === "product" || next === "shorts") ? next : null;
+  });
   const [legacy, openLegacy] = useState(false);
   const [landing, home] = useState(() => opts.get("view") === "home" || (!initial.raw && !opts.has("view")));
   const [modal, show] = useState<Layer | null>(null),
@@ -404,6 +411,12 @@ function Session({
       <ComposerScope key={d.uid}>
         <div className={"lab bar" + variant} lang={base.en ? "en" : "ru"}>
           <Shell />
+          {suggestion && !modal && <aside className="toast" aria-label="KadrDeck">
+            <p>{a.slug} · {suggestion === "product" ? t("Демо продукта","Product demo") : "Shorts"}</p>
+            <p>{t("Отдельный черновик без чужих файлов или прав.","A new draft without shared files or rights.")}</p>
+            <button type="button" onClick={() => { start(suggestion); suggest(null); }}>{t("Создать черновик","Create draft")}</button>
+            <button type="button" onClick={() => suggest(null)}>{t("Отмена","Cancel")}</button>
+          </aside>}
           {modal && <Panels key={modal} />}
           <div role="status" className={message ? "toast" : "sr"}>
             {message}

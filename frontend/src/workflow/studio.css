@@ -1579,3 +1579,26 @@
     outline: 2px solid Highlight;
   }
 }
+
+
+.wf-canvas:fullscreen { background: #11131b; width:100%; height:100%; }
+.wf-edit-tools {
+  display:flex;
+  position:absolute;
+  right:12px;
+  top:18px;
+  z-index:5;
+  border:1px solid #3c4355;
+  border-radius:12px;
+  background:#1b1e28;
+  padding:4px;
+  gap:2px;
+}
+.wf-edit-tools button { padding:5px; min-height:34px; min-width:34px; }
+.wf-edit-tools button:disabled { opacity:.45 }
+.wf-sample audio, .wf-panel audio { width:100%; max-height:44px }
+.wf-canvas .wf-sample video { object-fit:contain; background:#11131b }
+.wf-canvas {container-type:inline-size}
+@container(max-width:550px) {
+  .wf-edit-tools { top:70px; right:8px; flex-direction:column; }
+}
