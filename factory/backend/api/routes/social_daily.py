@@ -85,8 +85,16 @@ class LocalRehearsal(Body):
     mode: Literal["LOCAL_REHEARSAL"]
 
 
+class OwnedArtwork(Body):
+    kind: Literal["OWN_PRODUCT"]
+    program: Literal["OWN_ARTWORK"]
+    mode: Literal["LOCAL_REHEARSAL"]
+    product_sha256: Digest
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
 class EpisodePolicy(Body):
-    monetization: LocalRehearsal | None = None
+    monetization: LocalRehearsal | OwnedArtwork | None = None
     continuity: Literal["wan-linked/1", "wan-linked/2", "wan-linked/3", "wan-linked/4"] | None = None
     writer_seed: Annotated[StrictInt, Field(ge=0, le=2147483647)] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE

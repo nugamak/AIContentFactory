@@ -45,6 +45,11 @@ def _grant(payload):
 def _validate(conn, packet, payload, *, prepare=False):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
+    product = daily._owned(daily._entry(conn, payload["account_id"], payload["entry_id"])["brief"])
+    if product:
+        grant = payload.get("partner_banner") or {}
+        if grant.get("digest") != product["product_sha256"] or grant.get("rights") != "OWN":
+            daily.fail("CUT_PRODUCT_CHANGED")
     if payload.get("caption_position", "bottom") not in cuts.CAPTION_Y:
         daily.fail("CUT_CAPTION_POSITION_INVALID", 422)
     imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),

@@ -16,7 +16,8 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type Rehearsal={kind:"AFFILIATE";program:"VK_ADBLOGGER_OZON";mode:"LOCAL_REHEARSAL"};
+type Rehearsal={kind:"AFFILIATE";program:"VK_ADBLOGGER_OZON";mode:"LOCAL_REHEARSAL"} |
+  {kind:"OWN_PRODUCT";program:"OWN_ARTWORK";mode:"LOCAL_REHEARSAL";product_sha256:string;max_external_cost_usd_micros:0};
 type AutoPolicy={monetization?:Rehearsal;continuity?:"wan-linked/1"|"wan-linked/2"|"wan-linked/3"|"wan-linked/4";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;second_local_time?:string|null;enabled:boolean;timezone:string;topics:string[];
@@ -173,9 +174,12 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   const policy=values.automation;
   const seed=policy?.writer_seed;
   const seedValid=seed===undefined || (Number.isInteger(seed) && seed>=0 && seed<=2147483647);
-  const pairValid=!policy?.monetization || (values.second>values.time && topics.length>=2 &&
+  const own=policy?.monetization?.kind==="OWN_PRODUCT";
+  const pairValid=!policy?.monetization || (!!values.second && !!values.time &&
+    (own ? values.second!==values.time : values.second>values.time) && topics.length>=2 &&
     new Set(topics.map(v=>v.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"")).filter(Boolean)).size===topics.length);
-  const policyValid=!policy || (pairValid && seedValid && (!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
+  const grantValid=!own || (policy?.rights==="OWN" && policy.partner_banner?.rights==="OWN");
+  const policyValid=!policy || (pairValid && grantValid && seedValid && (!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
   return <form className="stack-sm" onSubmit={async e=>{
     e.preventDefault();if(!story||busy||stale||same||!valid||!policyValid||uploadLock.current)return;
     uploadLock.current=true;setUploading(true);setUploadError(false);
@@ -192,6 +196,9 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
           partner_banner={...grant,digest};
         }
         automation={...policy,partner_banner};
+        if (automation.monetization?.kind==="OWN_PRODUCT" && partner_banner) {
+          automation.monetization={...automation.monetization,product_sha256:partner_banner.digest};
+        }
       }
       send("/profile","PUT",{expected_version:values.expected_version,plan_id:story.id,plan_version:story.version,
         local_time:values.time,enabled:values.enabled,topics,automation,
@@ -221,23 +228,29 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
             if (event.target.value) {
               updated.continuity="wan-linked/4";
               updated.wan_profile=detailProfile;
-              updated.monetization={kind:"AFFILIATE",program:"VK_ADBLOGGER_OZON",mode:"LOCAL_REHEARSAL"};
+              updated.monetization=event.target.value==="OWN_ARTWORK"
+                ? {kind:"OWN_PRODUCT",program:"OWN_ARTWORK",mode:"LOCAL_REHEARSAL",product_sha256:"",max_external_cost_usd_micros:0}
+                : {kind:"AFFILIATE",program:"VK_ADBLOGGER_OZON",mode:"LOCAL_REHEARSAL"};
             } else {
               delete updated.monetization;
             }
             setDraft({...values,automation:updated,second:updated.monetization ? values.second||"18:00" : ""});
           }}>
           <option value="">{t("Без программы","No program")}</option>
+          <option value="OWN_ARTWORK">{t("Свой продукт · авторский PNG","Own product · original PNG")}</option>
           <option value="VK_ADBLOGGER_OZON">{t("VK + Ozon Шопсы · локальная репетиция","VK + Ozon Shops · local rehearsal")}</option>
         </select>
       </Field>
       {policy.monetization && <>
+        {own ? <p>{t("Загрузите свой цифровой продукт в поле PNG-баннера ниже и задайте две темы по его мотивам. Оба выпуска покажут один файл. Расход на внешние API — 0 USD. Только Review и экспорт.",
+          "Upload your original digital product as the PNG banner below. Give two story ideas based on the artwork. Both episodes show the same file. External budget 0 USD. Review and export only.")}</p> :
         <p>{t("Два выпуска до Review на локальном Wan. Введите разные темы без рекламы и используйте только свой тестовый макет. Товар, ссылки и выплаты не подключены. Публикация заблокирована.",
-          "Two episodes to Review with local Wan. Use distinct non-commercial topics and your own sample artwork. No product, links, payouts or publishing.")}</p>
+          "Two episodes to Review with local Wan. Use distinct non-commercial topics and your own sample artwork. No product, links, payouts or publishing.")}</p>}
+        {!grantValid && <p role="alert">{t("Укажите собственные права на выпуск и PNG.","Confirm ownership of the episode and PNG.")}</p>}
         <Field htmlFor="daily-second-hour" label={t("Второй выпуск","Second episode")+" · "+data.timezone}>
           <input id="daily-second-hour" type="time" className="input" value={values.second} onChange={e=>setDraft({...values,second:e.target.value})}/>
         </Field>
-        {!pairValid && <p role="alert">{t("Укажите две разные темы и второе время позже первого.","Enter at least two distinct topics and set the second time later than the first.")}</p>}
+        {!pairValid && <p role="alert">{own ? t("Укажите две разные темы и два разных времени.","Enter two different topics and times.") : t("Укажите две разные темы и второе время позже первого.","Enter at least two distinct topics and set the second time later than the first.")}</p>}
       </>}
       <Field htmlFor="daily-wan" label={t("Профиль Wan для всех сцен","Wan profile for all scenes")}>
         <select id="daily-wan" disabled={!!policy.monetization} className="input" value={policy.continuity ?? policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"

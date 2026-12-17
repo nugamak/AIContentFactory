@@ -1,6 +1,7 @@
 """Orchestrate one local Daily episode on the existing durable jobs table."""
 
 from datetime import date
+from difflib import SequenceMatcher
 from functools import partial
 import re
 from types import SimpleNamespace
@@ -44,6 +45,7 @@ def enqueue_in_profile(conn, account, slug, row, profile):
         return existing["id"]
     if row["run_id"] or row["job_id"]:
         daily.fail("EPISODE_ENTRY_IN_USE")
+    daily._check_product(conn, slug, profile["automation"])
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
@@ -210,6 +212,10 @@ def _fence(ctx, conn):
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
     if profile["automation"] != p["policy"]:
         daily.fail("EPISODE_POLICY_CHANGED")
+    if daily._owned(p["policy"]):
+        if daily._owned(p["brief"]) != daily._owned(p["policy"]):
+            daily.fail("EPISODE_PRODUCT_CHANGED")
+        daily._check_product(conn, p["slug"], p["policy"])
 
 
 def _save(ctx, state):
@@ -227,6 +233,20 @@ def _child(ctx, job_id, stage, label):
     if row["state"] in ERROR:
         daily.fail("EPISODE_" + label + "_" + row["state"])
     return row["result"] if row["state"] == JobState.COMPLETED else None
+
+
+def _distinct_story(shots, prior):
+    """Reject recycled beats, including shuffled scenes and intro-only rewrites."""
+    for field in ("dialogue", "action", "scene"):
+        previous = [daily._normalized(s[field]) for s in prior]
+        current = [daily._normalized(s[field]) for s in shots]
+        if not all(current) or (field != "scene" and len(set(current)) < 2):
+            return False
+        novel = sum(not any(SequenceMatcher(None, value, old, autojunk=False).ratio() >= 0.85
+                            for old in previous) for value in current)
+        if novel < 2:
+            return False
+    return True
 
 
 def _freeze(ctx, state, packet, proposal):
@@ -252,6 +272,8 @@ def _freeze(ctx, state, packet, proposal):
             previous = daily._normalized(" ".join(shot["dialogue"] for shot in other["brief"]["shots"]))
             if spoken and spoken == previous:
                 daily.fail("EPISODE_SCRIPT_REPEATED")
+            if daily._owned(row["brief"]) and not _distinct_story(shots, other["brief"]["shots"]):
+                daily.fail("EPISODE_STORY_REUSED")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
         if p["policy"].get("continuity"):

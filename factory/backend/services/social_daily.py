@@ -114,6 +114,31 @@ def _next_tick(conn, account, profile, now, slot=1):
     fail("DAILY_INVALID_SCHEDULE", 422)
 
 
+def _owned(policy):
+    product = (policy or {}).get("monetization") or {}
+    return product if product.get("kind") == "OWN_PRODUCT" else None
+
+
+def _check_product(conn, slug, policy):
+    product = _owned(policy)
+    if not product:
+        return
+    from factory.backend.creative import reference_cut
+
+    # The only eligible SKU here is the exact original PNG itself. No store lookup or model-supplied link.
+    cap = product.get("max_external_cost_usd_micros")
+    if (type(cap) is not int or cap != 0 or policy.get("continuity") != "wan-linked/4"
+            or policy.get("wan_profile") != "wan-gguf-288x512/1"
+            or product.get("program") != "OWN_ARTWORK" or product.get("mode") != "LOCAL_REHEARSAL"):
+        fail("DAILY_PRODUCT_BUDGET", 422)
+    grant = policy.get("partner_banner") or {}
+    if (policy.get("rights") != "OWN" or not (policy.get("evidence") or "").strip()
+            or grant.get("rights") != "OWN" or not product.get("product_sha256")
+            or grant.get("digest") != product["product_sha256"]):
+        fail("DAILY_PRODUCT_GRANT", 422)
+    reference_cut._banner(conn, slug, grant, with_bytes=True)
+
+
 def configure(engine, slug, body):
     with write_transaction(engine) as conn:
         account = _account(conn, slug)
@@ -130,7 +155,12 @@ def configure(engine, slug, body):
             fail("DAILY_REHEARSAL_SLOTS_REQUIRED", 422)
         if second:
             topics = [_normalized(topic) for topic in attrs["topics"]]
-            if (second <= attrs["local_time"] or len(topics) < 2 or not all(topics)
+            # Slot keys are durable account-local identities. Changing their clock order never renumbers them.
+            owned = _owned(attrs["automation"])
+            if owned and attrs["enabled"]:
+                _check_product(conn, slug, attrs["automation"])
+            if (second == attrs["local_time"] or (not owned and second < attrs["local_time"])
+                    or len(topics) < 2 or not all(topics)
                     or len(set(topics)) != len(topics)
                     or any("://" in topic or "www." in topic.casefold() for topic in attrs["topics"])
                     or attrs["automation"].get("continuity") != "wan-linked/4"):
@@ -196,6 +226,8 @@ def _new_entry(conn, account, profile, day, timezone, slot=1):
     if profile["second_local_time"]:
         brief["monetization"] = profile["automation"]["monetization"]
     other = _entry_for_day(conn, account, day, 3 - slot)
+    if other and (_owned(brief) or _owned(other["brief"])) and _owned(brief) != _owned(other["brief"]):
+        fail("DAILY_PRODUCT_CHANGED_TODAY")
     if other and _normalized(other["brief"]["topic"]) == _normalized(brief["topic"]):
         fail("DAILY_SLOT_TOPIC_USED")
     return _store_entry(conn, account, day, profile["version"], profile["plan_id"],
@@ -264,7 +296,15 @@ def tick(ctx):
         try:
             if active_slug is None:
                 fail("SOCIAL_ACCOUNT_INACTIVE")
-            row = _new_entry(conn, account, profile, date.fromisoformat(payload["day"]), _timezone(conn, active_slug), slot)
+            day = date.fromisoformat(payload["day"])
+            if profile["second_local_time"]:
+                zone = profile["timezone"]
+                due = scheduled_utc(f"{day}T{_slot_time(profile, slot)}", zone)
+                now = utcnow()
+                if now.astimezone(ZoneInfo(zone)).date() != day or now - due > timedelta(hours=6):
+                    fail("DAILY_SLOT_EXPIRED")
+                _check_product(conn, active_slug, profile["automation"])
+            row = _new_entry(conn, account, profile, day, _timezone(conn, active_slug), slot)
             if profile["automation"]:
                 from factory.backend.services.daily_episode import enqueue_in_profile
 
