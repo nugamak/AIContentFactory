@@ -9,6 +9,7 @@ import type { Compiled, Revision } from "../creative/types";
 import { binding, socialPath, type Master, type MasterBinding } from "./socialTypes";
 import { useLocalCopy } from "./socialTools";
 import { detailProfile, previewProfile, wanDimensions, type WanProfile } from "./wanProfile";
+import { DailyStoryWorkflow } from "./DailyStoryWorkflow";
 import { DailySourceImport } from "./DailySourceImport";
 import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 import { DailyScriptProposal } from "./DailyScriptProposal";
@@ -29,7 +30,7 @@ type Entry={id:string;day:string;slot?:number;scheduled_at:string;plan_name:stri
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
   candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
-  brief?:{monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
+  brief?:{story_workflow?:{version:number;sha256:string};monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
@@ -130,6 +131,10 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
         aria-describedby={issue ? "daily-launch-blocker" : undefined} onClick={()=>send(automatic?"/episodes":"/prepare",
         "POST",{day:localDay,expected_version:saved?.version})}>
         {automatic?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
+    {saved?.enabled && saved.automation?.monetization?.kind==="OWN_PRODUCT" &&
+      <DailyStoryWorkflow key={root+":"+saved.version} root={root} profileVersion={saved.version}
+        busy={busy||launchBlocked} day={localDay}
+        onLaunch={digest=>send("/episodes","POST",{day:localDay,expected_version:saved.version,workflow_sha256:digest})}/>}
     <div role="status">{notice}</div>
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
@@ -137,6 +142,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const focused=dedicated?params.get("entry"):null;
   const rows=focused?[...data.entries].sort((a,b)=>Number(b.id===focused)-Number(a.id===focused)):data.entries;
   const renderEntry = (e:Entry) => <li key={e.id} id={"daily-entry-"+e.id} tabIndex={-1}>
+    {e.brief?.story_workflow && <p className="mono">{t("Шаблон выпуска", "Episode template")} · v{e.brief.story_workflow.version} · {e.brief.story_workflow.sha256.slice(0,16)}</p>}
     {e.id===focused&&<strong>{t("Выбранное задание","Selected assignment")}</strong>}<DailyEntry entry={e} slug={slug}
     sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>;
   if(fromTemplate)return <div className="stack social-daily">

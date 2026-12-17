@@ -24,7 +24,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
-from factory.backend.services import social_daily as daily
+from factory.backend.services import social_daily as daily, story_workflow
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
 
@@ -53,7 +53,7 @@ def enqueue_in_profile(conn, account, slug, row, profile):
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
 
-def start(engine, slug, day, version):
+def start(engine, slug, day, version, workflow_sha256=None):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         profile = daily._profile(conn, account)
@@ -62,6 +62,9 @@ def start(engine, slug, day, version):
         if not profile["automation"]:
             daily.fail("EPISODE_POLICY_REQUIRED", 422)
         row = daily._new_entry(conn, account, profile, day, daily._timezone(conn, slug))
+        pin = row["brief"].get("story_workflow")
+        if workflow_sha256 and (not pin or pin["sha256"] != workflow_sha256):
+            daily.fail("DAILY_WORKFLOW_STALE")
         return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
 
 
@@ -207,6 +210,7 @@ def _fence(ctx, conn):
         daily.fail("EPISODE_ACCOUNT_CHANGED")
     if p.get("approved_assembly_job") or p.get("motion"):
         return
+    story_workflow.verify_job(conn, p)
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
@@ -298,6 +302,8 @@ def _freeze(ctx, state, packet, proposal):
         if row["brief"].get("monetization"):
             brief["monetization"] = row["brief"]["monetization"]
             brief["frozen_episode"] = True
+            if "story_workflow" in row["brief"]:
+                brief["story_workflow"] = row["brief"]["story_workflow"]
         conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
             brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
         state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")
