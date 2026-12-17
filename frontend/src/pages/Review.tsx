@@ -9,6 +9,7 @@ import { Badge, Button, ButtonLink, Card, SkeletonRows } from "../components/pri
 import { EmptyState, ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "../layout/AccountContext";
+import { EdgeCheck } from "../review/EdgeCheck";
 import { Transcript } from "../review/Transcript";
 import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
@@ -504,6 +505,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
                 </span>
                 {boundaryCue(savedLongWord.start_us, c.boundaryCueWord)}
               </div>}
+              {!whole && !changed && canWrite && <EdgeCheck key={JSON.stringify([path, editData.item_version, editData.version?.id])}
+                path={path} edit={editData} ru={lang === "ru"} cue={boundaryCue} />}
             </div>
             {changed && <div className="review-draft-cut">
               <h4>{c.draftCut}</h4>

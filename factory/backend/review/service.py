@@ -25,7 +25,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import struct
 import threading
+import wave
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
@@ -51,11 +53,11 @@ from factory.backend.database.models import (
 from factory.backend.jobs.queue import cancel_in
 from factory.backend.pipeline import artifacts, ingest
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import captions, editdoc, family, master, openedit, pause_cuts
+from factory.backend.review import captions, edge_check, editdoc, family, master, openedit, pause_cuts
 from factory.backend.review.reasons import why
 from factory.backend.selection.config import canonical_json
 from factory.backend.selection.pool import PoolInvalid, loads_pool
-from factory.backend.selection.transcript_view import TranscriptView, TranscriptViewInvalid, view_of
+from factory.backend.selection.transcript_view import ASR_AUDIO_PARAMS, TranscriptView, TranscriptViewInvalid, view_of
 
 log = get_logger(__name__)
 _items = ContentItem.__table__
@@ -1008,6 +1010,46 @@ def run_review(engine: Engine, account: str, run_id: str, *, tools: ff.FFmpegToo
         if run["state"] != REVIEWABLE_RUN_STATE:
             raise ReviewError("RUN_NOT_REVIEWABLE", "This project has not finished preparing its suggestions.")
         return _run_dto(conn, account, run, rt)
+
+
+def boundary_check(engine: Engine, paths: MediaPaths, account: str, item_id: str,
+                   expected_item_version: int) -> dict[str, Any]:
+    """Read-only diagnostic for one SOURCE range. Never start ASR or regenerate missing audio."""
+    unavailable = ReviewError("BOUNDARY_AUDIO_UNAVAILABLE", "The matching analysis audio is unavailable.")
+    with engine.connect() as conn:
+        item = _item(conn, account, item_id)
+        run = _require_reviewable(conn, account, item)
+        if item["version"] != expected_item_version:
+            raise ReviewError("STALE_VERSION", "This clip changed in another window; reload it.")
+        inputs = _inputs(conn, account, item, run)
+        if not inputs.transcript:
+            raise ReviewError("NO_TRANSCRIPT", "Boundary checks require a transcript.", 422)
+        current = _version(conn, item, item["current_edit_version_id"])
+        payload = current["payload"] if current else seed_payload(conn, paths, account, item, run, inputs)
+        if (payload["source"], payload["transcript"]) != inputs.refs():
+            raise ReviewError("TRANSCRIPT_CHANGED", "The clip inputs changed.")
+        producer = inputs.transcript["producer"] or {}
+        audio = _artifact(conn, account, inputs.transcript["derived_from_id"])
+    key = artifacts.producer_key("ASR_AUDIO", [inputs.source["sha256"]], ASR_AUDIO_PARAMS)
+    if (not audio or audio["state"] != "COMPLETE" or audio["artifact_class"] != "ASR_AUDIO"
+            or audio["pipeline_run_id"] != run["id"] or audio["derived_from_id"] != inputs.source["id"]
+            or audio["time_domain"] != "SOURCE" or audio["producer_key"] != key
+            or producer.get("asr_audio_artifact_id") != audio["id"] or producer.get("asr_audio_producer_key") != key
+            or producer.get("asr_audio_sha256") != audio["sha256"]):
+        raise unavailable
+    view = _transcript_view(paths, account, inputs.transcript)
+    path = paths.resolve_rel(account, audio["rel_path"])
+    try:
+        if not artifacts.file_ok(path, audio["size_bytes"]):
+            raise unavailable
+        findings = edge_check.inspect(view, payload["range"], path, audio["sha256"], context=CONTEXT_WORDS,
+                                      max_us=openedit.MAX_LENGTH_US if "openedit" in payload else editdoc.MAX_US)
+    except (OSError, EOFError, ValueError, struct.error, wave.Error):
+        raise unavailable from None
+    return {"algorithm": "review.boundary-check/1", "time_domain": "SOURCE", "item_id": item_id,
+            "item_version": item["version"], "edit_version_id": item["current_edit_version_id"],
+            "transcript_sha256": inputs.transcript["sha256"], "audio_sha256": audio["sha256"],
+            "range": _range_dto(payload["range"]), "findings": findings}
 
 
 def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> dict[str, Any]:
