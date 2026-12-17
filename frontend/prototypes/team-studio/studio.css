@@ -1716,13 +1716,17 @@ progress {
   .dialogHead {
     padding: 12px 18px;
   }
+  .scroll.pro {
+    container-type: size;
+  }
   .pro .workspace {
     height: auto;
     min-height: auto;
   }
   .graphlayout {
     flex: none;
-    height: 716px;
+    /* Fit View must leave the page a scrollable strip outside the touch surface. */
+    height: clamp(280px, 100cqh - 52px, 716px);
   }
   .canvas {
     height: 100%;
@@ -2034,7 +2038,7 @@ progress {
     display: none;
   }
   .graphlayout {
-    height: 620px;
+    height: clamp(280px, 100cqh - 52px, 620px);
   }
   .viewbar .switch button {
     gap: 4px;

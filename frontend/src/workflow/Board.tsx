@@ -15,6 +15,7 @@ import {
   type IsValidConnection,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useCanvasNavigation } from "./useCanvasNavigation";
 import {
   Box,
   Captions,
@@ -113,7 +114,7 @@ function TileVisual({ item, media }: { item: Step; media?: LocalPreview }) {
     return (
       <div className="wf-sample">
         {media.video ? (
-          <video muted preload="metadata" playsInline src={media.url + "#t=0.1"} />
+          <video className="nodrag nopan nokey" muted preload="metadata" playsInline src={media.url + "#t=0.1"} />
         ) : (
           <img src={media.url} alt="" />
         )}
@@ -233,6 +234,7 @@ function surface(g: Graph, fold: boolean) {
   };
 }
 function Canvas(props: BoardProps) {
+  const navigation = useCanvasNavigation();
   const { graph, select, t, selected, pro, folded, setFolded } = props;
   const [query, search] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -300,7 +302,7 @@ function Canvas(props: BoardProps) {
       id: n.id,
       type: "step" as const,
       position: moving[n.id] ?? n.position,
-      draggable: !groupSize,
+      draggable: groupSize ? false : undefined,
       selected: n.id === selected && !groupSize,
       ariaLabel: i + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
       data: {
@@ -340,6 +342,7 @@ function Canvas(props: BoardProps) {
       }}
     >
       <ReactFlow<FlowNode, Edge>
+        {...navigation}
         nodes={visible}
         edges={wires}
         nodeTypes={nodeTypes}
@@ -350,7 +353,6 @@ function Canvas(props: BoardProps) {
         isValidConnection={ok}
         onMoveEnd={(_, v) => setZoom(v.zoom)}
         onInit={fit}
-        minZoom={0.25}
         maxZoom={1.8}
         deleteKeyCode={null}
         nodesConnectable={!folded}

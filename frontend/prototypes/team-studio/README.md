@@ -9,7 +9,10 @@ node ../../node_modules/typescript/bin/tsc -p tsconfig.json
 node --experimental-strip-types --test graph.test.mjs assistant.test.mjs
 node build.mjs
 node smoke.mjs
+node canvas-smoke.mjs
 ```
+
+Run the canvas check once with `STUDIO_BROWSER=msedge` and once with `STUDIO_BROWSER=chrome`. Drag empty space to pan, drag a node to move it, hold Space for the hand tool or to pan with a trackpad scroll. Wheel and pinch zoom around the pointer or gesture. Fit frames the current layout without resetting it. The check uses Playwright mouse input and Chromium touch emulation on the standalone page.
 
 Check the shared input, local attachment policy and provider filtering with `node --experimental-strip-types --test composer.test.mjs` and `node composer-smoke.mjs`. Attachments are memory-only previews. A provider catalog entry does not grant chat access. Use DEMO to edit a draft without calling any model.
 

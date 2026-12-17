@@ -733,6 +733,15 @@
   --xy-attribution-background-color: transparent;
   --xy-handle-background-color: #ff8047;
 }
+/* Match the recipe canvas. Composite only the viewport while interacting. */
+.wf-canvas:active .react-flow__viewport {
+  will-change: transform;
+}
+@media (hover: hover) {
+  .wf-canvas:hover .react-flow__viewport {
+    will-change: transform;
+  }
+}
 .wf-canvas .react-flow__attribution {
   font-size: 10px;
   color: #a2abbc;
