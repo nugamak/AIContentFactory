@@ -148,6 +148,9 @@ def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monke
 
 def test_unavailable_revoked_and_corrupt_are_independent(found, monkeypatch):
     s, engine, account, profile, keys = found
+    # Exercise HTTP, digest and permission failures even on small hosted runners.
+    # Retain the real reservation size check for the five-byte fixture.
+    s = s.model_copy(update={"disk_critical_gb": 0.0})
     items = [rule(b"alpha", keys[0]), rule(b"bravo", keys[1])]
     routes = {"/" + i["sha256"] + ".mp4": value for i, value in zip(items, [503, b"wrong"])}
     with mirror(routes) as (origin, calls):
