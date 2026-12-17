@@ -28,6 +28,7 @@ import { Security } from "./pages/Security";
 import { SettingsPage } from "./pages/Settings";
 import { Workers } from "./pages/Workers";
 
+const WorkflowStudio = lazy(() => import("./workflow/Live"));
 const Access = lazy(() => import("./workspace/Access"));
 const Workspace = lazy(() => import("./workspace/Workspace"));
 const CreativeLibrary = lazy(() => import("./creative/CreativeLibrary").then(m => ({default: m.CreativeLibrary})));
@@ -75,6 +76,10 @@ function OldAccountLink({ section }: { section?: string }) {
 export function App() {
   return (
     <Routes>
+      <Route path="workflow-studio" element={<OldAccountLink section="workflow-studio" />} />
+      <Route element={<AccountScope />}>
+        <Route path="a/:slug/workflow-studio" element={<Suspense fallback={<SkeletonRows rows={3} />}><WorkflowStudio /></Suspense>} />
+      </Route>
       <Route element={<AppShell />}>
         {/* whole factory */}
         <Route index element={<Dashboard />} />
