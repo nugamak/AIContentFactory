@@ -4,12 +4,13 @@ import { api, ApiError } from "../api/client";
 import { useLocalCopy } from "../pages/socialTools";
 import { socialPath } from "../pages/socialTypes";
 import type { Shot } from "./types";
+import { SceneSkill, sameSkill, type SkillPin } from "./SceneSkill";
 import "./proposal.css";
 
 type Initial = {mode:"initial"; character_id:string; character_version:number};
 type Edit = {mode:"scene"; plan_id:string; plan_version:number; plan_sha256:string; scene_id:string};
 type Source = Initial | Edit;
-type Prompt = {source:Source; instruction:string; previous_job_id?:string};
+type Prompt = {source:Source; instruction:string; skill?:SkillPin; previous_job_id?:string};
 type Lines = Pick<Shot,"scene"|"action"|"dialogue">;
 interface Job {
   state:string; job_id:string|null; source_current?:boolean; model_available:boolean; unavailable_reason:string|null;
@@ -36,6 +37,7 @@ export function QwenProposal({slug,source,brief,original,apply}:Props) {
   const editing=source?.mode==="scene";
   const storage="factory.plan."+slug+"."+(editing?source.plan_sha256+"."+source.scene_id:"new");
   const [id,setId]=useState(()=>localStorage.getItem(storage)??"");
+  const [skill,setSkill]=useState<SkillPin>();
   const [change,setChange]=useState("");
   const endpoint=socialPath(slug)+"/daily/plan-proposal";
   const key=(value:string)=>["plan-proposal",slug,value] as const;
@@ -53,30 +55,32 @@ export function QwenProposal({slug,source,brief,original,apply}:Props) {
   const job=query.data, request=job?.request, proposal=job?.proposal;
   const target=!!source && !!request && sameTarget(source,request.source);
   const instruction=(brief??change).trim();
-  const exact=target && instruction===request?.instruction;
+  const exact=target && instruction===request?.instruction && sameSkill(skill,request?.skill);
   const failed=!!job && ["FAILED","DEAD_LETTER","CANCELLED"].includes(job.state);
   const check=useMutation({retry:false,mutationFn:(value:string)=>
     api<Job>(endpoint+"?job_id="+encodeURIComponent(value),"GET")});
   const busy=start.isPending||active(job)||check.isPending;
   const superseded=editing && target && job?.source_current===false;
+  const staleInput=superseded && (!request?.skill || sameSkill(skill,request.skill));
   const problem=start.error??query.error;
   const code=problem instanceof ApiError?problem.code:job?.error_code??job?.unavailable_reason;
   const usable=job?.state==="COMPLETED" && job.job_id===id && proposal && request &&
     proposal.shots.length===(editing?1:3) && target;
   function submit(){
-    if(!source || busy || superseded || !instruction)return;
+    if(!source || busy || staleInput || !instruction)return;
     check.reset();
     const retry=failed&&exact&&id;
-    start.mutate({source,instruction,...(retry?{previous_job_id:id}:{})});
+    start.mutate({source,instruction,...(skill?{skill}:{}),...(retry?{previous_job_id:id}:{})});
   }
   function confirm() {
-    if (!usable || !source || busy || (!!instruction && !exact)) return;
+    if (!usable || !source || busy || superseded || (!!instruction && !exact)) return;
     if (!editing) return apply(proposal.shots,request);
     // Component-scoped callbacks are discarded if the editor changes account,
     // revision or selected shot while the recheck is in flight.
     check.mutate(id,{onSuccess:fresh=>{
       if(fresh.job_id!==id || fresh.state!=="COMPLETED" || !fresh.request ||
-         !sameTarget(source,fresh.request.source) || fresh.request.instruction!==request.instruction ||
+         !sameTarget(source,fresh.request.source) || !sameSkill(request.skill,fresh.request.skill) ||
+         fresh.request.instruction!==request.instruction ||
          fresh.proposal?.proposal_sha256!==proposal.proposal_sha256)return;
       if(fresh.source_current!==true)return;
       apply(proposal.shots,request);
@@ -86,11 +90,14 @@ export function QwenProposal({slug,source,brief,original,apply}:Props) {
     {editing && <label>{t("Как изменить эту сцену?","How should this shot change?")}
       <textarea className="input" rows={2} maxLength={406} value={change} disabled={busy}
         placeholder={t("Например, покажи предмет крупнее и сократи реплику","For example, show the object closer and shorten the line")}
-        onChange={e=>{setChange(e.target.value);start.reset();}}/></label>}
+        onChange={e=>{setSkill(undefined);setChange(e.target.value);start.reset();}}/></label>}
+    {editing && <SceneSkill slug={slug} instruction={instruction} disabled={busy}
+      select={(pin,text)=>{setSkill(pin);setChange(text);start.reset();}}/>}
+    {skill && <p>{t("Выбран навык","Selected skill")} v{skill.version} · {skill.sha256.slice(0,12)}</p>}
     <p>{t("Qwen3 8B · локальная GPU · текст на русском · расходы API 0","Qwen3 8B · local GPU · Russian script · zero API cost")}</p>
     <div className="agent-bar">
       <button type="button" className="btn btn--primary" onClick={submit}
-        disabled={!source||!instruction||busy||superseded||!job?.model_available||query.isError||!!(usable&&exact)}>
+        disabled={!source||!instruction||busy||staleInput||!job?.model_available||query.isError||!!(usable&&exact)}>
         {failed&&exact?t("Повторить запрос Qwen","Retry Qwen"):editing?t("Уточнить сцену с Qwen","Refine shot with Qwen"):t("Запросить план у Qwen","Draft with Qwen")}
       </button>
       {check.isPending && <span role="status">{t("Проверяем права и версию…","Checking rights and revision…")}</span>}
@@ -137,6 +144,7 @@ export function QwenProposal({slug,source,brief,original,apply}:Props) {
       </button>
       {!!instruction&&!exact&&<p>{t("Вы изменили запрос. Создайте новое предложение или верните прежний текст.","Your request has changed. Request a new suggestion or restore the original text.")}</p>}
       <details><summary>{t("Происхождение предложения","Proposal provenance")}</summary>
+        {request.skill && <p>{t("Навык","Skill")} v{request.skill.version} · {request.skill.sha256}</p>}
         <p>Job · {id}</p><p>SHA-256 · {proposal.proposal_sha256}</p><p>GGUF · {proposal.model_sha256}</p></details>
     </div>}
   </section>;
