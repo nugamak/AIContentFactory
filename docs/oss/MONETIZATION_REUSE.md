@@ -73,7 +73,7 @@ The service needs Go 1.26.1, GoFr, MySQL, authenticated access and redirect infr
 
 ## Offline examples and acceptance
 
-[Three original Russian briefs](../../tools/oss-probes/monetization/examples.json) use [existing catalog cards](../../factory/backend/creative/catalog.json). Each shot uses the Factory-original planning card `recipe.image_video` with one exact prop reference and a static camera. No image-to-video provider was invoked. Each alternate changes only the opening dialogue. The `hold` text is a human checklist outside the executable plan. The current software cannot certify legal ownership, labels, offer terms or claims.
+[Three original Russian briefs](../../tools/oss-probes/monetization/examples.json) use [existing catalog cards](../../factory/backend/creative/catalog.json). Each shot uses the Factory-original planning card `recipe.image_video` with one exact prop reference and a static camera. No image-to-video provider was invoked. Each alternate changes only the opening dialogue. The [Wan scene contract](../../factory/backend/services/daily_comfy.py) requires a direct five-second shot, so all 15 three-second image briefs return ineligible via the status endpoint. The test verifies this before assembly. A GPU trial needs a distinct three-shot plan, an eligible owned PNG and explicit generation choices. The `hold` text is a human checklist outside the executable plan. The current software cannot certify legal ownership, labels, offer terms or claims.
 
 | Brief | Current workflow and footage | Release prerequisites beyond the technical test |
 | --- | --- | --- |

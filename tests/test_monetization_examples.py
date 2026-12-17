@@ -79,6 +79,11 @@ def test_offline_monetization_board(studio, migrated, brief, tmp_path):
                             json=dict(pin, preflight_sha256=quote["preflight_sha256"])))
         assembly = root + f"/entries/{entry['id']}/assembly"
         options = ok(api.get(assembly + "-options"))
+        # A local edit quote does not make these 3 s image briefs eligible for a Wan request.
+        for shot in options["shots"]:
+            offer = ok(api.get(assembly + "/comfy", params={
+                "packet_sha256": options["packet_sha256"], "scene_id": shot["scene_id"]}))
+            assert not offer["eligible"] and offer["job_id"] is None
         args = dict(packet_sha256=options["packet_sha256"], choices=[r["digest"] for r in refs],
                     preflight_sha256=options["template_preflight"]["preflight_sha256"], confirmed=True)
         if brief["key"] == "sponsor":
