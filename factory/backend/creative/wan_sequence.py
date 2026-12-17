@@ -16,14 +16,15 @@ from factory.backend.services import social_daily as daily
 from factory.backend.workers.context import ResourceUnavailable
 
 
-def appearance_spec(description, policy):
+def appearance_spec(description, policy, *, version="wan-appearance/3"):
     """An author-supplied visual noun phrase for one smooth episode only."""
-    if (policy.get("continuity") != local_script.SMOOTH or not isinstance(description, str)
+    if (version not in ("wan-appearance/2", "wan-appearance/3")
+            or policy.get("continuity") != local_script.SMOOTH or not isinstance(description, str)
             or not 1 <= len(description) <= 120 or len(description.split()) > 12
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 '-]*(?:, [A-Za-z0-9][A-Za-z0-9 '-]*)*", description)
             or not re.search("[A-Za-z]", description) or description != " ".join(description.split())):
         daily.fail("EPISODE_APPEARANCE_INVALID", 422)
-    return {"version": "wan-appearance/2", "description": description}
+    return {"version": version, "description": description}
 
 
 def _job(conn, account, entry, job, stage, *, completed=True):
@@ -85,7 +86,8 @@ def bind(conn, slug, packet, shot, request, episode, policy):
             "sources": sources}
     fixed = parent.payload.get("appearance")
     if fixed is not None:
-        if not isinstance(fixed, dict) or fixed != appearance_spec(fixed.get("description"), saved):
+        if not isinstance(fixed, dict) or fixed != appearance_spec(
+                fixed.get("description"), saved, version=fixed.get("version")):
             daily.fail("EPISODE_APPEARANCE_INVALID", 422)
         info["appearance"] = fixed
         # The writer's subject may include a different action. Keep its three
@@ -100,7 +102,8 @@ def bind(conn, slug, packet, shot, request, episode, policy):
         "text, captions, logos, people, cuts, flicker, duplicate subjects, still frame, distortion, morphing")
     if not sources:
         if fixed:
-            graph["4"]["inputs"]["text"] = _action_prompt(visual, index, action_first=True)
+            walk = _walking_opening(visual) if fixed["version"] == "wan-appearance/3" else None
+            graph["4"]["inputs"]["text"] = walk or _action_prompt(visual, index, action_first=True)
         return
     # Hold the subject from the first shot and continue from the last visible frame.
     # VACE downsamples the time mask. Two leading samples cover its first latent.
@@ -150,6 +153,23 @@ def _vertical_travel(subject: str, cue: str) -> int:
     if not actor or actor[1] not in re.findall("[a-z-]+", subject.casefold()):
         return 0
     return 1 if action[0].startswith("descend") or "downward" in action[0] else -1
+
+
+def _walking_opening(visual):
+    """Make an explicit walking cue observable without inventing steps for holds or turns."""
+    cue = visual["cues"][0].rstrip(". ")
+    match = re.fullmatch(
+        r"(?:[a-z-]+ ){0,3}([a-z-]+) walks(?: (?:steadily|slowly|briskly|calmly))? "
+        r"(?:along|across|through) (?:[a-z-]+ ){0,3}(?:path|trail|road|bridge|street|field|meadow)",
+        cue.casefold())
+    if not match or match[1] not in re.findall("[a-z-]+", visual["subject"].casefold()):
+        return None
+    if re.search(r"\b(?:no|never|not|stop|stops|without|camera|view|toward|left|right|backwards|pan|zoom)\b", cue, re.I):
+        return None
+    return (
+        f"{cue}. Wide side view. The {match[1]} walks across the frame from one side to the other, "
+        f"taking several clear alternating steps. {visual['subject']}. {visual['setting']}. "
+        "One continuous shot, locked camera, natural walking gait, steady forward progress.")
 
 
 def _action_prompt(visual, index, *, action_first, fixed=True):

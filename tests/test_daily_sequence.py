@@ -92,6 +92,27 @@ def test_validate_sequence_before_freezing():
         local_script.linked_result(bad)
 
 
+@pytest.mark.parametrize("subject,cue,match", [
+    ("Red fox, white tail tip", "Orange fox walks steadily along forest path.", True),
+    ("Small robot", "Robot walks briskly across a bridge", True),
+    ("Cat", "Cat walks through a meadow", True),
+    ("Red fox", "Fox stops on path", False),
+    ("Red fox", "Fox walks toward camera", False),
+    ("Red fox", "No fox walks along path", False),
+    ("Red fox", "Fox walks across field and stops", False),
+    ("Red fox", "Fox walks along left path", False),
+    ("Red fox", "Fox lowers paw", False),
+    ("Small robot", "Fox walks across a bridge", False),
+    ("Gold balloon", "Balloon slowly descends", False),
+])
+def test_walking_hint_requires_an_explicit_traversal_by_the_subject(subject, cue, match):
+    opening = wan_sequence._walking_opening(dict(subject=subject, cues=[cue], setting="Morning light"))
+    assert (opening is not None) == match
+    if opening:
+        assert opening.startswith(cue.rstrip(".") + ". Wide side view.")
+        assert subject in opening and "Morning light" in opening
+
+
 def test_appearance_is_a_bounded_hint_only_for_smooth_manual_episodes(studio):
     api, _ = studio
     profile = build_profile(api)
@@ -100,6 +121,8 @@ def test_appearance_is_a_bounded_hint_only_for_smooth_manual_episodes(studio):
     for value in ("", "Blue\nballoon", "Рыжая лиса", "fox " * 12 + "tail", "a" * 121, "123", 4, {}):
         with pytest.raises(ReviewError, match="EPISODE_APPEARANCE_INVALID"):
             wan_sequence.appearance_spec(value, {"continuity": local_script.SMOOTH})
+    with pytest.raises(ReviewError, match="EPISODE_APPEARANCE_INVALID"):
+        wan_sequence.appearance_spec("Cat", {"continuity": local_script.SMOOTH}, version="unknown")
     assert not api.get(ROOT_DAILY + "/episodes").json()["episodes"]
 
 
@@ -144,7 +167,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
 
     clock = utcnow()
     tick = start(saved["tick_job_id"])
-    look = "Green locomotive, spotted roof" if seed == 1 else None
+    look = "Conductor in a green coat, spotted hat" if seed == 1 else None
     if look:
         url = ROOT_DAILY + "/episodes"
         launch = {"expected_version": saved["version"], "day": tick.payload["day"], "appearance": look}
@@ -152,7 +175,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert api.post(url, headers=UI, json=launch).json() == manual
         conflict = api.post(url, headers=UI, json={**launch, "appearance": "Other engine"})
         assert conflict.status_code == 409 and "EPISODE_APPEARANCE_ALREADY_PINNED" in conflict.text
-        assert api.get(url).json()["episodes"][0]["appearance"] == {"version": "wan-appearance/2", "description": look}
+        assert api.get(url).json()["episodes"][0]["appearance"] == {"version": "wan-appearance/3", "description": look}
     trigger = social_daily.tick(tick)
     queue.complete(tick.lease, trigger)
     parent = trigger["episode_job_id"]
@@ -175,6 +198,8 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert kw["linked"] and json.loads(context)["тема"] == body["topics"][0]
         assert "Studio" not in context and "mechanism" not in context
         answer = story()
+        if look:
+            answer["shots"][0]["visual"] = "Conductor walks across bridge"
         if vertical:
             answer["shots"][2]["visual"] = "Train slowly descends"
         return local_script.linked_result(answer)
@@ -273,7 +298,9 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert (look or "One green train") in prompt
         if look:
             assert "One green train" not in prompt and proposal["visual"]["subject"] == "One green train"
-            if i != 1:
+            if i == 0:
+                assert prompt.startswith("Conductor walks across bridge. Wide side view.")
+            if i == 2:
                 assert prompt.startswith(proposal["visual"]["cues"][i].rstrip(". ") + ". " + look)
             assert "spots" not in graph["5"]["inputs"]["text"]
             assert request["extra_data"]["factory_shot"]["sequence"]["appearance"]["description"] == look
