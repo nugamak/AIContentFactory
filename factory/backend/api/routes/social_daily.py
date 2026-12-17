@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily
+from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
@@ -79,14 +79,29 @@ class AssemblyBanner(BannerPolicy):
 WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
 
 
+class LocalRehearsal(Body):
+    kind: Literal["AFFILIATE"]
+    program: Literal["VK_ADBLOGGER_OZON"]
+    mode: Literal["LOCAL_REHEARSAL"]
+
+
+class OwnedArtwork(Body):
+    kind: Literal["OWN_PRODUCT"]
+    program: Literal["OWN_ARTWORK"]
+    mode: Literal["LOCAL_REHEARSAL"]
+    product_sha256: Digest
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
 class EpisodePolicy(Body):
+    monetization: LocalRehearsal | OwnedArtwork | None = None
     continuity: Literal["wan-linked/1", "wan-linked/2", "wan-linked/3", "wan-linked/4"] | None = None
     writer_seed: Annotated[StrictInt, Field(ge=0, le=2147483647)] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     captions: StrictBool
-    partner_banner: BannerPolicy | None = None
+    partner_banner: AssemblyBanner | None = None
 
 
 class Profile(Body):
@@ -94,6 +109,7 @@ class Profile(Body):
     plan_id: UUID
     plan_version: Version
     local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    second_local_time: str | None = Field(default=None, pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
     enabled: StrictBool
     automation: EpisodePolicy | None = None
     topics: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]] = Field(default_factory=list, max_length=31)
@@ -124,6 +140,28 @@ def prepare_assignment(slug: str, body: Assignment, request: Request):
 class Day(Body):
     day: date
     expected_version: Version
+
+
+class StoryBinding(Body):
+    steps: list[Annotated[str, Field(max_length=16)]] = Field(min_length=7, max_length=7)
+    quote_sha256: Digest
+    confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EpisodeDay(Day):
+    workflow_sha256: Digest | None = None
+
+
+@router.get(ROOT + "/story-workflow")
+def workflow_quote(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(story_workflow.proposal, request.app.state.engine, slug)
+
+
+@router.post(ROOT + "/story-workflow")
+def workflow_bind(slug: str, body: StoryBinding, request: Request):
+    return _call(story_workflow.bind, request.app.state.engine, slug, body.model_dump())
 
 
 class TemplateAssignment(Body):
@@ -217,8 +255,9 @@ def episodes(slug: str, request: Request):
 
 
 @router.post(ROOT + "/episodes")
-def start_episode(slug: str, body: Day, request: Request):
-    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version)
+def start_episode(slug: str, body: EpisodeDay, request: Request):
+    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version,
+                 body.workflow_sha256)
 
 
 SceneId = Annotated[str, Field(min_length=1, max_length=100)]
@@ -512,7 +551,14 @@ def workspace(slug: str, request: Request, before: date | None = None):
 @router.put(ROOT + "/profile")
 def configure(slug: str, body: Profile, request: Request):
     packet = body.model_dump(mode="json")
+    if "second_local_time" not in body.model_fields_set:
+        packet.pop("second_local_time")
     policy = packet["automation"]
+    if policy and policy["monetization"] is None:
+        del policy["monetization"]
+    if policy and policy["partner_banner"]:
+        # Preserve the exact old policy shape when no layer override was requested.
+        policy["partner_banner"] = body.automation.partner_banner.model_dump(exclude_defaults=True)
     if policy and policy["writer_seed"] is None:
         del policy["writer_seed"]
     elif policy and policy["continuity"] not in daily_script.local_script.SEEDED_POLICIES:
