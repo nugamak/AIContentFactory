@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily
+from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
@@ -142,6 +142,28 @@ class Day(Body):
     expected_version: Version
 
 
+class StoryBinding(Body):
+    steps: list[Annotated[str, Field(max_length=16)]] = Field(min_length=7, max_length=7)
+    quote_sha256: Digest
+    confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EpisodeDay(Day):
+    workflow_sha256: Digest | None = None
+
+
+@router.get(ROOT + "/story-workflow")
+def workflow_quote(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(story_workflow.proposal, request.app.state.engine, slug)
+
+
+@router.post(ROOT + "/story-workflow")
+def workflow_bind(slug: str, body: StoryBinding, request: Request):
+    return _call(story_workflow.bind, request.app.state.engine, slug, body.model_dump())
+
+
 class TemplateAssignment(Body):
     day: date
     plan_id: UUID
@@ -233,8 +255,9 @@ def episodes(slug: str, request: Request):
 
 
 @router.post(ROOT + "/episodes")
-def start_episode(slug: str, body: Day, request: Request):
-    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version)
+def start_episode(slug: str, body: EpisodeDay, request: Request):
+    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version,
+                 body.workflow_sha256)
 
 
 SceneId = Annotated[str, Field(min_length=1, max_length=100)]

@@ -678,3 +678,13 @@ for this local route, different scenes, actions and spoken text. Never
 infer rights from an upload. Require local rights evidence for the work
 and the image, check its bytes again, and stop at Review. This adds no
 offer, social connection, real revenue or automated approval.
+
+
+## 2026-12-17 — executable Studio revisions
+
+Which graph can an operator actually run? Start with the one closed story
+lane in [the workflow contract](WORKFLOW_CONTRACT.md). Save a version in
+Creative Library against the enabled, owned-artwork Daily profile. Require
+an explicit, account-bound quote confirmation. The existing timer and
+episode coordinator retain all execution authority. No arbitrary graph,
+second queue, generated commands, new publication or release permission.

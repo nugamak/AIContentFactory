@@ -224,7 +224,12 @@ def _new_entry(conn, account, profile, day, timezone, slot=1):
         topics = [topics[((day.toordinal() - 1) * 2 + slot - 1) % len(topics)]]
     brief = make_brief(account, day, frozen, topics, timezone)
     if profile["second_local_time"]:
+        from factory.backend.services import story_workflow
+
         brief["monetization"] = profile["automation"]["monetization"]
+        pin = story_workflow.binding(conn, account, profile, frozen)
+        if pin:
+            brief["story_workflow"] = pin
     other = _entry_for_day(conn, account, day, 3 - slot)
     if other and (_owned(brief) or _owned(other["brief"])) and _owned(brief) != _owned(other["brief"]):
         fail("DAILY_PRODUCT_CHANGED_TODAY")
