@@ -226,9 +226,9 @@ function Studio({slug}:{slug:string}) {
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && !plan.second_character &&
         current.scene_id && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
-        <details className="creative-proposal" key={planId+":"+version+":"+current.scene_id}>
+        <details className="creative-proposal" key={slug+":"+planId+":"+version+":"+current.scene_id}>
           <summary>{t("Уточнить кадр","Refine shot")} {position+1} · Qwen</summary>
-          <QwenProposal slug={slug}
+          <QwenProposal slug={slug} original={current}
             source={{mode:"scene",plan_id:planId,plan_version:version,plan_sha256:saved.compiled.sha256,scene_id:current.scene_id}}
             apply={([next],request)=>{
               const pin=request.source;

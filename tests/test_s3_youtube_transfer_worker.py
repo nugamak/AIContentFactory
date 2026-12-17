@@ -146,7 +146,7 @@ def test_lost_ack_only_resumes_proven_original_prefix(s2, private_job, channel, 
     assert cursor(s2.engine) == (0, CHUNK_SIZE, False)
     binding = ids(s2.engine)
     if resolution == "continue":
-        from fastapi.testclient import TestClient
+        from tests.loopback_client import TestClient
         from factory.backend.api.app import create_app
         path = f"/api/accounts/gaming/queue/jobs/{lease.job_id}/youtube-transfer"
         before = ledger(s2.engine)

@@ -5,7 +5,7 @@ from threading import Barrier
 
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 

@@ -10,11 +10,12 @@ test("draft from the local queue, resume and refine only one shot on an exact re
   const shots=["Берёт чашку","Наливает чай","Добавляет мяту"].map(action=>({action,scene:"Стол",dialogue:"Чай готов."}));
   const change={scene:"Кухня",action:"Наливает воду",dialogue:"Пахнет мятой."};
   const calls:string[]=[];
+  let stale=false;
   const responses=new Map<string,unknown>();
   await page.route("**"+endpoint+"*",route=>{
     const req=route.request(), url=new URL(req.url());
     const job=url.searchParams.get("job_id");
-    if(req.method()==="GET")return route.fulfill({json:job?responses.get(job):{state:"NOT_STARTED",model_available:true}});
+    if(req.method()==="GET")return route.fulfill({json:job?{...(responses.get(job) as object),source_current:!stale}:{state:"NOT_STARTED",model_available:true}});
     const request=req.postDataJSON();
     calls.push(request.source.mode);
     const id="01M9QNS6DAQCDVT97AD13MSYR"+calls.length;
@@ -42,7 +43,23 @@ test("draft from the local queue, resume and refine only one shot on an exact re
   await page.getByText("Refine shot 2 · Qwen",{exact:true}).click();
   await page.getByLabel("How should this shot change?").fill("Добавь воду");
   await button("Refine shot with Qwen").click();
-  await button("Replace only this shot in the draft").click();
+  const diff=page.getByTestId("director-shot-diff");
+  await expect(diff).toContainText("Compared with revision v1");
+  await expect(diff).toContainText(shots[1]!.action);
+  await expect(diff).toContainText(change.action);
+  await expect(diff).not.toContainText(shots[0]!.action);
+  const replace=button("Replace only this shot in the draft");
+  stale=true;
+  await replace.click();
+  await expect(page.getByText(/A newer revision exists/)).toBeVisible();
+  await expect(replace).toBeDisabled();
+  await expect(page.getByLabel("Dialogue and voice",{exact:true})).toHaveValue(shots[1]!.dialogue);
+  // Reopen the fixture with a valid source and check the successful path.
+  stale=false;
+  await page.getByRole("button",{name:/^Shot 1 ·/}).click();
+  await page.getByRole("button",{name:/^Shot 2 ·/}).click();
+  await page.getByText("Refine shot 2 · Qwen",{exact:true}).click();
+  await replace.click();
   await expect(page.getByLabel("Dialogue and voice",{exact:true})).toHaveValue(change.dialogue);
   const second=saving();
   await button("Freeze storyboard").click();

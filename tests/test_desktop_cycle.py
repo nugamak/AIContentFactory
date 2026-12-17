@@ -141,3 +141,37 @@ def test_probe_respects_read_only_interpreter(monkeypatch):
     assert gpu_probe.child_command()[1:] == ["-B", "-m", gpu_probe.CHILD_MODULE]
     monkeypatch.setattr(sys, "dont_write_bytecode", False)
     assert gpu_probe.child_command()[1:] == ["-m", gpu_probe.CHILD_MODULE]
+
+
+@pytest.mark.parametrize("event", ["slow", "exit", "timeout", "cancel"])
+def test_wan_listener_wait_is_finite_owned_and_cancellable(event, monkeypatch):
+    from factory.backend.jobs.retry import PermanentJobError
+    from factory.backend.workers.context import JobCancelled
+
+    clock, reports = [0.0], []
+    proc = SimpleNamespace(poll=lambda: 1 if event == "exit" and clock[0] >= 1 else None)
+
+    def check():
+        if event == "cancel" and clock[0] >= 2:
+            raise JobCancelled("operator stopped the job")
+
+    def ready(child, port):
+        assert child is proc and port == cycle.PORT
+        return event == "slow" and clock[0] >= 135
+
+    monkeypatch.setattr(managed_wan, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(managed_wan, "_owns_port", ready)
+    ctx = SimpleNamespace(check_cancelled=check, wait=lambda s: clock.__setitem__(0, clock[0]+s),
+                          report_progress=lambda **kw: reports.append(kw["deadline_in_s"]))
+    if event == "slow":
+        managed_wan._await_listener(ctx, proc)
+        assert clock[0] == 135 and reports == [managed_wan.STARTUP_SECONDS+15, 120]
+    elif event == "cancel":
+        with pytest.raises(JobCancelled):
+            managed_wan._await_listener(ctx, proc)
+        assert clock[0] == 2
+    else:
+        code = "COMFY_LOCAL_START_FAILED" if event == "exit" else "COMFY_LOCAL_START_TIMEOUT"
+        with pytest.raises(PermanentJobError, match=code):
+            managed_wan._await_listener(ctx, proc)
+        assert clock[0] == (1 if event == "exit" else managed_wan.STARTUP_SECONDS)

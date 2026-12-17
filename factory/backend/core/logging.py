@@ -23,6 +23,9 @@ _SECRET_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 _SECRET_VALUE_RES = (
+    # URLs in transport errors and stringified key/value pairs inside exception text.
+    re.compile(r"(?i)[?&](?:access_token|refresh_token|id_token|token|key|api[_-]?key|client_secret|code|code_verifier|signature|sig)=[^&\s#]+"),
+    re.compile(r"""(?i)\b(?:access_token|refresh_token|id_token|api[_-]?key|client_secret|code_verifier|password|authorization|cookie)\b["']?\s*[:=]\s*[^\r\n]+"""),
     re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),          # OpenAI-style keys
     re.compile(r"\bsk-ant-[A-Za-z0-9_-]{16,}"),      # Anthropic-style keys
@@ -58,6 +61,7 @@ def configure_logging(logs_dir: Path | None = None, level: str = "INFO", *, file
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.format_exc_info,
         redact_secrets,
     ]
 

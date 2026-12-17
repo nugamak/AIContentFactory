@@ -261,7 +261,7 @@ def test_desktop_permission_after_scan_and_replay(found, monkeypatch):
 
 
 def test_local_original_blocks_pending_mirror_before_any_get(found, tmp_path):
-    from fastapi.testclient import TestClient
+    from tests.loopback_client import TestClient
     from test_pipeline_ingest import finalize, staged_upload
     from factory.backend.api.app import create_app
 
