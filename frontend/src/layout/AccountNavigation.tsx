@@ -49,7 +49,14 @@ export function AccountRail({ label, current, nested, children }: RailProps) {
       const selected = links.findIndex(a => a.matches("[aria-current]"));
       align(Math.max(0, selected));
     };
+    // Only settle a user scroll. Browser scrolling to a link before a pointer
+    // click must not shift that link between pointerdown and pointerup.
+    let scrolling = false;
+    const markScroll = () => { scrolling = true; };
+    const wheel = (event: WheelEvent) => { if (event.deltaX || event.shiftKey) markScroll(); };
     const settle = () => {
+      if (!scrolling) return;
+      scrolling = false;
       const links = Array.from(items.querySelectorAll("a"));
       const target = links.findIndex(link => link.offsetLeft + link.offsetWidth / 2 > rail.scrollLeft);
       if (target >= 0 && Math.abs(links[target]!.offsetLeft - rail.scrollLeft) > 1) align(target);
@@ -57,10 +64,14 @@ export function AccountRail({ label, current, nested, children }: RailProps) {
     const observer = new ResizeObserver(update);
     observer.observe(rail.parentElement!);
     observer.observe(items);
+    rail.addEventListener("wheel", wheel, { passive: true });
+    rail.addEventListener("touchmove", markScroll, { passive: true });
     rail.addEventListener("scrollend", settle);
     update();
     return () => {
       observer.disconnect();
+      rail.removeEventListener("wheel", wheel);
+      rail.removeEventListener("touchmove", markScroll);
       rail.removeEventListener("scrollend", settle);
     };
   }, [current, t, overflow]);
@@ -72,6 +83,7 @@ export function AccountRail({ label, current, nested, children }: RailProps) {
       </Button>}
       <div className="account-rail__viewport" ref={viewport}>
         <div className="account-rail__items" onFocus={event => {
+          if (!event.target.matches(":focus-visible")) return;
           const index = Array.from(event.currentTarget.children).indexOf(event.target);
           if (index >= 0 && (index < page.current.first || index > page.current.last)) align(index);
         }} onKeyDown={event => {
