@@ -152,7 +152,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert api.post(url, headers=UI, json=launch).json() == manual
         conflict = api.post(url, headers=UI, json={**launch, "appearance": "Other engine"})
         assert conflict.status_code == 409 and "EPISODE_APPEARANCE_ALREADY_PINNED" in conflict.text
-        assert api.get(url).json()["episodes"][0]["appearance"] == {"version": "wan-appearance/1", "description": look}
+        assert api.get(url).json()["episodes"][0]["appearance"] == {"version": "wan-appearance/2", "description": look}
     trigger = social_daily.tick(tick)
     queue.complete(tick.lease, trigger)
     parent = trigger["episode_job_id"]
@@ -273,6 +273,8 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert (look or "One green train") in prompt
         if look:
             assert "One green train" not in prompt and proposal["visual"]["subject"] == "One green train"
+            if i != 1:
+                assert prompt.startswith(proposal["visual"]["cues"][i].rstrip(". ") + ". " + look)
             assert "spots" not in graph["5"]["inputs"]["text"]
             assert request["extra_data"]["factory_shot"]["sequence"]["appearance"]["description"] == look
         assert proposal["visual"]["cues"][i] in graph["4"]["inputs"]["text"]

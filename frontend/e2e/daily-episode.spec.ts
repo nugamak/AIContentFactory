@@ -52,7 +52,7 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     }
     if (path === request) {
       return route.fulfill({ json: { episodes: starts.length ? [{ job_id: "episode", entry_id: "entry", state, reason,
-        ...(withLook ? { appearance: { version: "wan-appearance/1", description: "Golden balloon" } } : {}),
+        ...(withLook ? { appearance: { version: "wan-appearance/2", description: "Golden balloon" } } : {}),
         scenes: { a: "COMPLETED", b: "RUNNING", c: "QUEUED" },
         progress: state !== "COMPLETED" ? { phase: "SCENES" } : {
           phase: "READY", review: { run_id: "run", item_id: "item" }, master: "master",

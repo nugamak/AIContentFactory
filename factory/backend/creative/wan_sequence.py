@@ -23,7 +23,7 @@ def appearance_spec(description, policy):
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 '-]*(?:, [A-Za-z0-9][A-Za-z0-9 '-]*)*", description)
             or not re.search("[A-Za-z]", description) or description != " ".join(description.split())):
         daily.fail("EPISODE_APPEARANCE_INVALID", 422)
-    return {"version": "wan-appearance/1", "description": description}
+    return {"version": "wan-appearance/2", "description": description}
 
 
 def _job(conn, account, entry, job, stage, *, completed=True):
@@ -99,6 +99,8 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     graph["5"]["inputs"]["text"] = (
         "text, captions, logos, people, cuts, flicker, duplicate subjects, still frame, distortion, morphing")
     if not sources:
+        if fixed:
+            graph["4"]["inputs"]["text"] = _action_prompt(visual, index, action_first=True)
         return
     # Hold the subject from the first shot and continue from the last visible frame.
     # VACE downsamples the time mask. Two leading samples cover its first latent.
@@ -150,16 +152,21 @@ def _vertical_travel(subject: str, cue: str) -> int:
     return 1 if action[0].startswith("descend") or "downward" in action[0] else -1
 
 
-def _finish_motion(graph, visual, index, direction, *, fixed=False):
-    """Free the final movement after the middle shot has stabilized the subject."""
+def _action_prompt(visual, index, *, action_first, fixed=True):
+    # A portrait-first opening held the actor in place even with an explicit walk cue.
     subject = visual["subject"]
     if not fixed:
         subject = subject.partition(",")[0].strip() or subject
     cue = visual["cues"][index].rstrip(". ")
-    action = f"{cue}. {subject}" if direction else f"{subject}. {cue}"
-    graph["4"]["inputs"]["text"] = (
+    action = f"{cue}. {subject}" if action_first else f"{subject}. {cue}"
+    return (
         f"{action}. {visual['setting']}. "
         "One fluid action. Full body in frame, moving naturally, fixed camera, consistent lighting and colors.")
+
+
+def _finish_motion(graph, visual, index, direction, *, fixed=False):
+    """Free the final movement after the middle shot has stabilized the subject."""
+    graph["4"]["inputs"]["text"] = _action_prompt(visual, index, action_first=bool(direction) or fixed, fixed=fixed)
     graph["5"]["inputs"]["text"] = (
         "morphing, stretching, growing, shrinking, discoloration, spots, smears, "
         "new objects, duplication, distortion, jump cut, zoom, flicker, still image, text, logo, people")
