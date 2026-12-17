@@ -1,14 +1,13 @@
-import { ArrowRight, CalendarDays, Compass, Pause, Play, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, ShieldCheck, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useParams } from "react-router-dom";
-import { errorMessage } from "../api/client";
-import { useAccount, useConnections, useSetAccountStatus } from "../api/hooks";
+import { useAccount, useConnections } from "../api/hooks";
 import type { Account } from "../api/types";
 import { useBrandingProfile } from "../components/AccountCard";
-import { PageHeader } from "../components/PageHeader";
-import { Badge, Button, ButtonLink, Callout, Card, PlatformMark, SkeletonRows } from "../components/primitives";
+import { AccountRail } from "../layout/AccountNavigation";
+import { MANAGEMENT_TABS as TABS } from "../layout/nav";
+import { Badge, ButtonLink, Callout, Card, PlatformMark, SkeletonRows } from "../components/primitives";
 import { ErrorState } from "../components/states";
-import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { StartRun } from "../ingest/StartRun";
 import { accountPath } from "../layout/AccountContext";
@@ -17,7 +16,6 @@ import { NotFound } from "./NotFound";
 import { YouTubeChannels } from "./YouTubeChannels";
 
 /** The sections this page renders itself; Discovery, Content and Branding are pages of their own. */
-const TABS = ["overview", "platforms", "schedule", "budget", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 function Kv({ rows }: { rows: [string, ReactNode][] }) {
@@ -173,54 +171,27 @@ export function AccountDetail() {
   const { t, f } = useI18n();
   const { slug = "", tab = "overview" } = useParams();
   const query = useAccount(slug);
-  const setStatus = useSetAccountStatus();
-  const toast = useToast();
 
   if (!(TABS as readonly string[]).includes(tab)) return <NotFound />;   // a mistyped section is not the overview
   if (query.isPending) return <Card><SkeletonRows rows={8} /></Card>;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const a = query.data;
   const x = t.account;
-  const paused = a.status === "PAUSED";
   const current = tab as Tab;
   const override = a.overrides[0];
 
   return (
     <>
-      <PageHeader
-        eyebrow={x.eyebrow}
-        title={
-          <span className="row" style={{ gap: 12 }}>
-            {a.name}
-            <Badge tone={paused ? "warn" : "ok"}>{t.enums.accountStatus[a.status]}</Badge>
-          </span>
-        }
-        description={`${a.niche} · ${t.enums.mode[a.discovery.mode]}${override ? ` · ${override.topic ?? t.accounts.oneTimeRequest} (${t.enums.scope[override.scope]})` : ""}`}
-        actions={
-          <>
-            <ButtonLink to={accountPath(a.slug, "discovery")} icon={<Compass />}>
-              {t.accounts.discovery}
-            </ButtonLink>
-            <Button
-              variant={paused ? "primary" : "default"}
-              icon={paused ? <Play /> : <Pause />}
-              disabled={setStatus.isPending}
-              onClick={() =>
-                setStatus.mutate({ slug: a.slug, status: paused ? "ACTIVE" : "PAUSED" }, { onError: (e) => toast("error", x.statusNotChanged, errorMessage(e)) })
-              }
-            >
-              {paused ? t.accounts.resume : t.accounts.pause}
-            </Button>
-          </>
-        }
-      />
-      <nav className="tabs" aria-label={f(x.sections, { name: a.name })}>
+      <AccountRail nested label={f(x.sections, { name: a.name })} current={current}>
         {TABS.map((key) => (
           <NavLink key={key} to={accountPath(a.slug, key)} className={() => `tab${current === key ? " active" : ""}`} aria-current={current === key ? "page" : undefined}>
             {x.tabs[key]}
           </NavLink>
         ))}
-      </nav>
+      </AccountRail>
+      <p className="account-summary">
+        {`${a.niche} · ${t.enums.mode[a.discovery.mode]}${override ? ` · ${override.topic ?? t.accounts.oneTimeRequest} (${t.enums.scope[override.scope]})` : ""}`}
+      </p>
       {current === "overview" && <Overview a={a} />}
       {current === "platforms" && <Platforms a={a} />}
       {current === "schedule" && <Schedule a={a} />}

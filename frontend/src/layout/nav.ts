@@ -2,6 +2,7 @@ import {
   Bot,
   Clapperboard,
   CalendarDays,
+  CalendarRange,
   ChartColumn,
   CircleUser,
   Compass,
@@ -16,6 +17,8 @@ import {
   Palette,
   Plug,
   Radio,
+  PanelsTopLeft,
+  ScanFace,
   ScrollText,
   Server,
   Settings,
@@ -23,6 +26,7 @@ import {
   Sparkles,
   Users,
   Wallet,
+  WandSparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -46,14 +50,16 @@ export interface NavItem {
  * unless the owner asks for them, and they keep their routes (spec §7).
  */
 export const UPCOMING: (NavItem & { key: UpcomingKey; soon: number })[] = [
-  { to: "planner", key: "planner", icon: CalendarDays, soon: 13 },
-  { to: "generators", key: "generators", icon: Sparkles, soon: 16 },
-  { to: "templates", key: "templates", icon: LayoutTemplate, soon: 11 },
+  { to: "planner", key: "planner", icon: CalendarRange, soon: 13 },
+  { to: "generators", key: "generators", icon: WandSparkles, soon: 16 },
+  { to: "templates", key: "templates", icon: PanelsTopLeft, soon: 11 },
   { to: "analytics", key: "analytics", icon: ChartColumn, soon: 13 },
   { to: "experiments", key: "experiments", icon: FlaskConical, soon: 14 },
   { to: "learning", key: "learning", icon: Brain, soon: 14 },
   { to: "community", key: "community", icon: MessagesSquare, soon: 0 },
 ];
+
+export const MANAGEMENT_TABS = ["overview", "platforms", "schedule", "budget", "settings"] as const;
 
 /** Sections of one Content Account; they live under /a/&lt;slug&gt;/ (spec §7 scope list). */
 export const ACCOUNT_NAV: NavItem[] = [
@@ -63,7 +69,7 @@ export const ACCOUNT_NAV: NavItem[] = [
   { to: "autopilot", key: "autopilot", icon: Bot },
   { to: "discovery", key: "discovery", icon: Compass },
   { to: "creative-library", key: "creativeLibrary", icon: LayoutTemplate },
-  { to: "avatar", key: "avatarStudio", icon: Bot },
+  { to: "avatar", key: "avatarStudio", icon: ScanFace },
   { to: "review", key: "review", icon: Clapperboard },
   { to: "content", key: "content", icon: Library },
   { to: "social", key: "socialHub", icon: Radio },
