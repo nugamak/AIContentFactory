@@ -16,7 +16,7 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type AutoPolicy={continuity?:"wan-linked/1"|"wan-linked/2"|"wan-linked/3";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type AutoPolicy={continuity?:"wan-linked/1"|"wan-linked/2"|"wan-linked/3"|"wan-linked/4";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
 type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
   automation?:AutoPolicy|null};
@@ -212,14 +212,15 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
           onChange={event => {
             const updated = {...policy};
             const value = event.target.value;
-            if (value !== "wan-linked/2" && value !== "wan-linked/3") delete updated.writer_seed;
-            if (value === "wan-linked/1" || value === "wan-linked/2" || value === "wan-linked/3") updated.continuity = value;
+            if (value !== "wan-linked/2" && value !== "wan-linked/3" && value !== "wan-linked/4") delete updated.writer_seed;
+            if (value === "wan-linked/1" || value === "wan-linked/2" || value === "wan-linked/3" || value === "wan-linked/4") updated.continuity = value;
             else delete updated.continuity;
             if (event.target.value !== previewProfile) updated.wan_profile = detailProfile;
             else delete updated.wan_profile;
             setDraft({...values,automation:updated});
           }}>
           <option value={previewProfile}>{t("Быстрое превью · 144 × 256 · 4 шага","Fast preview · 144 × 256 · 4 steps")}</option>
+          <option value="wan-linked/4">{t("Связанные сцены · плавное движение и проверка речи · 288 × 512", "Connected shots · smooth motion and speech check · 288 × 512")}</option>
           <option value="wan-linked/3">{t("Связанные сцены · движение и дикция · 288 × 512", "Connected shots · motion and diction · 288 × 512")}</option>
           <option value="wan-linked/2">{t("Связанные сцены · чёткая речь и стабильный объект · 288 × 512", "Connected shots · clear speech and steady subject · 288 × 512")}</option>
           <option value="wan-linked/1">{t("Связанные сцены по теме · 288 × 512", "Connected shots from a topic · 288 × 512")}</option>
@@ -233,11 +234,15 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
         ) : t("Это размер исходных дублей. Детальные сцены требуют больше времени и видеопамяти. Меняйте профиль после окончания текущего выпуска.",
           "These are source take dimensions. More detail needs more time and VRAM. Change profiles after the current episode finishes.")}
       </p>
+      {policy.continuity==="wan-linked/4" && <p className="muted">{t(
+        "Сначала Piper проверит длину реплик. Если Денис говорит дольше 5 секунд, он повторит реплику в обычном темпе. При монтаже FFmpeg добавит промежуточные кадры внутри каждой сцены с 5 до 24 кадр/с. В Review проверьте контуры движущихся предметов.",
+        "Piper checks each line before video generation. If a line by Denis exceeds five seconds, Piper retries it at normal speed. FFmpeg interpolates each shot from 5 to 24 fps. Check moving edges in Review."
+      )}</p>}
       {policy.continuity==="wan-linked/3" && <p className="muted">{t(
         "Wan получает больше свободы для движения. Подсказки для сложных слов меняют только озвучку голосом Дениса. В Review проверьте речь и детали объекта.",
         "Wan has more freedom to move the subject. Pronunciation hints affect only the Denis voice. Check speech and subject details in Review."
       )}</p>}
-      {(policy.continuity==="wan-linked/2" || policy.continuity==="wan-linked/3") && <details>
+      {(policy.continuity==="wan-linked/2" || policy.continuity==="wan-linked/3" || policy.continuity==="wan-linked/4") && <details>
         <summary>{t("Повторяемость сценария Qwen", "Reproducing a Qwen script")}</summary>
         <Field htmlFor="daily-writer-seed" label={t("Seed Qwen для сравнения · необязательно", "Qwen seed for comparison · optional")}>
           <input className="input" type="number" id="daily-writer-seed" min={0} max={2147483647} step={1}

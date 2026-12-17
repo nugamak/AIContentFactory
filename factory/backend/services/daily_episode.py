@@ -177,6 +177,10 @@ def _preflight(ctx, packet):
         banner = p["policy"].get("partner_banner")
         if banner:
             reference_cut._banner(conn, p["slug"], banner, with_bytes=True)
+    if p["policy"].get("continuity") == daily_script.local_script.SMOOTH:
+        tools = ffmpeg.locate(ctx.settings.ffmpeg_candidates())
+        if not tools or not {"minterpolate", "tpad"} <= ffmpeg.list_names(tools, "-filters"):
+            daily.fail("EPISODE_INTERPOLATION_UNAVAILABLE")
     daily_assembly._space(ctx.settings, ctx.temp_dir)
     daily_assembly._space(ctx.settings, ctx.settings.db_path.parent)
 
@@ -274,6 +278,7 @@ def _linked_speech(continuity):
         daily_script.local_script.LINKED: tts.STABLE_LINE,
         daily_script.local_script.STABLE: tts.CLEAR_LINE,
         daily_script.local_script.NATURAL: tts.ARTICULATE_LINE,
+        daily_script.local_script.SMOOTH: tts.ARTICULATE_LINE,
     }[continuity]
 
 
@@ -287,14 +292,27 @@ def _line(ctx, packet, scene):
         recipe = p["policy"].get("speech_recipe") if p.get("motion") else None
         if p["policy"].get("continuity") and direction["voice"] == "piper-denis-ru/1":
             recipe = _linked_speech(p["policy"]["continuity"])
-        audio = speech.synthesize(ctx.settings, direction["voice"], direction["text"], direction["seconds"],
-                                  **({"recipe": recipe} if recipe else {}))
+        args = (ctx.settings, direction["voice"], direction["text"], direction["seconds"])
+        try:
+            audio = speech.synthesize(*args, **({"recipe": recipe} if recipe else {}))
+        except speech.LineOverrun:
+            if (p["policy"].get("continuity") != daily_script.local_script.SMOOTH
+                    or recipe != speech.piper_speech.ARTICULATE_LINE):
+                raise
+            ctx.check_cancelled()
+            recipe = speech.piper_speech.NORMAL_PACE
+            try:
+                audio = speech.synthesize(*args, recipe=recipe)
+            except speech.LineOverrun:
+                daily.fail("EPISODE_DIALOGUE_TOO_LONG", 422)
+        direction["recipe"] = recipe
     except avatar.AvatarError as exc:
         daily.fail(exc.code, exc.status)
     return direction, audio
 
 
-def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
+def _record_lines(ctx, state, packet, shots, choices=None):
+    """Checkpoint each verified WAV independently. No SQLite lock is held during Piper."""
     p = ctx.payload
     rights = p["policy"]["rights"]
     evidence = p["policy"]["evidence"]
@@ -304,8 +322,10 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
         if scene in state["lines"]:
             continue
         direction, audio = _line(ctx, packet, scene)
-        line = {"digest": sha256_hex(audio), "scene_id": scene, "visual_sha256": choices[scene], "push_in": False,
+        line = {"digest": sha256_hex(audio), "scene_id": scene, "push_in": False,
                 "rights": rights, "evidence": evidence, "caption": direction["text"] if p["policy"]["captions"] else ""}
+        if choices is not None:
+            line["visual_sha256"] = choices[scene]
         with write_transaction(ctx.engine) as conn:
             _fence(ctx, conn)
             blob = CreativeReference.__table__
@@ -314,7 +334,7 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
                                                    data=audio, media_type="audio/wav"))
             if p["policy"].get("continuity") in daily_script.local_script.SEEDED_POLICIES:
                 tts = speech.piper_speech
-                recipe = _linked_speech(p["policy"]["continuity"])
+                recipe = direction["recipe"]
                 state.setdefault("speech", {})[scene] = {
                     "voice": direction["voice"], "wav_sha256": line["digest"],
                     **({"recipe": recipe,
@@ -323,9 +343,52 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
                 }
             state["lines"][scene] = line
             conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
+
+
+def _check_recordings(ctx, state, packet, shots):
+    """Do not silently regenerate or reassign a missing or altered line after restart."""
+    p = ctx.payload
+    expected = {shot["scene_id"] for shot in shots}
+    if set(state["lines"]) != expected or set(state.get("speech", {})) != expected:
+        daily.fail("EPISODE_DIALOGUE_CHANGED")
+    with ctx.engine.connect() as conn:
+        directions = daily_dialogue.directions(conn, ctx.settings, p["slug"], packet)
+        for shot in shots:
+            key = shot["scene_id"]
+            direction = directions.get(key)
+            line = state["lines"].get(key)
+            stamp = state.get("speech", {}).get(key)
+            if (not line or not stamp or not direction or line.get("scene_id") != key or line.get("push_in") is not False
+                    or stamp.get("voice") != direction["voice"] or stamp.get("wav_sha256") != line["digest"]
+                    or line["rights"] != p["policy"]["rights"] or line["evidence"] != p["policy"]["evidence"]
+                    or line["caption"] != (direction["text"] if p["policy"]["captions"] else "")):
+                daily.fail("EPISODE_DIALOGUE_CHANGED")
+            if direction["voice"] == "piper-denis-ru/1":
+                tts = speech.piper_speech
+                recipe = stamp.get("recipe")
+                if (recipe not in (tts.ARTICULATE_LINE, tts.NORMAL_PACE)
+                        or stamp.get("input_sha256") != sha256_hex(tts.project(direction["text"], recipe).encode())):
+                    daily.fail("EPISODE_DIALOGUE_CHANGED")
+            _, audio = reference_cut._narration(conn, p["slug"], (line["digest"], line["rights"], line["evidence"]),
+                                                 with_bytes=True)
+            if audio["sample_count"] > audio["sample_rate"] * direction["seconds"]:
+                daily.fail("EPISODE_DIALOGUE_TOO_LONG", 422)
+
+
+def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
+    p = ctx.payload
+    smooth = p["policy"].get("continuity") == daily_script.local_script.SMOOTH
+    if smooth:
+        _check_recordings(ctx, state, packet, shots)
+        for scene, line in state["lines"].items():
+            line["visual_sha256"] = choices[scene]
+    else:
+        _record_lines(ctx, state, packet, shots, choices)
     body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
             "choices": [choices[s["scene_id"]] for s in shots], "narration": None,
             "lines": list(state["lines"].values()), "partner_banner": p["policy"].get("partner_banner")}
+    if smooth:
+        body["cadence"] = reference_cut.SMOOTH_CADENCE
     return daily_assembly.enqueue(ctx.engine, p["slug"], p["entry_id"], body, fence=fence)["job_id"]
 
 
@@ -387,6 +450,11 @@ def run(ctx):
         packet = daily.production_packet(ctx.engine, slug, entry)
     with ctx.engine.connect() as conn:
         _, shots, _, _ = reference_cut._context(conn, slug, packet)
+    smooth = policy.get("continuity") == daily_script.local_script.SMOOTH
+    if smooth and not state["scenes"]:
+        state["phase"] = "DIALOGUE"
+        _save(ctx, state)
+        _record_lines(ctx, state, packet, shots)
     if len(state["scenes"]) < len(shots):
         for shot in shots:
             scene = shot["scene_id"]
@@ -397,6 +465,11 @@ def run(ctx):
                 if not _child(ctx, state["scenes"][prior], comfy_wire.STAGE, "SCENE"):
                     raise ResourceUnavailable("EPISODE_WAITING_SCENES", retry_after_s=4)
             ctx.check_cancelled()
+            if smooth:
+                _check_recordings(ctx, state, packet, shots)
+                if state["phase"] == "DIALOGUE":
+                    state["phase"] = "SCENES"
+                    _save(ctx, state)
             body = {"packet_sha256": packet["packet_sha256"], "scene_id": scene, "confirmed": True,
                     "profile": p["policy"].get("wan_profile", daily_comfy.PROFILE),
                     "rights": p["policy"]["rights"], "evidence": p["policy"]["evidence"]}
@@ -416,8 +489,9 @@ def run(ctx):
     if len(choices) != len(shots):
         raise ResourceUnavailable("EPISODE_WAITING_SCENES", retry_after_s=3)
     if "assembly_job" not in state:
-        state["phase"] = "DIALOGUE"
-        _save(ctx, state)
+        if not smooth:
+            state["phase"] = "DIALOGUE"
+            _save(ctx, state)
         state["assembly_job"] = _prepare_assembly(ctx, state, packet, shots, choices, fence=fence)
         state["phase"] = "ASSEMBLY"
         _save(ctx, state)

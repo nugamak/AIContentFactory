@@ -23,6 +23,9 @@ const FAILURES: readonly JobState[] = ["FAILED", "DEAD_LETTER"];
 function useEpisodeGuidance() {
   const t = useLocalCopy();
   return {
+    EPISODE_DIALOGUE_TOO_LONG: t("Реплика длиннее 5 секунд даже в обычном темпе. Генерация видео не началась. Сократите реплику для ручной сборки.", "A line exceeds five seconds even at normal speed. No video was generated. Shorten it for manual assembly."),
+    EPISODE_DIALOGUE_CHANGED: t("Запись не соответствует сохранённой сцене. Проверьте версию плана и озвучку.", "A recording no longer matches the saved shot. Check the storyboard revision and voice."),
+    EPISODE_INTERPOLATION_UNAVAILABLE: t("FFmpeg не поддерживает плавное движение. Для следующего выпуска выберите профиль «Движение и дикция».", "FFmpeg lacks motion interpolation. Select Motion and diction for the next episode."),
     EPISODE_SOURCE_CHANGED: t("Исходный дубль изменился или его права отозваны. Проверьте материалы выпуска.", "An earlier take changed or lost its permission. Check the episode inputs."),
     EPISODE_PROFILE_PAUSED: t("Профиль приостановлен. Включите и сохраните тот же профиль, чтобы продолжить.", "The profile is paused. Enable and save the same profile to continue."),
     EPISODE_LOCAL_GPU_REQUIRED: t("Ожидание GPU. Проверьте GPU-воркер и доступность локального ComfyUI. Задание продолжит попытки из очереди.", "Waiting for a GPU. Check the GPU worker and local ComfyUI. The queued job will retry."),

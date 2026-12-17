@@ -45,6 +45,7 @@ def verified_paths(settings: Settings, profile: str) -> tuple[Path, Path, Path]:
 STABLE_LINE = "piper-denis-stable/1"
 CLEAR_LINE = "piper-denis-clear/1"
 ARTICULATE_LINE = "piper-denis-articulate/1"
+NORMAL_PACE = "piper-denis-articulate-normal/1"
 
 # Narrow pronunciation overrides for the pinned Denis release. Combining acute
 # is eSpeak stress, [[...]] is a fixed Piper phoneme hint for a swallowed onset.
@@ -84,7 +85,7 @@ def articulate_input(text: str) -> str:
 
 
 def project(text: str, recipe: str) -> str:
-    return {CLEAR_LINE: clear_input, ARTICULATE_LINE: articulate_input}[recipe](text)
+    return {CLEAR_LINE: clear_input, ARTICULATE_LINE: articulate_input, NORMAL_PACE: articulate_input}[recipe](text)
 
 
 def _project(text: str, *, articulate: bool) -> str:
@@ -126,13 +127,13 @@ def render(settings: Settings, profile: str, text: str, output: Path, *, recipe:
         source = output.with_name("line.txt")
         args = ["--model", str(model), "--input-file", source.name, "--output-file", output.name]
         if recipe is not None:
-            if recipe not in (STABLE_LINE, CLEAR_LINE, ARTICULATE_LINE) or profile != "piper-denis-ru/1":
+            if recipe not in (STABLE_LINE, CLEAR_LINE, ARTICULATE_LINE, NORMAL_PACE) or profile != "piper-denis-ru/1":
                 raise AvatarError("AVATAR_TTS_UNCONFIGURED", 422)
             # Fixed phoneme durations and noise. Leave headroom for resampling and AAC.
             args.extend(["--noise-scale", "0", "--noise-w-scale", "0", "--volume", "0.60"])
-            if recipe in (CLEAR_LINE, ARTICULATE_LINE):
+            if recipe in (CLEAR_LINE, ARTICULATE_LINE, NORMAL_PACE):
                 text = project(text, recipe)
-                args.extend(["--length-scale", "1.06"])
+                args.extend(["--length-scale", "1.0" if recipe == NORMAL_PACE else "1.06"])
         source.write_text(text, encoding="utf-8")
         result = ffmpeg.run(exe, args, cwd=output.parent, timeout=45)
         if not result.ok:

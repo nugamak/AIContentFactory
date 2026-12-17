@@ -11,13 +11,17 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from factory.backend.avatar import piper_speech, service
-from factory.backend.avatar.audio import MAX_WAV_BYTES, pcm
+from factory.backend.avatar.audio import MAX_WAV_BYTES, AudioTooLong, pcm
 from factory.backend.avatar.speech_paths import local_speech_file
 from factory.backend.core.atomic import sha256_file
 from factory.backend.creative.contracts import VoiceProfile
 from factory.backend.settings import Settings
 
 _VOICES: dict[VoiceProfile, str] = {"espeak-ru/1": "ru", "espeak-en-us/1": "en-us"}
+
+
+class LineOverrun(service.AvatarError):
+    """Keep the original API error while allowing a bounded local pacing retry."""
 
 
 class SpeechRequest(BaseModel):
@@ -98,6 +102,8 @@ def synthesize(settings: Settings, profile: VoiceProfile, text: str, seconds: in
         samples, _, _ = pcm(data, seconds)
         if not any(samples):
             raise ValueError("No speech samples")
+    except AudioTooLong as exc:
+        raise LineOverrun("AVATAR_TTS_WAV_INVALID", 422) from exc
     except ValueError as exc:
         raise service.AvatarError("AVATAR_TTS_WAV_INVALID", 422) from exc
     return data

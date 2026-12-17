@@ -141,6 +141,17 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     await page.reload();
     await expect(quality).toHaveValue("wan-linked/3");
     await expect(seed).toHaveValue("0");
+    await quality.selectOption("wan-linked/4");
+    await expect(daily.getByText(/Piper checks each line before video generation/)).toBeVisible();
+    const smooth = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
+    await save.click();
+    expect((await smooth).postDataJSON().automation).toMatchObject({
+      continuity:"wan-linked/4", writer_seed:0, wan_profile:"wan-gguf-288x512/1"
+    });
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(quality).toHaveValue("wan-linked/4");
+    await expect(seed).toHaveValue("0");
     await quality.selectOption("wan-linked/1");
     await expect(seed).toHaveCount(0);
     const reverted = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));

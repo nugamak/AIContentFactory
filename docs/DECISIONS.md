@@ -658,3 +658,13 @@ Match the generated lines, visual cues and actual plan digest before attributing
 differences to the recipe. A scene's visible movement must be distinguishable from
 a camera move or a change of exposure. Inspect the final audio as well as local
 transcript differences. Neither test takes a Review decision for the owner.
+
+## 2026-12-17 — Check speech before local Wan and version the shot cadence
+
+Keep the existing Daily coordinator, accounts, queue and Review. The optional
+linked revision 4 checkpoints speech before video to avoid spending three GPU
+jobs on an unusable script. Only verified duration overruns qualify for a
+single Denis reading at normal pace. Prior editions keep their render rules.
+Bind interpolation to the assembly request, segment cache and receipt. Estimate
+motion only inside one take. Compare like-for-like writer inputs, source video
+and WAV hashes before attributing a visual difference to the edit.
