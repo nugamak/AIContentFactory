@@ -155,10 +155,14 @@ internal static class Setup {
     [STAThread]
     static void Main() {
         Application.EnableVisualStyles();
+        Application.Run(CreateForm());
+    }
+
+    internal static Form CreateForm() {
         var form = new Form { Text = "KadrDeck · Windows Beta", Width = 540, Height = Discovery ? 468 : 370,
                               FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                               Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
-        var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
+        var note = new Label { Left = 18, Top = 18, AutoSize = true, MaximumSize = new System.Drawing.Size(490, 0),
             Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
         var gpu = new CheckBox { Left = 18, Top = 78, Width = 490, Height = 24,
             Text = Cycle.Length == 0 ? "Локальная GPU на один запуск · продолжить очередь GPU"
@@ -251,6 +255,6 @@ internal static class Setup {
                 } finally { form.Enabled = true; }
             };
         }
-        Application.Run(form);
+        return form;
     }
 }
