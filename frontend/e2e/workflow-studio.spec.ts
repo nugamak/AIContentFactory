@@ -1,0 +1,255 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+
+test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+const path = "/a/gaming/workflow-studio";
+const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+const selectAccount = (p: Page) => p.locator(".wf-top select");
+const menu = (p: Page) => button(p, "Workflow actions").click();
+const check = (p: Page) => button(p, "Check").click();
+const dismiss = (p: Page) => p.keyboard.press("Escape");
+const start = (p: Page, key: string) => p.locator('[data-template="' + key + '"]').click();
+
+test.beforeEach(async ({ page }) => {
+  const fixtures = fixtureResponses();
+  fixtures["/api/accounts"] = ["gaming", "food"].map((slug) => ({
+    slug,
+    id: "test-" + slug,
+    name: slug,
+    status: "ACTIVE",
+  }));
+  fixtures["/api/accounts/food/review/inbox"] = { runs: [] };
+  fixtures["/api/queue/jobs"] = {
+    jobs: [
+      { account_id: "test-food", id: "private-job", stage: "Other account", state: "RUNNING" },
+      { account_id: "test-gaming", id: "own-job", stage: "Local stage", state: "COMPLETED" },
+    ],
+    pipeline: [],
+  };
+  fixtures["/api/providers"] = { gateway: { state: "NOT_CONNECTED" }, routing_mode: { mode: "LOCAL" } };
+  for (const slug of ["gaming", "food"]) {
+    const root = "/api/accounts/" + slug;
+    fixtures[root + "/social"] = { mode: "MOCK", connections: [] };
+    fixtures[root + "/social/autopilot"] = {
+      daily: null,
+      session: { workers: [], paused: true, cycle: false },
+    };
+  }
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (r.method() !== "GET" || url.origin !== new URL(test.info().project.use.baseURL!).origin) {
+      errors.push(r.method() + " " + url.pathname);
+      return route.abort();
+    }
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (!(url.pathname in fixtures)) {
+      errors.push(url.pathname);
+      return route.abort();
+    }
+    return route.fulfill({ json: fixtures[url.pathname] });
+  });
+  await page.goto(path);
+  await expect(page.locator(".wf-intro")).toBeVisible();
+  test.info().annotations.push({ type: "fixture", description: "Read-only Factory responses" });
+  audits.set(page, errors);
+});
+const audits = new WeakMap<Page, string[]>();
+test.afterEach(async ({ page }) => {
+  expect(audits.get(page)).toEqual([]);
+});
+
+test("check the brief, inspect real destinations, separate runs from graph checks", async ({ page: p }) => {
+  await start(p, "story");
+  await check(p);
+  await expect(p.getByRole("dialog")).toContainText("Enter a brief");
+  await dismiss(p);
+  await p.locator(".wf-inspect textarea").fill("A paper boat");
+  await check(p);
+  await expect(p.locator("dialog a").first()).toHaveAttribute("href", "/a/gaming/workspace?tab=agent");
+  await expect(p.locator("dialog a[download]")).toHaveAttribute(
+    "href",
+    "data:text/plain;charset=utf-8,A%20paper%20boat",
+  );
+  await button(p, "View history").click();
+  await expect(p.locator(".wf-history")).toContainText("Local stage");
+  await expect(p.locator(".wf-history")).not.toContainText("Other account");
+  await button(p, "Editor").click();
+  await p.locator("[data-kind=video]").click();
+  await expect(p.locator(".wf-inspect")).toContainText("NOT_CONNECTED");
+  await expect(p.locator(".wf-inspect a").last()).toHaveAttribute("href", "/a/gaming/daily");
+  await p.locator("[data-kind=review]").click();
+  await button(p, "Account results").click();
+  await expect(p.locator(".wf-shelf a").first()).toHaveAttribute(
+    "href",
+    "/a/gaming/review?run=fixture-run&clip=fixture-clip-0",
+  );
+  await expect(p.locator(".wf-shelf video")).toHaveCount(0);
+});
+
+test("copy layout only, switch accounts, restore a checkpoint, duplicate and unarchive", async ({
+  page: p,
+}) => {
+  await start(p, "story");
+  const input = p.locator(".wf-inspect textarea");
+  await input.fill("Game concept");
+  await button(p, "Save version").click();
+  await input.fill("Second concept");
+  await menu(p);
+  await button(p, "Copy to account").click();
+  await button(p, "Create copy").click();
+  await expect(selectAccount(p)).toHaveValue("food");
+  await expect(input).toHaveValue("");
+  await expect(p.locator(".wf-tile")).toHaveCount(7);
+  await input.fill("Food concept");
+  await selectAccount(p).selectOption("gaming");
+  await expect(input).toHaveValue("Second concept");
+  await p.reload();
+  await expect(input).toHaveValue("Second concept");
+  await button(p, "Versions").click();
+  await p.locator("dialog button").filter({ hasText: "Restore" }).first().click();
+  await expect(input).toHaveValue("Game concept");
+  await menu(p);
+  await button(p, "Rename").click();
+  await p.locator("dialog input").fill("First story");
+  await button(p, "Save").click();
+  await menu(p);
+  await button(p, "Duplicate").click();
+  await expect(p.locator(".wf-toolbar h1")).toHaveText("First story · copy");
+  await expect(input).toHaveValue("Game concept");
+  await menu(p);
+  await button(p, "Archive").click();
+  await p.locator(".wf-row").click();
+  await expect(input).toHaveValue("Game concept");
+  await selectAccount(p).selectOption("food");
+  await expect(input).toHaveValue("Food concept");
+});
+
+test("build on a blank board without dragging, then fold, zoom and disconnect", async ({ page: p }) => {
+  await button(p, "Blank board").click();
+  await check(p);
+  await expect(p.locator("dialog")).toContainText("Add a starting node");
+  await dismiss(p);
+  for (const kind of ["Brief", "Script"]) {
+    await button(p, "Nodes").click();
+    await p.getByLabel("Node search").fill(kind);
+    await p.locator(".wf-picker [draggable=true]").first().press("Enter");
+  }
+  await p.locator("[data-kind=idea]").click();
+  await p.locator(".wf-inspect select").selectOption({ index: 1 });
+  await expect(p.locator(".react-flow__edge")).toHaveCount(1);
+  await button(p, "Professional").click();
+  await button(p, "Group").click();
+  await p.locator("dialog select").last().selectOption({ index: 1 });
+  await button(p, "Fold group").click();
+  await expect(p.locator(".wf-tile")).toHaveCount(1);
+  await button(p, "Expand").click();
+  await expect(p.locator(".wf-tile")).toHaveCount(2);
+  await button(p, "Zoom in").click();
+  await button(p, "Fit view").click();
+  await button(p, "Disconnect 2").click();
+  await expect(p.locator(".react-flow__edge")).toHaveCount(0);
+});
+
+test("responsive re-fit, compact input, language, tool search and exit to original URLs", async ({
+  page: p,
+}) => {
+  await start(p, "story");
+  await expect(p.locator(".wf-tile")).toHaveCount(7);
+  await p.setViewportSize({ width: 1024, height: 768 });
+  await expect
+    .poll(() =>
+      p.locator(".wf-tile").evaluateAll((nodes) =>
+        nodes.every((el) => {
+          const b = el.getBoundingClientRect(),
+            c = el.closest(".wf-canvas")!.getBoundingClientRect();
+          return (
+            b.width > 0 && b.left >= c.left && b.right <= c.right && b.top >= c.top && b.bottom <= c.bottom
+          );
+        }),
+      ),
+    )
+    .toBe(true);
+  await button(p, "System").press("Enter");
+  await dismiss(p);
+  await expect(button(p, "System")).toBeFocused();
+  await p.setViewportSize({ width: 768, height: 880 });
+  await button(p, "Menu").press("Enter");
+  await expect(p.locator("dialog nav")).toBeVisible();
+  await dismiss(p);
+  await expect(button(p, "Menu")).toBeFocused();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await expect(p.locator(".wf-compact button")).toHaveCount(7);
+  await p.locator(".wf-compact button").first().click();
+  await p.locator("dialog textarea").fill("Phone");
+  await dismiss(p);
+  await expect(p.locator(".wf-compact")).toContainText("Phone");
+  await button(p, "RU").click();
+  await button(p, "Меню").press("Enter");
+  await button(p, "Система").click();
+  await p.getByLabel("Поиск разделов").fill("daily");
+  await expect(p.locator(".wf-toolbox a")).toHaveAttribute("href", "/a/gaming/daily");
+  await dismiss(p);
+  await expect(p.locator("dialog")).toHaveCount(0);
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("newer storage from another tab never gets replaced by a stale session", async ({ page: p }) => {
+  await start(p, "cut");
+  const key = "factory.workflow.preview.v1.test-gaming";
+  await p.evaluate((k) => localStorage.setItem(k, "{broken"), key);
+  await p.locator(".wf-inspect textarea").fill("Unsaved work");
+  await expect(p.getByRole("alert")).toBeVisible();
+  await expect(selectAccount(p)).toBeDisabled();
+  await expect(button(p, "Check")).toBeDisabled();
+  expect(await p.evaluate((k) => localStorage.getItem(k), key)).toBe("{broken");
+  await p.reload();
+  await expect(p.getByRole("alert")).toBeVisible();
+  expect(await p.evaluate((k) => localStorage.getItem(k), key)).toBe("{broken");
+});
+
+for (const key of ["cut", "render"])
+  test(key + " keeps the import and permission boundary", async ({ page: p }) => {
+    await start(p, key);
+    await expect(p.locator(".wf-tile")).toHaveCount(5);
+    await check(p);
+    await expect(p.locator("dialog a")).toHaveAttribute("href", "/a/gaming/overview");
+    await expect(p.locator("dialog")).toContainText(key === "cut" ? "rights" : "No Blender adapter");
+  });
+
+test("FIXTURE a checked story binds only a matching Daily quote, never starts a job", async ({page}) => {
+  const sha = "a".repeat(64), pin = {id:"plan",version:1,sha256:sha};
+  const steps = ["idea","script","frames","video","voice","edit","review"];
+  let reads = 0;
+  const writes: unknown[] = [];
+  await page.route("**/api/accounts/gaming/social/daily/story-workflow", route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: {
+      current: null, quote_sha256: sha,
+      document: {schema:"daily-story/1",output:"LOCAL_REVIEW",account_id:"test-gaming",profile_version:4,
+        steps,topics: ++reads === 1 ? ["Forest","Lake"] : ["Forest","Balloon"],max_external_cost_usd_micros:0,
+        plan:{...pin,name:"Two shorts"},product_sha256:sha,voice:"piper-denis-ru/1",video:"wan-gguf-288x512/1",
+        times:["08:00","16:00"],timezone:"UTC",banner:{start_s:4,end_s:6}},
+    }});
+    writes.push(req.postDataJSON());
+    return route.fulfill({json:pin});
+  });
+  await start(page,"story");
+  await page.locator(".wf-inspect textarea").fill("Forest\nBalloon");
+  await check(page);
+  const compare = button(page,"Compare with Daily profile");
+  const bind = button(page,"Bind to schedule");
+  await compare.click();
+  await expect(page.getByText(/The lane or topics differ/)).toBeVisible();
+  await expect(bind).toHaveCount(0);
+  await compare.click();
+  await expect(page.getByText(/Two shorts/)).toBeVisible();
+  expect(writes).toEqual([]);
+  await bind.click();
+  await expect(page.getByText(/Daily template v1/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open Daily to run"})).toHaveAttribute("href","/a/gaming/daily");
+  expect(writes).toEqual([{steps,quote_sha256:sha,confirmed:true,max_external_cost_usd_micros:0}]);
+});
