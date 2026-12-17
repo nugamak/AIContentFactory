@@ -1,0 +1,41 @@
+{
+  "status": "SPEC_FIXTURES_ONLY",
+  "workspace": "office-sandbox",
+  "capability": "factory.hosted_agent",
+  "test_clock": "2026-12-13T09:00:30Z",
+  "base_response": {
+    "schema_version": 1,
+    "request_id": "test-entitlement-001",
+    "workspace_id": "office-sandbox",
+    "capability": "factory.hosted_agent",
+    "plan": "trial",
+    "decision": "allowed",
+    "reason": "included",
+    "checked_at": "2026-12-13T09:00:00Z",
+    "valid_until": "2026-12-13T09:02:00Z",
+    "remaining_units": 4,
+    "unit": "requests"
+  },
+  "cases": [
+    {"name": "Local from launcher without signing in", "http_status": null, "local": true, "expect": "LOCAL_READY"},
+    {"name": "Active trial", "http_status": 200, "expect": "HOSTED_READY"},
+    {"name": "Paid plan with no quoted allowance", "http_status": 200, "override": {"plan": "paid", "remaining_units": null, "unit": null}, "expect": "HOSTED_READY"},
+    {"name": "Free plus feature gate", "http_status": 200, "override": {"plan": "free", "decision": "denied", "reason": "plan_required"}, "expect": "PLAN_GATE"},
+    {"name": "Expired trial", "http_status": 200, "override": {"decision": "denied", "reason": "trial_expired"}, "expect": "PLAN_GATE"},
+    {"name": "Lapsed subscription", "http_status": 200, "override": {"plan": "paid", "decision": "denied", "reason": "subscription_lapsed"}, "expect": "PLAN_GATE"},
+    {"name": "Allowance used", "http_status": 200, "override": {"decision": "denied", "reason": "quota_exhausted", "remaining_units": 0}, "expect": "LIMIT_REACHED"},
+    {"name": "Feature disabled by policy", "http_status": 200, "override": {"decision": "denied", "reason": "disabled"}, "expect": "UNAVAILABLE"},
+    {"name": "Session expired", "http_status": 401, "expect": "SIGN_IN_REQUIRED"},
+    {"name": "Workspace denied", "http_status": 403, "expect": "WORKSPACE_DENIED"},
+    {"name": "Temporary outage", "http_status": 503, "expect": "UNAVAILABLE"},
+    {"name": "Refresh throttled", "http_status": 429, "expect": "RETRY_LATER"},
+    {"name": "No network after login", "http_status": null, "expect": "UNAVAILABLE"},
+    {"name": "Response belongs to another workspace", "http_status": 200, "override": {"workspace_id": "other-sandbox"}, "expect": "UNAVAILABLE"},
+    {"name": "Response belongs to another capability", "http_status": 200, "override": {"capability": "factory.hosted_video"}, "expect": "UNAVAILABLE"},
+    {"name": "Previously allowed result expired", "http_status": 200, "override": {"valid_until": "2026-12-13T09:00:05Z"}, "expect": "UNAVAILABLE"},
+    {"name": "Conflicting outcome", "http_status": 200, "override": {"decision": "allowed", "reason": "subscription_lapsed"}, "expect": "UNAVAILABLE"},
+    {"name": "Allowed response conflicts with zero units", "http_status": 200, "override": {"remaining_units": 0}, "expect": "UNAVAILABLE"},
+    {"name": "Untrusted response", "http_status": 200, "trusted": false, "expect": "UNAVAILABLE"},
+    {"name": "Check after subscription still denied", "http_status": 200, "override": {"plan": "free", "decision": "denied", "reason": "plan_required"}, "expect": "PLAN_GATE"}
+  ]
+}
