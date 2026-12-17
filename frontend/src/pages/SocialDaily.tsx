@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { Badge, Button, Card, Field } from "../components/primitives";
 import { ErrorState } from "../components/states";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
@@ -67,11 +67,15 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const mutation=useMutation({retry:false,
     mutationFn:(op:{path:string;method:"PUT"|"POST";body:unknown})=>api(root+op.path,op.method,op.body),
     onSuccess:()=>setNotice(t("Состояние сохранено.","Saved.")),
-    onError:()=>setNotice(t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
+    onError:(error)=>setNotice(error instanceof ApiError && error.code==="EPISODE_APPEARANCE_ALREADY_PINNED"
+      ? t("Для этой даты уже сохранено другое описание. Выберите свободную дату.",
+        "This date already has a different appearance. Pick an unused date.")
+      : t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
       "Check the current version, rights and date before trying again.")),
     onSettled:async()=>{try{await Promise.all([cache.invalidateQueries({queryKey:key,exact:true}),
       cache.invalidateQueries({queryKey:["daily-episodes",root]})]);}finally{lock.current=false;}}});
   const [day,setDay]=useState("");
+  const [look,setLook]=useState<{key:string;text:string}|null>(null);
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
   if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
   const data=q.data, busy=mutation.isPending;
@@ -79,6 +83,12 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const localDay=day||dateInput(data.timezone);
   const saved = data.profile;
   const automatic = Boolean(saved?.automation);
+  const smooth=saved?.automation?.continuity==="wan-linked/4";
+  const lookKey=JSON.stringify([root,saved?.version,localDay]);
+  const description=smooth && look?.key===lookKey ? look.text : "";
+  const appearance=description.trim().replace(/ +/g," ");
+  const invalidLook=!!appearance && (!/^[A-Za-z0-9][A-Za-z0-9 '-]*(?:, [A-Za-z0-9][A-Za-z0-9 '-]*)*$/.test(appearance)
+    || !/[A-Za-z]/.test(appearance) || appearance.split(" ").length>12);
   const issue = automatic && template.data ? textEpisodeIssue(template.data.payload) : null;
   const launchBlocked = automatic && (!template.isSuccess || !!issue);
   const profile = <ProfileEditor data={data} slug={slug} send={send} busy={busy}/>;
@@ -119,11 +129,21 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
       {!automatic && <p className="muted">{t("Подготовьте задание, чтобы выбрать дубли и озвучить реплики из раскадровки.",
         "Prepare an assignment to select takes and voice the saved storyboard dialogue.")}</p>}
     </div>}
+    {smooth && <Field label={t("Внешность для этого выпуска (необязательно)","Appearance for this episode (optional)")} htmlFor="daily-look">
+      <input id="daily-look" className="input" value={description} maxLength={120} disabled={busy}
+        placeholder="Orange fox with pointed ears and a white tail tip" aria-invalid={invalidLook}
+        aria-describedby="daily-look-help" onChange={e=>setLook({key:lookKey,text:e.target.value})}/>
+      <small id="daily-look-help" className="muted">{invalidLook
+        ? t("До 12 английских слов. Допустимы цифры, дефис, апостроф и запятая с пробелом.",
+            "Up to 12 English words. Use digits, hyphens, apostrophes or a comma followed by a space.")
+        : t("До 12 слов на английском без действий. Подсказка Wan для трёх сцен. Действия берутся из сценария. Расписание не изменится.",
+            "Up to 12 English words without actions. Wan uses this hint across three shots. Actions follow the script. Scheduling stays unchanged.")}</small>
+    </Field>}
     <div className="social-controls"><Field label={t("Дата задания","Production day")+" · "+data.timezone} htmlFor="daily-date">
-      <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>setDay(e.target.value)}/></Field>
-      <Button variant="primary" disabled={busy||!saved?.enabled||!localDay||launchBlocked}
+      <input id="daily-date" className="input" type="date" value={localDay} onChange={e=>{setLook(null);setDay(e.target.value);}}/></Field>
+      <Button variant="primary" disabled={busy||!saved?.enabled||!localDay||launchBlocked||invalidLook}
         aria-describedby={issue ? "daily-launch-blocker" : undefined} onClick={()=>send(automatic?"/episodes":"/prepare",
-        "POST",{day:localDay,expected_version:saved?.version})}>
+        "POST",{day:localDay,expected_version:saved?.version,...(appearance?{appearance}:{})})}>
         {automatic?t("Создать выпуск","Create episode"):t("Подготовить задание","Prepare assignment")}</Button></div>
     <div role="status">{notice}</div>
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>

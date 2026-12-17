@@ -13,7 +13,7 @@ from factory.backend.api.routes.creative import compile_checked
 from factory.backend.avatar import service as avatar, speech
 from factory.backend.core import comfy_wire, ffmpeg
 from factory.backend.core.ids import hash_payload, sha256_hex
-from factory.backend.creative import reference_cut
+from factory.backend.creative import reference_cut, wan_sequence
 from factory.backend.creative.contracts import Plan
 from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.database.base import write_transaction
@@ -38,20 +38,24 @@ def _query(account, entry=None):
     return q.where(jobs.c.payload["entry_id"].as_string() == entry) if entry else q
 
 
-def enqueue_in_profile(conn, account, slug, row, profile):
+def enqueue_in_profile(conn, account, slug, row, profile, *, appearance=None):
     existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
     if existing:
+        if appearance is not None and existing["payload"].get("appearance") != appearance:
+            daily.fail("EPISODE_APPEARANCE_ALREADY_PINNED")
         return existing["id"]
     if row["run_id"] or row["job_id"]:
         daily.fail("EPISODE_ENTRY_IN_USE")
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
+    if appearance is not None:
+        payload["appearance"] = appearance
     return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
 
-def start(engine, slug, day, version):
+def start(engine, slug, day, version, *, appearance=None):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         profile = daily._profile(conn, account)
@@ -59,8 +63,9 @@ def start(engine, slug, day, version):
             daily.fail("DAILY_STALE_PROFILE")
         if not profile["automation"]:
             daily.fail("EPISODE_POLICY_REQUIRED", 422)
+        fixed = wan_sequence.appearance_spec(appearance, profile["automation"]) if appearance is not None else None
         row = daily._new_entry(conn, account, profile, day, daily._timezone(conn, slug))
-        return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
+        return {"job_id": enqueue_in_profile(conn, account, slug, row, profile, appearance=fixed)}
 
 
 def _motion_offer(conn, settings, slug, packet):
@@ -192,6 +197,7 @@ def _view(row, states):
     checks = {scene: states.get(job) for scene, job in progress.get("scenes", {}).items()}
     sequence = row["payload"].get("policy", {}).get("continuity")
     return {**({"continuity": sequence, "topic": row["payload"]["brief"]["topic"]} if sequence else {}),
+            **({"appearance": row["payload"]["appearance"]} if "appearance" in row["payload"] else {}),
             "job_id": row["id"], "entry_id": row["payload"]["entry_id"], "state": row["state"], "scenes": checks,
             "progress": {k: progress[k] for k in ("phase", "review", "master") if k in progress},
             "reason": reason[1] if reason else "EPISODE_FAILED" if row["state"] in ERROR else None}

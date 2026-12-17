@@ -16,6 +16,16 @@ from factory.backend.services import social_daily as daily
 from factory.backend.workers.context import ResourceUnavailable
 
 
+def appearance_spec(description, policy):
+    """An author-supplied visual noun phrase for one smooth episode only."""
+    if (policy.get("continuity") != local_script.SMOOTH or not isinstance(description, str)
+            or not 1 <= len(description) <= 120 or len(description.split()) > 12
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 '-]*(?:, [A-Za-z0-9][A-Za-z0-9 '-]*)*", description)
+            or not re.search("[A-Za-z]", description) or description != " ".join(description.split())):
+        daily.fail("EPISODE_APPEARANCE_INVALID", 422)
+    return {"version": "wan-appearance/1", "description": description}
+
+
 def _job(conn, account, entry, job, stage, *, completed=True):
     row = conn.execute(select(Job.payload, Job.state, Job.result).where(
         Job.account_id == account, Job.id == job, Job.stage == stage,
@@ -73,6 +83,14 @@ def bind(conn, slug, packet, shot, request, episode, policy):
         daily.fail("SCRIPT_RESULT_CHANGED")
     info = {"version": saved["continuity"], "episode": episode, "script": proposal["proposal_sha256"],
             "sources": sources}
+    fixed = parent.payload.get("appearance")
+    if fixed is not None:
+        if not isinstance(fixed, dict) or fixed != appearance_spec(fixed.get("description"), saved):
+            daily.fail("EPISODE_APPEARANCE_INVALID", 422)
+        info["appearance"] = fixed
+        # The writer's subject may include a different action. Keep its three
+        # cues and setting, never edit the sealed writer result or the ShotPlan.
+        visual = {**visual, "subject": fixed["description"]}
     request["extra_data"]["factory_shot"]["sequence"] = info
     graph = request["prompt"]
     graph["4"]["inputs"]["text"] = (
@@ -90,7 +108,7 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     # Use a later identity sample to include subjects still entering the first
     # shot. The legacy graph and both of its frame addresses are immutable.
     appearance = 21 if stable else 12
-    direction = _vertical_travel(visual["subject"], visual["cues"][index]) if moving else 0
+    direction = _vertical_travel(proposal["visual"]["subject"], visual["cues"][index]) if moving else 0
     if moving and not direction:
         appearance = 18
     info["frames"] = [{"digest": sources[0]["digest"], "index": appearance},
@@ -105,9 +123,12 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     graph["6"]["inputs"].update(reference_image=["12", 0], control_video=["15", 0], control_masks=["17", 0])
 
     if moving:
-        _finish_motion(graph, visual, index, direction)
+        _finish_motion(graph, visual, index, direction, fixed=fixed is not None)
     elif stable:
         _steady(graph, visual, index)
+    if fixed and re.search(r"\b(?:spots|spotted)\b", fixed["description"], re.I):
+        negative = graph["5"]["inputs"]
+        negative["text"] = ", ".join(word for word in negative["text"].split(", ") if word != "spots")
 
 
 def _vertical_travel(subject: str, cue: str) -> int:
@@ -129,9 +150,11 @@ def _vertical_travel(subject: str, cue: str) -> int:
     return 1 if action[0].startswith("descend") or "downward" in action[0] else -1
 
 
-def _finish_motion(graph, visual, index, direction):
+def _finish_motion(graph, visual, index, direction, *, fixed=False):
     """Free the final movement after the middle shot has stabilized the subject."""
-    subject = visual["subject"].partition(",")[0].strip() or visual["subject"]
+    subject = visual["subject"]
+    if not fixed:
+        subject = subject.partition(",")[0].strip() or subject
     cue = visual["cues"][index].rstrip(". ")
     action = f"{cue}. {subject}" if direction else f"{subject}. {cue}"
     graph["4"]["inputs"]["text"] = (

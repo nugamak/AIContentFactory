@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-const checkEpisode = (dedicated: boolean, withReference = false, changeProfile = false, linked = false) => async ({ page }: { page: Page }) => {
+const checkEpisode = (dedicated: boolean, withReference = false, changeProfile = false, linked = false, withLook = false) => async ({ page }: { page: Page }) => {
   const language = withReference ? "ru" : "en";
   const fixtures = fixtureResponses();
   fixtures["/api/ui/preferences"] = { language };
@@ -52,6 +52,7 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     }
     if (path === request) {
       return route.fulfill({ json: { episodes: starts.length ? [{ job_id: "episode", entry_id: "entry", state, reason,
+        ...(withLook ? { appearance: { version: "wan-appearance/1", description: "Golden balloon" } } : {}),
         scenes: { a: "COMPLETED", b: "RUNNING", c: "QUEUED" },
         progress: state !== "COMPLETED" ? { phase: "SCENES" } : {
           phase: "READY", review: { run_id: "run", item_id: "item" }, master: "master",
@@ -141,6 +142,7 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     await page.reload();
     await expect(quality).toHaveValue("wan-linked/3");
     await expect(seed).toHaveValue("0");
+    await expect(daily.locator("#daily-look")).toHaveCount(0);
     await quality.selectOption("wan-linked/4");
     await expect(daily.getByText(/Piper checks each line before video generation/)).toBeVisible();
     const smooth = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/daily/profile"));
@@ -151,6 +153,24 @@ const checkEpisode = (dedicated: boolean, withReference = false, changeProfile =
     await expect(save).toBeDisabled();
     await page.reload();
     await expect(quality).toHaveValue("wan-linked/4");
+    if (withLook) {
+      const field = daily.getByLabel("Appearance for this episode (optional)");
+      const create = daily.getByRole("button", { name: "Create episode", exact: true });
+      await field.fill("Лиса");
+      await expect(create).toBeDisabled();
+      await daily.getByLabel("Production day · UTC").fill("2026-12-16");
+      await expect(field).toHaveValue("");
+      await field.fill(" Golden  balloon ");
+      await create.click();
+      releaseStart();
+      await expect(daily.getByText("Appearance · Golden balloon")).toBeVisible();
+      expect(starts).toEqual([{day:"2026-12-16", expected_version:4, appearance:"Golden balloon"}]);
+      expect(profile.automation).not.toHaveProperty("appearance");
+      await page.reload();
+      await expect(field).toHaveValue("");
+      await expect(daily.getByText("Appearance · Golden balloon")).toBeVisible();
+      return;
+    }
     await expect(seed).toHaveValue("0");
     await quality.selectOption("wan-linked/1");
     await expect(seed).toHaveCount(0);
@@ -202,5 +222,7 @@ test("FIXTURE the dedicated Daily page starts one episode and links its exact Re
 test("FIXTURE a storyboard with references guides the operator to manual assembly", checkEpisode(true, true));
 
 test("Daily pins the selected local Wan preset only on save and restores it", checkEpisode(true, false, true));
+
+test("FIXTURE Daily pins an optional appearance only to the launched episode", checkEpisode(true, false, false, true, true));
 
 test("Daily linked schedule requires a topic and persists without manual start", checkEpisode(true, false, false, true));
