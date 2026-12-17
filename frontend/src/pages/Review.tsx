@@ -371,8 +371,8 @@ function ReviewEditor({ slug, item, c, cue, consumeCue, onLock, onMove, canPrevi
     player.scrollIntoView({ block: "nearest" });
     setSeekNotice(c.boundaryCueReady);
   }
-  function cuePreview(sourceUs: number, previewStart: number) {
-    pendingBoundarySeek.current = Math.max(0, sourceUs - previewStart - BOUNDARY_PREROLL_US) / 1_000_000;
+  function cuePreview(sourceUs: number, previewStart: number, preroll = BOUNDARY_PREROLL_US) {
+    pendingBoundarySeek.current = Math.max(0, sourceUs - previewStart - preroll) / 1_000_000;
     setSeekNotice("");
     if (mobile && view !== "preview") switchView("preview");
     if (videoMode === "suggestion" && video.current) positionBoundaryCue(video.current);
@@ -550,7 +550,10 @@ function ReviewEditor({ slug, item, c, cue, consumeCue, onLock, onMove, canPrevi
             : lang === "ru" ? "Звук: требуется слышимая аудиодорожка." : "Audio: an audible track is required."}</p> : <>
           <div className="review-section-title"><Scissors size={16} /><h3>{c.transcript}</h3><Badge tone={changed ? "warn" : "neutral"}>{changed ? c.unsaved : editData.persisted ? c.clean : c.seed}</Badge></div>
           <p className="review-muted">{c.transcriptHint}</p>
-          <Transcript words={editData.words} first={draft.first} last={draft.last} selected={selectedWord} total={editData.word_count} onSelect={selectWord} c={c} />
+          <Transcript words={editData.words} first={draft.first} last={draft.last} selected={selectedWord} total={editData.word_count} onSelect={selectWord} c={c}
+            preview={previewSrc && !queryError && !conflict && !(videoMode === "suggestion" && mediaFailed) ? seedRange ?? null : null}
+            onCue={start => { if (seedRange) cuePreview(start, seedRange.start_us, 0); }}
+            onRange={canWrite ? (start, end) => setDraft({ ...draft, first:start, last:end }) : undefined} />
           <div className="review-inline review-word-tools">
             <span className="review-muted">{c.selected}: {selected?.text ?? "—"}</span>
             <Button disabled={selectedWord === null || !canWrite} onClick={() => selectedWord !== null && setDraft({ ...draft, first: selectedWord })}>{c.setStart}</Button>
