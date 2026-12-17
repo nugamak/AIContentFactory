@@ -81,6 +81,25 @@ async function setup(page: Page, language: "en" | "ru" = "en", seed = false, unt
 function readOnly(audit: Awaited<ReturnType<typeof setup>>["audit"]) {
   expect(audit.mutations).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
 }
+test("FIXTURE a cross-clip topic click seeks once in the original preview, without seeking a master", async ({ page }) => {
+  const { audit, data, f } = await setup(page, "en", false, [], {}, true);
+  const run = (data["/api/accounts/gaming/review/inbox"] as { runs: ReviewRun[] }).runs[0]!;
+  run.local_topic = "Ocean";
+  (data[f.path + "/edit"] as typeof f.edit).words[6]!.text = "ocean!";
+  await page.locator(".review-clip").nth(1).click();
+  await expect(page).toHaveURL(/clip=fixture-clip-1/);
+  await expect(page.getByLabel("First word", { exact: true })).toHaveValue("0");
+  await page.locator(".review-topics summary").click();
+  await page.getByRole("button", { name: "#1 · ocean · 00:03.000" }).click();
+  const video = page.locator("video");
+  await expect(video).toHaveAttribute("src", f.path + "/preview");
+  // v2 starts at 1.25s. The S1 preview still starts at 0, plus 500 ms of pre-roll.
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2.5, 2);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await expect(page.getByLabel("First word", { exact: true })).toHaveValue("3");
+  readOnly(audit);
+});
+
 for (const language of ["en", "ru"] as const) {
   test(`FIXTURE warning seeks only the source preview at saved and draft points (${language})`, async ({page}) => {
     const ru = language === "ru";

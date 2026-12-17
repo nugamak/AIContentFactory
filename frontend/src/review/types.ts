@@ -23,6 +23,7 @@ export interface ReviewItem {
   approval_render: RenderStatus;
 }
 export interface ReviewRun {
+  local_topic?: string;
   id: string; title: string; state: string; finished_at: string | null;
   counts: { items: number; reviewable: number; new: number; approved: number; rejected: number };
   items: ReviewItem[];

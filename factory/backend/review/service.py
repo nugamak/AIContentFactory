@@ -43,6 +43,7 @@ from factory.backend.database.models import (
     Account,
     Artifact,
     ContentItem,
+    DiscoveryRun,
     EditDocumentVersion,
     Job,
     PipelineRun,
@@ -107,8 +108,25 @@ def _item(conn: Connection, account: str, item_id: str) -> dict[str, Any]:
     return dict(row)
 
 
-def _run(conn: Connection, account: str, run_id: str) -> dict[str, Any]:
-    row = conn.execute(select(_runs).where(_runs.c.id == run_id, _runs.c.account_id == account)).mappings().first()
+def _review_rows(account: str):
+    """Resolve the operator's topic only for the exact first import. No topic lookup by shared video ID."""
+    d = DiscoveryRun.__table__.c
+    a = _art.c
+    topic = (select(d.params["local_topic"].as_string())
+             .select_from(_art.join(DiscoveryRun.__table__, d.id == a.producer["discovery_run_id"].as_string()))
+             .where(a.id == _runs.c.source_artifact_id, a.id == _runs.c.source_upload_id,
+                    a.account_id == account, a.artifact_class == "SOURCE_LOCAL",
+                    a.producer["association"].as_string() == "OPERATOR_DECLARED",
+                    a.producer["source_id"].as_string() == d.params["source_id"].as_string(),
+                    d.account_id == account, d.provider == "YOUTUBE", d.data_origin == "LOCAL_IMPORT",
+                    d.params["local_artifact_id"].as_string() == a.id)
+             .correlate(_runs).scalar_subquery())
+    return select(_runs, topic.label("local_topic")).where(_runs.c.account_id == account)
+
+
+def _run(conn: Connection, account: str, run_id: str, *, with_topic: bool = False) -> dict[str, Any]:
+    query = _review_rows(account) if with_topic else select(_runs).where(_runs.c.account_id == account)
+    row = conn.execute(query.where(_runs.c.id == run_id)).mappings().first()
     if row is None:
         raise ReviewError("RUN_NOT_FOUND", "Unknown project.", 404)
     return dict(row)
@@ -984,6 +1002,7 @@ def _run_dto(conn: Connection, account: str, run: Mapping[str, Any], rt: master.
     cards = [_card(conn, account, i, run, rt) for i in items]
     states = [c["review_state"] for c in cards if c["reviewable"]]
     return {"id": run["id"], "title": run["title"], "state": run["state"],
+            **({"local_topic": run["local_topic"]} if run.get("local_topic") else {}),
             "finished_at": run["finished_at"].isoformat() if run["finished_at"] else None,
             "counts": {"items": len(cards), "reviewable": len(states), "new": states.count("NEW"),
                        "approved": states.count("APPROVED"), "rejected": states.count("REJECTED")},
@@ -995,8 +1014,7 @@ def inbox(engine: Engine, account: str, *, tools: ff.FFmpegTools | None = None) 
     UNAVAILABLE."""
     rt = master.runtime(tools)
     with engine.connect() as conn:
-        runs = [dict(r) for r in conn.execute(select(_runs).where(
-            _runs.c.account_id == account, _runs.c.state == REVIEWABLE_RUN_STATE)
+        runs = [dict(r) for r in conn.execute(_review_rows(account).where(_runs.c.state == REVIEWABLE_RUN_STATE)
             .order_by(_runs.c.finished_at.desc(), _runs.c.id.desc())).mappings()]
         return {"runs": [_run_dto(conn, account, r, rt) for r in runs]}
 
@@ -1004,7 +1022,7 @@ def inbox(engine: Engine, account: str, *, tools: ff.FFmpegTools | None = None) 
 def run_review(engine: Engine, account: str, run_id: str, *, tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
     rt = master.runtime(tools)
     with engine.connect() as conn:
-        run = _run(conn, account, run_id)
+        run = _run(conn, account, run_id, with_topic=True)
         if run["state"] != REVIEWABLE_RUN_STATE:
             raise ReviewError("RUN_NOT_REVIEWABLE", "This project has not finished preparing its suggestions.")
         return _run_dto(conn, account, run, rt)
