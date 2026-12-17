@@ -190,6 +190,18 @@ export function copyFlow(flow: Flow, sameAccount: boolean, t: Text): Flow {
     graph: { nodes, edges, group: g.group.map((id) => ids.get(id)!) },
   };
 }
+export type StoryLane = { steps: Kind[]; topics: string[] };
+export function projectStory(g: Graph, t: Text): StoryLane | null {
+  const head = g.nodes.find(n => n.kind === "idea");
+  if (!head || validate(g, t).length || g.nodes.length !== templates.story.length ||
+      new Set(g.nodes.map(n => n.id)).size !== g.nodes.length ||
+      g.nodes.some(n => (n.setting !== "" && n.setting !== "0") || (n !== head && n.note.trim()))) return null;
+  const steps = chain(g, head.id).map(n => n.kind);
+  if (steps.length !== templates.story.length || steps.some((s, i) => s !== templates.story[i])) return null;
+  const topics = head.note.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  return topics.length >= 2 && new Set(topics).size === topics.length ? {steps, topics} : null;
+}
+
 export function snapshot(flow: Flow, check?: string[]): Flow {
   const latest = flow.versions.at(-1);
   const version = {

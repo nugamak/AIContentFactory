@@ -58,6 +58,7 @@ import {
   position,
   readShelf,
   restore,
+  projectStory,
   snapshot,
   stamp,
   step,
@@ -96,7 +97,12 @@ type Panel =
   | "group"
   | "nav"
   | "activity";
-type Props = { feed: Feed; initialLanguage: Lang; switchTo: (slug: string) => void };
+type Props = {
+  feed: Feed;
+  initialLanguage: Lang;
+  switchTo: (slug: string) => void;
+  storyBinding?: (input: import("./StoryBinding").CheckedStory) => ReactNode;
+};
 const currentView = (): View => {
   const v =
     location.protocol === "file:" ? location.hash.slice(1) : new URLSearchParams(location.search).get("view");
@@ -167,7 +173,7 @@ function Templates({ t, start }: { t: Text; start: (k: Template) => void }) {
   );
 }
 
-export function WorkflowStudio({ feed, initialLanguage, switchTo }: Props) {
+export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }: Props) {
   const { account: a, accounts } = feed;
   const [language, setLanguage] = useState<Lang | null>(() =>
     loadLocal("wf.lang") === "en" ? "en" : loadLocal("wf.lang") === "ru" ? "ru" : null,
@@ -671,6 +677,9 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo }: Props) {
       case "check": {
         const first = g.nodes.find((n) => !ports[n.kind][0]);
         const path = first?.kind === "idea" ? "workspace?tab=agent" : "overview";
+        const last = flow.versions.at(-1);
+        const lane = last && last.check?.length === 0 && !failed && JSON.stringify(last.graph) === JSON.stringify(g)
+          && !g.nodes.some(n => previews.current[n.id]) ? projectStory(last.graph, t) : null;
         const detail = g.nodes.find((n) => ["video", "source", "scene"].includes(n.kind));
         return (
           <div className="wf-stack">
@@ -709,6 +718,13 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo }: Props) {
                   ? t("К импорту с правами", "Open licensed import")
                   : t("Открыть Factory Agent", "Open Factory Agent")}
               </External>
+            )}
+            {feed.live && storyBinding && !issues.length && first?.kind === "idea" && (
+              lane && last ? storyBinding({lane, revision: last.number, t,
+                fresh: () => !failed && loadLocal(keyFor(a.id)) === stored.current})
+                : <p>{t(
+                  "Для связки с Daily укажите 2–4 темы по одной на строку. Нужна базовая схема без локальных файлов и дополнительных настроек или заметок.",
+                  "To connect Daily, enter 2–4 topics, one per line. Use the default story without local files, extra settings or notes.")}</p>
             )}
             {!issues.length && first?.kind === "idea" && (
               <a
