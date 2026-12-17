@@ -14,7 +14,7 @@ import { DailyComfyTake } from "./DailyComfyTake";
 import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
 import { LocalEditPreflight, readyLocalEdit, type LocalEditQuote } from "./DailyTemplateLaunch";
 
-type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
+type Choice = {digest:string; retake_of_sha256?:string; role:string; media:string; provider?:string; grant_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
@@ -168,8 +168,14 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
+  const alternate = shots.find(s => s.number===2 && s.options.some(o =>
+    o.digest===choices[s.scene_id] && !!o.retake_of_sha256 && o.retake_of_sha256!==o.digest));
+  const savedLine = alternate && savedEdition?.current_entry ? savedEdition.takes[alternate.scene_id]?.line : null;
   const keepCadence=savedEdition?.cadence && complete && shots.every(s=>
-    savedEdition.takes[s.scene_id]?.digest===choices[s.scene_id]) ? savedEdition.cadence : undefined;
+    savedEdition.takes[s.scene_id]?.digest===choices[s.scene_id] ||
+    (savedEdition.current_entry && s===alternate && !!savedEdition.takes[s.scene_id] &&
+      s.options.some(o=>o.digest===choices[s.scene_id] && o.retake_of_sha256===savedEdition.takes[s.scene_id]?.digest))
+  ) ? savedEdition.cadence : undefined;
   const captionEdits=savedEdition && complete && !wav && !running && !options.isError && !options.isFetching &&
     !job.isError && record?.job_id===edition && record.receipt
     ? changedCaptions(savedEdition,shots,choices,pushIn,local,bed,banner,captionPosition) : null;
@@ -330,6 +336,14 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         <label><input type="checkbox" checked={!!pushIn[shot.scene_id]} disabled={disabled}
           onChange={e=>{setPushIn({...pushIn,[shot.scene_id]:e.target.checked});clearLine(shot.scene_id);}}/>
           {" "}{t(`Плавно приблизить изображение в сцене ${shot.number} (1,25×)`,`Zoom in on shot ${shot.number} (1.25×)`)}</label>}
+      {shot===alternate && <div className="stack-sm" data-testid="wan-binding">
+        <p>{t("Сцена 2 заменена. Третий исходный дубль связан с прежним кадром. Проверьте оба стыка и звук в новом Review.",
+          "Shot 2 changed. The original third take depends on the earlier frame. Check both cuts and the audio in the new Review.")}</p>
+        {savedLine && !local[shot.scene_id] && <button type="button" disabled={disabled}
+          onClick={()=>lineChange(shot.scene_id,{...savedLine,grant:savedLine})}>
+          {t("Привязать прежнюю реплику и субтитр","Rebind saved dialogue and caption")} · {savedLine.caption} · {savedLine.digest.slice(0,12)}
+        </button>}
+      </div>}
       {choices[shot.scene_id] && <details key={inputVersion+choices[shot.scene_id]!+!!pushIn[shot.scene_id]}>
         <summary>{t("Реплика выбранного дубля","Selected take dialogue")}</summary>
         {!localTemplate && options.data && shot.speech && <DailyShotVoice root={root} packet={options.data.packet_sha256}

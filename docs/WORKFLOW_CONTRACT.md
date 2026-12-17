@@ -86,6 +86,30 @@ invalidates a cache hit. Linked Wan frames can invalidate later scenes.
 Reassemble only after confirming the change, then require a fresh exact Review.
 Independent take reuse needs artifact-level proof. No automatic paid retry.
 
+### One alternate middle take
+
+For a completed three-shot local `wan-linked/4` episode, open the exact Daily
+edit, expand Generate a take for shot 2 and confirm one alternate. The original
+GET and POST keep their one-job identity. The separate `/assembly/comfy/retake`
+consent pins the packet, original job and grants, original workflow, local
+profile and `wan-middle-bridge/1`. Repeats locate the same variant, including
+an ambiguous submit. The regular GPU worker verifies the graph again. No
+script, TTS, other Wan shot, edit or approval is queued by that request.
+
+Wan keeps the prompt, the two frame inputs from shot 1 and the original
+sampling settings except for a deterministic alternate seed (XOR 0x40000000).
+The last frame of the old middle take cues the closing pose with a 32/255
+mask. This conditions the generator, without copying exact boundary frames.
+Shot 3 was generated from shot 1 and the old middle take. Its provenance must
+stay unchanged. Retiring the old middle grant invalidates both derivatives.
+
+Select the variant, explicitly rebind the saved line if desired and check
+the restored banner and caption. Matching source editions keep the original
+5-to-24 cadence. Confirm the new edit, check the worker segment receipts,
+send that edit to Review and render a separate master. Inspect both joins
+and compare the decoded sound against the prior master. Visual continuity
+and a cache hit require independent verification. No approval transfers.
+
 ## F. Project context
 
 Keep Creative Library as the only editor. The pinned plan digest includes

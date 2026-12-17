@@ -237,6 +237,39 @@ def _closing_hint(graph, *, end, level, strength):
     graph["6"]["inputs"].update(control_video=["22", 0], strength=strength)
 
 
+MIDDLE_RETAKE = "wan-middle-bridge/1"
+
+
+def middle_sources(conn, account, packet, shot, episode, original):
+    """Reuse the two grants that produced the handoff to shot three."""
+    parent = _job(conn, account, packet["entry_id"], episode, "creative.daily.episode")
+    if (shot["number"] != 2 or parent.payload["policy"].get("continuity") != local_script.SMOOTH
+            or parent.result["scenes"].get(shot["scene_id"]) != original):
+        daily.fail("COMFY_RETAKE_UNAVAILABLE")
+    _, shots, _, _ = reference_cut._context(conn, packet["account_slug"], packet)
+    return _sources(conn, account, packet, parent, shots[:2])
+
+
+def bridge(request, sources):
+    """Keep the original prompt and initial conditions, cue the old outgoing pose."""
+    info = request["extra_data"]["factory_shot"]["sequence"]
+    if info["sources"] != sources[:1] or info["version"] != local_script.SMOOTH:
+        daily.fail("EPISODE_SOURCE_CHANGED")
+    frame = {"digest": sources[1]["digest"], "index": 24}
+    info["sources"] = sources
+    info["retake"] = MIDDLE_RETAKE
+    graph = request["prompt"]
+    # Reuse an existing node if the two shots happen to have identical bytes.
+    end = "14"
+    if frame != info["frames"][1]:
+        info["frames"].append(frame)
+        graph["45"] = {"class_type": "LoadImage", "inputs": {"image": hash_payload(frame) + ".png"}}
+        graph["46"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["45", 0], "amount": 2}}
+        end = "46"
+    _closing_hint(graph, end=end, level=32, strength=1.0)
+    graph["8"]["inputs"]["seed"] ^= 0x40000000
+
+
 @contextmanager
 def stage(ctx, frames):
     """Only materialize frame inputs in the managed server's current attempt."""
