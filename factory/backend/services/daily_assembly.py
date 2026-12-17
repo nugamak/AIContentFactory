@@ -49,7 +49,7 @@ def _validate(conn, packet, payload, *, prepare=False):
         daily.fail("CUT_CAPTION_POSITION_INVALID", 422)
     imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
                             push_in_shots=payload.get("push_in_shots", ()), lines=payload.get("lines", ()),
-                            partner_banner=payload.get("partner_banner"))
+                            partner_banner=payload.get("partner_banner"), png_color_recipe=payload.get("png_color_recipe"))
     if "cadence" in payload and (payload["cadence"] != cuts.SMOOTH_CADENCE or len(imported) != 3
                                  or len(payload["choices"]) != 3 or payload.get("push_in_shots")):
         daily.fail("CUT_CADENCE_INPUT_CHANGED", 422)
@@ -66,6 +66,8 @@ def _verify_binding(receipt, packet, payload):
     if receipt.get("partner_banner") != (cuts.banner_receipt(banner) if banner else None):
         daily.fail("CUT_OUTPUT_CHANGED")
     if receipt.get("cadence") != payload.get("cadence"):
+        daily.fail("CUT_OUTPUT_CHANGED")
+    if receipt.get("png_color_recipe") != payload.get("png_color_recipe"):
         daily.fail("CUT_OUTPUT_CHANGED")
     if receipt.get("caption_position", "bottom") != payload.get("caption_position", "bottom"):
         daily.fail("CUT_OUTPUT_CHANGED")
@@ -107,6 +109,13 @@ def options(engine, settings, slug, entry_id):
         account = daily._account(conn, slug)
         entry = daily._entry(conn, account, entry_id)
         launch = daily_template.edit_quote(conn, settings, entry, packet) if daily_template.is_template(entry) else None
+        png_choices = []
+        if cuts.png_bt709_size(dimensions):
+            images = {o["digest"] for shot in shots for o in shot["options"] if o["media"] == "image"}
+            if images:
+                png_choices = sorted(conn.scalars(select(CreativeReference.digest).where(
+                    CreativeReference.account_id == account, CreativeReference.digest.in_(images),
+                    CreativeReference.media_type == "image/png")))
         current = {shot["scene_id"]: shot for shot in shots}
         history = []
         rows = conn.execute(select(Job.id, Job.result, Job.payload).join(daily.entries,
@@ -136,6 +145,8 @@ def options(engine, settings, slug, entry_id):
                      "current_entry": row.payload["entry_id"] == entry_id}
             if row.payload.get("partner_banner"):
                 saved["partner_banner"] = row.payload["partner_banner"]
+            if row.payload.get("png_color_recipe"):
+                saved["png_color_recipe"] = row.payload["png_color_recipe"]
             if row.payload.get("caption_position"):
                 saved["caption_position"] = row.payload["caption_position"]
             if row.payload.get("cadence"):
@@ -143,6 +154,8 @@ def options(engine, settings, slug, entry_id):
             history.append(saved)
     result = {"packet_sha256": packet["packet_sha256"], "dimensions": dimensions, "shots": shots,
               "narration_options": [], "history": history}
+    if png_choices:
+        result["png_color_choices"] = png_choices
     if launch is not None:
         result["template_preflight"] = launch
     return result
@@ -220,6 +233,8 @@ def request_in(conn, packet, body, *, approved=False, settings=None):
         payload["partner_banner"] = {key: value for key, value in banner.items()
                                      if not (key == "width_percent" and value == 60
                                              or key in {"motion", "color_recipe"} and value is None)}
+    if body.get("png_color_recipe") is not None:
+        payload["png_color_recipe"] = body["png_color_recipe"]
     if body.get("caption_position", "bottom") != "bottom":
         payload["caption_position"] = body["caption_position"]
     previous = body.get("previous_job_id")
@@ -280,6 +295,7 @@ def render(ctx):
                                   narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
                                   lines=p.get("lines", ()), cache=cache,
                                   caption_position=p.get("caption_position", "bottom"),
+                                  png_color_recipe=p.get("png_color_recipe"),
                                   **({"cadence": p["cadence"]} if "cadence" in p else {}),
                                   **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
         _verify_binding(receipt, packet, p)
