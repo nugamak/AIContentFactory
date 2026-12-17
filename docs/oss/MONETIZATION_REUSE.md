@@ -73,7 +73,7 @@ The service needs Go 1.26.1, GoFr, MySQL, authenticated access and redirect infr
 
 ## Offline examples and acceptance
 
-[Three original Russian briefs](../../tools/oss-probes/monetization/examples.json) use [existing catalog cards](../../factory/backend/creative/catalog.json). Each shot uses `recipe.video_shot` so the full-ad instructions and CTA need not recur five times. Each alternate changes only the opening dialogue. The `hold` text is a human checklist outside the executable plan. The current software cannot certify legal ownership, labels, offer terms or claims.
+[Three original Russian briefs](../../tools/oss-probes/monetization/examples.json) use [existing catalog cards](../../factory/backend/creative/catalog.json). Each shot uses the Factory-original planning card `recipe.image_video` with one exact prop reference and a static camera. No image-to-video provider was invoked. Each alternate changes only the opening dialogue. The `hold` text is a human checklist outside the executable plan. The current software cannot certify legal ownership, labels, offer terms or claims.
 
 | Brief | Current workflow and footage | Release prerequisites beyond the technical test |
 | --- | --- | --- |
@@ -85,7 +85,9 @@ The service needs Go 1.26.1, GoFr, MySQL, authenticated access and redirect infr
 
 Implementation boundaries are [ShotPlan contracts](../../factory/backend/creative/contracts.py), [compiler](../../factory/backend/creative/compiler.py), [Daily preflight](../../factory/backend/services/daily_template.py), [local cut](../../factory/backend/creative/reference_cut.py), [assembly verification](../../factory/backend/services/daily_assembly.py) and [Review handoff](../../factory/backend/services/whole_review.py). The API probe exercises the existing path. It adds no UI, generative model or automatic legal gate.
 
-**Windows observations.** Four tests passed in 135.66 s including the existing Daily template preflight regression. The 480×854 Daily edit uses 24 fps and 72 frames per scene. A separate local fixture pass substituted 15 original illustrated cards and one independent mark. All three Review downloads matched the recorded SHA-256 values below, H.264 1080×1920, 30 fps, 450 frames, 15 s. Each had one 15 s stereo AAC stream with decoded s16 peak zero by design. A 200×16 pixel sample at (320,164) in the sponsor master had area-average R > 170 and G > 95 only on frames 180–269. Five scene midpoints were inspected per file. These checks cover illustrative still edits. No AI visual quality, speech quality, conversion lift or earnings measured.
+**Prompt check.** The first test used the generic fictional person fixture with `recipe.video_shot`. Its face traits and a pose cue leaked into all 15 object briefs. This was a fixture mismatch. Replacing the default person with the subject name, empty traits and the existing image-based card removed those cues in all 15 saved prompts. Each now contains the matching reference digest. The three v2 opening prompts differ from v1 only in the intended line. No visual improvement is claimed from a prompt change in a local still edit.
+
+**Windows observations.** Four tests passed in 143.24 s including the existing Daily template preflight regression. The 480×854 Daily edit uses 24 fps and 72 frames per scene. A separate local pass (3 tests in 113.32 s) substituted 15 original illustrated cards and one independent mark. All three Review downloads matched the recorded SHA-256 values below, H.264 1080×1920, 30 fps, 450 frames, 15 s. Each had one 15 s stereo AAC stream with decoded s16 peak zero by design. A 200×16 pixel sample at (320,164) in the sponsor master had area-average R > 170 and G > 95 only on frames 180–269. Five scene midpoints were inspected per file. These checks cover illustrative still edits. No AI visual quality, speech quality, conversion lift or earnings measured.
 
 | Local illustrated fixture pass | Review SHA-256 |
 | --- | --- |

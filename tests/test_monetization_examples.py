@@ -38,9 +38,11 @@ def test_offline_monetization_board(studio, migrated, brief, tmp_path):
 
     refs = [{"digest": upload(i), "role": "prop", "media": "image", "rights": "OWN",
              "evidence": "Original synthetic storyboard fixture"} for i in range(1, 6)]
-    actor, _ = character(seed, references=refs)
-    shots = [dict(scene, recipe="recipe.video_shot", camera="camera.dolly_in",
-                  light="light.soft_window", style="style.natural_documentary",
+    actor, _ = character(seed, name=brief["subject"], traits={}, references=refs)
+    shots = [dict(scene, recipe="recipe.image_video", camera="camera.static",
+                  light="light.soft_window", style="style.tech_graphite",
+                  lighting_direction="Ровный свет без бликов.",
+                  style_direction="Схема на тёмном фоне. Сохраните пропорции, подписи и цвета референса.",
                   bindings=[f"{actor}:prop:{ref['digest']}"])
              for scene, ref in zip(brief["shots"], refs, strict=True)]
     board = dict(name=brief["name"], goal=brief["goal"], character={"id": actor, "version": 1},
@@ -56,7 +58,9 @@ def test_offline_monetization_board(studio, migrated, brief, tmp_path):
     assert not doc["external_calls"] and not doc["publication_authorized"]
     assert doc["shots"][1:] == second["document"]["shots"][1:]
     assert brief["alternate_opening"] in second["document"]["shots"][0]["prompt"]
-    for shot, row in zip(shots, doc["shots"], strict=True):
+    for shot, row, ref in zip(shots, doc["shots"], refs, strict=True):
+        assert row["operation"] == "image_to_video" and not row["warnings"]
+        assert brief["subject"] in row["prompt"] and ref["digest"] in row["prompt"]
         assert shot["action"] in row["prompt"] and shot["dialogue"] in row["prompt"]
 
     def run_job():

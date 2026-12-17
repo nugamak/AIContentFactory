@@ -1,47 +1,50 @@
 [
   {
     "key": "affiliate",
+    "subject": "Телефон и настольная подставка",
     "name": "VK/Ozon Affiliate Short",
     "workflow": "workflow.wf_product_15s",
     "goal": "Показать пример выбора подставки для телефона по положению экрана.",
     "hold": "Keep the original offer link unchanged. Require actual product and artwork rights, proof, creator eligibility and the AdBlogger application and disclosure review. No forwarding URL.",
     "alternate_opening": "Экран стоит слишком низко?",
     "shots": [
-      {"duration":3,"scene":"Демонстрационный стол","action":"Покажите телефон плашмя рядом со схемой подставки.","dialogue":"Где поставить телефон?"},
-      {"duration":3,"scene":"Линия взгляда","action":"Проведите линию от глаз к экрану.","dialogue":"Сначала выберите высоту."},
-      {"duration":3,"scene":"Вид сбоку","action":"Поверните схему опоры к зрителю.","dialogue":"Проверьте угол наклона."},
-      {"duration":3,"scene":"Проверка разъёма","action":"Покажите разъём и вырез в опоре одним планом.","dialogue":"Останется место для кабеля?"},
-      {"duration":3,"scene":"Карточка выбора","action":"Оставьте схему и три критерия. Не рисуйте цену или скидку.","dialogue":"Сверьте размеры в карточке."}
+      {"duration":3,"scene":"Демонстрационный стол","action":"телефон на столе рядом со схемой подставки","dialogue":"Где поставить телефон?"},
+      {"duration":3,"scene":"Линия взгляда","action":"высоту экрана над столом с помощью вертикальной метки","dialogue":"Сначала выберите высоту."},
+      {"duration":3,"scene":"Вид сбоку","action":"наклон опоры сбоку с помощью дуги","dialogue":"Проверьте угол наклона."},
+      {"duration":3,"scene":"Проверка разъёма","action":"путь кабеля от разъёма через вырез в опоре","dialogue":"Останется место для кабеля?"},
+      {"duration":3,"scene":"Карточка выбора","action":"три метки на схеме подставки без цен и скидок","dialogue":"Сверьте размеры в карточке."}
     ]
   },
   {
     "key": "creator",
+    "subject": "Куб и источник света",
     "name": "Daily Original Creator",
     "workflow": "workflow.wf_tech_explainer_15s",
     "goal": "Объяснить смещение тени на собственной схеме с одним неподвижным кубом.",
     "hold": "Require original artwork, reproducible demonstration and any voice or music rights. Keep the exercise free of commercial links and promises of income.",
     "alternate_opening": "Что меняется, если свет переместить?",
     "shots": [
-      {"duration":3,"scene":"Куб на столе","action":"Оставьте куб по центру. Свет слева, тень справа.","dialogue":"Куда сдвинется тень?"},
-      {"duration":3,"scene":"Левая точка","action":"Обведите источник света и противоположную кромку тени.","dialogue":"Свет слева. Тень справа."},
-      {"duration":3,"scene":"Смена света","action":"Покажите ту же схему с источником справа.","dialogue":"Перенесём свет вправо."},
-      {"duration":3,"scene":"Сравнение","action":"Расположите два положения тени рядом. Куб остаётся на месте.","dialogue":"Тень оказалась слева."},
-      {"duration":3,"scene":"Повтор опыта","action":"Оставьте куб и настольную лампу в кадре.","dialogue":"Повторите с лампой и кубиком."}
+      {"duration":3,"scene":"Куб на столе","action":"неподвижный куб и источник света слева","dialogue":"Куда сдвинется тень?"},
+      {"duration":3,"scene":"Левая точка","action":"положение тени справа от куба при свете слева","dialogue":"Свет слева. Тень справа."},
+      {"duration":3,"scene":"Смена света","action":"переход источника света вправо при неподвижном кубе","dialogue":"Перенесём свет вправо."},
+      {"duration":3,"scene":"Сравнение","action":"рядом две схемы с противоположными направлениями тени","dialogue":"Тень оказалась слева."},
+      {"duration":3,"scene":"Повтор опыта","action":"итог опыта с источником света справа и тенью слева","dialogue":"Повторите с лампой и кубиком."}
     ]
   },
   {
     "key": "sponsor",
+    "subject": "Доска с тремя задачами",
     "name": "Sponsor / Own Product",
     "workflow": "workflow.wf_product_15s",
     "goal": "Показать способ разложить три задачи на авторской доске без обещаний эффективности.",
     "hold": "Own-product example. For a sponsor require a separately licensed banner, placement approval, disclosure and documented claims. Keep the offer and link pending.",
     "alternate_opening": "Что возьмёте в работу первым?",
     "shots": [
-      {"duration":3,"scene":"Три заметки","action":"Покажите три карточки задач и пустую доску.","dialogue":"Три задачи. С чего начать?"},
-      {"duration":3,"scene":"Заголовки колонок","action":"Откройте колонки план, работа и готово.","dialogue":"Разложим задачи по этапам."},
-      {"duration":3,"scene":"Смена этапа","action":"Передвиньте одну карточку в среднюю колонку.","dialogue":"Одну берём в работу."},
-      {"duration":3,"scene":"Результат на доске","action":"Покажите, в какой колонке остались две другие задачи.","dialogue":"Две пока остаются в плане."},
-      {"duration":3,"scene":"Чистый макет","action":"Оставьте только три колонки и образец карточки.","dialogue":"Попробуйте на своих задачах."}
+      {"duration":3,"scene":"Три заметки","action":"три задачи в первой колонке доски","dialogue":"Три задачи. С чего начать?"},
+      {"duration":3,"scene":"Заголовки колонок","action":"названия этапов над карточками задач","dialogue":"Разложим задачи по этапам."},
+      {"duration":3,"scene":"Смена этапа","action":"перенос одной карточки в среднюю колонку","dialogue":"Одну берём в работу."},
+      {"duration":3,"scene":"Результат на доске","action":"две оставшиеся задачи в первой колонке и одну в средней","dialogue":"Две пока остаются в плане."},
+      {"duration":3,"scene":"Чистый макет","action":"одну карточку в работе и две пустые колонки","dialogue":"Попробуйте на своих задачах."}
     ]
   }
 ]
