@@ -20,6 +20,15 @@ STAGE = "creative.plan.script"
 SCHEMA = "factory.storyboard.proposal.v1"
 
 
+def _source_current(conn, account, source):
+    if source["mode"] != "scene":
+        return True
+    latest = conn.scalar(select(CreativeVersion.version).where(
+        CreativeVersion.account_id == account, CreativeVersion.kind == "plan",
+        CreativeVersion.document_id == source["plan_id"]).order_by(CreativeVersion.version.desc()).limit(1))
+    return latest == source["plan_version"]
+
+
 def _context(conn, account, request):
     source = request["source"]
     context = {"просьба автора": request["instruction"]}
@@ -113,6 +122,9 @@ def _dto(conn, slug, account, row, enabled):
     p = row.payload
     raw = _scope(conn, account, slug, p)
     dto.update(state=row.state, job_id=row.id, request=p["request"])
+    if p["request"]["source"]["mode"] == "scene":
+        # Old proposals stay readable. Recompute eligibility even on a replay.
+        dto["source_current"] = _source_current(conn, account, p["request"]["source"])
     if row.state == JobState.COMPLETED:
         value = row.result
         if (not isinstance(value, dict) or value.get("input_sha256") != hash_payload(p)
@@ -149,6 +161,8 @@ def enqueue(engine, slug, request, *, gpu_enabled):
         existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()
         if existing:
             return _dto(conn, slug, account, existing, gpu_enabled)
+        if not _source_current(conn, account, request["source"]):
+            daily.fail("SCRIPT_SOURCE_SUPERSEDED", 409)
         if previous := request.get("previous_job_id"):
             old = conn.execute(query.where(Job.id == previous)).one_or_none()
             if not old or old.state not in daily_script.UNSUCCESSFUL or old.payload["context_sha256"] != digest or (
@@ -171,7 +185,11 @@ def generate(ctx):
         ctx.check_cancelled()
         with ctx.engine.connect() as conn:
             daily._fenced(conn, ctx.lease)
-            return _scope(conn, daily._account(conn, p["account_slug"]), p["account_slug"], p)
+            account = daily._account(conn, p["account_slug"])
+            raw = _scope(conn, account, p["account_slug"], p)
+            if not _source_current(conn, account, p["request"]["source"]):
+                model.refuse("SCRIPT_SOURCE_SUPERSEDED")
+            return raw
 
     if not ctx.settings.gpu_enabled:
         model.refuse("SCRIPT_GPU_DISABLED")

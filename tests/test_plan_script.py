@@ -92,6 +92,23 @@ def test_revise_exact_shot_only_without_mutating_revision(planning, migrated):
     assert len(calls) == 1 and '"кадр": 2' in calls[0][1]
     assert "Turn 2" in calls[0][1] and "Turn 1" not in calls[0][1] and "Turn 3" not in calls[0][1]
     assert ok(api.get(ROOT+"/documents/plan/"+key)) == v1
+    assert result["source_current"] is True
+    queued = ok(api.post(PATH, headers=UI, json={**body, "instruction": "Поверни чашку"}))["job_id"]
+    revised = {**source, "goal": "Новая история без яблок"}
+    v2 = ok(api.put(ROOT+"/plans/"+key+"?expected=1", json=revised, headers=UI))
+    old = ok(api.get(PATH, params={"job_id":job}))
+    assert old["proposal"] == result["proposal"] and old["source_current"] is False
+    assert ok(api.post(PATH, headers=UI, json=body)) == old
+    blocked = api.post(PATH, headers=UI, json={**body, "instruction": "Замени фон"})
+    assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "SCRIPT_SOURCE_SUPERSEDED"
+    run(migrated, engine, queued)
+    assert len(calls) == 1
+    with engine.connect() as conn:
+        assert len(conn.scalars(select(Job.id)).all()) == 2
+        assert "SCRIPT_SOURCE_SUPERSEDED" in conn.scalar(select(Job.last_error).where(Job.id == queued))
+    assert api.put(ROOT+"/plans/"+key+"?expected=1", json=source, headers=UI).status_code == 409
+    assert ok(api.get(ROOT+"/documents/plan/"+key)) == v2
+    assert ok(api.get(ROOT+"/documents/plan/"+key+"?version=1")) == v1
     with write_transaction(engine) as conn:
         conn.execute(CreativeVersion.__table__.update().where(CreativeVersion.kind=="character")
                      .values(payload={"person":"real"}))
