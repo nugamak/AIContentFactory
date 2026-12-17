@@ -22,13 +22,14 @@ function cueAudio() {
   return Buffer.concat([header, pcm]);
 }
 async function setup(page: Page, language: "en" | "ru" = "en", seed = false, untimed: number[] = [],
-  durations: Record<number, number> = {}, media = false) {
+  durations: Record<number, number> = {}, media = false, lines: Record<number,string> = {}) {
   const f = reviewFixture();
   const data = fixtureResponses();
   const currentRange = { ...f.edit.range, first_word: 3, last_word: 8,
     start_us: 1_250_000, end_us: 4_750_000, duration_us: 3_500_000 };
   const version = { ...f.edit.version!, id: "fixture-v2", version_no: 2, range: currentRange };
-  const words = f.edit.words.map(w => {
+  const words = f.edit.words.map(original => {
+    const w = { ...original, text:lines[original.index] ?? original.text };
     const duration = untimed.includes(w.index) ? 0 : durations[w.index];
     return duration === undefined ? w : { ...w, end_us: w.start_us + duration };
   });
@@ -313,4 +314,48 @@ test("FIXTURE successful save replaces the estimate with API boundaries and keep
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("aicf.review-draft:gaming:fixture-clip-0"))).toBeNull();
   expect(saves).toBe(1);
   readOnly(audit); // The one explicitly handled save above is the only permitted mutation.
+});
+
+for (const language of ["ru","en"] as const) {
+  test(`FIXTURE exact phrase sends only the selected source time, then proposes a draft (${language})`, async ({page}) => {
+    const ru=language==="ru";
+    const [a,b] = ru ? ["Вот,", "контур."] as const : ["Right,", "here."] as const;
+    const {audit,f}=await setup(page,language,false,[],{},true,{1:a,2:b,6:a,7:b,11:a,12:b});
+    const find=page.getByRole("searchbox",{name:ru?"Найти слово":"Find a word",exact:true});
+    const first=page.getByLabel(ru?"Первое слово":"First word",{exact:true});
+    const last=page.getByLabel(ru?"Последнее слово":"Last word",{exact:true});
+    const btn=(name:string)=>page.getByRole("button",{name,exact:true});
+    const cue=btn(ru?"К началу фразы в исходном превью":"Cue original at match");
+    const next=btn(ru?"Следующее совпадение":"Next match");
+    const stage=btn(ru?"Задать границы по фразе":"Use phrase as draft range");
+    await btn(ru?"Текущий master":"Current master").click();
+    await find.fill(ru?"вот контур":"right here");
+    await expect(page.locator(".review-transcript mark")).toHaveCount(2);
+    await next.click();
+    await expect(page.getByText(/2 \/ 3 · .*00:03.000/)).toBeVisible();
+    await cue.click();
+    const media=page.locator("video");
+    await expect(media).toHaveAttribute("src",f.path+"/preview");
+    await expect.poll(()=>media.evaluate((v:HTMLVideoElement)=>v.currentTime)).toBeCloseTo(3,2);
+    expect(await media.evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
+    await expect(first).toHaveValue("3");
+    await expect(last).toHaveValue("8");
+    await stage.click();
+    await expect(first).toHaveValue("6");
+    await expect(last).toHaveValue("7");
+    await next.click();
+    await expect(cue).toBeDisabled();
+    await expect(btn(ru?"Сохранить новую версию":"Save new version")).toBeEnabled();
+    await expect(btn(ru?"Одобрить master":"Approve master")).toBeDisabled();
+    readOnly(audit);
+  });
+}
+
+test("FIXTURE overlapping words keep manual choice and no automatic cut",async({page})=>{
+  const {audit}=await setup(page,"en",false,[],{4:600000},true,{4:"take",5:"care"});
+  await page.getByLabel("Find a word",{exact:true}).fill("take care");
+  await expect(page.getByText(/Overlapping times/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Use phrase as draft range"})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Cue original at match"})).toBeEnabled();
+  readOnly(audit);
 });
