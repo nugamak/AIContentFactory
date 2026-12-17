@@ -1012,6 +1012,15 @@ footer svg.lucide {
   --xy-attribution-background-color: transparent;
   background: #141721;
 }
+/* One composited viewport during interaction, never a layer per card or edge. */
+.canvas:active .react-flow__viewport {
+  will-change: transform;
+}
+@media (hover: hover) {
+  .canvas:hover .react-flow__viewport {
+    will-change: transform;
+  }
+}
 .canvas .react-flow__attribution {
   font-size: 10px;
   color: #aab4ca;

@@ -138,6 +138,14 @@ try {
       await expect(p.locator(".tile")).toHaveCount(12);
       await wait(250);
       await check("board");
+      if (w === 1440 && v === "A") {
+        const viewport = p.locator(".react-flow__viewport");
+        await p.locator(".canvas").hover({ position: { x: 50, y: 45 } });
+        await expect(viewport).toHaveCSS("will-change", "transform");
+        await expect(p.locator(".tile").first()).toHaveCSS("will-change", "auto");
+        await p.mouse.move(1, 1);
+        await expect(viewport).toHaveCSS("will-change", "auto");
+      }
       await p.locator(".react-flow__node").first().press("Enter");
       await expect(p.locator(".docked,dialog.node")).toContainText("Researcher");
       await close();

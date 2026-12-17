@@ -42,3 +42,16 @@ This update changes only the standalone study. The installed route still present
 - Background NVDEC/NVENC transcoding in Edge produced 0 of 303 drops in the new study. No animation remained active on the idle board or home screen. A simulated busy GPU job on another account prevented Orbit motion. No Wan inference ran. Repeat under an actual production lease before rollout.
 
 The next decision belongs to the integrator. Require a server-owned revision and account permissions, explicit resource and price checks, idempotent job admission and artifact reuse, a compiled ShotPlan diff, and a production-package trial behind a feature flag. Existing [contracts](COPILOT_CONTRACTS.md) cover the proposed handoff.
+
+### Follow-up on video during interaction
+
+The preceding samples used a stationary viewport. Six drags during playback exposed a separate bottleneck even with more than 5 GiB free on the RTX. The renderer on this Windows laptop was Intel UHD via ANGLE/D3D11 in both browsers. NVIDIA telemetry reflects the discrete GPU across applications, not the browser graphics cost.
+
+Hint only the single React Flow viewport for compositing while the canvas is active or hovered with a pointing device. Restore the default when the pointer leaves. No persistent layer per node, motion loop, graph mutation or new dependency. The smoke check verifies the hint and its release.
+
+| Browser | Previous study 49008c3 | Composer 5885a76 | Interaction fix, two repeats |
+| --- | --- | --- | --- |
+| Edge | 78 / 401 dropped | 76 / 389 dropped | 8 / 661 dropped, 29.65 displayed fps |
+| Chrome | 88 / 395 dropped | 82 / 387 dropped | 8 / 626 dropped, 29.70 displayed fps |
+
+Identical scripted pointer paths finished faster, so denominators differ. This is a playback improvement with residual drops, not a CPU optimization. Main-thread task time as a fraction of the window changed from 9.76% to 12.97% in Edge and 9.82% to 11.38% in Chrome versus the Composer commit. Recheck under real editing and model load before enabling by default.
