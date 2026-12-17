@@ -106,7 +106,7 @@ function Step({ data: { key: id, r, note, num, t, lost, label, edit, pin } }: No
         <Icon size={17} />
         <span title={r.title}>
           {String(num).padStart(2, "0")} ·{" "}
-          {id === "manager" ? t("Менеджер", "Manager") : id === "rights" ? "Review" : r.title}
+          {id === "manager" ? t("Менеджер", "Manager") : id === "rights" ? "Review" : id === "product" ? t("Продукт", "Product") : r.title}
         </span>
         <button
           className="bare nodrag nopan"

@@ -1,3 +1,4 @@
+import { isDirection, type Direction } from "./director.ts";
 import {
   acyclic,
   crew,
@@ -27,6 +28,7 @@ export const engines = [
   "Factory Router",
 ] as const;
 export type Intent = {
+  direction?: Direction;
   recipe?: Recipe;
   brief?: string;
   language?: "ru" | "en";
@@ -225,8 +227,24 @@ export function preview(p: Proposal, doc: Doc, a: Profile, accounts: Profile[], 
     typeof c !== "object" ||
     Array.isArray(c) ||
     Object.keys(c).some(
-      (k) => !["recipe", "brief", "language", "cadence", "tools", "blender", "dialog", "engine"].includes(k),
+      (k) =>
+        ![
+          "recipe",
+          "brief",
+          "language",
+          "cadence",
+          "tools",
+          "blender",
+          "dialog",
+          "engine",
+          "direction",
+        ].includes(k),
     ) ||
+    (c.direction !== undefined &&
+      (!isDirection(c.direction) ||
+        c.recipe !== "story" ||
+        c.brief !== c.direction.brief.idea ||
+        Object.keys(c).length !== 3)) ||
     (c.recipe !== undefined && !recipes.includes(c.recipe)) ||
     (c.brief !== undefined && (typeof c.brief !== "string" || !c.recipe || c.brief.length > 100)) ||
     (c.language !== undefined && c.language !== "ru" && c.language !== "en") ||
@@ -263,6 +281,13 @@ export function preview(p: Proposal, doc: Doc, a: Profile, accounts: Profile[], 
       t("Указать заново", "Provide again"),
     );
     next.brief = c.brief ?? "";
+    if (c.direction) {
+      next.direction = structuredClone(c.direction);
+      next.language = c.direction.brief.language;
+      next.name = c.direction.brief.idea;
+      next.nodes.script = { tool: 0, format: 0, output: c.direction.shots.map((s) => s.action).join("\n") };
+      row("AI Director", d.direction?.brief.goal ?? none, c.direction.brief.goal);
+    }
   }
   if (c.blender !== undefined) {
     if ((!visible(next).includes("video") && !next.blender) || !!next.blender === c.blender)

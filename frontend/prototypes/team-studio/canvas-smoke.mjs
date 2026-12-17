@@ -127,28 +127,29 @@ async function navigate(p) {
   assert.deepEqual(await view(p), initial);
 }
 
-async function largeBoard(p) {
+async function largeBoard(p, count) {
   await p.goto(url);
   await p.locator(".launchpad").waitFor();
-  await p.evaluate(() => {
+  await p.evaluate((count) => {
     const cycle = ["idea", "script", "frames", "video", "voice", "edit", "review"];
-    const nodes = Array.from({ length: 50 }, (_, i) => ({
+    const nodes = Array.from({ length: count }, (_, i) => ({
       id: "s" + i, kind: cycle[i % cycle.length], note: "", setting: "",
       position: { x: (i % 4) * 260, y: Math.floor(i / 4) * 248 },
     }));
     const item = {
-      id: "wide", preset: "story", name: "50 nodes", archived: false,
+      id: "wide", preset: "story", name: `${count} nodes`, archived: false,
       updated: new Date().toISOString(), versions: [], graph: { nodes, edges: [], group: [] },
     };
     localStorage.setItem("factory.workflow.preview.v1.offline-0", JSON.stringify({ current: item.id, items: [item] }));
     localStorage.setItem("wf.mode", "pro");
-  });
+  }, count);
   await p.locator(".quickLinks button").first().click();
   await p.locator(".wf-project-name button").first().click();
-  await p.locator(".wf-row").filter({ hasText: "50 nodes" }).click();
-  await expect(p.locator(node)).toHaveCount(50);
+  await p.locator(".wf-row").filter({ hasText: `${count} nodes` }).click();
+  await expect(p.locator(node)).toHaveCount(count);
   await p.locator('.wf-camera [title="100%"]').click();
   await fit(p);
+  await expect(p.locator(node)).toHaveCount(count);
 }
 
 try {
@@ -204,9 +205,12 @@ try {
       assert.deepEqual(await view(p), start);
       const sample = await browser.newPage({ viewport: p.viewportSize(), reducedMotion: "reduce" });
       sample.on("pageerror", (e) => errors.push(e.message));
-      await largeBoard(sample);
+      await largeBoard(sample,50);
+      const larger = await browser.newPage({ viewport: p.viewportSize(), reducedMotion: "reduce" });
+      await largeBoard(larger,100);
+      await larger.close();
       await sample.close();
-      console.log("custom board and 50-node Fit", width, start);
+      console.log("custom board + Fit 50/100", width, start);
     }
     assert.deepEqual(errors, []);
     await p.close();

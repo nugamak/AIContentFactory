@@ -6,14 +6,19 @@ This design study is isolated from the installed application. The same PR retain
 
 ```sh
 node ../../node_modules/typescript/bin/tsc -p tsconfig.json
-node --experimental-strip-types --test graph.test.mjs assistant.test.mjs
+node --experimental-strip-types --test graph.test.mjs assistant.test.mjs director.test.mjs
 node build.mjs
 node smoke.mjs
+node director-smoke.mjs
 ```
 
 Check the shared input, local attachment policy and provider filtering with `node --experimental-strip-types --test composer.test.mjs` and `node composer-smoke.mjs`. Attachments are memory-only previews. A provider catalog entry does not grant chat access. Use DEMO to edit a draft without calling any model.
 
 Open `out/Team-Studio.html` in a browser. The smoke check uses an installed Playwright Chromium browser. Set `STUDIO_BROWSER=msedge` to choose Edge. The document includes local fonts and third-party notices. Its CSP blocks network connections. Files in `out` are disposable. No credentials, real clips or production data are required. The user menu switches between headers A and B and between RU and EN. Use the two-letter content language next to the account to distinguish content preferences from UI language.
+
+## AI Director study
+
+Open AI in the top bar, choose AI Director and try the Mira example. Edit the last line, compare with the original, propose the workflow, check and confirm the local draft. Use Check workflow to inspect the manual handoff. [Director contract, reuse, three Nod decisions and verification](AI_DIRECTOR.md). This adds eight unit checks and six browser scenarios to the earlier acceptance run below.
 
 ## Acceptance entry
 

@@ -419,9 +419,11 @@ export function Inspector({
           </select>
         </label>
       )}
-      {["source", "frames", "video", "render", "edit", "scene"].includes(n.kind) && (
+      {n.kind !== "review" && (
         <details className="wf-local">
           <summary>{t("Своё превью", "Local preview")}</summary>
+          <small>{t("Ваши файлы до 100 МБ. Только просмотр в этом окне, без загрузки и передачи прав.",
+            "Your files up to 100 MB. In-window preview only, no upload or rights transfer.")}</small>
           <p>
             {t(
               "До закрытия доски. Файл остаётся на устройстве. Миниатюры по умолчанию — иллюстрации.",
@@ -430,7 +432,7 @@ export function Inspector({
           </p>
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/wav"
             aria-label={t("Выберите файл", "Choose file")}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -440,7 +442,7 @@ export function Inspector({
           />
           {preview && (
             <>
-              {preview.video ? (
+              {preview.audio ? <audio controls preload="none" src={preview.url} /> : preview.video ? (
                 <video controls preload="metadata" src={preview.url} />
               ) : (
                 <img src={preview.url} alt={t("Превью", "Preview")} />
