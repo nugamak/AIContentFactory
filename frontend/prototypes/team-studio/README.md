@@ -9,10 +9,7 @@ node ../../node_modules/typescript/bin/tsc -p tsconfig.json
 node --experimental-strip-types --test graph.test.mjs assistant.test.mjs
 node build.mjs
 node smoke.mjs
-node canvas-smoke.mjs
 ```
-
-Run the canvas check once with `STUDIO_BROWSER=msedge` and once with `STUDIO_BROWSER=chrome`. Drag empty space to pan, drag a node to move it, hold Space for the hand tool or to pan with a trackpad scroll. Wheel and pinch zoom around the pointer or gesture. Fit frames the current layout without resetting it. The check uses Playwright mouse input and Chromium touch emulation on the standalone page.
 
 Check the shared input, local attachment policy and provider filtering with `node --experimental-strip-types --test composer.test.mjs` and `node composer-smoke.mjs`. Attachments are memory-only previews. A provider catalog entry does not grant chat access. Use DEMO to edit a draft without calling any model.
 
@@ -65,3 +62,7 @@ On Windows with Edge 159, both UI languages, both headers, folded and open Glass
 Type checks and builds passed for both frontend and prototype. All 14 frontend and 45 prototype unit tests passed. Seven original route Playwright tests passed with fixtures. The offline smoke test covers 20 layout states plus draft and proposal flows. Additional private Windows checks verified all nine graphs, keyboard focus, reload, undo, missing providers, stale-tab protection and account copy. A saved 1080 × 1920 clip matched the exact stock Review artifact. The QA host used the isolated Windows package from the glass sidebar integration, a copied test database, no workers and same-origin reads. The prototype was served alongside that UI. This does not certify a newly packaged Beta19 installer or a new Daily run.
 
 The rendering fixture repeated the current node renderer on a 50-node, 49-edge board. Edge reported 0 dropped of 215 frames with ordinary playback and 0 of 215 during concurrent NVDEC/NVENC transcoding. The 12-node control dropped 2 of 216 frames. Repeating in reverse order for 15.73 s per sample produced 0 of 470 and 0 of 471 drops, respectively, with no background transcode. No continuous animation was active. No Wan inference ran. Repeat under a real GPU lease and during a longer editing session before deciding on production performance.
+
+## Canvas input check
+
+After the build, run `node canvas-smoke.mjs` once with `STUDIO_BROWSER=msedge` and once with `STUDIO_BROWSER=chrome`. Drag empty space to pan, drag a node to move it, hold Space for the hand tool or to pan with a trackpad scroll. Wheel and pinch zoom around the pointer or gesture. Fit frames the current layout without resetting it. The check uses Playwright mouse input and Chromium touch emulation on the standalone page.
