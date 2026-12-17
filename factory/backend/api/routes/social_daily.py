@@ -126,6 +126,10 @@ class Day(Body):
     expected_version: Version
 
 
+class EpisodeStart(Day):
+    appearance: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)] | None = None
+
+
 class TemplateAssignment(Body):
     day: date
     plan_id: UUID
@@ -217,8 +221,9 @@ def episodes(slug: str, request: Request):
 
 
 @router.post(ROOT + "/episodes")
-def start_episode(slug: str, body: Day, request: Request):
-    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version)
+def start_episode(slug: str, body: EpisodeStart, request: Request):
+    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version,
+                 appearance=body.appearance)
 
 
 SceneId = Annotated[str, Field(min_length=1, max_length=100)]

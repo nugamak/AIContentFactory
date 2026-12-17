@@ -12,6 +12,7 @@ type Episode = {
   job_id: string;
   continuity?: string;
   topic?: string;
+  appearance?: { version: string; description: string };
   state: JobState;
   reason?: string | null;
   scenes?: Record<string, JobState | null>;
@@ -80,6 +81,7 @@ export function DailyEpisodes({ root, slug, automatic, launchBlocked }: {
           <JobStateBadge state={job.state} />
         </div>
         {job.continuity && <p>{t("Связанные сцены", "Connected shots")} · {job.topic}</p>}
+        {job.appearance && <p>{t("Внешность", "Appearance")} · {job.appearance.description}</p>}
         {!!scenes.length && <div className="daily-episode__progress">
           <label>
             <span>{t("Технически проверено сцен", "Technically verified shots")} {completed} / 3</span>

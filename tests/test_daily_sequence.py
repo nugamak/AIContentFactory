@@ -92,10 +92,44 @@ def test_validate_sequence_before_freezing():
         local_script.linked_result(bad)
 
 
+@pytest.mark.parametrize("subject,cue,match", [
+    ("Red fox, white tail tip", "Orange fox walks steadily along forest path.", True),
+    ("Small robot", "Robot walks briskly across a bridge", True),
+    ("Cat", "Cat walks through a meadow", True),
+    ("Red fox", "Fox stops on path", False),
+    ("Red fox", "Fox walks toward camera", False),
+    ("Red fox", "No fox walks along path", False),
+    ("Red fox", "Fox walks across field and stops", False),
+    ("Red fox", "Fox walks along left path", False),
+    ("Red fox", "Fox lowers paw", False),
+    ("Small robot", "Fox walks across a bridge", False),
+    ("Gold balloon", "Balloon slowly descends", False),
+])
+def test_walking_hint_requires_an_explicit_traversal_by_the_subject(subject, cue, match):
+    opening = wan_sequence._walking_opening(dict(subject=subject, cues=[cue], setting="Morning light"))
+    assert (opening is not None) == match
+    if opening:
+        assert opening.startswith(cue.rstrip(".") + ". Wide side view.")
+        assert subject in opening and "Morning light" in opening
+
+
+def test_appearance_is_a_bounded_hint_only_for_smooth_manual_episodes(studio):
+    api, _ = studio
+    profile = build_profile(api)
+    body = {"day": "2026-12-16", "expected_version": profile["version"], "appearance": "Spotted cat"}
+    assert api.post(ROOT_DAILY + "/episodes", headers=UI, json=body).status_code == 422
+    for value in ("", "Blue\nballoon", "Рыжая лиса", "fox " * 12 + "tail", "a" * 121, "123", 4, {}):
+        with pytest.raises(ReviewError, match="EPISODE_APPEARANCE_INVALID"):
+            wan_sequence.appearance_spec(value, {"continuity": local_script.SMOOTH})
+    with pytest.raises(ReviewError, match="EPISODE_APPEARANCE_INVALID"):
+        wan_sequence.appearance_spec("Cat", {"continuity": local_script.SMOOTH}, version="unknown")
+    assert not api.get(ROOT_DAILY + "/episodes").json()["episodes"]
+
+
 @pytest.mark.parametrize("linked,seed", [
     (local_script.LINKED, None), (local_script.STABLE, 0), (local_script.STABLE, None),
     (local_script.NATURAL, 0), (local_script.NATURAL, None),
-    (local_script.SMOOTH, 0), (local_script.SMOOTH, None),
+    (local_script.SMOOTH, 0), (local_script.SMOOTH, None), (local_script.SMOOTH, 1),
 ])
 def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated, tmp_path, monkeypatch, linked, seed):
     api, engine = studio
@@ -133,9 +167,22 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
 
     clock = utcnow()
     tick = start(saved["tick_job_id"])
+    look = "Conductor in a green coat, spotted hat" if seed == 1 else None
+    if look:
+        url = ROOT_DAILY + "/episodes"
+        launch = {"expected_version": saved["version"], "day": tick.payload["day"], "appearance": look}
+        manual = api.post(url, headers=UI, json=launch).json()
+        assert api.post(url, headers=UI, json=launch).json() == manual
+        conflict = api.post(url, headers=UI, json={**launch, "appearance": "Other engine"})
+        assert conflict.status_code == 409 and "EPISODE_APPEARANCE_ALREADY_PINNED" in conflict.text
+        assert api.get(url).json()["episodes"][0]["appearance"] == {"version": "wan-appearance/3", "description": look}
     trigger = social_daily.tick(tick)
     queue.complete(tick.lease, trigger)
     parent = trigger["episode_job_id"]
+    if look:
+        assert parent == manual["job_id"]  # A later scheduled tick keeps the manual binding.
+    else:
+        assert "appearance" not in rows(daily_episode.STAGE)[0].payload
     assert len(rows(social_daily.TICK)) == 3  # cancelled old, completed, next
     assert len(rows(daily_episode.STAGE)) == 1
     assert not rows(social_daily.PREVIEW)
@@ -145,12 +192,14 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext())
     server = local_script.LocalServer(None, 0, "test")
 
-    vertical = linked in local_script.MOVING_POLICIES and seed == 0
+    vertical = linked in local_script.MOVING_POLICIES and seed is not None
 
     def completion(system, context, seed, cancel, **kw):
         assert kw["linked"] and json.loads(context)["тема"] == body["topics"][0]
         assert "Studio" not in context and "mechanism" not in context
         answer = story()
+        if look:
+            answer["shots"][0]["visual"] = "Conductor walks across bridge"
         if vertical:
             answer["shots"][2]["visual"] = "Train slowly descends"
         return local_script.linked_result(answer)
@@ -245,7 +294,16 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         gpu = start(jobs[i].id, ResourceClass.GPU)
         request = gpu.payload["request"]
         graph = request["prompt"]
-        assert "One green train" in graph["4"]["inputs"]["text"]
+        prompt = graph["4"]["inputs"]["text"]
+        assert (look or "One green train") in prompt
+        if look:
+            assert "One green train" not in prompt and proposal["visual"]["subject"] == "One green train"
+            if i == 0:
+                assert prompt.startswith("Conductor walks across bridge. Wide side view.")
+            if i == 2:
+                assert prompt.startswith(proposal["visual"]["cues"][i].rstrip(". ") + ". " + look)
+            assert "spots" not in graph["5"]["inputs"]["text"]
+            assert request["extra_data"]["factory_shot"]["sequence"]["appearance"]["description"] == look
         assert proposal["visual"]["cues"][i] in graph["4"]["inputs"]["text"]
         info = request["extra_data"]["factory_shot"]["sequence"]
         assert info["version"] == linked
