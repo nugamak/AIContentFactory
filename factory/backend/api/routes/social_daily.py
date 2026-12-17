@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily, story_workflow
+from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
@@ -42,7 +42,32 @@ class ShotEdit(Body):
     scene_id: Annotated[str, Field(min_length=1, max_length=100)]
 
 
+class SkillPin(Body):
+    id: UUID
+    version: Version
+    sha256: Digest
+
+
+class SkillWrite(Body):
+    expected: Annotated[StrictInt, Field(ge=0)]
+    purpose: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+    instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+
+
+@router.get(ROOT + "/scene-skill")
+def read_skill(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(scene_skill.get, request.app.state.engine, slug)
+
+
+@router.put(ROOT + "/scene-skill")
+def save_skill(slug: str, body: SkillWrite, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(scene_skill.save, request.app.state.engine, slug, body.model_dump())
+
+
 class PlanPrompt(Body):
+    skill: SkillPin | None = None
     source: Annotated[NewPlan | ShotEdit, Field(discriminator="mode")]
     instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=406)]
     previous_job_id: Identifier | None = None

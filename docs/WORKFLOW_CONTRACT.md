@@ -109,32 +109,52 @@ The context cannot confer rights, authorize a transfer or be run as an instructi
 Per-take voice recipes and WAVs remain in the job evidence. Brand claims,
 pronunciation dictionaries and location assets need their own versioned sources.
 
-## G. Agent and Skill boundary
+## G. Scene editor skill
 
-After execution acceptance, qualify one versioned planning instruction with
-a bounded context, one Qwen model, a typed response and no spending authority.
-Untrusted Skill data cannot expand tools, read credentials, run commands,
-approve, or publish. No general agent runtime is included in this change.
+In Creative Library, open a saved Russian three-shot plan, choose the shot,
+expand Refine shot and enter a request. Save one reusable instruction with its
+purpose. Use instruction fills the request. Only Refine shot submits a proposal.
+The typed diff, explicit application to the draft and explicit plan save are
+separate. Editing the inserted text detaches the Skill. Saving a newer Skill
+does not edit a plan or start work.
 
-The candidate is a single account-owned CreativeVersion for a scene instruction.
-Use the existing Qwen scene request, current model digest, explicit scene and
-source revision, no tools, zero external budget and a three-field text response.
-Record the Skill revision and digest on the existing job. Never place secrets or
-evidence in the context. Test stale versions, changed permissions, cross-account
-IDs, malformed text, attempted tool escalation and replay before enabling it.
-This is pending stable Studio execution. No Skill is enabled by this document.
+GET and PUT /api/accounts/{slug}/social/daily/scene-skill read or append one
+account-owned CreativeVersion of kind scene_skill. Use expected version zero
+for creation. The server fixes a local Qwen digest, no tools, zero external
+budget and the setting, action and dialogue response. The model sees only the
+story goal, fictional actor, selected shot and user request. A purpose labels
+the Skill. It is not a privileged system prompt. No keys, URLs, executables,
+template interpolation, real actors or external model configuration belong here.
+
+The ordinary plan-proposal input accepts an optional skill pin with id,
+version and sha256 for scene edits only. Verify the exact text, actor,
+account and revision during submission and worker execution. Recheck before
+application. Retain the prior result for inspection and reject stale reuse.
+Exercise the original unpinned route alongside it. Do not enable scheduling,
+external tools, arbitrary agents or delivery through this contract.
+
+## Design and OSS handoff
+
+For #279, #283, #294, #298 and #299 treat a local visual card as a draft.
+Use the account's creative-library references, preview and versioned plans.
+A plan revision identifies a frozen input. A media hash verifies identity,
+never a grant to display it publicly. Keep local previews private. The server
+does not yet issue a public showcase grant. Use a separate explicit permission
+before any external transfer. Do not expose local files, grants or preview URLs.
+Only #297 and #300 validate and confirm this specific schedule binding.
+Keep #291's offer and master checks separate from display and generation rights.
 
 ## Qualification ledger
 
 | Stage | Verified slice | Boundary and next check |
 | --- | --- | --- |
-| A | Separate #292 and #293 checks. #300 uses the reconciled #279 and #294 routing, without #283. | Keep #299 navigation in its own track. Check the joint hosted checkout before promotion. |
-| B | [#297](https://github.com/nugamak/AIContentFactory/pull/297) passed [CI #591](https://github.com/nugamak/AIContentFactory/actions/runs/50060130911). | Closed lane only. No user-defined execution or paid fallback. |
-| C | [#305](https://github.com/nugamak/AIContentFactory/pull/305) compared a scene and rejected stale confirmation in Edge with a simulated reply. | Confirm against the real model. #303 covers a different single-image request. |
-| D | Windows installation of #300 with #301 produced one exact master on tree d6d3c6f39001ea2f9fefb12fd7edcc4485943432. Reopening the template returned the same manual job. | Use the [#300 record](https://github.com/nugamak/AIContentFactory/pull/300) for the two timed outputs and restart. Treat #298 recipes as authoring inputs until validated for this lane. |
-| E | [#304](https://github.com/nugamak/AIContentFactory/pull/304) on a copy of the manual episode reproduced segments 1 and 3 and re-encoded 2. PCM matched. | Edge and real CPU workers. A caption edit proves no Wan regeneration. It does not prove that replacing a linked shot preserves the next seed. |
-| F | Seven server tests. A local API read on a copy of the generated plan 12719372 returned the same context twice and denied the second account. | Check the packaged download and keep historical access tests. No second editor. |
-| G | Planning boundary only. | Gate on the installed and hosted results. Keep instructions inert until explicitly confirmed. |
+| A | #292 and #293 passed independently. The joint #300 path uses #279 and #294. A separate #306 plus #299 rehearsal passed 31 Edge cases with fixtures. | Keep #283 and #299 separate. The #291 loopback test fixture needs the #293 client. Check the actual merge tree before promotion. |
+| B | [#297](https://github.com/nugamak/AIContentFactory/pull/297) passed [CI #591](https://github.com/nugamak/AIContentFactory/actions/runs/50060130911). A forced child exit after a committed timer with simulated time recovered without a second job. | The closed path has no paid fallback. A forced exit here does not qualify every stage of a GPU crash. |
+| C | [#305](https://github.com/nugamak/AIContentFactory/pull/305) on installed #306 saved a shot 2 revision after a 40.32 s local Qwen proposal. The other shots survived. | No video was generated for this text revision. #307 is a separate deterministic correction path. #303 covers single-image prompts. |
+| D | [Installed #300](https://github.com/nugamak/AIContentFactory/pull/300) on d6d3c6f39001ea2f9fefb12fd7edcc4485943432 produced manual, balloon and fox masters with nine Wan takes. Two real timers. Reopening kept all three SHA-256 values. | Preserve explicit scheduling and zero external budget. #298 briefs with references remain manual inputs. |
+| E | [#304](https://github.com/nugamak/AIContentFactory/pull/304) on installed #306 reused segments 1 and 3. Re-encoding segment 2 took 13.426 s. The audio PCM matched. | Changing a caption does not establish reuse after a linked Wan replacement. Check frame, seed, voice and overlay dependencies separately. |
+| F | [#306](https://github.com/nugamak/AIContentFactory/pull/306) on aa5817afb2c0795d0b7b2c8335e55ceeba048ca0 downloaded the same context after a newer draft, a profile change and restart. Another account received 404. | The isolated CPU kit reopened four exact versions with timers disabled. No clean-machine claim or owner decision. |
+| G | The test server stored a Skill without submitting a job. Tests exercised stale, cross-account, modified and over-budget pins. Edge checked plain and versioned edits with a simulated reply. | See the implementing PR for the exact hosted and installed results. No general agent platform. |
 
 Keep publication and exact owner decisions outside these tests. The OSS #295
 spot and #302 transcript work are separate acceptance tracks. Neither enables
