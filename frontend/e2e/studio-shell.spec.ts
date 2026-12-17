@@ -404,7 +404,11 @@ test("FIXTURE studio geometry keeps navigation and controls reachable at desktop
   for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 800], [960, 640], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width, height });
     const nav = page.locator("#studio-navigation");
-    if (width <= 960) await page.locator(".topbar__menu").click();
+    if (width <= 960) {
+      await page.locator(".topbar__menu").click();
+      // A partially visible link can intersect the viewport while the drawer is still sliding.
+      await expect(nav).toHaveCSS("transform", "none");
+    }
     await expect(nav.getByRole("link")).toHaveCount(expectedPaths().length);
     const last = nav.locator('a[href="/settings"]');
     await last.scrollIntoViewIfNeeded();
