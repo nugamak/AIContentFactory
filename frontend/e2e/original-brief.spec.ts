@@ -34,6 +34,18 @@ test("four original briefs bind one owned prop and leave the plan for explicit D
     const field = (name:string) => page.getByRole("combobox",{name,exact:true});
     await page.goto("/a/food/creative-library");
     await page.getByRole("navigation",{name:"Library sections"}).getByRole("button",{name:"Storyboard"}).click();
+    await page.getByRole("button",{name:"New storyboard"}).click();
+    await field("Workflow template").selectOption("source.excerpt");
+    await page.getByText("Production guide", {exact:false}).click();
+    await expect(page.getByText(/existing transcript/)).toBeVisible();
+    await expect(page.getByRole("link",{name:"Choose a clip in Review"})).toHaveAttribute("href","/a/food/review");
+    await expect(page.getByRole("button",{name:"Draft three shots"})).toHaveCount(0);
+    for (const [kind,angle,line] of [["sponsor","ugc","Ad. Here is a cover sketch."],
+      ["creator","lesson","There is almost no margin on the left."],["creator","story","It started with just one drawing."]]) {
+      await field("Workflow template").selectOption("original."+kind);
+      await field("Story angle").selectOption(angle!);
+      await expect(field("Opening line").locator("option:checked")).toHaveText(line!);
+    }
     for (const kind of ["own", "sponsor", "affiliate", "creator"]) {
       await page.getByRole("button",{name:"New storyboard"}).click();
       await field("Workflow template").selectOption("original." + kind);

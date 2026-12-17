@@ -112,5 +112,105 @@ export function recipes(t: Message): Recipe[] {
         [t("Возврат к целому", "Pull back"), t("Отойти от линии и показать её место в рисунке", "Reveal where the line belongs in the artwork"),
           t("Сравните с общим планом.", "Compare it with the wide shot."), "dolly_out"],
       ] },
+    { category: "SPONSORSHIP", angle: "ugc", name: t("UGC · показ от автора", "UGC · creator demo"),
+      placement: t("Назовите рекламу в начале. Согласуйте маркировку, плашку и срок показа.",
+        "Disclose the ad up front. Clear the label, overlay and display window."),
+      checks: t("Согласуйте бриф и голос. Не придумывайте отзыв, покупку или результат.",
+        "Clear the brief and voice. Do not invent a review, purchase or outcome."),
+      alternate: t("Реклама. Покажу макет изнутри.", "Ad. Here is a closer look at the layout."),
+      beats: [
+        [t("Рекламный эскиз", "Ad sketch"), t("Показать эскиз и место для названия", "Show the sketch and leave room for a title"),
+          t("Реклама. Вот эскиз для обложки.", "Ad. Here is a cover sketch."), "static"],
+        [t("Авторская правка", "Creator edit"), t("Сместить иллюстрацию вправо под плашкой", "Move the illustration right below the label"),
+          t("Я оставляю слева место для текста.", "I leave some room on the left for text."), "static"],
+        [t("Пример для брифа", "Brief example"), t("Показать рамку заголовка слева от рисунка", "Show a title box to the left of the artwork"),
+          t("Какая надпись сюда подойдёт?", "What title would fit here?"), "static"],
+      ] },
+    { category: "PLATFORM_REVENUE", angle: "lesson", name: t("Урок · проверка полей", "Lesson · check the margins"),
+      placement: t("Без рекламного слоя. Оставьте направляющие видимыми.", "No placement. Keep the guides visible."),
+      checks: t("Сверьте границы с макетом. Поля в примере условные.", "Check the layout. The guides are illustrative."),
+      alternate: t("Как проверить поля на обложке?", "How can you check the cover margins?"),
+      beats: [
+        [t("Макет у края", "Artwork at the edge"), t("Придвинуть рисунок к левому краю листа", "Place the artwork against the left edge"),
+          t("Слева почти нет отступа.", "There is almost no margin on the left."), "static"],
+        [t("Линии полей", "Margin guides"), t("Наложить две вертикальные направляющие", "Show two vertical guides over the layout"),
+          t("Левая линия заходит на рисунок.", "The left guide crosses the artwork."), "static"],
+        [t("Проверка зазора", "Check the gap"), t("Поставить весь рисунок между линиями", "Fit the entire picture between the guides"),
+          t("Проверьте оба отступа на своём макете.", "Check both margins on your own layout."), "static"],
+      ] },
+    { category: "PLATFORM_REVENUE", angle: "story", name: t("История · две карточки", "Story · two cards"),
+      placement: t("Без рекламы. Покажите исходник и оба результата.", "No ad. Show the original and both outputs."),
+      checks: t("Сверьте факты по двум исходным макетам. Не приписывайте им продажи.",
+        "Verify the facts against the two layouts. Never infer sales."),
+      alternate: t("Как из одного рисунка вышло две карточки?", "How did one picture become two cards?"),
+      beats: [
+        [t("Исходный лист", "Original sheet"), t("Показать единственный рисунок на листе", "Show a single illustration on the page"),
+          t("Сначала был только один рисунок.", "It started with just one drawing."), "static"],
+        [t("Парная раскладка", "Paired layout"), t("Повторить рисунок на второй половине", "Repeat the drawing on the other half"),
+          t("На листе поместились две копии.", "Two copies fit on one page."), "static"],
+        [t("Линия разреза", "Cut line"), t("Провести линию ровно между копиями", "Draw a cut line halfway between the copies"),
+          t("Посчитайте, сколько вышло карточек.", "Count the cards after the cut."), "static"],
+      ] },
   ];
+}
+
+export interface RecipeCard {
+  id: string;
+  version: 1;
+  name: string;
+  category: Category;
+  selection: "editorial";
+  open: { section: "storyboard"; template: string; angle: string } | { section: "review"; action: "choose-source" };
+  inputs: string;
+  process: string;
+  capability: string;
+  resources: { externalCalls: 0; localEngine: string; durationSeconds: 15 | null; ratio: "9:16" | null };
+  voiceAndCaptions: string;
+  rights: string;
+  placement: string;
+  cta: string | null;
+  preview: { kind: "storyboard"; shots: Recipe["beats"] } | { kind: "source"; steps: string[] };
+}
+
+const templates: Record<Category, string> = {
+  OWN_PRODUCT: "original.own", SPONSORSHIP: "original.sponsor",
+  AFFILIATE: "original.affiliate", PLATFORM_REVENUE: "original.creator",
+};
+
+// Planning data only. Do not associate a demonstration with a user's account or Review master.
+export function recipeCard(r: Recipe, t: Message): RecipeCard {
+  return {
+    id: "story." + r.angle, version: 1, selection: "editorial", name: r.name, category: r.category,
+    open: {section:"storyboard", template:templates[r.category], angle:r.angle},
+    inputs: t("Предмет PNG и три макета или дубля с правами. Сверьте каждую сцену с оригиналом.",
+      "One prop PNG plus three cleared layouts or takes. Check each against the original."),
+    process: t("Сохраните раскадровку. В Daily выберите три вида, соберите выпуск и откройте текущий мастер в Review.",
+      "Freeze the storyboard. Select three views in Daily, assemble and open its current master in Review."),
+    capability: t("Для PNG достаточно монтажа на CPU. Генерация видео не требуется.",
+      "Stills need CPU assembly only. Video generation is optional."),
+    resources: {externalCalls:0, localEngine:"FFmpeg", durationSeconds:15, ratio:"9:16"},
+    voiceAndCaptions: t("Три реплики до 5 с. Локальный голос или свои WAV. Подтвердите права и проверьте субтитр каждой сцены.",
+      "Three lines up to 5 s. Local voice or your own WAVs. Verify rights and each caption."),
+    rights:r.checks, placement:r.placement, cta:r.beats[2][2], preview:{kind:"storyboard", shots:r.beats},
+  };
+}
+
+export function sourceCard(t: Message): RecipeCard {
+  return {
+    id:"source.excerpt", version:1, selection:"editorial", category:"PLATFORM_REVENUE",
+    name:t("Отрывок из своей записи", "Excerpt from an owned recording"),
+    open:{section:"review", action:"choose-source"},
+    inputs:t("Разрешённая запись с расшифровкой и исходным превью в Review.",
+      "A cleared recording with a transcript and source preview in Review."),
+    process:t("Откройте клип. Проверьте начало и конец по исходнику. Сохраните новую версию и соберите её мастер.",
+      "Open a clip. Check both edges in the source. Save a new edit and render that version."),
+    capability:t("Нужны таймкоды слов. При готовой расшифровке повторное распознавание не требуется.",
+      "Requires timed words. No new transcription for an existing transcript."),
+    resources:{externalCalls:0, localEngine:"FFmpeg", durationSeconds:null, ratio:null},
+    voiceAndCaptions:t("Сохраните оригинальную речь. Сверьте текст с записью.", "Keep original speech. Check captions against the recording."),
+    rights:t("Проверьте право на монтаж, голоса и музыку. Выплаты не гарантированы.",
+      "Check editing, voice and music rights. Payouts are not guaranteed."),
+    placement:t("Без рекламной вставки.", "No placement."), cta:null,
+    preview:{kind:"source",steps:[t("Вопрос","Question"),t("Ответ","Answer"),t("Пауза после ответа","Pause after the answer")]},
+  };
 }
