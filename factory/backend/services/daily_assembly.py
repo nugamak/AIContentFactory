@@ -50,6 +50,9 @@ def _validate(conn, packet, payload, *, prepare=False):
     imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
                             push_in_shots=payload.get("push_in_shots", ()), lines=payload.get("lines", ()),
                             partner_banner=payload.get("partner_banner"))
+    if "cadence" in payload and (payload["cadence"] != cuts.SMOOTH_CADENCE or len(imported) != 3
+                                 or len(payload["choices"]) != 3 or payload.get("push_in_shots")):
+        daily.fail("CUT_CADENCE_INPUT_CHANGED", 422)
     if prepare and imported:
         payload["returned_takes"] = imported
     elif imported != payload.get("returned_takes", {}):
@@ -61,6 +64,8 @@ def _verify_binding(receipt, packet, payload):
         daily.fail("CUT_OUTPUT_CHANGED")
     banner = payload.get("partner_banner")
     if receipt.get("partner_banner") != (cuts.banner_receipt(banner) if banner else None):
+        daily.fail("CUT_OUTPUT_CHANGED")
+    if receipt.get("cadence") != payload.get("cadence"):
         daily.fail("CUT_OUTPUT_CHANGED")
     if receipt.get("caption_position", "bottom") != payload.get("caption_position", "bottom"):
         daily.fail("CUT_OUTPUT_CHANGED")
@@ -133,6 +138,8 @@ def options(engine, settings, slug, entry_id):
                 saved["partner_banner"] = row.payload["partner_banner"]
             if row.payload.get("caption_position"):
                 saved["caption_position"] = row.payload["caption_position"]
+            if row.payload.get("cadence"):
+                saved["cadence"] = row.payload["cadence"]
             history.append(saved)
     result = {"packet_sha256": packet["packet_sha256"], "dimensions": dimensions, "shots": shots,
               "narration_options": [], "history": history}
@@ -203,6 +210,8 @@ def request_in(conn, packet, body, *, approved=False, settings=None):
             daily.fail("CUT_TEMPLATE_PREFLIGHT_CHANGED")
     payload = {"account_slug": slug, "account_id": account, "entry_id": entry_id,
                "packet_sha256": body["packet_sha256"], "choices": body["choices"], "narration": body["narration"]}
+    if body.get("cadence") is not None:
+        payload["cadence"] = body["cadence"]
     if body.get("push_in_shots"):
         payload["push_in_shots"] = sorted(set(body["push_in_shots"]))
     if body.get("lines"):
@@ -271,6 +280,7 @@ def render(ctx):
                                   narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
                                   lines=p.get("lines", ()), cache=cache,
                                   caption_position=p.get("caption_position", "bottom"),
+                                  **({"cadence": p["cadence"]} if "cadence" in p else {}),
                                   **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"

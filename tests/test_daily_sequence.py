@@ -15,9 +15,10 @@ from factory.backend.database.models import Job
 from factory.backend.jobs.queue import JobQueue
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.review.service import ReviewError
-from factory.backend.services import daily_comfy, daily_episode, daily_script, social_daily
+from factory.backend.services import daily_assembly, daily_comfy, daily_episode, daily_script, social_daily
 from factory.backend.workers.context import JobContext, ResourceUnavailable
 from test_creative_library import UI, studio  # noqa: F401
+from test_creative_reference_cut import owned_wave
 from test_daily_episode import ROOT_DAILY, build_profile
 from test_pipeline_prepare import media_settings, tools_or_skip
 
@@ -63,6 +64,19 @@ def test_vertical_hint_is_an_input_to_wan_only(verb, direction):
     assert set(graph).isdisjoint({"8", "9", "10", "11"})
 
 
+def test_smoothing_only_accepts_the_pinned_cadence():
+    cut = daily_episode.reference_cut
+    stream = dict(width=288, height=512, r_frame_rate="5/1", nb_frames="25", duration="5.000000")
+    assert cut._cadence_filter(None, {}, 5) == "fps=24"
+    assert "minterpolate=fps=24" in cut._cadence_filter(cut.SMOOTH_CADENCE, stream, 5)
+    for field in stream:
+        with pytest.raises(ReviewError, match="CUT_CADENCE_INPUT_CHANGED"):
+            cut._cadence_filter(cut.SMOOTH_CADENCE, {**stream, field: None}, 5)
+    for recipe, duration in (("future", 5), (cut.SMOOTH_CADENCE, 4)):
+        with pytest.raises(ReviewError, match="CUT_CADENCE_INPUT_CHANGED"):
+            cut._cadence_filter(recipe, stream, duration)
+
+
 def test_validate_sequence_before_freezing():
     shots, visual = local_script.linked_result(story())
     assert shots[0]["action"] == "Поезд трогается"
@@ -81,6 +95,7 @@ def test_validate_sequence_before_freezing():
 @pytest.mark.parametrize("linked,seed", [
     (local_script.LINKED, None), (local_script.STABLE, 0), (local_script.STABLE, None),
     (local_script.NATURAL, 0), (local_script.NATURAL, None),
+    (local_script.SMOOTH, 0), (local_script.SMOOTH, None),
 ])
 def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated, tmp_path, monkeypatch, linked, seed):
     api, engine = studio
@@ -130,7 +145,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     monkeypatch.setattr(JobContext, "gpu", lambda self, **_: nullcontext())
     server = local_script.LocalServer(None, 0, "test")
 
-    vertical = linked == local_script.NATURAL and seed == 0
+    vertical = linked in local_script.MOVING_POLICIES and seed == 0
 
     def completion(system, context, seed, cancel, **kw):
         assert kw["linked"] and json.loads(context)["тема"] == body["topics"][0]
@@ -151,6 +166,31 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
     expected = seed if seed is not None else int(script.payload["packet_sha256"][:8], 16) & 0x7fffffff
     assert proposal["provenance"]["seed"] == script.payload["seed"] == expected
     queue.complete(script.lease, proposal)
+    smooth = linked == local_script.SMOOTH
+    calls = []
+    if smooth:
+        tts = daily_episode.speech.piper_speech
+
+        def render(settings, voice, text, file, *, recipe):
+            calls.append((text, recipe))
+            if len(calls) == 2:
+                raise ResourceUnavailable("INTERRUPTED_BETWEEN_LINES", retry_after_s=1)
+            long = text == proposal["shots"][1]["dialogue"] and (seed is None or recipe == tts.ARTICULATE_LINE)
+            file.write_bytes(owned_wave(5.1 if long else 2))
+
+        monkeypatch.setattr(tts, "render", render)
+        with pytest.raises(ResourceUnavailable, match="INTERRUPTED_BETWEEN_LINES"):
+            daily_episode.run(ctx)
+        assert not rows(comfy_wire.STAGE)
+        assert len(rows(daily_episode.STAGE)[0].result["lines"]) == 1
+        assert queue.reclaim_owned_by("worker", reason="restart") == [parent]
+        ctx = start(parent)
+        if seed is None:
+            with pytest.raises(ReviewError, match="EPISODE_DIALOGUE_TOO_LONG"):
+                daily_episode.run(ctx)
+            assert not rows(comfy_wire.STAGE)
+            assert len(calls) == 4 and calls[-1][1] == tts.NORMAL_PACE
+            return
     for _ in range(2):
         with pytest.raises(ResourceUnavailable, match="WAITING_SCENES"):
             daily_episode.run(ctx)
@@ -161,9 +201,24 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         daily_episode.run(ctx)
     first, = rows(comfy_wire.STAGE)
     assert len(rows(daily_script.STAGE)) == 1
+    if smooth:
+        receipts = rows(daily_episode.STAGE)[0].result["speech"]
+        assert len(receipts) == 3 and len(calls) == 5
+        assert [x[1] for x in calls] == [tts.ARTICULATE_LINE]*3 + [tts.NORMAL_PACE, tts.ARTICULATE_LINE]
+        assert [r["recipe"] for r in receipts.values()].count(tts.NORMAL_PACE) == 1
+        assert sum(text == proposal["shots"][0]["dialogue"] for text, _ in calls) == 1
     fresh = social_daily.production_packet(engine, "gaming", trigger["entry_id"])
     assert fresh["plan_id"] != saved["plan_id"] and fresh["shots"][0]["action"] == "Поезд трогается"
-    assert rows(daily_episode.STAGE)[0].result["script_sha256"] == proposal["proposal_sha256"]
+    state = rows(daily_episode.STAGE)[0].result
+    assert state["script_sha256"] == proposal["proposal_sha256"]
+    if smooth:
+        with engine.connect() as conn:
+            _, ordered, _, _ = daily_episode.reference_cut._context(conn, "gaming", fresh)
+        for key in ("wav_sha256", "input_sha256", "voice", "recipe"):
+            wrong = deepcopy(state)
+            wrong["speech"][ordered[0]["scene_id"]][key] = "changed"
+            with pytest.raises(ReviewError, match="EPISODE_DIALOGUE_CHANGED"):
+                daily_episode._check_recordings(ctx, wrong, fresh, ordered)
     assert api.get(ROOT_DAILY.replace("gaming", "food")+"/episodes").json()["episodes"] == []
     utterances = []
     monkeypatch.setattr(daily_episode.speech, "synthesize",
@@ -173,6 +228,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         local_script.LINKED: "piper-denis-stable/1",
         local_script.STABLE: "piper-denis-clear/1",
         local_script.NATURAL: "piper-denis-articulate/1",
+        local_script.SMOOTH: "piper-denis-articulate/1",
     }[linked]
     assert utterances == [("piper-denis-ru/1", proposal["shots"][0]["dialogue"], expected_recipe)]
     call = {**first.payload, "confirmed": True}
@@ -205,9 +261,9 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             if i:
                 assert len(set(hashes)) == 2
                 assert graph["6"]["inputs"]["reference_image"] == ["12", 0]
-                stable = linked in (local_script.STABLE, local_script.NATURAL)
+                stable = linked in (local_script.STABLE, local_script.NATURAL, local_script.SMOOTH)
                 appearance = 21 if stable else 12
-                if linked == local_script.NATURAL and i == 2 and not vertical:
+                if linked in (local_script.NATURAL, local_script.SMOOTH) and i == 2 and not vertical:
                     appearance = 18
                 assert [f["index"] for f in info["frames"]] == [appearance, 24]
                 if stable and i == 1:
@@ -240,7 +296,7 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             else:
                 assert "reference_image" not in graph["6"]["inputs"] and not hashes
         assert not list(gpu.attempt_dir.rglob("*.png"))
-        if i == 2:
+        if i == 2 and not smooth:
             break
         daily_comfy._save(gpu, "SUBMITTING", frame_hashes=hashes or [])
         daily_comfy._save(gpu, "ACCEPTED")
@@ -248,6 +304,27 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert receipt["frame_hashes"] == (hashes or [])
         receipts.append(receipt)
         queue.complete(gpu.lease, receipt)
+        if i == 2:
+            with pytest.raises(ResourceUnavailable, match="WAITING_ASSEMBLY"):
+                daily_episode.run(ctx)
+            job, = rows(daily_assembly.STAGE)
+            assert job.payload["cadence"] == "wan-5-to-24/1"
+            assert len(job.payload["lines"]) == 3
+            assert len(calls) == 5 and len(utterances) == 1
+            assert all(line["visual_sha256"] == next(r["digest"] for r in receipts
+                       if r["scene_id"] == line["scene_id"]) for line in job.payload["lines"])
+            edit = start(job.id)
+            result = daily_assembly.render(edit)
+            assert result["cadence"] == job.payload["cadence"] and result["fps"] == 24
+            assert len(result["frames"]) == len(result["lines"]) == 3
+            daily_assembly._verify_binding(result, fresh, job.payload)
+            changed = dict(result, cadence=None)
+            with pytest.raises(ReviewError, match="CUT_OUTPUT_CHANGED"):
+                daily_assembly._verify_binding(changed, fresh, job.payload)
+            queue.complete(edit.lease, result)
+            restored = daily_assembly.options(engine, settings, "gaming", trigger["entry_id"])
+            assert restored["history"][0]["cadence"] == job.payload["cadence"]
+            return
         with pytest.raises(ResourceUnavailable, match="WAITING_SCENES"):
             daily_episode.run(ctx)
 

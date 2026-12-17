@@ -107,6 +107,34 @@ Retiring a source grant also excludes derived takes. Changing the profile cannot
 reassign an existing production day. Existing independent-shot profiles, approved
 inputs and the one-off paper boat workflow retain their behavior.
 
+## Smooth motion and speech check
+
+Select **Connected shots · smooth motion and speech check** (`wan-linked/4`)
+and save a new schedule version. It keeps revision 3's writer, seed option,
+subjects, movement cues and local Wan graphs. Existing schedules retain their
+selected profile. The computer and Factory must stay running with the local
+cycle enabled for this session. Choose the local cycle again after restart.
+
+1. Before submitting the first Wan shot, the coordinator records every line
+   against the frozen plan. For Denis only, a complete line that exceeds the
+   shot at length scale 1.06 gets one new reading at the model's normal 1.0.
+   The text and phoneme cues stay fixed. A second overrun stops the episode
+   before any video jobs. Shorten the line in a new version. The worker never
+   truncates a line to fit.
+2. Each completed WAV, recipe and digest is checkpointed under the episode
+   lease. The coordinator verifies the saved lines before each scene request
+   and again before assembly. Each line is then bound to its exact returned take.
+3. The CPU edit recipe `wan-5-to-24/1` uses FFmpeg `tpad` and `minterpolate`
+   on each 25-frame, 288 × 512 take separately, before captions, banners and
+   the final resize. Each five-second segment has exactly 120 frames. The
+   Review export follows its own timeline. Changing a take in a restored
+   manual edit reverts to standard sampling. Layer-only edits keep the recipe
+   when all selected take hashes match.
+4. Check fast edges, overlapping objects and cuts in Review. Motion estimation
+   can distort small details or leave a short hold. This profile does not
+   add captured frames, repair missing markings or guarantee pronunciation.
+   Choose revision 3 for the same conditioning without motion interpolation.
+
 ## An owned object across manual local takes
 
 Use a fictional character with a single owned, still prop image per shot. In Creative Library

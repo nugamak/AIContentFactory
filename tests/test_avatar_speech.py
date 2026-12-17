@@ -118,6 +118,23 @@ def test_denis_articulation_is_contextual_and_never_uses_caller_phonemes():
             project(unsafe)
 
 
+def test_only_complete_overruns_qualify_for_a_pacing_retry(settings, monkeypatch):
+    from test_creative_reference_cut import owned_wave
+    piper = speech.piper_speech
+    recording = owned_wave(5.01)
+
+    def fake_render(settings, profile, text, output, *, recipe):
+        output.write_bytes(recording)
+
+    monkeypatch.setattr(piper, "render", fake_render)
+    with pytest.raises(speech.LineOverrun, match="AVATAR_TTS_WAV_INVALID"):
+        speech.synthesize(settings, "piper-denis-ru/1", "Проверка.", 5, recipe=piper.ARTICULATE_LINE)
+    recording = recording[:-10]
+    with pytest.raises(service.AvatarError, match="AVATAR_TTS_WAV_INVALID") as invalid:
+        speech.synthesize(settings, "piper-denis-ru/1", "Проверка.", 5, recipe=piper.ARTICULATE_LINE)
+    assert not isinstance(invalid.value, speech.LineOverrun)
+
+
 def test_piper_checks_each_voice_and_refuses_a_modified_config(settings, tmp_path, monkeypatch):
     piper = speech.piper_speech
     profile = "piper-denis-ru/1"

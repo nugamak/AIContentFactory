@@ -80,7 +80,7 @@ WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
 
 
 class EpisodePolicy(Body):
-    continuity: Literal["wan-linked/1", "wan-linked/2", "wan-linked/3"] | None = None
+    continuity: Literal["wan-linked/1", "wan-linked/2", "wan-linked/3", "wan-linked/4"] | None = None
     writer_seed: Annotated[StrictInt, Field(ge=0, le=2147483647)] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
@@ -189,6 +189,7 @@ class WithdrawTake(Body):
 
 
 class Assembly(Body):
+    cadence: Literal["wan-5-to-24/1"] | None = None
     packet_sha256: Digest
     choices: list[Digest] = Field(min_length=1, max_length=15)
     push_in_shots: list[Annotated[int, Field(strict=True, ge=1, le=15)]] = Field(default_factory=list, max_length=15)

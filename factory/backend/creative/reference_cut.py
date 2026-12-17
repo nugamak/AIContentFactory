@@ -30,6 +30,7 @@ def refuse(code):
 FORMATS = {"image/png": ("png", "image2"), "image/jpeg": ("jpg", "image2"), "video/mp4": ("mp4", "mov")}
 SIZES = {"480p": (854, 480), "720p": (1280, 720), "1080p": (1920, 1080)}
 DAILY_FPS = 24
+SMOOTH_CADENCE = "wan-5-to-24/1"
 BANNER_MOTION = "slide-fade-v1"
 BANNER_COLOR_RECIPE = "review-sdr-v1"
 
@@ -320,8 +321,21 @@ def _banner_position_and_alpha(motion, scene_start_s):
             f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*min(1,min(4*{alpha},4*(1-{alpha})))'")
 
 
+def _cadence_filter(cadence, stream, duration):
+    if cadence is None:
+        return f"fps={DAILY_FPS}"
+    if (cadence != SMOOTH_CADENCE or duration != 5
+            or (stream.get("width"), stream.get("height"), stream.get("r_frame_rate"),
+                stream.get("nb_frames"), stream.get("duration")) != (288, 512, "5/1", "25", "5.000000")):
+        refuse("CUT_CADENCE_INPUT_CHANGED")
+    # Two local lookahead frames let minterpolate flush the final pose.
+    # The encoder caps each take at exactly 120 frames before concatenation.
+    return ("tpad=stop_mode=clone:stop=2,"
+            "minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:mb_size=8:vsbmc=1")
+
+
 def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
-            cache=None, lines=None, banner=None, caption_position="bottom"):
+            cache=None, lines=None, banner=None, caption_position="bottom", cadence=None):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -351,7 +365,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         if demuxer == "mov" and digest == frames[0]["sha256"]:
             # The concatenated edition gets its stream parameters from the first shot.
             edition_tags.update({key: rows[0].get(key) for key in ("color_space", "color_range", "pix_fmt")})
-        sources[digest] = (path, demuxer)
+        sources[digest] = (path, demuxer, rows[0])
     hd_banner = False
     if banner and label.get("color_recipe") == BANNER_COLOR_RECIPE:
         default = master.source_color({"width": width, "height": height})
@@ -361,7 +375,10 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
     # requested number of frames, including clips with sparse or irregular PTS.
     segments = []
     for frame in frames:
-        path, demuxer = sources[frame["sha256"]]
+        path, demuxer, stream = sources[frame["sha256"]]
+        if cadence is not None and (frame.get("role") != "returned_take" or demuxer != "mov"
+                                    or frame.get("camera_effect")):
+            refuse("CUT_CADENCE_INPUT_CHANGED")
         duration = frame["end_s"] - frame["start_s"]
         name = f"scene-{frame['shot']}.mp4"
         args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
@@ -369,7 +386,8 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             args += ["-pattern_type", "none"]
             filters = push_in_filter(width, height, DAILY_FPS * duration, DAILY_FPS)
         else:
-            filters = (f"setpts=PTS-STARTPTS,fps={DAILY_FPS},scale={width}:{height}:force_original_aspect_ratio=decrease:"
+            rate_filter = _cadence_filter(cadence, stream, duration)
+            filters = (f"setpts=PTS-STARTPTS,{rate_filter},scale={width}:{height}:force_original_aspect_ratio=decrease:"
                        f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
             if demuxer == "image2":
                 args += ["-loop", "1", "-pattern_type", "none", "-framerate", str(DAILY_FPS)]
@@ -470,7 +488,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
 
 
 def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None,
-               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom"):
+               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom", cadence=None):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if caption_position not in CAPTION_Y:
@@ -503,6 +521,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
             extra["banner"] = banner
         if caption_position != "bottom":
             extra["caption_position"] = caption_position
+        if cadence is not None:
+            extra["cadence"] = cadence
         output = _render(settings, frames, size, media, work, result, narration, cancel, **extra)
         receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],
@@ -512,6 +532,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "audio": "recorded_narration" if narration else "silent_aac",
                    "narration": narration[1] if narration else None,
                    "model": None, "approval": None}
+        if cadence is not None:
+            receipt["cadence"] = cadence
         if cache:
             receipt["segments"] = cache.events
         if banner:

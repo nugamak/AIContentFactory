@@ -86,7 +86,7 @@ def bind(conn, slug, packet, shot, request, episode, policy):
     # VACE downsamples the time mask. Two leading samples cover its first latent.
     # The node pads the remaining 23 frames with a full generation mask.
     stable = info["version"] in local_script.SEEDED_POLICIES
-    moving = info["version"] == local_script.NATURAL and index == 2
+    moving = info["version"] in local_script.MOVING_POLICIES and index == 2
     # Use a later identity sample to include subjects still entering the first
     # shot. The legacy graph and both of its frame addresses are immutable.
     appearance = 21 if stable else 12

@@ -19,7 +19,7 @@ type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 type CaptionPosition = "top"|"middle"|"bottom";
-interface Edition {job_id:string; entry_id?:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
+interface Edition {job_id:string; cadence?:"wan-5-to-24/1"; entry_id?:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
   caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
 interface Options { packet_sha256:string; motion?:MotionOffer; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
   shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
@@ -120,6 +120,8 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
+  const keepCadence=savedEdition?.cadence && complete && shots.every(s=>
+    savedEdition.takes[s.scene_id]?.digest===choices[s.scene_id]) ? savedEdition.cadence : undefined;
   const canSendAutomatically=!localTemplate && canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
     const line=local[s.scene_id];
     return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
@@ -185,6 +187,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
       partner={...grant,digest};
     }
     const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
+      ...(keepCadence ? {cadence:keepCadence} : {}),
       ...(localTemplate && quote ? {preflight_sha256:quote.preflight_sha256} : {}),
       ...(partner ? {partner_banner:partner} : {}),
       ...(captionPosition !== "bottom" ? {caption_position:captionPosition} : {}),
@@ -246,6 +249,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     </div>}
     {options.isLoading && <span role="status">{t("Загрузка кадров…","Loading shot sources…")}</span>}
     {options.error && <p role="alert">{errorMessage(options.error)}</p>}
+    {savedEdition?.cadence && <p className="muted">{keepCadence
+      ? t("Сохранено плавное движение внутри сцен (5 → 24 кадр/с).","Smooth motion within each shot is preserved (5 → 24 fps).")
+      : t("После замены дубля ручная сборка использует обычную частоту без интерполяции.","Changing a take restores standard manual assembly without interpolation.")}</p>}
     {!!options.data?.history?.length && <label>{t("Восстановить выбор из сборки","Restore selections from an edit")}
       <select value={edition} disabled={disabled} onChange={e=>restore(e.target.value)}><option value="">{t("Выберите сборку","Choose an edit")}</option>
         {options.data.history.map(h=><option key={h.job_id}>{h.job_id}</option>)}</select></label>}
