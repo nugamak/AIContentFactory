@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
+import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -91,14 +92,18 @@ function Studio({slug}:{slug:string}) {
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
   },[root,linked,linkedPlan,linkedVersion]);
+  const [cast,setCast]=useState<Revision<Person>[]>([]);
   const [references,setReferences]=useState<LoadedReference[]>([]);
   const first=plan.character, second=plan.second_character;
   useEffect(()=>{
     const cancel=new AbortController();
     setReferences([]);
+    setCast([]);
     const pointers=[first,second].filter(p=>p?.id);
     Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p!.id+"?version="+p!.version,"GET",undefined,{signal:cancel.signal})))
-      .then(rows=>{if(!cancel.signal.aborted)setReferences(rows.flatMap(row=>row.payload.references.map(r=>({
+      .then(rows=>{if(cancel.signal.aborted)return;
+        setCast(rows);
+        setReferences(rows.flatMap(row=>row.payload.references.map(r=>({
         version:row.version, fictional:row.payload.person==="fictional", ref:r,
         key:row.id+":"+r.role+":"+r.digest,label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8)}))))})
       .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
@@ -300,6 +305,8 @@ function Studio({slug}:{slug:string}) {
       })}
       <label>{t("Профиль вывода","Output profile")}<select value={plan.profile} onChange={e=>change({...plan,profile:e.target.value})}>{Object.entries(lib.profiles).map(([k,p])=><option key={k} value={k}>{p.model??p.provider??k.replaceAll("_"," ")}</option>)}</select></label>
       {([["ratio",t("Формат кадра","Aspect ratio"),["9:16","16:9","1:1","adaptive"]],["resolution",t("Разрешение","Resolution"),["480p","720p","1080p","4K"]],["language",t("Язык промпта","Prompt language"),["ru","en"]],["music",t("Музыка","Music"),["unspecified","include","exclude"]],["captions",t("Субтитры","Captions"),["unspecified","include","exclude"]]] as const).map(([k,label,opts])=><label key={k}>{label}<select value={plan[k]} onChange={e=>change({...plan,[k]:e.target.value})}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>)}</div>
+      {params.get("formats")==="1" && <ProjectMaterials key={planId} plan={plan} saved={saved?.plan} version={version}
+        cast={cast} library={lib} lang={lang} t={t} position={position} select={setPosition}/>}
       <div className="creative-row">{plan.shots.map((s,i)=><button key={s.scene_id??i} aria-pressed={position===i} onClick={()=>setPosition(i)}>{t("Кадр","Shot")} {i+1} · {s.duration}s</button>)}
         <button disabled={plan.shots.length>=20} onClick={()=>{setPosition(plan.shots.length);change({...plan,shots:[...plan.shots,shot()]})}}>{t("Добавить кадр","Add shot")}</button>
         <button disabled={!position} onClick={()=>moveShot(-1)}>{t("Переместить раньше","Move earlier")}</button>
