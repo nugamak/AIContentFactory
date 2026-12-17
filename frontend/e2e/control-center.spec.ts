@@ -33,11 +33,11 @@ test("dashboard shows live state and both accounts", async ({ page }) => {
 
 test("the account is in the URL and switching keeps the sub-page", async ({ page }) => {
   await page.goto("/a/gaming/discovery");
-  await expect(page.getByText("Account · Gaming")).toBeVisible();
+  await expect(page.locator(".account-head").getByText("Gaming", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Current account")).toHaveCount(1);          // one selector, nowhere else
   await pickAccount(page, "Food");
   await expect(page).toHaveURL(/\/a\/food\/discovery$/);
-  await expect(page.getByText("Account · Food")).toBeVisible();
+  await expect(page.locator(".account-head").getByText("Food", { exact: true })).toBeVisible();
 });
 
 test("whole-factory pages show All accounts and account links come back", async ({ page }) => {
@@ -67,7 +67,7 @@ test("links from before the account URLs still arrive", async ({ page }) => {
 
 test("unfinished sections are hidden until the owner asks for them", async ({ page }) => {
   await page.goto("/a/gaming/overview");
-  const nav = page.getByRole("complementary", { name: "Main navigation" });
+  const nav = page.getByRole("navigation", { name: "This account" });
   await expect(nav.getByRole("link", { name: "Content Planner" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Discovery", exact: true })).toBeVisible();
 
@@ -115,7 +115,7 @@ test("a Queue link with an account only ever asks for that account", async ({ pa
 
 test("branding shows the account in the URL only", async ({ page }) => {
   await page.goto("/a/food/branding");
-  await expect(page.getByText("Account · Food")).toBeVisible();
+  await expect(page.locator(".account-head").getByText("Food", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Food" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Gaming" })).toHaveCount(0);
 });
@@ -124,7 +124,8 @@ test("the sidebar separates this account from the whole factory", async ({ page 
   await page.goto("/a/food/overview");
   const nav = page.getByRole("complementary", { name: "Main navigation" });
   await nav.getByRole("button", { name: "Expand sidebar" }).click();
-  await expect(nav.getByText("This account")).toBeVisible();
+  await expect(nav.getByText("This account")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "This account" }).getByRole("link")).toHaveCount(11);
   await expect(nav.getByText("Food", { exact: true })).toBeVisible();
   await expect(nav.getByText("Whole factory")).toBeVisible();
 });
@@ -261,4 +262,34 @@ test.describe("mobile", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
+});
+
+
+test("management stays selected across the five tabs and keeps the URL account on keyboard navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/a/food/overview");
+  const rail = page.getByRole("navigation", { name: "This account" });
+  const tabs = page.locator(".account-rail--tabs");
+  await expect(tabs.getByRole("link")).toHaveCount(5);
+  for (const section of ["platforms", "schedule", "budget", "settings", "overview"]) {
+    const link = tabs.locator(`a[href="/a/food/${section}"]`);
+    await link.press("Enter");
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(link).toBeInViewport({ ratio: 0.99 });
+    await expect(rail.getByRole("link", { name: "Management" })).toHaveAttribute("aria-current", "page");
+  }
+  await rail.getByRole("link").first().press("End");
+  await expect(rail.getByRole("link").last()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/a\/food\/branding$/);
+  await expect(tabs).toHaveCount(0);
+  await pickAccount(page, "Gaming");
+  await expect(page).toHaveURL(/\/a\/gaming\/branding$/);
+  await expect(rail.locator('a[href^="/a/food/"]')).toHaveCount(0);
+  await page.goBack();
+  await page.reload();
+  await expect(rail.locator("[aria-current]")).toHaveAttribute("href", "/a/food/branding");
+  await expect(rail.locator("[aria-current]")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
 });

@@ -230,6 +230,9 @@ export const ru: Messages = {
     },
   },
   nav: {
+    management: "Управление",
+    previousSections: "Предыдущие разделы",
+    nextSections: "Следующие разделы",
     groups: { account: "Текущий аккаунт", factory: "Вся фабрика" },
     items: {
       review: "Студия клипов",

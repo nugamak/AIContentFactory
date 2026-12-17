@@ -1,12 +1,11 @@
-import { CalendarRange, ChevronLeft, ChevronRight, PanelsTopLeft, ScanFace, WandSparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { forwardRef, useLayoutEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
 import { useI18n } from "../i18n";
-import { useShowUpcoming } from "../lib/useUpcoming";
-import { accountPath, useCurrentAccount } from "./AccountContext";
+import { useCurrentAccount } from "./AccountContext";
 import { KadrMark, Wordmark } from "../brand/KadrDeck";
-import { ACCOUNT_NAV, FACTORY_NAV, type NavItem } from "./nav";
+import { FACTORY_NAV } from "./nav";
 
 export type GlassSidebarProps = {
   open: boolean;
@@ -20,53 +19,26 @@ export type GlassSidebarProps = {
 const factoryItems = FACTORY_NAV.filter(item => item.key !== "accounts" && item.key !== "settings");
 const accountsRoute = FACTORY_NAV.find(item => item.key === "accounts")!;
 const settingsRoute = FACTORY_NAV.find(item => item.key === "settings")!;
-// Some labelled routes share a glyph. They need a distinct silhouette in the compact rail.
-const railIcons: Partial<Record<NavItem["key"], NavItem["icon"]>> = {
-  avatarStudio: ScanFace, planner: CalendarRange, generators: WandSparkles, templates: PanelsTopLeft,
-};
 
-function MenuItems({
-  items,
-  href,
-  onNavigate,
-}: {
-  items: NavItem[];
-  href: (item: NavItem) => string;
-  onNavigate: () => void;
-}) {
-  const { t, f } = useI18n();
+function MenuItems({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useI18n();
   return (
     <ul className="glass-sidebar__items">
-      {items.map((item) => {
-        const Icon = railIcons[item.key] ?? item.icon;
-        const to = href(item);
-        const phase = item.soon === undefined ? null : item.soon === 0
-          ? t.common.aLaterPhase
-          : f(t.common.phase, { n: item.soon });
-        const name = t.nav.items[item.key];
-        return (
-          <li key={`${item.key}-${to}`}>
-            <NavLink
-              to={to}
-              end={to === "/"}
-              aria-label={phase ? `${name} · ${t.nav.soon}` : name}
-              title={phase ? `${name} · ${f(t.nav.soonTip, { phase })}` : name}
-              className={({ isActive }) =>
-                `nav-link glass-sidebar__link${isActive ? " is-active" : ""}${phase ? " is-soon" : ""}`
-              }
-              onClick={onNavigate}
-            >
-              <span className="glass-sidebar__icon"><Icon aria-hidden="true" /></span>
-              <span className="glass-sidebar__link-label">{name}</span>
-              {phase && (
-                <span className="nav-link__soon glass-sidebar__soon mono" title={f(t.nav.soonTip, { phase })}>
-                  {t.nav.soon}
-                </span>
-              )}
-            </NavLink>
-          </li>
-        );
-      })}
+      {factoryItems.map(({ to, key, icon: Icon }) => (
+        <li key={key}>
+          <NavLink
+            to={to}
+            end={to === "/"}
+            aria-label={t.nav.items[key]}
+            title={t.nav.items[key]}
+            className={({ isActive }) => `nav-link glass-sidebar__link${isActive ? " is-active" : ""}`}
+            onClick={onNavigate}
+          >
+            <span className="glass-sidebar__icon"><Icon aria-hidden="true" /></span>
+            <span className="glass-sidebar__link-label">{t.nav.items[key]}</span>
+          </NavLink>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -75,11 +47,9 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
   function GlassSidebar({ open, collapsed, onNavigate, onClose, onToggleCollapse }, ref) {
     const { t } = useI18n();
     const { accounts, target } = useCurrentAccount();
-    const [upcoming] = useShowUpcoming();
     const status = useSystemStatus();
     const version = status.data?.version;
     const accountName = accounts.find((a) => a.slug === target)?.name;
-    const accountItems = upcoming ? ACCOUNT_NAV : ACCOUNT_NAV.filter((i) => i.soon === undefined);
     const collapseLabel = collapsed ? t.nav.expandSidebar : t.nav.collapseSidebar;
     const nav = useRef<HTMLElement>(null);
     const { pathname } = useLocation();
@@ -97,7 +67,7 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
           ? group.top - 10 : active.top - (box.height - active.height) / 2;
         rail.scrollTop += offset - box.top;
       }
-    }, [pathname, target, upcoming, open, collapsed, t]);
+    }, [pathname, open, collapsed, t]);
 
     return (
       <aside
@@ -132,14 +102,8 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
         <nav ref={nav} id="glass-navigation-links" className="glass-sidebar__nav" aria-label={t.nav.main}>
           <div className="glass-sidebar__group">
             <div className="sidebar__group-label glass-sidebar__group-label">{t.nav.groups.factory}</div>
-            <MenuItems items={factoryItems} href={(item) => item.to} onNavigate={onNavigate} />
+            <MenuItems onNavigate={onNavigate} />
           </div>
-          {target && (
-            <div className="glass-sidebar__group">
-              <div className="sidebar__group-label glass-sidebar__group-label">{t.nav.groups.account}</div>
-              <MenuItems items={accountItems} href={(item) => accountPath(target, item.to)} onNavigate={onNavigate} />
-            </div>
-          )}
         </nav>
 
         <div className="glass-sidebar__footer">
