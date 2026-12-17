@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
+import { ShotCues } from "./ShotCues";
 import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
@@ -321,6 +322,9 @@ function Studio({slug}:{slug:string}) {
         <a href={cameraDurations.source}>Camera movement recipes by FXI Studio (fxi.studio)</a>,{" "}
         <a href={cameraDurations.license}>CC BY 4.0</a></p>}
       {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      {params.get("formats")==="1" && <ShotCues key={planId+":"+position+":"+version+":"+lang}
+        plan={plan} position={position} styles={lib.cards.filter(c=>c.kind==="style")} t={t} lang={lang}
+        apply={shots=>change({...plan,shots})}/>}
       <details className="creative-advanced">
       <summary>{t("Профессиональные настройки кадра", "Advanced shot settings")}</summary>
       <div className="creative-grid">{Object.entries(shotFields).filter(([key])=>!basicShotFields.includes(key)).map(shotInput)}
