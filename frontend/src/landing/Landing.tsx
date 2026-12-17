@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, Captions, Clapperboard, Compass, Cpu, FileText, Film, Layers, Maximize2, Plug, Radio, Users } from "lucide-react";
 import { useEffect } from "react";
+import { KadrDeck } from "../brand/KadrDeck";
 import { copy } from "./copy";
 import preview from "./review-preview.webp";
 import "./landing.css";
@@ -29,8 +30,7 @@ export default function Landing() {
       <header className="landing-header">
         <div className="landing-width landing-header__inner">
           <a className="landing-brand" href="#top">
-            <span className="factory-mark"><Film aria-hidden /></span>
-            <span>AI Content <strong>Factory</strong></span>
+            <KadrDeck reveal />
           </a>
           <nav aria-label={t.nav} className="landing-nav">
             <a href="#workflow">{t.links.workflow}</a>
@@ -120,7 +120,7 @@ export default function Landing() {
         </section>
       </main>
       <footer className="landing-width landing-footer">
-        <span>AI Content Factory</span><a href={repository}>{t.footer.docs}<ArrowUpRight aria-hidden /></a><a href="#top">{t.footer.top}</a>
+        <KadrDeck /><a href={repository}>{t.footer.docs}<ArrowUpRight aria-hidden /></a><a href="#top">{t.footer.top}</a>
       </footer>
     </div>
   );

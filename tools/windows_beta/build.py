@@ -86,7 +86,8 @@ def build(dest, ffmpeg, cycle_root=None, *, discovery=False):
             "@CYCLE@", hashlib.sha256(profile).hexdigest() if profile else ""), encoding="utf-8-sig")
         compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
         subprocess.run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/r:System.IO.Compression.dll",
-                        "/r:Microsoft.CSharp.dll", "/out:" + str(dest / "Factory.exe"), src], check=True)
+                        "/r:Microsoft.CSharp.dll", "/r:System.Drawing.dll", "/win32icon:" + str(ui / "favicon.ico"),
+                        "/out:" + str(dest / "Factory.exe"), src], check=True)
         print(f"Payload SHA-256 {digest}")
 
 

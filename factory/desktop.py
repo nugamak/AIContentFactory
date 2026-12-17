@@ -206,7 +206,12 @@ def main() -> None:
     if sys.stdout is None:
         sys.stdout = sys.stderr
     root = tk.Tk()
-    root.title("AI Content Factory · Local")
+    root.title("KadrDeck · Local")
+    if sys.platform == "win32":
+        try:
+            root.iconbitmap(default=str(PROJECT_ROOT / "frontend/dist/favicon.ico"))
+        except tk.TclError:
+            pass  # The source checkout may not have a built UI yet.
     panel = ttk.Frame(root, padding=20)
     panel.pack(fill="both", expand=True)
     state = tk.StringVar(value="Подготовка локальной студии…")
@@ -372,7 +377,7 @@ def main() -> None:
     def poll() -> None:
         if not worker.is_alive():
             if error or not stop.is_set():
-                messagebox.showerror("AI Content Factory", error[0] if error else
+                messagebox.showerror("KadrDeck", error[0] if error else
                                      "Сервис недоступен. Проверьте журнал desktop.jsonl.", parent=root)
             root.destroy()
             return
@@ -386,7 +391,7 @@ def main() -> None:
             timeline.configure(state="normal")
         root.after(200, poll)
 
-    launch = ttk.Button(panel, text="Открыть Factory", state="disabled",
+    launch = ttk.Button(panel, text="Открыть KadrDeck", state="disabled",
                         command=lambda: webbrowser.open(URL))
     launch.pack(fill="x", pady=4)
     timeline = ttk.Button(panel, text="Перенос монтажа · OTIOZ…", state="disabled", command=open_timeline)

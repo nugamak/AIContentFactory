@@ -73,6 +73,7 @@ internal static class Setup {
         link.WorkingDirectory = App;
         link.Arguments = "-E -s -B -m factory.desktop";
         link.Description = "AI Content Factory - Portable Beta";
+        link.IconLocation = Path.Combine(App, @"frontend\dist\favicon.ico") + ",0";
         link.Save();
         if (File.Exists(Link)) File.Replace(temp, Link, null);
         else File.Move(temp, Link);
@@ -154,8 +155,9 @@ internal static class Setup {
     [STAThread]
     static void Main() {
         Application.EnableVisualStyles();
-        var form = new Form { Text = "AI Content Factory · Windows Beta", Width = 540, Height = Discovery ? 468 : 370,
-                              FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false };
+        var form = new Form { Text = "KadrDeck · Windows Beta", Width = 540, Height = Discovery ? 468 : 370,
+                              FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+                              Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
         var note = new Label { Left = 18, Top = 18, Width = 490, Height = 70,
             Text = "Локальная студия · CPU по умолчанию · без загрузки моделей\r\nФайлы программы и ярлык будут рядом с этим комплектом.\r\nОбновление и удаление сохраняют проекты и настройки." };
         var gpu = new CheckBox { Left = 18, Top = 78, Width = 490, Height = 24,
@@ -197,7 +199,7 @@ internal static class Setup {
             form.Controls.Add(button);
             button.Click += async (sender, e) => {
                 if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
-                    "AI Content Factory", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    "KadrDeck", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 bool useAuto = action == "install" && Discovery && autopilot.Checked;
                 bool useDiscovery = action == "install" && Discovery && discovery.Checked;
                 bool useReplicate = action == "install" && Discovery && replicate.Checked;

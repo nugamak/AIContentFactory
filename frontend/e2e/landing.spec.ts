@@ -34,10 +34,10 @@ for (const language of ["en", "ru"] as const) {
   }
 }
 
-test("the English landing opens the existing Factory and its Daily route", async ({ page }) => {
+test("the English landing opens KadrDeck and its existing Daily route", async ({ page }) => {
   await page.route("**/api/ui/preferences", route => route.fulfill({ json: { language: "en" } }));
   await page.goto("/landing?lang=en");
-  await page.locator("main").getByRole("link", { name: "Open Factory" }).first().click();
+  await page.locator("main").getByRole("link", { name: "Open KadrDeck" }).first().click();
   await expect(page).toHaveURL(/\/$/);
   const start = page.getByRole("region", { name: "Start production" });
   await start.getByRole("link", { name: "Daily production" }).click();
