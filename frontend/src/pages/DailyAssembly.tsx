@@ -8,13 +8,14 @@ import { useI18n } from "../i18n";
 import { useLocalCopy } from "./socialTools";
 import { socialPath } from "./socialTypes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
+import { DailyPropComparison } from "./DailyPropComparison";
 import { DailyReturnedTake } from "./DailyReturnedTake";
 import { DailyMotion, type MotionOffer } from "./DailyMotion";
 import { DailyComfyTake } from "./DailyComfyTake";
 import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
 import { LocalEditPreflight, readyLocalEdit, type LocalEditQuote } from "./DailyTemplateLaunch";
 
-type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string};
+type Choice = {digest:string; role:string; media:string; provider?:string; grant_sha256?:string; source_prop_sha256?:string};
 type Grant = {digest:string; rights:"OWN"|"LICENSED"; evidence:string};
 type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;caption:string};
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
@@ -155,6 +156,12 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   function lineChange(id:string,patch:Partial<LineDraft>) {
     setLocal(current=>({...current,[id]:{rights:"OWN",evidence:"",caption:"",...current[id],...patch}}));resetConfirmations();
   }
+  function chooseSource(id:string, digest:string) {
+    setChoices(current=>({...current,[id]:digest}));
+    setPushIn(current=>({...current,[id]:false}));
+    clearLine(id);
+    setRightsForJob(null);
+  }
   function clearLine(id:string) {
     setLocal(current=>Object.fromEntries(Object.entries(current).filter(([key])=>key!==id)));resetConfirmations();
   }
@@ -257,12 +264,17 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         {options.data.history.map(h=><option key={h.job_id}>{h.job_id}</option>)}</select></label>}
     {shots.map(shot=><Field key={shot.scene_id} htmlFor={form+"-"+shot.number} label={t("Сцена","Shot")+" "+shot.number}>
       <select className="input" id={form+"-"+shot.number} disabled={disabled||!shot.options.length}
-        value={choices[shot.scene_id]??""} onChange={e=>{
-          setChoices({...choices,[shot.scene_id]:e.target.value});setPushIn({...pushIn,[shot.scene_id]:false});clearLine(shot.scene_id);
-        }}>
+        value={choices[shot.scene_id]??""} onChange={e=>chooseSource(shot.scene_id,e.target.value)}>
         <option value="">{shot.options.length?t("Выберите кадр","Choose a source"):t("Нет подходящего референса","No eligible reference")}</option>
         {shot.options.map(o=><option key={o.digest} value={o.digest}>{o.provider ?? o.role} · {o.media} · {o.digest.slice(0,12)}</option>)}
       </select>
+      {packet && !localTemplate && shot.options.map(o =>
+        o.digest===choices[shot.scene_id] && o.role==="returned_take" && o.grant_sha256 && o.source_prop_sha256 &&
+        shot.options.some(p=>p.role==="prop" && p.media==="image" && p.digest===o.source_prop_sha256) &&
+        <DailyPropComparison key={packet+o.grant_sha256+inputVersion} root={root} packet={packet}
+          scene={shot.scene_id} grant={o.grant_sha256} take={o.digest} prop={o.source_prop_sha256}
+          hasLine={!!local[shot.scene_id]} disabled={disabled || options.isError || options.isFetching}
+          onUse={()=>chooseSource(shot.scene_id,o.source_prop_sha256!)}/>)}
       {options.data && shot.direction_sha256 && <DailyReturnedTake key={options.data.packet_sha256 + shot.scene_id}
         root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id}
         direction={shot.direction_sha256} prompt={shot.prompt} disabled={disabled} refresh={refreshOptions}
@@ -271,9 +283,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         root={root} slug={slug} packet={options.data.packet_sha256} scene={shot.scene_id} disabled={disabled}
         attached={sha => void refreshOptions().then(result => {
           if (!result.data?.shots.find(s => s.scene_id === shot.scene_id)?.options.some(o => o.digest === sha)) return;
-          setChoices(current => ({...current, [shot.scene_id]:sha}));
-          setPushIn(current => ({...current, [shot.scene_id]:false}));
-          clearLine(shot.scene_id);
+          chooseSource(shot.scene_id,sha);
         })}/>}
       {shot.options.some(o=>o.digest===choices[shot.scene_id] && o.media==="image") &&
         <label><input type="checkbox" checked={!!pushIn[shot.scene_id]} disabled={disabled}
