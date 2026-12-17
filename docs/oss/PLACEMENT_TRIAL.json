@@ -1,0 +1,188 @@
+{
+  "scope": "Local controls only. One authored drawing. One Daily master. Human listening pending.",
+  "base": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+  "master_review": {
+    "category": "OWN_PRODUCT",
+    "angle": "demo",
+    "account_slug": "gaming",
+    "plan_id": "95ebd326-59e8-474a-ab1a-cbc91d8f31f5",
+    "version": 1,
+    "plan_sha256": "00dfffabad2dc8aacd3a61d87ceaad6b0bef11bf1de5a2dd04c6d4fa56656863",
+    "packet_sha256": "5460b88fa1560cd196856771a2adaf7d458086498672a58076bada8fd6f5a304",
+    "entry": "01MA1W44SK7HJ1B65E2K3X3G28",
+    "assembly": "01MA1W4T33S5XC4XMB7XPGT0JQ",
+    "cut_sha256": "332dc0aff1ce01622a00fbf479d6e7b0d003e0e390ffb73df06de57d220c5112",
+    "master_job": "01MA1W5DXFVNZDTY72MQAX2H8E",
+    "edit_version": "01MA1W562V9KB47F8RFWW7DQSQ",
+    "review_id": "01MA1W562V9KB47F8RFWW7DQSP",
+    "artifact": "01MA1W82YXB5DBY6HBQTXJ7YDS",
+    "sha256": "fc143f12e1a8d362bd298f75d4809dcfd594515703086cad0ec87f03ac5f51ff",
+    "state": "NEW",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "r_frame_rate": "30/1",
+        "start_time": "0.000000",
+        "duration": "15.000000",
+        "nb_frames": "450"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "15.000000",
+        "nb_frames": "705"
+      }
+    ],
+    "review_path": "/a/gaming/review?run=01MA1W562T9YT3HPSS2RW80GMZ&clip=01MA1W562V9KB47F8RFWW7DQSP",
+    "duration_s": 15
+  },
+  "sha256": {
+    "master": "fc143f12e1a8d362bd298f75d4809dcfd594515703086cad0ec87f03ac5f51ff",
+    "art": "010303b8c284f5b34b644ffd7324f315c719ddb818abed4862a6592e946eee39",
+    "font": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+    "spot": "dc7e18fd9492dfe2e88f5d9747b51e1f26a98564123bb3a192f4adc2f2104382",
+    "silent": "6d75b280411904004e536ee514d42ed63e46f09dfe7b2acb59008d29ee178b56",
+    "stereo": "9f11856a06bd940146c1f58fd3c05a9c95dc45a4c33b11b7b666e4d6c4e36ed1",
+    "end": "68db515e4327741f0d67b18e6dd7d473a6deb71bd9b22654ff3ee2064ee97ba4"
+  },
+  "clocks": {
+    "frame_rate": 30,
+    "sample_rate": 48000
+  },
+  "results": {
+    "master": {
+      "frames": 450,
+      "audio_packets": 705,
+      "aac_first_pts": -1024,
+      "audio_end_pts": 720000,
+      "time_base": "1/48000",
+      "duration": 15,
+      "lufs": -15.9,
+      "true_peak": -3.5
+    },
+    "guard_peak_dbfs": -69.905,
+    "spot": {
+      "lufs": -26.3,
+      "true_peak": -25.7
+    },
+    "silent": {
+      "frames": 510,
+      "audio_packets": 798,
+      "aac_first_pts": -1024,
+      "audio_end_pts": 816000,
+      "time_base": "1/48000",
+      "duration": 17,
+      "lufs": -15.9,
+      "true_peak": -3.5,
+      "max_frame_mae": 0.163,
+      "max_caption_band_mae": 0.205,
+      "seam_mae": {
+        "149": 0.033,
+        "150": 0.079,
+        "209": 0.074,
+        "210": 0.144
+      },
+      "seam_step_dbfs": [
+        -95.247,
+        -73.55
+      ],
+      "lines": [
+        {
+          "lag_samples": 0,
+          "snr_db": 66.69
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 52.74
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 53.11
+        }
+      ],
+      "ad_max_dbfs": -100.301
+    },
+    "stereo": {
+      "frames": 510,
+      "audio_packets": 798,
+      "aac_first_pts": -1024,
+      "audio_end_pts": 816000,
+      "time_base": "1/48000",
+      "duration": 17,
+      "lufs": -17,
+      "true_peak": -3.5,
+      "max_frame_mae": 0.163,
+      "max_caption_band_mae": 0.205,
+      "seam_mae": {
+        "149": 0.033,
+        "150": 0.079,
+        "209": 0.074,
+        "210": 0.144
+      },
+      "seam_step_dbfs": [
+        -61.165,
+        -61.067
+      ],
+      "lines": [
+        {
+          "lag_samples": 0,
+          "snr_db": 66.69
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 52.27
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 53.11
+        }
+      ],
+      "ad_max_dbfs": -25.643,
+      "channels_hz": [
+        440,
+        550
+      ]
+    },
+    "end": {
+      "frames": 510,
+      "audio_packets": 798,
+      "aac_first_pts": -1024,
+      "audio_end_pts": 816000,
+      "time_base": "1/48000",
+      "duration": 17,
+      "lufs": -15.9,
+      "true_peak": -3.5,
+      "max_frame_mae": 0.157,
+      "max_caption_band_mae": 0.198,
+      "seam_mae": {
+        "449": 0.022,
+        "450": 0.101,
+        "509": 0.017
+      },
+      "seam_step_dbfs": [
+        -160
+      ],
+      "lines": [
+        {
+          "lag_samples": 0,
+          "snr_db": 66.69
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 64.74
+        },
+        {
+          "lag_samples": 0,
+          "snr_db": 66.82
+        }
+      ],
+      "ad_max_dbfs": -160
+    },
+    "inspect": []
+  }
+}
