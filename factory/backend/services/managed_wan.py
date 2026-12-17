@@ -62,6 +62,27 @@ def _command(ctx, root):
             "--extra-model-paths-config", str(config)]
 
 
+# First launch may load Torch and the GGUF extension from a cold Windows cache.
+# This bound ends before any input upload or /prompt submission.
+STARTUP_SECONDS = 300
+
+
+def _await_listener(ctx, proc):
+    deadline = monotonic() + STARTUP_SECONDS
+    ctx.report_progress(deadline_in_s=STARTUP_SECONDS + 15)
+    while True:
+        ctx.check_cancelled()
+        if proc.poll() is not None:
+            raise PermanentJobError("COMFY_LOCAL_START_FAILED")
+        if monotonic() >= deadline:
+            raise PermanentJobError("COMFY_LOCAL_START_TIMEOUT")
+        if _owns_port(proc, cycle.PORT):
+            ctx.check_cancelled()
+            ctx.report_progress(deadline_in_s=120)
+            return
+        ctx.wait(0.5)
+
+
 @contextmanager
 def _server(ctx, root):
     try:
@@ -78,12 +99,7 @@ def _server(ctx, root):
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                     **container.popen_kwargs())
             container.add(proc)
-            deadline = monotonic() + 100
-            while not _owns_port(proc, cycle.PORT):
-                ctx.check_cancelled()
-                if proc.poll() is not None or monotonic() >= deadline:
-                    raise PermanentJobError("COMFY_LOCAL_START_FAILED")
-                ctx.wait(0.5)
+            _await_listener(ctx, proc)
             yield proc
     finally:
         container.close()
@@ -107,10 +123,21 @@ def session(ctx, lock, required_mb):
     if os.name != "nt" or settings.comfy_local_port != cycle.PORT:
         raise PermanentJobError("COMFY_CONFIGURATION_CHANGED")
     ctx.report_progress(deadline_in_s=120)
+    last = monotonic()
+
+    def checked_chunk():
+        # Called by the pinned-file reader after an actual read, never by a timer.
+        nonlocal last
+        ctx.check_cancelled()
+        now = monotonic()
+        if now - last >= 20:
+            ctx.report_progress(deadline_in_s=120)
+            last = now
+
     try:
         root, expected = cycle.read_profile(settings.project_root, settings.desktop_cycle_sha)
-        cycle.check_files(root, ctx.check_cancelled)
-        if cycle.code_digest(root, ctx.check_cancelled) != expected:
+        cycle.check_files(root, checked_chunk)
+        if cycle.code_digest(root, checked_chunk) != expected:
             raise ValueError("LOCAL_CYCLE_CODE")
     except (ValueError, KeyError, OSError):
         raise PermanentJobError("COMFY_LOCAL_FILES_CHANGED") from None
