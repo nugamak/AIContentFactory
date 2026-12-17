@@ -15,6 +15,9 @@ BOARDS = {
     "objection": [(INK, (112, 232, 401)), (INK, (426, 75, 96)), (INK, (304, 136, 36), (112, 232, 610))],
     "sponsor": [(PAPER, (396, 90, 94)), (PAPER, (348, 114, 208)), (PAPER, (410, 83, 88))],
     "affiliate": [(LIGHT, (490, 43, 62)), (LIGHT, (920, -335, -281)), (LIGHT, (490, 43, 62))],
+    "ugc": [(PAPER, (372, 102, 170)), (PAPER, (272, 245, 271)), (PAPER, (272, 245, 271))],
+    "lesson": [(LIGHT, (318, 4, 201)), (LIGHT, (318, 4, 201)), (LIGHT, (318, 129, 201))],
+    "story": [(INK, (369, 103, 180)), (INK, (232, 28, 284), (232, 316, 284)), (INK, (232, 28, 284), (232, 316, 284))],
     "creator": [(INK, (284, 146, 210)), (INK, (1152, -542, -440)), (INK, (392, 92, 83))],
 }
 
@@ -37,9 +40,17 @@ def draw(ffmpeg, original, folder):
                 src = "0:v" if len(tiles) == 1 else f"a{j}"
                 graph += (f"[{src}]scale={width}:-2:flags=lanczos[t{j}];"
                           f"[bg{j}][t{j}]overlay=x={x}:y={y}:format=rgb:shortest=1[bg{j+1}];")
+            if name == "ugc" and i == 2:
+                graph += "[bg1]drawbox=x=24:y=436:w=201:h=112:c=0x295a86:t=4[final];"
+            if name == "lesson" and i in (1, 2):
+                graph += ("[bg1]drawbox=x=88:y=68:w=5:h=824:c=0x126ca9:t=fill,"
+                          "drawbox=x=483:y=68:w=5:h=824:c=0x126ca9:t=fill[final];")
+            if name == "story" and i == 2:
+                graph += "[bg2]drawbox=x=286:y=96:w=4:h=767:c=0x80e4ff:t=fill[final];"
+            target = "[final]" if graph.endswith("[final];") else f"[bg{len(tiles)}]"
             subprocess.run([ffmpeg, "-v", "error", "-n", "-f", "image2", "-pattern_type", "none",
                             "-c:v", "png", "-i", original, "-filter_complex", graph.rstrip(";"),
-                            "-map", f"[bg{len(tiles)}]", "-frames:v", "1", "-update", "1",
+                            "-map", target, "-frames:v", "1", "-update", "1",
                             folder / f"{name}-{i}.png"], check=True, timeout=30)
     (folder / "layouts.json").write_text(json.dumps({
         path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in [original, *sorted(folder.glob("*.png"))]

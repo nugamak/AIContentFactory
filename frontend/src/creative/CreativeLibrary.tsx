@@ -1,4 +1,5 @@
-import { OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
+import { sourceCard } from "./recipes";
+import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -179,6 +180,7 @@ function Studio({slug}:{slug:string}) {
   const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
   const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
   const originals=originalBriefs(t);
+  const excerpt=sourceCard(t);
   const original=originals.find(item=>item.id===starter);
   const starterCard=workflows.find(card=>card.id===starter);
   const showStarter=version===0 && !plan.workflow && plan.shots.length===1 && !current.scene && !current.action && workflows.length>0;
@@ -218,9 +220,14 @@ function Studio({slug}:{slug:string}) {
             <optgroup label={t("Оригинальный ролик", "Original video")}>
               {originals.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
             </optgroup>
+            <option value={excerpt.id}>{excerpt.name}</option>
             {workflows.map(card=><option key={card.id} value={card.id}>{card.name[lang]}</option>)}
           </select></label>
-          {original ? <OriginalBrief key={original.id} t={t} brief={original} documents={lib.documents}
+          {starter === excerpt.id ? <>
+            <p>{excerpt.rights} {excerpt.placement}</p>
+            <CardDetails card={excerpt} t={t}/>
+            <Link to={accountPath(slug,"review")}>{t("Выбрать клип в Review", "Choose a clip in Review")}</Link>
+          </> : original ? <OriginalBrief key={original.id} t={t} brief={original} documents={lib.documents}
             plan={plan} goalInput={goalInput} references={references} select={d=>selectActor("character",{id:d.id,version:d.version})}
             create={()=>navigate("character")} apply={next=>{
               setPosition(0); change(next); titleRef.current?.focus();

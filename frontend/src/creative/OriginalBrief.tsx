@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { exportFile, shot, type Compiled, type Message, type Plan, type Ref, type Summary } from "./types";
-import { recipes } from "./recipes";
+import { recipeCard, recipes, type RecipeCard } from "./recipes";
 
 export function originalBriefs(t: Message) {
   return [
@@ -77,6 +77,19 @@ interface Props {
   apply: (plan: Plan) => void;
 }
 
+export function CardDetails({ card, t }: { card: RecipeCard; t: Message }) {
+  const shape = card.resources;
+  return <details>
+    <summary>{t("Как собрать выпуск", "Production guide")} · v{card.version}</summary>
+    <p>{t("Редакционная подборка", "Editorial selection")} · {shape.localEngine} · {shape.durationSeconds
+      ? t("9:16, 15 с", "9:16, 15 s") : t("По исходнику и выбранному диапазону", "Source and selected range")}</p>
+    <p>{card.inputs} {card.capability} {card.voiceAndCaptions}</p>
+    <p>{card.process}</p>
+    <small>{t("Для локального пути платные вызовы не нужны. Отдельно оцените затраты на материалы и права.",
+      "This local path needs no paid calls. Estimate materials and rights separately.")}</small>
+  </details>;
+}
+
 export function OriginalBrief({ t, brief, plan, goalInput, documents, references, select, create, apply }: Props) {
   const [binding, setBinding] = useState("");
   const [second, setSecond] = useState(false);
@@ -115,6 +128,7 @@ export function OriginalBrief({ t, brief, plan, goalInput, documents, references
       </select>
     </label>}
     <p>{subtitle.placement} {subtitle.checks}</p>
+    <CardDetails card={recipeCard(subtitle, t)} t={t}/>
     <ol>{copy.beats.map(([scene, , dialogue], i) =>
       <li key={scene}><strong>{scene}</strong> · {i === 0 && second ? copy.alternate : dialogue}</li>)}</ol>
     <small>{t("Это план для трёх дублей. Из одного неподвижного PNG автоматически не появятся разные ракурсы. Подготовьте нужные виды и проверьте монтаж.",
