@@ -245,6 +245,13 @@ def _freeze(ctx, state, packet, proposal):
             jobs.c.payload["entry_id"].as_string() == p["entry_id"]).limit(1))
         if started:
             daily.fail("EPISODE_ENTRY_IN_USE")
+        other = daily._entry_for_day(conn, p["account"], row["day"], 3 - row["slot"])
+        if other and other["brief"].get("frozen_episode"):
+            # Compare actual spoken text, not a proposal hash containing job-specific IDs.
+            spoken = daily._normalized(" ".join(shot["dialogue"] for shot in shots))
+            previous = daily._normalized(" ".join(shot["dialogue"] for shot in other["brief"]["shots"]))
+            if spoken and spoken == previous:
+                daily.fail("EPISODE_SCRIPT_REPEATED")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
         if p["policy"].get("continuity"):
@@ -266,6 +273,9 @@ def _freeze(ctx, state, packet, proposal):
                                           payload=frozen, digest=hash_payload(frozen)))
         brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
                                  p["brief"]["timezone"])
+        if row["brief"].get("monetization"):
+            brief["monetization"] = row["brief"]["monetization"]
+            brief["frozen_episode"] = True
         conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
             brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
         state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")

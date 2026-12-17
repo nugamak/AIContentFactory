@@ -1,6 +1,7 @@
 """Frozen daily briefs on the existing CPU queue, with an explicit handoff to Review."""
 from contextlib import nullcontext
 from datetime import date, timedelta
+from unicodedata import normalize
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -54,8 +55,11 @@ def _profile(conn, account_id):
 def _profile_dto(row):
     if row is None:
         return None
-    return {k: row[k] for k in ("version", "plan_id", "plan_version", "local_time", "enabled", "topics", "timezone",
-                               "tick_job_id", "automation")}
+    keys = ("version", "plan_id", "plan_version", "local_time", "enabled", "topics", "timezone",
+            "tick_job_id", "automation")
+    if row["second_local_time"]:
+        keys += ("second_local_time", "second_tick_job_id")
+    return {k: row[k] for k in keys}
 
 
 def _plan(conn, account, key, version):
@@ -78,18 +82,33 @@ def _plan(conn, account, key, version):
     return payload
 
 
-def _next_tick(conn, account, profile, now):
+def _normalized(text):
+    return "".join(c for c in normalize("NFKC", text).casefold() if c.isalnum())
+
+
+def _slot_time(profile, slot):
+    if slot == 1:
+        return profile["local_time"]
+    if slot == 2 and profile["second_local_time"]:
+        return profile["second_local_time"]
+    fail("DAILY_SLOT_INVALID", 422)
+
+
+def _next_tick(conn, account, profile, now, slot=1):
+    local_time = _slot_time(profile, slot)
     first = now.astimezone(ZoneInfo(profile["timezone"])).date()
     for offset in range(4):
         day = first + timedelta(days=offset)
         try:
-            instant = scheduled_utc(f"{day}T{profile['local_time']}", profile["timezone"])
+            instant = scheduled_utc(f"{day}T{local_time}", profile["timezone"])
         except ReviewError as exc:
             if exc.code == "SOCIAL_DST_TIME_AMBIGUOUS_OR_MISSING":
                 continue
             raise
         if instant > now:
             payload = {"account_id": account, "day": str(day), "version": profile["version"]}
+            if slot != 1:
+                payload["slot"] = slot
             return enqueue_in(conn, JobSpec(TICK, ResourceClass.CPU, payload, account_id=account,
                                             not_before=instant)).job_id
     fail("DAILY_INVALID_SCHEDULE", 422)
@@ -104,21 +123,38 @@ def configure(engine, slug, body):
         attrs["topics"] = body.get("topics", [])
         attrs["automation"] = body.get("automation")
         attrs["timezone"] = timezone
+        second = body.get("second_local_time", old["second_local_time"] if old else None)
+        attrs["second_local_time"] = second
+        pilot = (attrs["automation"] or {}).get("monetization")
+        if bool(second) != bool(pilot):
+            fail("DAILY_REHEARSAL_SLOTS_REQUIRED", 422)
+        if second:
+            topics = [_normalized(topic) for topic in attrs["topics"]]
+            if (second <= attrs["local_time"] or len(topics) < 2 or not all(topics)
+                    or len(set(topics)) != len(topics)
+                    or any("://" in topic or "www." in topic.casefold() for topic in attrs["topics"])
+                    or attrs["automation"].get("continuity") != "wan-linked/4"):
+                fail("DAILY_SECOND_SLOT_INVALID", 422)
         version = old["version"] if old else 0
         same = old and all(old[k] == v for k, v in attrs.items())
         if same and body["expected_version"] in (version - 1, version):
-            state = conn.scalar(select(Job.state).where(Job.id == old["tick_job_id"])) if old["enabled"] else None
-            stopped = state in (JobState.CANCELLED, JobState.FAILED, JobState.DEAD_LETTER)
+            ids = [old["tick_job_id"]] + ([old["second_tick_job_id"]] if second else [])
+            states = list(conn.scalars(select(Job.state).where(Job.id.in_(ids)))) if old["enabled"] else []
+            stopped = old["enabled"] and (len(states) != len(ids) or any(
+                state in (JobState.CANCELLED, JobState.FAILED, JobState.DEAD_LETTER) for state in states))
             if not stopped or body["expected_version"] != version:
                 return _profile_dto(old)
         if version != body["expected_version"]:
             fail("DAILY_STALE_PROFILE")
         if attrs["enabled"] or not old or (attrs["plan_id"], attrs["plan_version"]) != (old["plan_id"], old["plan_version"]):
             _plan(conn, account, attrs["plan_id"], attrs["plan_version"])
-        if old and old["tick_job_id"]:
-            cancel_in(conn, old["tick_job_id"], reason="Daily profile changed")
+        for key in ("tick_job_id", "second_tick_job_id"):
+            if old and old[key]:
+                cancel_in(conn, old[key], reason="Daily profile changed")
         attrs["version"] = version + 1
-        attrs["tick_job_id"] = _next_tick(conn, account, attrs, utcnow()) if attrs["enabled"] else None
+        now = utcnow()
+        attrs["tick_job_id"] = _next_tick(conn, account, attrs, now) if attrs["enabled"] else None
+        attrs["second_tick_job_id"] = _next_tick(conn, account, attrs, now, 2) if second and attrs["enabled"] else None
         if old:
             conn.execute(profiles.update().where(profiles.c.account_id == account).values(**attrs))
         else:
@@ -141,31 +177,39 @@ def _card_pin(source):
     return pin
 
 
-def _new_entry(conn, account, profile, day, timezone):
+def _new_entry(conn, account, profile, day, timezone, slot=1):
     if not profile["enabled"]:
         fail("DAILY_PROFILE_PAUSED")
     if timezone != profile["timezone"]:
         fail("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
-    instant = scheduled_utc(f"{day}T{profile['local_time']}", timezone)
-    existing = _entry_for_day(conn, account, day)
+    instant = scheduled_utc(f"{day}T{_slot_time(profile, slot)}", timezone)
+    existing = _entry_for_day(conn, account, day, slot)
     if existing:
         if existing["profile_version"] != profile["version"]:
             fail("DAILY_DAY_ALREADY_PINNED")
         return existing
     frozen = _plan(conn, account, profile["plan_id"], profile["plan_version"])
-    brief = make_brief(account, day, frozen, profile["topics"], timezone)
+    topics = profile["topics"]
+    if profile["second_local_time"]:
+        topics = [topics[((day.toordinal() - 1) * 2 + slot - 1) % len(topics)]]
+    brief = make_brief(account, day, frozen, topics, timezone)
+    if profile["second_local_time"]:
+        brief["monetization"] = profile["automation"]["monetization"]
+    other = _entry_for_day(conn, account, day, 3 - slot)
+    if other and _normalized(other["brief"]["topic"]) == _normalized(brief["topic"]):
+        fail("DAILY_SLOT_TOPIC_USED")
     return _store_entry(conn, account, day, profile["version"], profile["plan_id"],
-                        profile["plan_version"], frozen["sha256"], instant, brief)
+                        profile["plan_version"], frozen["sha256"], instant, brief, slot)
 
 
-def _entry_for_day(conn, account, day):
+def _entry_for_day(conn, account, day, slot=1):
     return conn.execute(select(entries).where(
-        entries.c.account_id == account, entries.c.day == str(day))).mappings().one_or_none()
+        entries.c.account_id == account, entries.c.day == str(day), entries.c.slot == slot)).mappings().one_or_none()
 
 
-def _store_entry(conn, account, day, profile_version, plan_id, plan_version, digest, instant, brief):
+def _store_entry(conn, account, day, profile_version, plan_id, plan_version, digest, instant, brief, slot=1):
     key = new_ulid()
-    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), profile_version=profile_version,
+    conn.execute(entries.insert().values(id=key, account_id=account, day=str(day), slot=slot, profile_version=profile_version,
         plan_id=plan_id, plan_version=plan_version, plan_sha256=digest,
         scheduled_at=instant, brief=brief))
     return _entry(conn, account, key)
@@ -210,14 +254,17 @@ def tick(ctx):
     with write_transaction(ctx.engine) as conn:
         _fenced(conn, ctx.lease)
         profile = _profile(conn, account)
-        if not profile or not profile["enabled"] or profile["tick_job_id"] != ctx.lease.job_id or profile["version"] != payload["version"]:
+        slot = payload.get("slot", 1)
+        key = "tick_job_id" if slot == 1 else "second_tick_job_id"
+        if (slot not in (1, 2) or not profile or not profile["enabled"]
+                or profile[key] != ctx.lease.job_id or profile["version"] != payload["version"]):
             return {"outcome": "PROFILE_CHANGED"}
         active_slug = conn.scalar(select(Account.slug).where(Account.id == account, Account.status == "ACTIVE"))
         # After downtime materialize only the scheduled occurrence, then resume in the future.
         try:
             if active_slug is None:
                 fail("SOCIAL_ACCOUNT_INACTIVE")
-            row = _new_entry(conn, account, profile, date.fromisoformat(payload["day"]), _timezone(conn, active_slug))
+            row = _new_entry(conn, account, profile, date.fromisoformat(payload["day"]), _timezone(conn, active_slug), slot)
             if profile["automation"]:
                 from factory.backend.services.daily_episode import enqueue_in_profile
 
@@ -227,8 +274,8 @@ def tick(ctx):
                 result = {"entry_id": row["id"], "preview_job_id": job}
         except ReviewError as exc:
             result = {"outcome": "BLOCKED", "reason": exc.code}
-        next_job = _next_tick(conn, account, profile, utcnow())
-        conn.execute(profiles.update().where(profiles.c.account_id == account).values(tick_job_id=next_job))
+        next_job = _next_tick(conn, account, profile, utcnow(), slot)
+        conn.execute(profiles.update().where(profiles.c.account_id == account).values({key: next_job}))
         return result
 
 
@@ -279,7 +326,7 @@ def _dto(conn, row):
                           "clip_min_ms": minimum}
     stage = ("MASTER_BOUND" if row["master"] else "IN_REVIEW" if row["run_id"] else
              "PREVIEW_READY" if row["preview_sha256"] else "PLANNED")
-    return {"id": row["id"], "day": row["day"], "scheduled_at": row["scheduled_at"].isoformat(),
+    return {"id": row["id"], "day": row["day"], "slot": row["slot"], "scheduled_at": row["scheduled_at"].isoformat(),
             "plan_name": brief["name"], "character_name": brief["cast"][0]["name"],
             "scenario": brief["scenario"], "brief": brief, "stage": stage, "job_state": state,
             **{k: row[k] for k in ("job_id", "preview_sha256", "run_id", "master", "source_mode",
@@ -302,7 +349,10 @@ def get_daily(engine, slug, before=None):
         history = select(entries).where(entries.c.account_id == account)
         if before:
             history = history.where(entries.c.day < str(before))
-        rows = conn.execute(history.order_by(entries.c.day.desc()).limit(50)).mappings()
+        # The existing date-only cursor must never split the last pair on a page.
+        days = history.with_only_columns(entries.c.day).distinct().order_by(entries.c.day.desc()).limit(50)
+        rows = conn.execute(history.where(entries.c.day.in_(days)).order_by(
+            entries.c.day.desc(), entries.c.slot.desc())).mappings()
         return {"timezone": _timezone(conn, slug), "profile": _profile_dto(_profile(conn, account)),
                 "plan_options": options, "entries": [_dto(conn, r) for r in rows],
                 "source_runs": _source_runs(conn, account)}
@@ -505,6 +555,8 @@ def bind_master(engine, paths, slug, key, selected, expected_previous=None):
     with engine.connect() as conn:
         account = _account(conn, slug)
         row = _entry(conn, account, key)
+        if row["brief"].get("monetization"):
+            fail("DAILY_REHEARSAL_REVIEW_ONLY")
         if not row["run_id"]:
             fail("DAILY_RUN_REQUIRED")
     checked = check_publication_master(engine, paths, account, selected["item_id"], selected["edit_id"],
@@ -536,7 +588,7 @@ def confirm_daily_for_publication(conn, account, run_id, master):
     """A daily-owned run can publish only its explicitly handed-off, still permitted master."""
     if run_id is None:
         return
-    row = conn.execute(select(entries.c.plan_id, entries.c.plan_version, entries.c.master).where(
+    row = conn.execute(select(entries.c.plan_id, entries.c.plan_version, entries.c.master, entries.c.brief).where(
         entries.c.account_id == account, entries.c.run_id == run_id)).mappings().one_or_none()
     if row is None:
         snapshot = conn.scalar(select(PipelineRun.config_snapshot).where(PipelineRun.id == run_id,
@@ -544,6 +596,8 @@ def confirm_daily_for_publication(conn, account, run_id, master):
         if ((snapshot or {}).get("whole") or {}).get("method") == "LOCAL_REFERENCE_EDIT":
             fail("DAILY_MASTER_HANDOFF_REQUIRED")
         return
+    if row["brief"].get("monetization"):
+        fail("DAILY_REHEARSAL_REVIEW_ONLY")
     if not row["master"] or any(master.get(k) != v for k, v in row["master"].items()):
         fail("DAILY_MASTER_HANDOFF_REQUIRED")
     _plan(conn, account, row["plan_id"], row["plan_version"])
