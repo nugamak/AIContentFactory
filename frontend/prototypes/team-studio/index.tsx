@@ -282,7 +282,7 @@ function Session({
       if (!copy(target, p.change.language)) throw Error(t("Копия не создана.", "Copy failed."));
       return;
     }
-    if (landing && p.change.recipe) {
+    if ((landing || p.change.direction) && p.change.recipe) {
       const source = template(p.change.recipe, t);
       const added = versioned(source, { ...next, uid: source.draft.uid });
       if (store(add(expected.current === null ? { current: "", items: [] } : s, added), true)) {

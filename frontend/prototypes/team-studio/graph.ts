@@ -1,3 +1,4 @@
+import { isDirection, type Direction } from "./director.ts";
 import {
   Telescope,
   Boxes,
@@ -586,6 +587,7 @@ export const phonePositions = () =>
   ) as Record<Id, Point>;
 export type Setting = { tool: number; format: number; prompt?: string; output?: string };
 export type Draft = {
+  direction?: Direction;
   name: string;
   uid: string;
   engine?: string;
@@ -765,6 +767,7 @@ export function shelfKey(id: string) {
 function intact(d: Draft) {
   return (
     !!d &&
+    (d.direction === undefined || (isDirection(d.direction) && d.recipe === "story")) &&
     typeof d.name === "string" &&
     typeof d.uid === "string" &&
     typeof d.brief === "string" &&
