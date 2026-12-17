@@ -95,9 +95,17 @@ def selection_options_with_dimensions(conn, slug, packet):
         options = [{k: ref[k] for k in ("digest", "role", "media")} for ref in refs
                    if ref["digest"] in available and _eligible(ref, current)
                    and sum(r["digest"] == ref["digest"] for r in refs) == 1]
-        options.extend({"digest": digest, "role": "returned_take", "media": "video", "provider": grant["provider"],
-                        "grant_sha256": identity}
-                       for (scene, digest), (grant, identity) in imported.items() if scene == shot["scene_id"])
+        for (scene, digest), (grant, identity) in imported.items():
+            if scene != shot["scene_id"]:
+                continue
+            option = {"digest": digest, "role": "returned_take", "media": "video", "provider": grant["provider"],
+                      "grant_sha256": identity}
+            # Only a managed take with its exact, still eligible input. A provider label
+            # or another image in the same scene is not evidence of this relationship.
+            prop = grant.get("local_prop")
+            if prop and refs == [prop] and grant["direction_sha256"] == _direction_key(shot):
+                option["source_prop_sha256"] = prop["digest"]
+            options.append(option)
         choices.append({"number": shot["number"], "scene_id": shot["scene_id"], "prompt": shot["prompt"],
                         "direction_sha256": _direction_key(shot), "options": options})
     return choices, size

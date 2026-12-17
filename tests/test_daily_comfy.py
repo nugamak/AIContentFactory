@@ -334,7 +334,55 @@ def test_managed_prop_uses_only_pinned_visual_direction_and_rechecks_rights(stud
     attached = daily_comfy._attach(ctx, b"verified take fixture", "test.mp4")
     with engine.connect() as conn:
         assert (lookup["scene_id"], attached["digest"]) in returned_take.eligible(conn, account, lookup["packet_sha256"])
+    _check_prop_pair(api, engine, root, account, lookup, data, attached)
     assert api.put(f"{ROOT}/characters/{actor}?expected=1", headers=UI, json={**doc, "references": []}).status_code == 200
     with engine.connect() as conn:
         assert not returned_take.eligible(conn, account, lookup["packet_sha256"])
     assert not api.get(path, params=lookup).json()["eligible"]
+    pair = dict(**lookup, prop_sha256=digest, take_sha256=attached["digest"], grant_sha256=attached["grant_sha256"])
+    assert api.get(root + "/assembly/returned-takes/compare/prop", params=pair).status_code == 404
+
+
+def _check_prop_pair(api, engine, root, account, lookup, data, attached):
+    from factory.backend.creative.models import CreativeReference
+
+    digest = sha256_hex(data)
+    returned = root + "/assembly/returned-takes"
+    url = returned + "/compare/"
+    pair = dict(**lookup, prop_sha256=digest, take_sha256=attached["digest"], grant_sha256=attached["grant_sha256"])
+    shot = api.get(root + "/assembly-options").json()["shots"][0]
+    choice, = [o for o in shot["options"] if o["role"] == "returned_take"]
+    assert choice["source_prop_sha256"] == digest
+    image = api.get(url + "prop", params=pair)
+    assert image.content == data and image.headers["content-type"] == "image/png"
+    assert image.headers["etag"] == f'"{digest}"' and "no-store" in image.headers["cache-control"]
+    sample = api.get(url + "take", params=pair, headers={"Range": "bytes=1-3"})
+    assert sample.status_code == 206 and sample.content == b"eri"
+    assert sample.headers["content-range"] == "bytes 1-3/21"
+    assert "no-store" in sample.headers["cache-control"]
+    for field in pair:
+        bad = {**pair, field: "e" * 64}
+        for kind in ("prop", "take"):
+            assert api.get(url + kind, params=bad).status_code == (409 if field == "packet_sha256" else 404)
+    assert api.get(url.replace("/gaming/", "/food/") + "take", params=pair).status_code == 404
+
+    # A user-supplied matching label cannot provide provenance.
+    other = b"\0\0\0\x18ftypisom" + b"0" * 32
+    uploaded = api.post(ROOT + "/references?media=video&rights=OWN", headers=UI, content=other).json()
+    manual = api.post(returned, headers=UI, json={**lookup, "digest": uploaded["digest"],
+                      "direction_sha256": shot["direction_sha256"], "provider": choice["provider"],
+                      "fictional_visual_only": True, "rights": "OWN", "evidence": "Owned clip"}).json()
+    forged = dict(pair, take_sha256=manual["digest"], grant_sha256=manual["grant_sha256"])
+    assert api.get(url + "take", params=forged).status_code == 404
+    assert api.post(returned + "/withdraw", headers=UI, json={**lookup, **manual}).status_code == 200
+
+    for key, original in (("take_sha256", b"verified take fixture"), ("prop_sha256", data)):
+        update = CreativeReference.__table__.update().where(
+            CreativeReference.account_id == account, CreativeReference.digest == pair[key])
+        with write_transaction(engine) as conn:
+            conn.execute(update.values(data=b"corrupt"))
+        for kind in ("prop", "take"):
+            assert api.get(url + kind, params=pair).status_code in {404, 409}
+        with write_transaction(engine) as conn:
+            conn.execute(update.values(data=original))
+    assert api.get(url + "take", params=pair).content == b"verified take fixture"

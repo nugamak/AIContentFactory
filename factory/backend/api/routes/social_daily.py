@@ -341,6 +341,18 @@ def assembly_options(slug: str, entry_id: Identifier, request: Request):
     return {**options, "source_timeline_available": edit_timeline.available()}
 
 
+@router.get(ASSEMBLY + "/returned-takes/compare/{media}")
+def compare_prop(slug: str, entry_id: Identifier, packet_sha256: Digest, scene_id: SceneId,
+                 grant_sha256: Digest, take_sha256: Digest, prop_sha256: Digest,
+                 media: Literal["prop", "take"], request: Request):
+    data = _call(daily_assembly.compare_prop, request.app.state.engine, slug, entry_id, packet_sha256,
+                 scene_id, grant_sha256, take_sha256, prop_sha256, media)
+    if media == "take":
+        return _edit_video(request, data, take_sha256, "take.mp4", inline=True)
+    return Response(data, media_type="image/png",
+                    headers={"Cache-Control": "private, no-store", "ETag": f'"{prop_sha256}"'})
+
+
 @router.post(ASSEMBLY + "/returned-takes")
 def attach_returned_take(slug: str, entry_id: Identifier, body: ReturnedTake, request: Request):
     return _call(daily_assembly.attach_take, request.app.state.engine, slug, entry_id, body.model_dump())
@@ -385,9 +397,13 @@ def assembly_status(slug: str, entry_id: Identifier, request: Request, job_id: I
 @router.get(ASSEMBLY + "/video")
 def assembly_video(slug: str, entry_id: Identifier, job_id: Identifier, request: Request, inline: bool = False):
     receipt, data, _ = _call(daily_assembly.download_parts, request.app.state.engine, slug, entry_id, job_id)
-    etag = f'"{receipt["sha256"]}"'
+    return _edit_video(request, data, receipt["sha256"], f"reference-cut-{job_id}.mp4", inline)
+
+
+def _edit_video(request, data, digest, filename, inline):
+    etag = f'"{digest}"'
     headers = {"Cache-Control": "private, no-store", "ETag": etag,
-               "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="reference-cut-{job_id}.mp4"'}
+               "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="{filename}"'}
     if inline:
         # Daily masters live in the verified database blob, so the preview
         # serves single byte ranges directly to the browser's video player.

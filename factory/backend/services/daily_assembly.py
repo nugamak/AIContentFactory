@@ -148,6 +148,31 @@ def options(engine, settings, slug, entry_id):
     return result
 
 
+def compare_prop(engine, slug, entry_id, packet_sha, scene, grant_sha, take_sha, prop_sha, media):
+    """Serve a member of a verified input/output pair, never a free reference lookup."""
+    with engine.connect() as conn:
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        if packet["packet_sha256"] != packet_sha:
+            daily.fail("CUT_PACKET_STALE")
+        shots = cuts.selection_options(conn, slug, packet)
+        options = next((s["options"] for s in shots if s["scene_id"] == scene), [])
+        if not any(o.get("source_prop_sha256") == prop_sha and o["digest"] == take_sha
+                   and o.get("grant_sha256") == grant_sha for o in options):
+            daily.fail("CUT_TAKE_UNAVAILABLE", 404)
+        account = daily._account(conn, slug)
+        # Recheck both even for an image request. A withdrawn or damaged take
+        # must not leave a plausible-looking comparison behind.
+        pair = {}
+        for kind, digest, mime in (("prop", prop_sha, "image/png"), ("take", take_sha, "video/mp4")):
+            data = conn.scalar(select(CreativeReference.data).where(
+                CreativeReference.account_id == account, CreativeReference.digest == digest,
+                CreativeReference.media_type == mime, func.length(CreativeReference.data) <= 4 * 1024 * 1024))
+            if not data or sha256_hex(data) != digest:
+                daily.fail("CUT_REFERENCE_CHANGED")
+            pair[kind] = data
+        return pair[media]
+
+
 def attach_take(engine, slug, entry_id, grant):
     with write_transaction(engine) as conn:
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
