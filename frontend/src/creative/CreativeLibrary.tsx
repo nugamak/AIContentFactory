@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -57,7 +59,7 @@ function Studio({slug}:{slug:string}) {
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
-  const [tab,setTab]=useState<Section>(params.get("tab")==="character"?"character":"camera");
+  const [tab,setTab]=useState<Section>(params.get("formats")==="1" ? "workflow" : params.get("tab")==="character"?"character":"camera");
   const [search,setSearch]=useState("");
   const [category,setCategory]=useState("");
   const [busy,setBusy]=useState(false);
@@ -65,6 +67,7 @@ function Studio({slug}:{slug:string}) {
   const [problem,setProblem]=useState("");
   const [position,setPosition]=useState(0);
   const [selected,setSelected]=useState("");
+  const [initialAngle,setInitialAngle]=useState("");
   const [starter,setStarter]=useState("");
   const titleRef=useRef<HTMLInputElement>(null);
   const [compiled,setCompiled]=useState<Compiled|null>(null);
@@ -199,6 +202,14 @@ function Studio({slug}:{slug:string}) {
     <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={p=>setPlan(current =>
       current === plan && !current.character.id && current.second_character?.id !== p.id ? {...current,character:p} : current
     )}/></div>
+    {tab==="workflow" && params.get("formats")==="1" && <Suspense fallback={<p role="status">…</p>}>
+      <FormatBrowser key={slug} slug={slug} lang={lang} supplied={[]} onUse={!busy && showStarter && !linked ? item=>{
+        setInitialAngle(item.open.section==="storyboard" ? item.open.angle : "");
+        setStarter(item.open.section==="storyboard" ? item.open.template : item.id);
+        navigate("board");
+      } : undefined}/>
+      {!showStarter && <p>{t("Сначала сохраните текущую работу и откройте новую раскадровку.", "Save current work and open a new storyboard first.")}</p>}
+    </Suspense>}
     {cards.length>0 && <section className="creative-catalog"><div><div className="creative-filters"><label>{t("Поиск карточек","Find cards")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <label>{t("Категория","Category")}<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">{t("Все","All")}</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label></div>
       <ul aria-label={t("Каталог","Catalog")}>{visible.map(c=><li key={c.id}><button aria-pressed={card?.id===c.id} onClick={()=>setSelected(c.id)}>{c.name[lang]}</button></li>)}</ul>
@@ -215,7 +226,7 @@ function Studio({slug}:{slug:string}) {
       <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
       {showStarter &&
         <div className="creative-start">
-          <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>setStarter(event.target.value)}>
+          <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>{setInitialAngle("");setStarter(event.target.value)}}>
             <option value="">{t("Выберите задачу", "Choose a task")}</option>
             <optgroup label={t("Оригинальный ролик", "Original video")}>
               {originals.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -227,7 +238,7 @@ function Studio({slug}:{slug:string}) {
             <p>{excerpt.rights} {excerpt.placement}</p>
             <CardDetails card={excerpt} t={t}/>
             <Link to={accountPath(slug,"review")}>{t("Выбрать клип в Review", "Choose a clip in Review")}</Link>
-          </> : original ? <OriginalBrief key={original.id} t={t} brief={original} documents={lib.documents}
+          </> : original ? <OriginalBrief key={original.id + initialAngle} initialAngle={initialAngle} t={t} brief={original} documents={lib.documents}
             plan={plan} goalInput={goalInput} references={references} select={d=>selectActor("character",{id:d.id,version:d.version})}
             create={()=>navigate("character")} apply={next=>{
               setPosition(0); change(next); titleRef.current?.focus();

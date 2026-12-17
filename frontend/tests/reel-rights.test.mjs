@@ -1,0 +1,49 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {folderRows,asset,link,localFile,restore,rearrange,showcase} from "../src/creative/reels.ts";
+const label={ru:"Кадр",en:"Shot"};
+const film={title:label,category:label,id:"c01",origin:"LICENSED_DEMO",author:"Example",license:"https://example.org/terms",
+  source:"https://example.org/source",preview:"preview/a.mp4",poster:"poster/b.webp",ratio:"wide",seconds:5,
+  posterHash:"5".repeat(64),previewHash:"6".repeat(64),evidence:"reviewed",disabled:false,publicDisplay:true};
+test("an explicit reviewed bundle is required",()=>{
+  assert.equal(showcase([film,film]).length,1);
+  assert.equal(showcase(null).length,0);
+  for(const field of Object.keys(film)) assert.deepEqual(showcase([{...film,[field]:null}]),[],field);
+  for(const flag of [{publicDisplay:1},{disabled:true},{origin:"REFERENCE_ONLY"},{license:"x"},{id:"../bad"},{seconds:-1}])
+    assert.deepEqual(showcase([{...film,...flag}]),[]);
+  assert.equal(showcase(Array.from({length:15},(_,i)=>({...film,id:"c"+i}))).length,8);
+});
+test("no remote media, path traversal or active links",()=>{
+  for (const value of ["../a.mp4","javascript:hi.mp4","a/b/c.mp4","//a.mp4","https://e.test/a.mp4","a%2fb.mp4","a.mp4?b","file:c.mp4"])
+    assert.equal(asset(value,"mp4"),false);
+  for(const value of ["javascript:alert(1)","http://test.com","https://name:secret@example.com","data:,hello"])assert.equal(link(value),undefined);
+});
+test("user edits cannot grant publication, rebind a recipe or load a video URL",()=>{
+  const edited={...film,id:"user-"+crypto.randomUUID(),recipe:"story.demo"};
+  const [first,second]=restore([edited,{...film,author:"Spoof"}],[film]);
+  assert.equal(first.origin,"REFERENCE_ONLY");assert.equal(first.recipe,undefined);assert.equal(first.preview,undefined);
+  assert.equal(second.author,film.author);assert.deepEqual(showcase([first,second]),[]);
+  assert.throws(()=>restore([film,film],[film])); assert.throws(()=>restore([film],[]));
+});
+test("move and local file restrictions",()=>{
+  assert.deepEqual(rearrange([1,2],0,1),[2,1]);
+  assert.deepEqual(rearrange([1,2],0,-1),[1,2]);
+  const file={size:12,type:"video/mp4",name:"video.mp4"};
+  assert.equal(localFile(file),true);
+  for(const changes of [{size:0},{size:200000000},{type:"text/html"},{name:"file.svg"}])
+    assert.equal(localFile({...file,...changes}),false);
+});
+test("a private pack is always reference-only and cannot bind an unknown recipe",async()=>{
+  const entry={...film,recipe:"story.unrelated"};
+  const files=[
+    {webkitRelativePath:"Pack/Collection.json",size:500,text:async()=>JSON.stringify([entry])},
+    {webkitRelativePath:"Pack/preview/a.mp4",size:1234,type:"video/mp4",name:"a.mp4"},
+    {webkitRelativePath:"Pack/poster/b.webp",size:123,type:"image/webp",name:"b.webp"},
+  ];
+  const [clip]=await folderRows(files,["story.demo"],file=>"blob:"+file.name);
+  assert.equal(clip.recipe,undefined);
+  assert.equal(clip.publicDisplay,false);
+  assert.equal(clip.origin,"REFERENCE_ONLY");
+  entry.preview="../x.mp4";
+  await assert.rejects(folderRows(files,[],()=>""),/entry/);
+});
