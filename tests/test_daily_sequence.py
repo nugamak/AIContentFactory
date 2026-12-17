@@ -300,7 +300,15 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             break
         daily_comfy._save(gpu, "SUBMITTING", frame_hashes=hashes or [])
         daily_comfy._save(gpu, "ACCEPTED")
-        receipt = daily_comfy._attach(gpu, data, "local.mp4")
+        # A distinct middle shot exercises both endpoint inputs on replacement.
+        if smooth and i == 1:
+            middle = tmp_path / "middle.mp4"
+            assert ffmpeg.run(tools.ffmpeg, ["-v", "error", "-i", str(file), "-vf", "hflip",
+                                             "-c:v", "libx264", str(middle)], timeout=25).ok
+            footage = middle.read_bytes()
+        else:
+            footage = data
+        receipt = daily_comfy._attach(gpu, footage, "local.mp4")
         assert receipt["frame_hashes"] == (hashes or [])
         receipts.append(receipt)
         queue.complete(gpu.lease, receipt)
@@ -324,6 +332,12 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
             queue.complete(edit.lease, result)
             restored = daily_assembly.options(engine, settings, "gaming", trigger["entry_id"])
             assert restored["history"][0]["cadence"] == job.payload["cadence"]
+            args = engine, settings, "gaming", trigger["entry_id"]
+            packet = fresh["packet_sha256"]
+            scene = receipts[1]["scene_id"]
+            assert "retake" not in daily_comfy.status(*args, packet, scene)
+            queue.complete(ctx.lease, rows(daily_episode.STAGE)[0].result)
+            verify_middle_retake(args, packet, scene, receipts, jobs, rows, start, queue, calls, tools, file)
             return
         with pytest.raises(ResourceUnavailable, match="WAITING_SCENES"):
             daily_episode.run(ctx)
@@ -337,3 +351,65 @@ def test_tick_freezes_topic_then_serializes_and_rechecks_inputs(studio, migrated
         assert not returned_take.eligible(conn, account, packet)
         with pytest.raises(ReviewError, match="EPISODE_SOURCE_CHANGED"):
             daily_comfy._validated(gpu, conn)
+
+
+def verify_middle_retake(args, packet, scene, receipts, jobs, rows, start, queue, calls, tools, source):
+    engine, settings, _, entry = args
+    before = daily_comfy.status(*args, packet, scene)
+    offer = before["retake"]
+    assert before["job_id"] == jobs[1].id and offer["enabled"] and not offer["job_id"]
+    assert offer["seed"] != offer["original_seed"]
+    assert "retake" not in daily_comfy.status(*args, packet, receipts[2]["scene_id"])
+    body = dict(confirmed=True, packet_sha256=packet, scene_id=scene, offer=offer["offer"])
+    for patch in ({"confirmed": False}, {"offer": "a"*64}, {"scene_id": receipts[0]["scene_id"]}):
+        with pytest.raises(ReviewError):
+            daily_comfy.retake(*args, {**body, **patch})
+    with pytest.raises(ReviewError):
+        daily_comfy.retake(engine, settings, "food", entry, body)
+    with pytest.raises(ReviewError):
+        daily_comfy.retake(engine, settings.model_copy(update={"desktop_cycle_sha": "1"*64}), "gaming", entry, body)
+    assert len(rows(comfy_wire.STAGE)) == 3
+    reply = daily_comfy.retake(*args, body)
+    assert reply["prompt_id"] != before["prompt_id"]
+    assert daily_comfy.retake(*args, body) == reply
+    assert len(rows(comfy_wire.STAGE)) == 4
+    gpu = start(reply["job_id"], ResourceClass.GPU)
+    req = gpu.payload["request"]
+    graph = req["prompt"]
+    assert graph["4"] == jobs[1].payload["request"]["prompt"]["4"]
+    assert graph["8"]["inputs"]["seed"] == offer["seed"]
+    assert graph["22"]["inputs"]["image2"] == ["46", 0]
+    info = req["extra_data"]["factory_shot"]["sequence"]
+    assert [s["grant"] for s in info["sources"]] == [r["grant_sha256"] for r in receipts[:2]]
+    assert info["frames"] == [{"digest": receipts[i]["digest"], "index": idx} for i, idx in [(0, 21), (0, 24), (1, 24)]]
+    with engine.connect() as conn:
+        daily_comfy._validated(gpu, conn)
+        with pytest.raises(ReviewError):
+            gpu.payload["workflow_sha256"] = "0"*64
+            daily_comfy._validated(gpu, conn)
+        gpu.payload["workflow_sha256"] = hash_payload(req)
+    with wan_sequence.stage(gpu, info["frames"]) as hashes:
+        assert len(hashes) == 3 and hashes[:2] == receipts[1]["frame_hashes"]
+        daily_comfy._save(gpu, "SUBMITTING", frame_hashes=hashes)
+    assert daily_comfy.retake(*args, body)["phase"] == "SUBMITTING"
+    assert queue.reclaim_owned_by("worker", reason="restart") == [reply["job_id"]]
+    gpu = start(reply["job_id"], ResourceClass.GPU)
+    assert daily_comfy.retake(*args, body)["job_id"] == reply["job_id"]
+    alternate = source.with_name("variant.mp4")
+    assert ffmpeg.run(tools.ffmpeg, ["-v", "error", "-i", str(source), "-vf", "vflip",
+                                     "-c:v", "libx264", str(alternate)], timeout=25).ok
+    result = daily_comfy._attach(gpu, alternate.read_bytes(), "variant.mp4")
+    queue.complete(gpu.lease, result)
+    after = daily_comfy.status(*args, packet, scene)
+    assert after["take_sha256"] == receipts[1]["digest"] and after["job_id"] == before["job_id"]
+    assert after["retake"]["take_sha256"] == result["digest"] != after["take_sha256"]
+    assert daily_comfy.retake(*args, body)["state"] == "COMPLETED"
+    assert len(rows(comfy_wire.STAGE)) == 4 and len(calls) == 5
+    with write_transaction(engine) as conn:
+        account = gpu.payload["account_id"]
+        assert len(returned_take.eligible(conn, account, packet)) == 4
+        returned_take.withdraw(conn, account, packet, scene, receipts[1]["digest"], receipts[1]["grant_sha256"])
+        assert len(returned_take.eligible(conn, account, packet)) == 1
+    assert "retake" not in daily_comfy.status(*args, packet, scene)
+    with pytest.raises(ReviewError):
+        daily_comfy.retake(*args, body)

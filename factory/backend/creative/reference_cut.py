@@ -96,7 +96,8 @@ def selection_options_with_dimensions(conn, slug, packet):
                    if ref["digest"] in available and _eligible(ref, current)
                    and sum(r["digest"] == ref["digest"] for r in refs) == 1]
         options.extend({"digest": digest, "role": "returned_take", "media": "video", "provider": grant["provider"],
-                        "grant_sha256": identity}
+                        "grant_sha256": identity,
+                        **({"retake_of_sha256": grant["retake_of_sha256"]} if "retake_of_sha256" in grant else {})}
                        for (scene, digest), (grant, identity) in imported.items() if scene == shot["scene_id"])
         choices.append({"number": shot["number"], "scene_id": shot["scene_id"], "prompt": shot["prompt"],
                         "direction_sha256": _direction_key(shot), "options": options})

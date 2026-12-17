@@ -366,6 +366,18 @@ def comfy_enqueue(slug: str, entry_id: Identifier, body: ComfyRequest, request: 
                  slug, entry_id, body.model_dump())
 
 
+class MiddleRetake(ShotRequest):
+    offer: Digest
+    confirmed: StrictBool
+
+
+@router.post(ASSEMBLY + "/comfy/retake")
+def retake_middle(slug: str, entry_id: Identifier, body: MiddleRetake, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    state = request.app.state
+    return _call(daily_comfy.retake, state.engine, state.settings, slug, entry_id, body.model_dump())
+
+
 @router.post(ASSEMBLY + "/dialogue", response_class=Response)
 def shot_dialogue(slug: str, entry_id: Identifier, body: ShotRequest, request: Request):
     audio = _call(daily_dialogue.synthesize, request.app.state.engine, request.app.state.settings,
