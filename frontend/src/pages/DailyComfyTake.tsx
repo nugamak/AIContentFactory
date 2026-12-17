@@ -7,7 +7,7 @@ import { detailProfile } from "./wanProfile";
 
 type Props = {root: string; slug: string; packet: string; scene: string; disabled: boolean; attached: (sha: string) => void};
 
-type State = {prop_sha256?: string; profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
+type State = {prop_sha256?: string; prop_prompt?: string; profile?: string | null; detail_free_mb?: number; configured: boolean; eligible: boolean; job_id: string | null; state: string | null;
   phase: string | null; prompt_id: string | null; take_sha256: string | null; reason: string | null};
 
 export function DailyComfyTake(props: Props) {
@@ -80,6 +80,12 @@ function ComfyForm({root, slug, packet, scene, disabled, attached}: Props) {
           <strong>{t("Предмет из плана", "Object from the plan")}</strong>
           <small>{t("Wan возьмёт предмет с PNG и использует цель плана, место и действие сцены. Черты лица и реплика в запрос не войдут. Точное движение не гарантируется.",
             "Wan uses the PNG, plan goal, location and shot action. Facial traits and dialogue are omitted. Motion can vary.")}</small>
+          {row.prop_prompt && <div>
+            <strong>{t("Текст запроса для Wan", "Prompt for Wan")}</strong>
+            <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.prop_prompt}</p>
+            <small>{t("Сверьте форму и детали предмета с рисунком. Отдельные поля камеры, света, стиля и внешности в этот текст не добавляются. Для правок сохраните новую версию плана.",
+              "Check the shape and details against your drawing. Separate camera, lighting, style and appearance fields are omitted. Save a new plan version to revise the prompt.")}</small>
+          </div>}
           <code style={{overflowWrap:"anywhere"}}>{prop}</code>
           <label><input type="checkbox" checked={allowedProp === prop} onChange={event => {
             setAllowedProp(event.target.checked ? prop : undefined); setConfirmed(false);
