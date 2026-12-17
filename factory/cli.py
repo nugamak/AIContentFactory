@@ -266,7 +266,8 @@ def cmd_serve(_args: argparse.Namespace) -> int:
     if not (settings.project_root / "frontend" / "dist" / "index.html").is_file():
         print("The web UI is not built yet: run `factory ui build` once. The API works without it.")
     print(f"Control Center: http://{settings.host}:{settings.port}  (API docs: /api/docs)", flush=True)
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_config=None)
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_config=None,
+                proxy_headers=False, access_log=False)
     return 0
 
 

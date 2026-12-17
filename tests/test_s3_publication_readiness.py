@@ -2,7 +2,7 @@
 import os
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from master_helpers import UI, artifact_row, file_of, flip, item_row, render_ctx, render_jobs, rendered, request, run
 from master_helpers import media as _media
 from master_helpers import s2 as _s2

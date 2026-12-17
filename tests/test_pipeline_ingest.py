@@ -12,7 +12,7 @@ from pathlib import Path
 
 import psutil
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import select, text
 
 from factory.backend.api.app import create_app

@@ -18,7 +18,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import select, text, update
 
 from factory.backend.core import ffmpeg as ff

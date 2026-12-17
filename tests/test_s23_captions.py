@@ -152,7 +152,7 @@ def test_new_version_requires_its_own_burned_master_and_decision(s2):
 
 
 def test_api_enable_from_virtual_seed_preserves_exact_interval_and_is_replayable(s2, tmp_path):
-    from fastapi.testclient import TestClient
+    from tests.loopback_client import TestClient
     from factory.backend.api.app import create_app
 
     path = "/api/accounts/gaming/content-items/" + s2.items[0]["id"] + "/edit"
@@ -215,7 +215,7 @@ def test_word_override_burns_only_text_at_the_original_time(tmp_path, replacemen
 
 
 def test_word_edit_replay_restore_and_exact_master_approval(s2, tmp_path):
-    from fastapi.testclient import TestClient
+    from tests.loopback_client import TestClient
     from factory.backend.api.app import create_app
 
     item = s2.items[0]
