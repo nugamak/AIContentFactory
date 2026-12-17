@@ -997,6 +997,9 @@
   }
 }
 @media (max-width: 760px) {
+  .lab .graphlayout:has(.phaseAside) {
+    grid-template-rows: auto clamp(280px, 100cqh - 52px, 655px);
+  }
   .lab dialog.ai,
   .lab dialog.models {
     margin: auto 0 0;

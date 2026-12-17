@@ -14,6 +14,7 @@ import {
   MarkerType,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useCanvasNavigation } from "../../src/workflow/useCanvasNavigation";
 import { Focus, Minus, Plus, RotateCcw, Settings2, Link2Off } from "lucide-react";
 import {
   allowed,
@@ -108,7 +109,7 @@ function Step({ data: { key: id, r, note, num, t, lost, label, edit, pin } }: No
           {id === "manager" ? t("Менеджер", "Manager") : id === "rights" ? "Review" : r.title}
         </span>
         <button
-          className="bare nodrag"
+          className="bare nodrag nopan"
           aria-label={t("Изменить ", "Edit ") + r.title}
           onClick={(e) => {
             e.stopPropagation();
@@ -137,6 +138,7 @@ const nodeTypes = { step: Step };
 const regular = { padding: { x: 36, top: 32, bottom: 96 }, maxZoom: 1.12 };
 const compact = { padding: { x: 14, top: 20, bottom: 76 }, maxZoom: 1.02 };
 function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean }) {
+  const navigation = useCanvasNavigation(mobile);
   const options = mobile ? compact : regular;
   const base = resetPositions(d, mobile),
     members = visible(d),
@@ -278,8 +280,7 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
         onConnectEnd={(_, st) => {
           if (!st.isValid) bad();
         }}
-        panOnDrag={mobile ? [1, 2] : true}
-        minZoom={0.2}
+        {...navigation}
         maxZoom={1.75}
         fitView
         fitViewOptions={options}
@@ -316,7 +317,13 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
         <button aria-label={t("Увеличить", "Zoom in")} onClick={() => void flow.zoomIn()}>
           <Plus />
         </button>
-        <button aria-label={t("Вместить", "Fit")} onClick={fit}>
+        <button
+          aria-label={t("Вместить", "Fit")}
+          onClick={() => {
+            if (mobile) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            fit();
+          }}
+        >
           <Focus />
         </button>
         <button
