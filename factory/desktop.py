@@ -27,7 +27,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
     settings = Settings(
         _env_file=data / "tools.env", project_root=root, configs_dir=root / "configs",
         **({"ffmpeg_dir": root / "tools/ffmpeg/bin"} if portable else {}),
-        data_dir=data, host=HOST, port=PORT, cpu_workers=1, gpu_enabled=gpu_session,
+        data_dir=data, host=HOST, port=PORT, ui_dev_port=0, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
         desktop_social_mock_only=False, desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
@@ -102,7 +102,7 @@ def serve(settings: Settings, sock: socket.socket, stop: threading.Event,
         supervisor = Supervisor(settings, engine)
         server = uvicorn.Server(uvicorn.Config(
             create_app(settings), host=settings.host, port=settings.port,
-            log_config=None, access_log=False, timeout_graceful_shutdown=30,
+            log_config=None, proxy_headers=False, access_log=False, timeout_graceful_shutdown=30,
         ))
         # Keep the original reservation until the supervisor has drained all workers.
         api = threading.Thread(target=lambda: server.run(sockets=[sock.dup()]), name="factory-api")

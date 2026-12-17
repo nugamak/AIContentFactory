@@ -13,13 +13,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
 from factory.backend.api.routes import accounts, creative, discovery, integrations, pipeline_runs, queue, review, social, source_rights, system
 from factory.backend.api.routes import access_demo, avatar, social_daily, socpublic
-from factory.backend.api.security import require_ui_request
+from factory.backend.api.security import boundary_error, require_ui_request
 from factory.backend.database.base import make_engine, make_session_factory
 from factory.backend.services.telemetry import Telemetry
 from factory.backend.services.youtube_verification import ChannelVerification
@@ -68,8 +69,19 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     for module in (system, accounts, creative, discovery, queue, integrations, pipeline_runs, review, social, source_rights, avatar):
         app.include_router(module.router)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(_request: Request, exc: RequestValidationError) -> Response:
+        # Pydantic's input/ctx and custom validator messages can contain credentials.
+        # Unknown keys and mapping indices may themselves carry caller-controlled data.
+        errors = [{"loc": error.get("loc", ())[:1], "type": error["type"], "msg": "Invalid request field"}
+                  for error in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422, headers={"Cache-Control": "no-store"})
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+        denied = boundary_error(request)
+        if denied:
+            return Response(status_code=denied, headers={"Cache-Control": "no-store"})
         response: Response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
