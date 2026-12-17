@@ -7,6 +7,7 @@ import {
   link,
   mayConnect,
   parseShelf,
+  projectStory,
   restore,
   snapshot,
   step,
@@ -95,4 +96,24 @@ test("restoring a version retains the newer draft as a separate checkpoint", () 
   assert.equal(result.graph.nodes[0].note, "");
   result.graph.nodes[0].note = "edit";
   assert.equal(result.versions[0].graph.nodes[0].note, "");
+});
+
+test("project one checked story by edges and reject unsupported edits without leaking notes", () => {
+  const flow = create("story",t);
+  const g = flow.graph;
+  g.nodes[0].note = "Forest\nBalloon";
+  g.nodes.reverse();
+  const valid = { steps: ["idea","script","frames","video","voice","edit","review"], topics: ["Forest","Balloon"] };
+  assert.deepEqual(projectStory(g,t),valid);
+  assert.equal(projectStory(copyFlow(flow,false,t).graph,t),null);
+  assert.equal(projectStory({...g,edges:g.edges.slice(1)},t),null);
+  assert.equal(projectStory(create("render",t).graph,t),null);
+  g.nodes[1].note = "not a command";
+  assert.equal(projectStory(g,t),null);
+  g.nodes[1].note = "";
+  g.nodes[1].setting = "1";
+  assert.equal(projectStory(g,t),null);
+  g.nodes[1].setting = "";
+  g.nodes.at(-1).note = "Forest\nForest";
+  assert.equal(projectStory(g,t),null);
 });

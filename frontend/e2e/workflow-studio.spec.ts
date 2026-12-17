@@ -219,3 +219,37 @@ for (const key of ["cut", "render"])
     await expect(p.locator("dialog a")).toHaveAttribute("href", "/a/gaming/overview");
     await expect(p.locator("dialog")).toContainText(key === "cut" ? "rights" : "No Blender adapter");
   });
+
+test("FIXTURE a checked story binds only a matching Daily quote, never starts a job", async ({page}) => {
+  const sha = "a".repeat(64), pin = {id:"plan",version:1,sha256:sha};
+  const steps = ["idea","script","frames","video","voice","edit","review"];
+  let reads = 0;
+  const writes: unknown[] = [];
+  await page.route("**/api/accounts/gaming/social/daily/story-workflow", route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: {
+      current: null, quote_sha256: sha,
+      document: {schema:"daily-story/1",output:"LOCAL_REVIEW",account_id:"test-gaming",profile_version:4,
+        steps,topics: ++reads === 1 ? ["Forest","Lake"] : ["Forest","Balloon"],max_external_cost_usd_micros:0,
+        plan:{...pin,name:"Two shorts"},product_sha256:sha,voice:"piper-denis-ru/1",video:"wan-gguf-288x512/1",
+        times:["08:00","16:00"],timezone:"UTC",banner:{start_s:4,end_s:6}},
+    }});
+    writes.push(req.postDataJSON());
+    return route.fulfill({json:pin});
+  });
+  await start(page,"story");
+  await page.locator(".wf-inspect textarea").fill("Forest\nBalloon");
+  await check(page);
+  const compare = button(page,"Compare with Daily profile");
+  const bind = button(page,"Bind to schedule");
+  await compare.click();
+  await expect(page.getByText(/The lane or topics differ/)).toBeVisible();
+  await expect(bind).toHaveCount(0);
+  await compare.click();
+  await expect(page.getByText(/Two shorts/)).toBeVisible();
+  expect(writes).toEqual([]);
+  await bind.click();
+  await expect(page.getByText(/Daily template v1/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open Daily to run"})).toHaveAttribute("href","/a/gaming/daily");
+  expect(writes).toEqual([{steps,quote_sha256:sha,confirmed:true,max_external_cost_usd_micros:0}]);
+});

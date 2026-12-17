@@ -6,6 +6,7 @@ import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { useI18n } from "../i18n";
 import type { Hub } from "../pages/socialTypes";
 import { useReviewInbox } from "../review/hooks";
+import { StoryBinding } from "./StoryBinding";
 import { WorkflowStudio } from "./WorkflowStudio";
 import type { Feed } from "./feed";
 
@@ -66,6 +67,7 @@ export default function Live() {
     <WorkflowStudio
       key={account!.id}
       initialLanguage={lang}
+      storyBinding={props => <StoryBinding key={props.revision} account={account!} {...props} />}
       feed={feed}
       switchTo={(target) => navigate(accountPath(target, "workflow-studio") + window.location.search)}
     />
