@@ -39,6 +39,65 @@ def _query(account, entry=None):
     return q.where(jobs.c.payload["entry_id"].as_string() == entry) if entry else q
 
 
+def project_context(engine, slug, entry_id):
+    """Read the exact Creative Library input and output pins without using today's profile."""
+    with engine.connect() as conn:
+        account = daily._account(conn, slug)
+        entry = daily._entry(conn, account, entry_id)
+        pin = entry["brief"].get("story_workflow")
+        job = conn.execute(_query(account, entry_id)).mappings().one_or_none()
+        if not pin or not job:
+            daily.fail("DAILY_WORKFLOW_NOT_FOUND", 404)
+        p = job["payload"]
+        if (p.get("account") != account or p.get("slug") != slug
+                or p.get("brief", {}).get("story_workflow") != pin):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        spec = story_workflow.verify_job(conn, p)
+        daily._check_product(conn, slug, p["policy"])
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        frozen = daily._plan(conn, account, entry["plan_id"], entry["plan_version"])
+        doc = frozen["document"]
+        actor = doc["character"]
+        generated = bool(entry["brief"].get("frozen_episode"))
+        key = str(uuid5(NAMESPACE_URL, job["id"])) if generated else p["template_id"]
+        if (packet["plan_id"] != key or
+                (generated and (packet["plan_version"] != 1 or
+                 packet["plan_sha256"] != (job["result"] or {}).get("plan_sha256"))) or
+                (not generated and packet["plan_sha256"] != p["template_sha256"]) or
+                entry["profile_version"] != spec["profile_version"] or
+                p["brief"]["topic"] != entry["brief"]["topic"] or
+                p["brief"]["topic"] not in spec["topics"] or
+                daily._owned(entry["brief"]) != daily._owned(p["policy"]) or
+                spec["actor"] != {"id": actor["id"], "version": actor["version"],
+                                  "sha256": hash_payload(actor["payload"])}):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        _, directed, _, _ = reference_cut._context(conn, slug, packet)
+        shots = []
+        fields = ("scene", "action", "dialogue", "camera", "light", "style", "recipe")
+        for raw, source, compiled in zip(doc["plan"]["shots"], directed, packet["shots"], strict=True):
+            if (any(raw[k] != compiled[k] for k in fields) or
+                    any(source[k] != compiled[k] for k in ("number", "start_s", "end_s"))):
+                daily.fail("DAILY_WORKFLOW_CORRUPT")
+            shot = {k: compiled[k] for k in (*fields, "number", "start_s", "end_s", "references")}
+            shots.append({**shot, "scene_id": source["scene_id"]})
+        # Deliberately omit credentials, raw rights evidence, job payloads, and other slot topics.
+        body = {
+            "schema": "factory.story-context.v1", "account_slug": slug, "entry_id": entry_id,
+            "workflow": pin, "profile_version": spec["profile_version"], "input_plan": spec["plan"],
+            "stage": "FROZEN_EPISODE" if generated else "TEMPLATE",
+            "plan": {"id": packet["plan_id"], "version": packet["plan_version"], "sha256": packet["plan_sha256"]},
+            "packet_sha256": packet["packet_sha256"], "topic": p["brief"]["topic"],
+            "cast": packet["cast"], "voice": spec["voice"], "language": packet["language"],
+            "ratio": packet["ratio"], "cards": {k: daily._card_pin(v) for k, v in doc["cards"].items()},
+            "shots": shots, "video": spec["video"], "continuity": spec["continuity"],
+            "product": {"sha256": spec["product_sha256"], "use": "TIMED_PNG_OVERLAY",
+                        "rights": "OWN", "start_s": spec["banner"]["start_s"], "end_s": spec["banner"]["end_s"]},
+            "policy_sha256": spec["policy_sha256"], "publication_authorized": False,
+            "external_transfer_authorized": False,
+        }
+        return {**body, "context_sha256": hash_payload(body)}
+
+
 def enqueue_in_profile(conn, account, slug, row, profile):
     existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
     if existing:

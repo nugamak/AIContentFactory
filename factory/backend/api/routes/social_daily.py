@@ -613,6 +613,14 @@ def video(slug: str, entry_id: Identifier, request: Request):
                     "Content-Disposition": f'inline; filename="daily-timing-{entry_id}.mp4"'})
 
 
+@router.get(ROOT + "/entries/{entry_id}/project-context.json")
+def project_context(slug: str, entry_id: Identifier, request: Request, response: Response):
+    body = _call(daily_episode.project_context, request.app.state.engine, slug, entry_id)
+    response.headers["Content-Disposition"] = f'attachment; filename="project-{entry_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return body
+
+
 @router.get(ROOT + "/entries/{entry_id}/production.json")
 def production(slug: str, entry_id: Identifier, request: Request, response: Response):
     packet = _call(daily.production_packet, request.app.state.engine, slug, entry_id)
