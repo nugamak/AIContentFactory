@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import select
 
+from factory.backend.core.ids import hash_payload
 from factory.backend.creative.models import CreativeReference, CreativeVersion
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
@@ -46,6 +47,20 @@ def test_confirm_manual_and_two_ticks_share_one_immutable_template(studio, migra
     assert not api.get(ROOT).json()["entries"]
     job = api.post(ROOT+"/episodes", headers=UI, json=manual).json()["job_id"]
     assert api.post(ROOT+"/episodes", headers=UI, json=manual).json() == {"job_id": job}
+    entry, = api.get(ROOT).json()["entries"]
+    url = ROOT + "/entries/" + entry["id"] + "/project-context.json"
+    assert api.get(url.replace("gaming", "food")).status_code == 404
+    response = api.get(url)
+    assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
+    context = response.json()
+    assert context["workflow"] == pin and context["stage"] == "TEMPLATE"
+    assert context["context_sha256"] == hash_payload({k:v for k,v in context.items() if k != "context_sha256"})
+    assert context["product"]["sha256"] == body["automation"]["partner_banner"]["digest"]
+    assert context["input_plan"]["sha256"] == context["plan"]["sha256"]
+    assert len(context["shots"]) == 3 and context["cast"][0]["version"] == 1
+    assert len({shot["scene_id"] for shot in context["shots"]}) == 3
+    assert "evidence" not in response.text and "Original artwork" not in response.text
+    assert context["publication_authorized"] is context["external_transfer_authorized"] is False
     jobs = {job}
     queue = JobQueue(engine)
     for k in ("tick_job_id", "second_tick_job_id"):
@@ -64,6 +79,7 @@ def test_confirm_manual_and_two_ticks_share_one_immutable_template(studio, migra
     assert api.get(URL).json()["current"] is None
     newer = api.post(URL, headers=UI, json=quote(api)).json()
     assert newer["version"] == 2 and newer["sha256"] != pin["sha256"]
+    assert api.get(url).json() == context
     with engine.connect() as conn:
         for payload in conn.scalars(select(Job.payload).where(Job.id.in_(jobs))):
             assert payload["brief"]["story_workflow"] == pin
@@ -71,6 +87,9 @@ def test_confirm_manual_and_two_ticks_share_one_immutable_template(studio, migra
             with pytest.raises(ReviewError, match="DAILY_WORKFLOW_STALE"):
                 workflow.verify_job(conn, dict(payload, policy={}))
         assert len(conn.execute(select(CreativeVersion).where(CreativeVersion.kind == workflow.KIND)).all()) == 2
+    with write_transaction(engine) as conn:
+        conn.execute(CreativeReference.__table__.update().values(data=b"corrupt"))
+    assert api.get(url).status_code == 409
 
 
 def test_reject_cross_account_unsafe_blocks_cost_or_changed_inputs(studio):

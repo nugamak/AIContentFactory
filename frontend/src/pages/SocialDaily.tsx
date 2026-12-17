@@ -30,7 +30,7 @@ type Entry={id:string;day:string;slot?:number;scheduled_at:string;plan_name:stri
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
   candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
-  brief?:{story_workflow?:{version:number;sha256:string};monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
+  brief?:{frozen_episode?:boolean;story_workflow?:{version:number;sha256:string};monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
@@ -364,6 +364,11 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
       {Object.keys(cards).length>0 && <details><summary>{t("Закреплённые версии карточек","Pinned card versions")}</summary>
         <ul>{Object.entries(cards).map(([id,pin])=><li key={id}>{cardName(id)} · v{pin.version}
           <p><code>{id}</code></p><code>{pin.sha256}</code></li>)}</ul></details>}</details>}
+    {e.brief?.story_workflow && <a download href={dailyPath(slug)+path+"/project-context.json"}>
+      {e.brief.frozen_episode
+         ? t("Скачать контекст выпуска (JSON)", "Download episode context (JSON)")
+         : t("Скачать контекст шаблона до генерации (JSON)", "Download template context before generation (JSON)")}
+    </a>}
     <a download href={dailyPath(slug)+path+"/production.json"}>
       {t("Скачать постановочное задание (JSON)","Download production directions (JSON)")}</a>
     <DailyAssembly root={dailyPath(slug)+path} slug={slug} localTemplate={localTemplate}

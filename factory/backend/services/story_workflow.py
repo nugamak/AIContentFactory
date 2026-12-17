@@ -131,3 +131,4 @@ def verify_job(conn, payload):
             or spec["writer_sha256"] != local_script.MODEL_SHA
             or spec["policy_sha256"] != hash_payload(payload["policy"])):
         daily.fail("DAILY_WORKFLOW_STALE")
+    return spec

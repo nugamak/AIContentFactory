@@ -94,9 +94,48 @@ original character revision, product digest, policy and topic sequence.
 A later draft cannot rewrite these. Locations, product claims, pronunciation
 and brand evidence outside the pinned plan still need explicit bindings.
 
+The read-only story context is projected from the workflow pin, entry, original
+parent job and Creative Library version. It shares the production packet hash.
+The source plan is distinct from the generated episode. Before the writer freezes
+a plan, the document says TEMPLATE. After the transaction it says FROZEN_EPISODE.
+Each document has a separate context digest. It contains scene IDs, spoken lines,
+camera and light settings, card versions, the fictional cast, voice ID and timed
+PNG identity. A linked video is not a visual reference to this PNG.
+
+Download the JSON next to the existing production directions in Daily. Recheck
+the account, product bytes, cast, plan and policy even for a historical read.
+Do not export a raw grant, provider settings, the other slots’ topics, or a token.
+The context cannot confer rights, authorize a transfer or be run as an instruction.
+Per-take voice recipes and WAVs remain in the job evidence. Brand claims,
+pronunciation dictionaries and location assets need their own versioned sources.
+
 ## G. Agent and Skill boundary
 
 After execution acceptance, qualify one versioned planning instruction with
 a bounded context, one Qwen model, a typed response and no spending authority.
 Untrusted Skill data cannot expand tools, read credentials, run commands,
 approve, or publish. No general agent runtime is included in this change.
+
+The candidate is a single account-owned CreativeVersion for a scene instruction.
+Use the existing Qwen scene request, current model digest, explicit scene and
+source revision, no tools, zero external budget and a three-field text response.
+Record the Skill revision and digest on the existing job. Never place secrets or
+evidence in the context. Test stale versions, changed permissions, cross-account
+IDs, malformed text, attempted tool escalation and replay before enabling it.
+This is pending stable Studio execution. No Skill is enabled by this document.
+
+## Qualification ledger
+
+| Stage | Verified slice | Boundary and next check |
+| --- | --- | --- |
+| A | Separate #292 and #293 checks. #300 uses the reconciled #279 and #294 routing, without #283. | Keep #299 navigation in its own track. Check the joint hosted checkout before promotion. |
+| B | [#297](https://github.com/nugamak/AIContentFactory/pull/297) passed [CI #591](https://github.com/nugamak/AIContentFactory/actions/runs/50060130911). | Closed lane only. No user-defined execution or paid fallback. |
+| C | [#305](https://github.com/nugamak/AIContentFactory/pull/305) compared a scene and rejected stale confirmation in Edge with a simulated reply. | Confirm against the real model. #303 covers a different single-image request. |
+| D | Windows installation of #300 with #301 produced one exact master on tree d6d3c6f39001ea2f9fefb12fd7edcc4485943432. Reopening the template returned the same manual job. | Use the [#300 record](https://github.com/nugamak/AIContentFactory/pull/300) for the two timed outputs and restart. Treat #298 recipes as authoring inputs until validated for this lane. |
+| E | [#304](https://github.com/nugamak/AIContentFactory/pull/304) on a copy of the manual episode reproduced segments 1 and 3 and re-encoded 2. PCM matched. | Edge and real CPU workers. A caption edit proves no Wan regeneration. It does not prove that replacing a linked shot preserves the next seed. |
+| F | Seven server tests. A local API read on a copy of the generated plan 12719372 returned the same context twice and denied the second account. | Check the packaged download and keep historical access tests. No second editor. |
+| G | Planning boundary only. | Gate on the installed and hosted results. Keep instructions inert until explicitly confirmed. |
+
+Keep publication and exact owner decisions outside these tests. The OSS #295
+spot and #302 transcript work are separate acceptance tracks. Neither enables
+new advertising or upload capabilities here.
