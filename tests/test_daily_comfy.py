@@ -284,7 +284,8 @@ def test_managed_prop_uses_only_pinned_visual_direction_and_rechecks_rights(stud
     packet = plan(actor)
     packet["goal"] = "One red and white folded paper boat"
     for shot in packet["shots"]:
-        shot.update(scene="Sunny stream", action="Drift", dialogue="A secret line", bindings=[f"{actor}:prop:{digest}"])
+        shot.update(scene="Sunny stream", action="Drift", dialogue="A secret line", bindings=[f"{actor}:prop:{digest}"],
+                    lighting_direction="A separate light instruction", preservation="Do not add a sail")
     assert api.put(f"{ROOT}/plans/{sheet}?expected=0", headers=UI, json=packet).status_code == 200
     configure(api, "gaming", sheet)
     entry = prepare(api, "gaming")
@@ -294,11 +295,14 @@ def test_managed_prop_uses_only_pinned_visual_direction_and_rechecks_rights(stud
     lookup = dict(packet_sha256=options["packet_sha256"], scene_id=options["shots"][0]["scene_id"])
     body = dict(**lookup, provider="COMFYUI_LOCAL", rights="OWN", evidence="Local artwork", confirmed=True)
     # A configured generic loopback service never receives an image.
-    assert not api.get(path, params=lookup).json()["eligible"]
+    unmanaged = api.get(path, params=lookup).json()
+    assert not unmanaged["eligible"] and "prop_prompt" not in unmanaged
     assert api.post(path, headers=UI, json={**body, "prop_sha256": digest}).status_code == 422
     settings.desktop_cycle_sha = "b" * 64
     status = api.get(path, params=lookup).json()
     assert status["eligible"] and status["prop_sha256"] == digest
+    assert status["prop_prompt"] == "One red and white folded paper boat\nSunny stream\nDrift"
+    assert api.get(path.replace("/gaming/", "/food/"), params=lookup).status_code == 404
     assert api.post(path, headers=UI, json=body).status_code == 422
     assert api.post(path, headers=UI, json={**body, "prop_sha256": "c" * 64}).status_code == 422
     body["prop_sha256"] = digest
@@ -313,7 +317,7 @@ def test_managed_prop_uses_only_pinned_visual_direction_and_rechecks_rights(stud
     queue.start(job)
     ctx = JobContext(job, settings, engine, "prop", None)
     graph = ctx.payload["request"]["prompt"]
-    assert graph["4"]["inputs"]["text"] == "One red and white folded paper boat\nSunny stream\nDrift"
+    assert graph["4"]["inputs"]["text"] == status["prop_prompt"]
     assert graph["6"]["inputs"]["reference_image"] == ["12", 0]
     assert graph["12"]["inputs"]["image"] == digest + ".png"
     assert graph["13"]["inputs"]["trim_amount"] == ["6", 3]

@@ -122,7 +122,7 @@ def status(engine, settings, slug, entry, packet, scene):
     configured = settings.gpu_enabled and settings.comfy_local_port is not None
     with engine.connect() as conn:
         try:
-            account, _, shot, _ = _scene(engine, conn, slug, entry, packet, scene, managed=bool(settings.desktop_cycle_sha))
+            account, _, shot, goal = _scene(engine, conn, slug, entry, packet, scene, managed=bool(settings.desktop_cycle_sha))
         except ReviewError as exc:
             if exc.code != "COMFY_SHOT_UNSUPPORTED":
                 raise
@@ -131,6 +131,9 @@ def status(engine, settings, slug, entry, packet, scene):
         if shot["references"]:
             view["prop_sha256"] = shot["references"][0]["digest"]
         if not view["job_id"]:
+            if shot["references"]:
+                # Same text that wan_prop.condition assigns to the positive node.
+                view["prop_prompt"] = goal
             view["detail_free_mb"] = PRESETS[DETAIL].gpu_mb + settings.gpu_vram_margin_mb
         return view
 

@@ -11,6 +11,7 @@ test("FIXTURE Daily take needs renewed consent and retains the profile · " + (w
   const root = daily + "/entries/entry/assembly";
   const packet = "b".repeat(64);
   const writes: unknown[] = [];
+  const prompt = "Blue cup\nBy the window\nKeep <handle> on the right";
   await page.route("**/api/**", route => {
     const req = route.request(), path = new URL(req.url()).pathname;
     if (path === social) return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],masters:[]}});
@@ -25,7 +26,7 @@ test("FIXTURE Daily take needs renewed consent and retains the profile · " + (w
       if (req.method() === "POST") writes.push(req.postDataJSON());
       return route.fulfill({json:{eligible:true,configured:true,...(withProp ? {prop_sha256:"f".repeat(64)} : {}),...(writes.length ?
         {job_id:"job",prompt_id:"one",state:"QUEUED",profile:"wan-gguf-288x512/1"} :
-        {detail_free_mb:3840,job_id:null})}});
+        {detail_free_mb:3840,job_id:null,...(withProp ? {prop_prompt:prompt} : {})})}});
     }
     return route.fulfill(path in fixtures ? {json:fixtures[path]} : {status:404,json:{}});
   });
@@ -39,6 +40,13 @@ test("FIXTURE Daily take needs renewed consent and retains the profile · " + (w
   await open();
   const choice = page.getByLabel("Take detail");
   await expect(choice).toHaveValue("quick");
+  const heading = page.getByText("Prompt for Wan", {exact:true});
+  if (withProp) {
+    await expect(heading).toBeVisible();
+    await expect(page.getByText("Keep <handle>")).toHaveJSProperty("textContent", prompt);
+    await expect(page.getByText(/Separate camera, lighting/)).toBeVisible();
+  } else await expect(heading).toHaveCount(0);
+  expect(writes).toEqual([]);
   await page.getByLabel("Permission for editing").fill("Fictional cup");
   const consent = page.getByRole("checkbox",{name:/I hold the rights to generate/});
   await consent.check();
@@ -60,6 +68,7 @@ test("FIXTURE Daily take needs renewed consent and retains the profile · " + (w
   await open();
   await expect(page.getByText(/288 × 512/)).toBeVisible();
   await expect(submit).toHaveCount(0);
+  await expect(heading).toHaveCount(0);
   if (withProp) await expect(page.getByText("f".repeat(64),{exact:true})).toBeVisible();
   expect(writes).toEqual([{packet_sha256:packet,scene_id:"scene",provider:"COMFYUI_LOCAL",
     ...(withProp ? {prop_sha256:"f".repeat(64)} : {}),profile:"wan-gguf-288x512/1",rights:"OWN",evidence:"Fictional cup",confirmed:true}]);
