@@ -12,6 +12,7 @@ import { useCurrentAccount } from "../layout/AccountContext";
 import { Transcript } from "../review/Transcript";
 import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
+import { OfferCheck } from "../review/OfferCheck";
 import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
@@ -584,6 +585,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     {item.decision && <div className="review-current-decision"><strong>{c.decision}: {c[item.review_state]}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
       {item.decision.reason_code && <span>{selectReason(item.decision.reason_code)}</span>}{item.decision.note && <p>{item.decision.note}</p>}
     </div>}
+    {canWrite && !changed && !mediaFailed && item.item_version === editData.item_version &&
+      currentId && artifact && videoMode === "master" && masterSelected &&
+      <OfferCheck key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
+        path={path} slug={slug} itemId={item.id} editId={currentId} itemVersion={item.item_version}
+        artifactId={artifact} sourceId={editData.source?.id} whole={whole} />}
     {!whole && canWrite && !changed && item.review_state === "APPROVED" && item.decision?.decision === "APPROVED" &&
       item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
       (videoMode === "master" && masterSelected

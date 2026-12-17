@@ -5,6 +5,8 @@ import threading
 from contextlib import contextmanager
 from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import update
@@ -16,6 +18,7 @@ from factory.backend.database.models import Artifact, Job, PipelineRun
 from factory.backend.discovery import acquisition, service
 from factory.backend.jobs.queue import JobQueue
 from factory.backend.jobs.retry import PermanentJobError, TransientJobError
+from factory.backend.pipeline import ingest
 from factory.backend.workers.context import JobContext
 from tests.activation_helpers import activation_settings
 from tests.test_discovery import disc, make_profile, rows, run_now
@@ -146,7 +149,30 @@ def test_original_scheduled_repeat_and_crash_after_ingest(found, tmp_path, monke
         assert linked["production"] == {"state": "BLOCKED", "job_id": preparation["id"], "clip_id": None}
 
 
-def test_unavailable_revoked_and_corrupt_are_independent(found, monkeypatch):
+@pytest.fixture
+def staging_space():
+    # Exercise the real reservation policy without depending on the runner's free space.
+    usage = SimpleNamespace(free=100 * ingest.GIB)
+    with patch.object(ingest, "shutil", wraps=ingest.shutil) as local:
+        local.disk_usage.return_value = usage
+        yield usage
+
+
+def test_critical_disk_blocks_original_before_fetch(found, staging_space):
+    s, engine, account, profile, keys = found
+    staging_space.free = int(s.disk_critical_gb * ingest.GIB) - 1
+    with mirror({}) as (origin, calls):
+        configure(s, account, profile, origin, [rule(b"alpha", keys[0])])
+        run_now(s, engine, account, profile["id"])
+        [job] = rows(engine, Job, Job.stage == acquisition.STAGE)
+        with pytest.raises(PermanentJobError, match="DISK_CRITICAL"):
+            acquisition.acquire(take(engine, s, job))
+        assert not calls
+    assert not rows(engine, PipelineRun)
+    assert not rows(engine, Artifact)
+
+
+def test_unavailable_revoked_and_corrupt_are_independent(found, monkeypatch, staging_space):
     s, engine, account, profile, keys = found
     items = [rule(b"alpha", keys[0]), rule(b"bravo", keys[1])]
     routes = {"/" + i["sha256"] + ".mp4": value for i, value in zip(items, [503, b"wrong"])}
