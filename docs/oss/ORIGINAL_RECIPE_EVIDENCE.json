@@ -1,0 +1,574 @@
+{
+  "scope": "Isolated illustration and local voice. No customer data. No approval or account connection.",
+  "starter_parent": "1701856487fb0c2f91d70a26a9048aafffeede44",
+  "main_checked": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+  "layout_original": "010303b8c284f5b34b644ffd7324f315c719ddb818abed4862a6592e946eee39",
+  "account_test_slug": "gaming",
+  "shared_review_state": "NEW",
+  "counts": {
+    "jobs": 16,
+    "review_decisions": 0,
+    "publications": 0,
+    "publication_attempts": 0,
+    "content_items": 8,
+    "social_daily_entries": 8,
+    "artifacts": 16
+  },
+  "streams_per_master": [
+    {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1920,
+      "r_frame_rate": "30/1",
+      "start_time": "0.000000",
+      "duration": "15.000000",
+      "nb_frames": "450"
+    },
+    {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "start_time": "0.000000",
+      "duration": "15.000000",
+      "nb_frames": "705"
+    }
+  ],
+  "trials": [
+    {
+      "category": "OWN_PRODUCT",
+      "angle": "demo",
+      "plan_id": "95ebd326-59e8-474a-ab1a-cbc91d8f31f5",
+      "version": 1,
+      "plan_sha256": "00dfffabad2dc8aacd3a61d87ceaad6b0bef11bf1de5a2dd04c6d4fa56656863",
+      "packet_sha256": "5460b88fa1560cd196856771a2adaf7d458086498672a58076bada8fd6f5a304",
+      "entry": "01MA1W44SK7HJ1B65E2K3X3G28",
+      "assembly": "01MA1W4T33S5XC4XMB7XPGT0JQ",
+      "cut_sha256": "332dc0aff1ce01622a00fbf479d6e7b0d003e0e390ffb73df06de57d220c5112",
+      "master_job": "01MA1W5DXFVNZDTY72MQAX2H8E",
+      "edit_version": "01MA1W562V9KB47F8RFWW7DQSQ",
+      "review_id": "01MA1W562V9KB47F8RFWW7DQSP",
+      "artifact": "01MA1W82YXB5DBY6HBQTXJ7YDS",
+      "sha256": "fc143f12e1a8d362bd298f75d4809dcfd594515703086cad0ec87f03ac5f51ff",
+      "shots": [
+        {
+          "scene_id": "c3e4aaa0-3d51-45eb-b363-35d38b86f605",
+          "layout": "62eb5d210b78af071f5b4260b7baa5daf34f504efc53dfced404ef0175e30c2a"
+        },
+        {
+          "scene_id": "90a9926a-d99c-4c16-bd9f-e7520567f719",
+          "layout": "028176ab955f443dbff2f07ddce703c44cc02c5af83640d8d29cff12baea7529"
+        },
+        {
+          "scene_id": "6f04367c-ef20-4833-b545-ce6160f1a431",
+          "layout": "c2a4661f9ca1b395a66265cdc9c2e41b354f92bc26a5078fda4cf916841d3a6d"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "OWN_PRODUCT",
+      "angle": "problem",
+      "plan_id": "99e67c65-ef99-4c42-aca3-c79aafa21d53",
+      "version": 1,
+      "plan_sha256": "b8ef0c64a3277d1141dba879c97272bb1c96b65f2d7e65e0f0a4188dfb7f77a8",
+      "packet_sha256": "3bfc78354069b6fc38c124bcb9184341b2877c99bddc4afd94024947d65694e3",
+      "entry": "01MA1W8MKVW3GB9SC6WVJB18ZW",
+      "assembly": "01MA1W9EVT1WM54KG5T6ATXMYD",
+      "cut_sha256": "d5eb36e126bbf7fe94db83c003e976c47fd41eb5b395b01bfa39d910ba05db31",
+      "master_job": "01MA1WA3S9589FB62Y0VF18QTG",
+      "edit_version": "01MA1W9VKXCBGTQASHHAQ266GW",
+      "review_id": "01MA1W9VKXCBGTQASHHAQ266GV",
+      "artifact": "01MA1WBK6C4TXZX0W919RBM92Y",
+      "sha256": "b7dfd25a327d849da11243d98c9131f78cc218e6bb12e695e2b0d0278e221d96",
+      "shots": [
+        {
+          "scene_id": "c5fca10b-c626-4949-8466-f01a3838c25d",
+          "layout": "e6b14ead0e8b8c7b842de0f4d9017e7b472101a797c4ceb2cc10170ae9462134"
+        },
+        {
+          "scene_id": "2e556285-0215-4e8d-bc31-506d3db3c0ef",
+          "layout": "a6117cd3ec1cd80aff347ca6d41999fceda5f551a66774a8bd2247b8e9e1fcfa"
+        },
+        {
+          "scene_id": "3378e650-4a38-433c-86be-0a824931a0f7",
+          "layout": "8d7b38612e008482216dab6fac58497b0d0e3faa5f36122676fc2ce001c0bcf7"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "OWN_PRODUCT",
+      "angle": "comparison",
+      "plan_id": "5f9cee29-47ef-445d-ba6f-f8ea11d45ad3",
+      "version": 1,
+      "plan_sha256": "e7f55966451b42503ccf9fef4175c1234d5cced4a4bef5dd04c016dea507cfeb",
+      "packet_sha256": "ac533ef1de2aa18411b19261de86d7b1780a0d76825291419b043b74a246b468",
+      "entry": "01MA1WBZ755ZN3JMDC5D91X9Z5",
+      "assembly": "01MA1WCGQ28P8BJ4EA0JW875ZJ",
+      "cut_sha256": "7be2933c509e2a8552cde395f54bdc9e4ab374ce54e14fcc302e1b984f96c2e9",
+      "master_job": "01MA1WD8T05F1KN5C1Q819ZDGW",
+      "edit_version": "01MA1WCZR222H6YDKSTYM4QQWG",
+      "review_id": "01MA1WCZR222H6YDKSTYM4QQWF",
+      "artifact": "01MA1WF5DRA3XKFH24H3D87MJ9",
+      "sha256": "001f30306692729a9573f4399fed0c9c8ff7f322e791dd0644aafa25bbbcdb88",
+      "shots": [
+        {
+          "scene_id": "3af8080d-6ca8-4419-b499-ce1e21acb277",
+          "layout": "8d2728d0b19e8af7f15bf86e12e38502603e21c7c0dbc9ca9e9559b998423106"
+        },
+        {
+          "scene_id": "4b45f605-5280-45a8-97ec-620f2ceeba43",
+          "layout": "e97fc2656cc2c8f640c1786c60faba6058bbef1ed9371e36a88eca69b1207d02"
+        },
+        {
+          "scene_id": "5124c1fd-a9d2-4f1e-83b2-9cf6472596b4",
+          "layout": "9250d5ad0d561abc988029e82858279bedb050c09d73049f68bee454c02e08ca"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "OWN_PRODUCT",
+      "angle": "howto",
+      "plan_id": "c324ca57-c797-4067-8d88-e4dc36eda2b5",
+      "version": 1,
+      "plan_sha256": "8a87c2693183fd61ef44266267845806580a8579d42584701d94aebfa46f09ec",
+      "packet_sha256": "63102e49e90d65fe8ea15c164a5952be818db63e87c7fc861ba02c4b1c0e591b",
+      "entry": "01MA1WFFXAY05JQ5VP7FRR2PGX",
+      "assembly": "01MA1WG015STTMSHJNFMYE80YS",
+      "cut_sha256": "8a7e0be80c222378fdce9c470602873e5a99d27da2689a38a25ef2f9a77bb16b",
+      "master_job": "01MA1WGJMBWZWQD9QACXE1EH6P",
+      "edit_version": "01MA1WGA3VZKHHMAWBYRNY5CDP",
+      "review_id": "01MA1WGA3VZKHHMAWBYRNY5CDN",
+      "artifact": "01MA1WHX4NFNPYMPP2PRDMNKEQ",
+      "sha256": "01355d34b6ff854f6afaed6a49b8ee7dc2b1d25452db0b2910f3e9dd13507284",
+      "shots": [
+        {
+          "scene_id": "4fe0b559-2743-4c71-b33f-8d007095d5e0",
+          "layout": "388136eab389e54c75b0fd3278d64f9ee17826ec099181264a86ef0856db27bb"
+        },
+        {
+          "scene_id": "75f98639-dd67-458b-ad14-29b05d5d3ffe",
+          "layout": "d2e62925605e67141c052897b79dd1c8c2fd3b7fdaa0bf5b6ef1deb9e443de3d"
+        },
+        {
+          "scene_id": "1e90a3a2-fc7f-40a1-945b-338c3420de4d",
+          "layout": "918bd8c7e8985777020214793a3a2983153ad7c3b7f8154b404da66dd384c2ae"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "OWN_PRODUCT",
+      "angle": "objection",
+      "plan_id": "334cfab6-af3c-47c8-9cf6-dfca1a538774",
+      "version": 1,
+      "plan_sha256": "15530320035ed920c17fd0f0735c9d9678c5029e4df4b589248e33310c35fce8",
+      "packet_sha256": "78deb0dbc4cbc821c7c26f7304f8b96d7a013418b6472c4efe8d2c06b7926972",
+      "entry": "01MA1WJ6KMMQ7NVG5WBBCE550E",
+      "assembly": "01MA1WJYHAB8HP9TR1R3VJHJMB",
+      "cut_sha256": "c2527bf5d6691812544f5de8debe1262d1ba72dcd1f899052f476880adf89955",
+      "master_job": "01MA1WKPX5V0E95XM94G7Y86YH",
+      "edit_version": "01MA1WKFG2S58NK51YJJVFJDX5",
+      "review_id": "01MA1WKFG2S58NK51YJJVFJDX4",
+      "artifact": "01MA1WN99H9T2XCBSK18ZRBKNW",
+      "sha256": "7df99f353ac3a3474a5c068b8478d8f8b5495738ab619e2302416960062596cb",
+      "shots": [
+        {
+          "scene_id": "804b1250-981e-496d-9148-31d8bb279198",
+          "layout": "75872653fb67c3a51c0eadcd260960f5f875dbd9549796836bb3409109f42638"
+        },
+        {
+          "scene_id": "cd028425-167a-421c-85e3-fd5f218a7cd6",
+          "layout": "fea97cb6f170120d9e7faa040370ef8ea5810e7688a2c88daf0aa636cf7bcafb"
+        },
+        {
+          "scene_id": "2d5f6d93-efd9-454e-afdb-5adac5f7bbe4",
+          "layout": "fc55523e64836dbf559dfa547ba592dd86dd8f675700d32d111bbb9179039879"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "SPONSORSHIP",
+      "angle": "sponsor",
+      "plan_id": "b81a772d-e99e-43d4-ba20-e0149392609a",
+      "version": 1,
+      "plan_sha256": "9122a3146a96ce7fe9e065ebca5947e383f97a0ddbe7912b0cbd91559b35a3dd",
+      "packet_sha256": "0e39493912689ad98012164bd9a296bd2b9e35a03adf53e9d376a033f0ebd1c3",
+      "entry": "01MA1WNFZ7353D4V5MV1QGHX9T",
+      "assembly": "01MA1WNWGV540PNTJE2KQX9JX1",
+      "cut_sha256": "72910bd3e726b21003c1c05bf7c7fb6087120f73c0deb3255403bc9cb7acaf05",
+      "master_job": "01MA1WPABJJCQF0V6FJTXPCFEJ",
+      "edit_version": "01MA1WP4P1TGH5375DNSAKJMYM",
+      "review_id": "01MA1WP4P1TGH5375DNSAKJMYK",
+      "artifact": "01MA1WQBDES329JRWVW5QZFVMF",
+      "sha256": "748265a809bf23566cfbd70d35d22c7a06e720eaa2df0d63c484c71e8a118bae",
+      "shots": [
+        {
+          "scene_id": "edc2240c-a4d8-41ce-a124-364ab802d240",
+          "layout": "b11b62a471b6492d2c16d8c477b1f409d38e20a8196fab4d06be4350b97056cd"
+        },
+        {
+          "scene_id": "ebc0ad30-2b10-4cd3-9f48-cd198d43034e",
+          "layout": "dd9210644d74aa9be23d03552509533c18f498d8cb908b2ef04dcd3b81bda9d2"
+        },
+        {
+          "scene_id": "5af6a881-5722-4265-af5d-dfff78caa5ab",
+          "layout": "133316f190a70a682b388ac9ee99ff781d61221b4f358cfb9a83c11fca6f1eb9"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "AFFILIATE",
+      "angle": "affiliate",
+      "plan_id": "e5cc54b6-3088-4c92-aed3-f7215eea253d",
+      "version": 1,
+      "plan_sha256": "1340020d6414ebb60054b1c9c7782f4e1efe528f5fbfbb28ce239436c8552ea3",
+      "packet_sha256": "0b42b5e5674662382b104b536a512ed134308a979b6b9e582eb9336f571067b9",
+      "entry": "01MA1WQKYJXY83K94VV1FKVDAP",
+      "assembly": "01MA1WSYCT6MPBZS8SP2ESEX84",
+      "cut_sha256": "351767a00f0b65235055ad161e0f63aab1f525714ff4e787d7ab5c321c5b5585",
+      "master_job": "01MA1WTEN28FGEN9GEYW71PBTD",
+      "edit_version": "01MA1WT8H8XE4TQP0DHNGE8PGD",
+      "review_id": "01MA1WT8H8XE4TQP0DHNGE8PGC",
+      "artifact": "01MA1WVSCJZJBQ2BG385E3B2CS",
+      "sha256": "1fd3dcfc445ba7421f16e190e9b618058ea5d377b035800b9f0b1d85f395f125",
+      "shots": [
+        {
+          "scene_id": "9b3e2aea-5dc9-4a4c-8f53-25588e727192",
+          "layout": "1623f3f90dc8ed73d29138cf80bdac6008bb50e65ba0363ac307f16d6a6ef2bc"
+        },
+        {
+          "scene_id": "30cca9b8-9829-439e-9663-f9a6abab4bbb",
+          "layout": "0ba13a06b6c4b37ea7649488b219165f3389e39ba640f386f9ca6f204e49d47a"
+        },
+        {
+          "scene_id": "a8624efc-d565-4086-ba7d-0af513423b0d",
+          "layout": "1623f3f90dc8ed73d29138cf80bdac6008bb50e65ba0363ac307f16d6a6ef2bc"
+        }
+      ],
+      "reopened": true
+    },
+    {
+      "category": "PLATFORM_REVENUE",
+      "angle": "creator",
+      "plan_id": "6562e40b-1766-45cb-a2ae-0a0c161b06a2",
+      "version": 1,
+      "plan_sha256": "831c3af31a302c8ae01db1d96cb895f0bc3254e589ab83e131998cc22249d072",
+      "packet_sha256": "3d877e8b088e549562831a3c9c8843d798b2cd450397078709027fd27d84d865",
+      "entry": "01MA1WW97C1CV4V0FEWCQRNAKB",
+      "assembly": "01MA1WWVNFSG7J162Y4SJ4HSR5",
+      "cut_sha256": "7a552b82211eef92b3791242764cfe7c92c8b45a4057c0e6577316e13f60c3f4",
+      "master_job": "01MA1WXV1HJ972F6TP3PJME9FK",
+      "edit_version": "01MA1WXA7QVFP5R54W4B3MXPFY",
+      "review_id": "01MA1WXA7QVFP5R54W4B3MXPFX",
+      "artifact": "01MA1X3FK7FZ3WEDNEAQS8VMKP",
+      "sha256": "11cbdb00d4682794fca1a1b329013fd697af1258fd05e6d9091cec3c935ee40a",
+      "shots": [
+        {
+          "scene_id": "09e7b660-dcfc-439a-b896-a1c65290078d",
+          "layout": "4ac5d6f264b2917eec6043da8f69cc85d3b5e340445b46a436c5b1ae68f87e72"
+        },
+        {
+          "scene_id": "fc982e70-14fd-41f4-ab9a-1fd3da4724c3",
+          "layout": "7cedefcb7d58ddc0a36060046dc6f6201bc9a3be07f317290d00f41fd693f7aa"
+        },
+        {
+          "scene_id": "2e86f51c-3076-43cd-96f8-92b4dfb83f26",
+          "layout": "b0a554f46b55cd6433d1f4a9d13fc0754677d59f7e1dd2d2b89a64b909161b3e"
+        }
+      ],
+      "reopened": true
+    }
+  ],
+  "common_plate": {
+    "sponsor_affiliate": {
+      "ordered_mae": 46.808,
+      "matched_mae": 45.852,
+      "closest_prior_order": [
+        3,
+        1,
+        2
+      ],
+      "matched_per_shot": [
+        22.437,
+        86.236,
+        28.883
+      ]
+    },
+    "banner": {
+      "rights": "OWN",
+      "evidence": "Собственный тестовый знак Кружка 01 для макета. Без размещения.",
+      "start_s": 6,
+      "end_s": 9,
+      "color_recipe": "review-sdr-v1",
+      "digest": "ef3fc87afc012248d0ec35a8c063447edec11e55640107b4ece63624452b5fd3"
+    }
+  },
+  "visual_mae": {
+    "demo/problem": {
+      "ordered_mae": 92.226,
+      "matched_mae": 69.835,
+      "closest_prior_order": [
+        2,
+        1,
+        3
+      ],
+      "matched_per_shot": [
+        76.442,
+        47.492,
+        85.573
+      ]
+    },
+    "demo/comparison": {
+      "ordered_mae": 68.816,
+      "matched_mae": 68.816,
+      "closest_prior_order": [
+        1,
+        2,
+        3
+      ],
+      "matched_per_shot": [
+        32.046,
+        104.819,
+        69.584
+      ]
+    },
+    "demo/howto": {
+      "ordered_mae": 66.027,
+      "matched_mae": 65.17,
+      "closest_prior_order": [
+        3,
+        2,
+        1
+      ],
+      "matched_per_shot": [
+        32.858,
+        102.27,
+        60.381
+      ]
+    },
+    "demo/objection": {
+      "ordered_mae": 126.657,
+      "matched_mae": 95.797,
+      "closest_prior_order": [
+        2,
+        1,
+        3
+      ],
+      "matched_per_shot": [
+        96.013,
+        47.025,
+        144.353
+      ]
+    },
+    "problem/comparison": {
+      "ordered_mae": 85.684,
+      "matched_mae": 70.258,
+      "closest_prior_order": [
+        2,
+        3,
+        1
+      ],
+      "matched_per_shot": [
+        64.169,
+        34.801,
+        111.806
+      ]
+    },
+    "problem/howto": {
+      "ordered_mae": 107.731,
+      "matched_mae": 105.251,
+      "closest_prior_order": [
+        2,
+        1,
+        3
+      ],
+      "matched_per_shot": [
+        90.773,
+        120.384,
+        104.596
+      ]
+    },
+    "problem/objection": {
+      "ordered_mae": 58.961,
+      "matched_mae": 58.961,
+      "closest_prior_order": [
+        1,
+        2,
+        3
+      ],
+      "matched_per_shot": [
+        77.958,
+        17.446,
+        81.48
+      ]
+    },
+    "comparison/howto": {
+      "ordered_mae": 78.604,
+      "matched_mae": 76.849,
+      "closest_prior_order": [
+        3,
+        2,
+        1
+      ],
+      "matched_per_shot": [
+        72.027,
+        117.98,
+        40.54
+      ]
+    },
+    "comparison/objection": {
+      "ordered_mae": 115.993,
+      "matched_mae": 87.363,
+      "closest_prior_order": [
+        2,
+        1,
+        3
+      ],
+      "matched_per_shot": [
+        89.15,
+        62.829,
+        110.11
+      ]
+    },
+    "howto/objection": {
+      "ordered_mae": 142.603,
+      "matched_mae": 142.061,
+      "closest_prior_order": [
+        2,
+        1,
+        3
+      ],
+      "matched_per_shot": [
+        189.777,
+        89.717,
+        146.69
+      ]
+    },
+    "reorder-control": {
+      "ordered_mae": 66.917,
+      "matched_mae": 0,
+      "closest_prior_order": [
+        3,
+        1,
+        2
+      ],
+      "matched_per_shot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "hold-still-control": {
+      "ordered_mae": 0,
+      "matched_mae": 0,
+      "closest_prior_order": [
+        1,
+        2,
+        3
+      ],
+      "matched_per_shot": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "advisory_slot_predicate_source": "f8f2f593c464217846ad26a91faf08fcec7dedb0",
+  "slot_counts_per_language": {
+    "copy": {
+      "count": 5,
+      "labeled_distinct": 0,
+      "returned_distinct": 0
+    },
+    "cta": {
+      "count": 5,
+      "labeled_distinct": 5,
+      "returned_distinct": 5
+    },
+    "distinct": {
+      "count": 10,
+      "labeled_distinct": 10,
+      "returned_distinct": 10
+    },
+    "opening": {
+      "count": 5,
+      "labeled_distinct": 0,
+      "returned_distinct": 0
+    },
+    "same_locations": {
+      "count": 5,
+      "labeled_distinct": 5,
+      "returned_distinct": 0
+    },
+    "shuffle": {
+      "count": 5,
+      "labeled_distinct": 0,
+      "returned_distinct": 0
+    },
+    "translation": {
+      "count": 5,
+      "labeled_distinct": 0,
+      "returned_distinct": 5
+    }
+  },
+  "prior_native_wan": {
+    "plan": "b15fd82a5d1cca72ffafdf4e10ba43f7c353db716080ae1d0ca5fcd1bf81581d",
+    "frames": [
+      {
+        "scene": 1,
+        "profile": "wan-gguf-288x512/1",
+        "settings": {
+          "steps": 16,
+          "sampler_name": "euler",
+          "seed": 2975848491,
+          "cfg": 5,
+          "denoise": 1,
+          "scheduler": "simple"
+        },
+        "workflow_sha256": "693309f54c8b31cf98e81d62870c72d5d572e72dc82bd764cecdc659fc211ca7",
+        "take_sha256": "e5c6df4b67c145babafeb3192647f293f43c11a93433ad8c093de709c0608bcd",
+        "median": 0.1375,
+        "peak": 0.506
+      },
+      {
+        "scene": 2,
+        "profile": "wan-gguf-288x512/1",
+        "settings": {
+          "steps": 16,
+          "sampler_name": "euler",
+          "seed": 2975848492,
+          "cfg": 5,
+          "denoise": 1,
+          "scheduler": "simple"
+        },
+        "workflow_sha256": "a567dbcf89cc81f3dd660a05fc1551fed607190ae015037c369cac074aa5e97c",
+        "take_sha256": "d6de76ba3fde7ae1cedb1913ed1e4ad5deb38dcef15acf6533bd949596c4e45c",
+        "median": 0.191,
+        "peak": 0.63
+      },
+      {
+        "scene": 3,
+        "profile": "wan-gguf-288x512/1",
+        "settings": {
+          "steps": 16,
+          "sampler_name": "euler",
+          "seed": 2975848493,
+          "cfg": 5,
+          "denoise": 1,
+          "scheduler": "simple"
+        },
+        "workflow_sha256": "c56c7ae0f00cbde3e467fa1acd36679d3b7fb413eed60a1abe5dbe7f47a59570",
+        "take_sha256": "6e9047b7dd24840085e6f312393c7901fe64399ee86070de93c6c527e7a1b42a",
+        "median": 0.1655,
+        "peak": 0.526
+      }
+    ],
+    "same_pcm": "c77c5f36816e95ac73712fc6ce32e86b24f964b6d44c94ad26f9fdc502f669fd",
+    "same_audio_packet_timeline": "c0fa659e56f64de0518f2324cc019a60dbdd6cae2240911119966d5730ba3082"
+  }
+}

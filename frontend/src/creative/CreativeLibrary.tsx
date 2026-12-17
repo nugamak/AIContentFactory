@@ -1,4 +1,4 @@
-import { OriginalBrief, originalBriefs, type LoadedReference } from "./OriginalBrief";
+import { OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -333,6 +333,7 @@ function Studio({slug}:{slug:string}) {
         }) : "")}>{t("Открыть Daily для запуска", "Open Daily to launch")}</Link>}
       {version>0 && saved && plan===saved.plan && !plan.workflow && saved.compiled.document.duration_s===15 &&
         <section className="creative-assignment" aria-label={t("Разовое задание","One-off assignment")}>
+          <RecipeNotes compiled={saved.compiled} slug={slug} id={planId} version={version} t={t} />
           <Assignment key={planId+":"+version} slug={slug} project={{id:planId,version,digest:saved.compiled.sha256}}/>
         </section>}
       {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>

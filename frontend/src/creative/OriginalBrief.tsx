@@ -1,36 +1,60 @@
 import { useState, type ReactNode } from "react";
-import { shot, type Message, type Plan, type Ref, type Summary } from "./types";
+import { exportFile, shot, type Compiled, type Message, type Plan, type Ref, type Summary } from "./types";
+import { recipes } from "./recipes";
 
 export function originalBriefs(t: Message) {
   return [
-    {
-      id: "original.own", name: t("Спонсор / свой продукт", "Sponsor / own product"),
-      openings: [t("Посмотрите на форму предмета.", "Look at the shape of the object."),
-        t("Какая деталь бросается в глаза?", "Which detail catches your eye?")],
-      lines: [t("А теперь рассмотрим деталь вблизи.", "Now take a closer look at the detail."),
-        t("Как вам этот вариант?", "What do you think of this design?")],
-      hold: t("Для спонсора проверьте условия и маркировку. Добавьте отдельную плашку в Daily.",
-        "Check sponsorship terms and disclosures. Add a separately cleared banner in Daily."),
-    },
-    {
-      id: "original.creator", name: t("Авторский выпуск", "Daily Original Creator"),
-      openings: [t("Что видно на общем плане?", "What do you see in the wide shot?"),
-        t("Как крупность меняет восприятие?", "How does framing change what you see?")],
-      lines: [t("Что вы заметили вблизи?", "What do you notice up close?"),
-        t("Сравните с общим планом.", "Compare it with the wide shot.")],
-      hold: t("Покажите собственный пример. Проверьте, что сравнение видно в готовом видео.",
-        "Use your own example. Check the comparison in the final video."),
-    },
-    {
-      id: "original.affiliate", name: t("VK/Ozon · партнёрский ролик", "VK/Ozon Affiliate Short"),
-      openings: [t("На что посмотреть перед выбором?", "What should you look at before choosing?"),
-        t("Сравниваете несколько вариантов?", "Comparing a few options?")],
-      lines: [t("Рассмотрите форму и отделку.", "Look at the shape and finish."),
-        t("Сверьте характеристики в карточке товара.", "Check the specifications on the product page.")],
-      hold: t("Проверьте условия оффера, правила об ИИ и точность изображения. Привязка товара выполняется отдельно в VK AdBlogger.",
-        "Verify offer and AI terms and check product accuracy. Attach the product separately in VK AdBlogger."),
-    },
-  ];
+    { id: "original.own", name: t("Свой продукт · дизайн и услуги", "Own product · design and services"), category: "OWN_PRODUCT" },
+    { id: "original.sponsor", name: t("Спонсорское размещение", "Sponsorship"), category: "SPONSORSHIP" },
+    { id: "original.affiliate", name: t("VK/Ozon · партнёрский ролик", "VK/Ozon Affiliate Short"), category: "AFFILIATE" },
+    { id: "original.creator", name: t("Авторский выпуск", "Daily Original Creator"), category: "PLATFORM_REVENUE" },
+  ] as const;
+}
+
+function owned(ref: Partial<Ref> | undefined) {
+  return !!ref && ref.media === "image" && ref.rights === "OWN" && !!ref.evidence?.trim() &&
+    !ref.depicts_real_person && !ref.exclusions;
+}
+
+// Match the saved structure, never the last template selected in this tab.
+export function RecipeNotes({ compiled, slug, id, version, t }: {
+  compiled: Compiled; slug: string; id: string; version: number; t: Message;
+}) {
+  const { plan, shots } = compiled.document;
+  const recipe = recipes((ru, en) => plan.language === "ru" ? ru : en).find(r =>
+    plan.shots.length === r.beats.length && r.beats.every(([scene, action, , camera], i) => {
+      const row = plan.shots[i]!;
+      return row.scene === scene && row.action === action && row.duration === 5 && row.camera === "camera." + camera;
+    }));
+  const refs = shots.map(s => (s.references ?? []) as Partial<Ref>[]);
+  const digest = refs[0]?.find(p => p.role === "prop")?.digest;
+  if (!recipe || plan.second_character || plan.ratio !== "9:16" || plan.workflow ||
+      shots.length !== 3 || !digest || refs.some(row =>
+        row.filter(p => p.role === "prop" && p.digest === digest).length !== 1 ||
+        row.some(p => !owned(p)) || row.length > 2 ||
+        (row.length === 2 && !row.some(p => p.role === "style" && p.digest && p.digest !== digest)))) return null;
+  const handoff = {
+    schema: "kadrdeck.original-recipe.v1", account_slug: slug,
+    plan_id: id, plan_version: version, plan_sha256: compiled.sha256, prop_sha256: digest,
+    category: recipe.category, angle: recipe.angle, placement_instructions: recipe.placement,
+    metadata_draft: {title: plan.name, subject: plan.goal, language: plan.language, aspect_ratio: plan.ratio,
+      closing_line: plan.shots[2]!.dialogue},
+    shots: shots.map((s, i) => {
+      const { scene_id, scene, action, camera, dialogue } = plan.shots[i]!;
+      const layout = refs[i]!.find(p => p.role === "style");
+      return { scene_id, layout_sha256: layout?.digest ?? null, start_s: s.start_s, end_s: s.end_s,
+        scene, action, camera, dialogue };
+    }),
+    manual_checks: recipe.checks, review_master: null, publication_authorized: false,
+  };
+  return <details>
+    <summary>{t("План выпуска", "Episode brief")} · {recipe.name}</summary>
+    <p>{recipe.placement} {recipe.checks}</p>
+    <p>{t("Файл содержит текущую раскадровку и черновые метаданные. Сверьте готовый MP4 и права в Review.",
+      "The file contains the current storyboard and draft metadata. Check the finished MP4 and rights in Review.")}</p>
+    <button type="button" onClick={() => exportFile("recipe-" + compiled.sha256.slice(0, 12) + ".json", handoff)}>
+      {t("Скачать план выпуска", "Download episode brief")}</button>
+  </details>;
 }
 
 export interface LoadedReference {
@@ -57,39 +81,50 @@ export function OriginalBrief({ t, brief, plan, goalInput, documents, references
   const [binding, setBinding] = useState("");
   const [second, setSecond] = useState(false);
   const primary = plan.character;
+  const [views, setViews] = useState<string[]>([]);
   const eligible = references.filter(({ key, version, fictional, ref }) =>
-    fictional && key.startsWith(primary.id + ":") && version === primary.version &&
-    ref.role === "prop" && ref.rights === "OWN" && ref.media === "image" &&
-    ref.evidence.trim() && !ref.depicts_real_person && !ref.exclusions);
-  const prop = eligible.find(r => r.key === binding);
+    fictional && key.startsWith(primary.id + ":") && version === primary.version && owned(ref));
+  const props = eligible.filter(r => r.ref.role === "prop");
+  const prop = props.find(r => r.key === binding);
+  const layouts = eligible.filter(r => r.ref.role === "style" && r.ref.digest !== prop?.ref.digest);
+  const view = (i: number) => layouts.find(r => r.key === views[i])?.key;
   const localized: Message = (ru, en) => plan.language === "ru" ? ru : en;
-  const copy = originalBriefs(localized).find(item => item.id === brief.id)!;
+  const angles = recipes(t).filter(r => r.category === brief.category);
+  const [angle, setAngle] = useState(angles[0]!.angle);
+  const subtitle = angles.find(item => item.angle === angle)!;
+  const copy = recipes(localized).find(item => item.angle === angle)!;
   const topic = plan.goal.trim();
 
   function draft() {
     if (!prop || !topic || plan.second_character) return;
-    const moments = [
-      [localized("Общий план", "Wide shot"), localized("предмет целиком в центре кадра", "the whole object centered in frame")],
-      [localized("Крупный план", "Close-up"), localized("плавное приближение к поверхности предмета", "a gentle push in towards the surface")],
-      [localized("Итог", "Closing shot"), localized("плавное возвращение к общему плану", "a slow return to the wide shot")],
-    ] as const;
-    const lines = [copy.openings[second ? 1 : 0]!, ...copy.lines];
-    // Ordinary one-off board. LOCAL_TEMPLATE is reserved for an FFmpeg-only edit.
+    const bindings = (index: number) => {
+      const layout = view(index);
+      return layout ? [prop.key, layout] : [prop.key];
+    };
     apply({ ...plan, name: plan.name.trim() || copy.name, goal: topic, workflow: null, ratio: "9:16",
-      profile: "structured_previs", shots: moments.map(([scene, action], index) => ({
-        ...shot(scene, action), recipe: "recipe.camera_move", camera: ["camera.static", "camera.dolly_in", "camera.dolly_out"][index]!,
-        bindings: [prop.key], dialogue: lines[index]!,
+      profile: "structured_previs", shots: copy.beats.map(([scene, action, dialogue, camera], index) => ({
+        ...shot(scene, action), recipe: "recipe.camera_move", camera: "camera." + camera,
+        bindings: bindings(index), dialogue: second && index === 0 ? copy.alternate : dialogue,
       })) });
   }
 
   return <div className="creative-original">
-    <p>{brief.hold}</p>
+    {angles.length > 1 && <label>{t("Подача", "Story angle")}
+      <select value={angle} onChange={event => { setAngle(event.target.value); setSecond(false); setViews([]); }}>
+        {angles.map(item => <option key={item.angle} value={item.angle}>{item.name}</option>)}
+      </select>
+    </label>}
+    <p>{subtitle.placement} {subtitle.checks}</p>
+    <ol>{copy.beats.map(([scene, , dialogue], i) =>
+      <li key={scene}><strong>{scene}</strong> · {i === 0 && second ? copy.alternate : dialogue}</li>)}</ol>
+    <small>{t("Это план для трёх дублей. Из одного неподвижного PNG автоматически не появятся разные ракурсы. Подготовьте нужные виды и проверьте монтаж.",
+      "Plan three takes. A single still PNG cannot create new viewpoints automatically. Supply the intended views and check the cut.")}</small>
     <div className="creative-grid">
       {goalInput}
       <label>{t("Карточка с предметом", "Subject card")}
         <select value={primary.id} onChange={event => {
           const card = documents.find(d => d.kind === "character" && d.id === event.target.value);
-          if (card) { setBinding(""); select(card); }
+          if (card) { setBinding(""); setViews([]); select(card); }
         }}>
           <option value="" disabled>{t("Выберите карточку", "Select a card")}</option>
           {documents.filter(d => d.kind === "character").map(d =>
@@ -97,21 +132,39 @@ export function OriginalBrief({ t, brief, plan, goalInput, documents, references
         </select>
       </label>
       <label>{t("Один предмет на три сцены", "One prop across all shots")}
-        <select value={prop?.key ?? ""} onChange={event => setBinding(event.target.value)}>
+        <select value={prop?.key ?? ""} onChange={event => { setBinding(event.target.value); setViews([]); }}>
           <option value="">{t("Выберите изображение", "Select an image")}</option>
-          {eligible.map(r => <option key={r.key} value={r.key}>{t("Предмет", "Prop")} · {r.ref.digest.slice(0, 12)}</option>)}
+          {props.map(r => <option key={r.key} value={r.key}>{t("Предмет", "Prop")} · {r.ref.digest.slice(0, 12)}</option>)}
         </select>
       </label>
     </div>
-    {!eligible.length && <div>
+    {!props.length && <div>
       {t("Нужна вымышленная карточка с собственным PNG в роли «Предмет», основанием прав и без людей. Для озвучки выберите голос в карточке.",
         "Use a fictional card with an owned PNG in the Prop role, rights evidence and no people. Select a voice on the card for dialogue.")}
       <button type="button" onClick={create}>{t("Открыть персонажей", "Open characters")}</button>
     </div>}
+    {prop && layouts.length > 0 && <details>
+      <summary>{t("Макеты сцен из карточки", "Shot layouts from this card")}</summary>
+      <p>{t("Можно добавить собственные изображения с ролью «Стиль». Проверьте соответствие предмету. В Daily выберите нужные файлы по отпечатку.",
+        "Add owned Style images. Verify the product in each layout. Select the corresponding files by digest in Daily.")}</p>
+      {copy.beats.map(([scene], i) => <label key={scene}>{scene}
+        <select value={view(i) ?? ""} onChange={event => {
+          const next = views.slice();
+          next[i] = event.target.value;
+          setViews(next);
+        }}>
+          <option value="">{t("Только предмет", "Prop only")}</option>
+          {layouts.map(r => <option key={r.key} value={r.key}>{r.ref.digest.slice(0,12)} · {r.ref.evidence}</option>)}
+        </select>
+      </label>)}
+    </details>}
+    {plan.goal.length >= 100 && <p role="status">{t(
+      "В цели 100 знаков. Проверьте конец текста перед созданием сцен.",
+      "The goal has reached 100 characters. Check the last words before drafting.")}</p>}
     {prop && <small>{t("Основание прав", "Rights evidence")} · {prop.ref.evidence}</small>}
     <label>{t("Первая реплика", "Opening line")}
       <select value={Number(second)} onChange={event => setSecond(event.target.value === "1")}>
-        {copy.openings.map((line, i) => <option key={i} value={i}>{line}</option>)}
+        {[copy.beats[0][2], copy.alternate].map((line, i) => <option key={i} value={i}>{line}</option>)}
       </select>
     </label>
     <small>{t("Опишите в цели внешний вид предмета. Три сцены по 5 с, 9:16. Для точного вида оставьте исходный PNG в Daily. Wan может изменить форму и детали предмета. Сверьте каждый дубль с оригиналом. Черновик бесплатный, без публикации.",
