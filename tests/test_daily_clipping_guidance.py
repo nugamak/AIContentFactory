@@ -1,4 +1,4 @@
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import update
 
 from factory.backend.api.app import create_app

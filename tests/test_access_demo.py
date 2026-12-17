@@ -3,7 +3,7 @@ import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 
 from factory import desktop
 from factory.backend.api.app import create_app

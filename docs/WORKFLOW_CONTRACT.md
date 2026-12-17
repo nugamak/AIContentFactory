@@ -1,0 +1,161 @@
+# KadrDeck workflow decisions and evidence
+
+This is the shared boundary between production, OSS qualification and design. The
+[specification](MASTER_PROMPT.md), especially §§84B and 128A, still applies.
+Record exact candidate results on the corresponding PR. A route or a model
+file alone is not evidence that a worker produced an artifact.
+
+## A. Reconcile independently
+
+- [#292](https://github.com/nugamak/AIContentFactory/pull/292) owns schema 0026,
+  fixed slot keys and the owned-artwork rehearsal. [#293](https://github.com/nugamak/AIContentFactory/pull/293)
+  owns the loopback guard. Both have separate Windows, Ubuntu and browser checks
+  on 8cd4adaa. Retain the host-aware test client in subsequent integrations.
+- Rehearsed [#279](https://github.com/nugamak/AIContentFactory/pull/279) dc0fad9,
+  [#294](https://github.com/nugamak/AIContentFactory/pull/294) 0fd6e39 and
+  [#283](https://github.com/nugamak/AIContentFactory/pull/283) 88c5dac in that order.
+  On the same main, local tree 436b6a9416f620281c94a4c4dd33850f7ffe8a9d passed
+  build, 16 graph/Director checks and seven Edge route cases with fixture APIs.
+  Director is a standalone study. Keep the opt-in route and the separate navigation work.
+  Recheck the combined hosted tree and owner design scope before promotion.
+- [#286](https://github.com/nugamak/AIContentFactory/pull/286) and
+  [#295](https://github.com/nugamak/AIContentFactory/pull/295) are evidence.
+  [#289](https://github.com/nugamak/AIContentFactory/pull/289) → [#296](https://github.com/nugamak/AIContentFactory/pull/296)
+  can supply editable briefs. A reference-bound composition cannot silently become
+  a direct text-only Wan scene. [#291](https://github.com/nugamak/AIContentFactory/pull/291)
+  checks placement evidence and grants no publishing authority.
+
+## B. First executable projection
+
+Use the ordered Studio story ports. There is exactly one successor per step.
+The only accepted path is idea → script → frames → video → voice → edit → review.
+The port types are brief, script, shots, takes, voiced and master. Reordering,
+extra fields, commands, adapters and runtime URLs from clients are invalid.
+Visual positions and grouping have no production meaning.
+
+An active owned-artwork Daily profile supplies the two times, IANA zone, topics,
+original PNG and use evidence, frozen Russian 9:16 ShotPlan, one fictional
+character and a pinned Piper voice. Only three direct five-second shots qualify.
+The profile digest covers the rights evidence, model options and rendering policy.
+Qwen writes new lines and actions. Wan uses linked shots. The PNG is a timed
+overlay, not a conditioning input. External provider budget is zero.
+
+GET /api/accounts/{slug}/social/daily/story-workflow checks the active profile
+and returns a proposal with an account- and revision-specific digest. POST to
+the same endpoint confirms the allowed steps, quote and cost ceiling. Append a
+daily_story CreativeVersion keyed by the source plan. The same confirmation
+returns the same pin. It creates no job and never changes an existing entry.
+The stored plan pins card and character versions. The existing model runtimes
+check their own manifests. A quote is not a GPU reservation.
+
+## C. Director
+
+Keep the existing Qwen plan proposal, per-scene edits, director controls,
+compiler and Creative Library version checks. The proposal is data. Show the
+diff against the source revision, validate consent and cost, require an explicit
+operator action and reject stale edits. No Studio demo output is executable.
+A multi-action assistant with model selection and correction is still open.
+
+## D. Template to Autopilot
+
+On Daily, use the owned-product profile and expand Episode template. Review the
+plan, times, product and cost. Save and bind to the existing schedule. Run for
+one selected day using the first slot or let both original timers fire. Opening
+or saving the template never creates an additional timer. The original profile
+already runs when enabled. Editing it detaches the template from future entries.
+A browser layout copy never carries a production binding.
+
+Both paths pin the same version in the entry, parent job and generated brief.
+Queue owns leases, cancellation, recovery and stage receipts. Daily owns the
+per-day slot, linked scene order, script freeze, assembly and handoff. The
+worker rechecks ownership, policy and the stored template. Review owns the
+exact output. WHOLE_PUBLICATION_UNAVAILABLE remains in force. This route
+ends at local download. Keep Factory.exe and the machine running, reselect
+the local stages on restart. No Windows startup service is implied.
+
+Acceptance requires repeated manual confirmation with one job, two scheduled
+masters, restart and byte-checked download, distinct accounts, and negative
+rights, cap, revision and graph tests. The SQL tests cover real queue records
+and simulated time. See the PR for installed-app evidence and any gaps.
+
+## E. Selective changes
+
+Keep the existing Daily assembly selection and immutable edits. Check actual
+source and voice receipts. A changed input, model, seed, renderer or dependency
+invalidates a cache hit. Linked Wan frames can invalidate later scenes.
+Reassemble only after confirming the change, then require a fresh exact Review.
+Independent take reuse needs artifact-level proof. No automatic paid retry.
+
+## F. Project context
+
+Keep Creative Library as the only editor. The pinned plan digest includes
+identity, voice, cards, references and direction. The workflow retains the
+original character revision, product digest, policy and topic sequence.
+A later draft cannot rewrite these. Locations, product claims, pronunciation
+and brand evidence outside the pinned plan still need explicit bindings.
+
+The read-only story context is projected from the workflow pin, entry, original
+parent job and Creative Library version. It shares the production packet hash.
+The source plan is distinct from the generated episode. Before the writer freezes
+a plan, the document says TEMPLATE. After the transaction it says FROZEN_EPISODE.
+Each document has a separate context digest. It contains scene IDs, spoken lines,
+camera and light settings, card versions, the fictional cast, voice ID and timed
+PNG identity. A linked video is not a visual reference to this PNG.
+
+Download the JSON next to the existing production directions in Daily. Recheck
+the account, product bytes, cast, plan and policy even for a historical read.
+Do not export a raw grant, provider settings, the other slots’ topics, or a token.
+The context cannot confer rights, authorize a transfer or be run as an instruction.
+Per-take voice recipes and WAVs remain in the job evidence. Brand claims,
+pronunciation dictionaries and location assets need their own versioned sources.
+
+## G. Scene editor skill
+
+In Creative Library, open a saved Russian three-shot plan, choose the shot,
+expand Refine shot and enter a request. Save one reusable instruction with its
+purpose. Use instruction fills the request. Only Refine shot submits a proposal.
+The typed diff, explicit application to the draft and explicit plan save are
+separate. Editing the inserted text detaches the Skill. Saving a newer Skill
+does not edit a plan or start work.
+
+GET and PUT /api/accounts/{slug}/social/daily/scene-skill read or append one
+account-owned CreativeVersion of kind scene_skill. Use expected version zero
+for creation. The server fixes a local Qwen digest, no tools, zero external
+budget and the setting, action and dialogue response. The model sees only the
+story goal, fictional actor, selected shot and user request. A purpose labels
+the Skill. It is not a privileged system prompt. No keys, URLs, executables,
+template interpolation, real actors or external model configuration belong here.
+
+The ordinary plan-proposal input accepts an optional skill pin with id,
+version and sha256 for scene edits only. Verify the exact text, actor,
+account and revision during submission and worker execution. Recheck before
+application. Retain the prior result for inspection and reject stale reuse.
+Exercise the original unpinned route alongside it. Do not enable scheduling,
+external tools, arbitrary agents or delivery through this contract.
+
+## Design and OSS handoff
+
+For #279, #283, #294, #298 and #299 treat a local visual card as a draft.
+Use the account's creative-library references, preview and versioned plans.
+A plan revision identifies a frozen input. A media hash verifies identity,
+never a grant to display it publicly. Keep local previews private. The server
+does not yet issue a public showcase grant. Use a separate explicit permission
+before any external transfer. Do not expose local files, grants or preview URLs.
+Only #297 and #300 validate and confirm this specific schedule binding.
+Keep #291's offer and master checks separate from display and generation rights.
+
+## Qualification ledger
+
+| Stage | Verified slice | Boundary and next check |
+| --- | --- | --- |
+| A | #292 and #293 passed independently. The joint #300 path uses #279 and #294. A separate #306 plus #299 rehearsal passed 31 Edge cases with fixtures. | Keep #283 and #299 separate. The #291 loopback test fixture needs the #293 client. Check the actual merge tree before promotion. |
+| B | [#297](https://github.com/nugamak/AIContentFactory/pull/297) passed [CI #591](https://github.com/nugamak/AIContentFactory/actions/runs/50060130911). A forced child exit after a committed timer with simulated time recovered without a second job. | The closed path has no paid fallback. A forced exit here does not qualify every stage of a GPU crash. |
+| C | [#305](https://github.com/nugamak/AIContentFactory/pull/305) on installed #306 saved a shot 2 revision after a 40.32 s local Qwen proposal. The other shots survived. | No video was generated for this text revision. #307 is a separate deterministic correction path. #303 covers single-image prompts. |
+| D | [Installed #300](https://github.com/nugamak/AIContentFactory/pull/300) on d6d3c6f39001ea2f9fefb12fd7edcc4485943432 produced manual, balloon and fox masters with nine Wan takes. Two real timers. Reopening kept all three SHA-256 values. | Preserve explicit scheduling and zero external budget. #298 briefs with references remain manual inputs. |
+| E | [#304](https://github.com/nugamak/AIContentFactory/pull/304) on installed #306 reused segments 1 and 3. Re-encoding segment 2 took 13.426 s. The audio PCM matched. | Changing a caption does not establish reuse after a linked Wan replacement. Check frame, seed, voice and overlay dependencies separately. |
+| F | [#306](https://github.com/nugamak/AIContentFactory/pull/306) on aa5817afb2c0795d0b7b2c8335e55ceeba048ca0 downloaded the same context after a newer draft, a profile change and restart. Another account received 404. | The isolated CPU kit reopened four exact versions with timers disabled. No clean-machine claim or owner decision. |
+| G | The test server stored a Skill without submitting a job. Tests exercised stale, cross-account, modified and over-budget pins. Edge checked plain and versioned edits with a simulated reply. | See the implementing PR for the exact hosted and installed results. No general agent platform. |
+
+Keep publication and exact owner decisions outside these tests. The OSS #295
+spot and #302 transcript work are separate acceptance tracks. Neither enables
+new advertising or upload capabilities here.

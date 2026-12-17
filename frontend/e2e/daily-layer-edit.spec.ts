@@ -41,7 +41,9 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
       }
       const version = url.searchParams.get("job_id") === original.job_id ? original : latest;
       return route.fulfill({json:{job_id:version.job_id,state:"COMPLETED",
-        receipt:{sha256:sha,size_bytes:42,audio:"take_dialogue_mix",partner_banner:version.partner_banner}}});
+        receipt:{sha256:sha,size_bytes:42,audio:"take_dialogue_mix",partner_banner:version.partner_banner,
+          frames:[{scene_id:"scene",shot:1,sha256:shot}],
+          segments:[{job_id:version.job_id,read_from_job:null,action:"encode",scene_id:"scene",sha256:sha,source_sha256:shot}]}}});
     }
     if (path === root+"/review") {
       handoffs.push(request.postDataJSON());
@@ -67,6 +69,22 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   await expect(position).toHaveValue("bottom");
   await expect(motion).toHaveValue("");
   await expect(page.getByRole("checkbox",{name:/want to send it to Review after assembly/})).toHaveCount(0);
+
+  const caption = page.getByLabel("Caption during dialogue");
+  const estimate = page.getByTestId("edit-impact");
+  await local.check();
+  await page.getByText("Selected take dialogue",{exact:true}).click();
+  await caption.fill("The bench is ready!");
+  await expect(local).not.toBeChecked();
+  await expect(estimate).toContainText("Captions changed in shots 1.");
+  await expect(estimate).toContainText("External cost USD 0");
+  await position.selectOption("middle");
+  await expect(estimate).toHaveCount(0);
+  await position.selectOption("bottom");
+  await expect(estimate).toBeVisible();
+  await caption.fill(line.caption);
+  await expect(estimate).toHaveCount(0);
+  expect(writes).toEqual([]);
 
   async function changeLayers() {
     await move.press("ArrowRight");
@@ -99,6 +117,7 @@ test("FIXTURE reopens a Daily edition, saves layer changes and hands off its exa
   await expect(download).toHaveAttribute("href",root+"/video?job_id=revision");
   await page.getByText("Play the completed edit",{exact:true}).click();
   await expect(preview).toHaveAttribute("src",root+"/video?job_id=revision&inline=true");
+  await expect(page.getByTestId("edit-segments")).toContainText("encoded 1");
   await page.getByRole("checkbox",{name:/I confirm rights to the whole video/}).check();
   await page.getByRole("button",{name:"Send whole video to Review"}).click();
   await expect.poll(()=>handoffs).toEqual([{job_id:"revision",sha256:sha,rights_confirmed:true,audio_intent:"AUDIBLE"}]);

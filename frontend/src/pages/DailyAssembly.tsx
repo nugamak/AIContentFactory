@@ -24,13 +24,61 @@ interface Edition {job_id:string; cadence?:"wan-5-to-24/1"; entry_id?:string; cu
 interface Options { packet_sha256:string; motion?:MotionOffer; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
   shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
-interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
+interface Segment {
+  scene_id:string; action:"reuse"|"encode"; job_id:string; read_from_job:string|null; sha256:string; source_sha256:string
+}
+interface Receipt {
+  frames?:{scene_id:string;shot:number;sha256:string}[];
+  segments?:Segment[]; sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
 interface Assembly { job_id:string|null; state:JobState|"NOT_STARTED"|null; receipt?:Receipt|null; error_code?:string|null }
 export interface PreparedSource {file:File; sha256:string}
 interface Props { root:string; slug:string; onUse:(source:PreparedSource)=>void; canUse:boolean;canReview:boolean; localTemplate?:boolean }
 const active = (state?: string | null) => !!state && ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(state);
 const retryable = (state?: string | null) => !!state && ["FAILED","CANCELLED","DEAD_LETTER"].includes(state);
+
+// Compare with the restored edition, never with the latest job for this account.
+// This is an edit estimate. Only the worker can verify the encoder and cached bytes.
+function changedCaptions(
+  saved:Edition, shots:Options["shots"], choices:Record<string,string>, pushIn:Record<string,boolean>,
+  lines:Record<string,LineDraft>, bed:Grant|null, banner:BannerDraft|null, position:CaptionPosition,
+) {
+  if (!saved.current_entry || saved.narration?.digest !== bed?.digest ||
+      (saved.caption_position ?? "bottom") !== position || banner?.file) return null;
+  const before = saved.partner_banner;
+  if (Boolean(before) !== Boolean(banner) ||
+      (["digest","rights","evidence","start_s","end_s","motion","width_percent","color_recipe"] as const)
+        .some(field => before?.[field] !== banner?.[field])) return null;
+  const changed:number[] = [];
+  for (const {scene_id:id,number} of shots) {
+    const take = saved.takes[id], line = lines[id];
+    if (!take || take.digest !== choices[id] || take.push_in !== !!pushIn[id] ||
+        line?.file || !!line !== !!take.line || line?.grant?.digest !== take.line?.digest ||
+        line?.rights !== take.line?.rights || line?.evidence !== take.line?.evidence) return null;
+    if (line?.caption !== take.line?.caption) changed.push(number);
+  }
+  return changed;
+}
+
+function SegmentSummary({job,receipt}:{job:string;receipt:Receipt}) {
+  const t=useLocalCopy();
+  const {frames,segments}=receipt;
+  if (!frames?.length || !segments || frames.length !== segments.length) return null;
+  const reused:number[]=[], encoded:number[]=[];
+  for (const [i,frame] of frames.entries()) {
+    const row=segments[i];
+    if (!row || row.scene_id!==frame.scene_id || row.job_id!==job || row.source_sha256!==frame.sha256 ||
+        !/^[0-9a-f]{64}$/.test(row.sha256)) return null;
+    if (row.action==="reuse" && row.read_from_job && row.read_from_job!==job) reused.push(frame.shot);
+    else if (row.action==="encode" && row.read_from_job===null) encoded.push(frame.shot);
+    else return null;
+  }
+  return <p className="muted" data-testid="edit-segments">
+    {t("Видеосегменты сборки","Video segments in this edit")} · {receipt.sha256.slice(0,12)}
+    {reused.length>0 && <> · {t("из кэша","reused")} {reused.join(", ")}</>}
+    {encoded.length>0 && <> · {t("закодированы","encoded")} {encoded.join(", ")}</>}
+  </p>;
+}
 
 function EditSourceDownload({path, filename, label}: {path: string; filename: string; label: string}) {
   const t = useLocalCopy();
@@ -122,6 +170,9 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
   const keepCadence=savedEdition?.cadence && complete && shots.every(s=>
     savedEdition.takes[s.scene_id]?.digest===choices[s.scene_id]) ? savedEdition.cadence : undefined;
+  const captionEdits=savedEdition && complete && !wav && !running && !options.isError && !options.isFetching &&
+    !job.isError && record?.job_id===edition && record.receipt
+    ? changedCaptions(savedEdition,shots,choices,pushIn,local,bed,banner,captionPosition) : null;
   const canSendAutomatically=!localTemplate && canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
     const line=local[s.scene_id];
     return s.options.some(o=>o.role==="returned_take" && o.digest===choices[s.scene_id]) &&
@@ -324,6 +375,11 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     {savedEdition && <div><Button variant="ghost" disabled={disabled} onClick={()=>{
       restoreLayers(savedEdition);
     }}>{t("Отменить правки слоёв","Undo layer changes")}</Button></div>}
+    {!!captionEdits?.length && <p className="muted" role="status" data-testid="edit-impact">
+      {t("Исправлены субтитры в сценах","Captions changed in shots")} {captionEdits.join(", ")}.{" "}
+      {t("Проверим кэш остальных сегментов и пересоберём видео со звуком. Исходные дубли и записи сохранятся. Внешние расходы 0 USD. Для новой версии потребуется Review.",
+         "We’ll check the remaining segments for reuse and rebuild the video with audio. Source takes and recordings stay intact. External cost USD 0. The new version needs Review.")}
+    </p>}
     <label><input type="checkbox" checked={confirmed} disabled={disabled||!complete||!validBanner(banner)}
       onChange={e=>setConfirmedPacket(e.target.checked?packet??null:null)}/>{t(" Разрешаю локальный монтаж выбранных материалов."," I have permission to edit the selected material locally.")}</label>
     {canSendAutomatically && !manualRetry && <label><input type="checkbox" checked={sendToReview} disabled={disabled}
@@ -358,6 +414,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     {problem && <p role="alert">{problem}</p>}
     {ready && receipt && <details key={record.job_id}>
       <summary>{t("Посмотреть готовую сборку", "Play the completed edit")}</summary>
+      {record.job_id && <SegmentSummary job={record.job_id} receipt={receipt}/>}
       <p>{receipt.partner_banner
         ? t(`Баннер в готовом видео: ${receipt.partner_banner.start_s}–${receipt.partner_banner.end_s} с.`,
             `Banner in this video: ${receipt.partner_banner.start_s}–${receipt.partner_banner.end_s} s.`)

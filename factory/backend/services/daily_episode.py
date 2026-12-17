@@ -1,6 +1,7 @@
 """Orchestrate one local Daily episode on the existing durable jobs table."""
 
 from datetime import date
+from difflib import SequenceMatcher
 from functools import partial
 import re
 from types import SimpleNamespace
@@ -23,7 +24,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
-from factory.backend.services import social_daily as daily
+from factory.backend.services import social_daily as daily, story_workflow
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
 
@@ -38,12 +39,72 @@ def _query(account, entry=None):
     return q.where(jobs.c.payload["entry_id"].as_string() == entry) if entry else q
 
 
+def project_context(engine, slug, entry_id):
+    """Read the exact Creative Library input and output pins without using today's profile."""
+    with engine.connect() as conn:
+        account = daily._account(conn, slug)
+        entry = daily._entry(conn, account, entry_id)
+        pin = entry["brief"].get("story_workflow")
+        job = conn.execute(_query(account, entry_id)).mappings().one_or_none()
+        if not pin or not job:
+            daily.fail("DAILY_WORKFLOW_NOT_FOUND", 404)
+        p = job["payload"]
+        if (p.get("account") != account or p.get("slug") != slug
+                or p.get("brief", {}).get("story_workflow") != pin):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        spec = story_workflow.verify_job(conn, p)
+        daily._check_product(conn, slug, p["policy"])
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        frozen = daily._plan(conn, account, entry["plan_id"], entry["plan_version"])
+        doc = frozen["document"]
+        actor = doc["character"]
+        generated = bool(entry["brief"].get("frozen_episode"))
+        key = str(uuid5(NAMESPACE_URL, job["id"])) if generated else p["template_id"]
+        if (packet["plan_id"] != key or
+                (generated and (packet["plan_version"] != 1 or
+                 packet["plan_sha256"] != (job["result"] or {}).get("plan_sha256"))) or
+                (not generated and packet["plan_sha256"] != p["template_sha256"]) or
+                entry["profile_version"] != spec["profile_version"] or
+                p["brief"]["topic"] != entry["brief"]["topic"] or
+                p["brief"]["topic"] not in spec["topics"] or
+                daily._owned(entry["brief"]) != daily._owned(p["policy"]) or
+                spec["actor"] != {"id": actor["id"], "version": actor["version"],
+                                  "sha256": hash_payload(actor["payload"])}):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        _, directed, _, _ = reference_cut._context(conn, slug, packet)
+        shots = []
+        fields = ("scene", "action", "dialogue", "camera", "light", "style", "recipe")
+        for raw, source, compiled in zip(doc["plan"]["shots"], directed, packet["shots"], strict=True):
+            if (any(raw[k] != compiled[k] for k in fields) or
+                    any(source[k] != compiled[k] for k in ("number", "start_s", "end_s"))):
+                daily.fail("DAILY_WORKFLOW_CORRUPT")
+            shot = {k: compiled[k] for k in (*fields, "number", "start_s", "end_s", "references")}
+            shots.append({**shot, "scene_id": source["scene_id"]})
+        # Deliberately omit credentials, raw rights evidence, job payloads, and other slot topics.
+        body = {
+            "schema": "factory.story-context.v1", "account_slug": slug, "entry_id": entry_id,
+            "workflow": pin, "profile_version": spec["profile_version"], "input_plan": spec["plan"],
+            "stage": "FROZEN_EPISODE" if generated else "TEMPLATE",
+            "plan": {"id": packet["plan_id"], "version": packet["plan_version"], "sha256": packet["plan_sha256"]},
+            "packet_sha256": packet["packet_sha256"], "topic": p["brief"]["topic"],
+            "cast": packet["cast"], "voice": spec["voice"], "language": packet["language"],
+            "ratio": packet["ratio"], "cards": {k: daily._card_pin(v) for k, v in doc["cards"].items()},
+            "shots": shots, "video": spec["video"], "continuity": spec["continuity"],
+            "product": {"sha256": spec["product_sha256"], "use": "TIMED_PNG_OVERLAY",
+                        "rights": "OWN", "start_s": spec["banner"]["start_s"], "end_s": spec["banner"]["end_s"]},
+            "policy_sha256": spec["policy_sha256"], "publication_authorized": False,
+            "external_transfer_authorized": False,
+        }
+        return {**body, "context_sha256": hash_payload(body)}
+
+
 def enqueue_in_profile(conn, account, slug, row, profile):
     existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
     if existing:
         return existing["id"]
     if row["run_id"] or row["job_id"]:
         daily.fail("EPISODE_ENTRY_IN_USE")
+    daily._check_product(conn, slug, profile["automation"])
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
@@ -51,7 +112,7 @@ def enqueue_in_profile(conn, account, slug, row, profile):
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
 
-def start(engine, slug, day, version):
+def start(engine, slug, day, version, workflow_sha256=None):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         profile = daily._profile(conn, account)
@@ -60,6 +121,9 @@ def start(engine, slug, day, version):
         if not profile["automation"]:
             daily.fail("EPISODE_POLICY_REQUIRED", 422)
         row = daily._new_entry(conn, account, profile, day, daily._timezone(conn, slug))
+        pin = row["brief"].get("story_workflow")
+        if workflow_sha256 and (not pin or pin["sha256"] != workflow_sha256):
+            daily.fail("DAILY_WORKFLOW_STALE")
         return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
 
 
@@ -205,11 +269,16 @@ def _fence(ctx, conn):
         daily.fail("EPISODE_ACCOUNT_CHANGED")
     if p.get("approved_assembly_job") or p.get("motion"):
         return
+    story_workflow.verify_job(conn, p)
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
     if profile["automation"] != p["policy"]:
         daily.fail("EPISODE_POLICY_CHANGED")
+    if daily._owned(p["policy"]):
+        if daily._owned(p["brief"]) != daily._owned(p["policy"]):
+            daily.fail("EPISODE_PRODUCT_CHANGED")
+        daily._check_product(conn, p["slug"], p["policy"])
 
 
 def _save(ctx, state):
@@ -229,6 +298,20 @@ def _child(ctx, job_id, stage, label):
     return row["result"] if row["state"] == JobState.COMPLETED else None
 
 
+def _distinct_story(shots, prior):
+    """Reject recycled beats, including shuffled scenes and intro-only rewrites."""
+    for field in ("dialogue", "action", "scene"):
+        previous = [daily._normalized(s[field]) for s in prior]
+        current = [daily._normalized(s[field]) for s in shots]
+        if not all(current) or (field != "scene" and len(set(current)) < 2):
+            return False
+        novel = sum(not any(SequenceMatcher(None, value, old, autojunk=False).ratio() >= 0.85
+                            for old in previous) for value in current)
+        if novel < 2:
+            return False
+    return True
+
+
 def _freeze(ctx, state, packet, proposal):
     p = ctx.payload
     local = daily_script.local_script
@@ -245,6 +328,15 @@ def _freeze(ctx, state, packet, proposal):
             jobs.c.payload["entry_id"].as_string() == p["entry_id"]).limit(1))
         if started:
             daily.fail("EPISODE_ENTRY_IN_USE")
+        other = daily._entry_for_day(conn, p["account"], row["day"], 3 - row["slot"])
+        if other and other["brief"].get("frozen_episode"):
+            # Compare actual spoken text, not a proposal hash containing job-specific IDs.
+            spoken = daily._normalized(" ".join(shot["dialogue"] for shot in shots))
+            previous = daily._normalized(" ".join(shot["dialogue"] for shot in other["brief"]["shots"]))
+            if spoken and spoken == previous:
+                daily.fail("EPISODE_SCRIPT_REPEATED")
+            if daily._owned(row["brief"]) and not _distinct_story(shots, other["brief"]["shots"]):
+                daily.fail("EPISODE_STORY_REUSED")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
         if p["policy"].get("continuity"):
@@ -266,6 +358,11 @@ def _freeze(ctx, state, packet, proposal):
                                           payload=frozen, digest=hash_payload(frozen)))
         brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
                                  p["brief"]["timezone"])
+        if row["brief"].get("monetization"):
+            brief["monetization"] = row["brief"]["monetization"]
+            brief["frozen_episode"] = True
+            if "story_workflow" in row["brief"]:
+                brief["story_workflow"] = row["brief"]["story_workflow"]
         conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
             brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
         state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from pydantic import ValidationError
 
 from factory.backend.api.app import create_app

@@ -43,7 +43,7 @@ def test_upgrades_populated_0024_with_foreign_keys_and_backup(settings):
                      status="KEPT", matched_queries=["original"], first_query_index=0, page_index=0, position=1))
     db.dispose()
     backup = upgrade(settings.db_url, settings.db_path, settings.backups_dir)
-    assert backup and current_revision(settings.db_url) == "0025"
+    assert backup and current_revision(settings.db_url) == "0026"
     with closing(sqlite3.connect(backup)) as before, closing(sqlite3.connect(settings.db_path)) as after:
         assert before.execute("SELECT version_num FROM alembic_version").fetchone() == ("0024",)
         for table in ("sources", "discovery_profiles", "discovery_runs", "discovery_events"):

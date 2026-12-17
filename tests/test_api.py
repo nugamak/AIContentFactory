@@ -10,7 +10,7 @@ from threading import Event
 import httpx
 import pytest
 from sqlalchemy import event, select
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 
 from factory.backend.api.app import create_app
 from factory.backend.database.base import make_engine, make_session_factory, write_transaction
@@ -176,6 +176,27 @@ def test_pause_and_resume_account(client):
 
 
 # -- request protection ----------------------------------------------------------
+
+def test_read_routes_leave_business_tables_untouched(client):
+    statements = []
+
+    @event.listens_for(client.app.state.engine, "before_cursor_execute")
+    def record(_conn, _cursor, statement, _params, _ctx, _many):
+        statements.append(statement.strip().split()[0].upper())
+
+    try:
+        for path in ("health", "accounts", "accounts/food", "accounts/food/social",
+                     "accounts/food/social/daily", "accounts/food/social/autopilot",
+                     "accounts/food/social/daily/episodes", "accounts/food/creative-library",
+                     "queue/jobs", "queue/summary", "queue/errors", "costs", "connections",
+                     "system/settings", "system/security", "logs", "ui/preferences"):
+            response = client.get("/api/" + path)
+            assert response.status_code == 200, path
+        assert "SELECT" in statements
+        assert not set(statements) & {"INSERT", "UPDATE", "DELETE", "REPLACE", "DROP", "ALTER", "CREATE"}
+    finally:
+        event.remove(client.app.state.engine, "before_cursor_execute", record)
+
 
 def test_state_changes_need_the_ui_header(client):
     r = client.post("/api/accounts/food/status", json={"status": "PAUSED"})
