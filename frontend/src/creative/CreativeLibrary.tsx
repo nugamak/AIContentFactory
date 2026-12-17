@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
+import { DirectorRepair } from "./DirectorRepair";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
@@ -322,6 +323,11 @@ function Studio({slug}:{slug:string}) {
       {compiled&&<><p>{t("Оценка стоимости провайдера неизвестна","Provider cost estimate unknown")} · SHA-256 <code>{compiled.sha256}</code></p>{promptShots.map(row=><section key={row.number} className={row.number===position+1?"creative-prompt__selected":undefined}><h3>{t("Кадр", "Shot")} {row.number} · {row.start_s}–{row.end_s} {t("с", "s")}</h3><p>{row.camera_status==="SUPPORTED_FOR_EXPORT"?t("Камера в данных раскадровки","Camera in storyboard data"):row.camera_status==="APPROXIMATED"?t("Камера задана текстом","Camera described in text"):row.camera_status==="UNVERIFIED"?t("Поддержка камеры не подтверждена","Camera control unverified"):t("Управление камерой недоступно","Camera controls unavailable")}</p>
         {row.camera_plan?.optics && <p>{t("Угол обзора, горизонталь × вертикаль","Field of view, horizontal × vertical")} · {row.camera_plan.optics.horizontal_fov_deg}° × {row.camera_plan.optics.vertical_fov_deg}°</p>}
         {row.warnings.map(w=><p key={w}>{warnings[w]?t(...warnings[w]!):w}</p>)}<pre>{row.prompt}</pre>
+        {!busy && saved && plan===saved.plan && saved.compiled===compiled && row.number===position+1 && current.director &&
+          <DirectorRepair key={slug+":"+planId+":"+version+":"+position} root={root} id={planId}
+            version={version} position={position} plan={plan} frozen={compiled} t={t}
+            apply={director=>{editShot({director});setMessage(t("Проверьте черновик и сохраните новую версию.",
+              "Check the draft and save a new revision."));}}/>}
         {saved?.compiled.sha256===compiled.sha256 && supportsComfyShot(compiled,row) &&
           <button type="button" onClick={()=>{
             const request = comfyShotRequest(compiled,row,planId,version);
