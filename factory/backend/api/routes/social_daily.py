@@ -198,6 +198,7 @@ class Assembly(Body):
     narration: Narration | None = None
     partner_banner: AssemblyBanner | None = None
     caption_position: Literal["top", "middle", "bottom"] = "bottom"
+    png_color_recipe: Literal["png-bt709/1"] | None = None
     previous_job_id: Identifier | None = None
     lines: list[TakeLine] = Field(default_factory=list, max_length=15)
 

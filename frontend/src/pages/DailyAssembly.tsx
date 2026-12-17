@@ -20,8 +20,8 @@ type TakeLine = Grant & {scene_id:string;visual_sha256:string;push_in:boolean;ca
 type LineDraft = {file?:File; grant?:Grant;rights:"OWN"|"LICENSED";evidence:string;caption:string};
 type CaptionPosition = "top"|"middle"|"bottom";
 interface Edition {job_id:string; cadence?:"wan-5-to-24/1"; entry_id?:string; current_entry?:boolean; narration:Grant|null; partner_banner?:BannerGrant;
-  caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
-interface Options { packet_sha256:string; motion?:MotionOffer; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
+  png_color_recipe?:"png-bt709/1"; caption_position?:CaptionPosition; takes:Record<string,{digest:string;push_in:boolean;line:TakeLine|null}>}
+interface Options { packet_sha256:string; png_color_choices?:string[]; motion?:MotionOffer; dimensions?:[number,number]; source_timeline_available?:boolean; template_preflight?:LocalEditQuote;
   shots:{number:number;scene_id:string;direction_sha256:string;prompt:string;options:Choice[];
   speech?:SavedSpeech;saved_dialogue?:string}[];history?:Edition[] }
 interface Receipt { sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
@@ -88,6 +88,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const [local,setLocal]=useState<Record<string,LineDraft>>({});
   const [bed,setBed]=useState<Grant|null>(null);
   const [banner,setBanner]=useState<BannerDraft|null>(null);
+  const [matchPNG,setMatchPNG]=useState(false);
   const [captionPosition,setCaptionPosition]=useState<CaptionPosition>("bottom");
   const [edition,setEdition]=useState("");
   const [inputVersion,setInputVersion]=useState(0);
@@ -120,6 +121,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const shots=options.data?.shots??[];
   const selected=shots.map(s=>choices[s.scene_id]);
   const complete=shots.length>0 && shots.every(s=>s.options.some(o=>o.digest===choices[s.scene_id]));
+  const canMatchPNG=complete && selected.every(digest=>digest && options.data?.png_color_choices?.includes(digest));
   const keepCadence=savedEdition?.cadence && complete && shots.every(s=>
     savedEdition.takes[s.scene_id]?.digest===choices[s.scene_id]) ? savedEdition.cadence : undefined;
   const canSendAutomatically=!localTemplate && canReview && !savedEdition?.current_entry && complete && !wav && !bed && shots.every(s => {
@@ -135,6 +137,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   function restoreLayers(saved:Edition) {
     setBanner(saved.partner_banner ?? null);
     setCaptionPosition(saved.caption_position ?? "bottom");
+    setMatchPNG(saved.png_color_recipe==="png-bt709/1");
     resetConfirmations();
     setRightsForJob(null);
   }
@@ -188,6 +191,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     }
     const body={packet_sha256:data.packet_sha256,choices:selected,confirmed:true,lines,
       ...(keepCadence ? {cadence:keepCadence} : {}),
+      ...(canMatchPNG && matchPNG ? {png_color_recipe:"png-bt709/1"} : {}),
       ...(localTemplate && quote ? {preflight_sha256:quote.preflight_sha256} : {}),
       ...(partner ? {partner_banner:partner} : {}),
       ...(captionPosition !== "bottom" ? {caption_position:captionPosition} : {}),
@@ -310,6 +314,10 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
         <option value="OWN">{t("Собственная запись","Owned recording")}</option><option value="LICENSED">{t("По лицензии","Licensed recording")}</option></select></label>
       <label>{t("Основание использования записи","Basis for using this recording")}
         <input className="input" maxLength={100} value={evidence} disabled={disabled} onChange={e=>{setEvidence(e.target.value);resetConfirmations();}}/></label></>}
+    {canMatchPNG && <label><input type="checkbox" checked={matchPNG} disabled={disabled} onChange={e=>{
+      setMatchPNG(e.target.checked);resetConfirmations();setRightsForJob(null);
+    }}/>{t(" Согласовать цвета PNG во всех сценах для Review (BT.709)",
+           " Match PNG colours across scenes for Review (BT.709)")}</label>}
     <DailyPartnerBanner key={inputVersion} value={banner} disabled={disabled} editLayers savedBannerUrl={savedBannerUrl}
       dimensions={options.data?.dimensions}
       onChange={next=>{setBanner(next ? {...next, color_recipe:"review-sdr-v1"} : null);resetConfirmations();setRightsForJob(null);}}/>

@@ -33,6 +33,11 @@ DAILY_FPS = 24
 SMOOTH_CADENCE = "wan-5-to-24/1"
 BANNER_MOTION = "slide-fade-v1"
 BANNER_COLOR_RECIPE = "review-sdr-v1"
+PNG_COLOR_RECIPE = "png-bt709/1"
+
+
+def png_bt709_size(size):
+    return master.source_color({"width": size[0], "height": size[1]}).matrix == "bt709"
 
 
 def _context(conn, slug, packet):
@@ -107,9 +112,11 @@ def _direction_key(shot):
     return hash_payload({k: v for k, v in shot.items() if k not in ("number", "start_s", "end_s", "references", "scene_id")})
 
 
-def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=(), lines=(), partner_banner=None):
+def validate_selection(conn, slug, packet, choices, narration_grant=None, *, push_in_shots=(), lines=(),
+                       partner_banner=None, png_color_recipe=None):
     """Validate operator choices against current rows without reading the media blobs."""
-    frames, _, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
+    frames, _, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots,
+                              png_color_recipe=png_color_recipe)
     _lines(conn, slug, frames, lines, with_bytes=False)
     _narration(conn, slug, narration_grant, with_bytes=False)
     if partner_banner:
@@ -159,8 +166,10 @@ def _banner(conn, slug, grant, *, with_bytes):
     return data, banner_receipt(grant)
 
 
-def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
+def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=(), png_color_recipe=None):
     account, shots, size, current = _context(conn, slug, packet)
+    if png_color_recipe is not None and (png_color_recipe != PNG_COLOR_RECIPE or not png_bt709_size(size)):
+        refuse("CUT_PNG_COLOR_UNAVAILABLE")
     if len(choices) != len(shots):
         refuse("CUT_ONE_REFERENCE_PER_SHOT_REQUIRED")
     frames = []
@@ -197,6 +206,8 @@ def _selection(conn, slug, packet, choices, *, with_bytes, push_in_shots=()):
             CreativeReference.account_id == account, CreativeReference.digest == digest)).one_or_none()
         if row is None or row.media_type not in FORMATS:
             refuse("CUT_REFERENCE_UNAVAILABLE")
+        if png_color_recipe and row.media_type != "image/png":
+            refuse("CUT_PNG_COLOR_UNAVAILABLE")
         if row.media_type.startswith("image/"):
             stills.add(digest)
         if with_bytes:
@@ -335,7 +346,7 @@ def _cadence_filter(cadence, stream, duration):
 
 
 def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
-            cache=None, lines=None, banner=None, caption_position="bottom", cadence=None):
+            cache=None, lines=None, banner=None, caption_position="bottom", cadence=None, png_color_recipe=None):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -371,6 +382,10 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         default = master.source_color({"width": width, "height": height})
         effective = master.source_color(edition_tags)
         hd_banner = default.matrix == "bt709" and (effective.matrix, effective.range) == ("bt709", "limited")
+    # Pin the first RGB conversion before pad, zoompan or overlay negotiates
+    # a different matrix for just one shot. Old recipes retain the exact arguments.
+    scale_output = (":out_color_matrix=bt709:out_range=limited,format=yuv420p"
+                    if png_color_recipe == PNG_COLOR_RECIPE else "")
     # Re-encode each short scene separately. Each segment must contain the full
     # requested number of frames, including clips with sparse or irregular PTS.
     segments = []
@@ -384,11 +399,11 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
         args = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file", "-f", demuxer]
         if frame.get("camera_effect") == "push_in_2d":
             args += ["-pattern_type", "none"]
-            filters = push_in_filter(width, height, DAILY_FPS * duration, DAILY_FPS)
+            filters = push_in_filter(width, height, DAILY_FPS * duration, DAILY_FPS, scale_output=scale_output)
         else:
             rate_filter = _cadence_filter(cadence, stream, duration)
             filters = (f"setpts=PTS-STARTPTS,{rate_filter},scale={width}:{height}:force_original_aspect_ratio=decrease:"
-                       f"force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
+                       f"force_divisible_by=2{scale_output},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1")
             if demuxer == "image2":
                 args += ["-loop", "1", "-pattern_type", "none", "-framerate", str(DAILY_FPS)]
         caption_input = None
@@ -488,7 +503,7 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
 
 
 def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None,
-               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom", cadence=None):
+               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom", cadence=None, png_color_recipe=None):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if caption_position not in CAPTION_Y:
@@ -501,7 +516,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
     if hash_payload(authoritative) != hash_payload(packet):
         refuse("CUT_PACKET_STALE")
     with engine.connect() as conn:
-        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True, push_in_shots=push_in_shots)
+        frames, size, media = _selection(conn, slug, packet, choices, with_bytes=True, push_in_shots=push_in_shots,
+                                          png_color_recipe=png_color_recipe)
         narration = _narration(conn, slug, narration_grant, with_bytes=True)
         local_lines = _lines(conn, slug, frames, lines, with_bytes=True)
         banner = _banner(conn, slug, partner_banner, with_bytes=True) if partner_banner else None
@@ -517,6 +533,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
         result = work / "result"
         result.mkdir()
         extra = {"cache": cache, "lines": local_lines} if cache or local_lines else {}
+        if png_color_recipe:
+            extra["png_color_recipe"] = png_color_recipe
         if banner:
             extra["banner"] = banner
         if caption_position != "bottom":
@@ -534,6 +552,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
                    "model": None, "approval": None}
         if cadence is not None:
             receipt["cadence"] = cadence
+        if png_color_recipe:
+            receipt["png_color_recipe"] = png_color_recipe
         if cache:
             receipt["segments"] = cache.events
         if banner:
@@ -547,7 +567,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
             receipt["reference_video_crf"] = settings.reference_cut_video_crf
         (result / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
         with write_transaction(engine) as conn:
-            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False, push_in_shots=push_in_shots)
+            final, final_size, _ = _selection(conn, slug, packet, choices, with_bytes=False,
+                                               push_in_shots=push_in_shots, png_color_recipe=png_color_recipe)
             _narration(conn, slug, narration_grant, with_bytes=False)
             _lines(conn, slug, final, lines, with_bytes=False)
             if partner_banner:
