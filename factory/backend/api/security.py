@@ -12,26 +12,39 @@ Every POST / PUT / PATCH / DELETE therefore must:
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
-
 from fastapi import HTTPException, Request
 
 CSRF_HEADER = "X-Factory-Request"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
 
 
-def allowed_origin(origin: str, ports: set[int]) -> bool:
-    parts = urlsplit(origin)
-    return parts.scheme == "http" and (parts.hostname or "") in _LOOPBACK_HOSTS and parts.port in ports
+def _authorities(host: str, port: int) -> set[str]:
+    # Settings validates the bind address. Never derive allowed hosts from HTTP forwarding headers.
+    literal = f"[{host}]" if ":" in host else host
+    names = {"127.0.0.1", "localhost", "[::1]", literal.lower()}
+    return {f"{name}:{port}" for name in names} | (names if port == 80 else set())
+
+
+def boundary_error(request: Request) -> int | None:
+    """Run before routing, including OpenAPI, static files and the SPA fallback."""
+    settings = request.app.state.settings
+    allowed = _authorities(settings.host, settings.port)
+    hosts = request.headers.getlist("host")
+    if len(hosts) != 1 or hosts[0].lower() not in allowed:
+        return 400
+    origins = request.headers.getlist("origin")
+    if origins:
+        if settings.ui_dev_port:
+            allowed |= _authorities(settings.host, settings.ui_dev_port)
+        if len(origins) != 1 or origins[0].lower() not in {"http://" + name for name in allowed}:
+            return 403
+    if request.method not in _SAFE_METHODS and request.headers.get("sec-fetch-site") == "cross-site":
+        return 403
+    return None
 
 
 async def require_ui_request(request: Request) -> None:
     if request.method in _SAFE_METHODS:
         return
-    if request.headers.get(CSRF_HEADER) != "1":
+    if request.headers.getlist(CSRF_HEADER) != ["1"]:
         raise HTTPException(status_code=403, detail=f"missing {CSRF_HEADER} header")
-    origin = request.headers.get("origin")
-    settings = request.app.state.settings
-    if origin and not allowed_origin(origin, {settings.port, settings.ui_dev_port}):
-        raise HTTPException(status_code=403, detail="request from a foreign origin")

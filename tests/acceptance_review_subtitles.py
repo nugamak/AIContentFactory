@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from master_helpers import UI
 from review_helpers import completed_run, run_snapshot
 from selection_helpers import doc_from_words

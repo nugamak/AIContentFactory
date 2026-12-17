@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 
 from factory.backend.api.app import create_app
 from factory.backend.jobs.states import ResourceClass

@@ -8,7 +8,7 @@ from threading import Barrier
 
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import select
 
 from factory.backend.api.app import create_app

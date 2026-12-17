@@ -13,7 +13,7 @@ from pathlib import Path
 
 import anyio
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import select, text, update
 
 from factory.backend.api.routes import pipeline_runs as routes

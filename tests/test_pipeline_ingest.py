@@ -12,7 +12,7 @@ from pathlib import Path
 
 import psutil
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import select, text
 
 from factory.backend.api.app import create_app
@@ -610,8 +610,10 @@ def test_a_large_upload_streams_through_the_middleware_without_buffering(app_set
 
     size, chunk = 256 * 1024 * 1024, b"\x5a" * (1024 * 1024)
     port = _free_port()
-    server = uvicorn.Server(uvicorn.Config(create_app(app_settings, ui_dir=tmp_path / "no-ui"), host="127.0.0.1",
-                                           port=port, log_level="error", lifespan="on"))
+    # The real authority guard must see the listener's ephemeral port, just as on desktop.
+    local = app_settings.model_copy(update={"host": "127.0.0.1", "port": port, "ui_dev_port": 0})
+    app = create_app(local, ui_dir=tmp_path / "no-ui")
+    server = uvicorn.Server(uvicorn.Config(app, host=local.host, port=local.port, log_level="error", lifespan="on"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     deadline = time.monotonic() + 10
@@ -627,7 +629,9 @@ def test_a_large_upload_streams_through_the_middleware_without_buffering(app_set
     try:
         base = f"http://127.0.0.1:{port}/api/accounts/gaming/pipeline-runs/uploads"
         with httpx.Client(timeout=120, trust_env=False) as http:
-            upload_id = http.post(base, headers=UI, json={"size": size, "name": "big.mp4"}).json()["upload_id"]
+            reservation = http.post(base, headers=UI, json={"size": size, "name": "big.mp4"})
+            assert reservation.status_code == 201, reservation.text
+            upload_id = reservation.json()["upload_id"]
             start = proc.memory_info().rss
             sampler = threading.Thread(target=sample, daemon=True)
             sampler.start()

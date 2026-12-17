@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
 
@@ -110,7 +110,7 @@ def test_preference_commit_during_reference_stream_keeps_account_binding(studio,
     picture = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(30)
 
     async def upload():
-        async with AsyncClient(transport=ASGITransport(app=api.app), base_url="http://testserver",
+        async with AsyncClient(transport=ASGITransport(app=api.app), base_url=str(api.base_url),
                                headers=UI) as client:
             async def parts():
                 yield picture[:12]
