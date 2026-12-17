@@ -1,6 +1,7 @@
 """Orchestrate one local Daily episode on the existing durable jobs table."""
 
 from datetime import date
+from difflib import SequenceMatcher
 from functools import partial
 import re
 from types import SimpleNamespace
@@ -44,6 +45,7 @@ def enqueue_in_profile(conn, account, slug, row, profile):
         return existing["id"]
     if row["run_id"] or row["job_id"]:
         daily.fail("EPISODE_ENTRY_IN_USE")
+    daily._check_product(conn, slug, profile["automation"])
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
@@ -210,6 +212,10 @@ def _fence(ctx, conn):
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
     if profile["automation"] != p["policy"]:
         daily.fail("EPISODE_POLICY_CHANGED")
+    if daily._owned(p["policy"]):
+        if daily._owned(p["brief"]) != daily._owned(p["policy"]):
+            daily.fail("EPISODE_PRODUCT_CHANGED")
+        daily._check_product(conn, p["slug"], p["policy"])
 
 
 def _save(ctx, state):
@@ -229,6 +235,20 @@ def _child(ctx, job_id, stage, label):
     return row["result"] if row["state"] == JobState.COMPLETED else None
 
 
+def _distinct_story(shots, prior):
+    """Reject recycled beats, including shuffled scenes and intro-only rewrites."""
+    for field in ("dialogue", "action", "scene"):
+        previous = [daily._normalized(s[field]) for s in prior]
+        current = [daily._normalized(s[field]) for s in shots]
+        if not all(current) or (field != "scene" and len(set(current)) < 2):
+            return False
+        novel = sum(not any(SequenceMatcher(None, value, old, autojunk=False).ratio() >= 0.85
+                            for old in previous) for value in current)
+        if novel < 2:
+            return False
+    return True
+
+
 def _freeze(ctx, state, packet, proposal):
     p = ctx.payload
     local = daily_script.local_script
@@ -245,6 +265,15 @@ def _freeze(ctx, state, packet, proposal):
             jobs.c.payload["entry_id"].as_string() == p["entry_id"]).limit(1))
         if started:
             daily.fail("EPISODE_ENTRY_IN_USE")
+        other = daily._entry_for_day(conn, p["account"], row["day"], 3 - row["slot"])
+        if other and other["brief"].get("frozen_episode"):
+            # Compare actual spoken text, not a proposal hash containing job-specific IDs.
+            spoken = daily._normalized(" ".join(shot["dialogue"] for shot in shots))
+            previous = daily._normalized(" ".join(shot["dialogue"] for shot in other["brief"]["shots"]))
+            if spoken and spoken == previous:
+                daily.fail("EPISODE_SCRIPT_REPEATED")
+            if daily._owned(row["brief"]) and not _distinct_story(shots, other["brief"]["shots"]):
+                daily.fail("EPISODE_STORY_REUSED")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
         if p["policy"].get("continuity"):
@@ -266,6 +295,9 @@ def _freeze(ctx, state, packet, proposal):
                                           payload=frozen, digest=hash_payload(frozen)))
         brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
                                  p["brief"]["timezone"])
+        if row["brief"].get("monetization"):
+            brief["monetization"] = row["brief"]["monetization"]
+            brief["frozen_episode"] = True
         conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
             brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
         state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")

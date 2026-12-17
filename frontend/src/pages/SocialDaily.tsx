@@ -16,18 +16,20 @@ import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
 
-type AutoPolicy={continuity?:"wan-linked/1"|"wan-linked/2"|"wan-linked/3"|"wan-linked/4";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
+type Rehearsal={kind:"AFFILIATE";program:"VK_ADBLOGGER_OZON";mode:"LOCAL_REHEARSAL"} |
+  {kind:"OWN_PRODUCT";program:"OWN_ARTWORK";mode:"LOCAL_REHEARSAL";product_sha256:string;max_external_cost_usd_micros:0};
+type AutoPolicy={monetization?:Rehearsal;continuity?:"wan-linked/1"|"wan-linked/2"|"wan-linked/3"|"wan-linked/4";writer_seed?:number;wan_profile?:WanProfile;rights:"OWN"|"LICENSED";evidence:string;captions:boolean;partner_banner:BannerGrant|null};
 type AutoDraft=Omit<AutoPolicy,"partner_banner">&{partner_banner:BannerDraft|null};
-type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;enabled:boolean;timezone:string;topics:string[];
+type DailyProfile={version:number;plan_id:string;plan_version:number;local_time:string;second_local_time?:string|null;enabled:boolean;timezone:string;topics:string[];
   automation?:AutoPolicy|null};
 type Story={id:string;version:number;name:string;duration_s:number};
 type SourceRun={id:string; title:string; state:string;source_sha256?:string};
 type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
-type Entry={id:string;day:string;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
+type Entry={id:string;day:string;slot?:number;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
   candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
-  brief?:{launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
+  brief?:{monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
@@ -87,8 +89,11 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
       <Badge tone={saved?.enabled ? "ok" : "neutral"}>
         {saved?.enabled ? t("Расписание включено", "Schedule enabled") : saved ? t("Приостановлено", "Paused") : t("Профиль не настроен", "Profile needs setup")}
       </Badge>
-      {saved && <p><strong className="mono">{saved.local_time}</strong> · {data.timezone}</p>}
-      {!launchBlocked && <p className="muted">{automatic
+      {saved && <p><strong className="mono">{saved.local_time}{saved.second_local_time && " / "+saved.second_local_time}</strong> · {data.timezone}</p>}
+      {saved?.automation?.monetization ? <p>{t(
+        "Репетиция до Review. Два выпуска по расписанию. Разовый запуск относится к первому выпуску. Публикация заблокирована.",
+        "Review-only rehearsal. Two scheduled episodes. A one-off run targets the first slot. Publishing is blocked.")}</p> :
+      !launchBlocked && <p className="muted">{automatic
         ? t("Выпуск готовится до ручной проверки в Review. Выберите дату для разового запуска.", "An episode runs through to human review. Select a date to run it once.")
         : saved ? t("Выберите дату задания.", "Select a production day.")
         : t("Сохраните профиль с раскадровкой и временем, затем подготовьте задание на выбранную дату.", "Save a storyboard and time in the profile, then prepare an assignment for the selected date.")}</p>}
@@ -156,10 +161,10 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   const saved=data.profile;
   const uploadLock=useRef(false);
   const [uploading,setUploading]=useState(false), [uploadError,setUploadError]=useState(false);
-  const initial={expected_version:saved?.version??0,choice:saved?saved.plan_id+"@"+saved.plan_version:"",time:saved?.local_time??"09:00",
+  const initial={second:saved?.second_local_time??"",expected_version:saved?.version??0,choice:saved?saved.plan_id+"@"+saved.plan_version:"",time:saved?.local_time??"09:00",
     enabled:saved?.enabled??false,topics:(saved?.topics??[]).join("\n"), automation:(saved?.automation??null) as AutoDraft|null};
   const [draft,setDraft]=useState<typeof initial|null>(null);
-  const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.enabled===initial.enabled &&
+  const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.second===initial.second && draft.enabled===initial.enabled &&
     draft.topics===initial.topics && JSON.stringify(draft.automation)===JSON.stringify(initial.automation) &&
     !draft.automation?.partner_banner?.file);
   const values=same ? initial : draft, story=data.plan_options.find(p=>p.id+"@"+p.version===values.choice);
@@ -169,7 +174,12 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   const policy=values.automation;
   const seed=policy?.writer_seed;
   const seedValid=seed===undefined || (Number.isInteger(seed) && seed>=0 && seed<=2147483647);
-  const policyValid=!policy || (seedValid && (!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
+  const own=policy?.monetization?.kind==="OWN_PRODUCT";
+  const pairValid=!policy?.monetization || (!!values.second && !!values.time &&
+    (own ? values.second!==values.time : values.second>values.time) && topics.length>=2 &&
+    new Set(topics.map(v=>v.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"")).filter(Boolean)).size===topics.length);
+  const grantValid=!own || (policy?.rights==="OWN" && policy.partner_banner?.rights==="OWN");
+  const policyValid=!policy || (pairValid && grantValid && seedValid && (!policy.continuity || topics.length>0) && !!policy.evidence.trim() && validBanner(policy.partner_banner));
   return <form className="stack-sm" onSubmit={async e=>{
     e.preventDefault();if(!story||busy||stale||same||!valid||!policyValid||uploadLock.current)return;
     uploadLock.current=true;setUploading(true);setUploadError(false);
@@ -186,9 +196,13 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
           partner_banner={...grant,digest};
         }
         automation={...policy,partner_banner};
+        if (automation.monetization?.kind==="OWN_PRODUCT" && partner_banner) {
+          automation.monetization={...automation.monetization,product_sha256:partner_banner.digest};
+        }
       }
       send("/profile","PUT",{expected_version:values.expected_version,plan_id:story.id,plan_version:story.version,
-        local_time:values.time,enabled:values.enabled,topics,automation});
+        local_time:values.time,enabled:values.enabled,topics,automation,
+        ...(policy?.monetization ? {second_local_time:values.second} : saved?.second_local_time ? {second_local_time:null} : {})});
     } catch {setUploadError(true);}
     finally {uploadLock.current=false;setUploading(false);}
   }}>
@@ -207,8 +221,39 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
       <legend>{t("Локальная подготовка выпуска","Local episode production")}</legend>
       <p>{t("Русский шаблон, один вымышленный персонаж, три сцены по 5 с. Используются настроенные локальные llama.cpp, Piper и ComfyUI.",
         "Use a Russian template with one fictional character and three five-second shots. Requires local llama.cpp, Piper and ComfyUI.")}</p>
+      <Field htmlFor="daily-strategy" label={t("Способ заработка","Monetization")}>
+        <select id="daily-strategy" className="input" value={policy.monetization?.program ?? ""}
+          onChange={event=>{
+            const updated={...policy};
+            if (event.target.value) {
+              updated.continuity="wan-linked/4";
+              updated.wan_profile=detailProfile;
+              updated.monetization=event.target.value==="OWN_ARTWORK"
+                ? {kind:"OWN_PRODUCT",program:"OWN_ARTWORK",mode:"LOCAL_REHEARSAL",product_sha256:"",max_external_cost_usd_micros:0}
+                : {kind:"AFFILIATE",program:"VK_ADBLOGGER_OZON",mode:"LOCAL_REHEARSAL"};
+            } else {
+              delete updated.monetization;
+            }
+            setDraft({...values,automation:updated,second:updated.monetization ? values.second||"18:00" : ""});
+          }}>
+          <option value="">{t("Без программы","No program")}</option>
+          <option value="OWN_ARTWORK">{t("Свой продукт · авторский PNG","Own product · original PNG")}</option>
+          <option value="VK_ADBLOGGER_OZON">{t("VK + Ozon Шопсы · локальная репетиция","VK + Ozon Shops · local rehearsal")}</option>
+        </select>
+      </Field>
+      {policy.monetization && <>
+        {own ? <p>{t("Загрузите свой цифровой продукт в поле PNG-баннера ниже и задайте две темы по его мотивам. Оба выпуска покажут один файл. Расход на внешние API — 0 USD. Только Review и экспорт.",
+          "Upload your original digital product as the PNG banner below. Give two story ideas based on the artwork. Both episodes show the same file. External budget 0 USD. Review and export only.")}</p> :
+        <p>{t("Два выпуска до Review на локальном Wan. Введите разные темы без рекламы и используйте только свой тестовый макет. Товар, ссылки и выплаты не подключены. Публикация заблокирована.",
+          "Two episodes to Review with local Wan. Use distinct non-commercial topics and your own sample artwork. No product, links, payouts or publishing.")}</p>}
+        {!grantValid && <p role="alert">{t("Укажите собственные права на выпуск и PNG.","Confirm ownership of the episode and PNG.")}</p>}
+        <Field htmlFor="daily-second-hour" label={t("Второй выпуск","Second episode")+" · "+data.timezone}>
+          <input id="daily-second-hour" type="time" className="input" value={values.second} onChange={e=>setDraft({...values,second:e.target.value})}/>
+        </Field>
+        {!pairValid && <p role="alert">{own ? t("Укажите две разные темы и два разных времени.","Enter two different topics and times.") : t("Укажите две разные темы и второе время позже первого.","Enter at least two distinct topics and set the second time later than the first.")}</p>}
+      </>}
       <Field htmlFor="daily-wan" label={t("Профиль Wan для всех сцен","Wan profile for all scenes")}>
-        <select id="daily-wan" className="input" value={policy.continuity ?? policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
+        <select id="daily-wan" disabled={!!policy.monetization} className="input" value={policy.continuity ?? policy.wan_profile ?? previewProfile} aria-describedby="daily-wan-help"
           onChange={event => {
             const updated = {...policy};
             const value = event.target.value;
@@ -264,7 +309,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
         <input className="input" maxLength={300} value={policy.evidence} onChange={e=>setDraft({...values,automation:{...policy,evidence:e.target.value}})}/></label>
       <label><input type="checkbox" checked={policy.captions}
         onChange={e=>setDraft({...values,automation:{...policy,captions:e.target.checked}})}/>{t("Добавить субтитры","Add subtitles")}</label>
-      <DailyPartnerBanner value={policy.partner_banner} disabled={uploading||busy}
+      <DailyPartnerBanner editLayers={!!policy.monetization || !!policy.partner_banner?.motion || !!policy.partner_banner?.width_percent} value={policy.partner_banner} disabled={uploading||busy}
         onChange={partner_banner=>setDraft({...values,automation:{...policy,partner_banner}})}/>
     </fieldset>}
     <Field htmlFor="daily-topics" label={t("Темы по очереди, по одной на строку","Rotating topics, one per line")}>
@@ -303,7 +348,8 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
     const label=cards[id]?.name;
     return label?t(label.ru,label.en)||id:id;
   }
-  return <div className="stack-sm"><strong>{e.day} · {e.plan_name}</strong><span>{names[e.stage]??e.stage}</span>
+  return <div className="stack-sm"><strong>{e.day} · {e.plan_name}</strong>
+    {e.brief?.monetization && <Badge tone="neutral">{t("Репетиция · только Review · выпуск ","Rehearsal · Review only · slot ")}{e.slot}</Badge>}<span>{names[e.stage]??e.stage}</span>
     <p>{e.character_name} · {e.scenario}</p>
     {e.brief && <details><summary>{t("Состав задания","Assignment details")} · v{e.plan_version}</summary>
       <p>{e.brief.cast.map(actor=>actor.name+" · v"+actor.version).join(", ")}</p>
@@ -349,9 +395,9 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
         "You can download a completed edit from “Edit a video from references”. For clipping, choose a longer source with speech.")}</p>}
     </details>}
     {canOpenReview && e.run_id && <Link to={accountPath(slug,"review")+"?run="+encodeURIComponent(e.run_id)}>{t("Открыть этот прогон в Review","Open this run in Review")}</Link>}
-    {canOpenReview && !inRun.length && <p>{t("Текущего одобренного мастера нет. Проверьте этот прогон в Review.",
+    {!e.brief?.monetization && canOpenReview && !inRun.length && <p>{t("Текущего одобренного мастера нет. Проверьте этот прогон в Review.",
       "There is no current approved master. Check this run in Review.")}</p>}
-    {e.run_id && masterChoices.length>0 && <><Field htmlFor={"master-"+e.id} label={t("Одобренный мастер этого прогона","Approved master for this run")}>
+    {!e.brief?.monetization && e.run_id && masterChoices.length>0 && <><Field htmlFor={"master-"+e.id} label={t("Одобренный мастер этого прогона","Approved master for this run")}>
       <select className="input" id={"master-"+e.id} value={master?selected:""} onChange={ev=>setSelected(ev.target.value)}>
         <option value="">{t("Выберите мастер","Choose a master")}</option>
         {masterChoices.map(m=><option key={m.artifact_id} value={selection(m)}>{m.label} · {m.sha256.slice(0,12)}</option>)}</select></Field>
