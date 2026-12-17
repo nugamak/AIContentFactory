@@ -15,7 +15,7 @@
 .kd-mask { width: 68%; overflow: hidden; }
 
 @media (prefers-reduced-motion: no-preference) {
-  @supports (mask-image: url("./kd.svg")) {
+  @supports (mask-image: linear-gradient(transparent, black)) {
     .kd-shine {
       position: absolute;
       inset: 0;
