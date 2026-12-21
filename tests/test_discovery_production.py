@@ -43,18 +43,30 @@ def items(s2):
     return [SimpleNamespace(**item_row(s2, i["id"]), created_by=None, version_no=None) for i in s2.items]
 
 
-def test_prepare_can_only_seed_one_exact_v1_and_replay_it(s2, monkeypatch):
+@pytest.mark.parametrize("with_captions", [False, True])
+def test_prepare_can_only_seed_one_exact_v1_and_replay_it(s2, monkeypatch, with_captions):
     # The transfer and lease checks have separate tests. Exercise real S2 persistence here.
     clips = items(s2)
     assert len(clips) > 1
     chosen = clips[1]
     ctx = context(s2)
-    monkeypatch.setattr(production, "_bound", lambda conn, ctx: (rule(), clips))
+    selection = rule()
+    if with_captions:
+        selection = acquisition.CaptionedReviewClip(**{**selection.model_dump(), "version": 2, "captions": "PRESET"})
+    monkeypatch.setattr(production, "_bound", lambda conn, ctx: (selection, clips))
     monkeypatch.setattr(production, "_eligible", lambda edit, rule: edit["item_id"] == chosen.id)
     result = production.prepare(ctx)
     assert result["clip_id"] == chosen.id
     version = version_row(s2, result["edit_id"])
     assert version["version_no"] == 1 and version["created_by"] == production.ACTOR
+    payload = version["payload"]
+    assert payload["captions"]["enabled"] is with_captions
+    assert payload["range"]["start_us"] == chosen.source_start_us
+    assert payload["range"]["end_us"] == chosen.source_end_us
+    if with_captions:
+        assert service.captions.valid(payload["captions"])
+    else:
+        assert payload["captions"] == {"enabled": False}
     assert len(render_jobs(s2)) == 1
     chosen.current_edit_version_id = version["id"]
     chosen.created_by, chosen.version_no = production.ACTOR, 1
@@ -94,3 +106,38 @@ def test_old_permission_fingerprint_is_preserved():
     original = acquisition.ingest.request_sha256({"origin": cfg.origin, "version": 1, "item": before})
     assert acquisition._fingerprint(cfg, permission) == original
     assert acquisition._fingerprint(cfg, permission.model_copy(update={"review_clip": rule()})) != original
+
+
+def test_preset_requires_a_distinct_explicit_permission():
+    cfg = SimpleNamespace(origin="http://127.0.0.1:8001", profile_version=1)
+    legacy = dict(external_id="example1234", sha256="d"*64, size=1, max_seconds=10,
+                  expires_at="2031-01-01T00:00:00Z", rights_class="OWN", basis="Owned",
+                  evidence="Test", use="CLIP_ONLY", review_clip=rule().model_dump())
+    plain = acquisition.Permission(**legacy)
+    assert plain.model_dump(mode="json") == legacy
+    expected = acquisition.ingest.request_sha256({"origin": cfg.origin, "version": 1, "item": legacy})
+    assert acquisition._fingerprint(cfg, plain) == expected
+    for bad in ({"version": 2}, {"captions": "PRESET"}, {"version": 2, "captions": True},
+                {"version": 2, "captions": "CUSTOM"}):
+        with pytest.raises(ValueError):
+            acquisition.Permission(**{**legacy, "review_clip": {**legacy["review_clip"], **bad}})
+    captioned = acquisition.Permission(**{**legacy, "review_clip": {
+        **legacy["review_clip"], "version": 2, "captions": "PRESET"}})
+    assert acquisition._fingerprint(cfg, captioned) != expected
+    assert acquisition.Permission.model_validate_json(captioned.model_dump_json()) == captioned
+
+
+def test_caption_preset_failure_does_not_commit_a_plain_clip(s2, monkeypatch):
+    selection = acquisition.CaptionedReviewClip(**{**rule().model_dump(), "version": 2, "captions": "PRESET"})
+    clips = items(s2)
+    monkeypatch.setattr(production, "_bound", lambda conn, ctx: (selection, clips))
+    monkeypatch.setattr(production, "_eligible", lambda edit, rule: True)
+
+    def unknown(*args):
+        raise ValueError("Unavailable preset")
+
+    monkeypatch.setattr(service.captions, "resolve", unknown)
+    with pytest.raises(PermanentJobError, match="CAPTION_PRESET_UNKNOWN"):
+        production.prepare(context(s2))
+    assert not render_jobs(s2)
+    assert all(not item_row(s2, c.id)["current_edit_version_id"] for c in clips)

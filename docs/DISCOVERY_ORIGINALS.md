@@ -72,3 +72,35 @@ This is a local speech filter. It matches all of one to eight separate alphanume
 The S1 quality transaction schedules one CPU job for the original. It requests the highest-ranked matching QA-passing suggestion through the existing S2 renderer. The original, its permission, profile, account, job lease and item versions are checked again at the S2 transaction. The first request creates the immutable seed edit with actor `policy:discovery-review-v1` and reserves its render together. A lost completion acknowledgement reuses this edit. No Review decision is recorded. No subsequent suggestion is rendered automatically.
 
 Discovery links to the selected clip. Check the actual render status and play the master in Review. If a user has started editing or no suggestion matches, the alternatives remain in Review. Terminal render failures use the usual Review recovery. This setting applies to new sources only. Existing transfers keep their original identity when the optional member is omitted. Editing a grant is not a request to process an existing source again.
+
+### Shorts with timed captions
+
+For a **new** permitted original, choose the checkbox «Добавить субтитры из расшифровки в первый мастер Review» in the existing desktop grant dialog. It starts off. Confirm the selected account, origin, exact hash, use and subtitle choice. The equivalent opt-in member in a trusted grant is
+
+```json
+"review_clip": {
+  "version": 2,
+  "min_seconds": 20,
+  "max_seconds": 35,
+  "topic_words": ["игра", "маршрут"],
+  "captions": "PRESET"
+}
+```
+
+The grant format changes. The first edit still has version number one. Only the explicit v2 preset request can seed a captioned edit. Existing v1 grants keep their original fingerprint and defaults. Switching an existing permission in place is refused. For an existing master, edit captions in Review and save a new edit. The subtitle style and font digest come from the same supported, frozen run preset as manual caption activation. Failure to resolve the preset leaves the suggestion untouched. The queue checks the original grant and snapshot again in the existing transaction that persists the edit and reserves its render. No extra job type or publication action.
+
+### Windows source acceptance · 21 December 2026
+
+Run with the project's Windows test environment, FFmpeg and ffprobe. The form check needs Tk. Use an isolated test directory with no provider credentials.
+
+```powershell
+python -B -m pytest -q tests/test_discovery_production.py tests/test_discovery_original.py tests/test_desktop_discovery.py tests/test_review_s21.py
+python -B -m pytest -q -s tests/acceptance_discovery_form.py
+python -B -m pytest -q -s tests/acceptance_discovery_recipe.py
+```
+
+- Baseline [8cd4adaa](https://github.com/nugamak/AIContentFactory/tree/8cd4adaa30a3e4d5923a530bd48417f342657154). The saved YouTube fixture for `gaming` yielded six candidates. Chose the synthetic clutch-round entry `fxVideo0001` because only it has a corresponding generated file and a test editing grant. No inference of popularity. Source SHA-256 `faa999d56a7c5cf21340b952a1c810dee0f79a998eea06acb0cb1095c8c30fcf`. The two runs used identical bytes. A public match alone, expired grant or foreign account started no transfer. Repeated registration used one job and one GET from the test loopback origin.
+- A harness that omitted the supervisor's maintenance pass stopped after preview. Including the same `transition.reconcile_fanout` as production then produced the master. The automatic v1 policy kept captions disabled, so the exact version's SRT correctly returned 409. Control artifact `01MABNCX1HMVT5YHZ8ZPR165MJ`, SHA-256 `decacca5f9ec53a972052b8ea77005b37035373fd49f82b1bd01e66ec63bb772`.
+- Opt-in v2 fixture through the same workers and maintenance call. Scan `01MABNJAXMTCJGCPD8ZW03MJ25`, observed at `2026-12-21T06:45:33.540378+00:00`. S1 and S2 processed 0.125–31.810 s. Edit `01MABNKAX602CAYVPMZY6WXHK0` returned 200 and 21 SRT blocks containing all 63 scripted words in order. SRT SHA-256 `341c008117ebe9e0345a5c21e3e4099428f52a6245ea02d1a3373448e3813b4a`. Exact Review master `01MABNNJB8W172A3ED3QQQDB1Q`, SHA-256 `e4b939e464d4223ee68f7dc0f39c669784644d45f08542f2cd52eb52808cab7f`. A second account received 404. No decision or publication.
+- Both renders have 951 H.264 frames at 1080×1920, a 31.700 s video track and a 31.685 s stereo 48 kHz audio track starting at zero. Checked all 1,487 AAC packet payload digests, PTS, DTS and durations in stream time base 1/48000. The SHA-256 of the sorted-key JSON packet list was `cebc3dee19ba275593cf90988a4dc2f27fc017e61f62c59a28c6c943ad28c4f7` in both runs. Extract frames at 1.0 and 2.1 s. The first cue is visible only in the opt-in frame, neither has text in the gap. To reproduce the control, use version 1 without the captions key in a fresh test directory and expect 409 at the SRT check. Do not change the stored grant.
+- Local tests passed 70 targeted cases. Both checkbox states were exercised with a hidden Tk window and confirmation cancelled. The separate positive integration test called the grant function and reopened the API. Its fixture uses an owned moving pattern, a tone and stub ASR. Search data, VAD and words are simulated. The actual worker loop is driven by the test. This does not certify native ASR, installed Factory.exe, a live provider, an unattended supervisor, a shared Builder node, speech quality or an approval. No new dependency or media distribution. Existing font and FFmpeg packaging rules remain.

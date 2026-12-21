@@ -112,7 +112,8 @@ def prepare(ctx):
                 continue
             result = service.request_render(ctx.engine, paths, account, clip.id, edit_version_id=None,
                                             tools=ffmpeg.locate(ctx.settings.ffmpeg_candidates()),
-                                            actor=ACTOR, fence=guard)
+                                            actor=ACTOR, fence=guard,
+                                            seed_captions=isinstance(rule, acquisition.CaptionedReviewClip))
             return {"clip_id": clip.id, "edit_id": result["approval_render"]["edit_version_id"]}
     except service.ReviewError as exc:
         raise PermanentJobError(exc.code) from None
