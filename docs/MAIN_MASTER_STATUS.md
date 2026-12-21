@@ -243,3 +243,143 @@ No clean-machine, owner listening, model or public release claim.
 - [CI 615](https://github.com/nugamak/AIContentFactory/actions/runs/50743381521)
   on #317 confirmed Windows 3111 passed / 22 skipped, Ubuntu 3103 / 30,
   Web UI 274 / 1. Those results do not qualify a downstream candidate.
+
+## 2026-12-21 · Discovery, account schedules and reusable checks
+
+This entry supplements the inventory above. It does not change the shipping
+baseline. Main still resolved to `8cd4adaa30a3e4d5923a530bd48417f342657154`.
+The stacked integration order is [#315](https://github.com/nugamak/AIContentFactory/pull/315)
+→ [#317](https://github.com/nugamak/AIContentFactory/pull/317)
+→ [#319](https://github.com/nugamak/AIContentFactory/pull/319)
+→ [#321](https://github.com/nugamak/AIContentFactory/pull/321)
+→ [#323](https://github.com/nugamak/AIContentFactory/pull/323)
+→ [#325](https://github.com/nugamak/AIContentFactory/pull/325).
+The #325 head includes the original [#320](https://github.com/nugamak/AIContentFactory/pull/320)
+at `c4d86416d6006e2ec2076deda01357f8dbd52b09`. Preserve its provenance.
+Do not apply that change a second time. Recalculate the final tree, reviews
+and checks before any integration into main.
+
+| Stage · owner · priority | State · evidence | Dependency, result and next step |
+| --- | --- | --- |
+| 3.1 · main + design · P0 | IN_PROGRESS · CI_VERIFIED for #319 | [CI 617](https://github.com/nugamak/AIContentFactory/actions/runs/50744788117) checked `6aa4eec13b1fc8db88af1f69a3c5fe64f6e0f2c7` on all jobs. Windows 3116 passed / 22 skipped, Ubuntu 3108 / 30, browser 274 / 1. Design owns the consumer, including UI scale and exact navigation. |
+| 4.1 + 8.2 · main + OSS · P1 | IN_PROGRESS · INSTALLED_VERIFIED for one captioned short | #325 adds the v2 opt-in of #320 to #323 and uses the existing loopback client for the acceptance script. v1 stays unchanged. Test a new permitted source with an unavailable mirror and another allowed profile before broadening. |
+| 1.2 · OSS + main · P0 | REUSE · OFFLINE_MOCK | [#318](https://github.com/nugamak/AIContentFactory/pull/318) includes isolated transport probes. The 65 checks below exclude the optional SDK transport probe. Local executable selection stays server-owned. Do not mark an arbitrary MCP server trusted or expose a user shell. |
+| 5.1 · OSS + main · P1 | IN_PROGRESS · OFFLINE_MOCK | [#322](https://github.com/nugamak/AIContentFactory/pull/322) covers seven destinations and partial outcomes. Separate a known failure from an unknown outcome across restart. Keep real delivery blocked and preserve WHOLE_PUBLICATION_UNAVAILABLE. |
+| 6.1 · OSS + main · P1 | IN_PROGRESS · LOCAL_REAL render + OFFLINE_MOCK sources and delivery | [#324](https://github.com/nugamak/AIContentFactory/pull/324) exercises a two-source correction fixture in a disposable test DB. Add source review and a user flow only through existing contracts. No live RSS or news product claim. |
+
+### 4.1 · From a permitted local original to a captioned short
+
+- Installed private Windows candidate `7c5330abd6b20abe8a71b879e8bfb5d6886123dc`,
+  tree `c7b03d00298d0c9ed7146ae815661f5e84d12e05`. Factory.exe SHA-256
+  `2866f2e08761f94b80c4b2a917b53faad4b7246c60e7bd59a62469f0651aa046`.
+  Factory.zip SHA-256 `88a8c5e63acc49c8d4ed0371510fdda167e640c8a340b9d31558df2cef7cbe50`.
+- On the same Windows PC in a new Cyrillic folder, start Discovery for
+  one session. Preseed a disposable scheduled profile, fixture metadata,
+  a temporary clip-only grant and a digest-addressed mirror on loopback.
+  The original was a test montage with synthetic eSpeak NG speech. Its
+  SHA-256 was `7ab2f0aff23b01fa02c2a9076a8b943bc6582a80ee3a74f2bc2034ece0a04760`.
+  The account and route were isolated. No channel connected. The scheduled
+  worker made exactly one GET for the media. This does not test operator
+  setup of a live mirror or an external video downloader.
+- Opt in to preset captions with the v2 rule in [Discovery originals](DISCOVERY_ORIGINALS.md).
+  The duration bounds were 18 to 24 seconds. Topic words were sailing,
+  game and phone. CPU small INT8 on existing verified faster-whisper
+  revision `536b0662742c02347bc0e980a01041f333bce120` returned 292 timed
+  words in 59.90 s. Three candidates, one edit, 12 jobs with one attempt
+  each, 214.757 s from first job start to last finish, excluding install.
+  No worker was triggered manually. The installed run used a preconfigured
+  grant. The permission form was checked separately from source.
+- In Edge open Discovery → the selected clip → the current master in Review.
+  After closing the app choose the session again, then repeat. Both muted
+  playbacks reached the end. The same MP4 and SRT downloaded twice and
+  the other account received 404 for each. No additional job, source GET,
+  decision, publication attempt or chargeable AI call. The nine rows in
+  the isolated quota ledger are not evidence of external quota usage.
+- Source video 97.958 s at 24 fps and audio 97.373 s. The selected
+  interval was 0–21.090 s. The last timed word ended at 20.640 s and
+  the next began at 22.060 s. All 73 words matched the authored line
+  after normalizing case and punctuation. SRT had 21 ordered cues.
+  This single synthetic example does not qualify human speech.
+- MP4 1080×1920 H.264, 634 frames at 30 fps, 21.133 s. Stereo AAC
+  48 kHz, 21.090 s. Decoding the same range yielded 507 source frames
+  and `fps=30` alone yielded 634. The 43 ms video tail was reproducible.
+  Mono 16 kHz audio lag was zero samples against the source in six 600 ms
+  windows with a ±100 ms search. No listening or quality rating is inferred.
+- Private owner kit `KadrDeck-Shorts-325/OPEN.html` includes the source,
+  short, sidecar, timing details and the exact binary inventory. Verified
+  13 checksums and 11 local links. The offline gallery test initially
+  sampled a stalled first frame after a fixed delay. Waiting for decoded
+  progress worked. Widths of 1366, 390 and 320 px had no horizontal
+  overflow and the local gallery made no external requests.
+  MP4 SHA-256 `1abca1b812ad18697ffd48dbae94a4d8e1f9a6193e7f884074df622208cefb5e`.
+  SRT SHA-256 `68074ffabd462d66af02360be29e79bac2e5109c08b1e4d00d1f79d16a5f9b82`.
+- [CI 618](https://github.com/nugamak/AIContentFactory/actions/runs/50746357613)
+  on the original #320 failed on Windows with DISK_CRITICAL. The stack
+  already isolates the runner's free space and explicitly proves the
+  real pre-fetch rejection. No production limit was changed. The first
+  combined rehearsal also observed a transient FFMPEG_MISSING during
+  quality checks with no established cause. A subsequent real render
+  exposed the testserver Host rejection. Keep the guard and test via
+  the shared loopback client. Twelve Windows checks passed on 9949bb3.
+  The synchronized parent changes only the library test and journal.
+  Track [CI 623](https://github.com/nugamak/AIContentFactory/actions/runs/50751654301)
+  and [CI 624](https://github.com/nugamak/AIContentFactory/actions/runs/50752668728)
+  independently from desktop evidence.
+
+### 1.2, 5.1 and 6.1 · Joint qualification only
+
+The #318 → #322 → #324 history is preserved in merge
+`291688683cd2150e0d0c39e7a4a6732d102a37d9`. The only compatibility change
+was the test client import in `a4f40e8df5eae059650a3a5cef009aedda6f27f5`.
+No runtime or installed payload difference from #325. The OSS results
+remain in [AUTONOMOUS_STATE](oss/AUTONOMOUS_STATE.md). The latest graph
+and editor work remains with design. Do not merge unrelated UI branches.
+
+```text
+python -m pytest -q tests/acceptance_discovery_recipe.py tests/test_discovery_production.py tests/acceptance_discovery_form.py tests/test_review_offer_check.py
+python -m pytest -q tests/test_oss_news_fixture.py tests/test_oss_reuse_inventory.py tests/test_shortimize_observation.py tests/acceptance_daily_connections.py tests/acceptance_mixed_destinations.py tests/acceptance_news_fixture.py
+```
+
+The second command passed 65 Windows checks with one Starlette client
+deprecation warning. The synthetic news fixture rendered a real clip,
+SHA-256 `0ea5a247f6eb90b85995c326837c9d3580f042338bc51c7a27a0221b7562e20f`,
+matching the independent OSS result. The mock request required the test
+database's synthetic decision. No owner decision was created. Neither this
+nor the mixed mock deliveries are installed-app or live social evidence.
+
+### 3.2 · Installed dual-account scheduler · main · P0 · IN_PROGRESS
+
+On the exact #325 package copied from the owner kit, use a second empty
+local profile with the CPU-only launcher in a Cyrillic directory. Through
+the local API seed two fictional characters and one three-shot storyboard
+per test account. In Edge use Daily for each profile. Select its own v1
+storyboard, enable preparation, enter its own topic and save a common due
+minute. Keep automatic generation off. Only two browser writes occurred,
+both profile PUTs. Never press Prepare or Run.
+
+- At 12:59 Asia/Tashkent, without a clock override, both
+  `s3.daily.plan` jobs started within 2.1 s. The same CPU worker produced
+  two independent 15 s 180×320 **MOCK_TIMING** previews. In this mode
+  the test covers scheduling and the shared worker. It cannot prove AI
+  generation, final masters, account links or automatic publication.
+- Open each preview from Daily and compare its downloaded SHA-256 with
+  the saved entry. Both cross-account reads returned 404. The two next
+  plan jobs were due the following day at 12:59. Stop the app, launch
+  Factory.exe again and reload both pages. No browser writes on reopen.
+  The two job snapshots matched, including IDs, results and attempts.
+  There were four completions on first attempts and two future jobs.
+  No AI, decisions, publications or publication attempts.
+- The gaming preview SHA-256 was
+  `96b8fa1370f6834322f18424a8572af15b9739815a857fc3ecc7ff7717a9b146`.
+  The food preview was
+  `3aaf1127c426c29523b41d4b2bb686fd00e7141ce64fb5c51666b876a83a5b83`.
+- Related clock-controlled loss, pause, replay and DST checks live in
+  `tests/test_control_page.py` and `tests/test_daily_slots.py`. Do not
+  conflate simulated loss with the real clean process restart above.
+  The PC and app must stay on. Select stages for each new session.
+  Windows autostart and independent clean-machine setup remain unverified.
+
+[CI 619](https://github.com/nugamak/AIContentFactory/actions/runs/50746807786)
+verified checkout `05a511025cd2fab0d76b80a0e216a5748e843dc6` for #321.
+Windows 3122 passed / 22 skipped, Ubuntu 3114 / 30 and web 276 / 1.
+Check results for later commits on their own candidate trees.

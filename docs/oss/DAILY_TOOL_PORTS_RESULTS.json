@@ -1,0 +1,280 @@
+{
+  "date_utc": "2026-12-21",
+  "system": "Windows x64, Python 3.11.14, FFmpeg 9.0.2-essentials_build-www.gyan.dev",
+  "scope": "Synthetic inputs, in-process ASGI and real CPU workers. No approval or external request.",
+  "external_usd": 0,
+  "main": {
+    "commit": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+    "pytest_seconds": 53.83,
+    "events": [
+      {
+        "job": "01MABM983BT5JB6F101B62VB3Q",
+        "packet": "1d2ff7ad682aa5679f6759872d3a1a5b60ed9e1ee378a5b309312f072bc6b244",
+        "output": {
+          "sha256": "4da921c70cea986d7d803b7da63ae69db60d421c73f1e541f359e07e15e5a700",
+          "size_bytes": 48143
+        },
+        "media": {
+          "video_packets": "015ef2a61f5bbcac99c2b475ab476d99881b9af38b5aabfa9f6b5d8210f81cdd",
+          "channels": 1,
+          "bps": 13043,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 360,
+          "sample_count": 720000
+        }
+      },
+      {
+        "run_id": "01MABM9DB5S71T6BP620648AQM",
+        "item_id": "01MABM9DB5S71T6BP620648AQN",
+        "edit_version_id": "01MABM9DB5S71T6BP620648AQP",
+        "artifact": "01MABMACGC1RP8YVCQK0NJA0TP",
+        "sha256": "0f97c98b5641501ec64f423364ba48afc2470adcf9676dfde481299b098697e1",
+        "media": {
+          "video_packets": "6f298588df891ae94c4353bc8b0c82f45ec30cfd1ab3b06ef24b17698ae50e40",
+          "channels": 2,
+          "bps": 18351,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      }
+    ]
+  },
+  "candidate": {
+    "commit": "f399e715578b75c7e034f27da8fc70b83faf24f0",
+    "pytest_seconds": 107.12,
+    "events": [
+      {
+        "job": "01MABMP1WF1NQCA4XSGBQ1QGQS",
+        "packet": "88c884630e8eb906042edca80709d9deca259e07d5a0d561bbce7edc771cff69",
+        "output": {
+          "sha256": "4da921c70cea986d7d803b7da63ae69db60d421c73f1e541f359e07e15e5a700",
+          "size_bytes": 48143
+        },
+        "media": {
+          "video_packets": "015ef2a61f5bbcac99c2b475ab476d99881b9af38b5aabfa9f6b5d8210f81cdd",
+          "channels": 1,
+          "bps": 13043,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 360,
+          "sample_count": 720000
+        }
+      },
+      {
+        "job": "01MABMPAXYSV5E247XXHFZCGKW",
+        "packet": "88c884630e8eb906042edca80709d9deca259e07d5a0d561bbce7edc771cff69",
+        "output": {
+          "sha256": "20eea7c55aafc7d0075cb7ccdd349ac0c69049fb7bd648067814c53f9b4dfecf",
+          "size_bytes": 55493
+        },
+        "media": {
+          "video_packets": "015ef2a61f5bbcac99c2b475ab476d99881b9af38b5aabfa9f6b5d8210f81cdd",
+          "channels": 1,
+          "bps": 16957,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 360,
+          "sample_count": 720000
+        }
+      },
+      {
+        "connection": "ffmpeg-aac96",
+        "job": "01MABMPAXYSV5E247XXHFZCGKW",
+        "pin": {
+          "version": 1,
+          "sha256": "aff8536566fff2d6584d91eb1b04edb3853439f1e91f50ac6183aaae7174fadb",
+          "source_job_id": "01MABMP1WF1NQCA4XSGBQ1QGQS",
+          "source_sha256": "4da921c70cea986d7d803b7da63ae69db60d421c73f1e541f359e07e15e5a700",
+          "connection_id": "ffmpeg-aac96",
+          "tool_id": "daily.finalize",
+          "capability_sha256": "c30bc470cbca4e9690f39f4b8d146188a45174d72908d880867b3a48d506e534",
+          "audio_kbps": 96
+        },
+        "actual_rate_arg": "96k",
+        "actions": [
+          "reuse",
+          "reuse",
+          "reuse"
+        ]
+      },
+      {
+        "run_id": "01MABMPJDMZVYF6TEKHQM8FFEH",
+        "item_id": "01MABMPJDMZVYF6TEKHQM8FFEJ",
+        "edit_version_id": "01MABMPJDMZVYF6TEKHQM8FFEK",
+        "artifact": "01MABMQCKPR87X68ZEJN8EMDX0",
+        "sha256": "adbdcf6af8361ce974ab6ccef01e0fbb9b8dcb5b4553b1034f6f19245b023603",
+        "media": {
+          "video_packets": "6f298588df891ae94c4353bc8b0c82f45ec30cfd1ab3b06ef24b17698ae50e40",
+          "channels": 2,
+          "bps": 21401,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      },
+      {
+        "job": "01MABMQNBG6VJTKDE4DTSSC58D",
+        "packet": "88c884630e8eb906042edca80709d9deca259e07d5a0d561bbce7edc771cff69",
+        "output": {
+          "sha256": "8f489c67123cd41479fa71bdd8551710c665d86378710f95346be6612ad51ff8",
+          "size_bytes": 62240
+        },
+        "media": {
+          "video_packets": "015ef2a61f5bbcac99c2b475ab476d99881b9af38b5aabfa9f6b5d8210f81cdd",
+          "channels": 1,
+          "bps": 20551,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 360,
+          "sample_count": 720000
+        }
+      },
+      {
+        "connection": "ffmpeg-aac128",
+        "job": "01MABMQNBG6VJTKDE4DTSSC58D",
+        "pin": {
+          "version": 2,
+          "sha256": "53c39bf797fa7a564ccdd525a65ed0107817a1ed716a750cbf5879451bdff29b",
+          "source_job_id": "01MABMP1WF1NQCA4XSGBQ1QGQS",
+          "source_sha256": "4da921c70cea986d7d803b7da63ae69db60d421c73f1e541f359e07e15e5a700",
+          "connection_id": "ffmpeg-aac128",
+          "tool_id": "daily.finalize",
+          "capability_sha256": "d17844c1d818bc54f5ea0456a28c90885505ac96680e51171f71f0eb5cdd3545",
+          "audio_kbps": 128
+        },
+        "actual_rate_arg": "128k",
+        "actions": [
+          "reuse",
+          "reuse",
+          "reuse"
+        ]
+      },
+      {
+        "run_id": "01MABMQWBFTVC6BJXHEDAGJCAZ",
+        "item_id": "01MABMQWBFTVC6BJXHEDAGJCB0",
+        "edit_version_id": "01MABMQWBFTVC6BJXHEDAGJCB1",
+        "artifact": "01MABMRN2VB7H9A69SVMF8JEGM",
+        "sha256": "34120ef11ef8703ee6318d1ff4af68fef2e9f6ddc05cda7c67bcc65eccaa64a8",
+        "media": {
+          "video_packets": "6f298588df891ae94c4353bc8b0c82f45ec30cfd1ab3b06ef24b17698ae50e40",
+          "channels": 2,
+          "bps": 23195,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      }
+    ]
+  },
+  "transport": {
+    "sdk": "2.3.0",
+    "python": "3.11.14",
+    "cases": [
+      {
+        "transport": "stdio",
+        "tool": "read_fixture_receipt",
+        "mode": "legacy",
+        "remote_refusals": 4,
+        "catalog_refusals": 2,
+        "sdk_extra_field_rejected": false,
+        "local_request_refusals": 5,
+        "output": {
+          "sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5",
+          "size_bytes": 22
+        },
+        "narrow_schema": {
+          "properties": {
+            "source_job_id": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Source Job Id",
+              "type": "string"
+            },
+            "source_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_job_id",
+            "source_sha256"
+          ],
+          "type": "object",
+          "title": "read_fixture_receiptArguments"
+        }
+      },
+      {
+        "transport": "streamable-http-loopback",
+        "tool": "read_fixture_receipt",
+        "mode": "legacy",
+        "remote_refusals": 4,
+        "catalog_refusals": 2,
+        "sdk_extra_field_rejected": false,
+        "local_request_refusals": 5,
+        "output": {
+          "sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5",
+          "size_bytes": 22
+        },
+        "narrow_schema": {
+          "properties": {
+            "source_job_id": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Source Job Id",
+              "type": "string"
+            },
+            "source_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Source Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_job_id",
+            "source_sha256"
+          ],
+          "type": "object",
+          "title": "read_fixture_receiptArguments"
+        }
+      }
+    ],
+    "live_account": false,
+    "actual_media": false,
+    "external_cost_usd": 0
+  }
+}
