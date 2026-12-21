@@ -1,0 +1,18 @@
+{
+  "fixture_only": true,
+  "source": "faa999d56a7c5cf21340b952a1c810dee0f79a998eea06acb0cb1095c8c30fcf",
+  "master": {
+    "item_id": "01MABNJFPR9W56QHBY29BS1NJ9",
+    "edit_id": "01MABNKAX602CAYVPMZY6WXHK0",
+    "artifact_id": "01MABNNJB8W172A3ED3QQQDB1Q",
+    "decision_id": "01MABSMAWPFMPE1PNJ9J33SEAT",
+    "sha256": "e4b939e464d4223ee68f7dc0f39c669784644d45f08542f2cd52eb52808cab7f",
+    "rights_version": 2
+  },
+  "before": [
+    "RIGHTS_UNKNOWN",
+    "SOCIAL_APPROVAL_OR_RIGHTS_CHANGED"
+  ],
+  "job": "01MABSMB7R0EBCTNXZ2BB17TM8",
+  "receipt": "mock:X:981112033993146376"
+}

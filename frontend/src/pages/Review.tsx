@@ -13,6 +13,7 @@ import { Transcript } from "../review/Transcript";
 import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
 import { OfferCheck } from "../review/OfferCheck";
+import { MasterPlaybackCheck } from "../review/MasterPlaybackCheck";
 import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
@@ -477,6 +478,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           : <p className="review-muted review-player-hint">{whole
             ? lang === "ru" ? "Подготовьте master и воспроизведите его перед одобрением." : "Render the master and play it before approving."
             : c.previewHint}</p>}
+        {videoMode === "master" && masterSelected && src && !mediaFailed &&
+          <MasterPlaybackCheck key={playbackIdentity} player={video} ru={lang === "ru"} />}
         {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
