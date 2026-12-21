@@ -183,3 +183,59 @@ Keep #291's offer and master checks separate from display and generation rights.
 Keep publication and exact owner decisions outside these tests. The OSS #295
 spot and #302 transcript work are separate acceptance tracks. Neither enables
 new advertising or upload capabilities here.
+
+## H. Saved Daily edition and a replaceable local finalizer
+
+The first projection is deliberately closed. A saved assembly is a recipe for
+its selected takes, grants, speech, captions and overlay. It is not a license
+to publish. The operator chooses a connection in Daily, saves a version and
+explicitly runs it. Reopen an older version using its own pin. No implicit
+fallback or transmission of media.
+
+GET `/api/accounts/{slug}/connections/tools` returns `schema=factory.tools/1`,
+`checked_at` (UTC) and `tools`. Match `tool_id=daily.finalize` and
+`connection_id=ffmpeg-aac96` or `ffmpeg-aac128`. These are two local
+configurations of the same installed FFmpeg, mono AAC at 96 or 128 kb/s.
+Use `capability_sha256` for identity and `readiness=READY` for selection.
+A zero external charge is explicit. Unknown cost does not count as zero.
+
+Both configurations declare the following JSON Schema ports. Project only
+the two named output fields from a **completed**, validated assembly receipt.
+The existing Job id and receipt remain the execution envelope.
+
+```json
+{
+  "input_schema": {
+    "type": "object", "additionalProperties": false,
+    "required": ["source_job_id", "source_sha256"],
+    "properties": {
+      "source_job_id": {"type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"},
+      "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    }
+  },
+  "output_schema": {
+    "type": "object", "additionalProperties": false,
+    "required": ["sha256", "size_bytes"],
+    "properties": {
+      "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "size_bytes": {"type": "integer", "minimum": 1}
+    }
+  }
+}
+```
+
+Under `/api/accounts/{slug}/social/daily/entries/{entry_id}/assembly` use
+
+- GET `/workflow` for saved versions, newest first.
+- POST `/workflow` with both input fields, `connection_id`, `capability_sha256`,
+  `expected_version` (zero initially), `confirmed=true`, and
+  `max_external_cost_usd_micros=0`. Saving queues nothing.
+- POST `/workflow/run` with `version`, `sha256`, the same explicit confirmation
+  and zero ceiling. Follow the returned `job_id` using ordinary Daily status,
+  video, receipt and whole Review. Do not copy any Review decision.
+
+Use the original saved edition as input for both versions, never a chain of
+transcoded intermediates. Distinguish reuse of selected assets from measured
+segment cache hits. A cold cache may rebuild segments. Approval, social
+publishing, arbitrary URLs, CLI arguments and provider credentials are
+outside these ports. See [integration status](MAIN_MASTER_STATUS.md).

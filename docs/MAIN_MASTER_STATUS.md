@@ -1,0 +1,93 @@
+# KadrDeck main integration log
+
+## 2026-12-21 · Reconciliation and first executable connection
+
+The shipping baseline is [main 8cd4adaa](https://github.com/nugamak/AIContentFactory/commit/8cd4adaa30a3e4d5923a530bd48417f342657154) with [CI 581](https://github.com/nugamak/AIContentFactory/actions/runs/50032823767).
+The development baseline is [#315](https://github.com/nugamak/AIContentFactory/pull/315)
+at `c3eb4438383f0a086fcbcf40ba1512896c8a8ade` (tree `1fb8ad826f61c123f59e0b3c9e11fe1e92967ef6`).
+It already contains the story and assembly work. The previous installed retake
+check was on 885e4346. Later changes on #315 were test-only. Preserve that
+package and all historical masters. The separate cut experiment b585e411
+is deferred, without installed acceptance.
+
+### Ownership and dependency order
+
+- Main owns backend contracts, integration and release verification. [Contract H](WORKFLOW_CONTRACT.md#h-saved-daily-edition-and-a-replaceable-local-finalizer)
+  is the handoff for OSS and design. No second editor, queue, scheduler or account store.
+- OSS owns [qualification](oss/AUTONOMOUS_STATE.md) and [backlog](oss/AUTONOMOUS_OSS_BACKLOG.md).
+  Accept evidence per adapter. Source review, standalone runs, installed integration
+  and owner decisions are different results. #286 supplies evidence, #289 precedes
+  #296 and #298. Check the original prompt, freezes and both slots on the same candidate.
+- Design owns the shell and Studio. Keep #299 separate until a combined run with the
+  disk fixture fix (9d79f5e). Its Windows Discovery failure was DISK_CRITICAL,
+  Ubuntu and Web passed. #311 must bind saved revisions before it can claim execution.
+- Reconcile #291 with #293 loopback tests and #274 → #302 Review. Offer checks
+  cannot approve a master. Leave #267 for listening and #269 for visual acceptance.
+  Conflicts are for integration branches. Do not edit contributor branches.
+- Integrate in dependency order after checking reviews, exact combined checkout
+  on all three hosted jobs and installed acceptance where applicable. A clean
+  merge calculation or a green branch alone does not qualify a new combination.
+
+### Product sequence
+
+| Area | Keep | Gap and next check |
+| --- | --- | --- |
+| Connections | ProviderRegistry, settings, existing credentials and Daily probes | First trusted local FFmpeg bindings below. Extend with explicit per-account policies and adapter tests before external API or MCP. Unknown cost blocks execution. |
+| Workflows | CreativeVersion, Daily template and story binding, frozen packet, CPU/GPU queue and take cache | Pin input, cost, port and executable identity. Prove save, switch, restart, exact download and rights failure. No arbitrary canvas execution. |
+| Accounts | ContentAccount, separate destinations, account limits, kill switch, slots, supervisor | Show live state for several profiles and exercise 10/40/100 offline. Confirm fairness, failures, retries and DST separately from posting. |
+| Pipelines | Discovery, ingest, ASR, Shorts, owned Daily, FFmpeg and Review | Qualify editable recipes with one allowed source at a time. Start with Daily and Shorts. News sources and ad material require provenance and expiry checks. |
+| Distribution | Social Hub schedules, receipts, budgets, decision bound to exact bytes | Mock routing only. Preserve WHOLE_PUBLICATION_UNAVAILABLE. Official accounts, scopes, quotas, consent, reconciliation and owner permission remain gates. |
+| Release | Loopback guards, local setup and backups | Test a separate installed profile. App and host stay on, stage choices repeat after restart. No clean-machine, Windows autostart, public release or revenue claim. |
+
+### Snapshot of open work
+
+110 open PRs at discovery, 49 heads already ancestors of main. Earlier heads already reachable from main are SUPERSEDED for integration. Other pre-265 branches are DEFER pending a specific dependency.
+
+SUPERSEDED · #173, #168, #125, #99, #98, #95, #94, #93, #92, #91, #90, #89, #88, #86, #85, #84, #83, #82, #81, #80, #79, #78, #77, #76, #75, #74, #73, #72, #71, #70, #69, #67, #66, #65, #64, #63, #62, #59, #58, #56, #55, #54, #53, #52, #51, #50, #49, #48, #46
+
+DEFER · #201, #200, #199, #193, #188, #187, #186, #184, #158, #153, #152, #150, #147, #146, #144, #143, #140, #137, #136, #135, #134, #131, #130, #68
+
+For recent work, tree columns show merge-tree results against main and
+the #315 stack. “ancestor” means the commit is already included there.
+CI links refer to the recorded head on its original base only. INTEGRATE
+means queued for combined checks. It is not a merge or release decision.
+
+| PR | Parent | State | Head | CI | Main | Stack | Disposition | Scope |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#265](https://github.com/nugamak/AIContentFactory/pull/265) | main | Ready | 321e098c3f | [530 success](https://github.com/nugamak/AIContentFactory/actions/runs/49372688855) | fb09b4e4 | a29f13d3 | DEFER | OSS · Trace missing dialogue and compare topic-guided S1 cuts offline |
+| [#267](https://github.com/nugamak/AIContentFactory/pull/267) | main | Draft | 8be559a19b | [535 success](https://github.com/nugamak/AIContentFactory/actions/runs/49771953965) | b94c962b | 99a6ad79 | BLOCKED | Review · flag possible speech cuts and show read-only boundary options |
+| [#269](https://github.com/nugamak/AIContentFactory/pull/269) | main | Draft | 68c61776a5 | [538 success](https://github.com/nugamak/AIContentFactory/actions/runs/49795398954) | conflict | conflict | BLOCKED | Build the cinematic Factory landing for original video and rights-cleared Shorts |
+| [#270](https://github.com/nugamak/AIContentFactory/pull/270) | main | Ready | 388c6df464 | [540 success](https://github.com/nugamak/AIContentFactory/actions/runs/49820788151) | d7c036f6 | 0042978c | DEFER | Record account-scoped stem provenance at source import |
+| [#273](https://github.com/nugamak/AIContentFactory/pull/273) | main | Ready | 6bb48ed232 | [544 success](https://github.com/nugamak/AIContentFactory/actions/runs/49839173140) | b8a51a26 | daab0fb5 | ADAPT | Discovery · check a pasted YouTube result before uploading an original |
+| [#274](https://github.com/nugamak/AIContentFactory/pull/274) | main | Ready | a190d46008 | [545 success](https://github.com/nugamak/AIContentFactory/actions/runs/49841751910) | e960a175 | 525ada84 | ADAPT | Review · find Discovery topic words across suggestions and cue the original preview |
+| [#275](https://github.com/nugamak/AIContentFactory/pull/275) | main | Ready | 6be455e750 | [547 success](https://github.com/nugamak/AIContentFactory/actions/runs/49858452527) | 9bc49a79 | a0397894 | DEFER | OSS · diagnose missing speech from the cut itself without subtitles |
+| [#279](https://github.com/nugamak/AIContentFactory/pull/279) | main | Draft | dc0fad9a37 | [565 success](https://github.com/nugamak/AIContentFactory/actions/runs/49955297745) | c12355d9 | ancestor | KEEP | Prototype an opt-in, account-aware Workflow Studio for Factory |
+| [#283](https://github.com/nugamak/AIContentFactory/pull/283) | #279 | Draft | 88c5dace85 | [560 success](https://github.com/nugamak/AIContentFactory/actions/runs/49929558170) | 59b82ff6 | 5dc7de80 | DEFER | Study AI Director in Copilot and document approval boundaries |
+| [#286](https://github.com/nugamak/AIContentFactory/pull/286) | main | Ready | 9d79f5efd9 | [575 success](https://github.com/nugamak/AIContentFactory/actions/runs/49983155827) | 9a7d5101 | 37596446 | INTEGRATE | OSS · verify three KadrDeck monetization workflows offline |
+| [#289](https://github.com/nugamak/AIContentFactory/pull/289) | main | Ready | 1701856487 | [580 success](https://github.com/nugamak/AIContentFactory/actions/runs/50027569081) | 92c88668 | 96697aeb | INTEGRATE | Daily · start three editable original video briefs from an owned prop |
+| [#291](https://github.com/nugamak/AIContentFactory/pull/291) | main | Ready | d784b3ea43 | [579 success](https://github.com/nugamak/AIContentFactory/actions/runs/50027566218) | 85fe2fab | fc5471a2 | ADAPT | Review · check source rights, offer and exact link for the selected master |
+| [#292](https://github.com/nugamak/AIContentFactory/pull/292) | main | Draft | f8f2f593c4 | [587 success](https://github.com/nugamak/AIContentFactory/actions/runs/50042364049) | 46694dc8 | ancestor | KEEP | Daily · rehearse two scheduled original stories for one owned PNG through Review |
+| [#293](https://github.com/nugamak/AIContentFactory/pull/293) | main | Draft | 7def4e4ebc | [588 success](https://github.com/nugamak/AIContentFactory/actions/runs/50045083021) | ee5496b0 | ancestor | KEEP | Desktop · validate loopback requests and filter sensitive diagnostic values |
+| [#294](https://github.com/nugamak/AIContentFactory/pull/294) | #279 | Draft | 0fd6e39c14 | [586 success](https://github.com/nugamak/AIContentFactory/actions/runs/50041969276) | be89e2fc | ancestor | KEEP | Fix Workflow Studio canvas drag, pointer zoom and Fit View |
+| [#295](https://github.com/nugamak/AIContentFactory/pull/295) | main | Draft | 8a28835ed8 | [589 success](https://github.com/nugamak/AIContentFactory/actions/runs/50046042420) | 7795a7bf | d00a9885 | DEFER | test · check a two-second ad break and end card on a Daily Review master |
+| [#296](https://github.com/nugamak/AIContentFactory/pull/296) | #289 | Draft | a0d2e78665 | [590 success](https://github.com/nugamak/AIContentFactory/actions/runs/50046984034) | 659e0a92 | 26594d4b | ADAPT | Creative Library · four Daily recipe types, five original treatments and saved layout briefs |
+| [#297](https://github.com/nugamak/AIContentFactory/pull/297) | #292 | Draft | c1179c38b4 | [591 success](https://github.com/nugamak/AIContentFactory/actions/runs/50060130911) | dc1f7e98 | ancestor | KEEP | Daily · pin one local Studio story to an immutable two-slot workflow |
+| [#298](https://github.com/nugamak/AIContentFactory/pull/298) | #296 | Draft | a4f2eadcd0 | [592 success](https://github.com/nugamak/AIContentFactory/actions/runs/50062352479) | b985d628 | 5a2306d6 | ADAPT | Creative Library · expose bilingual workflow cards and three original editorial treatments |
+| [#299](https://github.com/nugamak/AIContentFactory/pull/299) | main | Draft | 4d475bd999 | [598 failure](https://github.com/nugamak/AIContentFactory/actions/runs/50066629449) | a6e2178f | 66e01e73 | BLOCKED | Separate KadrDeck factory navigation, account tools and management tabs |
+| [#300](https://github.com/nugamak/AIContentFactory/pull/300) | codex/kadrdeck-studio-qualification-base | Draft | 65c840a6dc | [599 success](https://github.com/nugamak/AIContentFactory/actions/runs/50068302735) | d6d3c6f3 | ancestor | KEEP | Studio · compare a checked local story with the owned Daily workflow |
+| [#301](https://github.com/nugamak/AIContentFactory/pull/301) | main | Draft | 4a1cb208e2 | [595 success](https://github.com/nugamak/AIContentFactory/actions/runs/50063997163) | 7419acc6 | ancestor | KEEP | Windows · distinguish cold Wan startup from a failed local process |
+| [#302](https://github.com/nugamak/AIContentFactory/pull/302) | #274 | Draft | b376459afb | [596 success](https://github.com/nugamak/AIContentFactory/actions/runs/50064717587) | 5fc2a001 | 909ccffb | ADAPT | Review · find a phrase, cue the original and stage its word range |
+| [#303](https://github.com/nugamak/AIContentFactory/pull/303) | main | Draft | e2354bd904 | [597 success](https://github.com/nugamak/AIContentFactory/actions/runs/50066449414) | 95073029 | conflict | ADAPT | Daily · preview the exact positive prompt before an owned-object Wan take |
+| [#304](https://github.com/nugamak/AIContentFactory/pull/304) | main | Draft | 68a7b49882 | [600 success](https://github.com/nugamak/AIContentFactory/actions/runs/50068523944) | 59e13bec | ancestor | KEEP | Daily · preview caption edits and show actual segment reuse |
+| [#305](https://github.com/nugamak/AIContentFactory/pull/305) | main | Draft | c92e9f9cbd | [601 success](https://github.com/nugamak/AIContentFactory/actions/runs/50069711705) | fd67d9b4 | ancestor | KEEP | Director · compare Qwen edits against the exact saved shot and reject stale suggestions |
+| [#306](https://github.com/nugamak/AIContentFactory/pull/306) | codex/kadrdeck-workflow-qualification-base | Draft | 69485662cb | [602 success](https://github.com/nugamak/AIContentFactory/actions/runs/50072653384) | aa5817af | ancestor | KEEP | Daily · export the exact project context from Creative Library |
+| [#307](https://github.com/nugamak/AIContentFactory/pull/307) | #305 | Draft | 565e3ec59e | [603 success](https://github.com/nugamak/AIContentFactory/actions/runs/50076936693) | a65625cd | a626b88c | DEFER | Director · reconcile ignored shot cues against a frozen revision |
+| [#308](https://github.com/nugamak/AIContentFactory/pull/308) | #306 | Draft | b949361ddf | [604 success](https://github.com/nugamak/AIContentFactory/actions/runs/50084344988) | 52bab4c2 | ancestor | KEEP | Save one local scene editing skill with versioned Qwen proposals |
+| [#309](https://github.com/nugamak/AIContentFactory/pull/309) | main | Draft | a51fa0e897 | [605 success](https://github.com/nugamak/AIContentFactory/actions/runs/50086559062) | b28e6034 | conflict | DEFER | Daily · compare the selected Wan take with its exact source PNG |
+| [#310](https://github.com/nugamak/AIContentFactory/pull/310) | #298 | Draft | 973c7cc056 | [606 success](https://github.com/nugamak/AIContentFactory/actions/runs/50092332842) | 4ac4b262 | 1ccf81ba | ADAPT | KadrDeck · preview editorial formats and a rights-checked local video showcase |
+| [#311](https://github.com/nugamak/AIContentFactory/pull/311) | #294 | Draft | d9c00a7fa9 | [607 success](https://github.com/nugamak/AIContentFactory/actions/runs/50094034891) | 76fd70ac | ac8648b9 | ADAPT | Workflow Studio preview · local media, reversible editing and large graph panning |
+| [#312](https://github.com/nugamak/AIContentFactory/pull/312) | main | Draft | cd8493c221 | [608 success](https://github.com/nugamak/AIContentFactory/actions/runs/50096406381) | d3ec0a2e | conflict | DEFER | Daily · keep PNG product colour consistent across banner and zoom shots |
+| [#313](https://github.com/nugamak/AIContentFactory/pull/313) | #314 | Draft | 059dd7f9ad | [609 success](https://github.com/nugamak/AIContentFactory/actions/runs/50096417242) | 256d852c | 65a8c411 | DEFER | Creative Library · preview camera and light directions for the selected shot |
+| [#314](https://github.com/nugamak/AIContentFactory/pull/314) | #310 | Draft | b95d07a53c | [610 success](https://github.com/nugamak/AIContentFactory/actions/runs/50096628131) | a2dae26e | 6bba418e | DEFER | Creative Library · inspect materials and affected shots in the current storyboard |
+| [#315](https://github.com/nugamak/AIContentFactory/pull/315) | #308 | Draft | c3eb443838 | [614 success](https://github.com/nugamak/AIContentFactory/actions/runs/50136510693) | 1fb8ad82 | ancestor | KEEP | Daily · replace a linked middle Wan take without changing the saved episode |
+| [#316](https://github.com/nugamak/AIContentFactory/pull/316) | main | Draft | d932ceeba6 | [613 success](https://github.com/nugamak/AIContentFactory/actions/runs/50129629360) | 35e333d2 | conflict | DEFER | Daily · separate a one-off Wan appearance hint from each shot’s action |

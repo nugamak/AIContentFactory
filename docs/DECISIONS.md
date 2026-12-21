@@ -688,3 +688,13 @@ Creative Library against the enabled, owned-artwork Daily profile. Require
 an explicit, account-bound quote confirmation. The existing timer and
 episode coordinator retain all execution authority. No arbitrary graph,
 second queue, generated commands, new publication or release permission.
+
+## 2026-12-21 — first interchangeable connection
+
+Where can a user safely substitute an executor without a new runtime?
+Project the installed FFmpeg as typed account-scoped connections for the
+final audio encode of a saved Daily edit. Keep the existing provider index,
+CreativeVersion, CPU job, lease, segment keys and exact Review. Validate the
+installed build and the saved input at the point of use. Keep the Studio
+story lane separate from this Daily editing operation. The shared boundary
+is [workflow contract H](WORKFLOW_CONTRACT.md).
