@@ -1,3 +1,4 @@
+import { useControl } from "./control";
 import { ChevronUp, Plus, Search, Star, Users } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -50,6 +51,7 @@ export function QuickAccounts({ onNavigate }: { onNavigate: () => void }) {
   const { accounts, slug, section, target } = useCurrentAccount();
   const { isPending, isError } = useAccounts();
   const [open, show] = useState(false);
+  const control = useControl(open);
   const [filter, search] = useState("");
   const [favorites, setFavorites] = useState(pinned);
   const [group, setGroup] = useState(false);
@@ -100,7 +102,7 @@ export function QuickAccounts({ onNavigate }: { onNavigate: () => void }) {
             <div className="kd-profile">
               <Link to={accountPath(a.slug,safe)} onClick={go} aria-current={a.slug === slug ? "true" : undefined}>
                 <span aria-hidden="true">{Array.from(a.name)[0]}</span><div><strong title={a.name}>{a.name}</strong>
-                <small>{status[a.status] ?? "—"} · {a.slug}</small></div>
+                <small>{status[a.status] ?? "—"} · {a.slug} {control.data?.items.get(a.slug)?.jobs[0]?.stage}</small></div>
               </Link>
               <button type="button" aria-pressed={favorites.includes(a.slug)}
                 aria-label={(ru ? "В избранное · " : "Favorite · ") + a.name} onClick={() => {

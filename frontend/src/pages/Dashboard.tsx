@@ -1,3 +1,5 @@
+import { designPreview } from "../layout/QuickAccounts";
+import { ControlCenter } from "../layout/ControlCenter";
 import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAccounts, useConnections, useCosts, useJobs, useRecentErrors, useSystemStatus, useTelemetry, useWorkers } from "../api/hooks";
@@ -371,6 +373,7 @@ export function Dashboard() {
     <>
       <PageHeader eyebrow={fmt.today()} title={d.title} description={d.description}
         actions={<a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a>} />
+      {designPreview && <ControlCenter />}
       <section className="studio-start" aria-labelledby="studio-start-title">
         <div>
           <h2 id="studio-start-title">{d.production}</h2>
@@ -392,7 +395,7 @@ export function Dashboard() {
       <div className="dash-hero"><NowCard /><WorkersSummary /></div>
       <div className="dash-grid">
         <div className="stack">
-          <AccountsSummary />
+          {!designPreview && <AccountsSummary />}
           <RecentJobs />
         </div>
         <div className="stack">
