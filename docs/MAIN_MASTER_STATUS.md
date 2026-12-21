@@ -59,8 +59,8 @@ EditDocument → Review render → exact download   |   no approval or delivery
 | Existing automation | [two slots](../factory/backend/services/social_daily.py), [story](../factory/backend/services/story_workflow.py), [account snapshot](../factory/backend/services/autopilot.py) | [Slots](../tests/test_daily_slots.py), [story](../tests/test_story_workflow.py). Keep scenario production independent of manual export. |
 | Publication gate | [whole Review](../factory/backend/services/whole_review.py), [Social Hub](../factory/backend/api/routes/social.py) | Never schedule or send a whole cut from this tool. Destination identity is independent of the production profile. |
 
-\`FACTORY_DAILY_EDIT_CONNECTIONS\` is an optional server-side map such as
-\`{"gaming":["ffmpeg-aac96","ffmpeg-aac128"],"food":[]}\`. When supplied,
+`FACTORY_DAILY_EDIT_CONNECTIONS` is an optional server-side map such as
+`{"gaming":["ffmpeg-aac96","ffmpeg-aac128"],"food":[]}`. When supplied,
 absent accounts have no local export connections. Without it both trusted
 profiles are available. The list is checked at binding, submission and worker
 dispatch. A catalog check identifies a build, not a successful encode. New
@@ -123,7 +123,7 @@ means queued for combined checks. It is not a merge or release decision.
 ### 2026-12-21 · First execution and the account read model
 
 [#317](https://github.com/nugamak/AIContentFactory/pull/317) at
-\`f399e715578b75c7e034f27da8fc70b83faf24f0\` pins the local edit workflow.
+`f399e715578b75c7e034f27da8fc70b83faf24f0` pins the local edit workflow.
 Windows source checks passed for export and slots (12), prior AI, assembly,
 story, template, reference and Review regressions (94), and Edge fixtures (9).
 See the PR for installed and hosted results separately. The first handoff
@@ -182,3 +182,31 @@ network providers and a public distribution build remain unverified.
   database. Use the real backend for the original-brief scenario. The other
   fixture paths do not attest production delivery. See the combined PR for
   its exact SHA, CI, Windows scope and any outstanding checks.
+
+## 2026-12-21 · Reopening the exact run
+
+| Task · priority · owner | State and evidence | Handoff and limits |
+| --- | --- | --- |
+| 8.1 · P0 · main | INSTALLED_VERIFIED on [#321](https://github.com/nugamak/AIContentFactory/pull/321), head `25d6de68606ea009da2c73f50cfb7061e61afc3d`, tree `7af48985a456244fbc267aa31aa3ca0f062f6fa8` | [CI 619](https://github.com/nugamak/AIContentFactory/actions/runs/50746807786) is separate. This copy reopened the #317 project, queried #319 for two accounts, matched two local rights reports to their own job, master and SHA and downloaded all three original Review outputs unchanged. Both new videos played to the end muted. Job count stayed at 36. No decisions or attempts to publish. |
+| 2.2 · P0 · main + design | IN_PROGRESS · [Contract J](WORKFLOW_CONTRACT.md#j-reopen-an-exact-daily-export) | Previously a saved Review link was held in browser mutation state. The earlier acceptance replayed known links from the harness. Restore navigation from the exact immutable revision in Daily. Reuse the read contract in Studio and history. No new run store. |
+| 4.1 · P1 · OSS | Draft [#320](https://github.com/nugamak/AIContentFactory/pull/320) at c4d8641 | Separate frozen subtitle opt-in. The merge preview on #321 is conflict-free, tree 8679135c. Check the actual combined render before promotion. Preserve the v1 grant and the ordinary editor. |
+
+### Connection and delivery boundaries
+
+| Capability | Current evidence and owner action |
+| --- | --- |
+| Private CPU export | Two trusted FFmpeg instances share one engine and the existing queue. The installed combined package has SHA-256 `5d9a48e61a0b5eb8a9ca938e704e69681becda3c57a9b1457fe2f663a1a634c8` for Factory.exe and `cef750a52b7893b24861e3af5a1f8067a7e10820db29e7a7e7e701066b65b7ad` for Factory.zip. The installed app ran with CPU only. |
+| Local Qwen, ComfyUI, Piper, ASR | REUSE existing managed profiles. No model loads or fresh production inference in this trial. Existing stage readiness does not qualify a new provider. |
+| LLM services and video APIs | Existing routing and prediction adapters need endpoint, credentials, rights, price and reconciliation for each operation. UNKNOWN cost blocks dispatch. No silent fallback. |
+| MCP and CLI | [OSS #318](https://github.com/nugamak/AIContentFactory/pull/318) reports a synthetic read via SDK stdio and loopback HTTP. Keep the fixture outside production. Test only pinned, trusted tools with closed inputs and bounded outputs. No remote endpoints or arbitrary CLI from the graph. Use a typed provider for unattended work under the specification. |
+| YouTube | [Private session](../factory/backend/services/youtube_private_session.py) and reconciliation code exist. Require account, quota, private pilot consent and qualified media. No upload. |
+| X, Instagram, TikTok, Threads | [Offline adapters](../factory/backend/services/social_providers.py) use synthetic identities and receipts. Check each declared live gate and consent separately. Real account count, external delivery and revenue are unknown. |
+| Other destinations | Keep unsupported routes disabled. An offline destination, a successful GET or a downloaded export cannot stand in for delivery. |
+
+For verification on Windows run `python -m pytest -q tests/test_edit_workflow.py tests/test_review_offer_check.py tests/test_whole_review.py`.
+With a disposable backend and built frontend, run `npx --no-install playwright test daily-edit-workflow.spec.ts`
+in frontend. The initial local browser run rejected a fixture missing node_id.
+Align the fixture, keep the production checks and explicitly reject an unrelated
+version. Reopen v2 then v1 in the packaged app through links only. Check
+the job list and downloaded hashes before and after. Keep live release,
+autostart, clean-machine acceptance and independent listening separate.

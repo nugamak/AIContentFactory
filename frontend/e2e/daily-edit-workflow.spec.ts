@@ -15,7 +15,8 @@ test("FIXTURE saves the local export, rechecks permission and reopens its exact 
     cost:{currency:"USD",unit:"run",external_cost_micros:0}};
   const version={version:1,sha256:"8".repeat(64),connection_id:tool.connection_id,tool_id:tool.tool_id,
     source_job_id:"baseline",source_sha256:sha,capability_sha256:tool.capability_sha256,audio_kbps:96};
-  let saved=false,changed=false;
+  let saved=false,changed=false,unrelated=false;
+  const newer={...version,version:2,sha256:"4".repeat(64)};
   const posts:unknown[]=[];
   await page.route("**/api/**", route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
@@ -30,7 +31,18 @@ test("FIXTURE saves the local export, rechecks permission and reopens its exact 
       changed?{...tool,capability_sha256:"9".repeat(64)}:tool,
       {...tool,connection_id:"unknown",display_name:"No quote",cost:null}]}});
     if(path===root+"/workflow" && request.method()==="GET")
-      return route.fulfill({json:{versions:saved?[version]:[]}});
+      return route.fulfill({json:{versions:changed?[newer,version]:saved?[version]:[]}});
+    if(path===root+"/workflow/run" && request.method()==="GET"){
+      const selected=url.searchParams.get("version")==="1"?version:newer;
+      if(url.searchParams.get("sha256")!==selected.sha256)return route.fulfill({status:409,json:{}});
+      const v=selected.version;
+      const ran=posts.length>1;
+      return route.fulfill({json:{...selected,schema:"factory.run/1",node_id:"daily.finalize",
+        account_slug:"gaming",workflow_id:"entry",sha256:unrelated?"0".repeat(64):selected.sha256,
+        state:ran?"COMPLETED":"NOT_STARTED",run_id:ran?"job-"+v:null,attempts:ran?1:0,
+        output:ran?{sha256:"f".repeat(64),size_bytes:42}:null,
+        review:ran?{run_id:"run-"+v,item_id:"item-"+v,edit_version_id:"edit-"+v}:null}});
+    }
     if(request.method()==="POST"){
       posts.push(request.postDataJSON());
       if(path===root+"/workflow"){saved=true;return route.fulfill({json:version});}
@@ -60,6 +72,7 @@ test("FIXTURE saves the local export, rechecks permission and reopens its exact 
   await rights.check();
   await save.click();
   await expect(run).toBeVisible();
+  await expect(page.getByText("Version saved. No runs yet.")).toBeVisible();
   await expect(rights).not.toBeChecked();
   const confirm={confirmed:true,max_external_cost_usd_micros:0};
   expect(posts).toEqual([{...confirm,source_job_id:"baseline",source_sha256:sha,
@@ -76,6 +89,20 @@ test("FIXTURE saves the local export, rechecks permission and reopens its exact 
   changed=true;
   await page.getByText("Export versions · local audio",{exact:true}).click();
   await expect(page.getByText(/The connection is unavailable or has changed/)).toBeVisible();
+  await page.reload();
+  await open();
+  const pick=page.getByRole("combobox",{name:"Export version",exact:true});
+  const review=page.getByRole("link",{name:/Open saved version in Review/});
+  for(const v of [2,1]){
+    await pick.selectOption(String(v));
+    await expect(review).toHaveAttribute("href","/a/gaming/review?run=run-"+v+"&clip=item-"+v);
+    await expect(page.getByRole("link",{name:/Open export job/}))
+      .toHaveAttribute("href","/queue?account=gaming&job=job-"+v);
+  }
+  unrelated=true;
+  await pick.selectOption("2");
+  await expect(page.getByText(/Could not verify the job/)).toBeVisible();
+  await expect(review).toHaveCount(0);
   await expect(run).toBeDisabled();
   expect(posts).toHaveLength(2);
 });

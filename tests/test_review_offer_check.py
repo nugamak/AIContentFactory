@@ -75,6 +75,10 @@ def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch, f
             return api.post(check, headers=UI, json={**request, **extra})
 
         before = snapshot()
+        if finalized:
+            lookup = {"version": pin["version"], "sha256": pin["sha256"]}
+            trace = assembly + "/workflow/run"
+            assert ok(api.get(trace, params=lookup))["review"] == link
         result = post()
         report = ok(result)
         assert result.headers["cache-control"] == "no-store"
@@ -120,6 +124,10 @@ def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch, f
         with monkeypatch.context() as patch:
             patch.setattr(service, "_g2", revoke_during_hash)
             assert post().json()["detail"]["code"] == "WHOLE_SOURCE_RIGHTS_CHANGED"
+        if finalized:
+            refused = api.get(trace, params=lookup)
+            assert refused.status_code == 409 and refused.json()["detail"]["code"] == "WHOLE_SOURCE_RIGHTS_CHANGED"
+            assert master not in refused.text and link["item_id"] not in refused.text
         change(rights_attested_by="policy:permitted-original")
         assert post().json()["detail"]["code"] == "RIGHTS_UNKNOWN"
         assert snapshot() == before

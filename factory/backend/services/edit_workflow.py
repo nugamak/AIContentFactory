@@ -8,6 +8,7 @@ from factory.backend.creative.models import CreativeVersion
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
 from factory.backend.jobs.control import kill_switch_engaged
+from factory.backend.jobs.states import JobState
 from factory.backend.services import connection_tools, daily_template, social_daily as daily
 
 KIND = "daily_export"
@@ -125,6 +126,43 @@ def run(engine, settings, slug, entry_id, body):
             daily.fail("CUT_TOOL_CHANGED")
         assembly._validate(conn, packet, payload)
         return assembly.enqueue_validated(conn, account, packet, payload)
+
+
+def trace(engine, slug, entry_id, version, digest):
+    """Read one immutable execution without re-submission, even if the encoder is now offline."""
+    from factory.backend.services import daily_assembly as assembly, whole_review
+
+    with engine.connect() as conn:
+        account = daily._account(conn, slug)
+        entry = daily._entry(conn, account, entry_id)
+        pin = _pin(_revision(conn, account, entry_id, {"version": version, "sha256": digest}))
+        # A newer assembly may already own the entry's current Review pointer.
+        # Only the job for this pin can identify its historical whole-cut run.
+        query = assembly._jobs(account, entry_id).add_columns(Job.attempts).where(
+            Job.payload["workflow"]["version"].as_integer() == version)
+        rows = conn.execute(query.limit(2)).all()
+        if len(rows) > 1:
+            daily.fail("CUT_WORKFLOW_CHANGED")
+        row = rows[0] if rows else None
+        output = {"schema": "factory.run/1", "account_id": account, "account_slug": slug,
+                  "workflow_id": entry_id,
+                  "version": version, "sha256": digest, "node_id": pin["tool_id"],
+                  "connection_id": pin["connection_id"], "source_job_id": pin["source_job_id"],
+                  "source_sha256": pin["source_sha256"], "run_id": None, "attempts": 0,
+                  "state": "NOT_STARTED", "error_code": None, "output": None, "review": None}
+        if row is None:
+            return output
+        if row.payload.get("account_id") != account or row.payload.get("workflow") != pin:
+            daily.fail("CUT_WORKFLOW_CHANGED")
+        check_binding(conn, row.payload)
+        output.update(run_id=row.id, attempts=row.attempts, state=row.state,
+                      error_code=assembly._dto(row)["error_code"])
+        if row.state == JobState.COMPLETED:
+            packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+            receipt = assembly.result(conn, account, packet, row.id)
+            output["output"] = {key: receipt[key] for key in connection_tools.OUTPUT["required"]}
+            output["review"] = whole_review._replay(conn, account, entry, row.id, checked_receipt=receipt)
+        return output
 
 
 def preflight(ctx, packet, payload):

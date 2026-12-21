@@ -113,10 +113,11 @@ def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, r
         return _create(conn, account, entry, job_id, receipt, audio_intent, rel, media, source, actor=actor)
 
 
-def _replay(conn, account, entry, job_id):
+def _replay(conn, account, entry, job_id, *, checked_receipt=None):
     if entry["run_id"] and entry["source_mode"] != "WHOLE":
         daily.fail("DAILY_RUN_ALREADY_BOUND")
-    row = conn.execute(select(_items.c.id, _items.c.pipeline_run_id, _versions.c.id.label("edit_version_id"), _versions.c.payload)
+    row = conn.execute(select(_items.c.id, _items.c.pipeline_run_id, _versions.c.id.label("edit_version_id"),
+                              _versions.c.payload, _versions.c.payload_sha256)
         .join(_runs, _runs.c.id == _items.c.pipeline_run_id)
         .join(_versions, _versions.c.id == _items.c.current_edit_version_id)
         .where(_runs.c.client_request_id == f"whole-{job_id}", _runs.c.account_id == account, _items.c.account_id == account,
@@ -125,6 +126,13 @@ def _replay(conn, account, entry, job_id):
         return None
     if row["payload"]["origin"]["entry_id"] != entry["id"] or row["payload"]["origin"]["assembly_job_id"] != job_id:
         daily.fail("DAILY_RUN_ALREADY_BOUND")
+    if checked_receipt is not None:
+        payload = row["payload"]
+        if editdoc.payload_sha256(payload) != row["payload_sha256"]:
+            daily.fail("WHOLE_ASSEMBLY_MISMATCH")
+        source = _source(conn, account, checked_receipt["sha256"])
+        if check_current(conn, account, payload, source, row["pipeline_run_id"]) != checked_receipt:
+            daily.fail("WHOLE_ASSEMBLY_MISMATCH")
     return {"run_id": row["pipeline_run_id"], "item_id": row["id"], "edit_version_id": row["edit_version_id"]}
 
 
