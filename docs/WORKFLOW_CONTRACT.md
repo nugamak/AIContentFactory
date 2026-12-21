@@ -327,3 +327,31 @@ own time bound and cancellation checks. No remote transport, MCP server
 or paid route is enabled. The alternate implementation in
 `tests/test_finalizer_adapter.py` is strictly test-only. Both shipping
 connections still use the same local encoder.
+
+## L. Control Center to saved export, Queue and Review
+
+The dashboard links to `/?control=1`. Its account cards consume the read-only
+§I projection. A card scopes Studio to `/a/{slug}/workflow-studio?view=exports`.
+No card infers a workflow from the most recent job. Only this saved Daily
+export view can run a pinned §H export. A draft graph, a demo replay and
+a source Daily assembly are not runnable export versions.
+
+1. Select an entry from the account's Daily history, then a saved export.
+   The URL pins `entry`, `version` and `sha256` plus the history cursor
+   when needed. Changing account clears the selection. Reload is read-only.
+2. Resolve `factory.run/1` from §J. Verify account, entry, version,
+   digest, node, source and connection. Before a new run, check the
+   local, zero-cost capability and ask for fresh rights consent. The
+   existing §K server and queue own authorization and idempotency.
+   A failed or lost response triggers a read, never a repeated write.
+3. Link Queue by account slug and the run's exact job ID. Check the
+   completed assembly receipt against this trace before offering a
+   separately confirmed whole-video handoff. Creating the master remains
+   an explicit Review operation. Neither action approves a master.
+4. A Review link includes the returned run, clip and `exportEdit`.
+   On READY, include `exportMaster` from the account-scoped render
+   status. A replaced edit or artifact must invalidate that link.
+   No substitute clip, preview or latest master is selected.
+
+No new API, publisher, worker, grant, budget, migration or storage is
+required. Do not equate preview status with master readiness or delivery.
