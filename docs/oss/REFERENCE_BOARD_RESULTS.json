@@ -1,0 +1,27 @@
+{
+  "search_ms": 2.37,
+  "bytes": 1048576,
+  "exact_records": 5,
+  "roles": [
+    1,
+    5,
+    1
+  ],
+  "shape_distance": 1,
+  "wrong_tint_distance": 0,
+  "bpm": 120,
+  "ticks": [
+    250,
+    750,
+    1250,
+    1750,
+    2250,
+    2750,
+    3250,
+    3750,
+    4250,
+    4750
+  ],
+  "bpm_slow": 95.2,
+  "plan": "59fc214fc07296e3a02b48180b7e4b080f084a2e58a3099a3b90408a7cce3f65"
+}
