@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Factory desktop capability entitlement proposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "workspace_id", "capability", "plan", "decision",
+    "reason", "checked_at", "valid_until", "remaining_units", "unit"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "request_id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "workspace_id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "capability": {"enum": ["factory.hosted_agent", "factory.hosted_video"]},
+    "plan": {"enum": ["free", "trial", "paid"]},
+    "decision": {"enum": ["allowed", "denied"]},
+    "reason": {"enum": ["included", "plan_required", "trial_expired", "subscription_lapsed", "quota_exhausted", "disabled"]},
+    "checked_at": {"type": "string", "format": "date-time"},
+    "valid_until": {"type": "string", "format": "date-time"},
+    "remaining_units": {"type": ["integer", "null"], "minimum": 0},
+    "unit": {"enum": ["requests", null]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"decision": {"const": "allowed"}}},
+      "then": {"properties": {"reason": {"const": "included"},
+        "remaining_units": {"anyOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]}}},
+      "else": {"properties": {"reason": {"not": {"const": "included"}}}}
+    },
+    {
+      "if": {"properties": {"remaining_units": {"type": "null"}}},
+      "then": {"properties": {"unit": {"type": "null"}}},
+      "else": {"properties": {"unit": {"const": "requests"}}}
+    },
+    {
+      "if": {"properties": {"reason": {"const": "quota_exhausted"}}},
+      "then": {"properties": {"remaining_units": {"const": 0}}}
+    },
+    {
+      "if": {"properties": {"reason": {"const": "trial_expired"}}},
+      "then": {"properties": {"plan": {"const": "trial"}}}
+    },
+    {
+      "if": {"properties": {"reason": {"const": "subscription_lapsed"}}},
+      "then": {"properties": {"plan": {"const": "paid"}}}
+    }
+  ]
+}
