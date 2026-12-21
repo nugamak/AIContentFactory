@@ -1,0 +1,215 @@
+{
+  "code_base": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+  "date_utc": "2026-12-21",
+  "scope": "Isolated test data only. No account or real master.",
+  "observation": {
+    "account": "demo",
+    "source": "shortimize",
+    "platform": "tiktok",
+    "organization": "00000000-0000-4000-8000-000000000001",
+    "linked_account": "00000000-0000-4000-8000-000000000002",
+    "provider_record": "00000000-0000-4000-8000-000000000003",
+    "published_at": "2026-12-18T12:00:00+00:00",
+    "observed_at": "2026-12-21T00:00:00+00:00",
+    "received_at": "2026-12-21T01:00:00+00:00",
+    "expires_at": "2026-12-21T02:00:00+00:00",
+    "counts": {
+      "latest_views": 102,
+      "latest_likes": 0,
+      "latest_comments": null
+    }
+  },
+  "social": {
+    "mode": "MOCK",
+    "master": {
+      "item_id": "01MABP0QG3ZT2GZVMS2GT5W4TE",
+      "edit_id": "01MABP0QQC1VDCGM62AQ7Y8313",
+      "artifact_id": "01MABP1VXCE2D7B802NK36S725",
+      "decision_id": "01MABP1W4ZPS3K5X2927T372Y5",
+      "sha256": "d10fb1cf56da21e0bd798fc7c03387005368a4ed7a0b8321f765b6c2d0e60299",
+      "rights_version": 1
+    },
+    "timezone": "Asia/Tashkent",
+    "states_before_retry": {
+      "COMPLETED": 2,
+      "CANCELLED": 1,
+      "FAILED": 3,
+      "PUBLISH_STATUS_UNKNOWN": 1
+    },
+    "adapter_calls": 6,
+    "billing_external_usd": 0,
+    "observed_views": null,
+    "clicks": null,
+    "revenue": null,
+    "jobs": [
+      {
+        "id": "01MABP1WEE3WB0R4GJ1H178A85",
+        "platform": "X",
+        "state": "COMPLETED",
+        "error": null,
+        "manifest_sha256": "85b2b21ac75cb53d3ab555dab6d2bedd5f1e31a8946d9ccde6d133ffc6333301",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "CONFIRMED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": "mock:X:334712362343661653"
+      },
+      {
+        "id": "01MABP1WEK6202NV8HQXH5KHWN",
+        "platform": "X",
+        "state": "CANCELLED",
+        "error": null,
+        "manifest_sha256": "b0f29415183187afa2e7da4fcf36efda9ffbef681917e36fcffbe13180e42f8f",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "CANCELLED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": null
+      },
+      {
+        "id": "01MABP1WENSTWKKKKQ02XKM0PC",
+        "platform": "INSTAGRAM",
+        "state": "FAILED",
+        "error": "MOCK_TOKEN_EXPIRED",
+        "manifest_sha256": "76e5b5cf246c358dd5ae73b72723336ab94ce42798105ec11d839ce5eadc18f8",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "REFUSED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": null
+      },
+      {
+        "id": "01MABP1WERBAGKKXEDBFP4TSQV",
+        "platform": "TIKTOK",
+        "state": "FAILED",
+        "error": "MOCK_RATE_LIMITED",
+        "manifest_sha256": "7790988d52a6c4719938ce8b08c764f9b0e05355a2757feedd5aa616a058a915",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "REFUSED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": null
+      },
+      {
+        "id": "01MABP1WET31SXCFYG131MSFT4",
+        "platform": "YOUTUBE",
+        "state": "PUBLISH_STATUS_UNKNOWN",
+        "error": "MOCK_OUTCOME_UNKNOWN",
+        "manifest_sha256": "b63d013d4a7afa0fbce07af9ae187cf18bd8f6cc25e4fec239c08cfbc6f018af",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "UNKNOWN",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": null
+      },
+      {
+        "id": "01MABP1WEX24D0WGBQ57C31AN3",
+        "platform": "THREADS",
+        "state": "COMPLETED",
+        "error": null,
+        "manifest_sha256": "275767a07d6d438d0b068140c2a532d5e7372803e5723d497ea87f31e4fc8f26",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "CONFIRMED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": "mock:THREADS:926411052168891464"
+      },
+      {
+        "id": "01MABP1WF0FCKP2KKV91E84RMM",
+        "platform": "BLUESKY",
+        "state": "FAILED",
+        "error": "SOCIAL_GRANT_CHANGED",
+        "manifest_sha256": "e19b73618c88c0c27b654f8c8adebd10214d6ff5b6e69388f3a8d95dc3257061",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "BLOCKED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": null
+      },
+      {
+        "id": "01MABP1XRNYZ77ECY9Y594R2CF",
+        "platform": "TIKTOK",
+        "state": "COMPLETED",
+        "error": null,
+        "manifest_sha256": "87087cbeb2c169c02840c070e5f94df41a190e53c16ba0d57ca84fdcbf81ba6d",
+        "events": [
+          {
+            "kind": "SCHEDULED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "SUBMITTING",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          },
+          {
+            "kind": "CONFIRMED",
+            "at": "2026-12-21T06:54:02.528733+00:00"
+          }
+        ],
+        "post_id": "mock:TIKTOK:315080599822637668"
+      }
+    ]
+  }
+}
