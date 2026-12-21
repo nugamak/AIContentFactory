@@ -300,3 +300,30 @@ Revocation, stale digests or mismatched bindings must not yield a link.
 A missing encoder blocks execution but does not erase the existing result.
 This snapshot does not report a payable event, a human decision or delivery.
 The only permitted external cost of this fixed local recipe is zero.
+
+## K. Dispatch one local finalizer
+
+Keep §H and §J on the wire and in storage. Only the server registers an
+implementation in the existing ProviderRegistry. The allow-list and current
+capability are checked on save, submit and worker start. A catalog entry
+must belong to the registered instance and have a callable finalizer.
+This port admits only the local CPU queue, MP4, cancellation support,
+the bounded FFmpeg mux, and a known external cost of zero.
+
+A trusted adapter implements `finalize(source, encode)`. The source has
+exactly the two fields in §H. It calls `encode(source, audio_kbps=rate)`
+once, synchronously, with that same request and the pinned integer rate.
+It returns just the §H output. Only the host knows how to open the granted
+inputs, run the encoder, check the full receipt and bytes, and persist the
+result after fencing. A forged return without an encode, a second call,
+a changed input or rate, and an altered output are all refused. A retained
+callback expires at return. No arbitrary executable, tool name, URL or
+filesystem path can be supplied through this workflow.
+
+This contract is for trusted built-in Python code. A narrow function
+signature does not provide process isolation. A timeout raised by an
+adapter is normalized, while the underlying FFmpeg subprocess retains its
+own time bound and cancellation checks. No remote transport, MCP server
+or paid route is enabled. The alternate implementation in
+`tests/test_finalizer_adapter.py` is strictly test-only. Both shipping
+connections still use the same local encoder.
