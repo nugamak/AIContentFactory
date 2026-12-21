@@ -17,7 +17,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import daily_cut_prefix
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
-from factory.backend.services import daily_dialogue, daily_template
+from factory.backend.services import connection_tools, daily_dialogue, daily_template, edit_workflow
 from factory.backend.services.take_cache import TakeCache
 from factory.backend.workers.handlers import register
 
@@ -45,6 +45,13 @@ def _grant(payload):
 def _validate(conn, packet, payload, *, prepare=False):
     if packet["packet_sha256"] != payload["packet_sha256"]:
         daily.fail("CUT_PACKET_STALE")
+    if "workflow" in payload:
+        edit_workflow.check_binding(conn, payload)
+    product = daily._owned(daily._entry(conn, payload["account_id"], payload["entry_id"])["brief"])
+    if product:
+        grant = payload.get("partner_banner") or {}
+        if grant.get("digest") != product["product_sha256"] or grant.get("rights") != "OWN":
+            daily.fail("CUT_PRODUCT_CHANGED")
     if payload.get("caption_position", "bottom") not in cuts.CAPTION_Y:
         daily.fail("CUT_CAPTION_POSITION_INVALID", 422)
     imported = cuts.validate_selection(conn, packet["account_slug"], packet, payload["choices"], _grant(payload),
@@ -60,6 +67,8 @@ def _validate(conn, packet, payload, *, prepare=False):
 
 
 def _verify_binding(receipt, packet, payload):
+    if receipt.get("workflow") != payload.get("workflow"):
+        daily.fail("CUT_OUTPUT_CHANGED")
     if returned_take.bindings(receipt.get("frames", [])) != payload.get("returned_takes", {}):
         daily.fail("CUT_OUTPUT_CHANGED")
     banner = payload.get("partner_banner")
@@ -228,6 +237,12 @@ def request_in(conn, packet, body, *, approved=False, settings=None):
     _validate(conn, packet, payload, prepare=True)
     if approved:
         _check_approved(conn, slug, packet, payload)
+    return enqueue_validated(conn, account, packet, payload)
+
+
+def enqueue_validated(conn, account, packet, payload):
+    entry_id = packet["entry_id"]
+    previous = payload.get("previous_job_id")
     spec = JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account)
     query = _jobs(account, entry_id)
     existing = conn.execute(query.where(Job.idempotency_key == spec.key())).one_or_none()
@@ -271,17 +286,29 @@ def render(ctx):
         daily._fenced(conn, ctx.lease)
         _validate(conn, packet, p)
     ctx.check_cancelled()
+    if "workflow" in p:
+        edit_workflow.preflight(ctx, packet, p)
+        ctx.check_cancelled()
     _space(ctx.settings, ctx.temp_dir)
     _space(ctx.settings, ctx.settings.db_path.parent)
     with tempfile.TemporaryDirectory(dir=ctx.temp_dir, prefix=daily_cut_prefix(ctx.lease.job_id)) as directory:
         out = Path(directory) / "output"
         cache = TakeCache(ctx.engine, p["account_id"], ctx.lease.job_id, STAGE)
-        receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
-                                  narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
-                                  lines=p.get("lines", ()), cache=cache,
-                                  caption_position=p.get("caption_position", "bottom"),
-                                  **({"cadence": p["cadence"]} if "cadence" in p else {}),
-                                  **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
+
+        def create(**encode):
+            return cuts.create_cut(
+                ctx.settings, ctx.engine, slug, packet, p["choices"], out,
+                narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
+                lines=p.get("lines", ()), cache=cache,
+                caption_position=p.get("caption_position", "bottom"), **encode,
+                **({"cadence": p["cadence"]} if "cadence" in p else {}),
+                **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
+
+        if "workflow" in p:
+            receipt = connection_tools.execute(p["workflow"], create)
+            receipt["workflow"] = p["workflow"]
+        else:
+            receipt = create()
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"
         if not 0 < receipt["size_bytes"] == path.stat().st_size <= MAX_RESULT:

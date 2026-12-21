@@ -8,6 +8,7 @@ or budgets. Tests build one from explicit instances.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Generic, Protocol, TypeVar
 
 from factory.backend.ai.contract import ChatModelProvider
 from factory.backend.ai.mock import MockAIProvider
@@ -20,15 +21,23 @@ class UnknownProvider(LookupError):
     pass
 
 
-class ProviderRegistry:
-    def __init__(self, instances: Iterable[ChatModelProvider]) -> None:
-        self._instances: dict[str, ChatModelProvider] = {}
+class NamedInstance(Protocol):
+    @property
+    def instance_id(self) -> str: ...
+
+
+Provider = TypeVar("Provider", bound=NamedInstance)
+
+
+class ProviderRegistry(Generic[Provider]):
+    def __init__(self, instances: Iterable[Provider]) -> None:
+        self._instances: dict[str, Provider] = {}
         for instance in instances:
             if instance.instance_id in self._instances:
                 raise ValueError(f"provider instance {instance.instance_id!r} registered twice")
             self._instances[instance.instance_id] = instance
 
-    def get(self, provider_id: str) -> ChatModelProvider:
+    def get(self, provider_id: str) -> Provider:
         try:
             return self._instances[provider_id]
         except KeyError:
@@ -38,9 +47,9 @@ class ProviderRegistry:
         return sorted(self._instances)
 
     @classmethod
-    def from_config(cls, settings: Settings, routing: RoutingFile) -> ProviderRegistry:
+    def from_config(cls, settings: Settings, routing: RoutingFile) -> ProviderRegistry[ChatModelProvider]:
         """Every configured instance, except the mock unless ``ai_mock_enabled`` (its answers are canned)."""
-        return cls(_build(settings, p) for p in routing.providers.values() if available(settings, p))
+        return ProviderRegistry(_build(settings, p) for p in routing.providers.values() if available(settings, p))
 
 
 def available(settings: Settings, cfg: ProviderConfig) -> bool:

@@ -14,7 +14,11 @@ test("offline creative library binds an immutable character version to a three-s
   });
   await page.goto("/a/gaming/content");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
-  const entry=page.getByRole("main").getByRole("link",{name:/Creative Library|Библиотека создания видео/});
+  const library = {name:/Creative Library|Библиотека создания видео/};
+  const tool = page.getByRole("navigation", {name:"This account"}).getByRole("link",library);
+  const entry = page.getByRole("main").getByRole("link",library).and(page.locator("a.btn"));
+  await expect(tool).toHaveAttribute("href","/a/gaming/creative-library");
+  await expect(entry).toHaveAttribute("href","/a/gaming/creative-library");
   await expect(entry).toBeVisible();await entry.click();
   const nav=page.getByRole("navigation",{name:/Library sections|Разделы библиотеки/});
   await expect(nav.getByRole("button")).toHaveCount(8);
@@ -350,11 +354,21 @@ test("director cues are optional, keyboard-operable and saved with the storyboar
   expect(frozen.payload.document.shots[0].director.mode).toBe("PLANNING_TEXT");
   await expect(page.locator(".creative-studio pre")).toContainText("the latch releases");
   await expect(page.locator(".creative-studio pre")).toContainText("desk lamp on the right");
+  // The saved preview appears before the library refresh enables the fieldset.
+  // A keyboard press on a disabled checkbox is lost, unlike a click.
+  await expect(enable).toBeEnabled();
   await enable.press("Space");
+  await expect(enable).not.toBeChecked();
+  const preview = page.waitForResponse(response => response.request().method() === "POST"
+    && new URL(response.url()).pathname === root + "/preview");
   await page.getByRole("button", {name: "Compile prompt"}).click();
+  expect((await preview).ok()).toBe(true);
+  await expect(page.locator(".creative-studio pre")).toContainText("Mira opens the case");
   await expect(page.locator(".creative-studio pre")).not.toContainText("the latch releases");
   await expect(page.locator(".creative-studio pre")).not.toContainText("desk lamp on the right");
+  await expect(enable).toBeEnabled();
   await enable.press("Space");
+  await expect(enable).toBeChecked();
   await expect(page.getByLabel("Camera move trigger")).toHaveValue("the latch releases");
   await expect(page.getByLabel("Cue strength")).toHaveValue("strong");
 });

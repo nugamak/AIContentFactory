@@ -64,7 +64,10 @@ test("FIXTURE downloading the selected Review master does not approve it", async
     const req = route.request(), path = new URL(req.url()).pathname;
     if (!path.startsWith("/api/")) {
       const current = new URL(req.url());
-      const response = await route.fetch({ url: new URL(path + current.search, baseURL).href });
+      // Fetch the app shell and static assets as the fixture server. Forwarding the
+      // browser's unrelated test Origin to the real API host is correctly forbidden.
+      const response = await page.request.get(new URL(path + current.search, baseURL).href);
+      expect(response.ok(), path).toBeTruthy();
       return route.fulfill({ response });
     }
     if (req.method() !== "GET") writes.push(path);

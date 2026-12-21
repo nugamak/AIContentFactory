@@ -668,3 +668,33 @@ single Denis reading at normal pace. Prior editions keep their render rules.
 Bind interpolation to the assembly request, segment cache and receipt. Estimate
 motion only inside one take. Compare like-for-like writer inputs, source video
 and WAV hashes before attributing a visual difference to the edit.
+
+## 2026-12-17 — original artwork rehearsal
+
+How can one local product support two genuinely different stories? The SKU
+is a single account-owned PNG pinned by digest, shown in both cuts. Use
+two clock-independent keys 1 and 2, the existing paid-call ceiling of zero
+for this local route, different scenes, actions and spoken text. Never
+infer rights from an upload. Require local rights evidence for the work
+and the image, check its bytes again, and stop at Review. This adds no
+offer, social connection, real revenue or automated approval.
+
+
+## 2026-12-17 — executable Studio revisions
+
+Which graph can an operator actually run? Start with the one closed story
+lane in [the workflow contract](WORKFLOW_CONTRACT.md). Save a version in
+Creative Library against the enabled, owned-artwork Daily profile. Require
+an explicit, account-bound quote confirmation. The existing timer and
+episode coordinator retain all execution authority. No arbitrary graph,
+second queue, generated commands, new publication or release permission.
+
+## 2026-12-21 — first interchangeable connection
+
+Where can a user safely substitute an executor without a new runtime?
+Project the installed FFmpeg as typed account-scoped connections for the
+final audio encode of a saved Daily edit. Keep the existing provider index,
+CreativeVersion, CPU job, lease, segment keys and exact Review. Validate the
+installed build and the saved input at the point of use. Keep the Studio
+story lane separate from this Daily editing operation. The shared boundary
+is [workflow contract H](WORKFLOW_CONTRACT.md).

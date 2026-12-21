@@ -51,6 +51,10 @@ def show_originals(parent, settings):
         control.grid(row=n, column=1, sticky="ew", pady=2)
         fields[key] = control
 
+    captions = tk.BooleanVar(master=window, value=False)
+    ttk.Checkbutton(panel, text="Добавить субтитры из расшифровки в первый мастер Review",
+                    variable=captions).grid(row=14, columnspan=2, sticky="w", pady=4)
+
     def submit():
         if selector.current() < 0:
             messagebox.showwarning("Discovery", "Выберите результат поиска.", parent=window)
@@ -67,6 +71,8 @@ def show_originals(parent, settings):
             values["expires_at"] = values.pop("expiry") + "T00:00:00Z"
             values["review_clip"] = dict(version=1, min_seconds=int(values.pop("low")),
                                          max_seconds=int(values.pop("high")), topic_words=values.pop("topic").split())
+            if captions.get():
+                values["review_clip"].update(version=2, captions="PRESET")
             item = acquisition.Permission(**values, external_id=match.external_id, use="CLIP_ONLY")
             if item.expires_at <= utcnow():
                 raise ValueError()
@@ -76,6 +82,7 @@ def show_originals(parent, settings):
             return
         if not messagebox.askokcancel("Разрешение на нарезку",
                 f"{match.slug} · {match.external_id} · {item.rights_class}\n{origin}\n{item.sha256}\n"
+                f"Субтитры в первом мастере — {'включены' if captions.get() else 'выключены'}.\n"
                 "Подтверждаю право на получение и нарезку этого файла до указанной даты. "
                 "Сохранить разрешение и поставить задание до Review без публикации?", parent=window, default="cancel"):
             return

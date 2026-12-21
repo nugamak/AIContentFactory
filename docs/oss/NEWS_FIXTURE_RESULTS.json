@@ -1,0 +1,96 @@
+{
+  "platform": "Windows Python 3.11.14",
+  "baseline": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+  "mode": "OFFLINE_MOCK",
+  "freebie_node_24_14_1": {
+    "tracking": true,
+    "distinguishesLanguage": true,
+    "caseCollision": true,
+    "schemeCollision": true,
+    "refCollision": true,
+    "rejectsFile": true,
+    "malformedKept": true,
+    "invalidDate": "2026-03-03T12:00:00.000Z",
+    "tz": "2026-12-21T06:30:00.000Z"
+  },
+  "seconds": 72.1,
+  "passed": 43,
+  "media": {
+    "width": 1080,
+    "height": 1920,
+    "h264_frames": 450,
+    "aac_frames": 705,
+    "stream_start_s": [
+      0,
+      0
+    ],
+    "stream_end_s": [
+      15,
+      15
+    ],
+    "cues": 9,
+    "words": 30
+  },
+  "fixture": {
+    "draft": {
+      "event": "bridge-opening",
+      "when": "2026-12-21T06:00:00+00:00",
+      "lanes": 2,
+      "sources": [
+        {
+          "desk": "desk.invalid",
+          "url": "https://desk.invalid/bridge",
+          "published": "2026-12-21T06:30:00+00:00",
+          "digest": "f70d9805136f1cc332c6411100d477fd4d4eabff5f8e774510fc9ef454ecec5f",
+          "category": "transport",
+          "publisher": "Бюро",
+          "basis": "local-desk",
+          "rights": "FIXTURE_FACTS_ONLY",
+          "expires": "2026-12-21T10:00:00+00:00"
+        },
+        {
+          "desk": "north.invalid",
+          "url": "https://north.invalid/Bridge?lang=ru",
+          "published": "2026-12-21T06:12:00+00:00",
+          "digest": "e6aa2404b1d677d8302b6b9b7ddbe0ef7caef6bfb819f52d0ea6790b45bb4410",
+          "category": "transport",
+          "publisher": "Север",
+          "basis": "local-north",
+          "rights": "FIXTURE_FACTS_ONLY",
+          "expires": "2026-12-21T10:00:00+00:00"
+        }
+      ],
+      "request_id": "c69842a2-9e77-5f65-a333-7029b2c99edb",
+      "state": "DRAFT"
+    },
+    "shots": [
+      {
+        "scene": "Мост",
+        "action": "Выделить две полосы",
+        "dialogue": "Учебный выпуск. Двадцать первого декабря на мосту открыли две полосы."
+      },
+      {
+        "scene": "Часы",
+        "action": "Указать часовой пояс",
+        "dialogue": "По всемирному времени движение по мосту открыли в шесть утра."
+      },
+      {
+        "scene": "Источники",
+        "action": "Сопоставить время сообщений",
+        "dialogue": "Два источника сообщили об открытии позднее. Это «Бюро» и «Север»."
+      }
+    ],
+    "master": {
+      "item_id": "01MABQ91P6RQYXSQB926HX9P10",
+      "edit_id": "01MABQ91XK4ZQVA5HNF91CT4RJ",
+      "artifact_id": "01MABQAVHFSYEMGQX1KC552FKK",
+      "decision_id": "01MABQAWQPH6STY5TTC9FWNE5A",
+      "sha256": "0ea5a247f6eb90b85995c326837c9d3580f042338bc51c7a27a0221b7562e20f",
+      "rights_version": 1
+    },
+    "mock": "mock:X:664902640144824005",
+    "job": "01MABQAWXHWVSHZYGJ8HEEMTVS",
+    "caption_sha256": "8813584c4d8d25d9aea27eaa03ab1708738e0327693935993ef468deaae63964",
+    "text": "Тест. 21.12.26 06:00 UTC. Мост, 2 полосы. Бюро https://desk.invalid/bridge Север https://north.invalid/Bridge?lang=ru"
+  }
+}

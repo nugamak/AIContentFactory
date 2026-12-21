@@ -1,5 +1,7 @@
+import { designPreview } from "../layout/QuickAccounts";
 import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ControlCenter } from "../layout/ControlCenter";
 import { useAccounts, useConnections, useCosts, useJobs, useRecentErrors, useSystemStatus, useTelemetry, useWorkers } from "../api/hooks";
 import type { SystemStatus, Telemetry } from "../api/types";
 import { MetricCard } from "../components/MetricCard";
@@ -362,6 +364,8 @@ function RecentErrors() {
 }
 
 export function Dashboard() {
+  const [params] = useSearchParams();
+  const monitor = params.has("control") ? params.get("control") === "1" : designPreview;
   const { t, lang } = useI18n();
   const { accounts, target } = useCurrentAccount();
   const productionAccount = accounts.find((account) => account.slug === target);
@@ -370,7 +374,12 @@ export function Dashboard() {
   return (
     <>
       <PageHeader eyebrow={fmt.today()} title={d.title} description={d.description}
-        actions={<a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a>} />
+        actions={<div className="btn-row">
+          <ButtonLink to={monitor ? (designPreview ? "/?control=0" : "/") : "/?control=1"} icon={<Activity />}>
+            {monitor ? (lang === "ru" ? "Закрыть диспетчерскую" : "Close Control Center") : (lang === "ru" ? "Диспетчерская" : "Control Center")}
+          </ButtonLink>
+          <a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a></div>} />
+      {monitor && <ControlCenter />}
       <section className="studio-start" aria-labelledby="studio-start-title">
         <div>
           <h2 id="studio-start-title">{d.production}</h2>
@@ -392,7 +401,7 @@ export function Dashboard() {
       <div className="dash-hero"><NowCard /><WorkersSummary /></div>
       <div className="dash-grid">
         <div className="stack">
-          <AccountsSummary />
+          {!designPreview && <AccountsSummary />}
           <RecentJobs />
         </div>
         <div className="stack">

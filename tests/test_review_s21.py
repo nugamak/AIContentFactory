@@ -7,7 +7,7 @@ import hashlib
 import json
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from review_helpers import completed_run, other_account, run_snapshot, s1_fields
 from sqlalchemy import func, select, update
 from test_pipeline_prepare import env as _prepare_env

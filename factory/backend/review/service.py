@@ -36,7 +36,7 @@ from sqlalchemy.exc import OperationalError
 
 from factory.backend.asr import transcript as tr
 from factory.backend.core import ffmpeg as ff
-from factory.backend.core.ids import new_ulid, utcnow
+from factory.backend.core.ids import hash_payload, new_ulid, utcnow
 from factory.backend.core.logging import get_logger
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import (
@@ -194,6 +194,13 @@ def _read_file(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> bytes
     return data
 
 
+def _caption_preset(item, run):
+    try:
+        return captions.resolve(item["caption_preset_ref"], run["config_snapshot"])
+    except ValueError as exc:
+        raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
+
+
 def seed_payload(conn: Connection, paths: MediaPaths, account: str, item: Mapping[str, Any],
                  run: Mapping[str, Any], inputs: Inputs) -> dict[str, Any]:
     """S2-EDITDOC-04: v1 = the item's exact S1 range with the original candidate's word indexes (``s1.seed/1``)."""
@@ -322,10 +329,7 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
     view = _transcript_view(paths, account, inputs.transcript)
     frozen = base["captions"]
     if captions_enabled is True and not frozen["enabled"]:
-        try:
-            frozen = captions.resolve(item["caption_preset_ref"], run["config_snapshot"])
-        except ValueError as exc:
-            raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
+        frozen = _caption_preset(item, run)
     elif captions_enabled is False:
         frozen = {"enabled": False}
     if caption_overrides is not None:
@@ -548,6 +552,84 @@ def _g2(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> _Checked:
     return _Checked(row["id"], row["sha256"], intact)
 
 
+def _check_source_attestation(source: Mapping[str, Any]) -> None:
+    # Permission to fetch and clip a source is not an attestation of distribution rights.
+    if source["rights_attested_by"] == "policy:permitted-original":
+        raise ReviewError("RIGHTS_UNKNOWN", "The original was granted for clipping only. Confirm distribution rights.")
+    if source["rights_class"] == "UNKNOWN":
+        raise ReviewError("RIGHTS_UNKNOWN", "Publishing is blocked until rights to the source are confirmed.")
+    if not (source["rights_attested_by"] or "").strip() or source["rights_attested_at"] is None:
+        raise ReviewError("RIGHTS_ATTESTATION_INCOMPLETE", "The source rights attestation needs an actor and date.")
+    try:
+        ingest.check_attestation(source["rights_class"], source["rights_basis"], source["rights_evidence_note"])
+    except ingest.IngestError as exc:
+        raise ReviewError(exc.code, exc.message) from exc
+
+
+def offer_check(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, expected_item_version: int,
+                edit_version_id: str, artifact_id: str, tools: ff.FFmpegTools | None) -> dict[str, Any]:
+    """Point-in-time evidence for the selected master. No decision or authorization is created."""
+    rt = master.runtime(tools)
+
+    def snapshot():
+        with engine.connect() as conn:
+            item = _item(conn, account, item_id)
+            if item["version"] != expected_item_version or item["current_edit_version_id"] != edit_version_id:
+                raise ReviewError("VERSION_SUPERSEDED", "Reload the current edit.")
+            run = _require_reviewable(conn, account, item)
+            version = _version(conn, item, edit_version_id)
+            subject = _artifact(conn, account, artifact_id)
+            if not version or not subject:
+                raise ReviewError("RENDER_UNAVAILABLE", "The selected master is unavailable.")
+            payload = version["payload"]
+            try:
+                digest = editdoc.payload_sha256(payload)
+            except editdoc.EditInvalid as exc:
+                raise ReviewError("RENDER_MISMATCH", "This edit is invalid.") from exc
+            status = _render_status(conn, account, item, run, rt)
+            if (status["state"] != "READY" or status["artifact_id"] != artifact_id
+                    or digest != version["payload_sha256"] or master.approval_mismatch(subject, version) is not None):
+                raise ReviewError("RENDER_MISMATCH", "Select the current master of the saved edit.")
+            source = _artifact(conn, account, run["source_artifact_id"])
+            if (not source or source["artifact_class"] != "SOURCE_LOCAL" or source["state"] != "COMPLETE"
+                    or version["source_artifact_id"] != source["id"]
+                    or payload["source"] != {"artifact_id": source["id"], "sha256": source["sha256"]}):
+                raise ReviewError("SOURCE_MISMATCH", "The current source does not match the edit.")
+            _check_source_attestation(source)
+            whole = item["selection_source"] == editdoc.WHOLE_SOURCE
+            if whole != (version["kind"] == editdoc.WHOLE_KIND) or whole != (payload.get("kind") == editdoc.WHOLE_KIND):
+                raise ReviewError("RENDER_MISMATCH", "The edit has an unexpected origin.")
+            origin = {"method": "CLIP"}
+            if whole:
+                from factory.backend.services.whole_review import check_current
+
+                receipt = check_current(conn, account, payload, source, run["id"])
+                origin = {"method": payload["origin"]["method"]}
+                if receipt is not None:
+                    banner = receipt.get("partner_banner")
+                    origin.update(entry_id=receipt["entry_id"], job_id=payload["origin"]["assembly_job_id"],
+                                  packet_sha256=receipt["packet_sha256"], receipt_sha256=hash_payload(receipt),
+                                  shots=len(receipt["frames"]), lines=len(receipt.get("lines", {})),
+                                  narration=bool(receipt["narration"]),
+                                  banner={k: banner[k] for k in ("sha256", "rights", "start_s", "end_s")}
+                                  if banner else None)
+            binding = {"account_id": account, "content_item_id": item_id, "item_version": item["version"],
+                       "edit_version_id": edit_version_id, "edit_payload_sha256": digest, "artifact_id": artifact_id,
+                       "sha256": subject["sha256"], "source_artifact_id": source["id"], "source_sha256": source["sha256"],
+                       "rights_class": source["rights_class"], "rights_version": source["rights_version"],
+                       "origin": origin}
+            return subject, binding
+
+    # As in publication readiness, hash outside the transaction and resolve current grants again afterwards.
+    subject, binding = snapshot()
+    if not _g2(paths, account, subject).intact:
+        raise ReviewError("RENDER_UNAVAILABLE", "The selected master is missing or its bytes changed.")
+    current, latest = snapshot()
+    if latest != binding or any(subject[k] != current[k] for k in ("rel_path", "size_bytes")):
+        raise ReviewError("READINESS_CHANGED", "The master or rights changed during the check.")
+    return {"scope": "LOCAL_REVIEW", "checked_at": utcnow(), "binding": binding}
+
+
 def _publication_inputs(conn: Connection, account: str, item_id: str, edit_version_id: str,
                         artifact_id: str, *, social_mock: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
     """Resolve the exact human decision and current source attestation in one database snapshot."""
@@ -586,17 +668,7 @@ def _publication_inputs(conn: Connection, account: str, item_id: str, edit_versi
             or version["source_artifact_id"] != source["id"]
             or version["payload"]["source"] != {"artifact_id": source["id"], "sha256": source["sha256"]}):
         raise ReviewError("SOURCE_MISMATCH", "The current source does not match the approved edit.")
-    # Permission to fetch and clip a source is not an attestation of distribution rights.
-    if source["rights_attested_by"] == "policy:permitted-original":
-        raise ReviewError("RIGHTS_UNKNOWN", "The original was granted for clipping only. Confirm distribution rights.")
-    if source["rights_class"] == "UNKNOWN":
-        raise ReviewError("RIGHTS_UNKNOWN", "Publishing is blocked until rights to the source are confirmed.")
-    if not (source["rights_attested_by"] or "").strip() or source["rights_attested_at"] is None:
-        raise ReviewError("RIGHTS_ATTESTATION_INCOMPLETE", "The source rights attestation needs an actor and date.")
-    try:
-        ingest.check_attestation(source["rights_class"], source["rights_basis"], source["rights_evidence_note"])
-    except ingest.IngestError as exc:
-        raise ReviewError(exc.code, exc.message) from exc
+    _check_source_attestation(source)
     if whole:
         _check_whole(conn, account, run, version["payload"])
 
@@ -763,7 +835,7 @@ def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], s
 
 def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, edit_version_id: str | None,
                    tools: ff.FFmpegTools | None, actor: str = "ui",
-                   fence: Callable[[Connection], None] | None = None) -> dict[str, Any]:
+                   fence: Callable[[Connection], None] | None = None, seed_captions: bool = False) -> dict[str, Any]:
     """POST approval-render: READY with an intact master of the version, or the one job that renders it. Idempotent by
     producer identity; seeds v1 for the virtual seed in its transaction."""
     rt = master.runtime(tools)
@@ -776,6 +848,11 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
             run = _require_reviewable(conn, account, item)
             inputs = _inputs(conn, account, item, run)
             payload = _render_target(conn, paths, account, item, run, inputs, edit_version_id)
+            if seed_captions:
+                # The grant fence is rechecked in the same transaction that persists v1 and its job.
+                if fence is None or item["current_edit_version_id"] is not None or edit_version_id is not None:
+                    raise ReviewError("STALE_VERSION", "Captioned seeding requires an untouched suggestion.")
+                payload = editdoc.validate_payload({**payload, "captions": _caption_preset(item, run)})
             if (payload["source"], payload.get("transcript")) != inputs.refs():
                 raise ReviewError("TRANSCRIPT_CHANGED", "The transcript of this clip is no longer the one it was made "
                                   "from.")

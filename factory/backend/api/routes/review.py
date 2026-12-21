@@ -192,6 +192,18 @@ class PublicationReadinessBody(BaseModel):
     artifact_id: str = Field(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")
 
 
+class OfferCheckBody(PublicationReadinessBody):
+    expected_item_version: int = Field(strict=True, ge=1)
+
+
+@router.post("/content-items/{item_id}/offer-check")
+def offer_check(slug: str, item_id: ID, body: OfferCheckBody, request: Request, response: Response) -> dict:
+    """The operator's terms and URLs stay on the device. Only immutable IDs and item version cross the wire."""
+    engine, paths, account = _ctx(request, slug)
+    response.headers["Cache-Control"] = "no-store"
+    return _call(lambda: service.offer_check(engine, paths, account, item_id, tools=_tools(request), **body.model_dump()))
+
+
 @router.post("/content-items/{item_id}/publication-readiness")
 def publication_readiness(slug: str, item_id: ID, body: PublicationReadinessBody,
                           request: Request, response: Response) -> dict[str, Any]:

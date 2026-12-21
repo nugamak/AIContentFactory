@@ -14,6 +14,9 @@ from factory.backend.services.social_daily_tables import profiles
 from factory.backend.services.social_tables import links
 from factory.backend.workers.registry import LIVE_STATES
 
+ATTENTION = frozenset({JobState.PUBLISH_STATUS_UNKNOWN, JobState.FAILED, JobState.DEAD_LETTER,
+                       JobState.WAITING_QUOTA, JobState.WAITING_RESOURCE, JobState.WAITING_APPROVAL})
+
 
 def snapshot(engine, account, settings, zone):
     now = utcnow()
@@ -35,7 +38,8 @@ def snapshot(engine, account, settings, zone):
         scheduled = [{"name": r.name, "time": r.params.get("schedule_time")} for r in searches
                      if (r.params or {}).get("schedule") == "DAILY"]
         row = conn.execute(select(profiles.c.enabled, profiles.c.plan_version, profiles.c.automation,
-                                  profiles.c.local_time, profiles.c.timezone, Job.next_attempt_at, Job.state)
+                                  profiles.c.local_time, profiles.c.second_local_time, profiles.c.second_tick_job_id,
+                                  profiles.c.timezone, Job.next_attempt_at, Job.state)
                            .outerjoin(Job, (Job.id == profiles.c.tick_job_id) & (Job.account_id == account))
                            .where(profiles.c.account_id == account)).one_or_none()
         daily = None
@@ -44,6 +48,14 @@ def snapshot(engine, account, settings, zone):
                      "wan_profile": row.automation.get("wan_profile", daily_comfy.PROFILE) if row.automation else None,
                      "time": row.local_time, "timezone": row.timezone,
                      "next": row.next_attempt_at if row.enabled and row.state in LEASABLE else None}
+            if row.second_local_time:
+                other = conn.execute(select(Job.next_attempt_at, Job.state).where(
+                    Job.id == row.second_tick_job_id, Job.account_id == account)).one_or_none()
+                second = other.next_attempt_at if row.enabled and other and other.state in LEASABLE else None
+                daily["slots"] = [{"time": row.local_time, "next": daily["next"]},
+                                  {"time": row.second_local_time, "next": second}]
+                if second and (not daily["next"] or second < daily["next"]):
+                    daily.update(time=row.second_local_time, next=second)
         # NEW also includes in-progress and failed suggestions. Use Review's own eligibility
         # predicate for both ordinary clips and whole generated episodes.
         candidates = conn.execute(select(
@@ -71,8 +83,7 @@ def snapshot(engine, account, settings, zone):
                 *mock, Job.state == JobState.COMPLETED, Job.result["post_id"].as_string().like("mock:%"))),
         }
         attention = conn.execute(select(Job.id, Job.state, Job.stage).where(Job.account_id == account,
-            Job.state.in_([JobState.PUBLISH_STATUS_UNKNOWN, JobState.FAILED, JobState.DEAD_LETTER,
-                           JobState.WAITING_QUOTA, JobState.WAITING_RESOURCE, JobState.WAITING_APPROVAL]))
+            Job.state.in_(ATTENTION))
             .order_by((Job.state == JobState.PUBLISH_STATUS_UNKNOWN).desc(), Job.updated_at.desc(),
                       Job.id.desc()).limit(5)).mappings().all()
         return {"active": account_active, "timezone": zone, "session": session, "searches": scheduled,

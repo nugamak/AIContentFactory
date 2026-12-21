@@ -1,6 +1,7 @@
 """Orchestrate one local Daily episode on the existing durable jobs table."""
 
 from datetime import date
+from difflib import SequenceMatcher
 from functools import partial
 import re
 from types import SimpleNamespace
@@ -22,8 +23,8 @@ from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
-from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
-from factory.backend.services import social_daily as daily
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, studio_episode, studio_graph, whole_review
+from factory.backend.services import social_daily as daily, story_workflow
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
 
@@ -38,20 +39,85 @@ def _query(account, entry=None):
     return q.where(jobs.c.payload["entry_id"].as_string() == entry) if entry else q
 
 
-def enqueue_in_profile(conn, account, slug, row, profile):
+def project_context(engine, slug, entry_id):
+    """Read the exact Creative Library input and output pins without using today's profile."""
+    with engine.connect() as conn:
+        account = daily._account(conn, slug)
+        entry = daily._entry(conn, account, entry_id)
+        pin = entry["brief"].get("story_workflow")
+        job = conn.execute(_query(account, entry_id)).mappings().one_or_none()
+        if not pin or not job:
+            daily.fail("DAILY_WORKFLOW_NOT_FOUND", 404)
+        p = job["payload"]
+        if (p.get("account") != account or p.get("slug") != slug
+                or p.get("brief", {}).get("story_workflow") != pin):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        spec = story_workflow.verify_job(conn, p)
+        daily._check_product(conn, slug, p["policy"])
+        packet = daily.production_packet(engine, slug, entry_id, connection=conn)
+        frozen = daily._plan(conn, account, entry["plan_id"], entry["plan_version"])
+        doc = frozen["document"]
+        actor = doc["character"]
+        generated = bool(entry["brief"].get("frozen_episode"))
+        key = str(uuid5(NAMESPACE_URL, job["id"])) if generated else p["template_id"]
+        if (packet["plan_id"] != key or
+                (generated and (packet["plan_version"] != 1 or
+                 packet["plan_sha256"] != (job["result"] or {}).get("plan_sha256"))) or
+                (not generated and packet["plan_sha256"] != p["template_sha256"]) or
+                entry["profile_version"] != spec["profile_version"] or
+                p["brief"]["topic"] != entry["brief"]["topic"] or
+                p["brief"]["topic"] not in spec["topics"] or
+                daily._owned(entry["brief"]) != daily._owned(p["policy"]) or
+                spec["actor"] != {"id": actor["id"], "version": actor["version"],
+                                  "sha256": hash_payload(actor["payload"])}):
+            daily.fail("DAILY_WORKFLOW_CORRUPT")
+        _, directed, _, _ = reference_cut._context(conn, slug, packet)
+        shots = []
+        fields = ("scene", "action", "dialogue", "camera", "light", "style", "recipe")
+        for raw, source, compiled in zip(doc["plan"]["shots"], directed, packet["shots"], strict=True):
+            if (any(raw[k] != compiled[k] for k in fields) or
+                    any(source[k] != compiled[k] for k in ("number", "start_s", "end_s"))):
+                daily.fail("DAILY_WORKFLOW_CORRUPT")
+            shot = {k: compiled[k] for k in (*fields, "number", "start_s", "end_s", "references")}
+            shots.append({**shot, "scene_id": source["scene_id"]})
+        # Deliberately omit credentials, raw rights evidence, job payloads, and other slot topics.
+        body = {
+            "schema": "factory.story-context.v1", "account_slug": slug, "entry_id": entry_id,
+            "workflow": pin, "profile_version": spec["profile_version"], "input_plan": spec["plan"],
+            "stage": "FROZEN_EPISODE" if generated else "TEMPLATE",
+            "plan": {"id": packet["plan_id"], "version": packet["plan_version"], "sha256": packet["plan_sha256"]},
+            "packet_sha256": packet["packet_sha256"], "topic": p["brief"]["topic"],
+            "cast": packet["cast"], "voice": spec["voice"], "language": packet["language"],
+            "ratio": packet["ratio"], "cards": {k: daily._card_pin(v) for k, v in doc["cards"].items()},
+            "shots": shots, "video": spec["video"], "continuity": spec["continuity"],
+            "product": {"sha256": spec["product_sha256"], "use": "TIMED_PNG_OVERLAY",
+                        "rights": "OWN", "start_s": spec["banner"]["start_s"], "end_s": spec["banner"]["end_s"]},
+            "policy_sha256": spec["policy_sha256"], "publication_authorized": False,
+            "external_transfer_authorized": False,
+        }
+        return {**body, "context_sha256": hash_payload(body)}
+
+
+def enqueue_in_profile(conn, account, slug, row, profile, *, studio_cycle=None):
     existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
     if existing:
         return existing["id"]
     if row["run_id"] or row["job_id"]:
         daily.fail("EPISODE_ENTRY_IN_USE")
+    daily._check_product(conn, slug, profile["automation"])
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
+    if studio_cycle:
+        payload["cycle_sha256"] = studio_cycle
+        payload["studio_grant"] = {"rights_confirmed": True, "audio_intent": "AUDIBLE",
+                                   "external_cost_micros": 0, "scope": "LOCAL_REVIEW"}
     return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
+        not_before=row["scheduled_at"] if studio_cycle and studio_episode.LOCAL_TIME in row["brief"] else None,
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
 
-def start(engine, slug, day, version):
+def start(engine, slug, day, version, workflow_sha256=None):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         profile = daily._profile(conn, account)
@@ -60,6 +126,9 @@ def start(engine, slug, day, version):
         if not profile["automation"]:
             daily.fail("EPISODE_POLICY_REQUIRED", 422)
         row = daily._new_entry(conn, account, profile, day, daily._timezone(conn, slug))
+        pin = row["brief"].get("story_workflow")
+        if workflow_sha256 and (not pin or pin["sha256"] != workflow_sha256):
+            daily.fail("DAILY_WORKFLOW_STALE")
         return {"job_id": enqueue_in_profile(conn, account, slug, row, profile)}
 
 
@@ -205,16 +274,25 @@ def _fence(ctx, conn):
         daily.fail("EPISODE_ACCOUNT_CHANGED")
     if p.get("approved_assembly_job") or p.get("motion"):
         return
+    if studio_episode.PIN in p["brief"] or "studio_grant" in p:
+        studio_episode.fence(conn, ctx)
+        if not p["profile_version"]:
+            return
+    story_workflow.verify_job(conn, p)
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
         raise ResourceUnavailable("EPISODE_PROFILE_PAUSED", retry_after_s=15)
     if profile["automation"] != p["policy"]:
         daily.fail("EPISODE_POLICY_CHANGED")
+    if daily._owned(p["policy"]):
+        if daily._owned(p["brief"]) != daily._owned(p["policy"]):
+            daily.fail("EPISODE_PRODUCT_CHANGED")
+        daily._check_product(conn, p["slug"], p["policy"])
 
 
-def _save(ctx, state):
+def _save(ctx, state, *, fence=None):
     with write_transaction(ctx.engine) as conn:
-        _fence(ctx, conn)
+        (fence or partial(_fence, ctx))(conn)
         conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
 
 
@@ -227,6 +305,20 @@ def _child(ctx, job_id, stage, label):
     if row["state"] in ERROR:
         daily.fail("EPISODE_" + label + "_" + row["state"])
     return row["result"] if row["state"] == JobState.COMPLETED else None
+
+
+def _distinct_story(shots, prior):
+    """Reject recycled beats, including shuffled scenes and intro-only rewrites."""
+    for field in ("dialogue", "action", "scene"):
+        previous = [daily._normalized(s[field]) for s in prior]
+        current = [daily._normalized(s[field]) for s in shots]
+        if not all(current) or (field != "scene" and len(set(current)) < 2):
+            return False
+        novel = sum(not any(SequenceMatcher(None, value, old, autojunk=False).ratio() >= 0.85
+                            for old in previous) for value in current)
+        if novel < 2:
+            return False
+    return True
 
 
 def _freeze(ctx, state, packet, proposal):
@@ -245,6 +337,15 @@ def _freeze(ctx, state, packet, proposal):
             jobs.c.payload["entry_id"].as_string() == p["entry_id"]).limit(1))
         if started:
             daily.fail("EPISODE_ENTRY_IN_USE")
+        other = daily._entry_for_day(conn, p["account"], row["day"], 3 - row["slot"])
+        if other and other["brief"].get("frozen_episode"):
+            # Compare actual spoken text, not a proposal hash containing job-specific IDs.
+            spoken = daily._normalized(" ".join(shot["dialogue"] for shot in shots))
+            previous = daily._normalized(" ".join(shot["dialogue"] for shot in other["brief"]["shots"]))
+            if spoken and spoken == previous:
+                daily.fail("EPISODE_SCRIPT_REPEATED")
+            if daily._owned(row["brief"]) and not _distinct_story(shots, other["brief"]["shots"]):
+                daily.fail("EPISODE_STORY_REUSED")
         template = daily._plan(conn, p["account"], p["template_id"], p["template_version"])
         plan = dict(template["document"]["plan"])
         if p["policy"].get("continuity"):
@@ -266,6 +367,16 @@ def _freeze(ctx, state, packet, proposal):
                                           payload=frozen, digest=hash_payload(frozen)))
         brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
                                  p["brief"]["timezone"])
+        if studio_episode.PIN in row["brief"]:
+            brief[studio_episode.PIN] = row["brief"][studio_episode.PIN]
+            if studio_episode.LOCAL_TIME in row["brief"]:
+                brief[studio_episode.LOCAL_TIME] = row["brief"][studio_episode.LOCAL_TIME]
+            brief["frozen_episode"] = True
+        if row["brief"].get("monetization"):
+            brief["monetization"] = row["brief"]["monetization"]
+            brief["frozen_episode"] = True
+            if "story_workflow" in row["brief"]:
+                brief["story_workflow"] = row["brief"]["story_workflow"]
         conn.execute(daily.entries.update().where(daily.entries.c.id == row["id"]).values(
             brief=brief, plan_id=key, plan_version=1, plan_sha256=frozen["sha256"]))
         state.update(plan_id=key, plan_sha256=frozen["sha256"], script_sha256=proposal["proposal_sha256"], phase="SCENES")
@@ -296,8 +407,8 @@ def _line(ctx, packet, scene):
         try:
             audio = speech.synthesize(*args, **({"recipe": recipe} if recipe else {}))
         except speech.LineOverrun:
-            if (p["policy"].get("continuity") != daily_script.local_script.SMOOTH
-                    or recipe != speech.piper_speech.ARTICULATE_LINE):
+            allow_normal = p["policy"].get("continuity") == daily_script.local_script.SMOOTH or "studio_grant" in p
+            if not allow_normal or recipe != speech.piper_speech.ARTICULATE_LINE:
                 raise
             ctx.check_cancelled()
             recipe = speech.piper_speech.NORMAL_PACE
@@ -384,6 +495,10 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
             line["visual_sha256"] = choices[scene]
     else:
         _record_lines(ctx, state, packet, shots, choices)
+        if "studio_grant" in p:
+            _check_recordings(ctx, state, packet, shots)
+            if any(line.get("visual_sha256") != choices[key] for key, line in state["lines"].items()):
+                daily.fail("EPISODE_SCENE_CHANGED")
     body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
             "choices": [choices[s["scene_id"]] for s in shots], "narration": None,
             "lines": list(state["lines"].values()), "partner_banner": p["policy"].get("partner_banner")}
@@ -437,6 +552,9 @@ def run(ctx):
     if not state.get("plan_id"):
         if "script_job" not in state:
             _preflight(ctx, packet)
+            if initial and studio_episode.LOCAL_TIME in p["brief"]:
+                # Persist admission under the lease before Qwen can be enqueued.
+                _save(ctx, state)
             body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
             state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
                                                        fence=fence, linked=linked,
@@ -498,7 +616,28 @@ def run(ctx):
     return _finish(ctx, state, fence)
 
 
-def _finish(ctx, state, fence):
+@register(studio_graph.STAGE)
+def finish_graph(ctx):
+    """Continue an explicitly confirmed saved graph using Daily's normal Review steps."""
+    p = ctx.payload
+
+    def fence(conn):
+        ctx.check_cancelled()
+        daily._fenced(conn, ctx.lease)
+        if daily._account(conn, p["slug"]) != p["account"]:
+            daily.fail("EPISODE_ACCOUNT_CHANGED")
+        studio_graph.check_job(conn, ctx)
+
+    with ctx.engine.connect() as conn:
+        fence(conn)
+        prior = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id))
+    # Never accept a cached item as authority. Recover by the exact assembly job,
+    # even if the process died after handoff but before the progress write.
+    state = {"phase": "ASSEMBLY", "assembly_job": p["assembly_job"]}
+    return _finish(ctx, state, fence, audio_intent=p["audio_intent"], actor="policy:studio-graph-v1", prior=prior)
+
+
+def _finish(ctx, state, fence, *, audio_intent="AUDIBLE", actor=ACTOR, prior=None):
     p = ctx.payload
     slug, entry = p["slug"], p["entry_id"]
     receipt = _child(ctx, state["assembly_job"], daily_assembly.STAGE, "ASSEMBLY")
@@ -507,21 +646,26 @@ def _finish(ctx, state, fence):
     if "review" not in state:
         ctx.check_cancelled()
         state["review"] = whole_review.handoff(ctx.engine, ctx.settings, slug, entry, state["assembly_job"],
-                                             receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR,
+                                             receipt["sha256"], audio_intent, rights_confirmed=True, actor=actor,
                                              fence=fence)
+        if prior and (prior.get("assembly_job") != state["assembly_job"] or prior.get("review") != state["review"]):
+            daily.fail("CUT_GRAPH_REVIEW_CHANGED")
         state["phase"] = "MASTER"
-        _save(ctx, state)
+        if not prior:
+            _save(ctx, state, fence=fence)
     ref = state["review"]
     ctx.check_cancelled()
     tools = ffmpeg.locate(ctx.settings.ffmpeg_candidates())
     paths = MediaPaths(ctx.settings.media_dir)
     result = review.request_render(ctx.engine, paths, p["account"], ref["item_id"], edit_version_id=ref["edit_version_id"],
-                                   tools=tools, actor=ACTOR, fence=fence)
+                                   tools=tools, actor=actor, fence=fence)
     render = result["approval_render"]
     if render["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
         daily.fail("EPISODE_MASTER_FAILED")
     if render["state"] != "READY":
         raise ResourceUnavailable("EPISODE_WAITING_MASTER", retry_after_s=3)
+    if prior and prior.get("master") and prior["master"] != render["artifact_id"]:
+        daily.fail("CUT_GRAPH_REVIEW_CHANGED")
     state.update(phase="READY", master=render["artifact_id"])
-    _save(ctx, state)
+    _save(ctx, state, fence=fence)
     return state

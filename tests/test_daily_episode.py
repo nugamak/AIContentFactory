@@ -185,9 +185,13 @@ def test_downgrade_preserves_saved_episode_policy(studio, migrated):
     cfg = alembic_config(migrated.db_url)
     with pytest.raises(RuntimeError, match="Cannot discard"):
         command.downgrade(cfg, "0023")
-    assert api.get(ROOT_DAILY).json()["profile"] == profile
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0024"
+        from json import loads
+        assert loads(conn.exec_driver_sql("SELECT automation FROM social_daily_profiles").scalar_one()) == profile["automation"]
+    # The current API requires the current schema. Check the original policy both ways.
+    command.upgrade(cfg, "head")
+    assert api.get(ROOT_DAILY).json()["profile"] == profile
 
 
 @pytest.mark.parametrize("terminal_failure", [False, True])

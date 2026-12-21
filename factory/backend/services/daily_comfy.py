@@ -99,12 +99,13 @@ def _graph(packet, shot, goal, prompt_id, preset):
     }
 
 
-def _query(account, entry, packet, scene):
+def _query(account, entry, packet, scene, *, retake_of=None):
     return select(_jobs.c.id, _jobs.c.state, _jobs.c.result, _jobs.c.payload, _jobs.c.last_error).where(
         _jobs.c.account_id == account, _jobs.c.stage == comfy_wire.STAGE,
         _jobs.c.payload["entry_id"].as_string() == entry,
         _jobs.c.payload["packet_sha256"].as_string() == packet,
-        _jobs.c.payload["scene_id"].as_string() == scene)
+        _jobs.c.payload["scene_id"].as_string() == scene,
+        _jobs.c.payload["retake_of"].as_string() == retake_of)
 
 
 def _view(row, configured, eligible=True):
@@ -122,12 +123,30 @@ def status(engine, settings, slug, entry, packet, scene):
     configured = settings.gpu_enabled and settings.comfy_local_port is not None
     with engine.connect() as conn:
         try:
-            account, _, shot, _ = _scene(engine, conn, slug, entry, packet, scene, managed=bool(settings.desktop_cycle_sha))
+            account, frozen, shot, goal = _scene(
+                engine, conn, slug, entry, packet, scene, managed=bool(settings.desktop_cycle_sha))
         except ReviewError as exc:
             if exc.code != "COMFY_SHOT_UNSUPPORTED":
                 raise
             return _view(None, configured, eligible=False)
-        view = _view(conn.execute(_query(account, entry, packet, scene)).one_or_none(), configured)
+        row = conn.execute(_query(account, entry, packet, scene)).one_or_none()
+        view = _view(row, configured)
+        if row and row.payload.get("sequence_id") and shot["number"] == 2 and row.state == "COMPLETED":
+            variant = conn.execute(_query(account, entry, packet, scene, retake_of=row.id)).one_or_none()
+            try:
+                payload, key = _middle_payload(conn, account, frozen, shot, goal, row)
+            except ReviewError:
+                pass  # The original job remains visible even when its sources are no longer available.
+            else:
+                view["retake"] = {
+                    **_view(variant, configured), "offer": key,
+                    "enabled": bool(configured and settings.desktop_cycle_sha
+                                    and settings.desktop_cycle_sha == payload["desktop_cycle_sha"]
+                                    and settings.comfy_local_port == payload["port"]),
+                    "original_seed": row.payload["request"]["prompt"]["8"]["inputs"]["seed"],
+                    "seed": payload["request"]["prompt"]["8"]["inputs"]["seed"],
+                    "prompt": payload["request"]["prompt"]["4"]["inputs"]["text"],
+                }
         if shot["references"]:
             view["prop_sha256"] = shot["references"][0]["digest"]
         if not view["job_id"]:
@@ -224,6 +243,53 @@ def enqueue(engine, settings, slug, entry, body, *, fence=None, motion=None, seq
         return _view(conn.execute(query).one(), True)
 
 
+def _middle_payload(conn, account, packet, shot, goal, original):
+    """One deterministic alternate per completed linked middle shot. Never advance the episode."""
+    if (not original or original.state != "COMPLETED" or not original.payload.get("sequence_id")
+            or original.payload["profile"] != DETAIL or not original.payload.get("desktop_cycle_sha")):
+        daily.fail("COMFY_RETAKE_UNAVAILABLE")
+    p = original.payload
+    sources = wan_sequence.middle_sources(conn, account, packet, shot, p["sequence_id"], original.id)
+    base = [comfy_wire.STAGE, account, packet["entry_id"], packet["packet_sha256"], shot["scene_id"]]
+    original_prefix, graph = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, hash_payload(base))), PRESETS[DETAIL])
+    wan_sequence.bind(conn, packet["account_slug"], packet, shot, graph, p["sequence_id"], p)
+    if (p["prefix"] != original_prefix or graph != p["request"] or hash_payload(graph) != p["workflow_sha256"]
+            or p["direction_sha256"] != reference_cut._direction_key(shot)
+            or p["account_id"] != account or p["account_slug"] != packet["account_slug"]):
+        daily.fail("CUT_PACKET_STALE")
+    key = hash_payload([*base, wan_sequence.MIDDLE_RETAKE, sources, p["workflow_sha256"], p["desktop_cycle_sha"]])
+    prompt_id = str(uuid5(NAMESPACE_URL, key))
+    prefix = original_prefix.removesuffix(graph["prompt_id"]) + prompt_id
+    graph["prompt_id"] = prompt_id
+    graph["prompt"]["11"]["inputs"]["filename_prefix"] = "factory/" + prefix
+    wan_sequence.bridge(graph, sources)
+    return {**p, "retake_of": original.id, "prefix": prefix, "request": graph,
+            "workflow_sha256": hash_payload(graph)}, key
+
+
+def retake(engine, settings, slug, entry, body):
+    if not settings.gpu_enabled or not settings.desktop_cycle_sha or not settings.comfy_local_port:
+        daily.fail("COMFY_NOT_CONFIGURED", 422)
+    if body["confirmed"] is not True:
+        daily.fail("CUT_TAKE_PERMISSION_REQUIRED", 422)
+    with write_transaction(engine) as conn:
+        digest, scene = body["packet_sha256"], body["scene_id"]
+        account, packet, shot, goal = _scene(engine, conn, slug, entry, digest, scene, managed=True)
+        original = conn.execute(_query(account, entry, digest, scene)).one_or_none()
+        payload, key = _middle_payload(conn, account, packet, shot, goal, original)
+        if (key != body["offer"] or payload["desktop_cycle_sha"] != settings.desktop_cycle_sha
+                or payload["port"] != settings.comfy_local_port):
+            daily.fail("CUT_PACKET_STALE")
+        query = _query(account, entry, digest, scene, retake_of=original.id)
+        previous = conn.execute(query).one_or_none()
+        if previous:
+            if previous.payload != payload:
+                daily.fail("COMFY_EXISTING_JOB")
+            return _view(previous, True)
+        enqueue_in(conn, JobSpec(comfy_wire.STAGE, ResourceClass.GPU, payload, idempotency_key=key, account_id=account))
+        return _view(conn.execute(query).one(), True)
+
+
 def _validated(ctx, conn):
     daily._fenced(conn, ctx.lease)
     p = ctx.payload
@@ -238,7 +304,12 @@ def _validated(ctx, conn):
     ref = shot["references"][0] if shot["references"] else None
     if p.get("prop_sha256") != (ref["digest"] if ref else None):
         daily.fail("CUT_PACKET_STALE")
-    if ref or p.get("sequence_id"):
+    if "retake_of" in p:
+        original = conn.execute(_query(account, p["entry_id"], p["packet_sha256"], p["scene_id"])).one_or_none()
+        expected, _ = _middle_payload(conn, account, packet, shot, goal, original)
+        if expected != p:
+            daily.fail("CUT_PACKET_STALE")
+    elif ref or p.get("sequence_id"):
         key = hash_payload([comfy_wire.STAGE, account, p["entry_id"], packet["packet_sha256"], shot["scene_id"]])
         prefix, expected = _graph(packet, shot, goal, str(uuid5(NAMESPACE_URL, key)), preset)
         if p.get("sequence_id"):
@@ -361,6 +432,8 @@ def _attach(ctx, data, filename):
         if p.get("sequence_id"):
             sequence = p["request"]["extra_data"]["factory_shot"]["sequence"]
             grant["source_grants"] = [s["grant"] for s in sequence["sources"]]
+            if p.get("retake_of"):
+                grant["retake_of_sha256"] = sequence["sources"][-1]["digest"]
         attached = returned_take.attach(conn, p["account_id"], packet["packet_sha256"],
             {**shot, "direction_sha256": p["direction_sha256"]},
             {**grant, "digest": digest, "provider": PRESETS[p["profile"]].label, "fictional_visual_only": True,

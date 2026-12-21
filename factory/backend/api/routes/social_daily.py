@@ -20,12 +20,22 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import daily_prediction, media_generation, plan_script, social_daily as daily
+from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph
+from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
 ROOT = "/api/accounts/{slug}/social/daily"
 
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+@router.get("/api/autopilot/accounts")
+def control_accounts(request: Request, response: Response, limit: int = Query(20, ge=1, le=50),
+                     after: str | None = Query(None, min_length=1, max_length=40)):
+    from factory.backend.services.control_page import page
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return page(request.app.state.engine, after, limit)
 
 
 class NewPlan(Body):
@@ -42,7 +52,32 @@ class ShotEdit(Body):
     scene_id: Annotated[str, Field(min_length=1, max_length=100)]
 
 
+class SkillPin(Body):
+    id: UUID
+    version: Version
+    sha256: Digest
+
+
+class SkillWrite(Body):
+    expected: Annotated[StrictInt, Field(ge=0)]
+    purpose: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+    instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+
+
+@router.get(ROOT + "/scene-skill")
+def read_skill(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(scene_skill.get, request.app.state.engine, slug)
+
+
+@router.put(ROOT + "/scene-skill")
+def save_skill(slug: str, body: SkillWrite, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(scene_skill.save, request.app.state.engine, slug, body.model_dump())
+
+
 class PlanPrompt(Body):
+    skill: SkillPin | None = None
     source: Annotated[NewPlan | ShotEdit, Field(discriminator="mode")]
     instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=406)]
     previous_job_id: Identifier | None = None
@@ -79,14 +114,29 @@ class AssemblyBanner(BannerPolicy):
 WanProfile = Literal["wan-gguf-144x256/1", "wan-gguf-288x512/1"]
 
 
+class LocalRehearsal(Body):
+    kind: Literal["AFFILIATE"]
+    program: Literal["VK_ADBLOGGER_OZON"]
+    mode: Literal["LOCAL_REHEARSAL"]
+
+
+class OwnedArtwork(Body):
+    kind: Literal["OWN_PRODUCT"]
+    program: Literal["OWN_ARTWORK"]
+    mode: Literal["LOCAL_REHEARSAL"]
+    product_sha256: Digest
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
 class EpisodePolicy(Body):
+    monetization: LocalRehearsal | OwnedArtwork | None = None
     continuity: Literal["wan-linked/1", "wan-linked/2", "wan-linked/3", "wan-linked/4"] | None = None
     writer_seed: Annotated[StrictInt, Field(ge=0, le=2147483647)] | None = None
     wan_profile: WanProfile = daily_comfy.PROFILE
     rights: Literal["OWN", "LICENSED"]
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     captions: StrictBool
-    partner_banner: BannerPolicy | None = None
+    partner_banner: AssemblyBanner | None = None
 
 
 class Profile(Body):
@@ -94,6 +144,7 @@ class Profile(Body):
     plan_id: UUID
     plan_version: Version
     local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    second_local_time: str | None = Field(default=None, pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
     enabled: StrictBool
     automation: EpisodePolicy | None = None
     topics: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]] = Field(default_factory=list, max_length=31)
@@ -124,6 +175,85 @@ def prepare_assignment(slug: str, body: Assignment, request: Request):
 class Day(Body):
     day: date
     expected_version: Version
+
+
+class StudioEpisodeSave(Assignment):
+    graph: studio_episode.Board
+    expected_version: Annotated[StrictInt, Field(ge=0)]
+    profile_version: Annotated[StrictInt, Field(ge=0)]
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EpisodePin(Body):
+    id: studio_graph.KEY
+    version: Version
+    sha256: Digest
+
+
+class StudioEpisodeStart(Body):
+    pin: EpisodePin
+    confirmed: StrictBool
+    rights_confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class StudioEpisodeSchedule(StudioEpisodeStart):
+    local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
+STORY_GRAPHS = ROOT + "/story-workflow/graphs"
+
+
+@router.get(STORY_GRAPHS)
+def episode_history(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_episode.history, request.app.state.engine, slug)
+
+
+@router.post(STORY_GRAPHS)
+def save_episode(slug: str, body: StudioEpisodeSave, request: Request):
+    return _call(studio_episode.save, request.app.state.engine, slug, body)
+
+
+@router.get(STORY_GRAPHS + "/run")
+def episode_trace(slug: str, request: Request, response: Response,
+                  id: studio_graph.KEY, version: Annotated[int, Query(ge=1, le=2147483647)], sha256: Digest):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_episode.trace, request.app.state.engine, request.app.state.settings, slug,
+                 {"id": id, "version": version, "sha256": sha256})
+
+
+@router.post(STORY_GRAPHS + "/schedule")
+def schedule_episode(slug: str, body: StudioEpisodeSchedule, request: Request):
+    return _call(studio_episode.launch, request.app.state.engine, request.app.state.settings, slug, body,
+                 body.local_time)
+
+
+@router.post(STORY_GRAPHS + "/run")
+def run_episode(slug: str, body: StudioEpisodeStart, request: Request):
+    return _call(studio_episode.launch, request.app.state.engine, request.app.state.settings, slug, body)
+
+
+class StoryBinding(Body):
+    steps: list[Annotated[str, Field(max_length=16)]] = Field(min_length=7, max_length=7)
+    quote_sha256: Digest
+    confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EpisodeDay(Day):
+    workflow_sha256: Digest | None = None
+
+
+@router.get(ROOT + "/story-workflow")
+def workflow_quote(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(story_workflow.proposal, request.app.state.engine, slug)
+
+
+@router.post(ROOT + "/story-workflow")
+def workflow_bind(slug: str, body: StoryBinding, request: Request):
+    return _call(story_workflow.bind, request.app.state.engine, slug, body.model_dump())
 
 
 class TemplateAssignment(Body):
@@ -158,6 +288,57 @@ class MasterHandoff(Master):
 
 
 ASSEMBLY = ROOT + "/entries/{entry_id}/assembly"
+
+
+class EditConfirmation(Body):
+    confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EditVersion(EditConfirmation):
+    graph: studio_graph.Graph | None = None
+    source_job_id: Identifier
+    source_sha256: Digest
+    connection_id: Annotated[str, Field(pattern=r"^[a-z0-9-]{1,48}$")]
+    capability_sha256: Digest
+    expected_version: Annotated[StrictInt, Field(ge=0, le=2147483646)]
+
+
+class EditRun(EditConfirmation):
+    review: studio_graph.ReviewGrant | None = None
+    version: Annotated[StrictInt, Field(ge=1, le=2147483647)]
+    sha256: Digest
+
+
+@router.get("/api/accounts/{slug}/connections/tools")
+def connection_catalog(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(connection_tools.catalog, request.app.state.engine, request.app.state.settings, slug)
+
+
+@router.get(ASSEMBLY + "/workflow")
+def edit_versions(slug: str, entry_id: Identifier, request: Request, response: Response, sources: bool = False):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(edit_workflow.history, request.app.state.engine, slug, entry_id, sources=sources)
+
+
+@router.get(ASSEMBLY + "/workflow/run")
+def export_run(slug: str, entry_id: Identifier, version: Annotated[int, Query(ge=1, le=2147483647)],
+               sha256: Digest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(edit_workflow.trace, request.app.state.engine, slug, entry_id, version, sha256)
+
+
+@router.post(ASSEMBLY + "/workflow")
+def save_edit_version(slug: str, entry_id: Identifier, body: EditVersion, request: Request):
+    return _call(edit_workflow.save, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
+
+
+@router.post(ASSEMBLY + "/workflow/run")
+def run_edit_version(slug: str, entry_id: Identifier, body: EditRun, request: Request):
+    return _call(edit_workflow.run, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
 
 
 class Narration(Body):
@@ -217,8 +398,9 @@ def episodes(slug: str, request: Request):
 
 
 @router.post(ROOT + "/episodes")
-def start_episode(slug: str, body: Day, request: Request):
-    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version)
+def start_episode(slug: str, body: EpisodeDay, request: Request):
+    return _call(daily_episode.start, request.app.state.engine, slug, body.day, body.expected_version,
+                 body.workflow_sha256)
 
 
 SceneId = Annotated[str, Field(min_length=1, max_length=100)]
@@ -300,6 +482,18 @@ def comfy_enqueue(slug: str, entry_id: Identifier, body: ComfyRequest, request: 
     response.headers["Cache-Control"] = "private, no-store"
     return _call(daily_comfy.enqueue, request.app.state.engine, request.app.state.settings,
                  slug, entry_id, body.model_dump())
+
+
+class MiddleRetake(ShotRequest):
+    offer: Digest
+    confirmed: StrictBool
+
+
+@router.post(ASSEMBLY + "/comfy/retake")
+def retake_middle(slug: str, entry_id: Identifier, body: MiddleRetake, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    state = request.app.state
+    return _call(daily_comfy.retake, state.engine, state.settings, slug, entry_id, body.model_dump())
 
 
 @router.post(ASSEMBLY + "/dialogue", response_class=Response)
@@ -512,7 +706,14 @@ def workspace(slug: str, request: Request, before: date | None = None):
 @router.put(ROOT + "/profile")
 def configure(slug: str, body: Profile, request: Request):
     packet = body.model_dump(mode="json")
+    if "second_local_time" not in body.model_fields_set:
+        packet.pop("second_local_time")
     policy = packet["automation"]
+    if policy and policy["monetization"] is None:
+        del policy["monetization"]
+    if policy and policy["partner_banner"]:
+        # Preserve the exact old policy shape when no layer override was requested.
+        policy["partner_banner"] = body.automation.partner_banner.model_dump(exclude_defaults=True)
     if policy and policy["writer_seed"] is None:
         del policy["writer_seed"]
     elif policy and policy["continuity"] not in daily_script.local_script.SEEDED_POLICIES:
@@ -565,6 +766,14 @@ def video(slug: str, entry_id: Identifier, request: Request):
     data = _call(daily.preview_bytes, request.app.state.engine, slug, entry_id)
     return Response(data, media_type="video/mp4", headers={"Cache-Control": "private, no-store",
                     "Content-Disposition": f'inline; filename="daily-timing-{entry_id}.mp4"'})
+
+
+@router.get(ROOT + "/entries/{entry_id}/project-context.json")
+def project_context(slug: str, entry_id: Identifier, request: Request, response: Response):
+    body = _call(daily_episode.project_context, request.app.state.engine, slug, entry_id)
+    response.headers["Content-Disposition"] = f'attachment; filename="project-{entry_id}.json"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return body
 
 
 @router.get(ROOT + "/entries/{entry_id}/production.json")

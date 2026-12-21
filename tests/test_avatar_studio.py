@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import wave
 
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 import pytest
 from sqlalchemy import select
 from test_creative_library import ROOT, UI, character, studio

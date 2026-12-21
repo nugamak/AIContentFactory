@@ -1,0 +1,282 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+
+const root="/api/accounts/gaming/social/daily", assembly=root+"/entries/edition/assembly";
+const path=assembly+"/workflow", studio="/a/gaming/workflow-studio?view=exports";
+const pin={tool_id:"daily.finalize",connection_id:"ffmpeg-aac96",version:1,sha256:"c".repeat(64),
+  source_job_id:"original",source_sha256:"d".repeat(64),audio_kbps:96,capability_sha256:"e".repeat(64)};
+const selected=studio+"&entry=edition&version=1&sha256="+pin.sha256;
+const review={run_id:"fixture-run",item_id:"fixture-clip-0",edit_version_id:"fixture-v1-0"};
+const master="/a/gaming/review?run=fixture-run&clip=fixture-clip-0&exportEdit=fixture-v1-0&exportMaster=master1";
+
+async function setup(page:Page, graphMode=false) {
+  const data=fixtureResponses();
+  const accounts=["gaming","food"].map(slug=>({slug,name:slug,id:slug+"-account",niche:"Studio",platforms:[],daily_target:1,produced_today:0,discovery:{mode:"MANUAL"},status:"ACTIVE"}));
+  data["/api/accounts"]=accounts;
+  const control={schema:"factory.control/1",checked_at:"2026-12-17T17:00:00Z",paused:false,next_after:null,
+    items:accounts.map(a=>({...a,permissions:{read:true,bulk:false,publish:false},jobs:[],errors:[],slots:[],social_profiles:[],
+      workflow_id:"other-story",version_id:85,workflow_sha256:"a".repeat(64),daily_goal:0}))};
+  data["/api/autopilot/accounts"]=control;
+  data[root]={entries:[{id:"edition",plan_name:"Boat",day:"2026-12-17",slot:1,run_id:"wrong-latest"}]};
+  data["/api/accounts/food/social/daily"]={entries:[]};
+  const item="/api/accounts/gaming/content-items/"+review.item_id;
+  const render={state:"READY",edit_version_id:review.edit_version_id,artifact_id:"master1"};
+  data[item+"/approval-render"]={approval_render:render,item_version:1};
+  const inbox=data["/api/accounts/gaming/review/inbox"] as any;
+  Object.assign(inbox.runs[0].items[0],{kind:"WHOLE_COMPOSITION",approval_render:render});
+  const tool={...pin,readiness:"READY",external_calls:false,cost:{external_cost_micros:0,currency:"USD",unit:"run"}};
+  data["/api/accounts/gaming/connections/tools"]={schema:"factory.tools/1",tools:[tool]};
+  data[path]={versions:[{...pin,version:2,sha256:"f".repeat(64)},pin]};
+  if(graphMode)data[path]={versions:[],sources:[{job_id:"original",sha256:pin.source_sha256,audio:"recorded_narration"}]};
+  const output={sha256:"1".repeat(64),size_bytes:1500};
+  const run={schema:"factory.run/1",account_slug:"gaming",account_id:accounts[0]!.id,
+    workflow_id:"edition",node_id:pin.tool_id,...pin,attempts:0,run_id:null as string|null,state:"NOT_STARTED",
+    output:null as typeof output|null,review:null as typeof review|null};
+  const complete=()=>Object.assign(run,{attempts:1,run_id:"saved-job",state:"COMPLETED",output});
+  const receipt={workflow:pin,...output,audio:"recorded_narration"};
+  const posts:string[]=[], errors:string[]=[];
+  page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
+  await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await page.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url()), p=url.pathname;
+    if(req.method()!=="GET") {
+      posts.push(p);
+      if(graphMode && p===path){
+        const body=req.postDataJSON();
+        expect(body).toMatchObject({confirmed:true,expected_version:0,source_job_id:"original",
+          source_sha256:pin.source_sha256,capability_sha256:pin.capability_sha256,max_external_cost_usd_micros:0});
+        expect(body.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["assembly","finalize","review"]);
+        expect(body.graph.edges).toHaveLength(2);
+        const saved={...pin,graph:{data:body.graph,audio_intent:"AUDIBLE"}};
+        Object.assign(data[path]!,{versions:[saved]});
+        return route.fulfill({json:saved});
+      }
+      if(p===path+"/run"){
+        if(graphMode){
+          expect(req.postDataJSON()).toEqual({version:1,sha256:pin.sha256,confirmed:true,max_external_cost_usd_micros:0,
+            review:{audio_intent:"AUDIBLE",rights_confirmed:true}});
+          complete();
+          Object.assign(run,{review,graph_run:{job_id:"parent",state:"WAITING_RESOURCE",phase:"MASTER",master:null}});
+          return route.abort();
+        }
+        expect(req.postDataJSON()).toEqual({version:1,sha256:pin.sha256,confirmed:true,max_external_cost_usd_micros:0});
+        complete();
+        // Simulate an accepted run whose response never arrived.
+        return route.abort();
+      }
+      if(p===assembly+"/review"){
+        expect(req.postDataJSON()).toEqual({job_id:"saved-job",sha256:output.sha256,audio_intent:"AUDIBLE",rights_confirmed:true});
+        run.review=review;return route.fulfill({json:review});
+      }
+      return route.abort();
+    }
+    if(p===path+"/run"){
+      expect(url.searchParams.get("sha256")).toBe(pin.sha256);
+      expect(url.searchParams.get("version")).toBe("1");
+      return route.fulfill({json:run});
+    }
+    if(p===assembly){
+      expect(url.searchParams.get("job_id")).toBe("saved-job");
+      return route.fulfill({json:{job_id:"saved-job",state:"COMPLETED",receipt}});
+    }
+    return route.fulfill(p in data?{json:data[p]}:{status:404,json:{}});
+  });
+  return {control,posts,run,complete,render,tool,receipt,errors};
+}
+
+test("FIXTURE control → explicit saved version, lost reply, exact Queue and Review",async({page})=>{
+  const {posts,errors}=await setup(page);
+  await page.goto("/");
+  await page.getByRole("link",{name:"Control Center",exact:true}).click();
+  await page.getByRole("link",{name:"Workflow Studio · gaming"}).click();
+  await expect(page).toHaveURL(studio);
+  await page.getByRole("combobox",{name:"Entry",exact:true}).selectOption("edition");
+  await page.getByRole("combobox",{name:"Saved version",exact:true}).selectOption("1");
+  await expect(page).toHaveURL(selected);
+  const launch=page.getByRole("button",{name:"Run version"});
+  await expect(launch).toBeDisabled();
+  await page.getByLabel(/I hold the rights/).check();
+  await launch.click();
+  const queue=page.getByRole("link",{name:/Open export job/});
+  await expect(queue).toHaveAttribute("href","/queue?account=gaming&job=saved-job");
+  await expect(launch).toHaveCount(0);
+  const send=page.getByRole("button",{name:"Send whole video to Review"});
+  await expect(send).toBeDisabled();
+  await page.getByLabel(/I confirm rights/).check();
+  await send.click();
+  const link=page.getByRole("link",{name:"Open master in Review"});
+  await expect(link).toHaveAttribute("href",master);
+  await page.reload();
+  await expect(link).toHaveAttribute("href",master);
+  await expect(send).toHaveCount(0);
+  await page.getByRole("combobox",{name:"Account",exact:true}).selectOption("food");
+  await expect(page).toHaveURL("/a/food/workflow-studio?view=exports");
+  await expect(queue).toHaveCount(0);
+  await expect(link).toHaveCount(0);
+  expect(posts).toEqual([path+"/run",assembly+"/review"]);
+  expect(errors).toEqual([]);
+});
+
+test("FIXTURE stale or ambiguous selection, cross-account trace and paid connection fail closed",async({page})=>{
+  const {posts,tool,run,control,errors}=await setup(page);
+  for(const url of [selected.replace(pin.sha256,"f".repeat(64)),selected+"&version=1",studio+"&entry=edition&version=1"]){
+    await page.goto(url);await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("button",{name:"Run version"})).toHaveCount(0);
+  }
+  run.account_id="food-account";
+  await page.goto(selected);
+  await expect(page.getByText(/could not be verified against/)).toBeVisible();
+  run.account_id="gaming-account";
+  tool.cost.external_cost_micros=1;
+  await page.reload();
+  await expect(page.getByText(/Local connection unavailable/)).toBeVisible();
+  tool.cost.external_cost_micros=0;
+  control.paused=true;
+  await page.reload();
+  await expect(page.getByText(/Paused. Cannot start/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Run version"})).toBeDisabled();
+  await expect(page.getByLabel(/I hold the rights/)).toBeDisabled();
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("FIXTURE completed version rejects mismatched receipt and replaced master",async({page})=>{
+  const {posts,complete,run,receipt,render,errors}=await setup(page);
+  complete();
+  run.review=review;
+  receipt.sha256="0".repeat(64);
+  await page.goto(selected);
+  await expect(page.getByText("Edit not verified.")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open master in Review"})).toHaveCount(0);
+  render.artifact_id="different";
+  await page.goto(master);
+  await expect(page.getByText(/The selected edit or master is unavailable/)).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("FIXTURE board → durable graph, consent, exact master only and read-only recovery",async({page})=>{
+  const {posts,run,render,errors}=await setup(page,true);
+  await page.goto("/a/gaming/workflow-studio");
+  await page.getByRole("button",{name:"Daily → Review graph"}).click();
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await page.getByLabel("Daily entry").selectOption("edition");
+  await page.getByLabel("Source edit").selectOption("original");
+  const save=page.getByRole("button",{name:"Save graph to account"});
+  await expect(save).toBeDisabled();
+  await page.getByLabel(/I confirm rights to the selected/).check();
+  await save.click();
+  await page.getByRole("link",{name:"Open saved graph"}).click();
+  await expect(page).toHaveURL(selected);
+  await page.getByLabel(/I hold the rights/).check();
+  const launch=page.getByRole("button",{name:"Run graph to Review"});
+  await expect(launch).toBeDisabled();
+  await page.getByLabel(/I confirm rights to the whole/).check();
+  await launch.click();
+  await expect(page.getByRole("link",{name:/Review handoff job/})).toHaveAttribute("href","/queue?account=gaming&job=parent");
+  const open=page.getByRole("link",{name:"Open master in Review"});
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Send whole video to Review"})).toHaveCount(0);
+  Object.assign(run,{graph_run:{job_id:"parent",state:"COMPLETED",phase:"READY",master:"master1"}});
+  render.artifact_id="unrelated";
+  await page.reload();
+  await expect(page.getByText("Review version could not be verified.")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  render.artifact_id="master1";
+  await page.reload();
+  await expect(open).toHaveAttribute("href",master);
+  await page.getByRole("button",{name:"Open a copy in the builder"}).click();
+  await expect(page.getByRole("button",{name:"Check",exact:true})).toBeVisible();
+  expect(posts).toEqual([path,path+"/run"]);
+  expect(errors).toEqual([]);
+});
+
+for (const scheduled of [false,true]) test("FIXTURE topic graph pins the account and opens only the bound master after a lost response "+(scheduled?"(scheduled)":"(now)"),async({page})=>{
+  const {control,posts,render,errors}=await setup(page);
+  const a=control.items[0]!;
+  const route=root+"/story-workflow/graphs";
+  const topic="Лиса на лесной тропе";
+  const plan={name:"Winter",id:"plan",version:4,sha256:"8".repeat(64)};
+  const history={account_id:a.id,timezone:"UTC",profile_version:0,plans:[plan],versions:[] as object[]};
+  let saved:Record<string,unknown>={}, started=false,ready=false;
+  await page.route("**/story-workflow/graphs**",async r=>{
+    const req=r.request(),url=new URL(req.url());
+    if(req.method()==="POST"){
+      posts.push(url.pathname);
+      const b=req.postDataJSON();
+      if(url.pathname===route) {
+        expect(b).toMatchObject({plan_id:plan.id,plan_version:4,plan_sha256:plan.sha256,expected_version:0,max_external_cost_usd_micros:0});
+        expect(b.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["idea","script","frames","video","voice","edit","review"]);
+        expect(b.graph.nodes[0].note).toBe(topic);
+        expect(b.graph.nodes[1].setting).toBe("2");
+        expect(b.graph.nodes[3].setting).toBe("1");
+        saved={id:b.graph.flow_id,version:1,sha256:pin.sha256};
+        const v={...saved,graph:b.graph,account_id:a.id,topic,plan,day:b.day,timezone:"UTC",voice:"piper-denis-ru/1"};
+        history.versions.push(v);
+        return r.fulfill({json:v});
+      }
+      expect(url.pathname).toBe(route+(scheduled?"/schedule":"/run"));
+      expect(b).toEqual({...(scheduled?{local_time:"13:20"}:{}),pin:saved,confirmed:true,rights_confirmed:true,max_external_cost_usd_micros:0});
+      started=true;
+      return r.abort();
+    }
+    if(url.pathname===route) return r.fulfill({json:history});
+    expect(url.searchParams.get("id")).toBe(saved.id);
+    expect(url.searchParams.get("sha256")).toBe(pin.sha256);
+    return r.fulfill({json:{schema:"studio-episode-run/1",account_id:a.id,slug:"gaming",pin:saved,
+      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(scheduled && started && !ready ?
+        {state:"QUEUED",awaiting_time:true,scheduled_at:"2026-12-21T13:20:00+00:00",local_time:"13:20",job_id:"topic-job",entry_id:"edition"}
+        : started && !ready ? {state:"WAITING_RESOURCE",phase:"SCENES",reason:"EPISODE_WAITING_SCENES",job_id:"topic-job",entry_id:"edition"} : started?{state:"COMPLETED",phase:"READY",
+        job_id:"topic-job",entry_id:"edition",recordings:3,master:"master1",master_sha256:"6".repeat(64),review}:{})}});
+  });
+  await page.goto("/a/gaming/workflow-studio");
+  await page.getByRole("button",{name:"Episode from topic"}).click();
+  await page.locator('.wf-tile[data-kind="idea"]').click();
+  await page.getByLabel("What is your video about?").fill(topic);
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  const plans=page.getByLabel("Daily plan");
+  await plans.selectOption({index:1});
+  await expect(page.getByText("Winter · v4 · 888888888888",{exact:true})).toBeVisible();
+  expect(await plans.evaluate(el=>{
+    const css=getComputedStyle(el);
+    return el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)>=parseFloat(css.fontSize);
+  })).toBe(true);
+  await page.getByRole("button",{name:"Save episode"}).click();
+  await page.getByRole("link",{name:"Open episode"}).click();
+  const launch=page.getByRole("button",{name:"Run to Review"});
+  await expect(launch).toBeDisabled();
+  await page.getByRole("checkbox",{name:/confirm rights/}).check();
+  if(scheduled){
+    await page.getByLabel("Schedule a start time").check();
+    const later=page.getByRole("button",{name:"Schedule episode"});
+    const consent=page.getByRole("checkbox",{name:/confirm rights/});
+    await expect(consent).not.toBeChecked();
+    await expect(later).toBeDisabled();
+    await page.getByLabel("Start time",{exact:true}).fill("12:30");
+    await consent.check();
+    await page.getByLabel("Start time",{exact:true}).fill("13:20");
+    await expect(later).toBeDisabled();
+    await consent.check();
+    await later.click();
+    await expect(page.getByText("Scheduled.",{exact:false})).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/13:20 · UTC/)).toBeVisible();
+    await expect(later).toHaveCount(0);
+  }else await launch.click();
+  await expect(page.getByRole("link",{name:"Open job in Queue"})).toHaveAttribute("href","/queue?account=gaming&job=topic-job");
+  if (!scheduled) await expect(page.getByText(/Wan video takes/)).toBeVisible();
+  await expect(page.getByText(/EPISODE_WAITING_/)).toHaveCount(0);
+  ready=true;
+  await page.reload();
+  const link=page.getByRole("link",{name:"Open master in Review"});
+  await expect(link).toHaveAttribute("href",master);
+  await page.reload();
+  await expect(link).toHaveAttribute("href",master);
+  render.artifact_id="different";
+  await page.reload();
+  await expect(page.getByText("Review version could not be verified.")).toBeVisible();
+  await expect(link).toHaveCount(0);
+  expect(posts).toEqual([route,route+(scheduled?"/schedule":"/run")]);
+  expect(errors).toEqual([]);
+});

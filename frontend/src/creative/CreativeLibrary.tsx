@@ -1,3 +1,4 @@
+import { OriginalBrief, originalBriefs, type LoadedReference } from "./OriginalBrief";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -86,7 +87,7 @@ function Studio({slug}:{slug:string}) {
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
   },[root,linked,linkedPlan,linkedVersion]);
-  const [references,setReferences]=useState<{key:string;label:string}[]>([]);
+  const [references,setReferences]=useState<LoadedReference[]>([]);
   const first=plan.character, second=plan.second_character;
   useEffect(()=>{
     const cancel=new AbortController();
@@ -94,6 +95,7 @@ function Studio({slug}:{slug:string}) {
     const pointers=[first,second].filter(p=>p?.id);
     Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p!.id+"?version="+p!.version,"GET",undefined,{signal:cancel.signal})))
       .then(rows=>{if(!cancel.signal.aborted)setReferences(rows.flatMap(row=>row.payload.references.map(r=>({
+        version:row.version, fictional:row.payload.person==="fictional", ref:r,
         key:row.id+":"+r.role+":"+r.digest,label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8)}))))})
       .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
     return ()=>cancel.abort();
@@ -176,7 +178,11 @@ function Studio({slug}:{slug:string}) {
   const card=visible.find(c=>c.id===selected)??visible[0];
   const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
   const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
+  const originals=originalBriefs(t);
+  const original=originals.find(item=>item.id===starter);
   const starterCard=workflows.find(card=>card.id===starter);
+  const showStarter=version===0 && !plan.workflow && plan.shots.length===1 && !current.scene && !current.action && workflows.length>0;
+  const goalInput=<label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>;
   const chosenWorkflow=workflows.find(card=>card.id===plan.workflow);
   const profile=lib?.profiles[plan.profile];
   const promptShots=compiled ? [...compiled.document.shots.filter(row=>row.number===position+1),
@@ -205,19 +211,29 @@ function Studio({slug}:{slug:string}) {
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
       <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
-      {version===0 && !plan.workflow && plan.shots.length===1 && !current.scene && !current.action && workflows.length>0 &&
+      {showStarter &&
         <div className="creative-start">
           <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>setStarter(event.target.value)}>
             <option value="">{t("Выберите задачу", "Choose a task")}</option>
+            <optgroup label={t("Оригинальный ролик", "Original video")}>
+              {originals.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+            </optgroup>
             {workflows.map(card=><option key={card.id} value={card.id}>{card.name[lang]}</option>)}
           </select></label>
+          {original ? <OriginalBrief key={original.id} t={t} brief={original} documents={lib.documents}
+            plan={plan} goalInput={goalInput} references={references} select={d=>selectActor("character",{id:d.id,version:d.version})}
+            create={()=>navigate("character")} apply={next=>{
+              setPosition(0); change(next); titleRef.current?.focus();
+              setMessage(t("Проверьте три реплики и сохраните раскадровку для разового задания Daily.",
+                "Check all three lines and save the board for a one-off Daily assignment."));
+            }}/> : <>
           <p>{t("Шаблон задаёт три сцены по 5 секунд. Затем можно изменить действие, камеру, свет и стиль.",
             "A template starts with three five-second shots. You can then change the action, camera, lighting and style.")}</p>
           <button type="button" className="creative-primary" disabled={!starterCard} onClick={()=>{
             if (!starterCard) return;
             apply(starterCard);
             titleRef.current?.focus();
-          }}>{t("Начать с шаблона", "Start from template")}</button>
+          }}>{t("Начать с шаблона", "Start from template")}</button></>}
         </div>}
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
         <LocalScript key={planId+":"+version+":"+job} slug={slug} planId={planId} version={version} sha={saved.compiled.sha256} plan={plan} t={t}
@@ -226,9 +242,9 @@ function Studio({slug}:{slug:string}) {
             setMessage(t("Сценарий в черновике. Проверьте три сцены и сохраните новую версию.","Script in draft. Review all three scenes and save a new version."));}}/>}
       {version>0 && saved && plan===saved.plan && !busy && plan.language==="ru" && !plan.second_character &&
         current.scene_id && plan.shots.length===3 && plan.shots.every(s=>s.duration===5) &&
-        <details className="creative-proposal" key={planId+":"+version+":"+current.scene_id}>
+        <details className="creative-proposal" key={slug+":"+planId+":"+version+":"+current.scene_id}>
           <summary>{t("Уточнить кадр","Refine shot")} {position+1} · Qwen</summary>
-          <QwenProposal slug={slug}
+          <QwenProposal slug={slug} original={current}
             source={{mode:"scene",plan_id:planId,plan_version:version,plan_sha256:saved.compiled.sha256,scene_id:current.scene_id}}
             apply={([next],request)=>{
               const pin=request.source;
@@ -240,7 +256,7 @@ function Studio({slug}:{slug:string}) {
             }}/>
         </details>}
       <div className="creative-grid"><label>{t("Название ролика","Video title")}<input ref={titleRef} value={plan.name} maxLength={100} onChange={e=>change({...plan,name:e.target.value})}/></label>
-      <label>{t("Цель ролика","Video goal")}<input value={plan.goal} maxLength={100} onChange={e=>change({...plan,goal:e.target.value})}/></label>
+      {!(showStarter && original) && goalInput}
       {(["character","second_character"] as const).map(key => {
         const pointer = plan[key];
         const characters = lib.documents.filter(d => d.kind === "character");
