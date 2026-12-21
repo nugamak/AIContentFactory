@@ -138,3 +138,47 @@ checks. They do not measure throughput for simultaneous generations or posts.
 Design can consume this DTO while keeping unavailable data unknown. Next,
 reconcile qualified OSS evidence on the desktop guard and verify one complete
 allowed source to Shorts, without broadening publication permissions.
+
+## 2026-12-21 · Installed local export, account projection and OSS integration
+
+| Stage · owner · priority | State · evidence | Dependency, result and next step |
+| --- | --- | --- |
+| 0.1 · main · P0 | DONE · LOCAL_REAL | Snapshot above, including the distinction between source, runtime and integration. Preserve all prior packages and the separate art branch. |
+| 1.1 + 2.1 · main · P0 | IN_PROGRESS · Draft [#317](https://github.com/nugamak/AIContentFactory/pull/317) · INSTALLED_VERIFIED for the two local profiles | [CI 615](https://github.com/nugamak/AIContentFactory/actions/runs/50743381521) is a separate check. One existing FFmpeg engine, two configurations. Next qualify a different approved tool through the same port. |
+| 1.2 · main · P0 | TODO | Keep new MCP servers disconnected. Require trusted transport and manifest, capability and permissions checks, bounded execution, explicit side effects, verified result and recovery. No arbitrary commands from a graph. |
+| 3.1 · main + design · P0 | IN_PROGRESS · Draft [#319](https://github.com/nugamak/AIContentFactory/pull/319) · LOCAL_REAL for the read API, OFFLINE_MOCK for scale | `0a98825408b29056c701ccb6b06f915fef0e5025`, [CI 617](https://github.com/nugamak/AIContentFactory/actions/runs/50744788117). Bind design #299 / #311 to contract I. Keep bulk controls in preview. |
+| 4.1 · OSS + main · P1 | IN_PROGRESS · REUSE | [#318](https://github.com/nugamak/AIContentFactory/pull/318) is independent API and FFmpeg qualification on #317, not desktop acceptance. OSS is investigating missing captions on the original-to-Shorts path. Do not fork the ingestion or Review flow. |
+| 5.1 · main · P1 | BLOCKED for external execution | Keep exact delivery decisions, rights and account policies. No credentials, real posting, authorizations or fees in this trial. |
+| 6.2 · OSS + main · P1 | IN_PROGRESS · combined branch · LOCAL_REAL | Reconcile [#286](https://github.com/nugamak/AIContentFactory/pull/286), [#289](https://github.com/nugamak/AIContentFactory/pull/289) and [#291](https://github.com/nugamak/AIContentFactory/pull/291) in this order on #319. Retain owners and their commits. Check a finalized version against the exact Review master. No program lookup, advertising permission or revenue is inferred. |
+
+### Windows evidence for #317
+
+On `f399e715578b75c7e034f27da8fc70b83faf24f0` a private, isolated installed
+Windows copy used three saved authorized takes and audio. Edge drove the real
+Daily form, CPU queue, Review, download and restart. The two versions each
+reused 3/3 video segments. Edited streams retained all 360 video packets at
+24 fps, the two 30 fps Review masters had matching sequences of 450 video
+packets. Both played to the end muted. AAC bytes differed as expected.
+96 and 128 kbit/s are encoding targets at assembly, not measured output
+bitrates, nor a listening comparison. The source master hash was unchanged.
+Jobs went from 32 to 36 and stayed at 36 after restart and replay. No
+approvals, publishing attempts or AI calls. A foreign account returned 404.
+The private owner kit contains OPEN.html, verified.json and SHA256SUMS.txt.
+This was an existing PC. Fresh Windows installation, automatic startup,
+network providers and a public distribution build remain unverified.
+
+### Combined candidate verification
+
+- `python -m pytest -q tests/test_control_page.py tests/test_daily_slots.py`
+  is the focused account/slot check. Synthetic 10/40/100 accounts needed
+  1/2/5 pages, about 31/42/77 ms locally for the SQL and projection. These
+  are not generation or delivery throughput figures.
+- `python -m pytest -q tests/test_monetization_examples.py tests/test_review_offer_check.py`
+  exercises authorized local materials, both original and finalized receipts,
+  exact binding and negative controls. Use the existing loopback client for
+  the desktop guard. No relaxation of policy.
+- Run the frontend build and the original-brief, daily-edit-workflow and
+  review-approval-guidance Playwright specs against a disposable migrated
+  database. Use the real backend for the original-brief scenario. The other
+  fixture paths do not attest production delivery. See the combined PR for
+  its exact SHA, CI, Windows scope and any outstanding checks.

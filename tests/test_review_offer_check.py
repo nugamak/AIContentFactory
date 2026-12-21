@@ -2,7 +2,7 @@
 from hashlib import sha256
 
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 from sqlalchemy import func, select
 
 from factory.backend.api.app import create_app
@@ -21,7 +21,8 @@ from test_pipeline_prepare import env as prepare_env, media_settings, tools_or_s
 from test_social_daily import ok
 
 
-def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch):
+@pytest.mark.parametrize("finalized", [False, True])
+def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch, finalized):
     _, engine, packet, _, _, _ = story
     assembly, body = request_for(story)
     settings = media_settings(migrated)
@@ -45,6 +46,19 @@ def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch):
         job = ok(api.post(assembly, headers=UI, json={**body, "partner_banner": banner}))["job_id"]
         run_one()
         receipt = ok(api.get(assembly + "/receipt", params={"job_id": job}))
+        if finalized:
+            catalog = ok(api.get("/api/accounts/gaming/connections/tools"))
+            tool = next(t for t in catalog["tools"] if t["connection_id"] == "ffmpeg-aac96")
+            consent = {"confirmed": True, "max_external_cost_usd_micros": 0}
+            pin = ok(api.post(assembly + "/workflow", headers=UI, json={
+                **consent, "expected_version": 0, "source_job_id": job, "source_sha256": receipt["sha256"],
+                "connection_id": tool["connection_id"], "capability_sha256": tool["capability_sha256"]}))
+            job = ok(api.post(assembly + "/workflow/run", headers=UI, json={
+                **consent, "version": pin["version"], "sha256": pin["sha256"]}))["job_id"]
+            run_one()
+            receipt = ok(api.get(assembly + "/receipt", params={"job_id": job}))
+            assert receipt["workflow"] == pin and job != pin["source_job_id"]
+            assert all(part["action"] == "reuse" for part in receipt["segments"])
         link = ok(api.post(assembly + "/review", headers=UI, json={
             "job_id": job, "sha256": receipt["sha256"], "audio_intent": "INTENTIONAL_SILENCE",
             "rights_confirmed": True}))
@@ -68,6 +82,7 @@ def test_local_offer_check_bound_to_daily_master(story, migrated, monkeypatch):
         binding = report["binding"]
         assert binding["artifact_id"] == master and binding["rights_class"] == "LICENSED"
         assert binding["source_sha256"] == receipt["sha256"]
+        assert binding["origin"]["job_id"] == job
         assert binding["origin"]["packet_sha256"] == packet["packet_sha256"]
         assert binding["origin"]["receipt_sha256"] == hash_payload(receipt)
         assert binding["origin"]["banner"] == {"sha256": banner["digest"], "start_s": 4, "end_s": 6,

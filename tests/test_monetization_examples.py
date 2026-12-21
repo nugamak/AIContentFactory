@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 import pytest
 
 from factory.backend.api.app import create_app

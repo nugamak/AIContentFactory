@@ -72,7 +72,7 @@ function Editor({root,slug,job,sha,pin,disabled,onJob}:Props) {
     <p className="muted">{t("Несохранённые правки не войдут в экспорт. Новая версия потребует отдельной проверки.",
       "Unsaved edits are excluded. Review each new version separately.")}</p>
     <label>{t("Версия экспорта","Export version")}
-      <select value={version} disabled={busy} onChange={e=>{reset();setVersion(Number(e.target.value));setChoice("");}}>
+      <select className="input" value={version} disabled={busy} onChange={e=>{reset();setVersion(Number(e.target.value));setChoice("");}}>
         <option value={0}>{t("Новая из этой сборки","New from this edit")}</option>
         {versions.map(v=><option key={v.version} value={v.version}>v{v.version} · AAC {v.audio_kbps} · {v.source_sha256.slice(0,10)}</option>)}
       </select>
@@ -81,7 +81,7 @@ function Editor({root,slug,job,sha,pin,disabled,onJob}:Props) {
       <code style={{overflowWrap:"anywhere"}}>{sourceJob} · {sourceSha}</code>
     </details>
     <label>{t("Исполнитель экспорта","Export connection")}
-      <select value={saved?.connection_id??choice} disabled={busy||!!version}
+      <select className="input" value={saved?.connection_id??choice} disabled={busy||!!version}
         onChange={e=>{reset();setChoice(e.target.value);}}>
         <option value="">{t("Выберите подключение","Choose a connection")}</option>
         {tools.map(item=><option key={item.connection_id} value={item.connection_id} disabled={!allowed(item)}>
