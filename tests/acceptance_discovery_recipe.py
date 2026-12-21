@@ -5,7 +5,6 @@ from hashlib import sha256
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
 from factory.backend.api.app import create_app
 from factory.backend.core import ffmpeg
@@ -16,6 +15,7 @@ from factory.backend.jobs.states import ResourceClass
 from factory.backend.pipeline import transcribe, transition
 from factory.backend.workers.runner import Worker
 from tests.activation_helpers import activation_settings
+from tests.loopback_client import TestClient
 from tests.asr_helpers import interval, segment, word
 from tests.test_discovery import disc, make_profile, rows
 from tests.test_discovery_original import mirror, rule
@@ -122,7 +122,9 @@ def test_permitted_short(disc, tmp_path, monkeypatch):
     clip = ready["result"]["clip_id"]
     item_id = "/api/accounts/gaming/content-items/" + clip
     with TestClient(create_app(settings)) as restored:
-        view = restored.get(item_id + "/edit").json()
+        response = restored.get(item_id + "/edit")
+        assert response.status_code == 200, response.status_code
+        view = response.json()
         assert view["persisted"] and production._eligible(view, item.review_clip)
         master = restored.get(item_id + "/approval-render").json()["approval_render"]
         assert master["state"] == "READY" and master["edit_version_id"] == ready["result"]["edit_id"]
