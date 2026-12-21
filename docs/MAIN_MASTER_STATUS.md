@@ -210,3 +210,36 @@ Align the fixture, keep the production checks and explicitly reject an unrelated
 version. Reopen v2 then v1 in the packaged app through links only. Check
 the job list and downloaded hashes before and after. Keep live release,
 autostart, clean-machine acceptance and independent listening separate.
+
+### 8.2 · Installed navigation · main · P0
+
+[#323](https://github.com/nugamak/AIContentFactory/pull/323) on
+`163221b0d6db2ae9469c7c438e503a992fbc5cda` · INSTALLED_VERIFIED for
+read-only historical navigation. The production files correspond to tree
+`8a884770be6656ad5a250070b1b721787cd29756`. This was a private Windows
+candidate on the existing PC. Both the install and the second launch used
+an isolated Cyrillic path with an authorized copy of the #317 data. The
+first session selected v2 then v1. The restarted session selected v1 then
+v2. For each version Edge followed the actual Queue link, reloaded details
+and followed the actual Review link, then played the current master muted
+to completion and downloaded it. No non-read browser request was needed.
+Both downloads and the original matched the #317 hashes. An unrelated
+account got 404. The two closed snapshots matched the initial 36 jobs,
+their attempts and artifacts. No external API, approval or publication.
+No clean-machine, owner listening, model or public release claim.
+
+- Factory.exe SHA-256 `ccc6446a73e788f911c8bcb7964d1b3c10ccefd61468e7f3302601e9509e5a09`.
+- Factory.zip SHA-256 `f1767ecc07ad20f745442d44e213718210e8be910f637cc2beaabdb967b4dfed`.
+- The offline owner kit contains OPEN.html, verified.json, the inventory,
+  screenshots and three master/assembly pairs. All 15 checksums passed.
+- [CI 621](https://github.com/nugamak/AIContentFactory/actions/runs/50749278022)
+  failed in Web UI. The keyboard test issued Space during the refresh after
+  saving the storyboard. Delaying that GET by 1.4 seconds reproduced the
+  disabled, still-checked checkbox and stale cue. Waiting for the field,
+  asserting both checkbox transitions and checking a successful new preview
+  fixed that reproduction. No sleeps, retries or changed product behavior in
+  the committed test. Run `npx --no-install playwright test creative-library.spec.ts daily-edit-workflow.spec.ts`
+  against an isolated backend. The PR records the replacement CI separately.
+- [CI 615](https://github.com/nugamak/AIContentFactory/actions/runs/50743381521)
+  on #317 confirmed Windows 3111 passed / 22 skipped, Ubuntu 3103 / 30,
+  Web UI 274 / 1. Those results do not qualify a downstream candidate.
