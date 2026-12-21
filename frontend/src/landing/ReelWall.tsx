@@ -3,7 +3,7 @@ import { Pause, Play, RotateCcw, ArrowUpRight } from "lucide-react";
 import { link, showcase, type Reel } from "../creative/reels";
 import "./reel-wall.css";
 
-function watch(root: HTMLElement, automatic: boolean) {
+export function watchReels(root: HTMLElement, automatic: boolean, onBlocked?: () => void, settleMs = 0) {
   const tiles = Array.from(root.querySelectorAll<HTMLElement>("[data-reel]"));
   const slots = tiles.map(tile => ({
     tile, video: tile.querySelector("video")!, button: tile.querySelector("button")!,
@@ -14,6 +14,9 @@ function watch(root: HTMLElement, automatic: boolean) {
   const nav = navigator as Navigator & {connection?: {saveData?: boolean}; deviceMemory?: number};
   const calm = () => reduce.matches || !!nav.connection?.saveData ||
     (nav.deviceMemory ?? 8) <= 4 || (nav.hardwareConcurrency || 8) <= 4;
+  // Let a moving card settle on its poster. Manual play keeps the user gesture.
+  let settled = !settleMs;
+  const timer = settled ? undefined : window.setTimeout(() => { settled = true; sync(); }, settleMs);
   const controller = new AbortController();
   const options = {signal: controller.signal};
   function mark(s: Slot, state: string) {
@@ -36,9 +39,12 @@ function watch(root: HTMLElement, automatic: boolean) {
     v.muted = true;
     void v.play().then(() => {
       if (s.ticket === ticket) { s.pending = false; mark(s,"playing"); }
-    }, () => {
+    }, (error: unknown) => {
       if (s.ticket !== ticket) return;
-      s.failed = s.stopped = true;
+      // A refused automatic start is still a playable poster.
+      s.stopped = true;
+      s.failed = !(error instanceof DOMException && error.name === "NotAllowedError");
+      onBlocked?.();
       stop(s);
     });
   }
@@ -46,7 +52,7 @@ function watch(root: HTMLElement, automatic: boolean) {
     const quiet = document.hidden || calm();
     root.toggleAttribute("data-quiet", quiet);
     const visible = slots.filter(s => !document.hidden && s.ratio >= .32 && !s.stopped &&
-      (s.manual || (automatic && !quiet && s.ratio >= .55)));
+      (s.manual || (settled && automatic && !quiet && s.ratio >= .55)));
     const chosen = visible.sort((a,b) => Number(b.manual) - Number(a.manual) || b.ratio - a.ratio)
       .slice(0, 1);
     for (const s of slots) {
@@ -67,13 +73,21 @@ function watch(root: HTMLElement, automatic: boolean) {
     for (const e of entries) {
       const slot = slots.find(s => s.video === e.target)!;
       slot.ratio = e.intersectionRatio;
-      if (e.isIntersecting) slot.tile.classList.add("kw-seen");
+      if (e.isIntersecting) {
+        slot.tile.classList.add("kw-seen");
+        root.classList.add("kw-enter");
+      }
     }
     sync();
   }, {threshold:[0,.32,.55,.8,1]});
   for (const s of slots) {
     posters.observe(s.video);
     observer.observe(s.video);
+    s.video.addEventListener("ended", () => {
+      s.stopped = true;
+      s.manual = false;
+      mark(s, "ended");
+    }, options);
     s.video.addEventListener("error", () => { s.failed = s.stopped = true; stop(s); sync(); }, options);
     s.button.addEventListener("click", () => {
       if (s.pending || !s.video.paused) {
@@ -84,7 +98,14 @@ function watch(root: HTMLElement, automatic: boolean) {
         if (s.failed) s.video.removeAttribute("src");
         s.manual = true;
         s.failed = s.stopped = false;
-        if (s.ratio < .32) s.tile.scrollIntoView({block:"center"});
+        // A click can arrive during an anchor jump, before IntersectionObserver updates.
+        const rect = s.video.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight || s.ratio < .32) {
+          s.video.scrollIntoView({block:"center",behavior:"instant"});
+          const current = s.video.getBoundingClientRect();
+          s.ratio = Math.max(0, Math.min(innerHeight,current.bottom) - Math.max(0,current.top)) /
+            Math.max(1,current.height);
+        }
       }
       sync();
     }, options);
@@ -94,6 +115,7 @@ function watch(root: HTMLElement, automatic: boolean) {
   window.addEventListener("pagehide", () => slots.forEach(stop), options);
   window.addEventListener("pageshow", sync, options);
   return () => {
+    clearTimeout(timer);
     posters.disconnect();
     observer.disconnect();
     controller.abort();
@@ -123,7 +145,7 @@ export function ReelWall({ items, lang, localReview = false }: {
   const cards = showcase(items, localReview ? "local-review" : "landing");
   const ru = lang === "ru";
   useEffect(() => {
-    if (root.current) return watch(root.current, auto);
+    if (root.current) return watchReels(root.current, auto);
   }, [auto, items, lang, localReview]);
   if (!cards.length) return null;
   return <section className="kd-wall" ref={root} id="reels" aria-labelledby="reel-title">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Film, Pause, Play, Search, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Film, LayoutGrid, List, Pause, Play, Search, Star, Trash2 } from "lucide-react";
 import { recipes, recipeCard, sourceCard, type RecipeCard } from "./recipes";
 import type { Message } from "./types";
 import { folderRows, link, localFile, rearrange, restore, type Reel } from "./reels";
@@ -9,6 +9,7 @@ interface Props {
   lang: "ru" | "en";
   slug: string;
   supplied: Reel[];
+  initialId?: string;
   onUse?: (r: RecipeCard) => void;
   onBuild?: (r: RecipeCard) => void;
 }
@@ -17,7 +18,7 @@ const names = {
   AFFILIATE:["Партнёрский", "Affiliate"], PLATFORM_REVENUE:["Авторский", "Creator"],
 } as const;
 
-export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
+export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onBuild }: Props) {
   const t: Message = (ru, en) => lang === "ru" ? ru : en;
   const cards = [...recipes(t).map(r => recipeCard(r,t)), sourceCard(t)];
   const [rows,setRows] = useState<Reel[]>(() => [
@@ -28,7 +29,11 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
   ]);
   const [q,query] = useState("");
   const [filter,choose] = useState("all");
-  const [pick,select] = useState("");
+  const [topic,chooseTopic] = useState("");
+  const [compact,showList] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLElement>(null);
+  const [pick,select] = useState(initialId);
   const [favorites,star] = useState<string[]>([]);
   const [manager,manage] = useState(false);
   const [message,tell] = useState("");
@@ -44,13 +49,23 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
     const c = recipe(r);
     return c ? names[c.category][ru ? 0 : 1] : r.category[lang];
   };
-  const visible = rows.filter(r => (manager || !r.disabled) &&
+  const group = (r: Reel) => recipe(r)?.category ?? r.category.en;
+  const filtered = rows.filter(r => (manager || !r.disabled) &&
     (filter === "all" || (filter === "star" ? favorites.includes(r.id) :
       filter === "plan" ? !!recipe(r) : filter === "own" ? r.id.startsWith("user-") : !recipe(r))) &&
     [title(r),category(r),r.author,r.id].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+  const topics = new Map(filtered.map(r => [group(r),category(r)] as const));
+  const visible = filtered.filter(r => !topic || !topics.has(topic) || group(r) === topic);
   const active = visible.find(r => r.id === pick) ?? visible[0];
   const card = active && recipe(active);
   const pos = active ? rows.indexOf(active) : -1;
+  useEffect(() => {
+    const list = grid.current;
+    const selected = list?.querySelector("button[aria-pressed=true]");
+    if (!selected || !list || list.scrollHeight <= list.clientHeight) return;
+    const rect = selected.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (rect.y < box.y || rect.bottom > box.bottom) list.scrollTop += rect.y - box.y - 6;
+  }, [active?.id, compact]);
   const mounted = useRef(true);
   const localPack = useRef<Reel[]>([]);
   async function loadFolder(files: File[]) {
@@ -68,7 +83,7 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
       localPack.current = pack;
       for (const url of staged) owned.current.add(url);
       setRows(old => [...pack,...old.filter(r => !ids.has(r.id) && (r.recipe || r.id.startsWith("user-")))]);
-      play(""); select(""); choose("all"); query(""); manage(false);
+      play(""); select(""); choose("all"); chooseTopic(""); query(""); manage(false);
       tell(t("Локальная подборка открыта без разрешений на публикацию.","Private pack opened without publishing rights."));
     } catch {
       for (const url of staged) URL.revokeObjectURL(url);
@@ -90,7 +105,7 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
     const pause = () => { if (document.hidden) play(""); };
     watch.observe(v);
     document.addEventListener("visibilitychange",pause);
-    return () => { watch.disconnect(); document.removeEventListener("visibilitychange",pause); };
+    return () => { v.pause(); watch.disconnect(); document.removeEventListener("visibilitychange",pause); };
   }, [current]);
   function release(r: Reel) {
     for (const u of [r.preview,r.poster]) if (u && owned.current.delete(u)) URL.revokeObjectURL(u);
@@ -119,7 +134,7 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
     };
     if (replace) release(replace);
     setRows(replace ? rows.map(r => r === replace ? row : r) : [row,...rows]);
-    play(""); select(row.id); query(""); choose("all"); tell(""); setUrl(""); setLabel("");
+    play(""); select(row.id); query(""); choose("all"); chooseTopic(""); tell(""); setUrl(""); setLabel("");
   }
   function save() {
     const out = {version:1, account:slug, favorites, rows:rows.map(({id,title,source,disabled}) => ({id,title,source,disabled}))};
@@ -137,7 +152,7 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
       const next = restore(saved.rows, [...supplied,...localPack.current, ...rows.filter(r => r.recipe)]);
       rows.filter(r => r.id.startsWith("user-")).forEach(release);
       setRows(next); star(next.filter(r => saved.favorites.includes(r.id)).map(r => r.id));
-      query(""); choose("all"); select(""); play(""); tell(t("Список открыт. Локальные файлы выберите заново.","List opened. Reattach local files."));
+      query(""); choose("all"); chooseTopic(""); select(""); play(""); tell(t("Список открыт. Локальные файлы выберите заново.","List opened. Reattach local files."));
     } catch { tell(t("Проверьте файл и аккаунт. Список сохранён.", "Check file and account. Current list retained.")); }
   }
   return <section className="kd-reels" aria-label={t("Видеоформаты","Video formats")}>
@@ -166,15 +181,30 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
       }}/></label></div>}
     <div role="status">{message}</div>
     <div className="kr-filters"><label><Search/><input type="search" aria-label={t("Найти формат","Find format")}
-      placeholder={t("Название или категория","Name or category")} value={q} onChange={e => {play(""); query(e.target.value);}}/></label>
+      placeholder={t("Название или категория","Name or category")} value={q} onChange={e => {play(""); query(e.target.value);chooseTopic("");}}/></label>
       {Object.entries({all:t("Все","All"),plan:t("Сценарии","Scripts"),inspiration:t("Вдохновение","Inspiration"),
         star:t("Избранное","Favorites"),own:t("Мои","Mine")}).map(([id,name]) =>
-        <button key={id} type="button" aria-pressed={filter === id} onClick={() => {play("");choose(id);}}>{name}</button>)}
+        <button key={id} type="button" aria-pressed={filter === id} onClick={() => {play("");choose(id);chooseTopic("");}}>{name}</button>)}
+    </div>
+    <div className="kr-toolbar">
+      <select aria-label={t("Категория","Category")} value={topics.has(topic) ? topic : ""}
+        onChange={e => {play("");chooseTopic(e.target.value);}}>
+        <option value="">{t("Все категории","All categories")}</option>
+        {Array.from(topics, ([id,value]) => <option key={id} value={id}>{value}</option>)}
+      </select>
+      <small aria-live="polite">{t("Найдено","Results")} · {visible.length}</small>
+      <button type="button" aria-label={t("Сетка","Grid")} aria-pressed={!compact} onClick={() => showList(false)}><LayoutGrid/></button>
+      <button type="button" aria-label={t("Список","List")} aria-pressed={compact} onClick={() => showList(true)}><List/></button>
     </div>
     <div className="kr-layout">
-      <div className="kr-cards">
-        {visible.map(r => <button key={r.id} type="button" aria-pressed={active === r} data-id={r.id}
-          onClick={() => {select(r.id);play("");tell("");}}>
+      <div ref={grid} className={"kr-cards" + (compact ? " kr-list" : "")}>
+        {visible.map(r => <button key={r.id} type="button" aria-pressed={active === r} data-id={r.id} data-shape={r.ratio}
+          onClick={() => {
+            select(r.id);play("");tell("");
+            if (grid.current && grid.current.parentElement!.clientWidth <= 670) {
+              requestAnimationFrame(() => detail.current?.scrollIntoView({block:"nearest",behavior:"instant"}));
+            }
+          }}>
           <span className="kr-poster">{r.poster ? <img alt="" src={r.poster} loading="lazy"/> :
             <span><Film/>{r.recipe === "source.excerpt" ? "Review" : t("Без постера","No poster")}</span>}
             <i>{r.disabled ? t("Скрыто","Hidden") : r.seconds ? Math.ceil(r.seconds)+(ru ? " с" : " s") : "—"}</i>
@@ -183,10 +213,10 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
         </button>)}
         {!active && <p>{t("Нет совпадений. Смените фильтр или запрос.","No matches. Change the filter or search.")}</p>}
       </div>
-      {active && <aside key={active.id}>
+      {active && <aside ref={detail} key={active.id}>
         <div className="kr-view">
           {current ? <video key={current.preview} ref={player} src={current.preview} controls autoPlay muted playsInline
-            aria-label={title(active)} onEnded={() => play("")}
+            aria-label={title(active)} poster={current.poster} preload="none"
             onError={() => {play("");tell(t("Не удалось открыть файл.","Cannot play this file."));}}/> :
             active.poster ? <img src={active.poster} alt=""/> : <Film/>}
           {active.preview && <button type="button" onClick={() => play(current ? "" : active.id)}
@@ -206,12 +236,13 @@ export function FormatBrowser({ lang, slug, supplied, onUse, onBuild }: Props) {
               <Check/>{card.open.section === "review" ? t("Выбрать клип в Review","Choose in Review") : t("Использовать шаблон","Use template")}</button>}
             {onBuild && <button type="button" onClick={() => onBuild(card)}>{t("Открыть в конструкторе","Open in builder")}</button>}
           </> : <>
-            <p>{active.author} {active.evidence}</p>
+            {active.note && <p className="kr-note">{active.note[lang]}</p>}
+            {(active.author || active.evidence) && <p>{active.author} {active.evidence}</p>}
             <p>{t("Анализ, перенос параметров и запуск не подключены.","Analysis, parameter transfer and execution are unavailable.")}</p>
             {active.source && <details><summary>{t("Ссылка на источник","Source link")}</summary><code>{active.source}</code></details>}
           </>}
           <button type="button" aria-pressed={favorites.includes(active.id)} onClick={() => star(favorites.includes(active.id) ?
-            favorites.filter(k => k !== active.id) : [...favorites,active.id])}><Star/>{t("В избранное","Favorite")}</button>
+            favorites.filter(k => k !== active.id) : [...favorites,active.id])}><Star/>{favorites.includes(active.id) ? t("В избранном","Saved") : t("В избранное","Favorite")}</button>
           {manager && <div className="kr-actions">
             <button type="button" aria-label={t("Выше","Move up")} disabled={pos===0} onClick={() => change("up")}><ArrowUp/></button>
             <button type="button" aria-label={t("Ниже","Move down")} disabled={pos===rows.length-1} onClick={() => change("down")}><ArrowDown/></button>

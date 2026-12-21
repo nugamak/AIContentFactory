@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {folderRows,asset,link,localFile,restore,rearrange,showcase} from "../src/creative/reels.ts";
+import {privateStudy,snap} from "../prototypes/reels/private.ts";
 const label={ru:"Кадр",en:"Shot"};
 const film={title:label,category:label,id:"c01",origin:"LICENSED_DEMO",author:"Example",license:"https://example.org/terms",
   source:"https://example.org/source",preview:"preview/a.mp4",poster:"poster/b.webp",ratio:"wide",seconds:5,
@@ -54,8 +55,40 @@ test("a private pack is always reference-only and cannot bind an unknown recipe"
   ];
   const [clip]=await folderRows(files,["story.demo"],file=>"blob:"+file.name);
   assert.equal(clip.recipe,undefined);
+  assert.equal(clip.ratio,"wide");
   assert.equal(clip.publicDisplay,false);
   assert.equal(clip.origin,"REFERENCE_ONLY");
   entry.preview="../x.mp4";
   await assert.rejects(folderRows(files,[],()=>""),/entry/);
+});
+
+
+test("an offline design study strips bindings and grants no public rights", () => {
+  const rows = ["a","b","c"].map(id => ({
+    ...film,id,ratio:"portrait",recipe:id,origin:"REFERENCE_ONLY",publicDisplay:false,landing_approved:false,
+    note:{...label,private:"extra"},extra:"extra"
+  }));
+  const order = ["c","b","a"];
+  const {collection,arc} = privateStudy(rows,order);
+  assert.deepEqual(arc.map(row => row.id),order);
+  assert.deepEqual(collection[0].note,label);
+  for (const key of ["recipe","source","license","author","extra"]) assert.equal(arc[0][key],undefined);
+  assert.deepEqual(showcase(collection),[]);
+  assert.deepEqual(showcase(arc,"local-review"),[]);
+  for (const patch of [{disabled:true},{landing_approved:true},{publicDisplay:true},{origin:"LICENSED_DEMO"},
+    {preview:"../external.mp4"},{posterHash:"x"},{title:{...label,en:"C:/private"}},
+    {ratio:"wide"},{id:"b"}]) {
+    assert.throws(() => privateStudy([{...rows[0],...patch},...rows.slice(1)],order));
+  }
+  for(const ids of [["a","a","a"],["a","b","absent"],[],order.slice(1)]) {
+    assert.throws(() => privateStudy(rows,ids));
+  }
+});
+
+test("distance and bounded velocity settle the arc by at most two cards", () => {
+  assert.equal(snap(7,0,254),0);
+  assert.equal(snap(-142,0,254),-1);
+  assert.equal(snap(78,.5,254),1);
+  assert.equal(snap(900,40,254),2);
+  assert.equal(snap(-900,-40,254),-2);
 });

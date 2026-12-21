@@ -4,6 +4,7 @@ export interface Reel {
   id: string;
   title: Label;
   category: Label;
+  note?: Label;
   origin: Origin;
   seconds: number;
   ratio: "portrait" | "wide" | "square";
@@ -117,7 +118,9 @@ export async function folderRows(files: File[], recipes: string[], createUrl: (f
     const recipe = value.recipe === value.id && recipes.includes(value.id) ? value.id : undefined;
     if (value.id.startsWith("user-") || (recipes.includes(value.id) && !recipe)) throw Error("binding");
     const ref: Reel = {
-      id: value.id, title: value.title, category: value.category, recipe, ratio: "portrait",
+      id: value.id, title: value.title, category: value.category, recipe,
+      note: localized(value.note) ? {ru:value.note.ru,en:value.note.en} : undefined,
+      ratio: value.ratio === "wide" || value.ratio === "square" ? value.ratio : "portrait",
       origin:"REFERENCE_ONLY", source:link(value.source), publicDisplay:false,
       seconds: Number.isFinite(value.seconds) && value.seconds > 0 ? value.seconds : 0,
     };

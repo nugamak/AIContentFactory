@@ -21,7 +21,7 @@
 .kw-stage button:hover,.kw-toggle:hover{border-color:#ff854c;color:#ff854c}
 .kw-toggle{gap:10px;border-radius:30px;font-size:14px;padding:10px 18px}
 .kw-stage svg,.kw-toggle svg{width:18px;height:18px}
-.kw-stage button svg:not(:first-child),.kw-stage [role=status],[data-state=playing] button svg:first-child,[data-state=error] button svg:first-child{display:none}
+.kw-stage button svg:not(:first-child),.kw-stage [role=status],[data-state=playing] .kw-stage button svg:first-child,[data-state=error] .kw-stage button svg:first-child{display:none}
 [data-state=playing] .kw-stage button svg:nth-child(2),[data-state=error] .kw-stage button svg:nth-child(3){display:block}
 [data-state=error] .kw-stage [role=status]{display:block;position:absolute;top:50%;background:#11131b;padding:.5rem}
 .kw-caption{margin-top:14px;gap:6px}
