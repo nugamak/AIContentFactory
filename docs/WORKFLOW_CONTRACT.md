@@ -428,3 +428,34 @@ Under `/api/accounts/{slug}/social/daily/story-workflow/graphs`:
   the exact ready edit and artifact before linking to Review. No approval,
   publisher, new worker pool or general DAG runtime. Leave Factory and the
   computer running. Select Local GPU again when resuming unfinished work.
+
+## O. Scheduled topic graph
+
+The schedule belongs to one §N occurrence. Saving a graph does not authorize
+execution. Choose an existing revision and confirm its content and voice
+rights for one local run. The graph retains its date and account time zone.
+
+- POST `/schedule` beside §N `/run` takes the same pin, confirmations and
+  zero cost ceiling plus a required `local_time` in 24-hour HH:MM. Reject
+  past, missing and ambiguous minutes. The caller cannot supply UTC, another
+  account, another date, a provider, a price, or a recurring rule.
+- The existing Daily slot, Studio pin, local minute, UTC scheduled_at and
+  ordinary deferred episode parent are committed together. An active compatible
+  single-slot Daily profile also requires its exact local minute. Its tick can
+  find the same parent. This operation never updates a recurring profile.
+- Same account, pin and start intent return the same entry and job, including
+  after the deadline. A different time, version or switch between immediate
+  and scheduled execution cannot move or replace a reservation. Queue
+  cancellation retains the historical entry and does not free the date.
+- Read the same §N GET trace. Scheduled runs additionally expose local_time,
+  scheduled_at and awaiting_time. This flag describes the interval before
+  the queue may lease the parent. It does not predict actual GPU availability.
+- Enforce not_before at lease time and recheck the account clock, schedule,
+  template and grants at execution. Initial admission is limited to the same
+  local day and at most six hours after the planned minute. A durable SCRIPT
+  checkpoint after preflight lets an admitted job resume past that window.
+  The existing idempotent Qwen request closes the enqueue/checkpoint gap.
+- Keep the PC on with Factory.exe and Local GPU enabled. Reselect Local GPU
+  after restart for unfinished work. No live browser tab or external timer
+  is needed. There is no Windows autostart, publishing or Review decision
+  implied by a schedule.

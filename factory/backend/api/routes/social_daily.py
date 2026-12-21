@@ -197,6 +197,10 @@ class StudioEpisodeStart(Body):
     max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
 
 
+class StudioEpisodeSchedule(StudioEpisodeStart):
+    local_time: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
 STORY_GRAPHS = ROOT + "/story-workflow/graphs"
 
 
@@ -217,6 +221,12 @@ def episode_trace(slug: str, request: Request, response: Response,
     response.headers["Cache-Control"] = "private, no-store"
     return _call(studio_episode.trace, request.app.state.engine, request.app.state.settings, slug,
                  {"id": id, "version": version, "sha256": sha256})
+
+
+@router.post(STORY_GRAPHS + "/schedule")
+def schedule_episode(slug: str, body: StudioEpisodeSchedule, request: Request):
+    return _call(studio_episode.launch, request.app.state.engine, request.app.state.settings, slug, body,
+                 body.local_time)
 
 
 @router.post(STORY_GRAPHS + "/run")

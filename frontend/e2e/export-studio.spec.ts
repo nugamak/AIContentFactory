@@ -192,7 +192,7 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   expect(errors).toEqual([]);
 });
 
-test("FIXTURE topic graph pins the account and opens only the bound master after a lost response",async({page})=>{
+for (const scheduled of [false,true]) test("FIXTURE topic graph pins the account and opens only the bound master after a lost response "+(scheduled?"(scheduled)":"(now)"),async({page})=>{
   const {control,posts,render,errors}=await setup(page);
   const a=control.items[0]!;
   const route=root+"/story-workflow/graphs";
@@ -216,7 +216,8 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
         history.versions.push(v);
         return r.fulfill({json:v});
       }
-      expect(b).toEqual({pin:saved,confirmed:true,rights_confirmed:true,max_external_cost_usd_micros:0});
+      expect(url.pathname).toBe(route+(scheduled?"/schedule":"/run"));
+      expect(b).toEqual({...(scheduled?{local_time:"13:20"}:{}),pin:saved,confirmed:true,rights_confirmed:true,max_external_cost_usd_micros:0});
       started=true;
       return r.abort();
     }
@@ -224,7 +225,9 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
     expect(url.searchParams.get("id")).toBe(saved.id);
     expect(url.searchParams.get("sha256")).toBe(pin.sha256);
     return r.fulfill({json:{schema:"studio-episode-run/1",account_id:a.id,slug:"gaming",pin:saved,
-      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(started && !ready ? {state:"WAITING_RESOURCE",phase:"SCENES",reason:"EPISODE_WAITING_SCENES",job_id:"topic-job",entry_id:"edition"} : started?{state:"COMPLETED",phase:"READY",
+      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(scheduled && started && !ready ?
+        {state:"QUEUED",awaiting_time:true,scheduled_at:"2026-12-21T13:20:00+00:00",local_time:"13:20",job_id:"topic-job",entry_id:"edition"}
+        : started && !ready ? {state:"WAITING_RESOURCE",phase:"SCENES",reason:"EPISODE_WAITING_SCENES",job_id:"topic-job",entry_id:"edition"} : started?{state:"COMPLETED",phase:"READY",
         job_id:"topic-job",entry_id:"edition",recordings:3,master:"master1",master_sha256:"6".repeat(64),review}:{})}});
   });
   await page.goto("/a/gaming/workflow-studio");
@@ -244,9 +247,25 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
   const launch=page.getByRole("button",{name:"Run to Review"});
   await expect(launch).toBeDisabled();
   await page.getByRole("checkbox",{name:/confirm rights/}).check();
-  await launch.click();
+  if(scheduled){
+    await page.getByLabel("Schedule a start time").check();
+    const later=page.getByRole("button",{name:"Schedule episode"});
+    const consent=page.getByRole("checkbox",{name:/confirm rights/});
+    await expect(consent).not.toBeChecked();
+    await expect(later).toBeDisabled();
+    await page.getByLabel("Start time",{exact:true}).fill("12:30");
+    await consent.check();
+    await page.getByLabel("Start time",{exact:true}).fill("13:20");
+    await expect(later).toBeDisabled();
+    await consent.check();
+    await later.click();
+    await expect(page.getByText("Scheduled.",{exact:false})).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/13:20 · UTC/)).toBeVisible();
+    await expect(later).toHaveCount(0);
+  }else await launch.click();
   await expect(page.getByRole("link",{name:"Open job in Queue"})).toHaveAttribute("href","/queue?account=gaming&job=topic-job");
-  await expect(page.getByText(/Wan video takes/)).toBeVisible();
+  if (!scheduled) await expect(page.getByText(/Wan video takes/)).toBeVisible();
   await expect(page.getByText(/EPISODE_WAITING_/)).toHaveCount(0);
   ready=true;
   await page.reload();
@@ -258,6 +277,6 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
   await page.reload();
   await expect(page.getByText("Review version could not be verified.")).toBeVisible();
   await expect(link).toHaveCount(0);
-  expect(posts).toEqual([route,route+"/run"]);
+  expect(posts).toEqual([route,route+(scheduled?"/schedule":"/run")]);
   expect(errors).toEqual([]);
 });

@@ -113,6 +113,7 @@ def enqueue_in_profile(conn, account, slug, row, profile, *, studio_cycle=None):
         payload["studio_grant"] = {"rights_confirmed": True, "audio_intent": "AUDIBLE",
                                    "external_cost_micros": 0, "scope": "LOCAL_REVIEW"}
     return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
+        not_before=row["scheduled_at"] if studio_cycle and studio_episode.LOCAL_TIME in row["brief"] else None,
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
 
@@ -368,6 +369,8 @@ def _freeze(ctx, state, packet, proposal):
                                  p["brief"]["timezone"])
         if studio_episode.PIN in row["brief"]:
             brief[studio_episode.PIN] = row["brief"][studio_episode.PIN]
+            if studio_episode.LOCAL_TIME in row["brief"]:
+                brief[studio_episode.LOCAL_TIME] = row["brief"][studio_episode.LOCAL_TIME]
             brief["frozen_episode"] = True
         if row["brief"].get("monetization"):
             brief["monetization"] = row["brief"]["monetization"]
@@ -549,6 +552,9 @@ def run(ctx):
     if not state.get("plan_id"):
         if "script_job" not in state:
             _preflight(ctx, packet)
+            if initial and studio_episode.LOCAL_TIME in p["brief"]:
+                # Persist admission under the lease before Qwen can be enqueued.
+                _save(ctx, state)
             body = SimpleNamespace(packet_sha256=packet["packet_sha256"], previous_job_id=None)
             state["script_job"] = daily_script.enqueue(ctx.engine, slug, entry, body, gpu_enabled=True,
                                                        fence=fence, linked=linked,
