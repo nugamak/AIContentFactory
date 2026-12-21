@@ -1,3 +1,4 @@
+import { KadrMark, Wordmark } from "../../src/brand/KadrDeck";
 import React, { useState } from "react";
 import {
   Activity,
@@ -6,7 +7,6 @@ import {
   Bell,
   ChevronDown,
   ChevronRight,
-  Clapperboard,
   Ellipsis,
   Film,
   Gauge,
@@ -60,11 +60,9 @@ export function Rail({
   ] as const;
   return (
     <aside className={"rail " + (wide ? "expanded" : "folded")}>
-      <button className="brand" onClick={() => board(true)} aria-label="Factory">
-        <i>
-          <Clapperboard />
-        </i>
-        <strong>FACTORY</strong>
+      <button className="brand" onClick={() => board(true)} aria-label="KadrDeck">
+        <KadrMark />
+        <strong><Wordmark/></strong>
       </button>
       <nav aria-label={t("Разделы", "Sections")}>
         {links.map(({ icon: Icon, title, page }) => (

@@ -1,3 +1,4 @@
+import { sampleTrace } from "./sampleTrace";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Boxes, ChevronRight, LayoutGrid, ListFilter, Search, Table2 } from "lucide-react";
@@ -57,6 +58,10 @@ export function ControlCenter() {
       <div className="kd-views">{[LayoutGrid,Table2,Boxes].map((Icon,i)=>
         <button key={i} aria-pressed={layout===i} onClick={()=>show(i)}><Icon size={16}/>{modeNames[i]}</button>)}</div>
     </header>
+    {new URLSearchParams(location.search).get("replay")==="demo" &&
+      <a href={"/Team-Studio.html?"+new URLSearchParams({...sampleTrace,lang,replay:"demo"})}>
+        DEMO · {sampleTrace.slug} · {sampleTrace.workflow_id} / {sampleTrace.version_id} → {sampleTrace.run_id} · {sampleTrace.node_id} · FAILED
+      </a>}
     <div className="kd-filters">
       <label><Search size={16}/><input aria-label={l("Поиск профиля","Search profiles")} value={filter}
         onChange={e=>search(e.target.value)} placeholder={l("Имя, ниша или этап","Name, niche or stage")}/></label>

@@ -68,3 +68,13 @@ console.log(
   "notices",
   set.map((s) => s.fileName).join(" "),
 );
+
+
+// Optional preview only. A server enforcing script-src 'self' cannot serve the offline bundle.
+if (process.argv.includes("--preview-host")) {
+  const dist = resolve(root,"dist");
+  if (!fs.existsSync(resolve(dist,"index.html"))) throw Error("Build the app first");
+  const shell = html.slice(0,html.indexOf("<script>")).replace("script-src 'unsafe-inline'", "script-src 'self'");
+  fs.writeFileSync(resolve(dist,"Team-Studio.js"),code);
+  fs.writeFileSync(resolve(dist,"Team-Studio.html"),shell+'<script src="./Team-Studio.js"></script></body></html>');
+}

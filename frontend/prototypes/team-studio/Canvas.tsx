@@ -1,3 +1,4 @@
+import { Navigator } from "./Navigator";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ReactFlow,
@@ -243,7 +244,7 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
     if (persist) update({ [positionKey]: save });
   }
   return (
-    <div
+    <div className="kd-board"><div
       className="canvas"
       ref={ref}
       onKeyDownCapture={(e) => {
@@ -299,6 +300,8 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
       >
         <Background gap={20} size={1.05} color="#414856" />
         <MiniMap
+          onClick={(_, p) => void flow.setCenter(p.x,p.y,{ zoom:flow.getZoom() })}
+          onNodeClick={(_,node)=> {pick(node.id as Id); void flow.fitView({nodes:[node],maxZoom:1});}}
           nodeColor={(n) => (n.id === chosen ? "#ff5800" : "#748499")}
           maskColor="#10131b99"
           bgColor="#202533"
@@ -336,6 +339,11 @@ function Graph({ d, t, f, update, edit, bad, mobile }: Args & { mobile: boolean 
           <RotateCcw />
         </button>
       </div>
+    </div>
+    <Navigator key={d.uid} d={d} t={t} chosen={chosen} jump={id=>{
+      pick(id);
+      void flow.fitView({nodes:[{id}],maxZoom:1});
+    }}/>
     </div>
   );
 }

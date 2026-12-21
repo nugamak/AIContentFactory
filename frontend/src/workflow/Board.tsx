@@ -170,6 +170,7 @@ type FlowNode = Node<
     output: Position;
     groupSize: number;
     active: boolean;
+    overview: boolean;
     media?: LocalPreview;
   },
   "step"
@@ -189,7 +190,7 @@ function Tile({ data: d }: NodeProps<FlowNode>) {
         <strong>{d.groupSize ? t("Группа", "Group") : titles(t)[n.kind]}</strong>
         <small>{String(d.index + 1).padStart(2, "0")}</small>
       </div>
-      {d.groupSize ? (
+      {d.overview && !d.media ? <div className="wf-lines" aria-hidden><i /></div> : d.groupSize ? (
         <div className="wf-folded">
           <FolderOpen />
           {d.groupSize} {t("узл.", "steps")}
@@ -311,8 +312,10 @@ function Canvas(props: BoardProps) {
         nodes: graph.nodes.map((n) => (saved.has(n.id) ? { ...n, position: saved.get(n.id)! } : n)),
       });
   }
+  const indexes = useMemo(() => new Map(graph.nodes.map((n,i)=>[n.id,i])),[graph.nodes]);
+  const overview = g.nodes.length >= 100 && zoom < .35;
   const visible = g.nodes.map((n, i) => {
-    const index = graph.nodes.findIndex((step) => step.id === n.id);
+    const index = indexes.get(n.id)!;
     const reverse = Math.floor(index / (graph.nodes.length > 6 ? 4 : 3)) % 2 === 1;
     const turn = (index + 1) % (graph.nodes.length > 6 ? 4 : 3) === 0;
     const first = index > 0 && index % (graph.nodes.length > 6 ? 4 : 3) === 0;
@@ -326,6 +329,7 @@ function Canvas(props: BoardProps) {
       ariaLabel: i + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
       data: {
         item: n,
+        overview,
         index,
         t,
         groupSize,
@@ -415,6 +419,7 @@ function Canvas(props: BoardProps) {
         <Background gap={22} size={1.2} color="#414652" />
         {pro && graph.nodes.length > 0 && (
           <MiniMap
+            onClick={(_,p)=>void flow.setCenter(p.x,p.y,{zoom:flow.getZoom()})}
             pannable
             zoomable
             position="bottom-right"

@@ -1,3 +1,4 @@
+import { Replay } from "./Navigator";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
@@ -426,4 +427,4 @@ function Session({
     </Ctx.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(opts.has("replay") ? <Replay params={opts}/> : <App />);

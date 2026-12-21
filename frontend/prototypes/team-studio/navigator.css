@@ -1,0 +1,29 @@
+.kd-board {display:flex;flex-direction:column;flex:1;min-width:0;gap:7px}
+.kd-board .canvas{min-height:240px}
+.kd-navigator,.kd-replay {background:linear-gradient(145deg,#232630,#151821 80%);border:1px solid #ffffff24;border-radius:17px;color:#e8eaed;font-size:13px;overflow:auto;flex:none}
+.kd-replay{margin:auto;padding:28px;width:min(960px,95vw)}
+.kd-replay span{padding:18px;border:1px solid #ffffff2a;border-radius:14px}
+.kd-replay [aria-current]{color:#ff854c;border-color:currentColor}
+.kd-navigator.wide{position:fixed;inset:10px;z-index:24;background:#151821}
+.kd-tools,.kd-tools>div,.kd-strip,.kd-scene {display:flex;align-items:center;gap:6px;min-width:0}
+.kd-tools{padding:0 6px}
+.kd-strip,.kd-tools>div{overflow:auto;scrollbar-width:thin;padding:7px 0}
+.kd-tools>div{flex:1}
+.kd-navigator button,.kd-replay button {display:inline-flex;align-items:center;gap:6px;padding:8px 10px;background:#ffffff06;border:1px solid transparent;white-space:nowrap;min-height:35px;font:inherit;border-radius:13px}
+.kd-navigator button:hover{background:#ffffff10}
+.kd-navigator button[aria-pressed=true]{color:#ff854c;background:linear-gradient(165deg,#ffffff22,#ff580010);box-shadow:inset 0 1px #ffffff38;border-color:#ff854c55}
+.kd-navigator svg:not([viewBox="0 0 180 104"]){width:15px;height:15px;vertical-align:middle}
+.kd-tools:is([data-variation=hop],[data-variation=notch])>div button{border-radius:24px;min-width:36px;justify-content:center}
+.kd-tools:is([data-variation=hop],[data-variation=notch]) button span{display:none}
+.kd-tools[data-variation=notch]>div button[aria-pressed=true]{transform:translateY(-4px);box-shadow:0 3px 0 3px #11131b,inset 0 1px #ffffff55}
+@media(prefers-reduced-motion:no-preference){.kd-tools[data-variation=hop] button[aria-pressed=true]{animation:kd-hop .3s ease-out}}
+@keyframes kd-hop{50%{transform:translateY(-6px)}}
+.kd-stage{padding:2px 12px 12px;overflow:auto;max-height:40vh}
+.wide .kd-stage{max-height:none}
+.kd-stage p{margin:4px 0}
+.kd-stage small{color:#aeb5c4;flex:none}
+.kd-stage input{accent-color:#ff5800;width:74px;height:10px;display:block;margin:auto}
+.kd-scene>svg{width:160px;flex:none;background:#11131b;border-radius:9px}
+@media(max-width:760px){.kd-board .canvas{flex:1 0 240px}.kd-scene{flex-wrap:wrap}.kd-tools span{display:none}.kd-stage{max-height:30vh}.kd-board:has(.kd-stage){overflow:auto}}
+
+.rail .brand .kd-mark{width:42px;height:auto;flex:none}.rail .brand .kd-type{width:98px;height:auto}
