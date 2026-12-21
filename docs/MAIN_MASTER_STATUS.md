@@ -383,3 +383,33 @@ both profile PUTs. Never press Prepare or Run.
 verified checkout `05a511025cd2fab0d76b80a0e216a5748e843dc6` for #321.
 Windows 3122 passed / 22 skipped, Ubuntu 3114 / 30 and web 276 / 1.
 Check results for later commits on their own candidate trees.
+
+### 1.1 + 2.3 · Dispatch through a separate adapter · main · P0
+
+IN_PROGRESS · LOCAL_REAL worker and FFmpeg · OFFLINE_MOCK substitute.
+[Contract K](WORKFLOW_CONTRACT.md#k-dispatch-one-local-finalizer) extends
+the [#327](https://github.com/nugamak/AIContentFactory/pull/327) candidate
+without changing public types. Code `960a84381995125a2c5deaecba1102ed06b46b98`.
+The original #317 selected two parameter sets of one engine. The new
+worker also invokes the selected implementation through the common
+provider registry. A different implementation in the test registry received
+only the pinned source job and SHA. Version two used all three cached
+segments, kept narration and returned a new verified MP4. A repeat returned
+the same job. The previous receipt was unchanged. No second queue or
+scheduler, public plugin loader, new SDK, external provider or paid call.
+
+- Run `python -m pytest -q tests/test_finalizer_adapter.py` for the
+  replacement and fault checks. Final file passed 19 cases on Windows.
+  The initial fixture import omitted studio and failed setup. Corrected
+  before running the media tests. A forged SHA after a real encode
+  resulted in CUT_OUTPUT_CHANGED with no new stored reference or item.
+- The worker, historical trace, cancellation, lease loss and independent
+  OSS checks also passed. Run `python -m pytest -q tests/test_edit_workflow.py tests/acceptance_daily_connections.py`
+  and `python -m pytest -q tests/test_daily_assembly.py -k "fence_loss or click_replay or exact_job_real or low_disk or timed_partner_graphic_reaches_review"`.
+  These cover six and six additional cases, 31 distinct cases across the
+  selected checks. The test client reports a Starlette deprecation warning.
+- #325 binaries predate this change. Check the new package independently
+  and record hosted results against the actual candidate in its PR.
+  OSS can exercise §K without a new route. Design uses §§H–J unchanged.
+  The Blender and creative-reference probes in [#326](https://github.com/nugamak/AIContentFactory/pull/326)
+  are separate evidence and do not install a provider.

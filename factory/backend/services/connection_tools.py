@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from factory.backend.ai.registry import ProviderRegistry
+from factory.backend.ai.registry import ProviderRegistry, UnknownProvider
 from factory.backend.core import ffmpeg
 from factory.backend.core.ids import hash_payload
 from factory.backend.services import daily_tools, social_daily as daily
@@ -23,6 +23,10 @@ TOOL_ID = "daily.finalize"
 class LocalFinalizer:
     instance_id: str
     audio_kbps: int
+
+    def finalize(self, source, encode):
+        """Use the host's scoped renderer. The registry never supplies executable paths."""
+        return encode(source, audio_kbps=self.audio_kbps)
 
     def describe(self, account, builds, error):
         capability = {
@@ -62,7 +66,13 @@ def inspect(settings, slug, account, *, fresh):
                 builds[name] = build.sha256
     except OSError:
         error = "CUT_TOOL_UNREADABLE"
-    return [instance.describe(account, builds, error) for instance in instances]
+    offers = []
+    for instance in instances:
+        offer = instance.describe(account, builds, error)
+        if offer.get("connection_id") != instance.instance_id or not callable(getattr(instance, "finalize", None)):
+            continue
+        offers.append(offer)
+    return offers
 
 
 def catalog(engine, settings, slug):
@@ -78,7 +88,11 @@ def resolve(settings, slug, account, selection):
             continue
         if tool["readiness"] != "READY":
             daily.fail(tool["error_code"])
-        if (tool.get("input_schema") != INPUT or tool.get("output_schema") != OUTPUT
+        if (tool.get("execution") != "QUEUE" or tool.get("resource") != "CPU"
+                or tool.get("auth_kind") != "NONE" or tool.get("format") != "video/mp4"
+                or tool.get("cancel") is not True or tool.get("mux_timeout_s") != 60
+                or type(tool.get("audio_kbps")) is not int
+                or tool.get("input_schema") != INPUT or tool.get("output_schema") != OUTPUT
                 or tool.get("tool_id") != TOOL_ID or tool.get("audio_kbps") not in (96, 128)):
             daily.fail("CUT_TOOL_INCOMPATIBLE")
         if (tool.get("cost") != COST or tool.get("external_calls") is not False
@@ -89,3 +103,40 @@ def resolve(settings, slug, account, selection):
             daily.fail("CUT_TOOL_CHANGED")
         return {key: tool[key] for key in ("connection_id", "tool_id", "capability_sha256", "audio_kbps")}
     daily.fail("CUT_TOOL_UNAVAILABLE", 422)
+
+
+def execute(pin, render):
+    """Call only a preflighted in-process adapter with a closed request and one scoped encode.
+
+    The host keeps the receipt. An adapter cannot substitute output metadata for actual bytes.
+    This is a contract for trusted code, not a sandbox for plugins.
+    """
+    try:
+        adapter = _LOCAL.get(pin["connection_id"])
+    except UnknownProvider:
+        daily.fail("CUT_TOOL_UNAVAILABLE")
+    source = {key: pin[key] for key in INPUT["required"]}
+    receipt = None
+    attempts = 0
+    active = True
+
+    def encode(request, *, audio_kbps):
+        nonlocal receipt, attempts
+        attempts += 1
+        if (not active or attempts != 1 or type(request) is not dict or request != source
+                or type(audio_kbps) is not int or audio_kbps != pin["audio_kbps"]):
+            daily.fail("CUT_TOOL_INCOMPATIBLE")
+        receipt = render(audio_kbps=audio_kbps)
+        return {key: receipt[key] for key in OUTPUT["required"]}
+
+    try:
+        result = adapter.finalize(dict(source), encode)
+    except TimeoutError:
+        daily.fail("CUT_TOOL_TIMEOUT")
+    finally:
+        active = False
+    if (attempts != 1 or receipt is None or type(result) is not dict
+            or type(result.get("size_bytes")) is not int or type(result.get("sha256")) is not str
+            or result != {key: receipt[key] for key in OUTPUT["required"]}):
+        daily.fail("CUT_OUTPUT_CHANGED")
+    return receipt

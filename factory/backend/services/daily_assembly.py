@@ -17,7 +17,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import daily_cut_prefix
 from factory.backend.review.service import ReviewError
 from factory.backend.services import social_daily as daily
-from factory.backend.services import daily_dialogue, daily_template, edit_workflow
+from factory.backend.services import connection_tools, daily_dialogue, daily_template, edit_workflow
 from factory.backend.services.take_cache import TakeCache
 from factory.backend.workers.handlers import register
 
@@ -286,23 +286,29 @@ def render(ctx):
         daily._fenced(conn, ctx.lease)
         _validate(conn, packet, p)
     ctx.check_cancelled()
-    encode = {}
     if "workflow" in p:
-        encode["audio_kbps"] = edit_workflow.preflight(ctx, packet, p)
+        edit_workflow.preflight(ctx, packet, p)
         ctx.check_cancelled()
     _space(ctx.settings, ctx.temp_dir)
     _space(ctx.settings, ctx.settings.db_path.parent)
     with tempfile.TemporaryDirectory(dir=ctx.temp_dir, prefix=daily_cut_prefix(ctx.lease.job_id)) as directory:
         out = Path(directory) / "output"
         cache = TakeCache(ctx.engine, p["account_id"], ctx.lease.job_id, STAGE)
-        receipt = cuts.create_cut(ctx.settings, ctx.engine, slug, packet, p["choices"], out,
-                                  narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
-                                  lines=p.get("lines", ()), cache=cache,
-                                  caption_position=p.get("caption_position", "bottom"), **encode,
-                                  **({"cadence": p["cadence"]} if "cadence" in p else {}),
-                                  **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
+
+        def create(**encode):
+            return cuts.create_cut(
+                ctx.settings, ctx.engine, slug, packet, p["choices"], out,
+                narration_grant=_grant(p), cancel=ctx.cancel, push_in_shots=p.get("push_in_shots", ()),
+                lines=p.get("lines", ()), cache=cache,
+                caption_position=p.get("caption_position", "bottom"), **encode,
+                **({"cadence": p["cadence"]} if "cadence" in p else {}),
+                **({"partner_banner": p["partner_banner"]} if p.get("partner_banner") else {}))
+
         if "workflow" in p:
+            receipt = connection_tools.execute(p["workflow"], create)
             receipt["workflow"] = p["workflow"]
+        else:
+            receipt = create()
         _verify_binding(receipt, packet, p)
         path = out / "cut" / "reference-cut.mp4"
         if not 0 < receipt["size_bytes"] == path.stat().st_size <= MAX_RESULT:
