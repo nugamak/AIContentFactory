@@ -15,7 +15,7 @@ const read = file => {
   return readFileSync(path);
 };
 const manifest = JSON.parse(read("Showcase.json").toString("utf8"));
-const cards = showcase(manifest);
+const cards = showcase(manifest, "local-review");
 if (!cards.length || cards.length !== manifest.length) throw Error("Review all rights and active assets before building.");
 for (const row of cards) {
   for (const [file,hash] of [[row.preview,row.previewHash],[row.poster,row.posterHash]]) {

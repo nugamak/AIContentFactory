@@ -9,7 +9,7 @@ function attach(anchor: Element) {
   const holder = document.createElement("div");
   anchor.after(holder);
   const root = createRoot(holder);
-  const render = () => root.render(<ReelWall items={films} lang={document.documentElement.lang === "en" ? "en" : "ru"} />);
+  const render = () => root.render(<ReelWall localReview items={films} lang={document.documentElement.lang === "en" ? "en" : "ru"} />);
   render();
   const languages = new MutationObserver(render);
   languages.observe(document.documentElement, { attributes:true, attributeFilter:["lang"] });

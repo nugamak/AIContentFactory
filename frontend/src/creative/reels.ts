@@ -13,6 +13,8 @@ export interface Reel {
   license?: string;
   evidence?: string;
   publicDisplay?: boolean;
+  // Release approval is separate from rights evidence and local review.
+  landing_approved?: boolean;
   preview?: string;
   poster?: string;
   previewHash?: string;
@@ -41,11 +43,13 @@ function localized(value: unknown): value is Label {
 
 // Only the publisher's reviewed, packaged manifest can use this path.
 // No browser preference, dropped file or account manifest grants public rights.
-export function showcase(value: unknown): Reel[] {
+export function showcase(value: unknown, surface: "landing" | "local-review" = "landing"): Reel[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
+  const local = surface === "local-review";
   return value.filter((r: Reel) => {
     if (!r || r.disabled !== false || r.publicDisplay !== true ||
+        (!local && r.landing_approved !== true) ||
         !["LICENSED_DEMO", "KADRDECK_GENERATED"].includes(r.origin) ||
         typeof r.id !== "string" || !/^[a-z0-9-]{1,60}$/.test(r.id) || seen.has(r.id) ||
         !localized(r.title) || !localized(r.category) ||
@@ -57,7 +61,7 @@ export function showcase(value: unknown): Reel[] {
         ![r.author,r.evidence].every(s => typeof s === "string" && s.trim().length)) return false;
     seen.add(r.id);
     return true;
-  }).slice(0,8);
+  }).slice(0, local ? 12 : 8);
 }
 
 export function localFile(file: { type: string; size: number; name: string }) {

@@ -43,8 +43,10 @@ function watch(root: HTMLElement, automatic: boolean) {
     });
   }
   function sync() {
+    const quiet = document.hidden || calm();
+    root.toggleAttribute("data-quiet", quiet);
     const visible = slots.filter(s => !document.hidden && s.ratio >= .32 && !s.stopped &&
-      (s.manual || (automatic && !calm() && s.ratio >= .55)));
+      (s.manual || (automatic && !quiet && s.ratio >= .55)));
     const chosen = visible.sort((a,b) => Number(b.manual) - Number(a.manual) || b.ratio - a.ratio)
       .slice(0, 1);
     for (const s of slots) {
@@ -53,16 +55,26 @@ function watch(root: HTMLElement, automatic: boolean) {
     }
     chosen.forEach(start);
   }
+  const posters = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const video = entry.target as HTMLVideoElement;
+      if (video.dataset.poster) video.poster = video.dataset.poster;
+      posters.unobserve(video);
+    }
+  }, {rootMargin: "360px 0px"});
   const observer = new IntersectionObserver(entries => {
     for (const e of entries) {
-      const slot = slots.find(s => s.tile === e.target)!;
+      const slot = slots.find(s => s.video === e.target)!;
       slot.ratio = e.intersectionRatio;
       if (e.isIntersecting) slot.tile.classList.add("kw-seen");
     }
     sync();
   }, {threshold:[0,.32,.55,.8,1]});
   for (const s of slots) {
-    observer.observe(s.tile);
+    posters.observe(s.video);
+    observer.observe(s.video);
+    s.video.addEventListener("error", () => { s.failed = s.stopped = true; stop(s); sync(); }, options);
     s.button.addEventListener("click", () => {
       if (s.pending || !s.video.paused) {
         s.manual = false;
@@ -82,13 +94,18 @@ function watch(root: HTMLElement, automatic: boolean) {
   window.addEventListener("pagehide", () => slots.forEach(stop), options);
   window.addEventListener("pageshow", sync, options);
   return () => {
+    posters.disconnect();
     observer.disconnect();
     controller.abort();
     for (const s of slots) { stop(s); s.video.removeAttribute("src"); s.video.load(); }
   };
 }
 
-export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) {
+export function ReelWall({ items, lang, localReview = false }: {
+  items: Reel[];
+  lang: "ru" | "en";
+  localReview?: boolean;
+}) {
   const root = useRef<HTMLElement>(null);
   const [auto, setAuto] = useState(true);
   const [manualOnly, setManualOnly] = useState(true);
@@ -103,11 +120,11 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  const cards = showcase(items);
+  const cards = showcase(items, localReview ? "local-review" : "landing");
   const ru = lang === "ru";
   useEffect(() => {
     if (root.current) return watch(root.current, auto);
-  }, [auto, items, lang]);
+  }, [auto, items, lang, localReview]);
   if (!cards.length) return null;
   return <section className="kd-wall" ref={root} id="reels" aria-labelledby="reel-title">
     <div className="kw-header">
@@ -125,7 +142,7 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
       const start = (ru ? "Воспроизвести · " : "Play · ") + title;
       return <article data-reel={r.id} key={r.id} className={"kw-" + r.ratio}>
         <div className="kw-stage">
-          <video poster={r.poster} data-src={r.preview} muted loop playsInline preload="none" aria-label={title} />
+          <video data-poster={r.poster} data-src={r.preview} muted loop playsInline preload="none" aria-label={title} />
           <span className="kw-index">{String(i+1).padStart(2,"0")} / {r.category[lang]}</span>
           <div className="kw-caption"><h3>{title}</h3>
             <span>{r.origin === "KADRDECK_GENERATED" ? "KadrDeck" : r.author} · {Math.ceil(r.seconds)} {ru ? "с" : "s"}</span>
@@ -136,7 +153,7 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
         </div>
         <div className="kw-by"><a href={link(r.source)} target="_blank" rel="noopener noreferrer">{r.author} <ArrowUpRight/></a>
           <a href={link(r.license)} target="_blank" rel="noopener noreferrer">{r.evidence}</a>
-          <span>{ru ? "Фрагмент без звука" : "Silent excerpt"}</span></div>
+          <span>{ru ? "Фрагмент и постер · без звука" : "Silent excerpt and still"}</span></div>
       </article>;
     })}</div>
   </section>;

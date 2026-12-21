@@ -41,3 +41,26 @@
 }
 @media(max-width:900px){.kw-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.kw-grid article{grid-column:span 1}.kw-grid .kw-wide{grid-column:span 2}.kw-portrait video{max-height:unset;aspect-ratio:812/1280}}
 @media(max-width:650px){.kw-grid{display:block}.kw-grid article{margin-bottom:30px}.kw-index{margin:9px;font-size:11px}.kw-stage button{margin:10px}.kw-header p{font-size:14px}.kw-by a{min-height:32px}.kw-stage video{border-radius:14px}}
+
+.kw-by {font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.kw-by a:first-child{max-width:100%}
+.kw-by svg{flex:none}
+.kw-stage video {min-width:0}
+.kw-grid .kw-portrait video{aspect-ratio:9/16}
+@media(min-width:901px){.kw-grid .kw-portrait video{max-height:min(65vh,544px)}}
+
+/* Keep the highlight on the control. Never paint across the video. */
+.kw-stage button {position:relative}
+@media (min-width:820px) and (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .kd-wall:not([data-quiet]) .kw-stage button {transition:transform 110ms cubic-bezier(.2,.8,.2,1)}
+  .kd-wall:not([data-quiet]) .kw-stage button:active {transform:scale(.94)}
+  .kd-wall:not([data-quiet]) .kw-stage:is(:hover,:focus-within) button::after {
+    content:""; position:absolute; inset:-1px; border-radius:50%; pointer-events:none;
+    border:2px solid transparent; border-top-color:#ff854c; border-right-color:#ff854c55;
+    animation:kd-glint 210ms cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes kd-glint {
+    from {transform:rotate(-125deg); opacity:0}
+    to {transform:rotate(-16deg); opacity:1}
+  }
+}

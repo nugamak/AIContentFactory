@@ -4,7 +4,7 @@ import {folderRows,asset,link,localFile,restore,rearrange,showcase} from "../src
 const label={ru:"Кадр",en:"Shot"};
 const film={title:label,category:label,id:"c01",origin:"LICENSED_DEMO",author:"Example",license:"https://example.org/terms",
   source:"https://example.org/source",preview:"preview/a.mp4",poster:"poster/b.webp",ratio:"wide",seconds:5,
-  posterHash:"5".repeat(64),previewHash:"6".repeat(64),evidence:"reviewed",disabled:false,publicDisplay:true};
+  posterHash:"5".repeat(64),previewHash:"6".repeat(64),evidence:"reviewed",disabled:false,publicDisplay:true,landing_approved:true};
 test("an explicit reviewed bundle is required",()=>{
   assert.equal(showcase([film,film]).length,1);
   assert.equal(showcase(null).length,0);
@@ -12,6 +12,18 @@ test("an explicit reviewed bundle is required",()=>{
   for(const flag of [{publicDisplay:1},{disabled:true},{origin:"REFERENCE_ONLY"},{license:"x"},{id:"../bad"},{seconds:-1}])
     assert.deepEqual(showcase([{...film,...flag}]),[]);
   assert.equal(showcase(Array.from({length:15},(_,i)=>({...film,id:"c"+i}))).length,8);
+});
+test("local review cannot substitute for release approval or display rights", () => {
+  const local = Array.from({length: 15}, (_, i) => ({...film, id: "local-" + i, landing_approved: false}));
+  assert.equal(showcase(local, "local-review").length, 12);
+  assert.deepEqual(showcase(local), []);
+  const {landing_approved, ...olderPack} = film;
+  assert.deepEqual(showcase([olderPack]), []);
+  assert.deepEqual(showcase([olderPack], "local-review"), [olderPack]);
+  assert.deepEqual(showcase([{...film, landing_approved: "true"}]), []);
+  for (const invalid of [{publicDisplay: false}, {origin: "REFERENCE_ONLY"}, {posterHash: ""}, {disabled: true}]) {
+    assert.deepEqual(showcase([{...film, ...invalid}], "local-review"), []);
+  }
 });
 test("no remote media, path traversal or active links",()=>{
   for (const value of ["../a.mp4","javascript:hi.mp4","a/b/c.mp4","//a.mp4","https://e.test/a.mp4","a%2fb.mp4","a.mp4?b","file:c.mp4"])
