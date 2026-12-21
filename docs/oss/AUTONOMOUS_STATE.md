@@ -1,5 +1,21 @@
 # Autonomous continuation state
 
+## 2026-12-21 · Reuse programme
+
+Use this section as the OSS checkpoint linked by the main team's journal. Earlier entries below preserve their original dates. [Inventory and order](OSS_INTEGRATION_ROADMAP.md) · [machine inputs](OSS_REUSE_SNAPSHOT_20261221.json). No release, funding, publishing or integration authority follows from a trial.
+
+| ID | Priority, dependency, owner | State and evidence | Result and proof | Next gate | Spend and permission |
+|---|---|---|---|---|---|
+| 0.index | P0 · OSS | DONE · LOCAL_REAL | Base `8cd4adaa30a3e4d5923a530bd48417f342657154`, 462 entries, 110 open heads. `python -B -m pytest -q tests/test_oss_reuse_inventory.py` passed 4. | Keep unverified URLs pending. Reconcile only on evidence change. | USD 0, metadata only |
+| 1.tools | P0 · 0.index · OSS/main | IN_PROGRESS · DOCS_ONLY | Agreed daily.finalize, factory.tools/1, main team §H at f32cfd03 (local). Current Daily CPU template and exact Review available. | Qualify same-source connection swap and process transports. | USD 0, local fixtures |
+| 2.source | P1 · 1.tools · OSS/design | REUSE · DOCS_ONLY | #262→#264 existing authorized original route. Review search additions tracked separately. | Verify one template with permissions, identity and duplicate refusal. | USD 0, own inputs |
+| 3.delivery | P1 · 1–2 · main/OSS | TODO · DOCS_ONLY | Existing Social Hub and mock restart tests. | Mock only, preserve whole-publication gate. | USD 0, no live targets |
+| 4.news | P1 · 2–3 · OSS | TODO · UNKNOWN | Four requested sources indexed as pending. | Qualify normalization and corrections. | USD 0, offline feed |
+| 5.recipes | P1 · 1 · OSS/design | REUSE · DOCS_ONLY | #286/#289/#296/#298 and #308 are separate branches. | Verify typed parameters on existing editor. | USD 0 |
+| 6.refs | P1/P2 · 1 · OSS | REUSE · LOCAL_REAL | #263 in main. #316 Draft local reference study closed with a negative motion control. | Scope by account, grant and scene. Defer weighted search and quality tuning. | USD 0, no weights |
+| 7.previz | P1 · 1 and 6 · main/OSS/design | TODO · UNKNOWN | Prior Blender VSE control is distinct from previz. | Verify mapping and mock consumption. | USD 0 |
+| 8.accept | P0 · joint | BLOCKED · UNKNOWN | Integrated workflow and approved synthetic loads not available on baseline. | Main owns combined runtime and recovery. Design owns Control Center. | USD 0, no bulk generation |
+
 ## Product adoption queue
 
 - Desktop [one-session autopilot](../BETA14_AUTOPILOT.md) reuses the existing pools and account schedules. No additional OSS runtime. Live channel acceptance and an explicit, versioned publication policy remain open.
