@@ -5,6 +5,7 @@ import { useSystemStatus } from "../api/hooks";
 import { useI18n } from "../i18n";
 import { useCurrentAccount } from "./AccountContext";
 import { KadrMark, Wordmark } from "../brand/KadrDeck";
+import { QuickAccounts, designPreview, useGlassLens } from "./QuickAccounts";
 import { FACTORY_NAV } from "./nav";
 
 export type GlassSidebarProps = {
@@ -53,6 +54,7 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
     const collapseLabel = collapsed ? t.nav.expandSidebar : t.nav.collapseSidebar;
     const nav = useRef<HTMLElement>(null);
     const { pathname } = useLocation();
+    useGlassLens(nav, pathname, ".glass-sidebar__items");
 
     // Reveal the current section without moving focus or scrolling the page behind the drawer.
     useLayoutEffect(() => {
@@ -107,6 +109,7 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
         </nav>
 
         <div className="glass-sidebar__footer">
+          {designPreview ? <QuickAccounts onNavigate={onNavigate} /> :
           <NavLink to={accountsRoute.to} className="glass-sidebar__account-link"
             aria-label={accountName ? `${t.nav.items.accounts} · ${accountName}` : t.nav.items.accounts}
             title={accountName ? `${t.nav.items.accounts} · ${accountName}` : t.nav.items.accounts} onClick={onNavigate}>
@@ -115,7 +118,7 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
               <strong>{accountName || t.nav.items.accounts}</strong>
               {accountName && <small>{t.nav.items.accounts}</small>}
             </span>
-          </NavLink>
+          </NavLink>}
           <NavLink to={settingsRoute.to} aria-label={t.nav.items.settings} title={t.nav.items.settings}
             className={({ isActive }) => `nav-link glass-sidebar__link glass-sidebar__settings${isActive ? " is-active" : ""}`}
             onClick={onNavigate}
