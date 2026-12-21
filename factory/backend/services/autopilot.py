@@ -14,6 +14,9 @@ from factory.backend.services.social_daily_tables import profiles
 from factory.backend.services.social_tables import links
 from factory.backend.workers.registry import LIVE_STATES
 
+ATTENTION = frozenset({JobState.PUBLISH_STATUS_UNKNOWN, JobState.FAILED, JobState.DEAD_LETTER,
+                       JobState.WAITING_QUOTA, JobState.WAITING_RESOURCE, JobState.WAITING_APPROVAL})
+
 
 def snapshot(engine, account, settings, zone):
     now = utcnow()
@@ -80,8 +83,7 @@ def snapshot(engine, account, settings, zone):
                 *mock, Job.state == JobState.COMPLETED, Job.result["post_id"].as_string().like("mock:%"))),
         }
         attention = conn.execute(select(Job.id, Job.state, Job.stage).where(Job.account_id == account,
-            Job.state.in_([JobState.PUBLISH_STATUS_UNKNOWN, JobState.FAILED, JobState.DEAD_LETTER,
-                           JobState.WAITING_QUOTA, JobState.WAITING_RESOURCE, JobState.WAITING_APPROVAL]))
+            Job.state.in_(ATTENTION))
             .order_by((Job.state == JobState.PUBLISH_STATUS_UNKNOWN).desc(), Job.updated_at.desc(),
                       Job.id.desc()).limit(5)).mappings().all()
         return {"active": account_active, "timezone": zone, "session": session, "searches": scheduled,
