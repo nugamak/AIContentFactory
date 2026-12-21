@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { EpisodeBinding, EpisodeStudio } from "./EpisodeStudio";
 import { ExportStudio } from "./ExportStudio";
 import { api } from "../api/client";
 import { useJobs, useProviders } from "../api/hooks";
@@ -20,6 +21,8 @@ import { GraphBinding } from "./GraphBinding";
 export default function Live() {
   const [params] = useSearchParams();
   const { account } = useCurrentAccount();
+  if (params.get("view") === "episodes")
+    return <EpisodeStudio key={account!.id} account={account!} />;
   if (params.get("view") === "exports")
     return <ExportStudio key={account!.id} account={account!} />;
   return <GraphStudio />;
@@ -78,6 +81,7 @@ function GraphStudio() {
     <WorkflowStudio
       key={account!.id}
       initialLanguage={lang}
+      episodeBinding={props => <EpisodeBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       graphBinding={props => <GraphBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       storyBinding={props => <StoryBinding key={props.revision} account={account!} {...props} />}
       feed={feed}

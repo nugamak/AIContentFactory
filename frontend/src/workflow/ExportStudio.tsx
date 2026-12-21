@@ -44,6 +44,7 @@ export function ExportStudio({account}:{account:Account}) {
     <nav>
       <Link to="/?control=1"><ArrowLeft size={16}/> {t("Диспетчерская","Control Center")}</Link>
       <Link to={accountPath(slug,"workflow-studio")}><Workflow size={16}/> Workflow Studio</Link>
+      <Link to="?view=episodes">{t("Выпуски из темы","Episodes from topics")}</Link>
     </nav>
     <div className="export-heading">
       <div><h1>{t("Сохранённые экспорты", "Saved exports")}</h1>

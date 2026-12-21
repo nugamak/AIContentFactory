@@ -87,7 +87,7 @@ export function choices(k: Kind, t: Text): string[] {
     case "voice":
       return ["Piper", t("Своя запись WAV", "Your WAV")];
     case "script":
-      return [t("Свой текст", "Own script"), t("Предложение Daily", "Daily proposal")];
+      return [t("Свой текст", "Own script"), t("Предложение Daily", "Daily proposal"), "Qwen · RU"];
     case "edit":
     case "ffmpeg":
       return ["FFmpeg · MP4", "MP4 + SRT"];

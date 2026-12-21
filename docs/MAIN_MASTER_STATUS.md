@@ -454,3 +454,21 @@ scheduler, public plugin loader, new SDK, external provider or paid call.
   See the branch PR for the exact checkout, hosted checks and separate
   packaged two-account test. Do not infer publication, human approval,
   arbitrary graph execution or new generation from this lane.
+
+## 2026-12-21 · Studio topic graph
+
+- Based on [#332](https://github.com/nugamak/AIContentFactory/pull/332)
+  at `8670412b64c8e27cbc40ecdebce616ea4ab34ee0`. Preserve its installed
+  kit and saved export lane. No changes to the design or OSS branches.
+- [§N](WORKFLOW_CONTRACT.md#n-saved-topic-graph-to-local-review) adds an
+  executable local preset to the same board. The implementation uses
+  CreativeVersion and the existing Daily coordinator, Queue and Review.
+  Existing scheduled profiles retain ownership of their slots.
+- Local tests cover concurrent same-pin dispatch, stale versions,
+  cross-account rejection, invalid graphs, cost and consent. The browser
+  fixture covers a lost reply and replaced artifact. These checks do not
+  establish generation quality or installed application acceptance.
+- Release gate on the exact candidate: record the two installed account
+  traces, Qwen and Wan job IDs, Piper digests, Review artifact IDs, file
+  hashes and restart comparison in the linked PR. Keep Windows CI, local
+  Windows tests and installed GPU results distinct. No owner decision.

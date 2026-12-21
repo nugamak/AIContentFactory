@@ -391,3 +391,40 @@ A board snapshot in the browser has no execution authority.
    receipt, completed continuation, exact edit and current READY artifact
    before offering the §L Review link. A stale target is unavailable.
    The owner's decision is independent and remains unset.
+
+## N. Saved topic graph to local Review
+
+The **Episode from topic** preset uses the existing seven-node story board,
+in order, with Qwen (script setting 2), Wan GGUF 288 × 512 (video setting 1)
+and the remaining defaults. Only the idea takes text, one Russian topic up
+to 100 characters. Select an existing RU 9:16 template with no references,
+a fictional character, Piper Denis and three direct five-second shots.
+The template supplies structure. The script worker supplies the new scenes
+and dialogue. No demo trace, stock clip, script fallback or remote provider.
+
+Under `/api/accounts/{slug}/social/daily/story-workflow/graphs`:
+
+- GET returns eligible plan versions and that account's saved graphs.
+  POST saves a checked board with a flow UUID, board revision, exact plan,
+  timezone, day and expected server version. It creates a CreativeVersion
+  of kind `studio_episode` and consumes no slot. The local board version and
+  server version need not be equal.
+- POST `/run` requires the exact id, version and SHA-256 pin, confirmation,
+  explicit rights and zero external cost. It checks managed local capabilities
+  and atomically claims slot 1 and one ordinary Daily episode. The date is
+  the entry date. This is an immediate run and does not create a timer.
+  A different pin cannot reuse the same day. No saved profile is required.
+  An existing profile must be active and compatible with the exact plan,
+  topic, voice and linked policy. A two-slot commercial profile is excluded.
+- Repeating the same request returns the parent even after a lost reply.
+  Queue leases, cancellation, serialized GPU execution, generation IDs,
+  the committed script and predecessor grants remain authoritative. After
+  the linked shots, each Piper WAV is checkpointed. A line too long at
+  articulate pace may use the existing normal pace. Recheck scene, voice,
+  caption and visual selection before assembly. Do not silently truncate.
+- GET `/run?id=...&version=...&sha256=...` follows only that job.
+  Queue links include the account and job. The completed trace checks the
+  episode plan, child jobs, assembly and Review handoff. The UI verifies
+  the exact ready edit and artifact before linking to Review. No approval,
+  publisher, new worker pool or general DAG runtime. Leave Factory and the
+  computer running. Select Local GPU again when resuming unfinished work.
