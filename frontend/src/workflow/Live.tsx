@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ExportStudio } from "./ExportStudio";
 import { api } from "../api/client";
 import { useJobs, useProviders } from "../api/hooks";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
@@ -15,6 +16,14 @@ type Session = {
   session: { workers: string[]; paused: boolean; cycle: boolean };
 };
 export default function Live() {
+  const [params] = useSearchParams();
+  const { account } = useCurrentAccount();
+  if (params.get("view") === "exports")
+    return <ExportStudio key={account!.id} account={account!} />;
+  return <GraphStudio />;
+}
+
+function GraphStudio() {
   const { account, accounts } = useCurrentAccount();
   const { lang } = useI18n();
   const navigate = useNavigate();

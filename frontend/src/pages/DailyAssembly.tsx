@@ -1,3 +1,4 @@
+import { sendWhole } from "../workflow/exportRun";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -277,10 +278,7 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
   const url=(kind:string)=>root+"/assembly/"+kind+"?job_id="+encodeURIComponent(record?.job_id??"");
   const review = useMutation({retry:false,mutationFn:async()=>{
     if(!ready || !receipt || !record.job_id || rightsForJob!==record.job_id) throw new Error(t("Подтвердите права.","Confirm your rights."));
-    const result=await api<{run_id:string;item_id:string}>(root+"/assembly/review","POST",{
-      job_id:record.job_id,sha256:receipt.sha256,rights_confirmed:true,
-      audio_intent:receipt.audio==="silent_aac"?"INTENTIONAL_SILENCE":"AUDIBLE",
-    });
+    const result=await sendWhole(root+"/assembly",record.job_id,receipt);
     return {...result,job_id:record.job_id};
   },onSettled:()=>{reviewLock.current=false;}});
   async function useCut() {

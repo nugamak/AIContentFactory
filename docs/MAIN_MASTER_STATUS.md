@@ -413,3 +413,21 @@ scheduler, public plugin loader, new SDK, external provider or paid call.
   OSS can exercise §K without a new route. Design uses §§H–J unchanged.
   The Blender and creative-reference probes in [#326](https://github.com/nugamak/AIContentFactory/pull/326)
   are separate evidence and do not install a provider.
+
+## 2026-12-21 · Control Center and Workflow Studio, saved export execution
+
+- Branch `codex/kadrdeck-studio-export-runs` on [#328](https://github.com/nugamak/AIContentFactory/pull/328)
+  at `3a063402cb182cbb023e1d1748a7c852bbfe4d38`. Application change
+  `598a4b1f3093c8e87170fbd63d37b97318d6a133`. No main or design branch changes.
+- Reused the three Control Center files of [#329](https://github.com/nugamak/AIContentFactory/pull/329)
+  at `c790cc5228e0aafe3f1e4e7c4cd901b0a059d599` in `83d690d`.
+  Preserve the account link and pause behavior when reconciling navigation.
+  The rest of #299, #311 and #329 remains with design. See [§L](WORKFLOW_CONTRACT.md#l-control-center-to-saved-export-queue-and-review).
+- Windows source checks passed for 34 cases across control page, edit
+  workflow, finalizer, whole Review and Daily connections. The production
+  frontend built. Four focused Playwright cases with fixture APIs covered
+  version launch, response loss, blocked routes and exact navigation.
+- Verify the packaged Factory.exe separately with two accounts, distinct
+  selected versions, a restart, cross-account refusals and downloaded
+  master hashes. Record evidence and exact hosted checkout in the branch PR.
+  No general graph executor, AI generation, master approval or publishing.

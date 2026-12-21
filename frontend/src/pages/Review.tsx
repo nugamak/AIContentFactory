@@ -100,7 +100,7 @@ function ReviewAccount() {
                 <Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
               </span><CirclePlay size={18} /></button>)}
           </aside></div>
-          {selected && slug ? <ReviewEditor key={`${slug}:${selected.id}`} slug={slug} item={selected} c={c} onLock={setLocked} onMove={direction => {
+          {selected && slug ? <ReviewEditor key={JSON.stringify([slug,selected.id,params.get("exportEdit"),params.get("exportMaster")])} slug={slug} item={selected} c={c} onLock={setLocked} onMove={direction => {
             const index = items.findIndex(i => i.id === selected.id);
             const next = items[index + direction]; if (next && run) choose(run.id, next.id);
           }} canPrevious={items.findIndex(i => i.id === selected.id) > 0} canNext={items.findIndex(i => i.id === selected.id) < items.length - 1} /> :
@@ -145,8 +145,12 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [message, setMessage] = useState("");
   const messageVersion = useRef<string | null>(null);
   const [forceConflict, setForceConflict] = useState(false);
-  const [videoMode, setVideoMode] = useState<"suggestion" | "master">("suggestion");
-  const [selectedMaster, setSelectedMaster] = useState<string | null>(null);
+  // Studio pins one historical edit. A new master must never replace a deep link silently.
+  const [selection] = useSearchParams();
+  const pinEdit = selection.get("exportEdit"), pinMaster = selection.get("exportMaster");
+  const [videoMode, setVideoMode] = useState<"suggestion" | "master">(pinMaster ? "master" : "suggestion");
+  const [selectedMaster, setSelectedMaster] = useState<string | null>(
+    pinMaster && pinEdit ? JSON.stringify([pinEdit,pinMaster]) : null);
   const [mediaFailed, setMediaFailed] = useState(false);
   const [watched, setWatched] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<number | null>(null);
@@ -310,6 +314,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }
   if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
   if (!edit.data || !history.data || !draft) return <ErrorState error={edit.error ?? history.error ?? new Error(c.loadFailed)} onRetry={() => void reload()} />;
+  if (pinEdit !== null || pinMaster !== null) {
+    if (pinMaster && status.isPending) return <Card><SkeletonRows rows={4} /></Card>;
+    if (!whole || !pinEdit || edit.isError || currentId !== pinEdit ||
+        !["run","clip","exportEdit"].every(k => selection.getAll(k).length === 1) ||
+        selection.getAll("exportMaster").length > 1 ||
+        (pinMaster !== null && (!pinMaster || status.isError || !ready || artifact !== pinMaster))) {
+      return <Card><p role="alert">{lang === "ru" ?
+        "Выбранная версия или мастер недоступны. Откройте сохранённый экспорт в Workflow Studio." :
+        "The selected edit or master is unavailable. Reopen the saved export in Workflow Studio."}</p></Card>;
+    }
+  }
   const editData = edit.data;
   const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
     changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
