@@ -896,7 +896,10 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }
                     )}
                   </p>
                 </div>
-                {blank}
+                <div className="stack-sm">
+                  {feed.live && <a className="btn" href="?view=exports">{t("Сохранённые экспорты Daily", "Saved Daily exports")}</a>}
+                  {blank}
+                </div>
               </section>
               <Templates start={start} t={t} />
               <div className="wf-lower">

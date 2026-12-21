@@ -28,7 +28,7 @@ export async function controlPages(signal: AbortSignal) {
     checked ||= page.checked_at;
     paused = page.paused;
     for (const row of page.items) {
-      if (!row.permissions?.read || !/^[a-z0-9][a-z0-9_-]*$/i.test(row.slug) ||
+      if (row.permissions?.read !== true || !/^[a-z0-9][a-z0-9_-]*$/i.test(row.slug) ||
           items.has(row.slug) || ![row.jobs,row.errors,row.social_profiles,row.slots].every(Array.isArray))
         throw Error("Invalid profile summary");
       items.set(row.slug,row);

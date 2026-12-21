@@ -33,9 +33,8 @@ export function ControlCenter() {
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
   const names = new Map(accounts.map(a=>[a.slug,a.niche]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
-  const state = (r:ControlItem) => r.errors.length ? l("Внимание","Attention") :
-    job(r)?.state ?? (paused || r.status === "PAUSED" ? l("Пауза","Paused") :
-      r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled"));
+  const state = (r:ControlItem) => paused || r.status === "PAUSED" ? l("Пауза","Paused") : r.errors.length ? l("Внимание","Attention") :
+    job(r)?.state ?? (r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled"));
   const keys = (r:ControlItem) => [r.name,names.get(r.slug),r.social_profiles.map(p=>p.platform).sort().join(" + "),r.workflow_id,state(r)];
   const key = (r:ControlItem) => keys(r)[group] || "—";
   const all = [...items.values()];
@@ -98,6 +97,11 @@ export function ControlCenter() {
             <div title={ops}><small>{ops}</small>{r.daily_goal} / {r.masters_ready ?? "—"} / {r.confirmed_deliveries ?? "—"}</div>
             <div><small>{when}</small>{clock(r.next_run_at,r.timezone,locale)}</div>
           </div>
+          {r.permissions.read && <div className="kd-views">
+            <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}>
+              Workflow Studio <ChevronRight size={14}/>
+            </Link>
+          </div>}
           {active && <div className="kd-inspect">
             <strong>{r.slug} · {r.workflow_id ?? unknown} / {r.version_id ?? "—"}</strong>
             <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
@@ -105,7 +109,7 @@ export function ControlCenter() {
             <p>{l("Модели и инструменты","Models and tools")} · {unknown}</p>
             {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
             {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
-            <small>{l("Нет подтверждённой трассы до узла. Доступны исходные разделы.","No verified node trace. Open the source sections.")}</small>
+            <small>{l("Выберите выпуск и версию экспорта в Workflow Studio.","Choose an entry and an export version in Workflow Studio.")}</small>
             <div className="kd-views">{(["overview","daily","review"] as const).map(s=>
               <Link key={s} to={accountPath(r.slug,s)}>{t.nav.items[s]}</Link>)}</div>
           </div>}
