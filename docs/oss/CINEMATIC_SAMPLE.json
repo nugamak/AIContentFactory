@@ -1,0 +1,253 @@
+{
+  "host_commit": "163221b0d6db2ae9469c7c438e503a992fbc5cda",
+  "qualification": "LOCAL_REAL / OFFLINE_MOCK",
+  "blender": {
+    "centers": [
+      [
+        [
+          129.6,
+          319.8
+        ],
+        [
+          529.8,
+          333.1
+        ]
+      ],
+      [
+        [
+          194.5,
+          323.2
+        ],
+        [
+          476.1,
+          330.4
+        ]
+      ],
+      [
+        [
+          257.5,
+          325.7
+        ],
+        [
+          425.4,
+          327.8
+        ]
+      ]
+    ],
+    "direction": {
+      "seconds": 5,
+      "scene": "Studio",
+      "action": "A coral ball travels right toward a blue box. Camera tracks the ball.",
+      "camera": "camera.cam_side_track",
+      "objects": [
+        [
+          "traveller",
+          "#e7523d"
+        ],
+        [
+          "parcel",
+          "#2772e2"
+        ]
+      ]
+    },
+    "source_plan_id": "810ac4a3-e0a9-46df-8684-56d4a2870343",
+    "source_plan_sha256": "33c3378aa1d42ea1eec4d1596d492f2acb041e736592643858954be2bdd2385a",
+    "app": "6670c69fbb562c0fd1fae1e35f5413a90781cdf7d44af151ee4c9c3b82a38174",
+    "script": "a55bdc4e043f7b3aee64e7f0ba280f57fca0c99d43615a9952174f3c8fa3da29",
+    "elapsed": 511.17,
+    "bytes": 145996,
+    "sha256": "f4fe508f9a5d5945b0ada754c37381b95ab1ed10ea919116df7f53038259eabb"
+  },
+  "packet": {
+    "schema": "fixture.cinematic/1",
+    "scope": {
+      "account": "gaming",
+      "plan_id": "810ac4a3-e0a9-46df-8684-56d4a2870343",
+      "plan_version": 1,
+      "plan_sha256": "33c3378aa1d42ea1eec4d1596d492f2acb041e736592643858954be2bdd2385a",
+      "scene_id": "3c382b35-9a06-4abd-a278-db807198e032"
+    },
+    "prompt": "Keep the item in the source frame. Describe one motion without adding details.\nproduct = \"blue box\"\nmotion = \"track the coral ball\"\nA coral ball travels right toward a blue box. Camera tracks the ball. Follow @Video1. @Image1 ball, @Image2 box, @Image3 studio, @Image4 light, @Image5 finish. Use @Audio1 as a timing guide.",
+    "template": {
+      "id": "editorial.reference.en",
+      "version": 1,
+      "recipe_id": "story.demo",
+      "recipe_version": 1,
+      "locale": "en",
+      "provenance": "KadrDeck original, offline draft, 2026-12-21",
+      "purpose": "Keep the item in the source frame. Describe one motion without adding details.",
+      "variables": {
+        "product": {
+          "required": true,
+          "type": "string",
+          "max_length": 72
+        },
+        "motion": {
+          "required": true,
+          "type": "string",
+          "max_length": 72
+        }
+      },
+      "requires": [
+        "image"
+      ],
+      "reference_sha256": "7cfaa855fa1ef54fd376a61b7fb77d788d3cd16725b442f5ae061a4e85b41db1",
+      "permissions": [],
+      "output": "draft_text",
+      "external_budget_micros": 0,
+      "messages_sha256": "60c014843db2eed7cc011a675e462cafaf5bd7d5d65d8d77863f5c85c9b1c66e",
+      "digest": "aae057bf2e90059ecf7ee5dc82cd909fbb84395d51568681866dd868a4b4aecc"
+    },
+    "images": [
+      {
+        "slot": "@Image1",
+        "label": "traveller",
+        "character_id": "bc0bcd46-10d8-4a3c-a2bc-24377aec6dfe",
+        "character_version": 1,
+        "role": "front",
+        "media": "image",
+        "exclusions": "",
+        "depicts_real_person": false,
+        "duration_s": null,
+        "digest": "a6ac7ffa235a6994b695e7876e59a63d4c955f0f5c3bf885426c2edfa06a6aa8",
+        "rights": "OWN",
+        "evidence": "Owned geometric fixture"
+      },
+      {
+        "slot": "@Image2",
+        "label": "parcel",
+        "character_id": "bc0bcd46-10d8-4a3c-a2bc-24377aec6dfe",
+        "character_version": 1,
+        "role": "prop",
+        "media": "image",
+        "exclusions": "",
+        "depicts_real_person": false,
+        "duration_s": null,
+        "digest": "7cfaa855fa1ef54fd376a61b7fb77d788d3cd16725b442f5ae061a4e85b41db1",
+        "rights": "OWN",
+        "evidence": "Owned geometric fixture"
+      },
+      {
+        "slot": "@Image3",
+        "label": "studio",
+        "character_id": "bc0bcd46-10d8-4a3c-a2bc-24377aec6dfe",
+        "character_version": 1,
+        "role": "environment",
+        "media": "image",
+        "exclusions": "",
+        "depicts_real_person": false,
+        "duration_s": null,
+        "digest": "15874b5bd43a2d8891034a0654c4a67b2203d979a6d0763dc0f1e88367ad99f7",
+        "rights": "OWN",
+        "evidence": "Owned geometric fixture"
+      },
+      {
+        "slot": "@Image4",
+        "label": "side light",
+        "character_id": "bc0bcd46-10d8-4a3c-a2bc-24377aec6dfe",
+        "character_version": 1,
+        "role": "style",
+        "media": "image",
+        "exclusions": "",
+        "depicts_real_person": false,
+        "duration_s": null,
+        "digest": "5c34d1159db14b01171116423c657905c3ddeca91e86008d6b14b0db5bf013c0",
+        "rights": "OWN",
+        "evidence": "Owned geometric fixture"
+      },
+      {
+        "slot": "@Image5",
+        "label": "matte",
+        "character_id": "bc0bcd46-10d8-4a3c-a2bc-24377aec6dfe",
+        "character_version": 1,
+        "role": "style",
+        "media": "image",
+        "exclusions": "",
+        "depicts_real_person": false,
+        "duration_s": null,
+        "digest": "ba17d98abf172edc7f90adcdefbd111fbc21a4f509b7412b0bb548cf34ca90d1",
+        "rights": "OWN",
+        "evidence": "Owned geometric fixture"
+      }
+    ],
+    "markers": [
+      {
+        "object_id": "traveller",
+        "color": "#e7523d",
+        "digest": "a6ac7ffa235a6994b695e7876e59a63d4c955f0f5c3bf885426c2edfa06a6aa8",
+        "slot": "@Image1"
+      },
+      {
+        "object_id": "parcel",
+        "color": "#2772e2",
+        "digest": "7cfaa855fa1ef54fd376a61b7fb77d788d3cd16725b442f5ae061a4e85b41db1",
+        "slot": "@Image2"
+      }
+    ],
+    "seconds": 5,
+    "ratio": "1:1",
+    "guide": {
+      "slot": "@Video1",
+      "digest": "f4fe508f9a5d5945b0ada754c37381b95ab1ed10ea919116df7f53038259eabb",
+      "rights": "OWN",
+      "origin": "Local Blender 5.3",
+      "format": "video/mp4",
+      "bytes": 145996,
+      "width": 640,
+      "height": 640,
+      "fps": 16
+    },
+    "audio": {
+      "slot": "@Audio1",
+      "digest": "c4479e12f3b9444dfa0568975bb81082840507005386260b7dd5bc7c8d40afa8",
+      "rights": "OWN",
+      "origin": "Synthetic clicks",
+      "format": "audio/wav",
+      "seconds": 5
+    },
+    "external_calls": false,
+    "permissions": []
+  },
+  "result": {
+    "scope": {
+      "account": "gaming",
+      "plan_id": "810ac4a3-e0a9-46df-8684-56d4a2870343",
+      "plan_version": 1,
+      "plan_sha256": "33c3378aa1d42ea1eec4d1596d492f2acb041e736592643858954be2bdd2385a",
+      "scene_id": "3c382b35-9a06-4abd-a278-db807198e032"
+    },
+    "manifest_sha256": "b88a5f9f2de6078ac3fa8878ca861f837f68c5ba46a1f2a789c05c389b26d3de",
+    "guide_sha256": "f4fe508f9a5d5945b0ada754c37381b95ab1ed10ea919116df7f53038259eabb",
+    "mock_only": true,
+    "grant": "2da02a8e564523f7ee100576cae066403d6ead41079dfd59bbde25a65874a8a6",
+    "job": "01MABSD9GW30R9EYWZZHWD28SG",
+    "packet": "5929f1ca850931f298df3ebcf47d687ae20f5224b034badbc5e849a028d4d3fb",
+    "assembly_sha256": "e66cbdc0f902e35260a62f519bee43a9b5405c63f54aea65d31a7b8e0c63630e",
+    "review": "/api/accounts/gaming/content-items/01MABSDDQB3HHPTJPG0HKCVY0Z/approval-renders/01MABSE6ETTD4FVP6DWN4QW3KY",
+    "master_sha256": "7a3e091da974de298e801e7d1a26f61693f3184e20d473fa3ee0f53049ddec2d",
+    "decision": null,
+    "assembly_errors_px": [
+      0.29,
+      0.48,
+      0.45,
+      0.4,
+      0.36,
+      0.19
+    ],
+    "master_errors_px": [
+      0.32,
+      0.49,
+      0.53,
+      0.5,
+      0.66,
+      0.29
+    ]
+  },
+  "markers_ms": [
+    1000,
+    6000,
+    11000,
+    14000
+  ],
+  "delivery_authorized": false
+}

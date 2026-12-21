@@ -1,0 +1,225 @@
+{
+  "https://postium.ru/servisy-poiska-trendovyx-reels/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://livedune.com/ru/": {
+    "action": "CONNECT",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://trendsee.io/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://sandcastles.ai/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://chatplace.io/ru/virale/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://reelsy.pro/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://www.sortfeed.com/": {
+    "action": "SKIP",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://www.reachinsta.com/": {
+    "action": "SKIP",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://www.shortimize.com/": {
+    "action": "CONNECT",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://docs.shortimize.com/": {
+    "action": "ADAPT",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md",
+    "limitation": "OFFLINE_MOCK projection only"
+  },
+  "https://ads.tiktok.com/creative/creativecenter/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://exolyt.com/": {
+    "action": "SKIP",
+    "evidence": "DOCS_ONLY",
+    "report": "SOURCE_DELIVERY_CHECKS.md"
+  },
+  "https://github.com/gitroomhq/postiz-app": {
+    "action": "CONNECT",
+    "evidence": "PRIOR_EVIDENCE",
+    "report": "SOURCE_DELIVERY_CHECKS.md",
+    "revision": "af3c04653f56898080cd530033bc5c4f1a64d443",
+    "github_id": 664013991,
+    "limitation": "Prior 401, no target delivery"
+  },
+  "https://github.com/ZiChuanLan/freebie-radar": {
+    "action": "ADAPT",
+    "evidence": "LOCAL_REAL",
+    "report": "NEWS_FIXTURE.md",
+    "revision": "b28ee3c18fe954fd0b8449c28eda85c6b0945b63",
+    "github_id": 1455066549,
+    "limitation": "normalize.ts only, false identities and invalid date"
+  },
+  "https://github.com/sansan0/TrendRadar": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "NEWS_FIXTURE.md",
+    "revision": "93c400e791d70cade2d1be46f4f9aace9e6efac2",
+    "github_id": 974186260
+  },
+  "https://github.com/Mi1ler/news-radar": {
+    "action": "ADAPT",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "NEWS_FIXTURE.md",
+    "revision": "c861100598437120d5556ded5f279355a703c6b7",
+    "github_id": 1260912348
+  },
+  "https://github.com/DenSul/pipepost": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "NEWS_FIXTURE.md",
+    "revision": "ae2d9e0a717ce5d3e08854f63f50d05eb6ba57b2",
+    "github_id": 1201281359
+  },
+  "https://www.lavamedia.ru/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "EDITORIAL_PROMPT_COMPATIBILITY.md"
+  },
+  "https://neirochat.io/blog/prompts/prompty-dlya-video": {
+    "action": "REFERENCE",
+    "evidence": "UNKNOWN",
+    "report": "EDITORIAL_PROMPT_COMPATIBILITY.md",
+    "limitation": "Exact article unavailable"
+  },
+  "https://vc.ru/promtstudio/3021156-prompty-dlya-sozdaniya-video": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "EDITORIAL_PROMPT_COMPATIBILITY.md"
+  },
+  "https://www.elser.ai/blog/elser-ai-prompt-guide-image-video-prompts": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "EDITORIAL_PROMPT_COMPATIBILITY.md",
+    "limitation": "Indexed excerpt only"
+  },
+  "https://www.elser.ai/blog/comic-panel-to-video-prompts-manga-webtoon": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "EDITORIAL_PROMPT_COMPATIBILITY.md",
+    "limitation": "Indexed excerpt only"
+  },
+  "https://www.cosmos.so/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://same.energy/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://www.krea.ai/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://lexica.art/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://www.midjourney.com/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://www.recraft.ai/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://bfl.ai/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://mobbin.com/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://www.relume.io/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://cyanite.ai/": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md"
+  },
+  "https://github.com/mlfoundations/open_clip": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "a714009b29a9043d93f2831e8977d0aa1d98cf4b",
+    "github_id": 390536799,
+    "limitation": "NEEDS_WEIGHTS"
+  },
+  "https://github.com/facebookresearch/faiss": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "e280b7c3ad30ab8caeae0af6a120e9d3c49cfc2a",
+    "github_id": 81227005,
+    "limitation": "Deferred until measured scale"
+  },
+  "https://github.com/LAION-AI/CLAP": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "1fd4c37df5ffbfcfbad5415c170bc66cf94c9994",
+    "github_id": 466845016,
+    "limitation": "NEEDS_WEIGHTS"
+  },
+  "https://huggingface.co/laion/larger_clap_music": {
+    "action": "REFERENCE",
+    "evidence": "DOCS_ONLY",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "a0b4534",
+    "limitation": "Short web revision only, NEEDS_WEIGHTS"
+  },
+  "https://github.com/librosa/librosa": {
+    "action": "REFERENCE",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "052e15f59e858bc32effb31323284a73314eb0c3",
+    "github_id": 6309729,
+    "limitation": "This pin needs Python 3.13"
+  },
+  "https://github.com/JohannesBuchner/imagehash": {
+    "action": "ADAPT",
+    "evidence": "SOURCE_REVIEWED",
+    "report": "REFERENCE_BOARD.md",
+    "revision": "60556dfd72fb9cfc9bb4c48a22ec31e1f5bb6221",
+    "github_id": 8528872,
+    "limitation": "Shape alone collides"
+  }
+}
