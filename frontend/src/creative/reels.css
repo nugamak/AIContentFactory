@@ -1,0 +1,90 @@
+.kd-reels{color:#e8eaed;--kr-line:#aeb5c438;--kr-accent:#ff854c;--kr-dim:#aeb5c4;container-type:inline-size;font-size:15px;line-height:1.45;max-width:1400px;margin:0 auto 24px;text-align:left}
+.kd-reels *{box-sizing:border-box;min-width:0}
+.kd-reels :is(button,input,select){font:inherit;color:inherit;min-height:42px;width:auto;max-width:100%;border:1px solid var(--kr-line);border-radius:13px;background:#1b1e28;padding:8px 13px}
+.kd-reels button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.kd-reels button:disabled{opacity:.5;cursor:default}
+.kd-reels :is(button,input,select):focus-visible{outline:3px solid #ff854c;outline-offset:3px}
+.kd-reels button:hover:not(:disabled),.kd-reels button[aria-pressed=true]{color:#ff854c;border-color:#ff854c}
+.kd-reels :is(button,input,select):active{background:#11131b}
+.kd-reels svg{height:18px;width:18px;flex-shrink:0}
+.kd-reels :is(header,.kr-filters,.kr-manager,.kr-actions){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kd-reels header{justify-content:space-between;margin:0 0 20px}
+.kd-reels h2,.kd-reels h3{margin:5px 0;letter-spacing:-.04em;line-height:1.12;font-size:clamp(29px,4cqw,52px);color:inherit}
+.kd-reels h3{font-size:clamp(22px,2.1cqw,28px)}
+.kd-reels small{color:var(--kr-dim);font-size:13px}
+.kd-reels header small,.kr-info small{color:var(--kr-accent)}
+.kr-manager{border:1px solid var(--kr-line);border-radius:16px;padding:14px;margin-bottom:12px;align-items:end}
+.kr-manager p{width:100%;margin:0;color:var(--kr-dim)}
+.kr-manager label,.kr-actions label{display:grid;gap:4px;font-size:13px;flex:1 1 190px}
+.kr-filters{margin-bottom:12px}
+.kr-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.kr-toolbar small{margin-right:auto}
+.kr-toolbar select{max-width:min(100%,240px);cursor:pointer}
+.kr-toolbar button{min-width:44px}
+.kr-info .kr-note{color:#e8eaed;line-height:1.55}
+.kr-info button[aria-pressed=true] svg{fill:currentColor}
+@media (prefers-reduced-motion:no-preference){
+ .kr-info button[aria-pressed=true] svg{animation:kr-saved .24s ease-out}
+ @keyframes kr-saved{50%{transform:scale(1.2) rotate(9deg)}}
+}
+.kr-filters label{display:flex;position:relative;align-items:center;flex:1 1 205px}
+.kr-filters label svg{position:absolute;left:12px;color:var(--kr-dim)}
+.kr-filters label input{width:100%;background:#11131b;padding-left:40px}
+.kr-layout{display:grid;grid-template-columns:1fr minmax(314px,31%);gap:clamp(16px,2cqw,30px);align-items:start}
+.kr-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 14px;max-height:clamp(460px,76svh,980px);overflow:auto;padding:6px;scroll-padding:6px;scrollbar-color:#555d70 transparent;scrollbar-width:thin}
+.kr-cards button{display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;text-align:left;border:none;background:none;gap:3px;padding:0;overflow-wrap:anywhere}
+.kr-cards strong{font-size:16px;font-weight:600;line-height:1.3;margin-top:7px}
+.kr-poster{display:grid;place-items:center;isolation:isolate;position:relative;aspect-ratio:9/16;border-radius:16px;background:radial-gradient(ellipse at 18% 0%,#343947,#151821 80%);box-shadow:inset 0 0 0 1px var(--kr-line);overflow:hidden}
+.kr-poster>span{display:grid;place-items:center;gap:6px;color:var(--kr-dim)}
+.kr-poster>img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.kr-poster>svg,.kr-poster i{position:absolute;bottom:10px;right:10px;border-radius:10px;background:#11131bea;color:#fff;font-size:12px;font-style:normal;padding:4px 8px}
+.kr-poster i{top:10px;bottom:auto;left:8px;right:auto}
+.kr-poster>svg{top:10px;height:26px;width:26px;padding:4px;color:#ff854c}
+.kr-cards button:is(:hover,[aria-pressed=true]) .kr-poster{outline:2px solid #ff5800;outline-offset:2px}
+.kr-layout aside{border:1px solid var(--kr-line);border-radius:20px;background:#151821;overflow-wrap:anywhere;overflow:hidden}
+.kr-view{height:clamp(180px,23cqw,320px);background:#0d0f15;display:grid;place-items:center;position:relative}
+.kr-view img,.kr-view video{position:absolute;width:100%;height:100%;object-fit:contain}
+.kr-view button{position:absolute;top:12px;right:12px;border-radius:50%;min-width:44px;background:#11131be6}
+.kr-info{padding:18px;display:grid;gap:12px;font-size:14px}
+.kr-info p{margin:0;color:var(--kr-dim)}
+.kr-info summary{cursor:pointer}
+.kr-info .kr-use{border-color:#ff854c;background:linear-gradient(120deg,#ff854c,#ff5800);color:#11131b;font-weight:650}
+.kr-info .kr-use:hover:not(:disabled){background:#ff854c;color:#11131b}
+@container(max-width:1060px){.kr-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:840px){.kr-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:670px){
+ .kr-layout{grid-template-columns:100%}
+ .kr-cards{max-height:42svh}
+ .kr-cards strong{font-size:14px}
+ .kr-filters button{padding:7px;font-size:13px}
+ .kr-filters label,.kr-manager label{flex-basis:100%}
+ .kr-info{padding:12px}
+}
+
+
+.kr-cards:not(.kr-list) [data-shape=wide]{grid-column:span 2}
+.kr-cards:not(.kr-list) [data-shape=wide] .kr-poster{aspect-ratio:16/9}
+.kr-cards:not(.kr-list) [data-shape=square] .kr-poster{aspect-ratio:1}
+.kr-cards.kr-list{display:flex;flex-direction:column;gap:6px}
+.kr-list button{display:grid;grid-template-columns:84px 1fr;grid-template-rows:1fr 1fr;column-gap:13px;padding:6px;align-items:center;border:1px solid transparent;flex-shrink:0}
+.kr-list button[aria-pressed=true]{background:#1b1e28}
+.kr-list .kr-poster{aspect-ratio:4/3;grid-row:span 2;border-radius:8px}
+.kr-list .kr-poster i{display:none}
+.kr-list .kr-poster>span{font-size:0;gap:0}
+.kr-list strong{margin:0;align-self:end}
+.kr-list small{align-self:start}
+@container(max-width:420px){
+ .kr-toolbar select{flex:1;max-width:calc(100% - 104px);padding-inline:7px}
+ .kr-toolbar small{order:3;flex:0 0 100%}
+ .kr-toolbar button{padding:8px}
+}
+
+@container(max-width:420px) {
+  .kr-filters{gap:5px}
+  .kr-filters button{padding:7px 5px}
+  .kr-cards{overflow-y:auto;overscroll-behavior:auto}
+}
+
+@container (min-width:841px) and (max-width:1060px) {
+  .kr-cards:not(.kr-list):not(:has([data-shape=portrait])){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

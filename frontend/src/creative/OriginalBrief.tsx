@@ -66,6 +66,7 @@ export interface LoadedReference {
 }
 
 interface Props {
+  initialAngle?: string;
   t: Message;
   brief: ReturnType<typeof originalBriefs>[number];
   plan: Plan;
@@ -90,7 +91,7 @@ export function CardDetails({ card, t }: { card: RecipeCard; t: Message }) {
   </details>;
 }
 
-export function OriginalBrief({ t, brief, plan, goalInput, documents, references, select, create, apply }: Props) {
+export function OriginalBrief({ t, initialAngle, brief, plan, goalInput, documents, references, select, create, apply }: Props) {
   const [binding, setBinding] = useState("");
   const [second, setSecond] = useState(false);
   const primary = plan.character;
@@ -103,7 +104,7 @@ export function OriginalBrief({ t, brief, plan, goalInput, documents, references
   const view = (i: number) => layouts.find(r => r.key === views[i])?.key;
   const localized: Message = (ru, en) => plan.language === "ru" ? ru : en;
   const angles = recipes(t).filter(r => r.category === brief.category);
-  const [angle, setAngle] = useState(angles[0]!.angle);
+  const [angle, setAngle] = useState(angles.find(r => r.angle === initialAngle)?.angle ?? angles[0]!.angle);
   const subtitle = angles.find(item => item.angle === angle)!;
   const copy = recipes(localized).find(item => item.angle === angle)!;
   const topic = plan.goal.trim();

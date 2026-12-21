@@ -1,0 +1,9 @@
+body{margin:0;color:#e8eaed;background:radial-gradient(ellipse at 92% 0%,#ff58000f,transparent 58%),#11131b;font-family:Inter,"Segoe UI",sans-serif}
+main{width:min(1360px,93%);margin:0 auto 44px}
+nav{display:flex;align-items:center;gap:14px;min-height:64px;border-bottom:1px solid #aeb5c438;font-size:15px}
+nav a{color:#ff854c;text-decoration:none}
+nav strong{font-weight:550}
+nav button{font:inherit;margin-left:auto;border:1px solid #aeb5c438;background:#1b1e28;color:inherit;padding:10px 12px;border-radius:16px;cursor:pointer}
+nav :focus-visible{outline:2px solid #ff854c;outline-offset:3px}
+main>p{color:#aeb5c4;margin:16px 0 26px;font-size:14px}
+@media(max-width:500px){nav{gap:9px;font-size:14px}main>p{margin:16px 0}}
