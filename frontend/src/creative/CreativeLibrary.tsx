@@ -77,6 +77,7 @@ function Studio({slug}:{slug:string}) {
   const initial=():Plan=>({name:"",goal:"",character:{id:"",version:1},second_character:null,workflow:null,ratio:"9:16",resolution:"720p",language:lang,
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
+  const blankPlan=useRef(plan);
   useEffect(()=>{
     if(!linked)return;
     const ctl=new AbortController();
@@ -202,8 +203,14 @@ function Studio({slug}:{slug:string}) {
     <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={p=>setPlan(current =>
       current === plan && !current.character.id && current.second_character?.id !== p.id ? {...current,character:p} : current
     )}/></div>
-    {tab==="workflow" && params.get("formats")==="1" && <Suspense fallback={<p role="status">…</p>}>
-      <FormatBrowser key={slug} slug={slug} lang={lang} supplied={[]} onUse={!busy && showStarter && !linked ? item=>{
+    {tab==="workflow" && (lib.prompt_sets || params.get("formats")==="1") && <Suspense fallback={<p role="status">…</p>}>
+      <FormatBrowser key={slug} slug={slug} lang={lang} supplied={[]} initialId={params.get("set")?"set-"+params.get("set"):""}
+        studio={{root:root+"/prompt-sets",plans:lib.documents.filter(d=>d.kind==="plan"),
+        apply:!busy&&!linked&&showStarter&&!starter&&plan===blankPlan.current?(title,note,ratio,duration)=>{
+          change({...plan,name:title.slice(0,100),ratio,shots:[{...shot(title.slice(0,100)),note,duration}]});
+          navigate("board");
+          setMessage(t("Заметка в черновике. Заполните цель, персонажа, сцену и действие.","Note added to the draft. Choose a goal, character, scene and action."));
+        }:undefined}} onUse={!busy && showStarter && !linked ? item=>{
         setInitialAngle(item.open.section==="storyboard" ? item.open.angle : "");
         setStarter(item.open.section==="storyboard" ? item.open.template : item.id);
         navigate("board");
@@ -223,7 +230,7 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");change(initial())}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");blankPlan.current=initial();change(blankPlan.current)}}>{t("Новая раскадровка","New storyboard")}</button></div>
       {showStarter &&
         <div className="creative-start">
           <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>{setInitialAngle("");setStarter(event.target.value)}}>

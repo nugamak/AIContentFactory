@@ -2,7 +2,7 @@ import { asset, type Reel } from "../../src/creative/reels.ts";
 
 // This projection is only used by the file-based design study.
 // Never infer redistribution, attribution, model or recipe from owner files.
-export function privateStudy(input: unknown, order: unknown) {
+export function privateStudy(input: unknown, order: unknown, shape: 'portrait' | 'wide' = 'portrait') {
   if (!Array.isArray(input) || !Array.isArray(order) || input.length > 100 ||
       order.length < 3 || order.length > 12 || new Set(order).size !== order.length) throw Error("Selection");
   const ids = new Set<string>();
@@ -27,7 +27,7 @@ export function privateStudy(input: unknown, order: unknown) {
   });
   const arc = order.map(id => {
     const row = collection.find(c => c.id === id);
-    if (!row || row.ratio !== "portrait") throw Error("Choose portrait studies");
+    if (!row || row.ratio !== shape) throw Error("Choose studies with the requested shape");
     return row;
   });
   return {collection,arc};

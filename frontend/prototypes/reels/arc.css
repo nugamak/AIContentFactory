@@ -93,3 +93,11 @@
   .kd-arc .ka-nav small{font-size:10px}
   .ka-more{margin-top:10px}
 }
+
+
+.kd-arc[data-shape=wide]{--ka-size:min(75vw,76svh,736px)}
+.kd-arc[data-shape=wide][data-open]{--ka-size:min(93vw,116svh,1200px)}
+.kd-arc[data-shape=wide] .ka-stage{height:calc(var(--ka-size) * .5625 + 60px)}
+.kd-arc[data-shape=wide] .ka-slot{aspect-ratio:16/9}
+.kd-arc[data-shape=wide] .ka-frame{border-radius:clamp(12px,2vw,24px)}
+@media(max-width:700px){.kd-arc[data-shape=wide]{--ka-size:83vw}}

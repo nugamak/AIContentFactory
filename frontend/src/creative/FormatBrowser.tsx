@@ -4,12 +4,14 @@ import { recipes, recipeCard, sourceCard, type RecipeCard } from "./recipes";
 import type { Message } from "./types";
 import { folderRows, link, localFile, rearrange, restore, type Reel } from "./reels";
 import "./reels.css";
+import { FolderUpdate, SetDetail, usePromptSets, type StudioImport } from "./PromptSets";
 
 interface Props {
   lang: "ru" | "en";
   slug: string;
   supplied: Reel[];
   initialId?: string;
+  studio?: StudioImport;
   onUse?: (r: RecipeCard) => void;
   onBuild?: (r: RecipeCard) => void;
 }
@@ -18,7 +20,7 @@ const names = {
   AFFILIATE:["Партнёрский", "Affiliate"], PLATFORM_REVENUE:["Авторский", "Creator"],
 } as const;
 
-export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onBuild }: Props) {
+export function FormatBrowser({ lang, slug, supplied, studio, initialId = "", onUse, onBuild }: Props) {
   const t: Message = (ru, en) => lang === "ru" ? ru : en;
   const cards = [...recipes(t).map(r => recipeCard(r,t)), sourceCard(t)];
   const [rows,setRows] = useState<Reel[]>(() => [
@@ -27,14 +29,24 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
       origin:"REFERENCE_ONLY" as const, ratio:"portrait" as const, seconds:c.resources.durationSeconds ?? 0,
     })),
   ]);
+  const source=usePromptSets(studio);
+  const [kind,pickKind]=useState("");
   const [q,query] = useState("");
-  const [filter,choose] = useState("all");
+  const [filter,choose] = useState(initialId.startsWith("set-")?"sets":"all");
   const [topic,chooseTopic] = useState("");
   const [compact,showList] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLElement>(null);
   const [pick,select] = useState(initialId);
-  const [favorites,star] = useState<string[]>([]);
+  const faveKey="factory:sets:"+slug;
+  const [favorites,star] = useState<string[]>(()=>{
+    if(!studio)return [];
+    try {const ids:unknown=JSON.parse(localStorage.getItem(faveKey)||"[]");
+      if(Array.isArray(ids))return ids.filter((id:unknown):id is string=>typeof id==="string"&&id.startsWith("set-"));
+    } catch { /* private browsing */ }
+    return [];
+  });
+  useEffect(()=>{if(studio)try{localStorage.setItem(faveKey,JSON.stringify(favorites.filter(id=>id.startsWith("set-"))))}catch{/* optional */}},[favorites,faveKey,studio]);
   const [manager,manage] = useState(false);
   const [message,tell] = useState("");
   const [url,setUrl] = useState("");
@@ -50,13 +62,16 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
     return c ? names[c.category][ru ? 0 : 1] : r.category[lang];
   };
   const group = (r: Reel) => recipe(r)?.category ?? r.category.en;
-  const filtered = rows.filter(r => (manager || !r.disabled) &&
+  const allRows=filter==="sets" ? source.rows : filter==="star" ? [...source.rows,...rows] : rows;
+  const meta=(r:Reel)=>r.id.startsWith("set-")?source.data?.items.find(s=>"set-"+s.id===r.id):undefined;
+  const filtered = allRows.filter(r => (filter!=="sets"||!kind|| (kind==="check"?meta(r)?.link!=="consistent":meta(r)?.roles.includes(kind))) && (manager || !r.disabled) &&
     (filter === "all" || (filter === "star" ? favorites.includes(r.id) :
       filter === "plan" ? !!recipe(r) : filter === "own" ? r.id.startsWith("user-") : !recipe(r))) &&
-    [title(r),category(r),r.author,r.id].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+    [title(r),category(r),r.author,r.id,meta(r)?.name,meta(r)?.tags].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
   const topics = new Map(filtered.map(r => [group(r),category(r)] as const));
   const visible = filtered.filter(r => !topic || !topics.has(topic) || group(r) === topic);
   const active = visible.find(r => r.id === pick) ?? visible[0];
+  const selectedSet=active&&meta(active);
   const card = active && recipe(active);
   const pos = active ? rows.indexOf(active) : -1;
   useEffect(() => {
@@ -137,7 +152,7 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
     play(""); select(row.id); query(""); choose("all"); chooseTopic(""); tell(""); setUrl(""); setLabel("");
   }
   function save() {
-    const out = {version:1, account:slug, favorites, rows:rows.map(({id,title,source,disabled}) => ({id,title,source,disabled}))};
+    const out = {version:1, account:slug, favorites:favorites.filter(id=>!id.startsWith("set-")), rows:rows.map(({id,title,source,disabled}) => ({id,title,source,disabled}))};
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));
     a.download = "kadrdeck-" + slug + "-collection.json";
@@ -151,7 +166,7 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
       if (saved.account !== slug || saved.version !== 1 || !Array.isArray(saved.favorites)) throw Error();
       const next = restore(saved.rows, [...supplied,...localPack.current, ...rows.filter(r => r.recipe)]);
       rows.filter(r => r.id.startsWith("user-")).forEach(release);
-      setRows(next); star(next.filter(r => saved.favorites.includes(r.id)).map(r => r.id));
+      setRows(next); star([...favorites.filter(id=>id.startsWith("set-")),...next.filter(r => saved.favorites.includes(r.id)).map(r => r.id)]);
       query(""); choose("all"); chooseTopic(""); select(""); play(""); tell(t("Список открыт. Локальные файлы выберите заново.","List opened. Reattach local files."));
     } catch { tell(t("Проверьте файл и аккаунт. Список сохранён.", "Check file and account. Current list retained.")); }
   }
@@ -160,6 +175,7 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
       <h2>{t("Видеоформаты","Video formats")}</h2></div>
       <button type="button" aria-expanded={manager} onClick={() => {play(""); manage(!manager);}}>{manager ? t("Готово","Done") : t("Моя коллекция","My collection")}</button>
     </header>
+    {studio && <FolderUpdate state={source} t={t}/>}
     {manager && <div className="kr-manager">
       <p>{t("Только локальный просмотр. Соблюдайте права. Ссылки не загружаются. В JSON сохраняется список без видео и разрешений.",
         "Local preview only. Check rights. Links are never fetched. JSON saves the list without files or permissions.")}</p>
@@ -182,11 +198,14 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
     <div role="status">{message}</div>
     <div className="kr-filters"><label><Search/><input type="search" aria-label={t("Найти формат","Find format")}
       placeholder={t("Название или категория","Name or category")} value={q} onChange={e => {play(""); query(e.target.value);chooseTopic("");}}/></label>
-      {Object.entries({all:t("Все","All"),plan:t("Сценарии","Scripts"),inspiration:t("Вдохновение","Inspiration"),
+      {Object.entries({...(source.rows.length?{sets:t("Наборы","Prompt sets")}:{ }),all:source.rows.length?t("Форматы","Formats"):t("Все","All"),plan:t("Сценарии","Scripts"),inspiration:t("Вдохновение","Inspiration"),
         star:t("Избранное","Favorites"),own:t("Мои","Mine")}).map(([id,name]) =>
         <button key={id} type="button" aria-pressed={filter === id} onClick={() => {play("");choose(id);chooseTopic("");}}>{name}</button>)}
     </div>
     <div className="kr-toolbar">
+      {filter==="sets"&&<select aria-label={t("Тип","Type")} value={kind} onChange={e=>{pickKind(e.target.value);play("");chooseTopic("")}}>
+        {Object.entries({"":t("Все типы","All types"),prompt:t("Промпты","Prompts"),design:t("Дизайн","Design"),video:t("Видео","Video"),image:t("Изображения","Images"),settings:t("Параметры","Settings"),source:t("Источники","Sources"),check:t("Уточнить","Review links")}).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+      </select>}
       <select aria-label={t("Категория","Category")} value={topics.has(topic) ? topic : ""}
         onChange={e => {play("");chooseTopic(e.target.value);}}>
         <option value="">{t("Все категории","All categories")}</option>
@@ -207,13 +226,15 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
           }}>
           <span className="kr-poster">{r.poster ? <img alt="" src={r.poster} loading="lazy"/> :
             <span><Film/>{r.recipe === "source.excerpt" ? "Review" : t("Без постера","No poster")}</span>}
-            <i>{r.disabled ? t("Скрыто","Hidden") : r.seconds ? Math.ceil(r.seconds)+(ru ? " с" : " s") : "—"}</i>
+            <i>{r.disabled ? t("Скрыто","Hidden") : r.seconds ? (meta(r)?Number(r.seconds.toFixed(1)):Math.ceil(r.seconds))+(ru ? " с" : " s") : "—"}</i>
             {favorites.includes(r.id) && <Star/>}</span>
           <strong>{title(r)}</strong><small>{category(r)}</small>
         </button>)}
         {!active && <p>{t("Нет совпадений. Смените фильтр или запрос.","No matches. Change the filter or search.")}</p>}
       </div>
-      {active && <aside ref={detail} key={active.id}>
+      {active && <aside ref={detail} key={active.id} onPlayCapture={event=>{
+        for(const v of event.currentTarget.querySelectorAll("video")) if(v!==event.target)v.pause();
+      }}>
         <div className="kr-view">
           {current ? <video key={current.preview} ref={player} src={current.preview} controls autoPlay muted playsInline
             aria-label={title(active)} poster={current.poster} preload="none"
@@ -226,7 +247,7 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
           <small>{card ? t("Редактируемый план","Editable plan") : t("Вдохновение","Inspiration")} · {active.origin === "REFERENCE_ONLY" ?
             t("Справочно","Reference only") : active.origin === "LICENSED_DEMO" ? t("По лицензии","Licensed demo") : t("KadrDeck · локально","KadrDeck · local")}</small>
           <h3>{title(active)}</h3>
-          {card ? <>
+          {selectedSet && studio ? <SetDetail key={selectedSet.id+":"+selectedSet.version} row={selectedSet} lang={lang} studio={studio} stop={()=>play("")} reload={source.reload}/> : card ? <>
             <p>{card.inputs} {card.capability}</p>
             <p>{t("Меняются","Editable")} · {card.open.section === "review" ? t("границы и текст","trim and text") :
               t("предмет, кадры, голос, текст и стиль","subject, shots, voice, text and style")}</p>
@@ -243,7 +264,7 @@ export function FormatBrowser({ lang, slug, supplied, initialId = "", onUse, onB
           </>}
           <button type="button" aria-pressed={favorites.includes(active.id)} onClick={() => star(favorites.includes(active.id) ?
             favorites.filter(k => k !== active.id) : [...favorites,active.id])}><Star/>{favorites.includes(active.id) ? t("В избранном","Saved") : t("В избранное","Favorite")}</button>
-          {manager && <div className="kr-actions">
+          {manager && !selectedSet && <div className="kr-actions">
             <button type="button" aria-label={t("Выше","Move up")} disabled={pos===0} onClick={() => change("up")}><ArrowUp/></button>
             <button type="button" aria-label={t("Ниже","Move down")} disabled={pos===rows.length-1} onClick={() => change("down")}><ArrowDown/></button>
             <button type="button" aria-label={active.disabled ? t("Показать","Enable") : t("Скрыть","Disable")} onClick={() => change("disable")}>{active.disabled ? <Eye/> : <EyeOff/>}</button>
