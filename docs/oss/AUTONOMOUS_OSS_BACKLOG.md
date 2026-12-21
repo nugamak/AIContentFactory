@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Motion and local media · 2026-12-21
+
+[Master Plan addendum and trials](MOTION_MEDIA_REUSE.md) · [checkpoint](AUTONOMOUS_STATE.md). Preserve the stage order. Primary owns installed acceptance, design owns the selective catalog. First unresolved media comparison is Video2X on a cleared pinned executable and checkpoint against an identical-scale FFmpeg control. Do not fetch a model. Next gates are MMAudio rights, WhisperX alignment and gated diarization, SAM 2 masks, Kokoro EN voice, then cut proposals. RIFE remains deferred. Keep the three reviewed test paths distinct from any product enablement.
+
 ## External editor compatibility
 
 - [Kdenlive native Windows check](KDENLIVE_DAILY_OTIO_20261213.md) passed separate narration and dialogue editing. Use the [per-shot delivery and profile check](DAILY_OTIO_SOURCE_EXPORT.md#check-the-kdenlive-profile-before-and-after-the-edit). The shared-source range error and HD fallback are separate risks. On a clean editor profile and a rights-cleared moving episode, compare fresh imports across paths and check the actual cuts as well as export dimensions. Preserve the single-stream default and the qualified Blender route.

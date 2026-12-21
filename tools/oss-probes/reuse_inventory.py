@@ -123,6 +123,63 @@ def project(row):
     return result
 
 
+ADDENDUM = DOC / "MOTION_MEDIA_SCOPE.json"
+
+
+def attach_media(by_key, requested):
+    """Update the live projection, leaving historical pins, depths and trial results intact."""
+    packet = json.loads(ADDENDUM.read_text(encoding="utf-8-sig"))
+    report = packet["report"]
+    if not (DOC / report).is_file():
+        raise ValueError("Missing media report")
+    by_id = {int(row["github_id"]): key for key, row in by_key.items() if row["github_id"] != UNKNOWN}
+    names = {normalize(row["canonical_url"]): key for key, row in by_key.items() if row["canonical_url"] != UNKNOWN}
+    seen = set()
+    for entry in packet["repositories"]:
+        name = entry["repository"]
+        url = "https://github.com/" + name
+        original = "https://github.com/" + entry.get("alias", name)
+        number = entry["github_id"]
+        key = by_id.get(number, "gh:" + name.lower())
+        if (type(number) is not int or number <= 0 or number in seen
+                or any(names.get(normalize(u), key) != key for u in (original, url))
+                or (key in by_key and (str(by_key[key]["github_id"]) != str(number)
+                                       or normalize(by_key[key]["canonical_url"]) not in {normalize(url), normalize(original)}))):
+            raise ValueError("Conflicting media identity: " + name)
+        if (not re.fullmatch(r"[a-f0-9]{40}", entry["revision"]) or entry["boundary"] not in BOUNDARIES
+                or entry["action"] not in ACTIONS or entry["stage"] not in (1, 2, 5, 6, 7, 8)
+                or not all(entry[k] for k in ("paths", "scope", "assets", "code", "dependencies"))):
+            raise ValueError("Incomplete media qualification: " + name)
+        for card in entry.get("cards", []):
+            if (not re.fullmatch(r"https://huggingface\.co/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", card["url"])
+                    or not re.fullmatch(r"[a-f0-9]{40}", card["revision"]) or not card["license_tag"]):
+                raise ValueError("Unpinned model card: " + name)
+        seen.add(number)
+        by_id[number] = key
+        for address in (url, original):
+            names[normalize(address)] = key
+        method = "COMPONENT_TESTED" if entry.get("component_test") else "SOURCE_REVIEWED"
+        matched = key in by_key
+        if not matched:
+            by_key[key] = dict.fromkeys(next(iter(by_key.values())), UNKNOWN) | dict(
+                key=key, name=name, canonical_url=url, observed_locator=original, github_id=str(number),
+                origin="motion_media", identity="RESOLVED", revision=entry["revision"], current_method=method,
+                evidence=report, code_license=entry["code"], weights_assets=entry["weights"] or entry["assets"],
+                action=entry["action"], connection=entry["port"], boundary=entry["boundary"],
+                report_date=packet["as_of"], next_check=entry["scope"])
+        requested.append(dict(stage=entry["stage"], url=original, inventory_key=key,
+                              status="CHECK_SCOPE" if matched else "ADDED",
+                              qualification=dict(entry, evidence=method, report=report)))
+    viewer = packet["viewer"]
+    if (viewer["github_id"] not in seen or by_id[viewer["github_id"]] != "gh:petergpt/cpp-3d-styles"
+            or not re.fullmatch(r"[0-9a-f]{64}", viewer["sha256"])):
+        raise ValueError("Unbound viewer")
+    requested.append(dict(stage=viewer["stage"], url=viewer["url"], inventory_key=by_id[viewer["github_id"]],
+                          status="RELATED_PAGE", qualification=dict(viewer, evidence="METADATA", report=report)))
+    if len({normalize(row["url"]) for row in requested}) != len(requested):
+        raise ValueError("Duplicate requested URL")
+
+
 def build():
     meta = json.loads(SNAPSHOT.read_text(encoding="utf-8-sig"))
     old = keyed_rows(INVENTORY, "key")
@@ -182,6 +239,8 @@ def build():
                                   status="CHECK_SCOPE" if key else "NEEDS_VERIFY"))
     if scopes:
         raise ValueError("Evidence without a requested URL")
+    prior_requested = len(requested)
+    attach_media(by_key, requested)
     boundaries = {}
     for key, (src, test) in BOUNDARIES.items():
         paths = ["factory/backend/" + src, "tests/" + test]
@@ -189,10 +248,11 @@ def build():
             raise ValueError("Boundary drift: " + key)
         boundaries[key] = paths
     rows = list(by_key.values())
-    counts = dict(totals, indexed=len(rows), outside_csv=len(meta["supplement"]),
+    counts = dict(totals, indexed=len(rows), outside_csv=len(rows) - len(old),
+                  original_requested=prior_requested, media_urls=len(requested) - prior_requested,
                   actions=dict(Counter(r["action"] for r in rows)),
                   pull_requests=dict(Counter(v[3] for v in meta["open_pr"].values())),
-                  requested=len(requested), matched=sum(bool(r["inventory_key"]) for r in requested))
+                  requested=len(requested), matched=sum(r["status"] == "CHECK_SCOPE" for r in requested))
     return dict(as_of=meta["as_of"], pr_fields=meta["pr_fields"], base=meta["baseline"], csv_commit=meta["csv_commit"],
                 csv_sha256_lf=hashlib.sha256(INVENTORY.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                 counts=counts, boundaries=boundaries, candidates=rows, requested=requested,
