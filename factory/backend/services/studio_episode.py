@@ -1,5 +1,6 @@
 """Compile the saved seven-node local Studio lane into one ordinary Daily episode."""
-from datetime import date
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 import re
 from typing import Annotated, Literal
 
@@ -21,6 +22,7 @@ from factory.backend.services import social_daily as daily, story_workflow, stud
 
 KIND = "studio_episode"
 PIN = "studio_episode"
+LOCAL_TIME = "studio_local_time"
 CONTINUITY = local_script.NATURAL
 VOICE = "piper-denis-ru/1"
 LIMIT = 2**31 - 1
@@ -190,7 +192,15 @@ def _existing(conn, account, slug, spec, pin):
     return row
 
 
+def _instant(spec, minute):
+    return daily.scheduled_utc(f"{spec['day']}T{minute}", spec["timezone"])
+
+
 def verify(p, account, slug, entry, spec, pin):
+    minute = p["brief"].get(LOCAL_TIME)
+    if (minute != entry["brief"].get(LOCAL_TIME)
+            or (minute is not None and _instant(spec, minute) != entry["scheduled_at"])):
+        daily.fail("DAILY_GRAPH_JOB_CHANGED")
     plan = spec["plan"]
     if (p["brief"].get(PIN) != pin or entry["brief"].get(PIN) != pin or entry["day"] != spec["day"]
             or entry["account_id"] != account or entry["profile_version"] != spec["profile_version"]
@@ -212,6 +222,19 @@ def fence(conn, ctx):
     spec = _revision(conn, p["account"], pin)
     entry = daily._entry(conn, p["account"], p["entry_id"])
     verify(p, p["account"], p["slug"], entry, spec, pin)
+    if LOCAL_TIME in p["brief"]:
+        if daily._timezone(conn, p["slug"]) != spec["timezone"]:
+            daily.fail("SOCIAL_ACCOUNT_TIMEZONE_CHANGED")
+        # Enforce the minute again on a manually requeued parent. Once released,
+        # an interrupted run resumes the same work even after the start window.
+        due = entry["scheduled_at"]
+        now = daily.utcnow()
+        if now < due:
+            from factory.backend.workers.context import ResourceUnavailable
+            raise ResourceUnavailable("DAILY_GRAPH_NOT_DUE", retry_after_s=max(1, int((due - now).total_seconds())))
+        if (now - due > timedelta(hours=6) or str(now.astimezone(ZoneInfo(spec["timezone"])).date()) != spec["day"]):
+            if not conn.scalar(select(Job.result).where(Job.id == ctx.lease.job_id, Job.account_id == p["account"])):
+                daily.fail("DAILY_SLOT_EXPIRED")
     if not ctx.settings.gpu_enabled or not ctx.settings.desktop_cycle_sha:
         from factory.backend.workers.context import ResourceUnavailable
         raise ResourceUnavailable("EPISODE_LOCAL_GPU_REQUIRED", retry_after_s=30)
@@ -220,7 +243,13 @@ def fence(conn, ctx):
         daily.fail("DAILY_GRAPH_PROFILE_CHANGED")
 
 
-def launch(engine, settings, slug, body):
+def _receipt(row, local_time):
+    if row["payload"]["brief"].get(LOCAL_TIME) != local_time:
+        daily.fail("DAILY_GRAPH_TIME_CONFLICT")
+    return {"job_id": row["id"], "entry_id": row["payload"]["entry_id"]}
+
+
+def launch(engine, settings, slug, body, local_time=None):
     if not body.confirmed or not body.rights_confirmed or body.max_external_cost_usd_micros != 0:
         daily.fail("DAILY_CONFIRMATION_REQUIRED", 422)
     pin = body.pin.model_dump()
@@ -229,7 +258,8 @@ def launch(engine, settings, slug, body):
         spec = _revision(conn, account, pin)
         row = _existing(conn, account, slug, spec, pin)
         if row:
-            return {"job_id": row["id"], "entry_id": row["payload"]["entry_id"]}
+            return _receipt(row, local_time)
+    due = _instant(spec, local_time) if local_time is not None else None
     _local(settings, spec["voice"])
     with write_transaction(engine) as conn:
         from factory.backend.services import daily_episode
@@ -237,10 +267,12 @@ def launch(engine, settings, slug, body):
             daily.fail("DAILY_GRAPH_STALE")
         row = _existing(conn, account, slug, spec, pin)
         if row:
-            return {"job_id": row["id"], "entry_id": row["payload"]["entry_id"]}
+            return _receipt(row, local_time)
         policy = _policy(conn, account, spec)
         if hash_payload(policy) != spec["policy_sha256"] or daily._timezone(conn, slug) != spec["timezone"]:
             daily.fail("DAILY_GRAPH_PROFILE_CHANGED")
+        if due is not None and due <= daily.utcnow():
+            daily.fail("DAILY_GRAPH_TIME_PAST", 422)
         plan = spec["plan"]
         frozen = daily._plan(conn, account, plan["id"], plan["version"])
         actor, voice = story_workflow.template(frozen)
@@ -249,14 +281,20 @@ def launch(engine, settings, slug, body):
             daily.fail("DAILY_GRAPH_STALE")
         day = date.fromisoformat(spec["day"])
         if spec["profile_version"]:
-            entry = daily._new_entry(conn, account, daily._profile(conn, account), day, spec["timezone"])
+            profile = daily._profile(conn, account)
+            if due is not None and profile["local_time"] != local_time:
+                daily.fail("DAILY_GRAPH_PROFILE_TIME")
+            entry = daily._new_entry(conn, account, profile, day, spec["timezone"])
         else:
             entry = daily._assign_once_in(conn, account, day, plan["id"], plan["version"], frozen,
                                           spec["timezone"], topic=spec["topic"])
         if entry["brief"]["topic"] != spec["topic"]:
             daily.fail("DAILY_GRAPH_STALE")
+        brief = {**entry["brief"], PIN: pin}
+        if due is not None:
+            brief[LOCAL_TIME] = local_time
         conn.execute(daily.entries.update().where(daily.entries.c.id == entry["id"]).values(
-            brief={**entry["brief"], PIN: pin}))
+            brief=brief, scheduled_at=due or entry["scheduled_at"]))
         entry = daily._entry(conn, account, entry["id"])
         job = daily_episode.enqueue_in_profile(conn, account, slug, entry, {"automation": policy, "version": spec["profile_version"]},
                                                studio_cycle=settings.desktop_cycle_sha)
@@ -300,6 +338,11 @@ def trace(engine, settings, slug, pin):
                       script_sha256=progress.get("script_sha256"), reason=daily_episode._view(row, {})["reason"],
                       children=_children(conn, account, entry_id, progress),
                       recordings=len(progress.get("lines", {})))
+        minute = row["payload"]["brief"].get(LOCAL_TIME)
+        if minute is not None:
+            due = _instant(spec, minute)
+            result.update(local_time=minute, scheduled_at=due.isoformat(),
+                          awaiting_time=row["state"] == JobState.QUEUED and daily.utcnow() < due)
         if row["state"] != JobState.COMPLETED:
             return result
         entry = daily._entry(conn, account, entry_id)

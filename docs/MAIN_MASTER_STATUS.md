@@ -472,3 +472,20 @@ scheduler, public plugin loader, new SDK, external provider or paid call.
   traces, Qwen and Wan job IDs, Piper digests, Review artifact IDs, file
   hashes and restart comparison in the linked PR. Keep Windows CI, local
   Windows tests and installed GPU results distinct. No owner decision.
+
+## 2026-12-21 · Scheduled Studio episode
+
+- Continue from [#335](https://github.com/nugamak/AIContentFactory/pull/335)
+  at `4647390f9ef26cf5a5e54871259a629f07bc7182`. Preserve the #332 export
+  graph, #334 immediate launch, #335 kit and all control masters.
+- [§O](WORKFLOW_CONTRACT.md#o-scheduled-topic-graph) binds a single start
+  minute to a saved topic graph. One Daily entry and one deferred Queue job
+  lead to one exact Review target. No new schema, worker pool or scheduler.
+- Windows source checks passed for 37 focused tests including the time gate,
+  concurrent replay, changed time and version refusal, account scope, DST,
+  late admission and recovery. The UI builds locally. Simulated time in tests
+  does not establish a real desktop start.
+- Installed acceptance requires two exact pins, zero early attempts, restart
+  before the first release, local Qwen, Wan and Piper, real FFmpeg masters,
+  and a second restart with identical jobs and downloads. Record the evidence
+  and hosted checks on this branch's PR. Keep exports and decisions separate.

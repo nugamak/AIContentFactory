@@ -33,3 +33,5 @@
 .export-consent {display:flex;align-items:flex-start;gap:10px;cursor:pointer}
 .export-consent input {accent-color:var(--accent);width:18px;height:18px;flex-shrink:0;margin:2px 0}
 @media (max-width:760px){.export-grid{grid-template-columns:minmax(0,1fr)}.export-heading label{width:100%}}
+.export-studio .episode-time {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.export-studio .episode-time input {width:auto;min-width:9rem;min-height:44px;padding:6px 12px;font:inherit}

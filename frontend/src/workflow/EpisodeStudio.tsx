@@ -19,6 +19,7 @@ type Saved = Pin & { account_id:string; graph:Graph & {revision:number;flow_id:s
 type History = {account_id:string; timezone:string; profile_version:number; plans:Plan[]; versions:Saved[]};
 type Child = {stage:string; job_id:string; state:string; scene_id:string|null; attempts:number};
 type Run = {schema:string; account_id:string; slug:string; pin:Pin; state:string; phase:string|null;
+  scheduled_at?:string; local_time?:string; awaiting_time?:boolean;
   local_session:boolean; job_id:string|null; entry_id:string|null; children:Child[]; recordings?:number;
   master:string|null; master_sha256:string|null; reason?:string; plan_sha256?:string; script_sha256?:string;
   review:{run_id:string;item_id:string;edit_version_id:string}|null};
@@ -49,6 +50,16 @@ function problem(error:unknown,t:Text) {
   if (/DAILY_DAY_ALREADY_PINNED/.test(detail))
     return t("Этот день занят другим выпуском. Сохраните граф на другую дату.",
              "Another entry owns this day. Save the graph with another date.");
+  if (/DAILY_GRAPH_TIME_PAST/.test(detail))
+    return t("Выберите будущее время по часовому поясу аккаунта или сохраните выпуск на другую дату.",
+             "Choose a future time in the account time zone or save the episode for another date.");
+  if (/SOCIAL_DST_TIME_AMBIGUOUS_OR_MISSING/.test(detail))
+    return t("Из-за перевода часов эта минута пропущена или повторяется. Укажите другое время.",
+             "The clocks change at this time. Choose a minute that occurs only once.");
+  if (/DAILY_GRAPH_PROFILE_TIME/.test(detail))
+    return t("Для этого дня выберите время из расписания Daily.","Use the time in the Daily schedule for this date.");
+  if (/DAILY_GRAPH_TIME_CONFLICT/.test(detail))
+    return t("У выпуска уже есть задание. Проверьте его время.","This episode already has a job. Check its time.");
   if (/DAILY_GRAPH_PROFILE/.test(detail))
     return t("Граф не совпадает с текущим расписанием Daily. Проверьте тему, план и настройки.",
              "The Daily schedule is incompatible. Check its topic, plan and settings.");
@@ -105,8 +116,8 @@ function SaveEpisode({graph,flowId,revision,fresh,t,account,topic,data}:CheckedG
         <input type="date" disabled={save.isPending || !!save.data} value={day} onChange={e=>date(e.target.value)}/>
       </label>
       {plan && <p>{plan.name} · v{plan.version} · {plan.sha256.slice(0,12)}</p>}
-      <p>{t("Разовый выпуск на выбранную дату. Запуск сразу после отдельного подтверждения. Расписание не изменится.",
-            "One entry on the selected date. Starts immediately after separate confirmation. The schedule stays unchanged.")}</p>
+      <p>{t("Разовый выпуск на выбранную дату. После сохранения выберите запуск сразу или по времени. Регулярное расписание Daily останется прежним.",
+            "One entry on the selected date. After saving, start now or schedule a time. The recurring Daily schedule stays unchanged.")}</p>
       {save.data ? <a className="btn hot" href={path(account)+dest(save.data)}>{t("Открыть выпуск","Open episode")} v{save.data.version}</a> :
        <button className="hot" disabled={!plan||!day||save.isPending} onClick={()=>save.mutate()}>{t("Сохранить выпуск","Save episode")}</button>}
       {save.isError && <p role="alert">{problem(save.error,t)}</p>}
@@ -162,6 +173,9 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
   const {t:messages}=useI18n();
   const states:Record<string,string>=messages.enums.jobState;
   const [rights,agree]=useState(false);
+  const [later,setLater]=useState(false);
+  const [minute,setMinute]=useState("");
+  const missingTime=later && !minute;
   const url=root(account)+"/run";
   const trace=useQuery({queryKey:["studio-episode",url,String(params(s))],retry:false,gcTime:0,
     queryFn:async({signal})=>{
@@ -174,8 +188,9 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
   const run=trace.data;
   const ready=!!run && run.state==="NOT_STARTED" && !run.job_id && run.local_session && !locked;
   const launch=useMutation({retry:false,mutationFn:async()=>{
-    if(!ready || !rights || trace.isError) throw Error(t("Проверьте условия запуска.","Recheck launch requirements."));
-    return api<{job_id:string;entry_id:string}>(url,"POST",{
+    if(!ready || !rights || missingTime || trace.isError) throw Error(t("Проверьте условия запуска.","Recheck launch requirements."));
+    return api<{job_id:string;entry_id:string}>(later ? root(account)+"/schedule" : url,"POST",{
+      ...(later ? {local_time:minute} : {}),
       pin:pin(s),confirmed:true,rights_confirmed:true,max_external_cost_usd_micros:0,
     });
   },onSettled:async()=>{agree(false); await trace.refetch();}});
@@ -194,10 +209,17 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
         <Button onClick={()=>void trace.refetch()}>{t("Проверить состояние","Check status")}</Button>
       </> :
       run.job_id ? <>
-        <p role="status">{states[run.state]??run.state} · {progress(run,t)} · Wan {run.children.filter(c=>c.scene_id && c.state==="COMPLETED").length}/3 · Piper {run.recordings??0}/3</p>
+        {run.local_time && <p><time dateTime={run.scheduled_at}>{s.day} · {run.local_time} · {s.timezone}</time></p>}
+        {run.awaiting_time ? <p role="status">{t("Запланировано. Задание можно отменить в Queue.",
+          "Scheduled. You can cancel the job in Queue.")}</p> :
+        <p role="status">{states[run.state]??run.state} · {progress(run,t)} · Wan {run.children.filter(c=>c.scene_id && c.state==="COMPLETED").length}/3 · Piper {run.recordings??0}/3</p>}
+        {run.local_time && !run.local_session && ["QUEUED","WAITING_RESOURCE"].includes(run.state) &&
+          <p role="alert">{t("Для продолжения откройте Factory.exe с включённым режимом «Локальная GPU».",
+            "To continue, open Factory.exe with Local GPU enabled.")}</p>}
         <ButtonLink to={queue(account,run.job_id)}>{t("Открыть задание в Queue","Open job in Queue")}</ButtonLink>
         {run.reason && !/^EPISODE_WAITING_(SCRIPT|SCENES|ASSEMBLY|MASTER)$/.test(run.reason) &&
-          <p role="alert">{run.reason}</p>}
+          <p role="alert">{run.reason==="DAILY_SLOT_EXPIRED" ? t("Время запуска истекло. Сохраните выпуск на другую дату.",
+            "The start window expired. Save the episode for another date.") : run.reason}</p>}
         {run.script_sha256 && <p>{t("Сценарий","Script")} · {run.script_sha256.slice(0,12)} · {t("План","Plan")} · {run.plan_sha256?.slice(0,12)}</p>}
         <ol>{run.children.map((c,i)=><li key={c.job_id}>
           <Link to={queue(account,c.job_id)}>{c.scene_id ? "Wan · "+i : i===0 ? "Qwen" : "FFmpeg"}</Link>
@@ -210,9 +232,24 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
       !ready ? <p role="alert">{locked ? t("Запуск приостановлен.","Launch paused.") :
         t("Откройте Factory.exe с включённым режимом «Локальная GPU».","Open Factory.exe with Local GPU enabled.")}</p> :
       <div className="stack-sm">
-        <label className="export-consent"><input type="checkbox" checked={rights} disabled={launch.isPending} onChange={e=>agree(e.target.checked)}/>
+        <label className="export-consent"><input type="checkbox" checked={later} disabled={launch.isPending}
+          onChange={e=>{setLater(e.target.checked);agree(false);launch.reset();}}/>
+          {t("Запустить по расписанию","Schedule a start time")}</label>
+        {later && <div className="export-meta">
+          <div className="episode-time">
+            <label htmlFor="episode-minute">{t("Время запуска","Start time")}</label>
+            <input id="episode-minute" type="time" required value={minute} disabled={launch.isPending}
+              onChange={e=>{setMinute(e.target.value);agree(false);launch.reset();}}/>
+            {s.day} · {s.timezone}
+          </div>
+          <p>{t("Один запуск. Оставьте ПК и Factory.exe включёнными с локальной GPU. После перезапуска снова выберите локальную GPU.",
+                "Runs once. Keep the PC and Factory.exe running with Local GPU enabled. Select Local GPU again after restarting.")}</p>
+          <p>{t("После простоя выпуск может стартовать в течение 6 часов, но только в тот же день.",
+                "After downtime the episode can start up to 6 hours late on the same local day.")}</p>
+        </div>}
+        <label className="export-consent"><input type="checkbox" checked={rights} disabled={launch.isPending||missingTime} onChange={e=>agree(e.target.checked)}/>
           {t("Подтверждаю права на материалы и озвучку этого выпуска.","I confirm rights to the material and voice of this episode.")}</label>
-        <p><Button disabled={!rights||launch.isPending} onClick={()=>launch.mutate()}>{t("Запустить до Review","Run to Review")}</Button></p>
+        <p><Button disabled={!rights||missingTime||launch.isPending} onClick={()=>launch.mutate()}>{later ? t("Запланировать выпуск","Schedule episode") : t("Запустить до Review","Run to Review")}</Button></p>
         {launch.isError && <p role="alert">{problem(launch.error,t)}</p>}
       </div>}
   </div></Card>;
