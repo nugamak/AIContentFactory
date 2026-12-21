@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## Active picture follow-up · 2026-12-21
+
+[Scale before padding](ACTIVE_PICTURE.md) is verified for known unpadded takes in the offline probe. For a new local edition use the existing 1080p plan when appropriate. Before any product change, primary to check installed performance, placement and layered captions on a native edition. Never infer a clean plate from black pixels in a master. The Video2X and weight gates below are unchanged.
+
 ## Motion and local media · 2026-12-21
 
 [Master Plan addendum and trials](MOTION_MEDIA_REUSE.md) · [checkpoint](AUTONOMOUS_STATE.md). Preserve the stage order. Primary owns installed acceptance, design owns the selective catalog. First unresolved media comparison is Video2X on a cleared pinned executable and checkpoint against an identical-scale FFmpeg control. Do not fetch a model. Next gates are MMAudio rights, WhisperX alignment and gated diarization, SAM 2 masks, Kokoro EN voice, then cut proposals. RIFE remains deferred. Keep the three reviewed test paths distinct from any product enablement.
