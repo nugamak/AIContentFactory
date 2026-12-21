@@ -1,3 +1,4 @@
+import {Robot} from "./Robot";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -91,7 +92,7 @@ export function Production() {
 }
 
 export function Orbit({ children }: { children: ReactNode }) {
-  const { f, t, show, ask, modal } = useStudio();
+  const { f, t, show, ask, modal, a, online } = useStudio();
   const [visible, toggle] = useState(() => {
     try {
       return localStorage.getItem("lab.orbit") !== "off";
@@ -102,7 +103,14 @@ export function Orbit({ children }: { children: ReactNode }) {
   const [looking, look] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(false);
-  const blocked = !!modal || !view || gpuGuard(f, Date.now());
+  const opts = new URLSearchParams(location.search);
+  const robot = opts.get("robot");
+  const demo = !online && robot === "demo";
+  const blocked = !!modal || !view || (!demo && gpuGuard(f, Date.now()));
+  const own = f.jobs?.filter(j=>j.account_id===a.id);
+  const state = own?.find(j=>j.state==="RUNNING")?.state ?? own?.[0]?.state;
+  const event = demo ? (["running","done","error"].find(v=>v===opts.get("event")) ?? "idle") :
+    state==="RUNNING"?"running":state==="COMPLETED"?"done":state==="FAILED"?"error":"idle";
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -135,7 +143,7 @@ export function Orbit({ children }: { children: ReactNode }) {
           onBlur={() => look(0)}
         >
           <div className="halo" aria-hidden="true" />
-          <div
+          {robot === "on" || demo ? <Robot disabledMotion={blocked} demo={demo} look={looking} event={event} open={()=>ask()}/> : <div
             className="headset"
             aria-hidden="true"
             style={{
@@ -155,7 +163,7 @@ export function Orbit({ children }: { children: ReactNode }) {
             <b className="ear" />
             <b className="ear right" />
             <span className="reflex" />
-          </div>
+          </div>}
           <div className="satellites" role="group" aria-label="Factory Orbit">
             {tools.map(({ icon: Icon, name, go }, i) => (
               <button
