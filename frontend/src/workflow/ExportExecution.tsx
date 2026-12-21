@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Clapperboard, ListOrdered, Play, RefreshCw } from "lucide-react";
-import { api, errorMessage } from "../api/client";
+import { Link } from "react-router-dom";
+import { api, ApiError, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
 import { Button, ButtonLink } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -66,6 +67,7 @@ export function ExportExecution({account, path, pin, locked}:Props) {
           <p role="alert">{t("Нет проверенной квитанции.","No verified receipt.")}</p>)}
       </> :
       <Start account={account} path={path} pin={pin} locked={locked || trace.isFetching}
+        dailyHref={accountPath(slug,"daily")+"?entry="+encodeURIComponent(result.workflow_id)}
         onRun={setSubmitted} refresh={refresh}/>}
     <Button icon={<RefreshCw />} variant="ghost" disabled={trace.isFetching} onClick={()=>void refresh()}>
       {t("Обновить статус","Refresh status")}
@@ -78,7 +80,7 @@ function Checking() {
   return <p role="status">{t("Проверяем версию…","Checking version…")}</p>;
 }
 
-function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:{job_id:string;review_job_id?:string})=>void; refresh:()=>Promise<unknown>}) {
+function Start({account,path,pin,locked,dailyHref,onRun,refresh}:Props & {dailyHref:string; onRun:(job:{job_id:string;review_job_id?:string})=>void; refresh:()=>Promise<unknown>}) {
   const t = useLocalCopy();
   const connections = useExportTools(account.slug);
   const tool = connections.data?.schema==="factory.tools/1" && connections.data.tools.find(c=>
@@ -88,7 +90,7 @@ function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:{job_
     return <p role="alert">{t("Локальное подключение недоступно или изменилось. Проверьте FFmpeg в Daily.",
       "Local connection unavailable or changed. Check FFmpeg in Daily.")}</p>;
   return <><p>{t("CPU · внешние расходы 0 USD","CPU · external cost USD 0")}</p>
-    <Confirm disabled={locked || connections.isFetching}
+    <Confirm disabled={locked || connections.isFetching} dailyHref={dailyHref}
     label={t("У меня есть права на исходные материалы этой версии.","I hold the rights to this version’s source media.")}
     extra={pin.graph && (pin.graph.audio_intent==="INTENTIONAL_SILENCE" ?
       t("Подтверждаю намеренную тишину и права на весь ролик. Создать мастер в Review без одобрения.",
@@ -99,7 +101,23 @@ function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:{job_
     submit={async()=>{onRun(await runExport(path,pin,!!pin.graph));}}/></>;
 }
 
-function Confirm({label,extra,action,submit,refresh,disabled}:{extra?:string;disabled:boolean;label:string;action:string;submit:()=>Promise<void>;refresh:()=>Promise<unknown>}) {
+function SourceChanged({dailyHref}:{dailyHref:string}) {
+  const t = useLocalCopy();
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    // Disabling the submit button can drop keyboard focus. Respect focus moved elsewhere.
+    if(document.activeElement===document.body) alert.current?.focus();
+  },[]);
+  return <div ref={alert} role="alert" tabIndex={-1} className="export-source-error">
+    <strong>{t("Запуск не принят.","Run not accepted.")}</strong>{" "}
+    {t("Исходная сборка изменилась или недоступна.","The source edit has changed or is unavailable.")}{" "}
+    <Link to={dailyHref}>{t("Откройте выпуск в Daily","Open the entry in Daily")}</Link>{" "}
+    {t("и проверьте сборку.","and check the edit.")}
+    <code>CUT_OUTPUT_CHANGED</code>
+  </div>;
+}
+
+function Confirm({label,extra,action,submit,refresh,disabled,dailyHref}:{extra?:string;disabled:boolean;label:string;action:string;submit:()=>Promise<void>;refresh:()=>Promise<unknown>;dailyHref?:string}) {
   const t = useLocalCopy();
   const [consent,setConsent] = useState(false);
   const [whole,setWhole] = useState(false);
@@ -117,7 +135,10 @@ function Confirm({label,extra,action,submit,refresh,disabled}:{extra?:string;dis
     <Button variant="primary" icon={<Play />} disabled={disabled || mutation.isPending || !ready} onClick={()=>{
       if(!lock.current && !disabled && ready){lock.current=true; mutation.mutate();}
     }}>{mutation.isPending ? t("Проверяем…","Checking…") : action}</Button>
-    {mutation.error && <p role="alert">{errorMessage(mutation.error)}</p>}
+    {mutation.error && (dailyHref && mutation.error instanceof ApiError &&
+      mutation.error.status===409 && mutation.error.code==="CUT_OUTPUT_CHANGED"
+      ? <SourceChanged dailyHref={dailyHref}/>
+      : <p role="alert">{errorMessage(mutation.error)}</p>)}
   </>;
 }
 

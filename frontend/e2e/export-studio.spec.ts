@@ -9,8 +9,9 @@ const selected=studio+"&entry=edition&version=1&sha256="+pin.sha256;
 const review={run_id:"fixture-run",item_id:"fixture-clip-0",edit_version_id:"fixture-v1-0"};
 const master="/a/gaming/review?run=fixture-run&clip=fixture-clip-0&exportEdit=fixture-v1-0&exportMaster=master1";
 
-async function setup(page:Page, graphMode=false) {
+async function setup(page:Page, graphMode=false, lang="en") {
   const data=fixtureResponses();
+  data["/api/ui/preferences"]={language:lang};
   const accounts=["gaming","food"].map(slug=>({slug,name:slug,id:slug+"-account",niche:"Studio",platforms:[],daily_target:1,produced_today:0,discovery:{mode:"MANUAL"},status:"ACTIVE"}));
   data["/api/accounts"]=accounts;
   const control={schema:"factory.control/1",checked_at:"2026-12-17T17:00:00Z",paused:false,next_after:null,
@@ -36,7 +37,7 @@ async function setup(page:Page, graphMode=false) {
   const receipt={workflow:pin,...output,audio:"recorded_narration"};
   const posts:string[]=[], errors:string[]=[];
   page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
-  await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await page.addInitScript(language=>localStorage.setItem("aicf.lang",language),lang);
   await page.route("**/api/**",async route=>{
     const req=route.request(), url=new URL(req.url()), p=url.pathname;
     if(req.method()!=="GET") {
@@ -116,6 +117,40 @@ test("FIXTURE control → explicit saved version, lost reply, exact Queue and Re
   expect(posts).toEqual([path+"/run",assembly+"/review"]);
   expect(errors).toEqual([]);
 });
+
+for(const lang of ["ru","en"]) for(const width of [390,1440]) {
+  test(`FIXTURE changed export source gives a keyboard route to the exact Daily entry (${lang}, ${width})`,async({page})=>{
+    await page.setViewportSize({width,height:width===390?844:960});
+    const {posts,errors}=await setup(page,false,lang);
+    await page.route("**"+path+"/run",async route=>{
+      if(route.request().method()!=="POST")return route.fallback();
+      posts.push(path+"/run");
+      return route.fulfill({status:409,json:{detail:{code:"CUT_OUTPUT_CHANGED",message:"CUT_OUTPUT_CHANGED"}}});
+    });
+    await page.goto(selected);
+    const studio=page.locator("main.export-studio");
+    const consent=studio.getByRole("checkbox");
+    const launch=studio.getByRole("button",{name:lang==="ru"?"Запустить версию":"Run version"});
+    await consent.press("Space");
+    await page.keyboard.press("Tab");
+    await expect(launch).toBeFocused();
+    await page.keyboard.press("Enter");
+    const alert=studio.getByRole("alert");
+    await expect(alert).toContainText(lang==="ru"?"Запуск не принят. Исходная сборка изменилась или недоступна.":
+      "Run not accepted. The source edit has changed or is unavailable.");
+    await expect(alert.locator("code")).toHaveText("CUT_OUTPUT_CHANGED");
+    await expect(alert).toBeFocused();
+    await expect(alert).toBeInViewport({ratio:1});
+    await expect(consent).not.toBeChecked();
+    await expect(launch).toBeDisabled();
+    await page.keyboard.press("Tab");
+    const daily=alert.getByRole("link",{name:lang==="ru"?"Откройте выпуск в Daily":"Open the entry in Daily"});
+    await expect(daily).toBeFocused();
+    await expect(daily).toHaveAttribute("href","/a/gaming/daily?entry=edition");
+    expect(posts).toEqual([path+"/run"]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("FIXTURE stale or ambiguous selection, cross-account trace and paid connection fail closed",async({page})=>{
   const {posts,tool,run,control,errors}=await setup(page);
