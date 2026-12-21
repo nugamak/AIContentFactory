@@ -489,3 +489,42 @@ scheduler, public plugin loader, new SDK, external provider or paid call.
   before the first release, local Qwen, Wan and Piper, real FFmpeg masters,
   and a second restart with identical jobs and downloads. Record the evidence
   and hosted checks on this branch's PR. Keep exports and decisions separate.
+
+## 2026-12-21 · Main candidate from #338
+
+Baseline [8cd4adaa](https://github.com/nugamak/AIContentFactory/commit/8cd4adaa30a3e4d5923a530bd48417f342657154). The [#338 head](https://github.com/nugamak/AIContentFactory/commit/b24fd7b8c44f229e7b0d6dc411ac1222aae3c05b)
+contains the 38 PR heads below by ancestry. The groups reflect scope. Preserve
+the original parent order, including the two parents of #338. Do not apply
+individual patches again. This entry adds documentation only to that tree.
+
+| Area | Included PRs and revisions |
+| --- | --- |
+| Studio, local Daily and HTTP | [#279](https://github.com/nugamak/AIContentFactory/pull/279) (`dc0fad9a37`), [#292](https://github.com/nugamak/AIContentFactory/pull/292) (`f8f2f593c4`), [#293](https://github.com/nugamak/AIContentFactory/pull/293) (`7def4e4ebc`), [#294](https://github.com/nugamak/AIContentFactory/pull/294) (`0fd6e39c14`), [#297](https://github.com/nugamak/AIContentFactory/pull/297) (`c1179c38b4`), [#300](https://github.com/nugamak/AIContentFactory/pull/300) (`65c840a6dc`), [#301](https://github.com/nugamak/AIContentFactory/pull/301) (`4a1cb208e2`) |
+| Edits, pinned proposals and exports | [#304](https://github.com/nugamak/AIContentFactory/pull/304) (`68a7b49882`), [#305](https://github.com/nugamak/AIContentFactory/pull/305) (`c92e9f9cbd`), [#306](https://github.com/nugamak/AIContentFactory/pull/306) (`69485662cb`), [#308](https://github.com/nugamak/AIContentFactory/pull/308) (`b949361ddf`), [#315](https://github.com/nugamak/AIContentFactory/pull/315) (`c3eb443838`), [#317](https://github.com/nugamak/AIContentFactory/pull/317) (`f399e71557`), [#319](https://github.com/nugamak/AIContentFactory/pull/319) (`0a98825408`) |
+| Original content, offer checks and Discovery | [#286](https://github.com/nugamak/AIContentFactory/pull/286) (`9d79f5efd9`), [#289](https://github.com/nugamak/AIContentFactory/pull/289) (`1701856487`), [#291](https://github.com/nugamak/AIContentFactory/pull/291) (`d784b3ea43`), [#320](https://github.com/nugamak/AIContentFactory/pull/320) (`c4d86416d6`), [#321](https://github.com/nugamak/AIContentFactory/pull/321) (`25d6de6860`), [#323](https://github.com/nugamak/AIContentFactory/pull/323) (`e638344d36`), [#325](https://github.com/nugamak/AIContentFactory/pull/325) (`7c5330abd6`) |
+| OSS evidence and combined checks | [#318](https://github.com/nugamak/AIContentFactory/pull/318) (`d9cd6d3aff`), [#322](https://github.com/nugamak/AIContentFactory/pull/322) (`73b0bf6412`), [#324](https://github.com/nugamak/AIContentFactory/pull/324) (`930a88bc98`), [#326](https://github.com/nugamak/AIContentFactory/pull/326) (`1df20536b5`), [#327](https://github.com/nugamak/AIContentFactory/pull/327) (`776688897c`), [#330](https://github.com/nugamak/AIContentFactory/pull/330) (`20402b3816`), [#333](https://github.com/nugamak/AIContentFactory/pull/333) (`43b996b8d7`) |
+| Navigation and saved graphs | [#299](https://github.com/nugamak/AIContentFactory/pull/299) (`4d475bd999`), [#329](https://github.com/nugamak/AIContentFactory/pull/329) (`c790cc5228`), [#328](https://github.com/nugamak/AIContentFactory/pull/328) (`3a063402cb`), [#331](https://github.com/nugamak/AIContentFactory/pull/331) (`ac90763975`), [#332](https://github.com/nugamak/AIContentFactory/pull/332) (`8670412b64`), [#334](https://github.com/nugamak/AIContentFactory/pull/334) (`6e0bcc4341`), [#335](https://github.com/nugamak/AIContentFactory/pull/335) (`4647390f9e`), [#337](https://github.com/nugamak/AIContentFactory/pull/337) (`099e3ab8b8`) |
+| Review playback and combined acceptance | [#336](https://github.com/nugamak/AIContentFactory/pull/336) (`aff66ab1e2`), [#338](https://github.com/nugamak/AIContentFactory/pull/338) (`b24fd7b8c4`) |
+
+Keep the two-slot migration 0026 above 0025. Existing entries use slot 1.
+A populated second slot must prevent a lossy downgrade. Preserve exact
+account, version, job and master bindings. An offer comparison, export or
+replay never records approval. Whole-master publication remains disabled.
+
+[CI 641](https://github.com/nugamak/AIContentFactory/actions/runs/50842222489) checked tree
+`71d9481c9c2b7924434080c2af3e7707c8460085`. See the [installed Windows
+receipt](https://github.com/nugamak/AIContentFactory/pull/338#issuecomment-7920324630) for the corresponding
+package and media hashes. Two real scheduled graphs survived a restart before
+their start times. Local Qwen, Wan, Piper and FFmpeg produced two 15-second
+masters. A second restart preserved all 14 jobs with one attempt each and
+both downloaded files. The four native Edge replays kept the selected
+artifact and restored the previous speed. The two test templates and
+fictional characters were staged through the local Creative Library API.
+
+The combined candidate needs its own hosted checks and a post-merge check.
+Keep these distinct from installed acceptance. The earlier preliminary
+profile with an unknown submission outcome remains isolated. The separate
+tests and OSS probes do not enable new production providers. #267, #269,
+#310, #311 and #339 remain outside this integration. No clean-machine
+installation, public release, editorial approval, paid requests or external
+delivery are claimed.
