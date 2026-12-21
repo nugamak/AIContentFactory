@@ -58,6 +58,8 @@ import {
 import { Poster } from "./Posters";
 
 export const icons: Record<Kind, typeof Box> = {
+  assembly: FileVideo,
+  finalize: Film,
   idea: Lightbulb,
   script: ScrollText,
   frames: Image,
@@ -76,6 +78,8 @@ export const icons: Record<Kind, typeof Box> = {
 };
 export function choices(k: Kind, t: Text): string[] {
   switch (k) {
+    case "finalize":
+      return ["AAC 96 kb/s", "AAC 128 kb/s"];
     case "video":
       return ["Wan GGUF · 144 × 256", "Wan GGUF · 288 × 512", t("Загрузить дубль", "Import take")];
     case "frames":

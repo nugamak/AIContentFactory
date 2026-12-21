@@ -66,7 +66,7 @@ function Editor({root,slug,job,sha,pin,disabled,onJob}:Props) {
   const tool=tools.find(item=>item.connection_id===(saved?.connection_id??choice));
   const expected=versions[0]?.version??0;
   const identity=JSON.stringify([sourceJob,sourceSha,tool?.capability_sha256,version,saved?.sha256,expected]);
-  const blocked=!tool || !allowed(tool) || !!version && (!saved || saved.capability_sha256!==tool.capability_sha256)
+  const blocked=!!saved?.graph || !tool || !allowed(tool) || !!version && (!saved || saved.capability_sha256!==tool.capability_sha256)
     || connections.isFetching || history.isFetching || connections.isError || history.isError || disabled;
   const action=useMutation({retry:false,mutationFn:async()=>{
     if(!tool || blocked || consent!==identity)throw new Error(t("Проверьте версию и права.","Check version and rights."));
@@ -118,11 +118,14 @@ function Editor({root,slug,job,sha,pin,disabled,onJob}:Props) {
     </Button>
     {tool && allowed(tool) && <p>{t("Локальная CPU · внешние расходы 0 USD · без публикации",
       "Local CPU · external cost 0 USD · no publishing")}</p>}
+    {saved?.graph ? <Link to={"/a/"+encodeURIComponent(slug)+"/workflow-studio?"+new URLSearchParams({
+      view:"exports",entry:decodeURIComponent(root.split("/").at(-1)!),version:String(saved.version),sha256:saved.sha256})}>
+      {t("Открыть сохранённый граф","Open saved graph")}</Link> : <>
     <label><input type="checkbox" disabled={blocked||busy} checked={consent===identity} onChange={e=>setConsent(e.target.checked?identity:"")}/>
       {t("У меня есть права на исходные материалы этой версии.","I hold the rights to this version’s source media.")}</label>
     <Button disabled={busy||blocked||consent!==identity} onClick={()=>action.mutate()}>
       {action.isPending?t("Проверяем…","Checking…"):version?t("Запустить версию","Run version"):t("Сохранить версию экспорта","Save export version")}
     </Button>
-    {version>0 && <p className="muted">{t("Повторный запуск откроет существующее задание.","Running again opens the existing job.")}</p>}
+    {version>0 && <p className="muted">{t("Повторный запуск откроет существующее задание.","Running again opens the existing job.")}</p>}</>}
   </div>;
 }

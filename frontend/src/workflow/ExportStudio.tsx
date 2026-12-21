@@ -110,7 +110,7 @@ function Versions({account,entry,path,locked}:{account:Account;entry:string;path
         setParams(next);
       }}>
         <option value="">{t("Выберите версию","Choose a version")}</option>
-        {!bad && versions.map(v=><option key={v.version} value={v.version}>v{v.version} · AAC {v.audio_kbps} · {v.sha256.slice(0,12)}</option>)}
+        {!bad && versions.map(v=><option key={v.version} value={v.version}>v{v.version} · {v.graph ? "Daily → Review · " : ""}AAC {v.audio_kbps} · {v.sha256.slice(0,12)}</option>)}
       </select>
     </label>
     {history.isPending ? <SkeletonRows rows={2}/> :

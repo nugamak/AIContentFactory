@@ -15,6 +15,8 @@ type Session = {
   daily: { enabled: boolean; automatic: boolean; time: string; timezone: string } | null;
   session: { workers: string[]; paused: boolean; cycle: boolean };
 };
+import { GraphBinding } from "./GraphBinding";
+
 export default function Live() {
   const [params] = useSearchParams();
   const { account } = useCurrentAccount();
@@ -76,6 +78,7 @@ function GraphStudio() {
     <WorkflowStudio
       key={account!.id}
       initialLanguage={lang}
+      graphBinding={props => <GraphBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       storyBinding={props => <StoryBinding key={props.revision} account={account!} {...props} />}
       feed={feed}
       switchTo={(target) => navigate(accountPath(target, "workflow-studio") + window.location.search)}

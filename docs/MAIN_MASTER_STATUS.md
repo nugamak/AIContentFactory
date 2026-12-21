@@ -431,3 +431,26 @@ scheduler, public plugin loader, new SDK, external provider or paid call.
   selected versions, a restart, cross-account refusals and downloaded
   master hashes. Record evidence and exact hosted checkout in the branch PR.
   No general graph executor, AI generation, master approval or publishing.
+
+## 2026-12-21 · Saved graph to exact Review
+
+- Reconciled [#331](https://github.com/nugamak/AIContentFactory/pull/331)
+  at `ac90763975e6486fbb4d1b31d623b68d8c447b0b` and the design owner's
+  [#329](https://github.com/nugamak/AIContentFactory/pull/329) at
+  `c790cc5228e0aafe3f1e4e7c4cd901b0a059d599` on an isolated branch.
+  Merge `6106159ffcaf6bbef181e49ba7a9dc6b2f90d113` preserves QuickAccounts,
+  the explicit control switch, both entry points and §L export routing.
+  No design branch edits or demo traces. Two targeted Discovery regressions
+  passed on the reconciled tree, including the previous disk check.
+- [§M](WORKFLOW_CONTRACT.md#m-saved-daily-graph-to-exact-review) implements
+  the first server-saved Studio lane. Choose an existing original edit,
+  save the checked board, confirm rights and run to the exact Review master.
+  Both CPU jobs reuse the Factory queue. The version and artifact determine
+  navigation. Legacy exports retain separate manual handoff and rendering.
+- On Windows, a real FFmpeg service test exercised concurrent submits,
+  interrupted execution, lease fencing, restart and artifact identity.
+  The UI production build, 18 unit tests and 18 focused Playwright cases
+  passed. Browser fixtures include a lost run response and a replaced master.
+  See the branch PR for the exact checkout, hosted checks and separate
+  packaged two-account test. Do not infer publication, human approval,
+  arbitrary graph execution or new generation from this lane.

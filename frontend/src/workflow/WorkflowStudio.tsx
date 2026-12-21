@@ -51,6 +51,7 @@ import {
   chain,
   copyFlow,
   create,
+  dailyGraph,
   insert,
   ports,
   keyFor,
@@ -101,6 +102,7 @@ type Props = {
   feed: Feed;
   initialLanguage: Lang;
   switchTo: (slug: string) => void;
+  graphBinding?: (input: import("./GraphBinding").CheckedGraph) => ReactNode;
   storyBinding?: (input: import("./StoryBinding").CheckedStory) => ReactNode;
 };
 const currentView = (): View => {
@@ -173,7 +175,7 @@ function Templates({ t, start }: { t: Text; start: (k: Template) => void }) {
   );
 }
 
-export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }: Props) {
+export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, graphBinding }: Props) {
   const { account: a, accounts } = feed;
   const [language, setLanguage] = useState<Lang | null>(() =>
     loadLocal("wf.lang") === "en" ? "en" : loadLocal("wf.lang") === "ru" ? "ru" : null,
@@ -678,8 +680,10 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }
         const first = g.nodes.find((n) => !ports[n.kind][0]);
         const path = first?.kind === "idea" ? "workspace?tab=agent" : "overview";
         const last = flow.versions.at(-1);
-        const lane = last && last.check?.length === 0 && !failed && JSON.stringify(last.graph) === JSON.stringify(g)
-          && !g.nodes.some(n => previews.current[n.id]) ? projectStory(last.graph, t) : null;
+        const dailyLane = first?.kind === "assembly" && feed.live && !!graphBinding;
+        const checked = last && last.check?.length === 0 && !failed && JSON.stringify(last.graph) === JSON.stringify(g)
+          && !g.nodes.some(n => previews.current[n.id]);
+        const lane = checked ? projectStory(last.graph, t) : null;
         const detail = g.nodes.find((n) => ["video", "source", "scene"].includes(n.kind));
         return (
           <div className="wf-stack">
@@ -691,12 +695,17 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }
             {issues.map((s, i) => (
               <p key={i}>{s}</p>
             ))}
+            {dailyLane ? (!issues.length && (checked && last && flow ?
+              graphBinding({graph:last.graph, revision:last.number, flowId:flow.id, t,
+                fresh:()=>!failed && loadLocal(keyFor(a.id)) === stored.current}) :
+              <p role="alert">{t("Сохраните изменения и проверьте граф без локальных превью.",
+                "Save your changes and validate without local previews.")}</p>)) :
             <p>
               {t(
                 "Проверка локальная. Задание не создано. Тексты и параметры нужно перенести в редактор вручную.",
                 "Local check only. No job submitted. Enter the text and settings manually in the editor.",
               )}
-            </p>
+            </p>}
             {detail && (
               <div className="wf-note">
                 <CircleAlert />
@@ -712,7 +721,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }
                 <textarea rows={3} readOnly value={first.note} onFocus={(e) => e.currentTarget.select()} />
               </label>
             )}
-            {!issues.length && (
+            {!issues.length && !dailyLane && (
               <External path={path} feed={feed}>
                 {path === "overview"
                   ? t("К импорту с правами", "Open licensed import")
@@ -897,6 +906,9 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding }
                   </p>
                 </div>
                 <div className="stack-sm">
+                  {feed.live && graphBinding && <button className="hot" disabled={failed} onClick={()=>open(dailyGraph(t),true)}>
+                    {t("Граф Daily → Review","Daily → Review graph")}
+                  </button>}
                   {feed.live && <a className="btn" href="?view=exports">{t("Сохранённые экспорты Daily", "Saved Daily exports")}</a>}
                   {blank}
                 </div>

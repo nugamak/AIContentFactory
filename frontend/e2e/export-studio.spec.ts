@@ -9,7 +9,7 @@ const selected=studio+"&entry=edition&version=1&sha256="+pin.sha256;
 const review={run_id:"fixture-run",item_id:"fixture-clip-0",edit_version_id:"fixture-v1-0"};
 const master="/a/gaming/review?run=fixture-run&clip=fixture-clip-0&exportEdit=fixture-v1-0&exportMaster=master1";
 
-async function setup(page:Page) {
+async function setup(page:Page, graphMode=false) {
   const data=fixtureResponses();
   const accounts=["gaming","food"].map(slug=>({slug,name:slug,id:slug+"-account",niche:"Studio",platforms:[],daily_target:1,produced_today:0,discovery:{mode:"MANUAL"},status:"ACTIVE"}));
   data["/api/accounts"]=accounts;
@@ -27,6 +27,7 @@ async function setup(page:Page) {
   const tool={...pin,readiness:"READY",external_calls:false,cost:{external_cost_micros:0,currency:"USD",unit:"run"}};
   data["/api/accounts/gaming/connections/tools"]={schema:"factory.tools/1",tools:[tool]};
   data[path]={versions:[{...pin,version:2,sha256:"f".repeat(64)},pin]};
+  if(graphMode)data[path]={versions:[],sources:[{job_id:"original",sha256:pin.source_sha256,audio:"recorded_narration"}]};
   const output={sha256:"1".repeat(64),size_bytes:1500};
   const run={schema:"factory.run/1",account_slug:"gaming",account_id:accounts[0]!.id,
     workflow_id:"edition",node_id:pin.tool_id,...pin,attempts:0,run_id:null as string|null,state:"NOT_STARTED",
@@ -40,7 +41,24 @@ async function setup(page:Page) {
     const req=route.request(), url=new URL(req.url()), p=url.pathname;
     if(req.method()!=="GET") {
       posts.push(p);
+      if(graphMode && p===path){
+        const body=req.postDataJSON();
+        expect(body).toMatchObject({confirmed:true,expected_version:0,source_job_id:"original",
+          source_sha256:pin.source_sha256,capability_sha256:pin.capability_sha256,max_external_cost_usd_micros:0});
+        expect(body.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["assembly","finalize","review"]);
+        expect(body.graph.edges).toHaveLength(2);
+        const saved={...pin,graph:{data:body.graph,audio_intent:"AUDIBLE"}};
+        Object.assign(data[path]!,{versions:[saved]});
+        return route.fulfill({json:saved});
+      }
       if(p===path+"/run"){
+        if(graphMode){
+          expect(req.postDataJSON()).toEqual({version:1,sha256:pin.sha256,confirmed:true,max_external_cost_usd_micros:0,
+            review:{audio_intent:"AUDIBLE",rights_confirmed:true}});
+          complete();
+          Object.assign(run,{review,graph_run:{job_id:"parent",state:"WAITING_RESOURCE",phase:"MASTER",master:null}});
+          return route.abort();
+        }
         expect(req.postDataJSON()).toEqual({version:1,sha256:pin.sha256,confirmed:true,max_external_cost_usd_micros:0});
         complete();
         // Simulate an accepted run whose response never arrived.
@@ -135,5 +153,41 @@ test("FIXTURE completed version rejects mismatched receipt and replaced master",
   await expect(page.getByText(/The selected edit or master is unavailable/)).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("FIXTURE board → durable graph, consent, exact master only and read-only recovery",async({page})=>{
+  const {posts,run,render,errors}=await setup(page,true);
+  await page.goto("/a/gaming/workflow-studio");
+  await page.getByRole("button",{name:"Daily → Review graph"}).click();
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await page.getByLabel("Daily entry").selectOption("edition");
+  await page.getByLabel("Source edit").selectOption("original");
+  const save=page.getByRole("button",{name:"Save graph to account"});
+  await expect(save).toBeDisabled();
+  await page.getByLabel(/I confirm rights to the selected/).check();
+  await save.click();
+  await page.getByRole("link",{name:"Open saved graph"}).click();
+  await expect(page).toHaveURL(selected);
+  await page.getByLabel(/I hold the rights/).check();
+  const launch=page.getByRole("button",{name:"Run graph to Review"});
+  await expect(launch).toBeDisabled();
+  await page.getByLabel(/I confirm rights to the whole/).check();
+  await launch.click();
+  await expect(page.getByRole("link",{name:/Review handoff job/})).toHaveAttribute("href","/queue?account=gaming&job=parent");
+  const open=page.getByRole("link",{name:"Open master in Review"});
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Send whole video to Review"})).toHaveCount(0);
+  Object.assign(run,{graph_run:{job_id:"parent",state:"COMPLETED",phase:"READY",master:"master1"}});
+  render.artifact_id="unrelated";
+  await page.reload();
+  await expect(page.getByText("Review version could not be verified.")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  render.artifact_id="master1";
+  await page.reload();
+  await expect(open).toHaveAttribute("href",master);
+  await page.getByRole("button",{name:"Open a copy in the builder"}).click();
+  await expect(page.getByRole("button",{name:"Check",exact:true})).toBeVisible();
+  expect(posts).toEqual([path,path+"/run"]);
   expect(errors).toEqual([]);
 });

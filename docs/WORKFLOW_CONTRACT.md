@@ -355,3 +355,39 @@ a source Daily assembly are not runnable export versions.
 
 No new API, publisher, worker, grant, budget, migration or storage is
 required. Do not equate preview status with master readiness or delivery.
+
+## M. Saved Daily graph to exact Review
+
+This opt-in extends §L for one connected lane in Workflow Studio.
+Use a completed original Daily edit → local FFmpeg finalization → whole
+Review. No general executor, model call, publication or approval is implied.
+A board snapshot in the browser has no execution authority.
+
+1. Choose **Daily → Review graph**. Connect exactly one `assembly`,
+   one `finalize` and one `review` in this order. Check the draft, select
+   the account's entry and original job, then confirm rights to pin it.
+   The existing workflow GET accepts `sources=true` to project completed
+   originals by job and digest. A title, date or list position is not a pin.
+2. The regular save POST accepts an optional closed `graph` with flow UUID,
+   positive revision, three typed nodes, two edges and a contiguous group.
+   Settings select AAC 96 or 128 kb/s. Reject arbitrary commands, new
+   routes, notes, unknown fields, broken links and mismatched capabilities.
+   Persist `daily-export/2` in CreativeVersion with the exact source, tool,
+   payload digest, graph layout and audio intent. A board copy carries
+   geometry and settings only. Existing `daily-export/1` keeps §L semantics.
+3. Reopen via the saved URL or Control Center. Explicitly confirm both
+   source rights and whole-edit rights, including audible or intentionally
+   silent sound. The run request binds the version and SHA-256 with a zero
+   external budget and `review: {rights_confirmed: true, audio_intent}`.
+   Insert the export and its CPU continuation into the same queue and
+   transaction. Retry by the same pin. No work starts on GET or reload.
+4. The continuation checks lease, payload, account, job and grant. It reuses
+   Daily's existing whole-edit handoff and render request. Recover against
+   the exact assembly job on either side of the progress write. Never
+   substitute a different review item or edit after interruption.
+5. The trace retains §J `run_id` for the export job and adds `graph_run`
+   for the continuation job, attempts, phase and eventual artifact ID.
+   Both jobs link to their scoped Queue details. Verify the assembly
+   receipt, completed continuation, exact edit and current READY artifact
+   before offering the §L Review link. A stale target is unavailable.
+   The owner's decision is independent and remains unset.
