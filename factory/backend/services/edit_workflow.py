@@ -180,4 +180,3 @@ def preflight(ctx, packet, payload):
             daily.fail("CUT_WORKFLOW_CHANGED")
         _check_template(conn, ctx.settings, account, packet)
         _source(conn, account, packet, pin)
-    return tool["audio_kbps"]
