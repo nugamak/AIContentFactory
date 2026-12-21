@@ -8,7 +8,8 @@ import { showcase } from "../../src/creative/reels.ts";
 
 import { privateStudy } from "./private.ts";
 
-const privateOnly = process.argv[4] === "--private" && process.argv.length === 5;
+const wide = process.argv[4] === "--private-wide";
+const privateOnly = (wide || process.argv[4] === "--private") && process.argv.length === 5;
 if (!privateOnly && process.argv.length !== 4) throw Error("Supply reviewed pack and local HTML study paths.");
 const dir = realpathSync(process.argv[2]);
 const read = file => {
@@ -18,7 +19,7 @@ const read = file => {
   return readFileSync(path);
 };
 const manifest = JSON.parse(read(privateOnly ? "Collection.json" : "Showcase.json").toString("utf8"));
-const studyPack = privateOnly ? privateStudy(manifest, JSON.parse(read("Arc.json").toString("utf8"))) : null;
+const studyPack = privateOnly ? privateStudy(manifest, JSON.parse(read("Arc.json").toString("utf8")), wide ? "wide" : "portrait") : null;
 const cards = studyPack?.collection ?? showcase(manifest, "local-review");
 if (!cards.length || cards.length !== manifest.length) throw Error("Review all rights and active assets before building.");
 for (const row of cards) {

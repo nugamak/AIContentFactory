@@ -113,7 +113,7 @@ export function ReelArc({ items, lang }: {items: Reel[]; lang: "ru" | "en"}) {
     setSeries(!series);
   }
 
-  return <section id="reels" className="kd-arc" aria-labelledby="arc-title"
+  return <section id="reels" className="kd-arc" data-shape={current.ratio} aria-labelledby="arc-title"
     aria-roledescription={t("Карусель","Carousel")} data-open={expanded || undefined}
     onKeyDown={e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.target instanceof HTMLVideoElement)) return;

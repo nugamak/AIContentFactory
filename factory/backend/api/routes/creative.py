@@ -70,7 +70,8 @@ def library(slug: str, session: Read):
     # Return short summaries of latest documents rather than copying all private history to the UI.
     from sqlalchemy import func
     latest = select(CreativeVersion.document_id, CreativeVersion.kind,
-                    func.max(CreativeVersion.version).label("v")).where(CreativeVersion.account_id==aid).group_by(
+                    func.max(CreativeVersion.version).label("v")).where(CreativeVersion.account_id==aid,
+                        CreativeVersion.kind.not_in(("prompt_source","prompt_set","prompt_edit","prompt_issues"))).group_by(
                         CreativeVersion.document_id, CreativeVersion.kind).subquery()
     rows = session.execute(select(*cols).join(latest,(CreativeVersion.document_id==latest.c.document_id) &
         (CreativeVersion.kind==latest.c.kind) & (CreativeVersion.version==latest.c.v)).where(
@@ -81,7 +82,9 @@ def library(slug: str, session: Read):
             summaries.append({"kind":kind,"id":key,"version":ver,"name":payload["name"]})
         elif kind=="plan":
             summaries.append({"kind":kind,"id":key,"version":ver,"name":payload["document"]["plan"]["name"]})
-    return {"schema":1,"cards":catalog["cards"],"origins":catalog["origins"],"groups":groups,
+    bound = session.scalar(select(CreativeVersion.document_id).where(
+        CreativeVersion.account_id==aid, CreativeVersion.kind=="prompt_source").limit(1))
+    return {**({"prompt_sets":True} if bound else {}), "schema":1,"cards":catalog["cards"],"origins":catalog["origins"],"groups":groups,
             "profiles":profiles,"documents":summaries}
 
 

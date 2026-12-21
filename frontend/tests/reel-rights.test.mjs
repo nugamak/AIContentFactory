@@ -71,6 +71,12 @@ test("an offline design study strips bindings and grants no public rights", () =
   const order = ["c","b","a"];
   const {collection,arc} = privateStudy(rows,order);
   assert.deepEqual(arc.map(row => row.id),order);
+  const wides = rows.map(r => ({...r, ratio:"wide"}));
+  const cinema = privateStudy(wides, order, "wide");
+  assert.deepEqual(cinema.arc.map(r => r.id), order);
+  assert.deepEqual(showcase(cinema.arc, "local-review"), []);
+  assert.throws(() => privateStudy(rows, order, "wide"));
+  assert.throws(() => privateStudy([{...wides[0],landing_approved:true},...wides.slice(1)],order,"wide"));
   assert.deepEqual(collection[0].note,label);
   for (const key of ["recipe","source","license","author","extra"]) assert.equal(arc[0][key],undefined);
   assert.deepEqual(showcase(collection),[]);
