@@ -194,6 +194,13 @@ def _read_file(paths: MediaPaths, account: str, row: Mapping[str, Any]) -> bytes
     return data
 
 
+def _caption_preset(item, run):
+    try:
+        return captions.resolve(item["caption_preset_ref"], run["config_snapshot"])
+    except ValueError as exc:
+        raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
+
+
 def seed_payload(conn: Connection, paths: MediaPaths, account: str, item: Mapping[str, Any],
                  run: Mapping[str, Any], inputs: Inputs) -> dict[str, Any]:
     """S2-EDITDOC-04: v1 = the item's exact S1 range with the original candidate's word indexes (``s1.seed/1``)."""
@@ -322,10 +329,7 @@ def create_version(engine: Engine, paths: MediaPaths, account: str, item_id: str
     view = _transcript_view(paths, account, inputs.transcript)
     frozen = base["captions"]
     if captions_enabled is True and not frozen["enabled"]:
-        try:
-            frozen = captions.resolve(item["caption_preset_ref"], run["config_snapshot"])
-        except ValueError as exc:
-            raise ReviewError("CAPTION_PRESET_UNKNOWN", str(exc), 422) from None
+        frozen = _caption_preset(item, run)
     elif captions_enabled is False:
         frozen = {"enabled": False}
     if caption_overrides is not None:
@@ -831,7 +835,7 @@ def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], s
 
 def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str, *, edit_version_id: str | None,
                    tools: ff.FFmpegTools | None, actor: str = "ui",
-                   fence: Callable[[Connection], None] | None = None) -> dict[str, Any]:
+                   fence: Callable[[Connection], None] | None = None, seed_captions: bool = False) -> dict[str, Any]:
     """POST approval-render: READY with an intact master of the version, or the one job that renders it. Idempotent by
     producer identity; seeds v1 for the virtual seed in its transaction."""
     rt = master.runtime(tools)
@@ -844,6 +848,11 @@ def request_render(engine: Engine, paths: MediaPaths, account: str, item_id: str
             run = _require_reviewable(conn, account, item)
             inputs = _inputs(conn, account, item, run)
             payload = _render_target(conn, paths, account, item, run, inputs, edit_version_id)
+            if seed_captions:
+                # The grant fence is rechecked in the same transaction that persists v1 and its job.
+                if fence is None or item["current_edit_version_id"] is not None or edit_version_id is not None:
+                    raise ReviewError("STALE_VERSION", "Captioned seeding requires an untouched suggestion.")
+                payload = editdoc.validate_payload({**payload, "captions": _caption_preset(item, run)})
             if (payload["source"], payload.get("transcript")) != inputs.refs():
                 raise ReviewError("TRANSCRIPT_CHANGED", "The transcript of this clip is no longer the one it was made "
                                   "from.")

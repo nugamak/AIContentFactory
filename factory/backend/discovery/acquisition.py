@@ -34,12 +34,11 @@ STAGE = "discovery.original"
 MAX_BYTES = 2 * 1024**3
 
 
-class ReviewClip(BaseModel):
+class _ReviewRange(BaseModel):
     """Optional speech-only production rule. It has no publication authority."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    version: Literal[1]
     min_seconds: int = Field(strict=True, ge=1, le=180)
     max_seconds: int = Field(strict=True, ge=1, le=180)
     topic_words: list[str] = Field(min_length=1, max_length=8)
@@ -58,6 +57,17 @@ class ReviewClip(BaseModel):
         return words
 
 
+class ReviewClip(_ReviewRange):
+    version: Literal[1]
+
+
+class CaptionedReviewClip(_ReviewRange):
+    """Only this explicit permission enables the existing frozen caption preset."""
+
+    version: Literal[2]
+    captions: Literal["PRESET"]
+
+
 class Permission(BaseModel):
     """One explicit permission per original, including the immutable file characteristics."""
 
@@ -72,7 +82,7 @@ class Permission(BaseModel):
     basis: str = Field(min_length=1, max_length=1000)
     evidence: str = Field(min_length=1, max_length=1000)
     use: Literal["CLIP_ONLY"]
-    review_clip: ReviewClip | None = None
+    review_clip: ReviewClip | CaptionedReviewClip | None = None
 
 
 class Mirror(BaseModel):
