@@ -2,6 +2,7 @@
 
 ## Product adoption queue
 
+- [KadrDeck monetization reuse](MONETIZATION_REUSE.md) records six scoped source checks and three original offline ShotPlan → Daily → Review examples. Keep offer evidence and human release decisions separate. No live provider, AdBlogger integration or new runtime.
 - Desktop [one-session autopilot](../BETA14_AUTOPILOT.md) reuses the existing pools and account schedules. No additional OSS runtime. Live channel acceptance and an explicit, versioned publication policy remain open.
 
 The [Windows transfer follow-up](DAILY_OTIO_SOURCE_EXPORT.md#check-the-kdenlive-profile-before-and-after-the-edit) reproduced a 480-square to HD mismatch. The read-only CLI comparison detected all four mismatched outputs among eleven saved controls. The shared-source negative control confirms why a matching profile still requires visual inspection. Keep dialogue protection opt-in pending blinded word ratings. Operator timing for the Review cue remains unmeasured.
