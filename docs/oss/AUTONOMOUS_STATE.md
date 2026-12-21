@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## 2026-12-21 · Review playback and anchored 1080p input
+
+[Windows evidence and limits](ACTIVE_PICTURE_PLAYBACK.md) · [measurements](ACTIVE_PICTURE_PLAYBACK.json). Follows #333. The previously observed single-row shift is corrected on a prepared input through installed #332. Keep the tool outside the default renderer. The Review UI change offers replay of the exact selected artifact after observed browser drops. Tested separately from the stock UI on the same nine installed masters. No automatic replay, publication or approval. Keep the release and main with the primary integrator.
+
 ## 2026-12-21 · Active picture before the matte
 
 [Windows controls and reproduction](ACTIVE_PICTURE.md) · [machine record](ACTIVE_PICTURE.json). Separate follow-up to [#330](https://github.com/nugamak/AIContentFactory/pull/330) at `20402b3816ec54a8c12219081b09b5599482c8f0`. Stages 1–2 and 5–7 only. Two new CC0 clips, a portrait control, four FFmpeg outputs and three real source-test Daily → Review masters. Both factors reduced edge error on all 240 landscape frames. No automatic change to an existing plan, installed-app acceptance or AI upscale. Preserve the 720p alignment caveat and the existing owner split.
