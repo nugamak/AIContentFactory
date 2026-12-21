@@ -20,6 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
+from factory.backend.services import connection_tools, edit_workflow
 from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
@@ -221,6 +222,48 @@ class MasterHandoff(Master):
 
 
 ASSEMBLY = ROOT + "/entries/{entry_id}/assembly"
+
+
+class EditConfirmation(Body):
+    confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EditVersion(EditConfirmation):
+    source_job_id: Identifier
+    source_sha256: Digest
+    connection_id: Annotated[str, Field(pattern=r"^[a-z0-9-]{1,48}$")]
+    capability_sha256: Digest
+    expected_version: Annotated[StrictInt, Field(ge=0, le=2147483646)]
+
+
+class EditRun(EditConfirmation):
+    version: Annotated[StrictInt, Field(ge=1, le=2147483647)]
+    sha256: Digest
+
+
+@router.get("/api/accounts/{slug}/connections/tools")
+def connection_catalog(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(connection_tools.catalog, request.app.state.engine, request.app.state.settings, slug)
+
+
+@router.get(ASSEMBLY + "/workflow")
+def edit_versions(slug: str, entry_id: Identifier, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(edit_workflow.history, request.app.state.engine, slug, entry_id)
+
+
+@router.post(ASSEMBLY + "/workflow")
+def save_edit_version(slug: str, entry_id: Identifier, body: EditVersion, request: Request):
+    return _call(edit_workflow.save, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
+
+
+@router.post(ASSEMBLY + "/workflow/run")
+def run_edit_version(slug: str, entry_id: Identifier, body: EditRun, request: Request):
+    return _call(edit_workflow.run, request.app.state.engine, request.app.state.settings,
+                 slug, entry_id, body.model_dump())
 
 
 class Narration(Body):
