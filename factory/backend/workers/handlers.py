@@ -39,6 +39,7 @@ def load_handlers(*, private_upload: Handler | None = None) -> dict[str, Handler
     importlib.import_module("factory.backend.services.daily_episode")
     importlib.import_module("factory.backend.services.daily_script")
     importlib.import_module("factory.backend.services.plan_script")
+    importlib.import_module("factory.backend.creative.prompt_sets")
     from factory.backend.workers import diagnostics  # noqa: F401  (registers diag.*)
 
     if private_upload is None:

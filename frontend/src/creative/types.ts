@@ -3,7 +3,7 @@ export type Pair = Record<Language, string>;
 export type Kind = "camera" | "light" | "style" | "recipe" | "workflow";
 export interface Card {id:string; kind:Kind; name:Pair; text:Pair; version:number; provenance:string; origin_id:string; details:Record<string, unknown>}
 export interface Summary {id:string; version:number; name:string; kind:"character"|"plan"}
-export interface Library {cards:Card[]; groups:(Pair & {fields:(Pair & {id:string})[]})[]; origins:Record<string,string>;
+export interface Library {prompt_sets?:boolean;cards:Card[]; groups:(Pair & {fields:(Pair & {id:string})[]})[]; origins:Record<string,string>;
   profiles:Record<string,{numeric_camera:string; model?:string; provider?:string}>; documents:Summary[]}
 export interface Ref {role:string; media:string; digest:string; rights:string; evidence:string; exclusions:string; depicts_real_person?:boolean; duration_s:number|null}
 export type VoiceProfile = "espeak-ru/1" | "espeak-en-us/1" | "piper-denis-ru/1" | "piper-joe-en-us/1";

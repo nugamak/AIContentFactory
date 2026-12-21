@@ -1,0 +1,66 @@
+.kd-wall{--kw-line:#aeb5c436;--kw-orange:var(--accent,#ff5800);--kw-ink:#e8eaed;--kw-dim:#aeb5c4;color:var(--kw-ink);text-align:left;max-width:1392px;padding:clamp(36px,6vw,90px) clamp(16px,5vw,80px);margin:auto;box-sizing:border-box;isolation:isolate}
+.kd-wall *{box-sizing:border-box}
+.kd-wall :is(button,a):focus-visible{outline:3px solid #ff854c;outline-offset:3px}
+.kw-header,.kw-by,.kw-caption{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.kw-header{margin-bottom:30px;align-items:end}
+.kw-header small{color:#ff854c;letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:600}
+.kd-wall .kw-header h2{color:inherit;letter-spacing:-.048em;font-size:clamp(34px,4.2vw,64px);line-height:1.04;margin:14px 0}
+.kw-header p{margin:0;max-width:650px;font-size:16px;line-height:1.5;color:var(--kw-dim)}
+.kw-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:clamp(14px,2.1vw,36px);row-gap:48px}
+.kw-grid article{grid-column:span 4;min-width:0;display:grid;grid-template-rows:1fr auto;align-content:start}
+.kw-grid .kw-wide{grid-column:span 8}
+.kw-grid article:only-child{grid-column:1/-1}
+.kw-stage{position:relative;display:grid;align-content:start;isolation:isolate}
+.kw-stage video{height:auto;aspect-ratio:1;display:block;width:100%;object-fit:contain;background:#10121a;border-radius:20px;border:1px solid var(--kw-line);grid-area:1/1}
+.kw-wide video{aspect-ratio:16/9}
+.kw-portrait video{aspect-ratio:.86;max-height:46vw;background:radial-gradient(ellipse at center,#35313b,#151821)}
+.kw-index{grid-area:1/1;z-index:1;pointer-events:none;align-self:start;justify-self:start;margin:14px;padding:7px 12px;border-radius:30px;background:#11131bea;border:1px solid var(--kw-line);font-size:12px}
+.kw-stage button,.kw-toggle{display:inline-flex;justify-content:center;align-items:center;min-height:44px;background:linear-gradient(130deg,#2c303c,#161924 61%,#242834) padding-box,linear-gradient(115deg,#c1c6d6,#555d70,#ff854c) border-box;border:1px solid transparent;cursor:pointer;color:var(--kw-ink);box-shadow:inset 0 1px 0 #ffffff17,0 6px 12px #08080d33;font:inherit}
+.kw-stage button{grid-area:1/1;align-self:end;justify-self:start;z-index:1;margin:14px;border-radius:50%;width:46px;height:46px;padding:0}
+.kw-portrait .kw-stage button{align-self:start;justify-self:end}
+.kw-stage button:hover,.kw-toggle:hover{border-color:#ff854c;color:#ff854c}
+.kw-toggle{gap:10px;border-radius:30px;font-size:14px;padding:10px 18px}
+.kw-stage svg,.kw-toggle svg{width:18px;height:18px}
+.kw-stage button svg:not(:first-child),.kw-stage [role=status],[data-state=playing] .kw-stage button svg:first-child,[data-state=error] .kw-stage button svg:first-child{display:none}
+[data-state=playing] .kw-stage button svg:nth-child(2),[data-state=error] .kw-stage button svg:nth-child(3){display:block}
+[data-state=error] .kw-stage [role=status]{display:block;position:absolute;top:50%;background:#11131b;padding:.5rem}
+.kw-caption{margin-top:14px;gap:6px}
+.kw-caption h3{margin:0;font-size:clamp(19px,2vw,28px);line-height:1.2;font-weight:600;letter-spacing:-.035em;color:inherit}
+.kw-caption span,.kw-by{font-size:12px;color:var(--kw-dim)}
+.kw-by{justify-content:flex-start;line-height:1.4;margin-top:10px;border-top:1px solid var(--kw-line);padding-top:10px;gap:6px 14px}
+.kw-by a{color:var(--kw-dim);display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px;min-height:26px}
+.kw-by a:hover{color:#ff854c}
+.kw-by svg{width:14px;height:14px}
+@media(min-width:901px) and (prefers-reduced-motion:no-preference){
+ .kw-seen .kw-stage{animation:kd-enter .45s ease-out backwards}
+ @keyframes kd-enter{from{opacity:.78;transform:translateY(12px)}}
+ @supports(animation-timeline:view()){
+  .kd-wall .kw-grid article:not(.kw-wide){animation:kd-lift linear both;animation-timeline:view();animation-range:entry 0% exit 100%}
+  @keyframes kd-lift{from{transform:translateY(12px)}to{transform:translateY(-12px)}}
+ }
+}
+@media(max-width:900px){.kw-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.kw-grid article{grid-column:span 1}.kw-grid .kw-wide{grid-column:span 2}.kw-portrait video{max-height:unset;aspect-ratio:812/1280}}
+@media(max-width:650px){.kw-grid{display:block}.kw-grid article{margin-bottom:30px}.kw-index{margin:9px;font-size:11px}.kw-stage button{margin:10px}.kw-header p{font-size:14px}.kw-by a{min-height:32px}.kw-stage video{border-radius:14px}}
+
+.kw-by {font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.kw-by a:first-child{max-width:100%}
+.kw-by svg{flex:none}
+.kw-stage video {min-width:0}
+.kw-grid .kw-portrait video{aspect-ratio:9/16}
+@media(min-width:901px){.kw-grid .kw-portrait video{max-height:min(65vh,544px)}}
+
+/* Keep the highlight on the control. Never paint across the video. */
+.kw-stage button {position:relative}
+@media (min-width:820px) and (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .kd-wall:not([data-quiet]) .kw-stage button {transition:transform 110ms cubic-bezier(.2,.8,.2,1)}
+  .kd-wall:not([data-quiet]) .kw-stage button:active {transform:scale(.94)}
+  .kd-wall:not([data-quiet]) .kw-stage:is(:hover,:focus-within) button::after {
+    content:""; position:absolute; inset:-1px; border-radius:50%; pointer-events:none;
+    border:2px solid transparent; border-top-color:#ff854c; border-right-color:#ff854c55;
+    animation:kd-glint 210ms cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes kd-glint {
+    from {transform:rotate(-125deg); opacity:0}
+    to {transform:rotate(-16deg); opacity:1}
+  }
+}
