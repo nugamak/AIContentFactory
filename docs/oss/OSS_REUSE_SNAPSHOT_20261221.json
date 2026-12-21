@@ -1,0 +1,978 @@
+{
+  "as_of": "2026-12-21",
+  "baseline": "8cd4adaa30a3e4d5923a530bd48417f342657154",
+  "csv_commit": "bb7dc90d41c6646be883cf9cccff2eeffe538812",
+  "plan_sha256": "4c9dd3734e4e442b8e1096344ddd00d0d2f80aa3218e2bf553b99cbc105f9301",
+  "pr_fields": [
+    "head",
+    "base_ref",
+    "draft",
+    "local_evidence"
+  ],
+  "open_pr": {
+    "316": [
+      "d932ceeba66367fd41ac3ba44cd39fb337dab30a",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "315": [
+      "c3eb4438383f0a086fcbcf40ba1512896c8a8ade",
+      "codex/kadrdeck-scene-skill",
+      true,
+      "UNKNOWN"
+    ],
+    "314": [
+      "b95d07a53c9bbbc7005bcf262ea8081c11e007b3",
+      "codex/kadrdeck-showcase",
+      true,
+      "OTHER_HEAD"
+    ],
+    "313": [
+      "059dd7f9ada543d913fe82f5121307177cb776a2",
+      "codex/kadrdeck-continuity",
+      true,
+      "OTHER_HEAD"
+    ],
+    "312": [
+      "cd8493c221378db147fb2713fc28b709ff1ce7ad",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "311": [
+      "d9c00a7fa96c6c6da8bf32c140955d00bfd9014d",
+      "codex/kadrdeck-canvas",
+      true,
+      "OTHER_HEAD"
+    ],
+    "310": [
+      "973c7cc0566b4a9c270c6c0870f64c624fb158d0",
+      "codex/oss-recipe-cards",
+      true,
+      "OTHER_HEAD"
+    ],
+    "309": [
+      "a51fa0e89774c8ef3916297e5fedae9a18722938",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "308": [
+      "b949361ddf9e9a88adee78c5c2d59211be601b81",
+      "codex/kadrdeck-story-context",
+      true,
+      "UNKNOWN"
+    ],
+    "307": [
+      "565e3ec59ec825f91d05195d4a73e72a58066fe3",
+      "codex/kadrdeck-director-scene-confirm",
+      true,
+      "UNKNOWN"
+    ],
+    "306": [
+      "69485662cb6adc6bb20ea9aa56387e81bed1359e",
+      "codex/kadrdeck-workflow-qualification-base",
+      true,
+      "UNKNOWN"
+    ],
+    "305": [
+      "c92e9f9cbd90b99facef6781ec45aa54666f77a3",
+      "main",
+      true,
+      "UNKNOWN"
+    ],
+    "304": [
+      "68a7b49882bea0595f8f44f4c0cb79dd312784ef",
+      "main",
+      true,
+      "UNKNOWN"
+    ],
+    "303": [
+      "e2354bd9049a076c8c7a19b0adcdec1c1b5753fa",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "302": [
+      "b376459afba6dae4c8fd4302d83fca8a380897ae",
+      "codex/oss-review-topic-cues",
+      true,
+      "OTHER_HEAD"
+    ],
+    "301": [
+      "4a1cb208e2b72b2ae70ed0b2725a18e8765bc768",
+      "main",
+      true,
+      "UNKNOWN"
+    ],
+    "300": [
+      "65c840a6dc626c35ce44c4018deac6a1aef06174",
+      "codex/kadrdeck-studio-qualification-base",
+      true,
+      "UNKNOWN"
+    ],
+    "299": [
+      "4d475bd9992fceb0ce026efdca877635fcf8d61a",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "298": [
+      "a4f2eadcd06d330bcca0ad8b09d276946e24c463",
+      "codex/oss-original-recipes",
+      true,
+      "OTHER_HEAD"
+    ],
+    "297": [
+      "c1179c38b45890d5f84b2f729b56e26deff286fd",
+      "codex/kadrdeck-two-slots-validation",
+      true,
+      "UNKNOWN"
+    ],
+    "296": [
+      "a0d2e78665c37fed5ce6d424d3076fbc487d7bc1",
+      "codex/oss-daily-original-briefs",
+      true,
+      "OTHER_HEAD"
+    ],
+    "295": [
+      "8a28835ed8edfa6dc8c1eaa8255bbb0ba77b7e82",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "294": [
+      "0fd6e39c1412d104299cf50818484c478a73624a",
+      "codex/workflow-studio",
+      true,
+      "OTHER_HEAD"
+    ],
+    "293": [
+      "7def4e4ebccf61ee5167b082634f134fd02d915b",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "292": [
+      "f8f2f593c464217846ad26a91faf08fcec7dedb0",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "291": [
+      "d784b3ea432c4687b5d45dc5bfe253c9954282d5",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "289": [
+      "1701856487fb0c2f91d70a26a9048aafffeede44",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "286": [
+      "9d79f5efd9477d198ca20897733a5e1de671485e",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "283": [
+      "88c5dace850a16f75e74b9ed31e7254f5fe300e4",
+      "codex/workflow-studio",
+      true,
+      "OTHER_HEAD"
+    ],
+    "279": [
+      "dc0fad9a37a5f27d1f4c2e66f322f9e1f085ca53",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "275": [
+      "6be455e7501a514e0d31bec7c4f34a9fbda3045d",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "274": [
+      "a190d46008152bbda4c5c2ddb6589e5349a1a744",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "273": [
+      "6bb48ed232365788b55e6b163bfb1e3d0a87a8cf",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "270": [
+      "388c6df464aa15b70968449a5b35aca21e0957d5",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "269": [
+      "68c61776a5b58bdb613d9d77e905b65be19fd20e",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "267": [
+      "8be559a19bf0a2ae219944d57172c76b3c5ad7ed",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "265": [
+      "321e098c3f70798ce9cf89d958ef06748a598996",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "201": [
+      "5763896cbd61ae8dacb2a1f7cded711a7da462af",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "200": [
+      "b37b8b97a610cdacbba652b2ba478a631b603084",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "199": [
+      "ed6ab1d547f8d9961d640fd39b35f6fee6b5def5",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "193": [
+      "6b9a30a31a8758f53a8bf5129bcff7021e9ce835",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "188": [
+      "862603d4a97e8919445e48cd76bd9206c4b68ca0",
+      "codex/oss-reference-video-catalog",
+      false,
+      "OTHER_HEAD"
+    ],
+    "187": [
+      "3f4ff9ea00a7a7beda627f8f8a3cbedd3b8fc48b",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "186": [
+      "3014eda7c3536e895a785b65c8ff6a0ffe9dda93",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "184": [
+      "f7c3220633c68f2031d9c8110364007e1c7df27f",
+      "codex/oss-portfolio-ranked-23-25",
+      true,
+      "OTHER_HEAD"
+    ],
+    "173": [
+      "4bdea6ed04d67b9e4c3f76d2a17c3340320cefd9",
+      "codex/oss-popularity-design-asr-audit",
+      true,
+      "IN_HISTORY"
+    ],
+    "168": [
+      "f0e2b293126d689d791285231eb1779c4a400484",
+      "codex/oss-popularity-first-source-audit",
+      true,
+      "IN_HISTORY"
+    ],
+    "158": [
+      "7ddf415ad68196231a6fc955ad24298c5872cb6a",
+      "main",
+      true,
+      "OTHER_HEAD"
+    ],
+    "153": [
+      "4dba43b401310f40f70e9813d597d423501f26b2",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "152": [
+      "32774e86eda682ee80158662ac8f660fc32f74f5",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "150": [
+      "6e7ba5c9f7a28d8c8bc398b3f316f4f0782fa161",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "147": [
+      "6c7be638c9c55230181824f58292b7c51d22404a",
+      "codex/oss-silero-saved-review",
+      false,
+      "OTHER_HEAD"
+    ],
+    "146": [
+      "d0a5f96790fd2cd6c8659e7afb0c5829c326614f",
+      "codex/oss-ru-dialogue-stereo",
+      false,
+      "OTHER_HEAD"
+    ],
+    "144": [
+      "0092718215336a109b281fe5efe3b240431a1279",
+      "codex/oss-ami-overlap-benchmark",
+      false,
+      "OTHER_HEAD"
+    ],
+    "143": [
+      "916e740a6674180782adf54239b5e423c1b6646b",
+      "codex/oss-purffle-shorts",
+      false,
+      "OTHER_HEAD"
+    ],
+    "140": [
+      "a349450bd51edc743659faf71050283de7649431",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "137": [
+      "1b43ce248c1671787698b296276e07b2771df7af",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "136": [
+      "5b636f17d77d02c080dc7fc4c092bad35744cf9e",
+      "codex/oss-shotplan-horizontal-framing",
+      false,
+      "OTHER_HEAD"
+    ],
+    "135": [
+      "8526cf0b21334c5377b42e9e7295232900f7867c",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "134": [
+      "013cae8f89687ef1492b1fb71d0d97ab92ae571a",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "131": [
+      "554b667eace0c44e4658066a040535ef44e54154",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "130": [
+      "092eca75e6be0d5698c0a9b8430751a109c2cf7c",
+      "main",
+      false,
+      "OTHER_HEAD"
+    ],
+    "125": [
+      "575e3c7f71e6f6febb6eff52bffa614e8868eba1",
+      "codex/oss-comfy-status",
+      false,
+      "IN_HISTORY"
+    ],
+    "99": [
+      "07d4e2b6d73f035a4db27bd6dc2f2bdd26ca57f1",
+      "codex/oss-offline-overlay-audit",
+      false,
+      "IN_HISTORY"
+    ],
+    "98": [
+      "15985c01058489d038dee9ffa51a7bc713c78d10",
+      "codex/oss-desktop-timeline",
+      false,
+      "IN_HISTORY"
+    ],
+    "95": [
+      "4f7c40caa5fb09771d76741a56c35849e833f3f6",
+      "codex/oss-shotplan-stage",
+      false,
+      "IN_HISTORY"
+    ],
+    "94": [
+      "3823dcd05f21e02ce68ef3f76df29f400a1551da",
+      "codex/oss-desktop-timeline",
+      false,
+      "IN_HISTORY"
+    ],
+    "93": [
+      "068b8cb7a28dedb5cf586fb4110c8ff1e9838370",
+      "codex/oss-desktop-timeline",
+      false,
+      "IN_HISTORY"
+    ],
+    "92": [
+      "7d9b0712c67aef3b4a78872cf31a1c7198c36387",
+      "codex/oss-selective-takes",
+      true,
+      "IN_HISTORY"
+    ],
+    "91": [
+      "b31960253d07a43f686797f0b405564bbf6c763a",
+      "codex/oss-shot-revision-preview",
+      true,
+      "IN_HISTORY"
+    ],
+    "90": [
+      "ee23b73787c8714190d5e6eed95cd7206b93b36a",
+      "codex/oss-editable-timeline",
+      true,
+      "IN_HISTORY"
+    ],
+    "89": [
+      "e8e6e2567e0c2e93ef793f0bad80fc470a7872bb",
+      "codex/oss-portrait-tongue-tip",
+      true,
+      "IN_HISTORY"
+    ],
+    "88": [
+      "1b93cce6656399faa641652e2e93e9fd201581de",
+      "codex/oss-review-srt",
+      true,
+      "IN_HISTORY"
+    ],
+    "86": [
+      "e724f4790a7a74fed814e7d1b02133722935c5fe",
+      "codex/oss-speech-edit-source-review",
+      true,
+      "IN_HISTORY"
+    ],
+    "85": [
+      "a6c3c05ca61759ec77f549e6fca063d82e07d897",
+      "codex/oss-portfolio-refresh",
+      true,
+      "IN_HISTORY"
+    ],
+    "84": [
+      "ca5768bf6ca2ad8fd0dd9a9595c4e77e6f02c83d",
+      "codex/oss-vace-gguf-trial",
+      true,
+      "IN_HISTORY"
+    ],
+    "83": [
+      "70ea2806d348b4ad747371897bb68272fa895a23",
+      "codex/oss-portrait-crop",
+      true,
+      "IN_HISTORY"
+    ],
+    "82": [
+      "ac6cf5422f070fee5e31d960389de917298600af",
+      "codex/oss-avatar-qualification",
+      true,
+      "IN_HISTORY"
+    ],
+    "81": [
+      "6f4b1727e99647f7d7d68ba315917c0a676c7845",
+      "codex/oss-benchmark-evidence",
+      true,
+      "IN_HISTORY"
+    ],
+    "80": [
+      "5d1cb46e2332da7d6a0eb3af4f280856d6ba3b1e",
+      "codex/oss-local-voice",
+      true,
+      "IN_HISTORY"
+    ],
+    "79": [
+      "e3522ecc479218e397b06a0f5989df551ecc15ee",
+      "codex/second-avatar-rig",
+      true,
+      "IN_HISTORY"
+    ],
+    "78": [
+      "d8c2d594e03f1f1ffdd1e4b46ec9322e31f999b6",
+      "codex/int-avatar-studio-v1",
+      true,
+      "IN_HISTORY"
+    ],
+    "77": [
+      "d622ef42d5e7fbca318329602a4be2734fac282e",
+      "codex/int-openedit-review",
+      true,
+      "IN_HISTORY"
+    ],
+    "76": [
+      "ef23d0ad67ee389d74bbac19d32e500539ae56b3",
+      "codex/int-director-rules",
+      true,
+      "IN_HISTORY"
+    ],
+    "75": [
+      "8b757a5f09014086ab1b0357a11b973e62e89e90",
+      "codex/int-whole-review",
+      true,
+      "IN_HISTORY"
+    ],
+    "74": [
+      "d29489e51c99424e47e7c1e1f0f65041dcf50715",
+      "codex/int-daily-local-author",
+      true,
+      "IN_HISTORY"
+    ],
+    "73": [
+      "05b37893b9f98b60c2d13ad1683e8fd72c9bc465",
+      "codex/int-daily-result-and-locality",
+      true,
+      "IN_HISTORY"
+    ],
+    "72": [
+      "78a7471c0b4264ccea44673607c61d123a6f9e1e",
+      "codex/int-local-vace-pilot",
+      true,
+      "IN_HISTORY"
+    ],
+    "71": [
+      "0157e1a5e4ea73d73d1e6ff089c3e25e0c4fe7b7",
+      "codex/int-daily-assembly-ui",
+      true,
+      "IN_HISTORY"
+    ],
+    "70": [
+      "be0339520f30483c397b114698bb30cb310abf3d",
+      "codex/int-daily-production",
+      true,
+      "IN_HISTORY"
+    ],
+    "69": [
+      "f6d673ff1929cad74d057e42e56c83952c0caf63",
+      "codex/int-social-hub-bcd",
+      true,
+      "IN_HISTORY"
+    ],
+    "68": [
+      "5e6e24b92326eeb61ddd8d4c1afaccc4da545d84",
+      "codex/int-social-hub-bcd",
+      true,
+      "OTHER_HEAD"
+    ],
+    "67": [
+      "b2676ff1ae7bae8b21e7a94223a542c4a0e39bf3",
+      "codex/int-social-hub-a",
+      true,
+      "IN_HISTORY"
+    ],
+    "66": [
+      "6c2f8cfa59c51e43187a2f35583bbf78b0cb11c6",
+      "codex/int-s3-x-pilot",
+      true,
+      "IN_HISTORY"
+    ],
+    "65": [
+      "907962c838907cf5f970ea98b24a227691b50889",
+      "codex/int-creative-library",
+      true,
+      "IN_HISTORY"
+    ],
+    "64": [
+      "7268eb3fa9bac20f07c8faa9ffdb347843aa3cde",
+      "codex/int-s3-upload-completion",
+      true,
+      "IN_HISTORY"
+    ],
+    "63": [
+      "707a701823157aa16cf809cb6848c98538a90230",
+      "codex/int-s3-pr-composition",
+      true,
+      "IN_HISTORY"
+    ],
+    "62": [
+      "6282dd985fb5bcd5a50a58bbfe536307214c200f",
+      "codex/s3-publication-status",
+      true,
+      "IN_HISTORY"
+    ],
+    "59": [
+      "6dda2f7f6869169e9fefad0bd4ba3b4edded0282",
+      "codex/s3-publication-attempts",
+      true,
+      "IN_HISTORY"
+    ],
+    "58": [
+      "15726aaf12ec1fdad298c042560f8a7a760f7981",
+      "codex/s3-source-rights",
+      true,
+      "IN_HISTORY"
+    ],
+    "56": [
+      "3b7c28192f2876e1a6d723c966cd98d69bc5d76c",
+      "codex/s3c-youtube-oauth",
+      true,
+      "IN_HISTORY"
+    ],
+    "55": [
+      "9aed328f5c7ee76e6450fd56c5f34816cca2971d",
+      "codex/s3-upload-quota",
+      true,
+      "IN_HISTORY"
+    ],
+    "54": [
+      "ddbf7a63585484a0efb29319854b4b451cd86c1a",
+      "codex/s3-upload-quota",
+      true,
+      "IN_HISTORY"
+    ],
+    "53": [
+      "1d89470a6e9b1b6906b7f3cf298c1c452b622dd6",
+      "codex/s3-review-source-rights",
+      true,
+      "IN_HISTORY"
+    ],
+    "52": [
+      "8dfb1513a18bc4c4a2a79610ff5ccce3ff3aa5a0",
+      "codex/s3-local-publication",
+      true,
+      "IN_HISTORY"
+    ],
+    "51": [
+      "2dff7a94791a7d9ce094c0e4c58f889367a86e1e",
+      "codex/s3-local-publication",
+      true,
+      "IN_HISTORY"
+    ],
+    "50": [
+      "125b84123a7dbd49b569474167a4cfd8dd52c2b2",
+      "codex/s3-review-prepare",
+      true,
+      "IN_HISTORY"
+    ],
+    "49": [
+      "5558120d4f756a8ee33e01a74e1daa785a19c4d4",
+      "codex/s3-review-readiness",
+      true,
+      "IN_HISTORY"
+    ],
+    "48": [
+      "aab7093f711a6c4b00cdc3b7e00aff92f8c4099b",
+      "codex/s3c-channel-quota",
+      true,
+      "IN_HISTORY"
+    ],
+    "46": [
+      "01b78df75a4696d34cac8a0544511f59e80f544e",
+      "codex/s3c-youtube-oauth",
+      true,
+      "IN_HISTORY"
+    ]
+  },
+  "report_paths": {
+    "312": [
+      "docs/oss/DAILY_PNG_COLOUR.md"
+    ],
+    "309": [
+      "docs/oss/DAILY_PROP_COMPARISON.md"
+    ],
+    "303": [
+      "docs/oss/WAN_PROP_PREVIEW.md"
+    ],
+    "302": [
+      "docs/oss/REVIEW_PHRASES.md"
+    ],
+    "298": [
+      "docs/oss/EDITORIAL_CARDS.md"
+    ],
+    "296": [
+      "docs/oss/ORIGINAL_RECIPE_TRIALS.md"
+    ],
+    "295": [
+      "docs/oss/PLACEMENT_TRIAL.md"
+    ],
+    "275": [
+      "docs/oss/CLIP_SPEECH_CONTEXT.md"
+    ],
+    "274": [
+      "docs/oss/REVIEW_TOPIC_CUES.md"
+    ],
+    "270": [
+      "docs/oss/STEM_ORIGIN.md"
+    ],
+    "267": [
+      "docs/oss/REVIEW_SPEECH_EDGES_20261216.md"
+    ],
+    "265": [
+      "docs/oss/DIALOGUE_GAP_PROBE.md"
+    ],
+    "199": [
+      "docs/oss/SKILLERS_FACTORY_UI_MAP.md"
+    ],
+    "193": [
+      "docs/oss/SKILLERS_UX_HANDOFF.md"
+    ],
+    "188": [
+      "docs/oss/CREATIVE_REFERENCE_VIDEO.md"
+    ],
+    "187": [
+      "docs/oss/REFERENCE_VIDEO_CATALOG_20261213.md"
+    ],
+    "186": [
+      "docs/oss/SKILLERS_PRODUCT_COMPARISON.md"
+    ],
+    "184": [
+      "docs/oss/OSS_RANKS_26_TO_28_20261213.md"
+    ],
+    "158": [
+      "docs/oss/REPLAY_METADATA_20261212.md"
+    ],
+    "153": [
+      "docs/oss/SPEAKER_OVERLAP_20261211.md"
+    ],
+    "152": [
+      "docs/oss/BLAZEFACE_FRAMING_20261211.md"
+    ],
+    "147": [
+      "docs/oss/DIALOGUE_PROTECTION_20261211.md"
+    ],
+    "146": [
+      "docs/oss/SILERO_SAVED_REVIEW_20261211.md"
+    ],
+    "144": [
+      "docs/oss/RU_DIALOGUE_STEREO_20261211.md"
+    ],
+    "143": [
+      "docs/oss/AMI_OVERLAP_20261211.md"
+    ],
+    "140": [
+      "docs/oss/AUDIT_INTAKE_AND_MAGNITUDE_20261211.md"
+    ],
+    "137": [
+      "docs/oss/OPENFILM_HD_BENCHMARK_20261211.md"
+    ],
+    "135": [
+      "docs/oss/SHOTPLAN_HORIZONTAL_FRAMING.md"
+    ],
+    "134": [
+      "docs/oss/ACTIVE_SPEAKER_QUALIFICATION_20261211.md"
+    ],
+    "131": [
+      "docs/oss/WORD_BOUNDARY_BENCHMARK_20261211.md"
+    ],
+    "130": [
+      "docs/oss/LOCAL_PROVIDER_AND_EDITING_20261211.md"
+    ],
+    "286": [
+      "MONETIZATION_REUSE.md"
+    ]
+  },
+  "supplement": {
+    "gh:zhenbai123/gpt-code-video-skills": {
+      "pr": 187,
+      "revision": "ef323efe68a14e215307f067cc45782fcab9a279",
+      "github_id": "1493660300",
+      "url": "https://github.com/zhenbai123/GPT-code-video-skills",
+      "terms": "MIT root; Apache-2.0 rea-video attribution in NOTICE",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "ADAPT",
+      "method": "CLI",
+      "scope": "Two Windows controls; catalog VFR frame drift and filter failure reproduced",
+      "next_check": "The Factory user workflow needs a reference grant and UI handoff",
+      "recorded": "2026-12-13"
+    },
+    "gh:ahmedkhaleel2004/gitdiagram": {
+      "pr": 140,
+      "revision": "c816410644459e38a52a768825d42f61483d9845",
+      "github_id": "903700733",
+      "url": "https://github.com/ahmedkhaleel2004/gitdiagram",
+      "terms": "MIT",
+      "evidence_level": "SOURCE_REVIEWED",
+      "decision": "REFERENCE",
+      "method": "REFERENCE",
+      "scope": "One real public artifact received. Controller and lock relations checked at the Magnitude source pin.",
+      "next_check": "Check material links in pinned source; map has no source SHA.",
+      "recorded": "2026-12-11"
+    },
+    "gh:coderamp-labs/gitingest": {
+      "pr": 140,
+      "revision": "45b068bd5e650ac99f99b26f0767c825f8c5ce95",
+      "github_id": "895942941",
+      "url": "https://github.com/coderamp-labs/gitingest",
+      "terms": "MIT",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "REFERENCE",
+      "method": "CLI",
+      "scope": "Two isolated Windows ingestions, 42 upstream and 22 Factory files.",
+      "next_check": "Keep version and included files in receipts.",
+      "recorded": "2026-12-11"
+    },
+    "gh:page2video/remotion-product-video-skill": {
+      "pr": 286,
+      "revision": "2ffe714bb61efe2f69a0c74d6d08f00d77eda8a1",
+      "github_id": "1249942642",
+      "url": "https://github.com/page2video/remotion-product-video-skill",
+      "terms": "MIT selected files",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "ADAPT",
+      "method": "REFERENCE",
+      "scope": "ADAPT · metadata function",
+      "next_check": "Use timing only in #289. Check Remotion separately before any JS distribution.",
+      "recorded": "2026-12-17"
+    },
+    "gh:tryvinci/vinci": {
+      "pr": 286,
+      "revision": "0c19ee5719a5582b652b39a4f764828528a36b34",
+      "github_id": "1348883564",
+      "url": "https://github.com/tryvinci/vinci",
+      "terms": "MIT selected files",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "ADAPT",
+      "method": "REFERENCE",
+      "scope": "TEST FIRST · recipe loading and interpolation",
+      "next_check": "Validate empty interpolations and mismatched shot duration before asset use.",
+      "recorded": "2026-12-17"
+    },
+    "gh:vkbottle/vkbottle": {
+      "pr": 286,
+      "revision": "5c22a3e49d63448282e5cbac04f588817d919da8",
+      "github_id": "211668268",
+      "url": "https://github.com/vkbottle/vkbottle",
+      "terms": "MIT selected files",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "CONNECT",
+      "method": "API",
+      "scope": "TEST FIRST · mock transport only",
+      "next_check": "Uploader accepted an error body. Check external receipt. No AdBlogger proof.",
+      "recorded": "2026-12-17"
+    },
+    "gh:opengittr/ogtr": {
+      "pr": 286,
+      "revision": "c6ee41138f3619ef6a424f7ee1a8c01da59b441c",
+      "github_id": "1306912201",
+      "url": "https://github.com/OpenGittr/ogtr",
+      "terms": "MIT selected files",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "ADAPT",
+      "method": "REFERENCE",
+      "scope": "ADAPT · SQL in SQLite",
+      "next_check": "Bind aggregate counts to master, account and time. No attribution claim.",
+      "recorded": "2026-12-17"
+    },
+    "gh:ardasnturk/promo-templates": {
+      "pr": 286,
+      "revision": "255268586926184c0e5a44eb072c4a38ba1d9b43",
+      "github_id": "1441301130",
+      "url": "https://github.com/ardasnturk/promo-templates",
+      "terms": "MIT selected files",
+      "evidence_level": "SOURCE_REVIEWED | RUNTIME_VERIFIED",
+      "decision": "SKIP",
+      "method": "REFERENCE",
+      "scope": "SKIP · loop arithmetic",
+      "next_check": "Duplicate timing logic. Remotion terms separate.",
+      "recorded": "2026-12-17"
+    },
+    "gh:tengbot/aiads-skills": {
+      "pr": 286,
+      "revision": "7130c09a28049780a26d6b768d6b57d30330270c",
+      "github_id": "1261934464",
+      "url": "https://github.com/tengbot/aiads-skills",
+      "terms": "No grant found",
+      "evidence_level": "SOURCE_REVIEWED",
+      "decision": "SKIP",
+      "method": "NONE",
+      "scope": "SKIP · source only",
+      "next_check": "No confirmed grant. Do not copy prompts or files.",
+      "recorded": "2026-12-17"
+    },
+    "service:skillers": {
+      "pr": 199,
+      "revision": "UNKNOWN",
+      "github_id": "",
+      "url": "https://skillers.pro/",
+      "terms": "Public navigation only",
+      "evidence_level": "BROWSER_OBSERVED",
+      "decision": "REFERENCE",
+      "method": "REFERENCE",
+      "scope": "Anonymous navigation with 30 separate owner references (#186, #193, #199).",
+      "next_check": "Keep closed controls and subscription proposals unverified. No backend inference.",
+      "recorded": "UNKNOWN"
+    },
+    "tool:morluto/rea": {
+      "pr": 199,
+      "revision": "rea-agents 6.7.0 / provider 1",
+      "github_id": "",
+      "url": "https://github.com/morluto/rea",
+      "terms": "UNKNOWN",
+      "evidence_level": "RUNTIME_VERIFIED",
+      "decision": "REFERENCE",
+      "method": "MCP",
+      "scope": "Existing browser scenario provider, public pages only.",
+      "next_check": "Reuse receipts. No automatic tool trust or installation.",
+      "recorded": "UNKNOWN"
+    },
+    "model:davidau-qwen3-8b": {
+      "pr": 140,
+      "revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+      "github_id": "",
+      "url": "https://huggingface.co/DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-Imatrix-GGUF",
+      "terms": "Model card Apache-2.0 at pin per #140. Recheck upstream lineage before bundling.",
+      "evidence_level": "RUNTIME_VERIFIED",
+      "decision": "CONNECT",
+      "method": "CLI",
+      "scope": "Existing local_script.py adapter, 4669552000 bytes. Existing llama.cpp control.",
+      "next_check": "Preserve pinned digest. No inferred qualification of alternative quantization.",
+      "recorded": "2026-12-11"
+    }
+  },
+  "requested_urls": {
+    "2": [
+      "https://postium.ru/servisy-poiska-trendovyx-reels/",
+      "https://livedune.com/ru/",
+      "https://trendsee.io/",
+      "https://sandcastles.ai/",
+      "https://chatplace.io/ru/virale/",
+      "https://reelsy.pro/",
+      "https://www.sortfeed.com/",
+      "https://www.reachinsta.com/",
+      "https://www.shortimize.com/",
+      "https://docs.shortimize.com/",
+      "https://ads.tiktok.com/creative/creativecenter/",
+      "https://exolyt.com/",
+      "https://github.com/gitroomhq/postiz-app"
+    ],
+    "4": [
+      "https://github.com/ZiChuanLan/freebie-radar",
+      "https://github.com/sansan0/TrendRadar",
+      "https://github.com/Mi1ler/news-radar",
+      "https://github.com/DenSul/pipepost"
+    ],
+    "5": [
+      "https://www.lavamedia.ru/",
+      "https://neirochat.io/blog/prompts/prompty-dlya-video",
+      "https://vc.ru/promtstudio/3021156-prompty-dlya-sozdaniya-video",
+      "https://www.elser.ai/blog/elser-ai-prompt-guide-image-video-prompts",
+      "https://www.elser.ai/blog/comic-panel-to-video-prompts-manga-webtoon"
+    ],
+    "6": [
+      "https://www.cosmos.so/",
+      "https://same.energy/",
+      "https://www.krea.ai/",
+      "https://lexica.art/",
+      "https://www.midjourney.com/",
+      "https://www.recraft.ai/",
+      "https://bfl.ai/",
+      "https://mobbin.com/",
+      "https://www.relume.io/",
+      "https://cyanite.ai/",
+      "https://github.com/mlfoundations/open_clip",
+      "https://github.com/facebookresearch/faiss",
+      "https://github.com/LAION-AI/CLAP",
+      "https://huggingface.co/laion/larger_clap_music",
+      "https://github.com/librosa/librosa",
+      "https://github.com/JohannesBuchner/imagehash"
+    ]
+  }
+}
