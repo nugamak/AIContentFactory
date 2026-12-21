@@ -1,0 +1,219 @@
+{
+  "source_tree": "da408497b00c9cc23e403b8266d64f1b00266c43",
+  "rev": "1df20536b5907e25477d133b74d7a1aa37cf5382",
+  "platform": "Windows, Python 3.11.14, Node 24.14.1",
+  "viewer": {
+    "sha256": "fd57ec71904b7e675859084a4b333c4ad27dfe6dc554b7982ef033707a790633",
+    "entries": 630,
+    "collections": 20,
+    "other": 16,
+    "checks": [
+      {
+        "number": 1,
+        "take": "01a",
+        "video_sha256": "4a10e952ddc810b7593ada821595f12fab203df0daeb83373844e18f026c2ae1",
+        "recipe_sha256": "30ff806c48ecdc5735e4845f05f3563846362231044d60f92f539d64fa5cb855",
+        "entry": "main.cpp:6"
+      },
+      {
+        "number": 503,
+        "take": "126c",
+        "video_sha256": "4c5d84fcf9df2a094e468716f9afb32114d17c2609b15dc480d307e1a8e6ecf2",
+        "recipe_sha256": "eafcb1861dfa731248055c6220a5ce84c9d2eac5fc06b7d750b6c5ed306daeb8",
+        "entry": "main.cpp:205"
+      },
+      {
+        "number": 630,
+        "take": "158b",
+        "video_sha256": "d633dd9da0742697e73fc800fc08acf5fe47d78a45c95d16348df46ed0a7d299",
+        "recipe_sha256": "0f508fcf9698e3f9d63c914b97c22505b4f3e819836410b53fc35603e651ed68",
+        "entry": "main.cpp:135"
+      }
+    ]
+  },
+  "stories": [
+    {
+      "plan": {
+        "preview": "679004c9cce09580dc0b710d97f5f2363b43cf568d6d54bf43c0b9a09b94f332",
+        "language": "ru",
+        "case": "ru",
+        "saved": {
+          "day": "2027-01-04",
+          "plan_id": "9d56285b-3be3-41dc-84c2-85e4c55228bb",
+          "plan_version": 2,
+          "plan_sha256": "121c592af9c44a748d13d2b50e66242f7c69f188aaf612a509a54c06298e570b"
+        },
+        "ref": "/api/accounts/gaming/content-items/01MABYW7HHXJP0BHN9FR5FZ9J8/approval-renders/01MABYX7R0QAKPJQ961HXYAR13",
+        "input_sha256": "b3df5c0792cf595d44a875888ec7f9f34098c2a76ffbf415c1e358c22c8d83ea",
+        "master": "625bd85af3e507a016acf9374fa152a6094abb8067987e21699215829bec7b1f",
+        "planner_stdout": true,
+        "source_frames": 360
+      },
+      "job": "01MABYW2ERGRXAPJXDQ85C03A6",
+      "packet": "de10aedfd87fc07a431a3d8489344433704dee5c5ab39b181785ff8a95e70a64",
+      "source_sha256": "041a867c02d13ee61bb1356e82d6433ac5c81d783c1f8cbec6c5c01abf8a127a",
+      "review": {
+        "run_id": "01MABYW7HHXJP0BHN9FR5FZ9J7",
+        "item_id": "01MABYW7HHXJP0BHN9FR5FZ9J8",
+        "edit_version_id": "01MABYW7HHXJP0BHN9FR5FZ9J9",
+        "artifact": "01MABYX7R0QAKPJQ961HXYAR13",
+        "sha256": "625bd85af3e507a016acf9374fa152a6094abb8067987e21699215829bec7b1f",
+        "media": {
+          "video_packets": "afa8cd54add2901c552ec66f473c250949d98579ae5638689512567c0aa33892",
+          "channels": 2,
+          "bps": 18351,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      }
+    },
+    {
+      "plan": {
+        "preview": "415c3297b9003794af3e045c0a527174a7c082d63bd5d924fafa71f804b5edc5",
+        "language": "en",
+        "case": "en",
+        "saved": {
+          "day": "2027-01-04",
+          "plan_id": "f2f072b6-24e9-47c2-8df3-2f4480726a9a",
+          "plan_version": 2,
+          "plan_sha256": "f443df51ccb43597c12b49090f1a4eb647079cd0134fb4361140b97fe757ffa8"
+        },
+        "ref": "/api/accounts/gaming/content-items/01MABYXT6S0XM3MKA94FZ75Q75/approval-renders/01MABYYSE0FF4Y9HAYD2K0NTF5",
+        "input_sha256": "b77a316cf17334d83c00d5049f3bf1d73b1970266d6bf42883051c7baf954785",
+        "master": "6d67c0131831245c736adcf49503cfefd5ce2befb06f33bc7fc5fc4e53e5a689",
+        "planner_stdout": true,
+        "source_frames": 360
+      },
+      "job": "01MABYXNVRY87FWK6E7WHA64HZ",
+      "packet": "17079aa81b88f7f52b2167a0f66cd5b10c2a0482d676f2dcc15902dc5f0773f4",
+      "source_sha256": "f8f3ffd0a2b3c6588085dd33cd647a7c9d42c90287371fdcbd43abf6f72e0e15",
+      "review": {
+        "run_id": "01MABYXT6S0XM3MKA94FZ75Q74",
+        "item_id": "01MABYXT6S0XM3MKA94FZ75Q75",
+        "edit_version_id": "01MABYXT6S0XM3MKA94FZ75Q76",
+        "artifact": "01MABYYSE0FF4Y9HAYD2K0NTF5",
+        "sha256": "6d67c0131831245c736adcf49503cfefd5ce2befb06f33bc7fc5fc4e53e5a689",
+        "media": {
+          "video_packets": "2510caae87a8dcd847bc0988664e52cfa6a5aefb2de709cbb4151b5ca9f681d0",
+          "channels": 2,
+          "bps": 18351,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      }
+    },
+    {
+      "plan": {
+        "preview": "7ba81cf08678eec56e0c8dce1b4940b048f7e793ad88b387b07cfc234271af83",
+        "language": "ru",
+        "case": "form",
+        "saved": {
+          "day": "2027-01-04",
+          "plan_id": "c73d089c-fbc9-4a03-b96e-b0dcac72450e",
+          "plan_version": 2,
+          "plan_sha256": "c50858f77be5cdb929693afa6eeab5c540354d3b9ca1bdaabf7be85041f6c74a"
+        },
+        "ref": "/api/accounts/gaming/content-items/01MABYZ5EE1BB29JEXPXVTRH2N/approval-renders/01MABZ0BV1PJBCR0G0Q4WXCYSR",
+        "input_sha256": "56c7ef47943b24aa24846f693683d2f5359745d0f8331da56b36c64966e31775",
+        "master": "4720a0435fd1e8f4a6c7c19e61e98f8e23ce33629c0ba846b5c8501094640fed",
+        "planner_stdout": true,
+        "source_frames": 360
+      },
+      "job": "01MABYZ09ZHZPMEC979X69H02S",
+      "packet": "bba50d917304534e58fd6a005ee75dad4e0c2befa37f39e31dd7c760992216d6",
+      "source_sha256": "16550376cf9bb66816a7629f6798023bf2dfe502e36711de89bf648096b3e0e2",
+      "review": {
+        "run_id": "01MABYZ5EE1BB29JEXPXVTRH2M",
+        "item_id": "01MABYZ5EE1BB29JEXPXVTRH2N",
+        "edit_version_id": "01MABYZ5EE1BB29JEXPXVTRH2P",
+        "artifact": "01MABZ0BV1PJBCR0G0Q4WXCYSR",
+        "sha256": "4720a0435fd1e8f4a6c7c19e61e98f8e23ce33629c0ba846b5c8501094640fed",
+        "media": {
+          "video_packets": "1cdfa04dba40da53a9ff375222f97ef018d493246d28e7a470cfb38b5640685f",
+          "channels": 2,
+          "bps": 18351,
+          "onset_ms": [
+            1000,
+            6000,
+            11000,
+            14000
+          ],
+          "frames": 450,
+          "sample_count": 720000
+        },
+        "approval": null
+      }
+    }
+  ],
+  "insert_checks": [
+    {
+      "output": "source.mp4",
+      "mean_luma_errors": [
+        1.4262152777777777,
+        1.5070529513888888,
+        1.5046657986111112
+      ],
+      "start": 96,
+      "end_exclusive": 240
+    },
+    {
+      "output": "master.mp4",
+      "mean_luma_errors": [
+        0.8976779513888888,
+        0.9776475694444444,
+        0.9906684027777778
+      ],
+      "start": 120,
+      "end_exclusive": 300
+    }
+  ],
+  "reference": {
+    "reference_prompt": "56d20751e817bce01cab2c266c23d237c4adc1a416aeefad2741766fa0865a05",
+    "scope": "no execution"
+  },
+  "transfer": {
+    "sha256": "2411074750adb5580ec6c5ea33b265c61f22a15deeb0c5f592744a7056911746",
+    "elapsed_seconds": 4.844,
+    "packet_count": 705,
+    "time_base": "1/48000",
+    "audio_digest": "8a51e51db1e1998e0ffa73835e8631776b52dbaca3fbf143c06465bb91386336",
+    "cadence": {
+      "ordered": [],
+      "bframes": [],
+      "interior_gap": [
+        1
+      ],
+      "missing_start": [],
+      "missing_end": []
+    }
+  },
+  "planner_files": {
+    "inputs.schema.json": "500eea3ddd11b00a91d9d8d5ba580b26424a68a95e90cfc878833757afc8c680",
+    "materials/sequence.json": "cc09e202402b3ed406c06809fc6f9e3b37efd913a5619c01ebc9142ae538f2a2",
+    "scripts/plan.mjs": "b8f519c96988b2a624e561c3df38aee61fedcd7f9c709d51df2348d67e520a62",
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "role": "New offline probes on the base tree. No connector execution or publication. Synthetic test identities.",
+  "scope": {
+    "openmotion": "056d8855a794922838407415eeeec470f2392a02",
+    "styles": "21d98c164488e72c8a36d21b4824247d39ea9118",
+    "cinetic": "3f7836b6b7b49f09c4b9768d8930b1ca8004164b",
+    "style_bytes": 455115,
+    "style_license_sha256": "a83f1e703e5aeb569f5007e82a9e0d1cbe546911ae983b3b42a5bf20ce06b351"
+  },
+  "test_log_summary": "77 passed in 159.24s (0:02:39)"
+}

@@ -1,0 +1,900 @@
+{
+  "as_of": "2026-12-21",
+  "report": "MOTION_MEDIA_REUSE.md",
+  "repositories": [
+    {
+      "repository": "arjun988/blender-skills",
+      "github_id": 1289817225,
+      "revision": "7b6c2b12b00c9774d4e504f785db32ce9761f250",
+      "stage": 7,
+      "action": "ADAPT",
+      "boundary": "director",
+      "port": "DATA",
+      "scope": "Map camera, lighting and rendering checks to the existing board. No skill installed.",
+      "paths": [
+        "SKILLS_GUIDE.md",
+        ".claude/skills/camera-cinematography/SKILL.md",
+        ".claude/skills/lighting/SKILL.md",
+        ".claude/skills/rendering/SKILL.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Blender CLI. Do not autoload a skill or execute its Python.",
+      "assets": "Author original instructions. Inspect asset provenance per example.",
+      "weights": null
+    },
+    {
+      "repository": "ahujasid/mcp-for-blender",
+      "github_id": 944414751,
+      "revision": "4cae3ff6fd797c89a04a954a27f837d7dbcebc78",
+      "stage": 7,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "MCP",
+      "scope": "Inspect the bridge capability list. Keep the trusted Blender CLI and refuse generic code execution.",
+      "paths": [
+        "addon.py",
+        "TERMS_AND_CONDITIONS.md",
+        "pyproject.toml",
+        "src/blender_mcp/server.py"
+      ],
+      "code": "GPL-3.0",
+      "notice": "LICENSE",
+      "dependencies": "GPL add-on + server, opt-in telemetry and unrestricted Python inside Blender. No endpoint enabled.",
+      "assets": "No Poly Haven, Sketchfab or other service permission inferred.",
+      "weights": null
+    },
+    {
+      "repository": "wrong-nebula/sculta",
+      "github_id": 1481116531,
+      "revision": "b3771a1bf0fa4f49a01517f9fd2a080230b3bc8c",
+      "stage": 7,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "CLI",
+      "scope": "Evaluate declarative geometry only if primitive generation becomes a gap.",
+      "paths": [
+        "SKILL.md",
+        "Cargo.toml"
+      ],
+      "code": "GPL-3.0",
+      "notice": "LICENSE",
+      "dependencies": "Rust native or WASM with MCP. GPL boundary and Windows build untested.",
+      "assets": "Geometry inputs, generated meshes and third-party examples need separate review.",
+      "weights": null
+    },
+    {
+      "repository": "petergpt/cpp-3d-styles",
+      "github_id": 1492916537,
+      "revision": "21d98c164488e72c8a36d21b4824247d39ea9118",
+      "stage": 7,
+      "action": "CONNECT",
+      "boundary": "director",
+      "port": "CLI",
+      "scope": "Use the pinned original as an optional insert. Study 503 is above the 4 MiB test ceiling. Hold native execution pending isolation.",
+      "paths": [
+        "skills/code-to-video-cpp/scripts/styles.py",
+        "films/README.md",
+        "tools/build_viewer.py",
+        "skills/code-to-video-cpp/SKILL.md",
+        "skills/code-to-video-cpp/library/recipes/503.json",
+        "skills/code-to-video-cpp/library/source/126c/src/126/main.cpp",
+        "skills/code-to-video-cpp/library/source/126c/tools/print_study.py",
+        "skills/code-to-video-cpp/library/recipes/630.json",
+        "skills/code-to-video-cpp/library/source/158b/src/158/main.cpp",
+        "skills/code-to-video-cpp/library/source/158b/tools/print_study.py",
+        "viewer/media.js",
+        "skills/code-to-video-cpp/library/source/158b/src/158/build.sh"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Python, Bash, clang++ C++20 and FFmpeg. Use a reviewed preset only.",
+      "assets": "MIT includes original examples, 630 style films and 16 alternates with notice. Exclude Apple, OpenAI and unresolved third-party material.",
+      "weights": null,
+      "component_test": "Upstream entry() on three GitHub recipes. Decoded style 630 and passed the exact licensed clip through Daily. No compiler or generated code."
+    },
+    {
+      "repository": "OpenMontageInc/OpenMontage",
+      "github_id": 1195360525,
+      "revision": "4daa0566053be270ee6109dee0b0c940bcce7301",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "runtime",
+      "port": "PROGRAM",
+      "scope": "Read-only pipeline manifest and dependency ordering. Separate tool only. No library import.",
+      "paths": [
+        "lib/pipeline_loader.py",
+        "requirements.txt",
+        "pipeline_defs/animated-explainer.yaml",
+        "remotion-composer/package.json"
+      ],
+      "code": "AGPL-3.0",
+      "notice": "LICENSE",
+      "dependencies": "AGPL Python + PyYAML/jsonschema. Optional Remotion composer has separate terms.",
+      "assets": "No blanket grant for gallery prompts, demo footage, model backends or fonts.",
+      "weights": null
+    },
+    {
+      "repository": "heygen-com/hyperframes",
+      "github_id": 1177402105,
+      "revision": "599116e8bfd9e3956de9daff364ff1819b3ebb9d",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "edit",
+      "port": "CLI",
+      "scope": "External HTML render candidate only if a trusted template beats Daily. Do not stack with OpenMotion.",
+      "paths": [
+        "packages/cli/src/commands/render.ts",
+        "CREDITS.md",
+        "packages/cli/package.json"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Node, headless browser, FFmpeg and template scripts require isolation. Check registry block notices.",
+      "assets": "CREDITS.md distinguishes map, font and shader attribution. No example assets shipped.",
+      "weights": null
+    },
+    {
+      "repository": "remotion-dev/remotion",
+      "github_id": 274495425,
+      "revision": "f7bf0e882db6f7b06e0069bb418c6792f1ec2473",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "edit",
+      "port": "PROGRAM",
+      "scope": "React composition would add a second runtime for the tested picture. Verify entity eligibility before use.",
+      "paths": [
+        "packages/renderer/src/render-media.ts",
+        "LICENSE.md"
+      ],
+      "code": "Remotion License",
+      "notice": "LICENSE.md",
+      "dependencies": "Remotion license. Individual and qualifying small entity exceptions. No assumption of eligibility. Chromium + Node + FFmpeg.",
+      "assets": "Check React template source, fonts, sound and reference footage separately.",
+      "weights": null
+    },
+    {
+      "repository": "sparkjsdev/spark",
+      "github_id": 989132343,
+      "revision": "99c8cfa7de41e0defa189397acca2e46071a9ddb",
+      "stage": 7,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "LIBRARY",
+      "scope": "Splat preview research only. No mesh or video conversion inferred.",
+      "paths": [
+        "src/index.ts",
+        "package.json"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Three.js peer, WebGL and GPU memory required. Check WASM dependencies independently.",
+      "assets": "Use owned captures only. No dataset or third-party splat rights assumed.",
+      "weights": null
+    },
+    {
+      "repository": "nexu-io/open-design",
+      "github_id": 1223170290,
+      "revision": "7f5c0c0d96313388847a0a3aa66a87b7fb6b020d",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "library",
+      "port": "DATA",
+      "scope": "Read template manifests and provenance into Creative Library. Keep local editors.",
+      "paths": [
+        "package.json"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "pnpm workspace + external agents. No desktop or provider installation.",
+      "assets": "Template, screenshot and brand rights independent of application code.",
+      "weights": null
+    },
+    {
+      "repository": "openai/plugins",
+      "github_id": 1172963839,
+      "revision": "9eb71b6f05d57134d5f7ec35875f9e6bf0338eb4",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "runtime",
+      "port": "DATA",
+      "scope": "Inspect a plugin manifest only. An application or MCP declaration grants no tool permissions.",
+      "paths": [
+        "plugins/remotion/.codex-plugin/plugin.json",
+        "README.md"
+      ],
+      "code": "No repository-wide grant established. Remotion plugin metadata says MIT",
+      "notice": null,
+      "dependencies": "No root license identified. No plugin install. Resolve each issuer and dependency.",
+      "assets": "Remotion plugin metadata says MIT. Check any included skills, assets and renderer terms separately.",
+      "weights": null
+    },
+    {
+      "repository": "openai/skills",
+      "github_id": 1103643573,
+      "revision": "49f948faa9258a0c61caceaf225e179651397431",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "library",
+      "port": "DATA",
+      "scope": "Deprecated catalog points to plugins. Resolve each skill path and issuer separately.",
+      "paths": [
+        "README.md",
+        "skills/.curated/cli-creator/LICENSE.txt"
+      ],
+      "code": "Individual terms. CLI Creator LICENSE.txt is Apache-2.0. No blanket grant.",
+      "notice": null,
+      "dependencies": "No root grant. Look for each LICENSE.txt before reuse. No installer invoked.",
+      "assets": "No packaged assets or scripts imported.",
+      "weights": null
+    },
+    {
+      "repository": "nexu-io/openmotion",
+      "github_id": 1235403234,
+      "revision": "056d8855a794922838407415eeeec470f2392a02",
+      "stage": 1,
+      "action": "ADAPT",
+      "boundary": "edit",
+      "port": "DATA",
+      "scope": "Use the plan-only output. Freeze 64 ASCII characters for requestId. Treat Studio status and persisted job state separately.",
+      "paths": [
+        "src/openapi/renders.ts",
+        "src/mcp/tool-dispatcher.ts",
+        "hyperframes.ts",
+        "docs/motion-md.md",
+        "packages/motion-package/cli.mjs",
+        "packages/motion-package/examples/product-story/scripts/plan.mjs",
+        "packages/motion-package/examples/product-story/LICENSE",
+        "package.json",
+        ".mcp.json",
+        "src/mcp/http-transport.ts",
+        "src/routes/exports.ts",
+        "src/services/export-service.ts",
+        "shared/project-validation.ts"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Example uses only Node file reads. App needs Node, HyperFrames and a browser. No cloud auth.",
+      "assets": "Product Story has its own Apache-2.0 LICENSE. No other templates, reference films or account materials cleared.",
+      "weights": null,
+      "component_test": "Pinned plan.mjs RU/EN and isolated validateStableRequestId. Consumed planner JSON in existing Daily. No active service."
+    },
+    {
+      "repository": "iart-ai/motion-skills",
+      "github_id": 1276940779,
+      "revision": "eaa73411fc299ef205c89ada88f0d74f018378d1",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "DATA",
+      "scope": "Reuse creative checks as ideas for original Director cards only. Preserve previous negative result.",
+      "paths": [
+        "skills.sync.json",
+        "skills/lower-thirds/SKILL.md",
+        "skills/motion-art-direction/SKILL.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Read sync manifest. Synced packs can have distinct terms and changing revisions.",
+      "assets": "No imported synced prompts, GIFs or example media.",
+      "weights": null
+    },
+    {
+      "repository": "arhen/motion-film",
+      "github_id": 1425728319,
+      "revision": "67b570001231dfcdfe3a5be7cb8c2b1e4f3349fb",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "edit",
+      "port": "DATA",
+      "scope": "Carry the proof-before-delivery checklist to Review. No mandatory renderer change.",
+      "paths": [
+        "skills/motion-film-deliver/SKILL.md",
+        "README.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Requires separate FFmpeg skill, Remotion and encoder. No installer.",
+      "assets": "Check skill sources and per-film assets separately.",
+      "weights": null
+    },
+    {
+      "repository": "itsmoeenahmad/project-motion-video",
+      "github_id": 1379572011,
+      "revision": "354fd375d29deea34aa9e60a2517bb74fee6c273",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "library",
+      "port": "DATA",
+      "scope": "Storyboard review before custom motion. Map to the existing plan version.",
+      "paths": [
+        "skills/project-motion-video/SKILL.md",
+        "README.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Remotion Studio dependency and external project access are out of scope.",
+      "assets": "No project screenshots, examples or customer statements cleared.",
+      "weights": null
+    },
+    {
+      "repository": "XiaoyeCodes/code-animation-prompts",
+      "github_id": 1438282469,
+      "revision": "2e6396abb45c2d183e91bc5a6583597411860217",
+      "stage": 5,
+      "action": "SKIP",
+      "boundary": "library",
+      "port": "REFERENCE",
+      "scope": "Use broad concepts such as rhythmic type or particles in independently authored cards. No import.",
+      "paths": [
+        "skills/code-animation-prompts/SKILL.md",
+        "LICENSE.md"
+      ],
+      "code": "Free sharing with no paid repackaging. Mixed third-party notices",
+      "notice": "LICENSE.md",
+      "dependencies": "Free-sharing terms prohibit packaging for sale. Some separate MIT subsets need per-item proof.",
+      "assets": "Mixed collection. Do not copy prompts, linked references or samples into a paid product.",
+      "weights": null
+    },
+    {
+      "repository": "oil-oil/oil-motion",
+      "github_id": 1326654671,
+      "revision": "e89f2344c6f532d3da2c71e66ddf84c801cc1662",
+      "stage": 5,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "DATA",
+      "scope": "Read motion budget and keyframe checklist for existing previz.",
+      "paths": [
+        "SKILL.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Python 3.10+, Pillow and FFmpeg. ZenMux calls and model routes disabled.",
+      "assets": "No external frames, model rights or keyframes assumed.",
+      "weights": null
+    },
+    {
+      "repository": "Leonxlnx/cinetic",
+      "github_id": 1393935935,
+      "revision": "3f7836b6b7b49f09c4b9768d8930b1ca8004164b",
+      "stage": 8,
+      "action": "ADAPT",
+      "boundary": "review",
+      "port": "DATA",
+      "scope": "Check presentation order and cadence beside the existing packet and audio checks.",
+      "paths": [
+        "skills/cinetic-studio/scripts/review.py",
+        "skills/cinetic-studio/scripts/motion.py"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Python + FFmpeg/ffprobe. NumPy motion tools outside this probe.",
+      "assets": "No example film, music, font or voice copied.",
+      "weights": null,
+      "component_test": "cadence() only with a pinned local ffprobe runner"
+    },
+    {
+      "repository": "greensock/GSAP",
+      "github_id": 5905330,
+      "revision": "5e6c35ff8eedea12d4f229129def635277d8b0f2",
+      "stage": 5,
+      "action": "SKIP",
+      "boundary": "edit",
+      "port": "REFERENCE",
+      "scope": "Retain existing versioned movement and opacity. Check competitive-tool restriction before product use.",
+      "paths": [
+        "src/gsap-core.js",
+        "package.json"
+      ],
+      "code": "GSAP Standard License",
+      "notice": null,
+      "dependencies": "GSAP Standard License. No bundle or visual animation tool grant inferred.",
+      "assets": "No demos imported.",
+      "weights": null
+    },
+    {
+      "repository": "lllyasviel/FramePack",
+      "github_id": 965159463,
+      "revision": "97fe5dbe06ac1f337ece08935b1076a35eefeeb9",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "generation",
+      "port": "API",
+      "scope": "Candidate image-to-video shot return only. Reuse earlier component trial.",
+      "paths": [
+        "demo_gradio.py"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "PyTorch, CUDA, Diffusers and offload. No new server or Windows capacity claim.",
+      "assets": "Reference still, encoders and model terms must all travel with the shot.",
+      "weights": "FramePackI2V_HY card has no clear license tag here. Hunyuan and text encoders need separate grants.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/lllyasviel/FramePackI2V_HY",
+          "revision": "86cef4396041b6002c957852daac4c91aaa47c79",
+          "license_tag": "UNKNOWN",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "zai-org/CogVideo",
+      "github_id": 497512032,
+      "revision": "7a1af7154511e0ce4e4be8d62faa8c5e5a3532d2",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "generation",
+      "port": "API",
+      "scope": "Check the chosen variant before an optional ComfyUI shot.",
+      "paths": [
+        "MODEL_LICENSE",
+        "README.md"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Large GPU and RAM footprint. Diffusers and remote code need independent review.",
+      "assets": "No prompts or demo clips.",
+      "weights": "CogVideoX-5b has custom terms. MODEL_LICENSE requires registration for commercial use and adds a monthly threshold. README separately lists 2B under Apache-2.0.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/zai-org/CogVideoX-5b",
+          "revision": "8fc5b281006c82b82d34fd2543d2f0ebb4e7e321",
+          "license_tag": "other",
+          "gated": false,
+          "notice": "LICENSE"
+        },
+        {
+          "url": "https://huggingface.co/zai-org/CogVideoX-2b",
+          "revision": "1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01",
+          "license_tag": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "Tencent-Hunyuan/HunyuanVideo",
+      "github_id": 895453957,
+      "revision": "4eda9cb44c3be82a6b9c4261897cb6bd3cfb084e",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "generation",
+      "port": "API",
+      "scope": "Reject standard native profile on the current GPU.",
+      "paths": [
+        "sample_video.py",
+        "README.md"
+      ],
+      "code": "Tencent Hunyuan Community License",
+      "notice": "LICENSE.txt",
+      "dependencies": "Reference 129-frame presets list 45 or 60 GB VRAM. Check CUDA build, offload and external models separately.",
+      "assets": "No examples or identity grant.",
+      "weights": "Tencent Hunyuan Community terms exclude EU, UK and South Korea. Check territory and scale first.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/tencent/HunyuanVideo",
+          "revision": "6204ad6aea1a77ff5aba337c88278bb9500eb37d",
+          "license_tag": "other",
+          "gated": false,
+          "notice": "LICENSE"
+        }
+      ]
+    },
+    {
+      "repository": "guoyww/AnimateDiff",
+      "github_id": 654930782,
+      "revision": "e92bd5671ba62c0d774a32951453e328018b7c5b",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "generation",
+      "port": "API",
+      "scope": "Use only an existing managed video graph with separately pinned motion module and base.",
+      "paths": [
+        "scripts/animate.py"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE.txt",
+      "dependencies": "CUDA + Diffusers + CLIP + VAE. No native Windows test.",
+      "assets": "No sample GIF, DreamBooth model or LoRA assumed.",
+      "weights": "Motion card says Apache-2.0. Base SD, LoRA and text encoder terms are independent.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/guoyww/animatediff",
+          "revision": "fdfe36afa161e51b3e9c24022b0e368d59e7345e",
+          "license_tag": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "Lightricks/LTX-Video",
+      "github_id": 891705470,
+      "revision": "50f0aef1297574a4b29acbdb874e3a363a6d5f2e",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "generation",
+      "port": "API",
+      "scope": "One scoped version per managed graph. Do not conflate LTX-Video and LTX-2.",
+      "paths": [
+        "inference.py",
+        "README.md"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "PyTorch, Transformers, CUDA and model-dependent offload. Verify adapter version on Windows.",
+      "assets": "No input stills or soundtracks cleared.",
+      "weights": "LTX-Video has version-specific terms. Verified Open RAIL-M for 2B 0.9.5 only. Review every variant and upscaler.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/Lightricks/LTX-Video",
+          "revision": "8984fa25007f376c1a299016d0957a37a2f797bb",
+          "license_tag": "other",
+          "gated": false,
+          "notice": "ltx-video-2b-v0.9.5.license.txt"
+        }
+      ]
+    },
+    {
+      "repository": "xinntao/Real-ESRGAN",
+      "github_id": 387326890,
+      "revision": "a4abfb2979a7bbff3f69f58f58ae324608821e27",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "review",
+      "port": "CLI",
+      "scope": "Evaluate tiled frame-only enhancement against a pinned Lanczos control. Do not launch the upstream video wrapper.",
+      "paths": [
+        "inference_realesrgan_video.py",
+        "requirements.txt",
+        "docs/model_zoo.md",
+        "realesrgan/utils.py"
+      ],
+      "code": "BSD-3-Clause",
+      "notice": "LICENSE",
+      "dependencies": "Python, Torch, BasicSR, OpenCV, optional face models. Wrapper can self-install, download and invoke shell commands.",
+      "assets": "No face enhancement or example media.",
+      "weights": "Model zoo links RealESRGAN_x2plus and x4plus. No independent checkpoint grant confirmed for those files.",
+      "model_evidence": "docs/model_zoo.md"
+    },
+    {
+      "repository": "k4yt3x/video2x",
+      "github_id": 122758193,
+      "revision": "7db9c18d6278bbad9c3eda0e4e4ae210f9a688eb",
+      "stage": 1,
+      "action": "CONNECT",
+      "boundary": "review",
+      "port": "CLI",
+      "scope": "Conditional external Video2X Vulkan CLI. One upscale port instead of bundling two backends.",
+      "paths": [
+        "tools/video2x/src/argparse.cpp",
+        "NOTICE",
+        "tools/video2x/src/validators.cpp"
+      ],
+      "code": "AGPL-3.0",
+      "notice": "LICENSE",
+      "dependencies": "AGPL executable boundary requires review. Windows Vulkan, ncnn, Real-ESRGAN Vulkan and FFmpeg have distinct terms. No binary found in checked roots.",
+      "assets": "No installer, samples or bundled models imported.",
+      "weights": "NOTICE describes component licenses. Resolve exact ncnn param and bin rights separately before use."
+    },
+    {
+      "repository": "facebookresearch/sam2",
+      "github_id": 835452752,
+      "revision": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "stage": 6,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "API",
+      "scope": "Compare mask stability on object occlusion. Preserve the existing manual board until a real miss is demonstrated.",
+      "paths": [
+        "sam2/build_sam.py",
+        "README.md"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Upstream recommends WSL. Torch with optional CUDA extension and cc_torch attribution. No system changes.",
+      "assets": "No automatic tracking of people. Demo fonts have separate OFL terms.",
+      "weights": "SAM 2.1 Hiera Large and repository checkpoints Apache-2.0. No acquired weights.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/facebook/sam2.1-hiera-large",
+          "revision": "665f8e2ad61cf5f53d65644ff27c8ee525124610",
+          "license_tag": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "bytedance/LatentSync",
+      "github_id": 901797250,
+      "revision": "a229c3948406bc2cf6eaf4873e662e70c6a04746",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "avatar",
+      "port": "API",
+      "scope": "Keep GitHub code separate from the pre-existing HF record. No lip-sync trial on this host.",
+      "paths": [
+        "scripts/inference.py",
+        "README.md"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Upstream specifies 8 GB for 1.5 and 18 GB for 1.6. CUDA, Whisper and scheduler dependencies.",
+      "assets": "Authorize likeness, voice and footage separately.",
+      "weights": "LatentSync-1.6 tagged OpenRAIL++. Check usage restrictions, base and Whisper separately.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/ByteDance/LatentSync-1.6",
+          "revision": "c42c7e6c8e9c213626389fa7d9a3c444b8536353",
+          "license_tag": "openrail++",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "hzwer/ECCV2022-RIFE",
+      "github_id": 312179734,
+      "revision": "5d8adbdd40e12c2c8f91930eff838aebe561c086",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "generation",
+      "port": "CLI",
+      "scope": "Only reconsider if current cadence processing fails an independently scored movement test.",
+      "paths": [
+        "inference_video.py"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Torch and bundled model code. Preserve original audio and timestamps. Separate FFmpeg rights.",
+      "assets": "No demo footage or copied audio.",
+      "weights": "No distinct permission confirmed for individual external train_log checkpoints."
+    },
+    {
+      "repository": "m-bain/whisperX",
+      "github_id": 576103395,
+      "revision": "8d8e43bf3698dd1df4b011c0f1a8dd1d468ae365",
+      "stage": 2,
+      "action": "REFERENCE",
+      "boundary": "asr",
+      "port": "LIBRARY",
+      "scope": "Word alignment and speaker proposals only. Compare boundary errors with faster-whisper without rewriting captions.",
+      "paths": [
+        "whisperx/diarize.py",
+        "whisperx/alignment.py"
+      ],
+      "code": "BSD-2-Clause",
+      "notice": "LICENSE",
+      "dependencies": "Torch, torchaudio, language alignment model and optional gated pyannote. Keep isolated from ASR runtime.",
+      "assets": "Consent for speaker attribution. Keep uncertain overlap and unmatched spans.",
+      "weights": "pyannote Community-1 is tagged CC-BY-4.0 with gated access. Check RU and EN alignment, Whisper and transitive checkpoints separately.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/pyannote/speaker-diarization-community-1",
+          "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+          "license_tag": "cc-by-4.0",
+          "gated": "auto"
+        }
+      ]
+    },
+    {
+      "repository": "mltframework/shotcut",
+      "github_id": 4118776,
+      "revision": "270251f96dabee689d995439e1e3b8787633a602",
+      "stage": 8,
+      "action": "REFERENCE",
+      "boundary": "timeline",
+      "port": "PROGRAM",
+      "scope": "Optional desktop validation via existing handoff. No embedded editor.",
+      "paths": [
+        "src/main.cpp"
+      ],
+      "code": "GPL-3.0",
+      "notice": "COPYING",
+      "dependencies": "Qt, MLT, FFmpeg and editor build licenses separate. No install.",
+      "assets": "Confirm source ranges, media links and mix rights after moving the project.",
+      "weights": null
+    },
+    {
+      "repository": "theatre-js/theatre",
+      "github_id": 15393566,
+      "revision": "6ea82b938ea49609489f6377ded693ccc6ee8f5b",
+      "stage": 7,
+      "action": "REFERENCE",
+      "boundary": "director",
+      "port": "DATA",
+      "scope": "Inspect timeline semantics only. Do not add a Studio editor.",
+      "paths": [
+        "packages/studio/package.json",
+        "packages/core/package.json"
+      ],
+      "code": "Core Apache-2.0, Studio AGPL-3.0-only",
+      "notice": "LICENSE",
+      "dependencies": "Core Apache-2.0. packages/studio/package.json is AGPL-3.0-only. Browser and renderer separate.",
+      "assets": "No sample choreography or visuals.",
+      "weights": null
+    },
+    {
+      "repository": "WyattBlue/auto-editor",
+      "github_id": 260117248,
+      "revision": "c2a1c6216f7b5863e14334d9d8e21ce7410e501a",
+      "stage": 2,
+      "action": "REFERENCE",
+      "boundary": "cuts",
+      "port": "CLI",
+      "scope": "Timing proposals only. Compare against word-safe cuts, background music and quiet dialogue.",
+      "paths": [
+        "src/analyze/audio.nim",
+        "README.md"
+      ],
+      "code": "Unlicense (source only)",
+      "notice": "LICENSE",
+      "dependencies": "Current Nim implementation. Release binaries can carry distinct licenses. Preserve audio layout.",
+      "assets": "Use permitted originals only. No automatic shortening.",
+      "weights": null
+    },
+    {
+      "repository": "Breakthrough/PySceneDetect",
+      "github_id": 20470449,
+      "revision": "0cf0f111081f9058404db359590bb40f1a1cd79b",
+      "stage": 2,
+      "action": "REFERENCE",
+      "boundary": "discovery",
+      "port": "LIBRARY",
+      "scope": "Compare ContentDetector only after a measured gap. Keep source PTS, fades and shot IDs.",
+      "paths": [
+        "scenedetect/detectors/content_detector.py",
+        "THIRD-PARTY.md"
+      ],
+      "code": "BSD-3-Clause",
+      "notice": "LICENSE",
+      "dependencies": "OpenCV, NumPy and THIRD-PARTY.md apply. Detector is separate from ASR.",
+      "assets": "Cut lists convey no source rights.",
+      "weights": null
+    },
+    {
+      "repository": "RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+      "github_id": 619521008,
+      "revision": "81eed5e8f68b6bed1789f682fe78cdd324495afc",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "speech",
+      "port": "PROGRAM",
+      "scope": "No voice conversion without a verified speaker grant and a model digest bound to the exact use.",
+      "paths": [
+        "webui.py",
+        "infer/vc/modules.py"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Torch + device-specific stack. Current repo has Python 3.12 requirements. No 3.11 claim or second WebUI.",
+      "assets": "Verify speaker identity, territory, purpose, duration and revocation. No example voices.",
+      "weights": "The card tag says MIT. The separate Chinese license file also says research use only. Hold commercial use pending clarification, even with voice consent.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/lj1995/VoiceConversionWebUI",
+          "revision": "e6d0c1a17da07c33557852f9dfa2bd44cc75737d",
+          "license_tag": "mit",
+          "gated": false,
+          "notice": "使用需遵守的协议-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "repository": "SWivid/F5-TTS",
+      "github_id": 869549554,
+      "revision": "51d0a029e9d36bdc5a06433a5a0f9cf64e734870",
+      "stage": 1,
+      "action": "SKIP",
+      "boundary": "speech",
+      "port": "CLI",
+      "scope": "Exclude pretrained commercial voice generation. Keep existing Piper and explicit consent.",
+      "paths": [
+        "src/f5_tts/infer/infer_cli.py",
+        "README.md"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Torch, vocoder, optional reference ASR and managed GPU. No implicit downloads.",
+      "assets": "Reference audio and identity consent are independent.",
+      "weights": "F5-TTS upstream pre-trained models CC-BY-NC-4.0 per card. No commercial route.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/SWivid/F5-TTS",
+          "revision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+          "license_tag": "cc-by-nc-4.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "hexgrad/kokoro",
+      "github_id": 915054134,
+      "revision": "dfb907a02bba8152ca444717ca5d78747ccb4bec",
+      "stage": 1,
+      "action": "REFERENCE",
+      "boundary": "speech",
+      "port": "LIBRARY",
+      "scope": "Only compare EN voice timing with a permitted voice. No native RU alias in the reviewed pipeline.",
+      "paths": [
+        "kokoro/pipeline.py"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Torch, Misaki and optional eSpeak NG with separate GPL terms. Block automatic HF fetch.",
+      "assets": "Voice packs and speaker permissions independent of base model.",
+      "weights": "Kokoro-82M tagged Apache-2.0. No blanket permission inferred for voices.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+          "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+          "license_tag": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "repository": "ACE-Music/ACE-Step",
+      "github_id": 974040574,
+      "alias": "ACE-Step/ACE-Step",
+      "revision": "2571b814cadfee592e10db0daa14a629148981e9",
+      "stage": 6,
+      "action": "REFERENCE",
+      "boundary": "speech",
+      "port": "API",
+      "scope": "Optional scored music stem. Keep a distinct source and license receipt.",
+      "paths": [
+        "acestep/pipeline_ace_step.py"
+      ],
+      "code": "Apache-2.0",
+      "notice": "LICENSE",
+      "dependencies": "Torch + Diffusers. Snapshot fetch blocked. No model or runtime installed.",
+      "assets": "Lyrics, identity, composition, samples and output rights separate.",
+      "weights": "ACE-Step-v1-3.5B card tagged Apache-2.0. Does not cover other generations or extra packs.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/ACE-Music/ACE-Step-v1-3.5B",
+          "revision": "82cd0d7b6322bd28cd4e830fe675ddb6180ce36c",
+          "license_tag": "apache-2.0",
+          "gated": false,
+          "alias": "ACE-Step/ACE-Step-v1-3.5B"
+        }
+      ]
+    },
+    {
+      "repository": "hkchengrex/MMAudio",
+      "github_id": 899859404,
+      "revision": "974010a026c731054592d8f777218bd9d85a6c24",
+      "stage": 6,
+      "action": "SKIP",
+      "boundary": "edit",
+      "port": "CLI",
+      "scope": "No monetized SFX using current checkpoints. Require a separately permitted stem and preserve the original mix.",
+      "paths": [
+        "demo.py",
+        "README.md",
+        "mmaudio/eval_utils.py"
+      ],
+      "code": "MIT",
+      "notice": "LICENSE",
+      "dependencies": "Torch, torchaudio, Synchformer and VAE weights. Upstream calls download_if_needed. Approximate 6 GB claim is not a safe budget.",
+      "assets": "Video use and rights to the sound are separate. No silent replacement of dialogue.",
+      "weights": "Published MMAudio checkpoints CC-BY-NC-4.0. No commercial trial.",
+      "cards": [
+        {
+          "url": "https://huggingface.co/hkchengrex/MMAudio",
+          "revision": "eb13a1a98fdbec91753775c57b074ccdfc60587c",
+          "license_tag": "cc-by-nc-4.0",
+          "gated": false
+        }
+      ]
+    }
+  ],
+  "viewer": {
+    "url": "https://cpp-3d-styles.petergostev.chatgpt.site/",
+    "sha256": "fd57ec71904b7e675859084a4b333c4ad27dfe6dc554b7982ef033707a790633",
+    "github_id": 1492916537,
+    "stage": 7,
+    "action": "REFERENCE",
+    "scope": "Public HTML manifest only. Resolve each candidate against a pinned recipe and rights before staging media."
+  }
+}
