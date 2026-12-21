@@ -39,6 +39,34 @@ is deferred, without installed acceptance.
 | Distribution | Social Hub schedules, receipts, budgets, decision bound to exact bytes | Mock routing only. Preserve WHOLE_PUBLICATION_UNAVAILABLE. Official accounts, scopes, quotas, consent, reconciliation and owner permission remain gates. |
 | Release | Loopback guards, local setup and backups | Test a separate installed profile. App and host stay on, stage choices repeat after restart. No clean-machine, Windows autostart, public release or revenue claim. |
 
+### Execution map for the first candidate
+
+~~~text
+ContentAccount ─ scoped ProviderRegistry → factory.tools/1 → Daily saved edition
+                                      ↓ explicit save
+Creative Library ← daily_export version + packet, source and capability SHA
+                                      ↓ explicit run + zero external budget
+Daily CPU lease → verify source and grants → TakeCache → FFmpeg → verified bytes
+                                      ↓ separate handoff
+EditDocument → Review render → exact download   |   no approval or delivery
+~~~
+
+| Contract | Implementation | Acceptance |
+| --- | --- | --- |
+| Local trusted tools | [registry](../factory/backend/ai/registry.py), [connections](../factory/backend/services/connection_tools.py) | [Scope, changed builds and prices](../tests/test_edit_workflow.py). No executable path, endpoint or key in client input. |
+| Saved execution | [form](../frontend/src/pages/DailyEditWorkflow.tsx), [API](../factory/backend/api/routes/social_daily.py), [binding](../factory/backend/services/edit_workflow.py) | [Browser fixtures](../frontend/e2e/daily-edit-workflow.spec.ts), then installed FFmpeg on a copy of an authorized edit. Switch 96 → 128, replay both, verify source, segment hashes, two jobs and two Review links. |
+| Shared execution | [queue](../factory/backend/jobs/queue.py), [assembly](../factory/backend/services/daily_assembly.py), [encoder](../factory/backend/creative/reference_cut.py) | [Assembly](../tests/test_daily_assembly.py), [Review](../tests/test_whole_review.py). No new stage, database migration, scheduler, model or external credential. |
+| Existing automation | [two slots](../factory/backend/services/social_daily.py), [story](../factory/backend/services/story_workflow.py), [account snapshot](../factory/backend/services/autopilot.py) | [Slots](../tests/test_daily_slots.py), [story](../tests/test_story_workflow.py). Keep scenario production independent of manual export. |
+| Publication gate | [whole Review](../factory/backend/services/whole_review.py), [Social Hub](../factory/backend/api/routes/social.py) | Never schedule or send a whole cut from this tool. Destination identity is independent of the production profile. |
+
+\`FACTORY_DAILY_EDIT_CONNECTIONS\` is an optional server-side map such as
+\`{"gaming":["ffmpeg-aac96","ffmpeg-aac128"],"food":[]}\`. When supplied,
+absent accounts have no local export connections. Without it both trusted
+profiles are available. The list is checked at binding, submission and worker
+dispatch. A catalog check identifies a build, not a successful encode. New
+adapters require explicit port, permission, cost and runtime checks. No MCP
+or remote adapter is inferred from this local capability.
+
 ### Snapshot of open work
 
 110 open PRs at discovery, 49 heads already ancestors of main. Earlier heads already reachable from main are SUPERSEDED for integration. Other pre-265 branches are DEFER pending a specific dependency.

@@ -336,7 +336,7 @@ def _cadence_filter(cadence, stream, duration):
 
 
 def _render(settings, frames, size, media, work, result_dir, narration=None, cancel=None, *,
-            cache=None, lines=None, banner=None, caption_position="bottom", cadence=None):
+            cache=None, lines=None, banner=None, caption_position="bottom", cadence=None, audio_kbps=None):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         refuse("CUT_FFMPEG_REQUIRED")
@@ -470,9 +470,12 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
             pads.append(f"[a{i}]")
         graph.append("".join(pads)+f"amix=inputs={len(pads)}:normalize=0,alimiter=latency=1[mix]")
         mix_args = ["-filter_complex", ";".join(graph), "-map", "[mix]"]
+    if audio_kbps is not None and audio_kbps not in (96, 128):
+        refuse("CUT_TOOL_UNAVAILABLE")
+    rate = ["-b:a", f"{audio_kbps}k"] if audio_kbps else []
     final = ffmpeg.run(encoder, ["-hide_banner", "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file",
         "-f", "concat", "-safe", "1", "-i", "scenes.txt", *audio_input,
-        "-map", "0:v:0", *mix_args, "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac",
+        "-map", "0:v:0", *mix_args, "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac", *rate,
         "-ar", "48000", "-ac", "1", "-t", "15", "-movflags", "+faststart", str(output)],
         cwd=work, timeout=60, cancel=cancel)
     _check_cancel(cancel)
@@ -489,7 +492,8 @@ def _render(settings, frames, size, media, work, result_dir, narration=None, can
 
 
 def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=None, cancel=None,
-               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom", cadence=None):
+               push_in_shots=(), lines=(), cache=None, partner_banner=None, caption_position="bottom", cadence=None,
+               audio_kbps=None):
     """Publish a new local directory only after verifying the bytes and rechecking current permission."""
     _check_cancel(cancel)
     if caption_position not in CAPTION_Y:
@@ -524,6 +528,8 @@ def create_cut(settings, engine, slug, packet, choices, out, *, narration_grant=
             extra["caption_position"] = caption_position
         if cadence is not None:
             extra["cadence"] = cadence
+        if audio_kbps is not None:
+            extra["audio_kbps"] = audio_kbps
         output = _render(settings, frames, size, media, work, result, narration, cancel, **extra)
         receipt = {"schema": "factory.reference-cut.v1", "method": "LOCAL_REFERENCE_EDIT",
                    "packet_sha256": packet["packet_sha256"], "entry_id": packet["entry_id"],

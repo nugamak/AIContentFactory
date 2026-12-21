@@ -9,6 +9,7 @@ import { useLocalCopy } from "./socialTools";
 import { socialPath } from "./socialTypes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
 import { DailyReturnedTake } from "./DailyReturnedTake";
+import { DailyEditWorkflow, type EditPin } from "./DailyEditWorkflow";
 import { DailyMotion, type MotionOffer } from "./DailyMotion";
 import { DailyComfyTake } from "./DailyComfyTake";
 import { DailyShotVoice, type SavedSpeech } from "./DailyShotVoice";
@@ -28,6 +29,7 @@ interface Segment {
   scene_id:string; action:"reuse"|"encode"; job_id:string; read_from_job:string|null; sha256:string; source_sha256:string
 }
 interface Receipt {
+  workflow?:EditPin;
   frames?:{scene_id:string;shot:number;sha256:string}[];
   segments?:Segment[]; sha256:string; size_bytes:number; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix";
   partner_banner?:{sha256:string;start_s:number;end_s:number} }
@@ -426,6 +428,14 @@ function AssemblyForm({root,slug,onUse,canUse,canReview,localTemplate}:Props) {
     {(job.isError||options.isError) && <Button variant="ghost" onClick={()=>{void job.refetch();void options.refetch();}}>
       {t("Обновить сведения","Refresh details")}</Button>}
     {problem && <p role="alert">{problem}</p>}
+    {ready && receipt && record.job_id && <>
+      {receipt.workflow && <p role="status">{t("Версия экспорта","Export version")} v{receipt.workflow.version} · AAC {receipt.workflow.audio_kbps} kb/s</p>}
+      <DailyEditWorkflow key={record.job_id} slug={slug} root={root} job={record.job_id} sha={receipt.sha256}
+        pin={receipt.workflow} disabled={disabled||review.isPending||importing} onJob={id=>{
+          setObservedId(id);setQueuedThroughReview(false);setRightsForJob(null);resetConfirmations();
+          void cache.invalidateQueries({queryKey:["daily-cut",root,id],exact:true});
+        }}/>
+    </>}
     {ready && receipt && <details key={record.job_id}>
       <summary>{t("Посмотреть готовую сборку", "Play the completed edit")}</summary>
       {record.job_id && <SegmentSummary job={record.job_id} receipt={receipt}/>}

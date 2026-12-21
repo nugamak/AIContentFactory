@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # Optional observation only. The publishing and Daily workers never read this flag.
     socpublic_enabled: bool = False
 
+    # None exposes only the bundled, offline edit profiles. Once configured, deny unlisted accounts.
+    daily_edit_connections: dict[str, list[str]] | None = None
+
     model_config = SettingsConfigDict(
         env_prefix="FACTORY_",
         env_file=PROJECT_ROOT / ".env",
