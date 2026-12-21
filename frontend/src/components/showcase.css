@@ -1,0 +1,15 @@
+.kd-models{min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.kd-models header{display:flex;align-items:center;gap:6px}
+.kd-models header span{flex:1}
+.kd-models button{background:#1b1e28;color:#e8eaed;border:1px solid #ffffff25;border-radius:14px;cursor:pointer;font:inherit;text-align:start;padding:9px}
+.kd-models header button{display:grid;place-items:center}
+.kd-models small{color:#aeb5c4;font-size:12px}
+.kd-films{display:flex;gap:12px;overflow-x:auto;scrollbar-width:thin;padding:4px 2px 10px;scroll-snap-type:x proximity}
+.kd-films button{flex:0 0 min(82%,272px);min-width:0;padding:0 0 14px;display:flex;gap:4px;flex-direction:column;scroll-snap-align:start}
+.kd-films button>*:not(svg){padding-inline:13px;width:100%;overflow-wrap:anywhere}
+.kd-films .wf-poster{width:100%;height:auto;aspect-ratio:2;border-radius:13px 13px 0 0;margin-bottom:8px;opacity:.84}
+.kd-films button:hover .wf-poster{opacity:1}
+.kd-films button[aria-pressed=true]{border-color:#ff5800;background:linear-gradient(145deg,#2c2526,#191921)}
+.kd-films button[aria-pressed=true] span{color:#ff854c}
+.kd-models button:focus-visible{outline:2px solid #ff854c;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){.kd-films .wf-poster{transition:opacity .16s ease}}

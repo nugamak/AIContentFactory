@@ -1,3 +1,5 @@
+import { ModelShowcase } from "./ModelShowcase";
+import { designPreview } from "../layout/QuickAccounts";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Laptop } from "lucide-react";
@@ -112,6 +114,7 @@ export function TaskSetup({ p }: { p: ProvidersResponse }) {
   const role = p.roles.roles.find(item => item.role === task);
   return <Card title={copy("Подбор по задаче", "Choose by task")} icon={<Laptop />}>
     <div className="stack-sm">
+      {designPreview && <ModelShowcase p={p} value={task} choose={select}/>}
       <label className="field">{copy("Что вы хотите сделать?", "What would you like to do?")}
         <select className="select" value={task} onChange={event => select(event.target.value)} style={{width:"100%", minWidth:0}}>
           <optgroup label={copy("На этом ПК · Daily", "On this PC · Daily")}>
