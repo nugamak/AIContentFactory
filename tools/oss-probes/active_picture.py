@@ -35,3 +35,36 @@ def picture_filter(width: int, height: int, factor: int) -> str:
     if (width, height) != (480, 854):
         scale += f",pad={480*factor}:{854*factor}:{x}:{y}:color=black"
     return scale
+
+
+def project_1080(rect: Layout) -> Layout:
+    """Map both saved luma edges from a 480x854 canvas, without recentring.
+
+    Only a full-width square-pixel 4:2:0 source rectangle is qualified here.
+    The input is the clean plate, with no burnt-in overlays or inferred crop.
+    """
+    if (not isinstance(rect, Layout) or any(type(n) is not int or n % 2 for n in rect)
+            or rect.x != 0 or rect.width != 480 or rect.height < 2
+            or rect.y < 0 or rect.y + rect.height > 854):
+        raise ValueError("expected an explicit full-width 4:2:0 rectangle inside 480x854")
+
+    def edge(y: int) -> int:
+        return (y * 1920 + 427) // 854
+
+    top = edge(rect.y)
+    return Layout(1080, edge(rect.y + rect.height) - top, 0, top)
+
+
+def anchored_1080_filter(rect: Layout) -> str:
+    """Fit a known clean plate at its projected coordinates before captions."""
+    w, h, x, y = project_1080(rect)
+    # 4:2:0 pad snaps an odd y down. Keep full vertical chroma resolution
+    # until positioning is complete, then return to the delivery format.
+    fmt = "yuv422p" if (y | h) & 1 else "yuv420p"
+    graph = f"scale={w}:{h}:flags=bicubic:{COLOR},format={fmt}"
+    if h != 1920:
+        graph += f",pad=1080:1920:{x}:{y}:color=black"
+    if fmt == "yuv422p":
+        # Area sampling shares the one mixed chroma row without ringing into the matte.
+        graph += f",scale=iw:ih:flags=area:{COLOR},format=yuv420p"
+    return graph + ",setsar=1"
