@@ -8,6 +8,7 @@ const film={title:label,category:label,id:"c01",origin:"LICENSED_DEMO",author:"E
 test("an explicit reviewed bundle is required",()=>{
   assert.equal(showcase([film,film]).length,1);
   assert.equal(showcase(null).length,0);
+  assert.equal(showcase(Array.from({length:15},(_,i)=>({...film,id:"large"+i})),12).length,12);
   for(const field of Object.keys(film)) assert.deepEqual(showcase([{...film,[field]:null}]),[],field);
   for(const flag of [{publicDisplay:1},{disabled:true},{origin:"REFERENCE_ONLY"},{license:"x"},{id:"../bad"},{seconds:-1}])
     assert.deepEqual(showcase([{...film,...flag}]),[]);

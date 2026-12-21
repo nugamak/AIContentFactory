@@ -53,16 +53,25 @@ function watch(root: HTMLElement, automatic: boolean) {
     }
     chosen.forEach(start);
   }
+  const posters = new IntersectionObserver(entries => {
+    for(const entry of entries) if(entry.isIntersecting) {
+      const video=entry.target as HTMLVideoElement;
+      if(video.dataset.poster) video.poster=video.dataset.poster;
+      posters.unobserve(video);
+    }
+  }, {rootMargin:"360px 0px"});
   const observer = new IntersectionObserver(entries => {
     for (const e of entries) {
-      const slot = slots.find(s => s.tile === e.target)!;
+      const slot = slots.find(s => s.video === e.target)!;
       slot.ratio = e.intersectionRatio;
       if (e.isIntersecting) slot.tile.classList.add("kw-seen");
     }
     sync();
   }, {threshold:[0,.32,.55,.8,1]});
   for (const s of slots) {
-    observer.observe(s.tile);
+    posters.observe(s.video);
+    observer.observe(s.video);
+    s.video.addEventListener("error", () => { s.failed = s.stopped = true; stop(s); sync(); }, options);
     s.button.addEventListener("click", () => {
       if (s.pending || !s.video.paused) {
         s.manual = false;
@@ -82,6 +91,7 @@ function watch(root: HTMLElement, automatic: boolean) {
   window.addEventListener("pagehide", () => slots.forEach(stop), options);
   window.addEventListener("pageshow", sync, options);
   return () => {
+    posters.disconnect();
     observer.disconnect();
     controller.abort();
     for (const s of slots) { stop(s); s.video.removeAttribute("src"); s.video.load(); }
@@ -103,7 +113,7 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  const cards = showcase(items);
+  const cards = showcase(items,12);
   const ru = lang === "ru";
   useEffect(() => {
     if (root.current) return watch(root.current, auto);
@@ -125,7 +135,7 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
       const start = (ru ? "Воспроизвести · " : "Play · ") + title;
       return <article data-reel={r.id} key={r.id} className={"kw-" + r.ratio}>
         <div className="kw-stage">
-          <video poster={r.poster} data-src={r.preview} muted loop playsInline preload="none" aria-label={title} />
+          <video data-poster={r.poster} data-src={r.preview} muted loop playsInline preload="none" aria-label={title} />
           <span className="kw-index">{String(i+1).padStart(2,"0")} / {r.category[lang]}</span>
           <div className="kw-caption"><h3>{title}</h3>
             <span>{r.origin === "KADRDECK_GENERATED" ? "KadrDeck" : r.author} · {Math.ceil(r.seconds)} {ru ? "с" : "s"}</span>
@@ -136,7 +146,7 @@ export function ReelWall({ items, lang }: { items: Reel[]; lang: "ru" | "en" }) 
         </div>
         <div className="kw-by"><a href={link(r.source)} target="_blank" rel="noopener noreferrer">{r.author} <ArrowUpRight/></a>
           <a href={link(r.license)} target="_blank" rel="noopener noreferrer">{r.evidence}</a>
-          <span>{ru ? "Фрагмент без звука" : "Silent excerpt"}</span></div>
+          <span>{ru ? "Фрагмент и постер · без звука" : "Silent excerpt and still"}</span></div>
       </article>;
     })}</div>
   </section>;

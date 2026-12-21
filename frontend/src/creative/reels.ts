@@ -41,7 +41,7 @@ function localized(value: unknown): value is Label {
 
 // Only the publisher's reviewed, packaged manifest can use this path.
 // No browser preference, dropped file or account manifest grants public rights.
-export function showcase(value: unknown): Reel[] {
+export function showcase(value: unknown, limit: 8 | 12 = 8): Reel[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   return value.filter((r: Reel) => {
@@ -57,7 +57,7 @@ export function showcase(value: unknown): Reel[] {
         ![r.author,r.evidence].every(s => typeof s === "string" && s.trim().length)) return false;
     seen.add(r.id);
     return true;
-  }).slice(0,8);
+  }).slice(0,limit === 12 ? 12 : 8);
 }
 
 export function localFile(file: { type: string; size: number; name: string }) {

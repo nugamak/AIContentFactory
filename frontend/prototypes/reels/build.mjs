@@ -15,7 +15,7 @@ const read = file => {
   return readFileSync(path);
 };
 const manifest = JSON.parse(read("Showcase.json").toString("utf8"));
-const cards = showcase(manifest);
+const cards = showcase(manifest,12);
 if (!cards.length || cards.length !== manifest.length) throw Error("Review all rights and active assets before building.");
 for (const row of cards) {
   for (const [file,hash] of [[row.preview,row.previewHash],[row.poster,row.posterHash]]) {
@@ -35,5 +35,6 @@ const css = output.find(asset => asset.fileName.endsWith(".css")).source;
 const code = output.find(item => item.type === "chunk").code.replace(/<\/script/gi,"<\\/script");
 const data = JSON.stringify(cards).replaceAll("<","\\u003c");
 const scripts = '<script id="approved-reels" type="application/json">'+data+"</script><script>"+code+"</script>";
+// The local study must be able to display packaged WebP files. Never edit a served policy here.
 const html = study.replace("</head>",()=>"<style>"+css+"</style></head>").replace("</body>",()=>scripts+"</body>");
 writeFileSync(join(dir,"Landing-study.html"),html,{flag:"wx"});
