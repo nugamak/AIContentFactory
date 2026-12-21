@@ -1,3 +1,4 @@
+import { useGlassLens } from "./QuickAccounts";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -18,6 +19,7 @@ type RailProps = { label: string; current: string; nested?: boolean; children: R
 export function AccountRail({ label, current, nested, children }: RailProps) {
   const { t } = useI18n();
   const viewport = useRef<HTMLDivElement>(null);
+  useGlassLens(viewport, current, ".account-rail__items");
   const [overflow, setOverflow] = useState(false);
 
   const page = useRef({ first: 0, last: 0 });
