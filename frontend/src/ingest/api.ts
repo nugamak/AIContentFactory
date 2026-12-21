@@ -5,6 +5,11 @@ import type { FinalizeAttempt, RunJob, StagedUpload, StartedRun } from "./types"
 const runs = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}/pipeline-runs`;
 const upload = (slug: string, id: string) => `${runs(slug)}/uploads/${encodeURIComponent(id)}`;
 
+export function checkOriginal(slug: string, id: string, signal: AbortSignal) {
+  return api<{ linked: boolean; original_run_id: string | null }>(
+    runs(slug) + "/youtube-originals/" + encodeURIComponent(id), "GET", undefined, { signal });
+}
+
 export function reserveUpload(slug: string, file: File, signal: AbortSignal) {
   return api<{ upload_id: string }>(`${runs(slug)}/uploads`, "POST", { name: file.name, size: file.size }, { signal });
 }

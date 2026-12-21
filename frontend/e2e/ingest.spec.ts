@@ -157,6 +157,53 @@ test("FIXTURE stale duplicate rights require fresh confirmation and a different 
 });
 
 
+test("FIXTURE check a copied result before uploading, clear the hit on change and submit only a clean link", async ({ page }) => {
+  await useLanguage(page, "en");
+  const calls: string[] = [];
+  const starts: unknown[] = [];
+  await page.route(url => url.pathname.startsWith(api), route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice(api.length);
+    calls.push(path + url.search);
+    if (path === "/youtube-originals/Ab3_567-901") return route.fulfill({ json: { linked: true, original_run_id: "first" } });
+    if (path === "/youtube-originals/Ab3_567-902") return route.fulfill({ json: { linked: false, original_run_id: null } });
+    if (path === "/first/review") return route.fulfill({ json: { id: "first", state: "COMPLETED", counts: { reviewable: 1 } } });
+    if (path === "/uploads") return route.fulfill({ json: { upload_id: "fresh" } });
+    if (path === "/uploads/fresh") return route.fulfill({ json: { duplicate: null } });
+    if (!path) starts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: { detail: { code: "YOUTUBE_ORIGINAL_LINKED", original_run_id: "other" } } });
+  });
+  await page.goto("/a/gaming/overview");
+  const input = page.getByLabel("YouTube video or Instagram");
+  const lookup = page.getByRole("button", { name: "Check for an existing original" });
+  const watch = "https://www.youtube.com/watch?v=Ab3_567-90";
+  await input.fill(watch + "1&pp=abc&v=Ab3_567-902");
+  await expect(lookup).toHaveCount(0);
+  await input.fill(watch + "1&pp=" + "a".repeat(150) + "%3D");
+  await lookup.click();
+  await page.getByRole("button", { name: "Show the original run without processing again" }).click();
+  const review = page.getByRole("link", { name: "Open this run in Review" });
+  await expect(review).toHaveAttribute("href", "/a/gaming/review?run=first");
+  await page.getByLabel("Choose a video file").setInputFiles(file);
+  const upload = page.getByRole("button", { name: "Upload video" });
+  await expect(upload).toBeDisabled();
+  expect(calls[0]).toBe("/youtube-originals/Ab3_567-901");
+  expect(calls).not.toContain("/uploads");
+  await input.fill(watch + "2&pp=ignored");
+  await expect(review).toHaveCount(0);
+  await lookup.click();
+  await expect(page.getByText(/No original linked/)).toBeVisible();
+  await upload.click();
+  await page.getByLabel("Source rights").selectOption("OWN");
+  await page.getByLabel("Basis for use").fill("Test fixture");
+  await page.getByRole("checkbox", { name: "I confirm these rights for this run." }).check();
+  await page.getByRole("button", { name: "Start S1 processing" }).click();
+  await expect(page.getByText(/No new processing started/)).toBeVisible();
+  expect(starts).toHaveLength(1);
+  expect(starts[0]).toMatchObject({ youtube_url: watch + "2" });
+  expect(JSON.stringify([calls, starts])).not.toContain("pp=");
+});
+
 test("FIXTURE external YouTube search and the declared link stay separate from a provider call", async ({ page }) => {
   await useLanguage(page, "en");
   const starts: unknown[] = [];
