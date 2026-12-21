@@ -30,18 +30,30 @@ def _pin(key, row):
     return {"id": key, "version": row.version, "sha256": row.digest}
 
 
-def _document(account, profile, frozen):
-    policy = profile["automation"]
+def eligible(frozen, required_voice=None):
     plan = frozen["document"]
     shots = plan["shots"]
     actor = plan["character"]
     voice = actor and actor["payload"].get("avatar_voice")
-    if (plan["plan"]["ratio"] != "9:16" or plan["plan"]["language"] != "ru"
+    return not (plan["plan"]["ratio"] != "9:16" or plan["plan"]["language"] != "ru"
             or plan.get("second_character") or not voice or not voice.startswith("piper-")
             or actor["payload"].get("person") != "fictional" or len(shots) != 3
             or any(s["operation"] != "direct" or s["references"] or
-                   (s["start_s"], s["end_s"]) != (5*i, 5*i+5) for i, s in enumerate(shots))):
+                   (s["start_s"], s["end_s"]) != (5*i, 5*i+5) for i, s in enumerate(shots))) and (
+                    required_voice is None or voice == required_voice)
+
+
+def template(frozen):
+    if not eligible(frozen):
         daily.fail("EPISODE_UNSUPPORTED_TEMPLATE", 422)
+    actor = frozen["document"]["character"]
+    return actor, actor["payload"]["avatar_voice"]
+
+
+def _document(account, profile, frozen):
+    policy = profile["automation"]
+    plan = frozen["document"]
+    actor, voice = template(frozen)
     return {
         "schema": "daily-story/1", "account_id": account, "profile_version": profile["version"],
         "steps": LANE, "ports": PORTS, "topics": profile["topics"], "timezone": profile["timezone"],

@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import connection_tools, edit_workflow, studio_graph
+from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph
 from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
@@ -175,6 +175,53 @@ def prepare_assignment(slug: str, body: Assignment, request: Request):
 class Day(Body):
     day: date
     expected_version: Version
+
+
+class StudioEpisodeSave(Assignment):
+    graph: studio_episode.Board
+    expected_version: Annotated[StrictInt, Field(ge=0)]
+    profile_version: Annotated[StrictInt, Field(ge=0)]
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+class EpisodePin(Body):
+    id: studio_graph.KEY
+    version: Version
+    sha256: Digest
+
+
+class StudioEpisodeStart(Body):
+    pin: EpisodePin
+    confirmed: StrictBool
+    rights_confirmed: StrictBool
+    max_external_cost_usd_micros: Annotated[StrictInt, Field(ge=0, le=0)]
+
+
+STORY_GRAPHS = ROOT + "/story-workflow/graphs"
+
+
+@router.get(STORY_GRAPHS)
+def episode_history(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_episode.history, request.app.state.engine, slug)
+
+
+@router.post(STORY_GRAPHS)
+def save_episode(slug: str, body: StudioEpisodeSave, request: Request):
+    return _call(studio_episode.save, request.app.state.engine, slug, body)
+
+
+@router.get(STORY_GRAPHS + "/run")
+def episode_trace(slug: str, request: Request, response: Response,
+                  id: studio_graph.KEY, version: Annotated[int, Query(ge=1, le=2147483647)], sha256: Digest):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_episode.trace, request.app.state.engine, request.app.state.settings, slug,
+                 {"id": id, "version": version, "sha256": sha256})
+
+
+@router.post(STORY_GRAPHS + "/run")
+def run_episode(slug: str, body: StudioEpisodeStart, request: Request):
+    return _call(studio_episode.launch, request.app.state.engine, request.app.state.settings, slug, body)
 
 
 class StoryBinding(Body):

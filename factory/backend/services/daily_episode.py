@@ -23,7 +23,7 @@ from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
-from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, studio_graph, whole_review
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, studio_episode, studio_graph, whole_review
 from factory.backend.services import social_daily as daily, story_workflow
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
@@ -98,7 +98,7 @@ def project_context(engine, slug, entry_id):
         return {**body, "context_sha256": hash_payload(body)}
 
 
-def enqueue_in_profile(conn, account, slug, row, profile):
+def enqueue_in_profile(conn, account, slug, row, profile, *, studio_cycle=None):
     existing = conn.execute(_query(account, row["id"])).mappings().one_or_none()
     if existing:
         return existing["id"]
@@ -108,6 +108,10 @@ def enqueue_in_profile(conn, account, slug, row, profile):
     payload = {"account": account, "slug": slug, "entry_id": row["id"], "profile_version": profile["version"],
                "template_id": row["plan_id"], "template_version": row["plan_version"],
                "template_sha256": row["plan_sha256"], "brief": row["brief"], "policy": profile["automation"]}
+    if studio_cycle:
+        payload["cycle_sha256"] = studio_cycle
+        payload["studio_grant"] = {"rights_confirmed": True, "audio_intent": "AUDIBLE",
+                                   "external_cost_micros": 0, "scope": "LOCAL_REVIEW"}
     return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
         idempotency_key=hash_payload([STAGE, account, row["id"]]))).job_id
 
@@ -269,6 +273,10 @@ def _fence(ctx, conn):
         daily.fail("EPISODE_ACCOUNT_CHANGED")
     if p.get("approved_assembly_job") or p.get("motion"):
         return
+    if studio_episode.PIN in p["brief"] or "studio_grant" in p:
+        studio_episode.fence(conn, ctx)
+        if not p["profile_version"]:
+            return
     story_workflow.verify_job(conn, p)
     profile = daily._profile(conn, p["account"])
     if not profile or not profile["enabled"]:
@@ -358,6 +366,9 @@ def _freeze(ctx, state, packet, proposal):
                                           payload=frozen, digest=hash_payload(frozen)))
         brief = daily.make_brief(p["account"], date.fromisoformat(row["day"]), frozen, [p["brief"]["topic"]],
                                  p["brief"]["timezone"])
+        if studio_episode.PIN in row["brief"]:
+            brief[studio_episode.PIN] = row["brief"][studio_episode.PIN]
+            brief["frozen_episode"] = True
         if row["brief"].get("monetization"):
             brief["monetization"] = row["brief"]["monetization"]
             brief["frozen_episode"] = True
@@ -393,8 +404,8 @@ def _line(ctx, packet, scene):
         try:
             audio = speech.synthesize(*args, **({"recipe": recipe} if recipe else {}))
         except speech.LineOverrun:
-            if (p["policy"].get("continuity") != daily_script.local_script.SMOOTH
-                    or recipe != speech.piper_speech.ARTICULATE_LINE):
+            allow_normal = p["policy"].get("continuity") == daily_script.local_script.SMOOTH or "studio_grant" in p
+            if not allow_normal or recipe != speech.piper_speech.ARTICULATE_LINE:
                 raise
             ctx.check_cancelled()
             recipe = speech.piper_speech.NORMAL_PACE
@@ -481,6 +492,10 @@ def _prepare_assembly(ctx, state, packet, shots, choices, *, fence):
             line["visual_sha256"] = choices[scene]
     else:
         _record_lines(ctx, state, packet, shots, choices)
+        if "studio_grant" in p:
+            _check_recordings(ctx, state, packet, shots)
+            if any(line.get("visual_sha256") != choices[key] for key, line in state["lines"].items()):
+                daily.fail("EPISODE_SCENE_CHANGED")
     body = {"confirmed": True, "packet_sha256": packet["packet_sha256"],
             "choices": [choices[s["scene_id"]] for s in shots], "narration": None,
             "lines": list(state["lines"].values()), "partner_banner": p["policy"].get("partner_banner")}

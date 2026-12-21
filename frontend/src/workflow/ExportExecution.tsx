@@ -158,7 +158,7 @@ function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;res
   </>;
 }
 
-function ReviewTarget({slug,review,expected}:{slug:string;review:Review;expected?:string}) {
+export function ReviewTarget({slug,review,expected}:{slug:string;review:Review;expected?:string}) {
   const t = useLocalCopy();
   const path = "/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(review.item_id);
   const master = useQuery({queryKey:["studio-render",slug,review.item_id,review.edit_version_id],gcTime:0,retry:false,

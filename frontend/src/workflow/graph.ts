@@ -103,6 +103,16 @@ export function create(preset: Flow["preset"], t: Text): Flow {
     },
   };
 }
+export function localEpisode(t: Text): Flow {
+  const flow = create("story", t);
+  flow.name = "Qwen → Wan → Piper → Review";
+  for (const step of flow.graph.nodes) {
+    if (step.kind === "script") step.setting = "2";
+    if (step.kind === "video") step.setting = "1";
+  }
+  return flow;
+}
+
 export function dailyGraph(t: Text): Flow {
   const flow = create("blank", t);
   const lane: Kind[] = ["assembly", "finalize", "review"];

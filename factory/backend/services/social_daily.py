@@ -419,7 +419,7 @@ def assign_once(engine, slug, day, plan_id, version, digest, timezone, confirmed
         return _dto(conn, _assign_once_in(conn, account, day, plan_id, version, frozen, timezone))
 
 
-def _assign_once_in(conn, account, day, plan_id, version, frozen, timezone, *, launch_origin=None):
+def _assign_once_in(conn, account, day, plan_id, version, frozen, timezone, *, launch_origin=None, topic=None):
     digest = frozen["sha256"]
     previous = _entry_for_day(conn, account, day)
     if previous is not None:
@@ -431,7 +431,7 @@ def _assign_once_in(conn, account, day, plan_id, version, frozen, timezone, *, l
         # A saved profile owns the schedule, even while paused.
         fail("DAILY_USE_SAVED_PROFILE")
     instant = scheduled_utc(f"{day}T12:00", timezone)
-    brief = make_brief(account, day, frozen, [], timezone)
+    brief = make_brief(account, day, frozen, [topic] if topic else [], timezone)
     if launch_origin is not None:
         brief["launch_origin"] = launch_origin
     return _store_entry(conn, account, day, 0, plan_id, version, digest, instant, brief)

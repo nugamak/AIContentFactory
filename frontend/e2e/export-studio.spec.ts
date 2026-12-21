@@ -191,3 +191,63 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   expect(posts).toEqual([path,path+"/run"]);
   expect(errors).toEqual([]);
 });
+
+test("FIXTURE topic graph pins the account and opens only the bound master after a lost response",async({page})=>{
+  const {control,posts,render,errors}=await setup(page);
+  const a=control.items[0]!;
+  const route=root+"/story-workflow/graphs";
+  const topic="Лиса на лесной тропе";
+  const plan={name:"Winter",id:"plan",version:4,sha256:"8".repeat(64)};
+  const history={account_id:a.id,timezone:"UTC",profile_version:0,plans:[plan],versions:[] as object[]};
+  let saved:Record<string,unknown>={}, started=false;
+  await page.route("**/story-workflow/graphs**",async r=>{
+    const req=r.request(),url=new URL(req.url());
+    if(req.method()==="POST"){
+      posts.push(url.pathname);
+      const b=req.postDataJSON();
+      if(url.pathname===route) {
+        expect(b).toMatchObject({plan_id:plan.id,plan_version:4,plan_sha256:plan.sha256,expected_version:0,max_external_cost_usd_micros:0});
+        expect(b.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["idea","script","frames","video","voice","edit","review"]);
+        expect(b.graph.nodes[0].note).toBe(topic);
+        expect(b.graph.nodes[1].setting).toBe("2");
+        expect(b.graph.nodes[3].setting).toBe("1");
+        saved={id:b.graph.flow_id,version:1,sha256:pin.sha256};
+        const v={...saved,graph:b.graph,account_id:a.id,topic,plan,day:b.day,timezone:"UTC",voice:"piper-denis-ru/1"};
+        history.versions.push(v);
+        return r.fulfill({json:v});
+      }
+      expect(b).toEqual({pin:saved,confirmed:true,rights_confirmed:true,max_external_cost_usd_micros:0});
+      started=true;
+      return r.abort();
+    }
+    if(url.pathname===route) return r.fulfill({json:history});
+    expect(url.searchParams.get("id")).toBe(saved.id);
+    expect(url.searchParams.get("sha256")).toBe(pin.sha256);
+    return r.fulfill({json:{schema:"studio-episode-run/1",account_id:a.id,slug:"gaming",pin:saved,
+      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(started?{state:"COMPLETED",phase:"READY",
+        job_id:"topic-job",entry_id:"edition",recordings:3,master:"master1",master_sha256:"6".repeat(64),review}:{})}});
+  });
+  await page.goto("/a/gaming/workflow-studio");
+  await page.getByRole("button",{name:"Episode from topic"}).click();
+  await page.locator('.wf-tile[data-kind="idea"]').click();
+  await page.getByLabel("What is your video about?").fill(topic);
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await page.getByLabel("Daily plan").selectOption({index:1});
+  await page.getByRole("button",{name:"Save episode"}).click();
+  await page.getByRole("link",{name:"Open episode"}).click();
+  const launch=page.getByRole("button",{name:"Run to Review"});
+  await expect(launch).toBeDisabled();
+  await page.getByRole("checkbox",{name:/confirm rights/}).check();
+  await launch.click();
+  await expect(page.getByRole("link",{name:"Open job in Queue"})).toHaveAttribute("href","/queue?account=gaming&job=topic-job");
+  const link=page.getByRole("link",{name:"Open master in Review"});
+  await expect(link).toHaveAttribute("href",master);
+  await page.reload();
+  await expect(link).toHaveAttribute("href",master);
+  render.artifact_id="different";
+  await page.reload();
+  await expect(page.getByText("Review version could not be verified.")).toBeVisible();
+  await expect(link).toHaveCount(0);
+  expect(posts).toEqual([route,route+"/run"]);
+  expect(errors).toEqual([]);
+});

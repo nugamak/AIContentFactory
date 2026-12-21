@@ -52,6 +52,7 @@ import {
   copyFlow,
   create,
   dailyGraph,
+  localEpisode,
   insert,
   ports,
   keyFor,
@@ -102,6 +103,7 @@ type Props = {
   feed: Feed;
   initialLanguage: Lang;
   switchTo: (slug: string) => void;
+  episodeBinding?: (input: import("./GraphBinding").CheckedGraph) => ReactNode;
   graphBinding?: (input: import("./GraphBinding").CheckedGraph) => ReactNode;
   storyBinding?: (input: import("./StoryBinding").CheckedStory) => ReactNode;
 };
@@ -175,7 +177,7 @@ function Templates({ t, start }: { t: Text; start: (k: Template) => void }) {
   );
 }
 
-export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, graphBinding }: Props) {
+export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, graphBinding, episodeBinding }: Props) {
   const { account: a, accounts } = feed;
   const [language, setLanguage] = useState<Lang | null>(() =>
     loadLocal("wf.lang") === "en" ? "en" : loadLocal("wf.lang") === "ru" ? "ru" : null,
@@ -684,6 +686,13 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
         const checked = last && last.check?.length === 0 && !failed && JSON.stringify(last.graph) === JSON.stringify(g)
           && !g.nodes.some(n => previews.current[n.id]);
         const lane = checked ? projectStory(last.graph, t) : null;
+        if (!issues.length && first?.kind === "idea" && feed.live && episodeBinding &&
+            g.nodes.some(n => n.kind === "script" && n.setting === "2")) {
+          return checked && last ? episodeBinding({graph:last.graph,revision:last.number,flowId:flow.id,t,
+            fresh:()=>!failed && loadLocal(keyFor(a.id)) === stored.current}) :
+            <p role="alert">{t("Сохраните изменения и проверьте граф без локальных превью.",
+                               "Save changes and check the graph without local previews.")}</p>;
+        }
         const detail = g.nodes.find((n) => ["video", "source", "scene"].includes(n.kind));
         return (
           <div className="wf-stack">
@@ -906,6 +915,12 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
                   </p>
                 </div>
                 <div className="stack-sm">
+                  {feed.live && episodeBinding && <>
+                    <button className="hot" disabled={failed} onClick={()=>open(localEpisode(t),true)}>
+                      {t("Выпуск из темы","Episode from topic")}
+                    </button>
+                    <a className="btn" href="?view=episodes">{t("Мои выпуски","Saved episodes")}</a>
+                  </>}
                   {feed.live && graphBinding && <button className="hot" disabled={failed} onClick={()=>open(dailyGraph(t),true)}>
                     {t("Граф Daily → Review","Daily → Review graph")}
                   </button>}
