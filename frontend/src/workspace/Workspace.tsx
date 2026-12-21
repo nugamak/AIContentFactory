@@ -1,5 +1,5 @@
 import { Agent } from "./Agent";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLibrary } from "./library";
 import { ArrowUpRight, ArrowRight, Search, Sparkles, Layers3, Folder, Cpu, FileVideo, Radio, History, CalendarDays, Cable } from "lucide-react";
@@ -51,6 +51,7 @@ function Skills({slug}:{slug:string}) {
   const categories=[t("Все","All"),t("Видео","Video"),t("Звук","Audio"),t("Монтаж","Editing")];
   const [group,select]=useState(0);
   const [search,filter]=useState("");
+  const searchField = useRef<HTMLInputElement>(null);
   const cards=[
     ["short",1,t("Вертикальный ролик","Vertical short"),t("Три сцены по 5 секунд. Начните с идеи и персонажа.","Three five-second scenes. Start with a brief and character."),"creative-library","9:16"],
     ["cut",3,t("Нарезка из видео","Cut a long video"),t("Загрузите исходник с правами и выберите фрагменты в Review.","Import a licensed file and choose clips in Review."),"overview","S1"],
@@ -61,10 +62,17 @@ function Skills({slug}:{slug:string}) {
   ] as const;
   const shown=cards.filter(row=>(!group||row[1]===group)&&row.slice(2).join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return <>
-    <div className="desk-tools"><label><Search aria-hidden/><input type="search" aria-label={t("Поиск сценариев","Search skills")} placeholder={t("Найти сценарий","Find a skill")} value={search} onChange={e=>filter(e.target.value)}/></label>
+    <div className="desk-tools"><label><Search aria-hidden/><input ref={searchField} type="search" aria-label={t("Поиск сценариев","Search skills")} placeholder={t("Найти сценарий","Find a skill")} value={search} onChange={e=>filter(e.target.value)}/></label>
       {categories.map((c,i)=><button type="button" key={c} aria-pressed={group===i} onClick={()=>select(i)}>{c}</button>)}
     </div>
-    {!shown.length && <p role="status">{t("Нет совпадений. Измените запрос или категорию.","No matches. Change your search or category.")}</p>}
+    {!shown.length && <div className="row wrap">
+      <p role="status">{t("Нет совпадений. Измените запрос или категорию.","No matches. Change your search or category.")}</p>
+      <button type="button" className="btn" onClick={()=>{
+        filter("");
+        select(0);
+        searchField.current?.focus();
+      }}>{t("Сбросить фильтры","Reset filters")}</button>
+    </div>}
     <div className="desk-grid">{shown.map(([id,,title,detail,route,badge])=><article key={id}>
       <div className={"desk-art art-"+id} aria-hidden="true"><div>{Array.from({length:24},(_,i)=><i key={i} style={{height:(14+Math.round(Math.abs(Math.cos(i*0.49)*Math.sin(0.13*i))*85))+"%"}}/>)}</div><b>{badge}</b></div>
       <h2>{title}</h2><p>{detail}</p>
