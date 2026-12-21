@@ -53,3 +53,16 @@ def test_inventory_refuses_shadow_records(inventory, monkeypatch, tmp_path, erro
     monkeypatch.setattr(inventory, "SNAPSHOT", path)
     with pytest.raises(ValueError):
         inventory.build()
+
+
+def test_new_scope_qualifications_leave_old_evidence_intact(inventory):
+    view = inventory.build()
+    scope = {s["url"]: s["qualification"] for s in view["requested"]}
+    assert len(scope) == len(view["requested"]) == 38
+    assert scope["https://neirochat.io/blog/prompts/prompty-dlya-video"]["evidence"] == "UNKNOWN"
+    rss = scope["https://github.com/ZiChuanLan/freebie-radar"]
+    assert rss["github_id"] == 1455066549 and "normalize.ts only" in rss["limitation"]
+    old = next(r for r in view["candidates"] if r["key"] == "gh:librosa/librosa")
+    new = scope["https://github.com/librosa/librosa"]
+    assert old["revision"] != new["revision"] and new["evidence"] == "SOURCE_REVIEWED"
+    assert all(len(s["revision"]) == 40 for s in scope.values() if "github_id" in s)

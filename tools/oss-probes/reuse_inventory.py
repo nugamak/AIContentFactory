@@ -162,6 +162,8 @@ def build():
             raise ValueError("Invalid reuse action: " + key)
         if row["canonical_url"] != UNKNOWN:
             urls.setdefault(normalize(row["canonical_url"]), []).append(key)
+    # Keep the original URL match state distinct from later work on that exact scope.
+    scopes = json.loads((DOC / "REUSE_SCOPE_EVIDENCE.json").read_text(encoding="utf-8-sig"))
     requested = []
     for stage, group in meta["requested_urls"].items():
         for url in group:
@@ -171,8 +173,15 @@ def build():
             key = matches[0] if matches else None
             if url == "https://www.krea.ai/":
                 key = "service:krea"
-            requested.append(dict(stage=int(stage), url=url, inventory_key=key,
+            scope = scopes.pop(url)
+            if scope["action"] not in ACTIONS or not (DOC / scope["report"]).is_file():
+                raise ValueError("Invalid scope evidence: " + url)
+            if key and "github_id" in scope and str(scope["github_id"]) != str(by_key[key]["github_id"]):
+                raise ValueError("Repository ID drift: " + url)
+            requested.append(dict(stage=int(stage), url=url, inventory_key=key, qualification=scope,
                                   status="CHECK_SCOPE" if key else "NEEDS_VERIFY"))
+    if scopes:
+        raise ValueError("Evidence without a requested URL")
     boundaries = {}
     for key, (src, test) in BOUNDARIES.items():
         paths = ["factory/backend/" + src, "tests/" + test]
