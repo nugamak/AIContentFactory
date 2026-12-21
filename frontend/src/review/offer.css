@@ -1,0 +1,28 @@
+.review-offer {
+  margin-block: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface-1); color: var(--text-2); font-size: var(--fs-sm); line-height: 1.5;
+  min-width: 0; overflow-wrap: anywhere; container-type: inline-size;
+}
+.review-offer :is(summary, button, input, textarea) { scroll-margin-block: 190px 32px; }
+.review-offer summary { cursor: pointer; color: var(--text); font-weight: 600; font-size: 15px; }
+.review-offer p, .review-offer fieldset { margin-block: 12px; }
+.review-offer code { display: block; font-size: var(--fs-xs); }
+.review-offer fieldset { border: 0; padding: 0; min-width: 0; }
+.review-offer legend { color: var(--text); font-weight: 600; padding: 0 0 10px; }
+.review-offer-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.review-offer-fields > div { display: grid; align-content: end; gap: 7px; min-width: 0; }
+.review-offer .review-offer-fields textarea[aria-invalid="true"] { border-color: var(--accent-2); }
+.review-offer-fields input {
+  width: 100%; min-width: 0; border: 1px solid var(--line-control); background: var(--surface-2);
+  color: var(--text); border-radius: var(--r-sm); padding: 10px; font: inherit;
+}
+.review-offer-fields input:focus-visible { box-shadow: var(--focus); border-color: var(--accent-2); }
+.review-offer fieldset > label { display: flex; align-items: flex-start; margin-top: 12px; }
+.review-offer input[type="checkbox"] { flex-shrink: 0; margin: 2px 0 0; accent-color: var(--accent); }
+.review-offer .review-offer-fields textarea { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); resize: vertical; }
+.review-offer [role="status"] ul { margin-block: 12px 0; padding-inline-start: 18px; color: var(--text); }
+.review-offer .btn { margin: 10px 10px 0 0; white-space: normal; min-height: 42px; height: auto; }
+@container (max-width: 600px) {
+  .review-offer-fields { grid-template-columns: minmax(0, 1fr); }
+  .review-offer .btn { width: 100%; margin-inline: 0; }
+}

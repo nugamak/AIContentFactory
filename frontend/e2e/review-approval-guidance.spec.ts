@@ -178,3 +178,60 @@ for (const width of [1280, 820, 390, 360]) test("FIXTURE guidance layout and key
   await expect(save).toBeDisabled();
   expect(audit.writes).toEqual([]); expect(audit.errors).toEqual([]);
 });
+
+test("FIXTURE local offer comparison expires and never authorizes or sends terms", async ({ page }) => {
+  const audit = await setup(page);
+  const panel = page.locator(".review-offer");
+  const download = page.getByRole("button", { name: "Download JSON report" });
+  const calls: unknown[] = [];
+  let rights = 1;
+  await page.route("**/offer-check", route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { scope: "LOCAL_REVIEW", checked_at: "2026-01-01T10:00:00Z", binding: {
+      account_id: "fixture-account", content_item_id: f.item.id, item_version: 1, edit_version_id: f.edit.version!.id,
+      source_artifact_id: "fixture-source", source_sha256: "1".repeat(64), edit_payload_sha256: "2".repeat(64),
+      artifact_id: "fixture-master", sha256: "3".repeat(64), rights_class: "OWN", rights_version: rights,
+      origin: { method: "CLIP" },
+    } } });
+  });
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await panel.locator("summary").click();
+  await panel.getByRole("button", { name: "Check master and rights" }).click();
+  await expect(panel).toContainText("3".repeat(64));
+  const link = "https://shop.example.org/x?value=A%20B";
+  const expiry = await page.evaluate(() => {
+    const d = new Date(Date.now() + 120000);
+    return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  });
+  for (const [label, value] of [
+    ["Program or sponsor", "Demo"], ["Channel and placement", "Video"], ["Issued offer ID", "024"],
+    ["Brief offer ID", "024"], ["Document and evidence for claims", "specimen-99"],
+    ["Earliest expiry of rights or offer, local time", expiry], ["Issued link", link],
+    ["Link in proposed copy", link.replace("%20", "+")],
+  ]) await panel.getByLabel(label).fill(value);
+  const attest = async () => { for (const box of await panel.getByRole("checkbox").all()) await box.check(); };
+  const compare = panel.getByRole("button", { name: "Compare offer and link" });
+  await attest();
+  await compare.click();
+  await expect(panel).toContainText("The links differ");
+  await expect(download).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+  await panel.getByLabel("Link in proposed copy").fill(link);
+  await expect(panel.getByRole("checkbox").first()).not.toBeChecked();
+  await attest();
+  await compare.click();
+  await expect(download).toBeVisible();
+  await expect(approve(page)).toBeDisabled();
+  await page.clock.fastForward(125000);
+  await expect(download).toHaveCount(0);
+  await expect(panel).toContainText("earliest valid expiry");
+  await panel.getByLabel("Earliest expiry").fill("2099-01-01T00:00");
+  await attest();
+  rights++;
+  await compare.click();
+  await expect(panel).toContainText("Reopen this result");
+  await expect(download).toHaveCount(0);
+  expect(calls).toEqual(Array(3).fill({ edit_version_id: f.edit.version!.id, artifact_id: "fixture-master", expected_item_version: 1 }));
+  expect(audit.writes).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
+});

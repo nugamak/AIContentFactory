@@ -219,3 +219,4 @@ def check_current(conn, account, payload, source, run_id):
     if (run.config_snapshot.get("whole") != origin or receipt["sha256"] != source["sha256"]
             or receipt["packet_sha256"] != origin["packet_sha256"] or _intent(receipt) != payload["audio_intent"]):
         daily.fail("WHOLE_ASSEMBLY_MISMATCH")
+    return receipt
