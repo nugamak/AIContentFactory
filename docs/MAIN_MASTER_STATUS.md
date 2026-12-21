@@ -119,3 +119,22 @@ means queued for combined checks. It is not a merge or release decision.
 | [#314](https://github.com/nugamak/AIContentFactory/pull/314) | #310 | Draft | b95d07a53c | [610 success](https://github.com/nugamak/AIContentFactory/actions/runs/50096628131) | a2dae26e | 6bba418e | DEFER | Creative Library · inspect materials and affected shots in the current storyboard |
 | [#315](https://github.com/nugamak/AIContentFactory/pull/315) | #308 | Draft | c3eb443838 | [614 success](https://github.com/nugamak/AIContentFactory/actions/runs/50136510693) | 1fb8ad82 | ancestor | KEEP | Daily · replace a linked middle Wan take without changing the saved episode |
 | [#316](https://github.com/nugamak/AIContentFactory/pull/316) | main | Draft | d932ceeba6 | [613 success](https://github.com/nugamak/AIContentFactory/actions/runs/50129629360) | 35e333d2 | conflict | DEFER | Daily · separate a one-off Wan appearance hint from each shot’s action |
+
+### 2026-12-21 · First execution and the account read model
+
+[#317](https://github.com/nugamak/AIContentFactory/pull/317) at
+\`f399e715578b75c7e034f27da8fc70b83faf24f0\` pins the local edit workflow.
+Windows source checks passed for export and slots (12), prior AI, assembly,
+story, template, reference and Review regressions (94), and Edge fixtures (9).
+See the PR for installed and hosted results separately. The first handoff
+does not qualify remote MCP, new model generation or a publication policy.
+
+[Contract I](WORKFLOW_CONTRACT.md#i-local-control-center-read-model)
+projects the scheduler without mutations. [Code](../factory/backend/services/control_page.py)
+and [checks](../tests/test_control_page.py) use bounded SQL queries per page,
+real local queue leases, two independent plans, simulated worker loss and
+explicitly labelled timing previews. The 10/40/100 sets are synthetic scale
+checks. They do not measure throughput for simultaneous generations or posts.
+Design can consume this DTO while keeping unavailable data unknown. Next,
+reconcile qualified OSS evidence on the desktop guard and verify one complete
+allowed source to Shorts, without broadening publication permissions.

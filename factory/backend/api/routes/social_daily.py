@@ -29,6 +29,15 @@ ROOT = "/api/accounts/{slug}/social/daily"
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+@router.get("/api/autopilot/accounts")
+def control_accounts(request: Request, response: Response, limit: int = Query(20, ge=1, le=50),
+                     after: str | None = Query(None, min_length=1, max_length=40)):
+    from factory.backend.services.control_page import page
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return page(request.app.state.engine, after, limit)
+
+
 class NewPlan(Body):
     mode: Literal["initial"]
     character_id: UUID
