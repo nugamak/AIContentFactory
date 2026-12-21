@@ -1,0 +1,82 @@
+{
+  "schema": "oss.active-picture/1",
+  "base": "20402b3816ec54a8c12219081b09b5599482c8f0",
+  "platform": "Windows, FFmpeg 9.0.2, CPU, source tests only",
+  "ffmpeg_sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
+  "originals": {
+    "blue.webm": "286df468f39a6375b8e246bafab5f36ed8dcba067910bf3e539519cf7ec01e9b",
+    "piper-denis-ru-master.mp4": "0f7f508c17e95b930b7dd6e86f5fb139e1b273b6c92f9fddeec451176f5a5aea",
+    "tractor.webm": "9aaec0608d7c3128c20061b92f04911c20c4cc85c90d0bb5816b188f65e582d6"
+  },
+  "takes_in_order": [
+    "22a6e4cd6bc778c9274f699390d01220c318286f9cd3db61f34760e964599fd6",
+    "96ae45a0d38a4ff08e6f8359c4b8ce90e0442cae75b5322876a205cd6767dba6",
+    "ad8942def40e93ff90e2dc7ff6fef5a1ce31a185a63e2dbf834b2dd82c97028b"
+  ],
+  "master_audio": {"packets": 705, "channels": 2, "clock": "1/48000", "rate": "48000", "sha256": "98582568d012331ded89c6e6299a0bf11b1548a40b9c1cb7074505cd3ba7f309"},
+  "decoded_mono_sha256": "3ad4e18c6127e83270a8988df8ec992667a5a2f1eb778562664487801f775f41",
+  "onset_ms": [1000, 6000, 11000, 14000],
+  "caption_frames_half_open": [[0, 60], [300, 360]],
+  "masters": [
+    {
+      "plan": "480p",
+      "plan_sha256": "4ee6cbd0a3e16329df28b85af54971e187b0385374eff33e6f5b30139fd7dc93",
+      "daily_sha256": "68c05f7fa138d6e0a3d09d239cf8e518bc51f2d240e7299e7d443164293ec0fd",
+      "review_sha256": "ef8133d4a3a9f7627e1ee2b0d1444ea649d2a2f73ba33a5607f027b31d4d09c5",
+      "blue": {"frames": 150, "band_px": 8, "edge_mse": 586.9024, "interior_mse": 87.1607, "ssim_y": 0.914134},
+      "tractor": {"frames": 150, "band_px": 8, "edge_mse": 329.4257, "interior_mse": 60.6333, "ssim_y": 0.849313}
+    },
+    {
+      "plan": "720p",
+      "plan_sha256": "846b06cab067ed1f106ce110f3aa388237ecf21ebf543d899da527bda2ce9470",
+      "daily_sha256": "cfddaff93cc792132ef604c816ab1b7f63bd7296f86661d036df86658f769c50",
+      "review_sha256": "e9aaeae648b9a48338b1b696f6e5bbdd4e3f777437a4d659d082c85ea8d43f45",
+      "blue": {"frames": 150, "band_px": 8, "edge_mse": 115.2489, "interior_mse": 66.1877, "ssim_y": 0.934678},
+      "tractor": {"frames": 150, "band_px": 8, "edge_mse": 88.3798, "interior_mse": 47.7713, "ssim_y": 0.882072}
+    },
+    {
+      "plan": "1080p",
+      "plan_sha256": "d861c93b9179dd449ca9f1816d5d9005494102bf179ee17b2de22a1c928a0411",
+      "daily_sha256": "b4276e39f541f18268c72aa8e96317133a879a70d78f986adf4f457be21a2b8d",
+      "review_sha256": "d52ee3d32f97c88ac1fec8214c57537125714fb1c034a12d227b393b9a2f9815",
+      "blue": {"frames": 150, "band_px": 8, "edge_mse": 54.0829, "interior_mse": 59.8451, "ssim_y": 0.944532},
+      "tractor": {"frames": 150, "band_px": 8, "edge_mse": 40.6813, "interior_mse": 42.1887, "ssim_y": 0.898164}
+    }
+  ],
+  "controls": [
+    {
+      "factor": 2,
+      "copied_audio": {"packets": 705, "channels": 1, "clock": "1/48000", "rate": "48000", "sha256": "1e1c00f6704619f098fb7088ad3e727de3563dea1a656b4eff931f0a1eaa61db"},
+      "portrait_frame_sequence_sha256": "56da6924e1d0a0fe831a7fecf340298467cf93b93d5c9ef0bd9fb6d727d45e1f",
+      "canvas": {"sha256": "d3123ff648b7a5005a01a5eab352931021ffc3fbef844e00cd0d0f3660f2460f", "seconds": 5.873, "size": 2355129},
+      "picture": {"sha256": "f2b7ec9d18ba08526f46c65a59d7c4d7e53150ad8ec9edb3b18227718fcd0a87", "seconds": 5.907, "size": 2340962},
+      "blue": {
+        "canvas": {"frames": 120, "band_px": 8, "edge_mse": 172.7303, "interior_mse": 50.0495, "ssim_y": 0.94906},
+        "picture": {"frames": 120, "band_px": 8, "edge_mse": 53.6632, "interior_mse": 50.1111, "ssim_y": 0.954004},
+        "lower_edge_mse_frames": 120
+      },
+      "tractor": {
+        "canvas": {"frames": 120, "band_px": 8, "edge_mse": 103.3341, "interior_mse": 36.9936, "ssim_y": 0.913755},
+        "picture": {"frames": 120, "band_px": 8, "edge_mse": 43.6302, "interior_mse": 37.0365, "ssim_y": 0.915916},
+        "lower_edge_mse_frames": 120
+      }
+    },
+    {
+      "factor": 4,
+      "copied_audio": {"packets": 705, "channels": 1, "clock": "1/48000", "rate": "48000", "sha256": "1e1c00f6704619f098fb7088ad3e727de3563dea1a656b4eff931f0a1eaa61db"},
+      "portrait_frame_sequence_sha256": "207593796343054d96addfd5abd6b5b83b034344a06dcb64f4d283c03a00c637",
+      "canvas": {"sha256": "e99e9a50a1ca1d06eb4f9f922b7b0e1276a188d1588b0c5cc1d3014ebb691b5f", "seconds": 21.435, "size": 6163230},
+      "picture": {"sha256": "bc7ec05ccdbf73741188baef7f24bd5c05c198167676f14846185d65d8d4ba8b", "seconds": 20.653, "size": 6100831},
+      "blue": {
+        "canvas": {"frames": 120, "band_px": 16, "edge_mse": 196.1435, "interior_mse": 53.1894, "ssim_y": 0.931611},
+        "picture": {"frames": 120, "band_px": 16, "edge_mse": 47.8702, "interior_mse": 53.2077, "ssim_y": 0.936239},
+        "lower_edge_mse_frames": 120
+      },
+      "tractor": {
+        "canvas": {"frames": 120, "band_px": 16, "edge_mse": 112.9448, "interior_mse": 37.4673, "ssim_y": 0.876657},
+        "picture": {"frames": 120, "band_px": 16, "edge_mse": 35.6521, "interior_mse": 37.3522, "ssim_y": 0.880507},
+        "lower_edge_mse_frames": 120
+      }
+    }
+  ]
+}

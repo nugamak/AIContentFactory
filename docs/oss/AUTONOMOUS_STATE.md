@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## 2026-12-21 · Active picture before the matte
+
+[Windows controls and reproduction](ACTIVE_PICTURE.md) · [machine record](ACTIVE_PICTURE.json). Separate follow-up to [#330](https://github.com/nugamak/AIContentFactory/pull/330) at `20402b3816ec54a8c12219081b09b5599482c8f0`. Stages 1–2 and 5–7 only. Two new CC0 clips, a portrait control, four FFmpeg outputs and three real source-test Daily → Review masters. Both factors reduced edge error on all 240 landscape frames. No automatic change to an existing plan, installed-app acceptance or AI upscale. Preserve the 720p alignment caveat and the existing owner split.
+
 ## 2026-12-21 · Motion and media addition
 
 [Scope, limits and reproduction](MOTION_MEDIA_REUSE.md) · [machine receipts](MOTION_RECEIPTS.json) · [registry input](MOTION_MEDIA_SCOPE.json). Continues [#326](https://github.com/nugamak/AIContentFactory/pull/326) at `1df20536b5907e25477d133b74d7a1aa37cf5382`. Its [CI 625](https://github.com/nugamak/AIContentFactory/actions/runs/50756492276), [CI 622 for #324](https://github.com/nugamak/AIContentFactory/actions/runs/50750343392) and [CI 624 for #325](https://github.com/nugamak/AIContentFactory/actions/runs/50752668728) passed. Keep the integrated host and Control Center with main and design.
