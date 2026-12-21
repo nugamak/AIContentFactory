@@ -89,7 +89,15 @@ def test_switch_resume_and_review(story, saved):
     with engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(Job).where(Job.stage == daily_assembly.STAGE)) == 1
     run = path + "/run"
+    lookup = {"version": one["version"], "sha256": one["sha256"]}
+    pending = api.get(run, params=lookup)
+    assert pending.headers["cache-control"] == "private, no-store"
+    assert ok(pending)["state"] == "NOT_STARTED"
+    assert api.get(run, params=lookup | {"sha256": "0"*64}).status_code == 409
+    assert api.get(run.replace("gaming", "food"), params=lookup).status_code == 404
+    assert api.get(run, params=lookup | {"version": 0}).status_code == 422
     key = post(api, run, run_body(one))["job_id"]
+    assert ok(api.get(run, params=lookup))["run_id"] == key
     queue = JobQueue(engine)
     lost = queue.lease("interrupted", ResourceClass.CPU, job_id=key)
     queue.start(lost)
@@ -113,6 +121,8 @@ def test_switch_resume_and_review(story, saved):
         assert a == post(client, run, run_body(one))
         assert b["state"] == "COMPLETED", b
         assert b["receipt"]["sha256"] != a["receipt"]["sha256"]
+        links = {}
+        assert ok(client.get(run, params=lookup))["review"] is None
         for result, pin in [(a, one), (b, two)]:
             receipt = result["receipt"]
             assert receipt["workflow"] == pin and receipt["frames"] == source["frames"]
@@ -122,10 +132,22 @@ def test_switch_resume_and_review(story, saved):
             assert sha256(data.content).hexdigest() == receipt["sha256"]
             review = post(client, root + "/review", {"job_id": result["job_id"], "sha256": receipt["sha256"],
                           "rights_confirmed": True, "audio_intent": "AUDIBLE"})
+            links[pin["version"]] = review
             with engine.connect() as conn:
                 assert conn.execute(select(ContentItem.current_review_decision_id)
                                     .where(ContentItem.id == review["item_id"])).one() == (None,)
         assert ok(client.get(root, params={"job_id": offer(0)["source_job_id"]}))["receipt"] == source
+    # Fresh app, disconnected providers. Reads do not require a tool, enqueue or approve anything.
+    with TestClient(create_app(settings.model_copy(update={"daily_edit_connections": {}}))) as client:
+        for record, pin, attempts in [(a, one, 2), (b, two, 1)]:
+            found = ok(client.get(run, params={"version": pin["version"], "sha256": pin["sha256"]}))
+            assert found["schema"] == "factory.run/1" and found["node_id"] == "daily.finalize"
+            assert found["run_id"] == record["job_id"] and found["attempts"] == attempts
+            assert found["output"] == {k: record["receipt"][k] for k in ("sha256", "size_bytes")}
+            assert found["review"] == links[pin["version"]] and found["state"] == "COMPLETED"
+            assert "payload" not in found and "receipt" not in found
+        assert links[1] != links[2]
+        assert client.get(run.replace("gaming", "food"), params=lookup).status_code == 404
     with engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(Job).where(Job.stage == daily_assembly.STAGE)) == 3
 
@@ -176,8 +198,13 @@ def test_cancel_is_not_a_retry_and_worker_rechecks_scope(story, saved):
     key = post(api, path + "/run", first)["job_id"]
     assert JobQueue(engine).cancel(key)
     assert post(api, path + "/run", first)["state"] == "CANCELLED"
+    cancelled = ok(api.get(path + "/run", params={k: first[k] for k in ("version", "sha256")}))
+    assert cancelled["state"] == "CANCELLED" and cancelled["review"] is None
     second = run_body(post(api, path, offer(1)))
     job = post(api, path + "/run", second)["job_id"]
     worker(settings.model_copy(update={"daily_edit_connections": {}}), engine)
     failure = ok(api.get(root, params={"job_id": job}))
     assert failure["state"] == "FAILED" and failure["error_code"] == "CUT_TOOL_UNAVAILABLE"
+    failed = ok(api.get(path + "/run", params={k: second[k] for k in ("version", "sha256")}))
+    assert failed["run_id"] == job and failed["error_code"] == "CUT_TOOL_UNAVAILABLE"
+    assert failed["review"] is None and failed["output"] is None

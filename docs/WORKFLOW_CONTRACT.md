@@ -242,35 +242,61 @@ outside these ports. See [integration status](MAIN_MASTER_STATUS.md).
 
 ## I. Local control center read model
 
-GET \`/api/autopilot/accounts?limit=20&after=<last-slug>\` returns
-\`{schema:"factory.control/1",checked_at,paused,items,next_after}\`.
+GET `/api/autopilot/accounts?limit=20&after=<last-slug>` returns
+`{schema:"factory.control/1",checked_at,paused,items,next_after}`.
 Omit the cursor initially. Stop at null. The default is 20 and the maximum
 is 50. Refresh the visible page at most once per 15 seconds and show the
 timestamp. A cursor is a sort key, never a permission. This endpoint uses
 the existing local owner's non-archived account list. Do not expose it on
 the public landing page or treat this scope as a multi-tenant identity.
 
-- Each item includes \`slug,name,status,timezone,enabled,profile_version\`.
+- Each item includes `slug,name,status,timezone,enabled,profile_version`.
   Timezone belongs to the saved Daily profile. Null means no profile.
-- \`daily_goal\` counts configured, enabled production slots, including while
-  paused. \`slots[]\` holds \`slot,time,state,next\`. \`next_run_at\` is the minimum
+- `daily_goal` counts configured, enabled production slots, including while
+  paused. `slots[]` holds `slot,time,state,next`. `next_run_at` is the minimum
   eligible UTC tick, null during global/account pause or when no eligible
   tick is known. A due time does not promise a running worker.
-- \`workflow_id,version_id,workflow_sha256\` identify a saved Daily story
+- `workflow_id,version_id,workflow_sha256` identify a saved Daily story
   on this exact profile revision. A modified profile does not inherit the
   previous binding. Opening the story still requires live preflight.
-  \`run_id,node_id\` stay null without an unambiguous trace.
-- \`jobs[]\` and \`errors[]\` contain at most five summaries per account with
-  \`job_id,stage,state\`. Prefer active jobs and uncertain sends, respectively.
+  `run_id,node_id` stay null without an unambiguous trace.
+- `jobs[]` and `errors[]` contain at most five summaries per account with
+  `job_id,stage,state`. Prefer active jobs and uncertain sends, respectively.
   Use the existing account-scoped Queue for details. Never infer completion
   percentages from list size or claim that waiting work was executed.
-- \`social_profiles[]\` holds \`platform,kind,count\`. MOCK counts local mock
+- `social_profiles[]` holds `platform,kind,count`. MOCK counts local mock
   grants. DECLARED counts registered channel identities only. Neither implies
   usable credentials, acceptance by the platform or delivery.
-- \`masters_ready,confirmed_deliveries,spend,currency,budget_remaining\` are null
+- `masters_ready,confirmed_deliveries,spend,currency,budget_remaining` are null
   until qualified by the respective owners. Render unknown, never zero.
-  \`permissions={read:true,bulk:false,publish:false}\` refers to this view only.
+  `permissions={read:true,bulk:false,publish:false}` refers to this view only.
 
 Design owns the list, cards and navigation. OSS owns input quality checks.
 Main owns the read projection and worker evidence. The view is observational,
 not a new scheduler, authority, editor or cost ledger.
+
+## J. Reopen an exact Daily export
+
+In the same assembly scope as [H](#h-saved-daily-edition-and-a-replaceable-local-finalizer),
+GET `/workflow/run?version=<positive-integer>&sha256=<saved-version-digest>`
+is a private, non-cacheable read. Use the version digest from history,
+not the hash of the source MP4 or a Review master. It has no body, tool
+selection, side effects or right to approve. The response is `factory.run/1`.
+
+| Field | Meaning |
+| --- | --- |
+| account_slug, account_id, workflow_id | Account and Daily entry. Never infer them from the last open tab. |
+| version, sha256, source_job_id, source_sha256 | Immutable revision and its original assembly. |
+| node_id, connection_id | The fixed executable step `daily.finalize` and the selected connection. |
+| run_id, state, attempts, error_code | Existing queue job, its state, attempt count and bounded public error. A saved but unstarted revision has null run ID, zero attempts and NOT_STARTED. Queue owns attempt events. |
+| output | Completed assembly receipt projection {sha256, size_bytes} or null. Download integrity and master qualification are separate checks. |
+| review | {run_id, item_id, edit_version_id} for the handoff of this exact job, otherwise null. This nested run_id identifies the Review run, never the assembly job. |
+
+Do not resubmit a job to find a link. Use the queue URL with account and job,
+and the existing account Review route with the returned run and clip. Do not
+substitute the current Daily entry pointer. A handoff can exist before a
+master is rendered. Review still checks the exact file and rights on access.
+Revocation, stale digests or mismatched bindings must not yield a link.
+A missing encoder blocks execution but does not erase the existing result.
+This snapshot does not report a payable event, a human decision or delivery.
+The only permitted external cost of this fixed local recipe is zero.

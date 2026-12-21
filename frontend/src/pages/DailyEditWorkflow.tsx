@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import type { JobState } from "../api/types";
+import { useI18n } from "../i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import { Button } from "../components/primitives";
@@ -12,6 +15,49 @@ export interface EditPin {
   version:number; sha256:string; source_job_id:string; source_sha256:string;
   connection_id:string; capability_sha256:string; audio_kbps:number;
 }
+interface Execution {
+  schema:string; account_slug:string; workflow_id:string;
+  version:number; sha256:string; node_id:string; connection_id:string;
+  source_job_id:string; source_sha256:string; run_id:string|null; attempts:number;
+  state:JobState|"NOT_STARTED"; error_code:string|null;
+  output:{sha256:string;size_bytes:number}|null;
+  review:{run_id:string;item_id:string;edit_version_id:string}|null;
+}
+
+function SavedRun({path,slug,pin}:{path:string;slug:string;pin:EditPin}) {
+  const t=useLocalCopy();
+  const {t:messages}=useI18n();
+  const query=new URLSearchParams({version:String(pin.version),sha256:pin.sha256});
+  const trace=useQuery({
+    queryKey:["daily-export-trace",path,pin.version,pin.sha256],retry:false,gcTime:0,staleTime:0,
+    queryFn:({signal})=>api<Execution>(path+"/run?"+query,"GET",undefined,{signal}),
+    refetchInterval:q=>q.state.data?.run_id && !q.state.error &&
+      ["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(q.state.data.state) ? 5000 : false,
+  });
+  const result=trace.data;
+  if(trace.isFetching && !result)return <p role="status">{t("Ищем сохранённое задание…","Finding the saved job…")}</p>;
+  if(trace.isError || !result || result.schema!=="factory.run/1" || result.node_id!=="daily.finalize"
+     || result.account_slug!==slug || !path.endsWith("/entries/"+encodeURIComponent(result.workflow_id)+"/assembly/workflow")
+     || result.sha256!==pin.sha256 || result.version!==pin.version || result.connection_id!==pin.connection_id
+     || result.source_job_id!==pin.source_job_id || result.source_sha256!==pin.source_sha256)
+    return <p role="alert">{t("Не удалось сверить задание. Обновите сведения о версии.",
+      "Could not verify the job. Refresh the version details.")}</p>;
+  if(!result.run_id || result.state==="NOT_STARTED")
+    return <p className="muted">{t("Версия сохранена. Запусков пока нет.","Version saved. No runs yet.")}</p>;
+  const target=result.state==="COMPLETED" && result.output && !trace.isFetching && result.review;
+  return <div className="stack-sm">
+    <div>{messages.enums.jobState[result.state]} · {t("Попыток","Attempts")} {result.attempts}</div>
+    <Link to={"/queue?"+new URLSearchParams({account:slug,job:result.run_id})}>
+      {t("Открыть задание экспорта","Open export job")} v{pin.version}
+    </Link>
+    {target && <Link to={"/a/"+encodeURIComponent(slug)+"/review?"+
+      new URLSearchParams({run:target.run_id,clip:target.item_id})}>
+      {t("Открыть сохранённую версию в Review","Open saved version in Review")} · v{pin.version}
+    </Link>}
+    {result.error_code && <code translate="no">{result.error_code}</code>}
+  </div>;
+}
+
 interface Props {
   slug:string; root:string; job:string; sha:string; pin?:EditPin; disabled:boolean;
   onJob:(id:string)=>void;
@@ -77,6 +123,7 @@ function Editor({root,slug,job,sha,pin,disabled,onJob}:Props) {
         {versions.map(v=><option key={v.version} value={v.version}>v{v.version} · AAC {v.audio_kbps} · {v.source_sha256.slice(0,10)}</option>)}
       </select>
     </label>
+    {saved && !history.isError && !history.isFetching && <SavedRun path={path} slug={slug} pin={saved}/>}
     <details><summary>{t("Исходная сборка","Source edit")} · {sourceSha.slice(0,12)}</summary>
       <code style={{overflowWrap:"anywhere"}}>{sourceJob} · {sourceSha}</code>
     </details>

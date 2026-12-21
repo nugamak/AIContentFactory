@@ -263,6 +263,13 @@ def edit_versions(slug: str, entry_id: Identifier, request: Request, response: R
     return _call(edit_workflow.history, request.app.state.engine, slug, entry_id)
 
 
+@router.get(ASSEMBLY + "/workflow/run")
+def export_run(slug: str, entry_id: Identifier, version: Annotated[int, Query(ge=1, le=2147483647)],
+               sha256: Digest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(edit_workflow.trace, request.app.state.engine, slug, entry_id, version, sha256)
+
+
 @router.post(ASSEMBLY + "/workflow")
 def save_edit_version(slug: str, entry_id: Identifier, body: EditVersion, request: Request):
     return _call(edit_workflow.save, request.app.state.engine, request.app.state.settings,
