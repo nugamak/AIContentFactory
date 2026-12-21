@@ -199,7 +199,7 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
   const topic="Лиса на лесной тропе";
   const plan={name:"Winter",id:"plan",version:4,sha256:"8".repeat(64)};
   const history={account_id:a.id,timezone:"UTC",profile_version:0,plans:[plan],versions:[] as object[]};
-  let saved:Record<string,unknown>={}, started=false;
+  let saved:Record<string,unknown>={}, started=false,ready=false;
   await page.route("**/story-workflow/graphs**",async r=>{
     const req=r.request(),url=new URL(req.url());
     if(req.method()==="POST"){
@@ -224,7 +224,7 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
     expect(url.searchParams.get("id")).toBe(saved.id);
     expect(url.searchParams.get("sha256")).toBe(pin.sha256);
     return r.fulfill({json:{schema:"studio-episode-run/1",account_id:a.id,slug:"gaming",pin:saved,
-      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(started?{state:"COMPLETED",phase:"READY",
+      local_session:true,state:"NOT_STARTED",children:[],job_id:null,...(started && !ready ? {state:"WAITING_RESOURCE",phase:"SCENES",reason:"EPISODE_WAITING_SCENES",job_id:"topic-job",entry_id:"edition"} : started?{state:"COMPLETED",phase:"READY",
         job_id:"topic-job",entry_id:"edition",recordings:3,master:"master1",master_sha256:"6".repeat(64),review}:{})}});
   });
   await page.goto("/a/gaming/workflow-studio");
@@ -232,7 +232,13 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
   await page.locator('.wf-tile[data-kind="idea"]').click();
   await page.getByLabel("What is your video about?").fill(topic);
   await page.getByRole("button",{name:"Check",exact:true}).click();
-  await page.getByLabel("Daily plan").selectOption({index:1});
+  const plans=page.getByLabel("Daily plan");
+  await plans.selectOption({index:1});
+  await expect(page.getByText("Winter · v4 · 888888888888",{exact:true})).toBeVisible();
+  expect(await plans.evaluate(el=>{
+    const css=getComputedStyle(el);
+    return el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)>=parseFloat(css.fontSize);
+  })).toBe(true);
   await page.getByRole("button",{name:"Save episode"}).click();
   await page.getByRole("link",{name:"Open episode"}).click();
   const launch=page.getByRole("button",{name:"Run to Review"});
@@ -240,6 +246,10 @@ test("FIXTURE topic graph pins the account and opens only the bound master after
   await page.getByRole("checkbox",{name:/confirm rights/}).check();
   await launch.click();
   await expect(page.getByRole("link",{name:"Open job in Queue"})).toHaveAttribute("href","/queue?account=gaming&job=topic-job");
+  await expect(page.getByText(/Wan video takes/)).toBeVisible();
+  await expect(page.getByText(/EPISODE_WAITING_/)).toHaveCount(0);
+  ready=true;
+  await page.reload();
   const link=page.getByRole("link",{name:"Open master in Review"});
   await expect(link).toHaveAttribute("href",master);
   await page.reload();

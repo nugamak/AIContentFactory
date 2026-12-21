@@ -64,7 +64,7 @@ export function EpisodeBinding({account,...props}: CheckedGraph & {account:Accou
   if (!idea || !/^[А-Яа-яЁё0-9 .,!?«»—–:()…№%\-]+$/.test(idea) || !/[А-Яа-яЁё]/.test(idea) ||
       idea.trim()!==idea || idea.length>100 || graph.nodes.some(n=>n.kind!=="idea" && n.note ||
         (n.setting||"0")!==({script:"2",video:"1"}[n.kind as string]??"0")))
-    return <p role="alert">{t("Нужна одна тема на русском до 100 знаков. Оставьте настройки «Выпуск из темы» и заполните только идею.",
+    return <p role="alert">{t("Нужна одна тема на русском до 100 знаков. Оставьте настройки «Выпуск из темы» и заполните только узел «Тема».",
       "Use one Russian topic up to 100 characters. Keep the episode preset and fill in the idea only.")}</p>;
   return <SaveEpisode {...props} account={account} topic={idea} data={data}/>;
 }
@@ -96,14 +96,15 @@ function SaveEpisode({graph,flowId,revision,fresh,t,account,topic,data}:CheckedG
       "In the library create a RU 9:16 plan without references, one fictional character and Piper Denis. Use three five-second scenes.")}</p> :
     <>
       <label>{t("План Daily","Daily plan")}
-        <select className="input" value={selected} disabled={save.isPending || !!save.data} onChange={e=>select(e.target.value)}>
+        <select value={selected} disabled={save.isPending || !!save.data} onChange={e=>select(e.target.value)}>
           <option value="">{t("Выберите версию","Choose version")}</option>
           {data.plans.map(p=><option key={String(params(p))} value={String(params(p))}>{p.name} · v{p.version} · {p.sha256.slice(0,8)}</option>)}
         </select>
       </label>
       <label>{t("День выпуска","Entry date")} · {data.timezone}
-        <input className="input" type="date" disabled={save.isPending || !!save.data} value={day} onChange={e=>date(e.target.value)}/>
+        <input type="date" disabled={save.isPending || !!save.data} value={day} onChange={e=>date(e.target.value)}/>
       </label>
+      {plan && <p>{plan.name} · v{plan.version} · {plan.sha256.slice(0,12)}</p>}
       <p>{t("Разовый выпуск на выбранную дату. Запуск сразу после отдельного подтверждения. Расписание не изменится.",
             "One entry on the selected date. Starts immediately after separate confirmation. The schedule stays unchanged.")}</p>
       {save.data ? <a className="btn hot" href={path(account)+dest(save.data)}>{t("Открыть выпуск","Open episode")} v{save.data.version}</a> :
@@ -143,6 +144,19 @@ export function EpisodeStudio({account}:{account:Account}) {
   </main>;
 }
 
+function progress(run:Run,t:Text) {
+  switch(run.phase) {
+    case "SCRIPT": return run.children[0]?.state==="COMPLETED" ?
+      t("Сохраняем сценарий","Saving script") : t("Сценарий Qwen","Qwen script");
+    case "SCENES": return t("Видеодубли Wan","Wan video takes");
+    case "DIALOGUE": return t("Озвучка Piper","Piper voice");
+    case "ASSEMBLY": return t("Монтаж FFmpeg","FFmpeg edit");
+    case "MASTER": return t("Создание мастера","Rendering master");
+    case "READY": return t("Мастер в Review","Master in Review");
+    default: return t("Выпуск","Episode");
+  }
+}
+
 function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:boolean}) {
   const t=useLocalCopy();
   const {t:messages}=useI18n();
@@ -166,11 +180,13 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
     });
   },onSettled:async()=>{agree(false); await trace.refetch();}});
   const conflict=launch.data && (launch.data.job_id!==run?.job_id || launch.data.entry_id!==run?.entry_id);
-  return <Card>
+  return <Card><div className="stack-sm">
     <h2>{s.topic}</h2>
+    <div className="export-meta">
     <p>{s.day} · {s.timezone} · {account.slug} · v{s.version} · SHA-256 {s.sha256}</p>
     <p>{s.plan.name} · v{s.plan.version} · {s.plan.sha256.slice(0,12)} · {t("Граф","Graph")} v{s.graph.revision}</p>
     <p>Qwen → Wan 288 × 512 (3 × 5 {t("с","s")}) → Piper · {s.voice} → FFmpeg → Review</p>
+    </div>
     <p>{t("Локально, 0 USD. Без одобрения и публикации.","Local only, USD 0. No approval or publishing.")}</p>
     {trace.isPending ? <p role="status">{t("Проверяем задание…","Checking status…")}</p> :
       trace.isError || !run || conflict ? <>
@@ -178,9 +194,10 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
         <Button onClick={()=>void trace.refetch()}>{t("Проверить состояние","Check status")}</Button>
       </> :
       run.job_id ? <>
-        <p role="status">{states[run.state]??run.state} · {run.phase} · Wan {run.children.filter(c=>c.scene_id && c.state==="COMPLETED").length}/3 · Piper {run.recordings??0}/3</p>
+        <p role="status">{states[run.state]??run.state} · {progress(run,t)} · Wan {run.children.filter(c=>c.scene_id && c.state==="COMPLETED").length}/3 · Piper {run.recordings??0}/3</p>
         <ButtonLink to={queue(account,run.job_id)}>{t("Открыть задание в Queue","Open job in Queue")}</ButtonLink>
-        {run.reason && <p role="alert">{run.reason}</p>}
+        {run.reason && !/^EPISODE_WAITING_(SCRIPT|SCENES|ASSEMBLY|MASTER)$/.test(run.reason) &&
+          <p role="alert">{run.reason}</p>}
         {run.script_sha256 && <p>{t("Сценарий","Script")} · {run.script_sha256.slice(0,12)} · {t("План","Plan")} · {run.plan_sha256?.slice(0,12)}</p>}
         <ol>{run.children.map((c,i)=><li key={c.job_id}>
           <Link to={queue(account,c.job_id)}>{c.scene_id ? "Wan · "+i : i===0 ? "Qwen" : "FFmpeg"}</Link>
@@ -192,11 +209,11 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
       </> :
       !ready ? <p role="alert">{locked ? t("Запуск приостановлен.","Launch paused.") :
         t("Откройте Factory.exe с включённым режимом «Локальная GPU».","Open Factory.exe with Local GPU enabled.")}</p> :
-      <div>
-        <label><input type="checkbox" checked={rights} disabled={launch.isPending} onChange={e=>agree(e.target.checked)}/>
+      <div className="stack-sm">
+        <label className="export-consent"><input type="checkbox" checked={rights} disabled={launch.isPending} onChange={e=>agree(e.target.checked)}/>
           {t("Подтверждаю права на материалы и озвучку этого выпуска.","I confirm rights to the material and voice of this episode.")}</label>
         <p><Button disabled={!rights||launch.isPending} onClick={()=>launch.mutate()}>{t("Запустить до Review","Run to Review")}</Button></p>
         {launch.isError && <p role="alert">{problem(launch.error,t)}</p>}
       </div>}
-  </Card>;
+  </div></Card>;
 }
