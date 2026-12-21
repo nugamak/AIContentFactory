@@ -228,6 +228,9 @@ export const en = {
     },
   },
   nav: {
+    management: "Management",
+    previousSections: "Previous sections",
+    nextSections: "Next sections",
     groups: { account: "This account", factory: "Whole factory" },
     items: {
       review: "Review studio",

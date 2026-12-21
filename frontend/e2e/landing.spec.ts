@@ -46,7 +46,7 @@ test("the English landing opens KadrDeck and its existing Daily route", async ({
   await expect(page.getByRole("heading", { name: "Daily production", exact: true })).toBeVisible();
   await expect(page.getByLabel("Storyboard version", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Prepare assignment" })).toBeVisible();
-  await expect(page.locator("#studio-navigation").getByRole("link", { name: "Daily production" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".account-head").getByRole("link", { name: "Daily production" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the Discovery tabs keep selection and focus in sync with keyboard navigation", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { designPreview } from "../layout/QuickAccounts";
 import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ControlCenter } from "../layout/ControlCenter";
@@ -364,7 +365,7 @@ function RecentErrors() {
 
 export function Dashboard() {
   const [params] = useSearchParams();
-  const monitor = params.get("control") === "1";
+  const monitor = params.has("control") ? params.get("control") === "1" : designPreview;
   const { t, lang } = useI18n();
   const { accounts, target } = useCurrentAccount();
   const productionAccount = accounts.find((account) => account.slug === target);
@@ -374,7 +375,7 @@ export function Dashboard() {
     <>
       <PageHeader eyebrow={fmt.today()} title={d.title} description={d.description}
         actions={<div className="btn-row">
-          <ButtonLink to={monitor ? "/" : "/?control=1"} icon={<Activity />}>
+          <ButtonLink to={monitor ? (designPreview ? "/?control=0" : "/") : "/?control=1"} icon={<Activity />}>
             {monitor ? (lang === "ru" ? "Закрыть диспетчерскую" : "Close Control Center") : (lang === "ru" ? "Диспетчерская" : "Control Center")}
           </ButtonLink>
           <a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a></div>} />
@@ -400,7 +401,7 @@ export function Dashboard() {
       <div className="dash-hero"><NowCard /><WorkersSummary /></div>
       <div className="dash-grid">
         <div className="stack">
-          <AccountsSummary />
+          {!designPreview && <AccountsSummary />}
           <RecentJobs />
         </div>
         <div className="stack">

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { Cpu, Users } from "lucide-react";
 import { useAccounts } from "../api/hooks";
 import { AccountCard } from "../components/AccountCard";
@@ -9,6 +10,7 @@ import { useI18n } from "../i18n";
 export function Accounts() {
   const { t, lang } = useI18n();
   const accounts = useAccounts();
+  const { hash } = useLocation();
   const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
     <>
@@ -42,7 +44,7 @@ export function Accounts() {
           </div>
         )}
       </QueryView>
-      <details className="studio-setup-guide" open={accounts.isSuccess && accounts.data.length === 0 ? true : undefined}>
+      <details id="setup" className="studio-setup-guide" open={hash === "#setup" || accounts.isSuccess && accounts.data.length === 0 ? true : undefined}>
         <summary>{lang === "ru" ? "Как добавить аккаунт" : "How to add an account"}</summary>
         <ol>
           <li>{lang === "ru" ? "Возьмите один из файлов в" : "Use an existing profile in"} {code("configs/accounts/")}
