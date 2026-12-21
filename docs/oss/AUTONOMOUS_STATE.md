@@ -7,8 +7,8 @@ Use this section as the OSS checkpoint linked by the main team's journal. Earlie
 | ID | Priority, dependency, owner | State and evidence | Result and proof | Next gate | Spend and permission |
 |---|---|---|---|---|---|
 | 0.index | P0 · OSS | DONE · LOCAL_REAL | Base `8cd4adaa30a3e4d5923a530bd48417f342657154`, 462 entries, 110 open heads. `python -B -m pytest -q tests/test_oss_reuse_inventory.py` passed 4. | Keep unverified URLs pending. Reconcile only on evidence change. | USD 0, metadata only |
-| 1.tools | P0 · 0.index · OSS/main | IN_PROGRESS · DOCS_ONLY | Agreed daily.finalize, factory.tools/1, main team §H at f32cfd03 (local). Current Daily CPU template and exact Review available. | Qualify same-source connection swap and process transports. | USD 0, local fixtures |
-| 2.source | P1 · 1.tools · OSS/design | REUSE · DOCS_ONLY | #262→#264 existing authorized original route. Review search additions tracked separately. | Verify one template with permissions, identity and duplicate refusal. | USD 0, own inputs |
+| 1.tools | P0 · 0.index · OSS/main | DONE for offline slice · LOCAL_REAL + MOCK | [Receipts and limits](DAILY_TOOL_PORTS.md). Main CPU to Review, #317 f399e715 swap from one job with 3/3 segment reuse per version and unchanged timing. Synthetic answer and MCP tool. | Main owns #317 and installed acceptance. Reject extra MCP keys locally. No production MCP grant. | USD 0, owned fixtures |
+| 2.source | P1 · 1.tools · OSS/design | IN_PROGRESS · DOCS_ONLY | #262→#264 existing authorized original route. Review search additions tracked separately. | Verify one template with permissions, identity and duplicate refusal. | USD 0, own inputs |
 | 3.delivery | P1 · 1–2 · main/OSS | TODO · DOCS_ONLY | Existing Social Hub and mock restart tests. | Mock only, preserve whole-publication gate. | USD 0, no live targets |
 | 4.news | P1 · 2–3 · OSS | TODO · UNKNOWN | Four requested sources indexed as pending. | Qualify normalization and corrections. | USD 0, offline feed |
 | 5.recipes | P1 · 1 · OSS/design | REUSE · DOCS_ONLY | #286/#289/#296/#298 and #308 are separate branches. | Verify typed parameters on existing editor. | USD 0 |
