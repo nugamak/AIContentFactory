@@ -6,6 +6,7 @@ import { ButtonLink, Card, SkeletonRows } from "./components/primitives";
 import { EmptyState, ErrorState } from "./components/states";
 import { useI18n } from "./i18n";
 import { AppShell } from "./layout/AppShell";
+import { AccountNavigation } from "./layout/AccountNavigation";
 import { accountPath, useCurrentAccount } from "./layout/AccountContext";
 import { UPCOMING } from "./layout/nav";
 import { AccountDetail } from "./pages/AccountDetail";
@@ -58,7 +59,12 @@ function AccountScope() {
       </>
     );
   }
-  return <Outlet />;
+  return (
+    <>
+      <AccountNavigation key={account.id} account={account} />
+      <Outlet />
+    </>
+  );
 }
 
 /** An old link to an account section: send it to the same section under /a/<slug>/. */

@@ -23,7 +23,7 @@ from factory.backend.jobs.queue import JobSpec, enqueue_in
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import service as review
-from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, whole_review
+from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_script, studio_graph, whole_review
 from factory.backend.services import social_daily as daily, story_workflow
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
@@ -281,9 +281,9 @@ def _fence(ctx, conn):
         daily._check_product(conn, p["slug"], p["policy"])
 
 
-def _save(ctx, state):
+def _save(ctx, state, *, fence=None):
     with write_transaction(ctx.engine) as conn:
-        _fence(ctx, conn)
+        (fence or partial(_fence, ctx))(conn)
         conn.execute(jobs.update().where(jobs.c.id == ctx.lease.job_id).values(result=state))
 
 
@@ -595,7 +595,28 @@ def run(ctx):
     return _finish(ctx, state, fence)
 
 
-def _finish(ctx, state, fence):
+@register(studio_graph.STAGE)
+def finish_graph(ctx):
+    """Continue an explicitly confirmed saved graph using Daily's normal Review steps."""
+    p = ctx.payload
+
+    def fence(conn):
+        ctx.check_cancelled()
+        daily._fenced(conn, ctx.lease)
+        if daily._account(conn, p["slug"]) != p["account"]:
+            daily.fail("EPISODE_ACCOUNT_CHANGED")
+        studio_graph.check_job(conn, ctx)
+
+    with ctx.engine.connect() as conn:
+        fence(conn)
+        prior = conn.scalar(select(jobs.c.result).where(jobs.c.id == ctx.lease.job_id))
+    # Never accept a cached item as authority. Recover by the exact assembly job,
+    # even if the process died after handoff but before the progress write.
+    state = {"phase": "ASSEMBLY", "assembly_job": p["assembly_job"]}
+    return _finish(ctx, state, fence, audio_intent=p["audio_intent"], actor="policy:studio-graph-v1", prior=prior)
+
+
+def _finish(ctx, state, fence, *, audio_intent="AUDIBLE", actor=ACTOR, prior=None):
     p = ctx.payload
     slug, entry = p["slug"], p["entry_id"]
     receipt = _child(ctx, state["assembly_job"], daily_assembly.STAGE, "ASSEMBLY")
@@ -604,21 +625,26 @@ def _finish(ctx, state, fence):
     if "review" not in state:
         ctx.check_cancelled()
         state["review"] = whole_review.handoff(ctx.engine, ctx.settings, slug, entry, state["assembly_job"],
-                                             receipt["sha256"], "AUDIBLE", rights_confirmed=True, actor=ACTOR,
+                                             receipt["sha256"], audio_intent, rights_confirmed=True, actor=actor,
                                              fence=fence)
+        if prior and (prior.get("assembly_job") != state["assembly_job"] or prior.get("review") != state["review"]):
+            daily.fail("CUT_GRAPH_REVIEW_CHANGED")
         state["phase"] = "MASTER"
-        _save(ctx, state)
+        if not prior:
+            _save(ctx, state, fence=fence)
     ref = state["review"]
     ctx.check_cancelled()
     tools = ffmpeg.locate(ctx.settings.ffmpeg_candidates())
     paths = MediaPaths(ctx.settings.media_dir)
     result = review.request_render(ctx.engine, paths, p["account"], ref["item_id"], edit_version_id=ref["edit_version_id"],
-                                   tools=tools, actor=ACTOR, fence=fence)
+                                   tools=tools, actor=actor, fence=fence)
     render = result["approval_render"]
     if render["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
         daily.fail("EPISODE_MASTER_FAILED")
     if render["state"] != "READY":
         raise ResourceUnavailable("EPISODE_WAITING_MASTER", retry_after_s=3)
+    if prior and prior.get("master") and prior["master"] != render["artifact_id"]:
+        daily.fail("CUT_GRAPH_REVIEW_CHANGED")
     state.update(phase="READY", master=render["artifact_id"])
-    _save(ctx, state)
+    _save(ctx, state, fence=fence)
     return state

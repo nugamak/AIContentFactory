@@ -10,6 +10,8 @@ import { useLocalCopy } from "../pages/socialTools";
 import type { RenderStatus } from "../review/types";
 import { allowed, matchesTrace, runExport, sendWhole, useExportTools, useExportTrace, type EditPin, type Execution } from "./exportRun";
 
+import { CopyGraph } from "./GraphBinding";
+
 type Props={account:Account; path:string; pin:EditPin; locked:boolean};
 type Receipt={sha256:string; size_bytes:number; workflow:EditPin; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix"};
 type Review=NonNullable<Execution["review"]>;
@@ -21,13 +23,19 @@ export function ExportExecution({account, path, pin, locked}:Props) {
   const trace = useExportTrace(path,pin);
   const result = trace.data;
   const refresh = () => trace.refetch();
-  const [submitted,setSubmitted] = useState<string>();
+  const [submitted,setSubmitted] = useState<{job_id:string;review_job_id?:string}>();
+  const progress=result?.graph_run;
   const fresh = !!result && matchesTrace(result,path,slug,pin) && result.account_id===account.id &&
     (result.state==="NOT_STARTED" ? result.run_id===null && !result.output && !result.review : !!result.run_id) &&
-    (!submitted || submitted===result.run_id);
+    (result.run_id && pin.graph ? !!progress?.job_id && progress.job_id!==result.run_id : !progress) &&
+    (!submitted || (submitted.job_id===result.run_id && submitted.review_job_id===progress?.job_id));
   return <>
     <div className="export-meta">
       <strong>v{pin.version} · FFmpeg · AAC {pin.audio_kbps} kb/s</strong>
+      {pin.graph && fresh && !trace.isError && <>
+        <p>Daily → FFmpeg → Review · {t("граф","graph")} v{pin.graph.data.revision}</p>
+        <CopyGraph pin={pin} account={account} t={t}/>
+      </>}
       <p>{t("Локальный экспорт · без публикации","Local export · no publishing")}</p>
       <details>
         <summary>{t("Версия и исходная сборка","Version and source edit")}</summary>
@@ -43,6 +51,14 @@ export function ExportExecution({account, path, pin, locked}:Props) {
         <ButtonLink icon={<ListOrdered />} to={"/queue?"+new URLSearchParams({account:slug,job:result.run_id})}>
           {t("Открыть задание экспорта","Open export job")} v{pin.version}
         </ButtonLink>
+        {progress && <>
+          <p role="status">Review · {messages.enums.jobState[progress.state]} · {
+            progress.phase==="ASSEMBLY" ? t("Сборка","Edit") :
+            progress.phase==="MASTER" ? t("Создание мастера","Rendering master") : t("Мастер","Master")}</p>
+          <ButtonLink icon={<ListOrdered />} to={"/queue?"+new URLSearchParams({account:slug,job:progress.job_id})}>
+            {t("Задание передачи в Review","Review handoff job")} v{pin.version}
+          </ButtonLink>
+        </>}
         {result.error_code && <code role="alert">{result.error_code}</code>}
         {result.state==="COMPLETED" && (result.output ?
           <Completed key={result.run_id} path={path} result={result} locked={locked || trace.isFetching}
@@ -62,7 +78,7 @@ function Checking() {
   return <p role="status">{t("Проверяем версию…","Checking version…")}</p>;
 }
 
-function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:string)=>void; refresh:()=>Promise<unknown>}) {
+function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:{job_id:string;review_job_id?:string})=>void; refresh:()=>Promise<unknown>}) {
   const t = useLocalCopy();
   const connections = useExportTools(account.slug);
   const tool = connections.data?.schema==="factory.tools/1" && connections.data.tools.find(c=>
@@ -74,23 +90,32 @@ function Start({account,path,pin,locked,onRun,refresh}:Props & {onRun:(job:strin
   return <><p>{t("CPU · внешние расходы 0 USD","CPU · external cost USD 0")}</p>
     <Confirm disabled={locked || connections.isFetching}
     label={t("У меня есть права на исходные материалы этой версии.","I hold the rights to this version’s source media.")}
-    action={t("Запустить версию","Run version")} refresh={refresh}
-    submit={async()=>{const job=await runExport(path,pin);onRun(job.job_id);}}/></>;
+    extra={pin.graph && (pin.graph.audio_intent==="INTENTIONAL_SILENCE" ?
+      t("Подтверждаю намеренную тишину и права на весь ролик. Создать мастер в Review без одобрения.",
+        "I confirm intentional silence and rights to the whole edit. Create a Review master without approval.") :
+      t("Подтверждаю права на весь ролик со звуком. Создать мастер в Review без одобрения.",
+        "I confirm rights to the whole edit including audio. Create a Review master without approval."))}
+    action={pin.graph ? t("Запустить граф до Review","Run graph to Review") : t("Запустить версию","Run version")} refresh={refresh}
+    submit={async()=>{onRun(await runExport(path,pin,!!pin.graph));}}/></>;
 }
 
-function Confirm({label,action,submit,refresh,disabled}:{disabled:boolean;label:string;action:string;submit:()=>Promise<void>;refresh:()=>Promise<unknown>}) {
+function Confirm({label,extra,action,submit,refresh,disabled}:{extra?:string;disabled:boolean;label:string;action:string;submit:()=>Promise<void>;refresh:()=>Promise<unknown>}) {
   const t = useLocalCopy();
   const [consent,setConsent] = useState(false);
+  const [whole,setWhole] = useState(false);
+  const ready = consent && (!extra || whole);
   const lock = useRef(false);
   const mutation = useMutation({mutationFn:submit,retry:false,onSettled:async()=>{
-    setConsent(false);
+    setConsent(false);setWhole(false);
     try { await refresh(); } finally { lock.current=false; }
   }});
   return <>
     <label className="export-consent"><input type="checkbox" checked={consent} disabled={disabled || mutation.isPending}
       onChange={e=>setConsent(e.target.checked)}/> {label}</label>
-    <Button variant="primary" icon={<Play />} disabled={disabled || mutation.isPending || !consent} onClick={()=>{
-      if(!lock.current && !disabled && consent){lock.current=true; mutation.mutate();}
+    {extra && <label className="export-consent"><input type="checkbox" checked={whole} disabled={disabled || mutation.isPending}
+      onChange={e=>setWhole(e.target.checked)}/> {extra}</label>}
+    <Button variant="primary" icon={<Play />} disabled={disabled || mutation.isPending || !ready} onClick={()=>{
+      if(!lock.current && !disabled && ready){lock.current=true; mutation.mutate();}
     }}>{mutation.isPending ? t("Проверяем…","Checking…") : action}</Button>
     {mutation.error && <p role="alert">{errorMessage(mutation.error)}</p>}
   </>;
@@ -118,7 +143,11 @@ function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;res
       <video controls playsInline preload="none" src={assembly+"/video?"+search+"&inline=true"}/>
       <code>SHA-256 · {receipt.sha256}</code>
     </details>
-    {result.review ?
+    {pin.graph ? (result.graph_run?.state==="COMPLETED" && (
+      result.review && result.graph_run.phase==="READY" && result.graph_run.master ?
+        <ReviewTarget slug={result.account_slug} review={result.review} expected={result.graph_run.master}/> :
+        <p role="alert">{t("Нет точного мастера графа.","The exact graph master is unavailable.")}</p>
+    )) : result.review ?
       <ReviewTarget slug={result.account_slug} review={result.review}/> :
       <Confirm key={receipt.sha256} disabled={locked || check.isFetching} refresh={refresh}
         label={receipt.audio==="silent_aac" ?
@@ -129,7 +158,7 @@ function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;res
   </>;
 }
 
-function ReviewTarget({slug,review}:{slug:string;review:Review}) {
+function ReviewTarget({slug,review,expected}:{slug:string;review:Review;expected?:string}) {
   const t = useLocalCopy();
   const path = "/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(review.item_id);
   const master = useQuery({queryKey:["studio-render",slug,review.item_id,review.edit_version_id],gcTime:0,retry:false,
@@ -138,6 +167,7 @@ function ReviewTarget({slug,review}:{slug:string;review:Review}) {
   const status=master.data?.approval_render;
   if(master.isPending)return <Checking/>;
   if(master.isError || !status || !review.run_id || !review.item_id || !review.edit_version_id ||
+    (expected && (status.state!=="READY" || status.artifact_id!==expected)) ||
     (status.edit_version_id && status.edit_version_id!==review.edit_version_id) ||
     (status.state==="READY" && (!status.artifact_id || status.edit_version_id!==review.edit_version_id)))
     return <p role="alert">{t("Не удалось подтвердить версию Review.","Review version could not be verified.")}</p>;

@@ -10,12 +10,14 @@ export const templates = {
   render: ["scene", "animate", "render", "ffmpeg", "review"],
 } as const;
 export type Template = keyof typeof templates;
-export type Kind = (typeof templates)[Template][number];
+export type Kind = (typeof templates)[Template][number] | "assembly" | "finalize";
 export const types = Object.keys(templates) as Template[];
 
 // One typed, non-forking lane in this prototype. Ports describe the whole
 // accumulated package (e.g. voice produces video with a dialogue track).
 export const ports: Record<Kind, [string, string]> = {
+  assembly: ["", "daily"],
+  finalize: ["daily", "master"],
   idea: ["", "brief"],
   script: ["brief", "script"],
   frames: ["script", "shots"],
@@ -34,6 +36,8 @@ export const ports: Record<Kind, [string, string]> = {
 };
 export const kinds = Object.keys(ports) as Kind[];
 export const titles = (t: Text): Record<Kind, string> => ({
+  assembly: t("Сборка Daily", "Daily edit"),
+  finalize: t("Экспорт FFmpeg", "FFmpeg export"),
   idea: t("Тема", "Brief"),
   script: t("Сценарий", "Script"),
   frames: t("Кадры", "Shots"),
@@ -98,6 +102,14 @@ export function create(preset: Flow["preset"], t: Text): Flow {
       edges: nodes.slice(1).map((n, i) => ({ source: nodes[i]!.id, target: n.id })),
     },
   };
+}
+export function dailyGraph(t: Text): Flow {
+  const flow = create("blank", t);
+  const lane: Kind[] = ["assembly", "finalize", "review"];
+  const nodes = lane.map((kind, i) => step(kind, position(i, lane.length)));
+  flow.name = "Daily → FFmpeg → Review";
+  flow.graph = {nodes, edges: nodes.slice(1).map((n, i) => ({source: nodes[i]!.id, target: n.id})), group: []};
+  return flow;
 }
 export function mayConnect(g: Graph, source: string, target: string) {
   const a = g.nodes.find((n) => n.id === source),

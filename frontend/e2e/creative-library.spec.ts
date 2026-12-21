@@ -14,7 +14,11 @@ test("offline creative library binds an immutable character version to a three-s
   });
   await page.goto("/a/gaming/content");
   await expect(page.locator("html")).toHaveAttribute("lang","en");
-  const entry=page.getByRole("main").getByRole("link",{name:/Creative Library|Библиотека создания видео/});
+  const library = {name:/Creative Library|Библиотека создания видео/};
+  const tool = page.getByRole("navigation", {name:"This account"}).getByRole("link",library);
+  const entry = page.getByRole("main").getByRole("link",library).and(page.locator("a.btn"));
+  await expect(tool).toHaveAttribute("href","/a/gaming/creative-library");
+  await expect(entry).toHaveAttribute("href","/a/gaming/creative-library");
   await expect(entry).toBeVisible();await entry.click();
   const nav=page.getByRole("navigation",{name:/Library sections|Разделы библиотеки/});
   await expect(nav.getByRole("button")).toHaveCount(8);

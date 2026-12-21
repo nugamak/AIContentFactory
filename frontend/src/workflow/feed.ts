@@ -72,6 +72,8 @@ export function route(feed: Feed, path: string) {
   return path.startsWith("/") ? path : "/a/" + encodeURIComponent(feed.account.slug) + "/" + path;
 }
 export const tools: Record<Kind, string> = {
+  assembly: "daily",
+  finalize: "daily",
   idea: "workspace",
   script: "creative-library",
   frames: "creative-library",
@@ -90,6 +92,10 @@ export const tools: Record<Kind, string> = {
 };
 export function readiness(kind: Kind, f: Feed, t: Text) {
   switch (kind) {
+    case "assembly":
+      return t("После проверки выберите готовую сборку этого аккаунта.", "Choose a completed edit for this account after validation.");
+    case "finalize":
+      return t("Локальный звук AAC. Видеоряд сохраняется.", "Local AAC audio. The video stream is preserved.");
     case "scene":
     case "animate":
     case "render":

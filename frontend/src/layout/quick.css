@@ -1,0 +1,42 @@
+[data-kd] :is(.glass-sidebar__items,.account-rail__items) [aria-current=page] {
+  position:relative; isolation:isolate; color:#ff854c; background:none; box-shadow:none; border-color:transparent;
+}
+[data-kd] :is(.glass-sidebar__items,.account-rail__items) [aria-current=page]::before {
+  content:""; position:absolute; inset:0; width:auto; height:auto; z-index:-1; transform:none; transform-origin:top left;
+  border-radius:inherit; pointer-events:none; border:1px solid #ffffff36;
+  background:linear-gradient(158deg,#ffffff22,transparent 58%,#ff580020), #23242cd9;
+  box-shadow:inset 0 1px #ffffff57, inset 0 -1px #ff854c33, 0 2px 6px #0004;
+}
+[data-kd] .glass-sidebar__items [aria-current=page] svg {color:#ff5800}
+.kd-switch {position:relative;flex:1;min-width:0}
+.kd-switch button {font:inherit;text-align:left;background:none;border:0;color:inherit;cursor:pointer}
+.kd-switch>.glass-sidebar__account-link {width:100%}
+.kd-switch .glass-sidebar__account-copy {flex:1;min-width:0}
+#kd-accounts {
+  position:absolute; bottom:calc(100% + 10px); left:0; z-index:12; display:grid;
+  grid-template-rows:auto auto minmax(0,1fr) auto; gap:7px; padding:12px;
+  max-height:min(520px,100dvh - 180px); width:min(307px,100vw - 56px);
+  border:1px solid #ffffff38; border-radius:21px; color:#e8eaed; font-size:14px;
+  background:radial-gradient(ellipse at 10% 0%,#ffffff0d,transparent 55%),#191c25;
+  box-shadow:inset 0 1px #ffffff40,0 16px 54px #0009;
+}
+@media(min-width:961px) {
+  #kd-accounts {left:calc(100% + 26px); bottom:0}
+  .is-collapsed .kd-switch>.glass-sidebar__account-link>svg {display:none}
+}
+#kd-accounts :is(a,button,label,footer),.kd-profile {display:flex;align-items:center;gap:7px}
+#kd-accounts :is(button,a,label) {min-height:36px;border-radius:11px;padding:5px 8px;min-width:0;color:inherit}
+#kd-accounts :is(button,a):hover {background:#ffffff0b}
+#kd-accounts :is([aria-pressed=true],[aria-current=true]) {color:#ff854c;background:#ff580011}
+#kd-accounts label {background:#11131b;border:1px solid #ffffff18}
+#kd-accounts input {border:none;background:none;min-width:0;color:inherit;width:100%}
+.kd-switch :focus-visible {outline:2px solid #ff854c;outline-offset:-2px}
+.kd-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.kd-list small {display:block;color:#aeb5c4;font-size:12px;overflow-wrap:anywhere}
+.kd-list>div>small {padding:8px}
+.kd-profile a {flex:1}
+.kd-profile a>span {flex:none;width:30px;text-align:center;padding:6px;border-radius:50%;background:#ffffff0d}
+.kd-profile a div {min-width:0}
+.kd-profile strong {display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#kd-accounts footer {justify-content:space-between;font-size:13px;border-top:1px solid #ffffff1a;padding-top:6px}
+@media(max-height:490px) {#kd-accounts {max-height:calc(100dvh - 100px);gap:1px;padding:6px}}

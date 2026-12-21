@@ -9,7 +9,7 @@ from factory.backend.database.base import write_transaction
 from factory.backend.database.models import Job
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.states import JobState
-from factory.backend.services import connection_tools, daily_template, social_daily as daily
+from factory.backend.services import connection_tools, daily_template, social_daily as daily, studio_graph
 
 KIND = "daily_export"
 
@@ -33,18 +33,44 @@ def _revision(conn, account, entry_id, pin):
     return row
 
 
-def history(engine, slug, entry_id):
+def _present(row):
+    pin = _pin(row)
+    if "graph" in row.payload:
+        pin["graph"] = row.payload["graph"]
+    return pin
+
+
+def history(engine, slug, entry_id, *, sources=False):
+    from factory.backend.services import daily_assembly as assembly
+
     with engine.connect() as conn:
         account = daily._account(conn, slug)
         daily._entry(conn, account, entry_id)
-        return {"versions": [_pin(row) for row in conn.execute(_rows(account, entry_id))]}
+        result = {"versions": [_present(row) for row in conn.execute(_rows(account, entry_id))]}
+        if sources:
+            # Hints only. The save and run paths re-read the exact receipt, bytes and grants.
+            query = assembly._jobs(account, entry_id).where(
+                Job.state == JobState.COMPLETED, Job.payload["workflow"].as_string().is_(None))
+            result["sources"] = [
+                {"job_id": row.id, "sha256": row.result["sha256"], "audio": row.result["audio"]}
+                for row in conn.execute(query.order_by(Job.created_at.desc(), Job.id.desc()).limit(30))
+                if row.result and row.result.get("sha256") and row.result.get("audio")
+                and "workflow" not in row.payload and row.payload.get("account_id") == account
+                and row.result.get("entry_id") == entry_id and row.result.get("account_slug") == slug]
+        return result
 
 
-def _document(source, tool, payload):
-    return {"schema": "daily-export/1", "account_id": payload["account_id"], "entry_id": payload["entry_id"],
+def _document(source, tool, payload, graph=None):
+    document = {"schema": "daily-export/1", "account_id": payload["account_id"], "entry_id": payload["entry_id"],
             "packet_sha256": payload["packet_sha256"], "edit_sha256": hash_payload(payload),
             "steps": ["saved_assembly", "daily.finalize", "review_handoff"], "tool": tool,
             "input": source, "max_external_cost_usd_micros": 0}
+    if graph is not None:
+        document["schema"] = "daily-export/2"
+        document["graph"] = {
+            "data": studio_graph.compile_graph(graph, tool),
+            "audio_intent": "AUDIBLE" if payload.get("lines") or payload.get("narration") else "INTENTIONAL_SILENCE"}
+    return document
 
 
 def _source(conn, account, packet, selection):
@@ -88,22 +114,24 @@ def save(engine, settings, slug, entry_id, body):
         packet = daily.production_packet(engine, slug, entry_id, connection=conn)
         _check_template(conn, settings, account, packet)
         source = {key: body[key] for key in connection_tools.INPUT["required"]}
-        spec = _document(source, tool, _source(conn, account, packet, source))
+        spec = _document(source, tool, _source(conn, account, packet, source), body.get("graph"))
         last = conn.execute(_rows(account, entry_id).limit(1)).first()
         if last and last.payload == spec and body["expected_version"] in (last.version, last.version - 1):
-            return _pin(last)
+            return _present(last)
         if body["expected_version"] != (last.version if last else 0):
             daily.fail("CUT_WORKFLOW_STALE")
         with Session(conn) as session:
             creative.append(session, account, KIND, entry_id, body["expected_version"], spec)
-        return _pin(conn.execute(_rows(account, entry_id).limit(1)).one())
+        return _present(conn.execute(_rows(account, entry_id).limit(1)).one())
 
 
 def check_binding(conn, payload):
     pin = payload["workflow"]
     row = _revision(conn, payload["account_id"], payload["entry_id"], pin)
     unwrapped = {k: v for k, v in payload.items() if k != "workflow"}
-    if (pin != _pin(row) or row.payload != _document(row.payload["input"], row.payload["tool"], unwrapped)
+    graph = row.payload.get("graph")
+    expected = _document(row.payload["input"], row.payload["tool"], unwrapped, graph["data"] if graph else None)
+    if (pin != _pin(row) or row.payload != expected
             or daily._account(conn, payload["account_slug"]) != payload["account_id"]):
         daily.fail("CUT_WORKFLOW_CHANGED")
 
@@ -113,6 +141,7 @@ def run(engine, settings, slug, entry_id, body):
 
     with engine.connect() as conn:
         account = _guard(conn, slug, body)
+        daily._entry(conn, account, entry_id)
         pin = _pin(_revision(conn, account, entry_id, body))
     tool = connection_tools.resolve(settings, slug, account, pin)
     with write_transaction(engine) as conn:
@@ -122,10 +151,16 @@ def run(engine, settings, slug, entry_id, body):
         _check_template(conn, settings, account, packet)
         payload = _source(conn, account, packet, pin)
         payload["workflow"] = pin
-        if _revision(conn, account, entry_id, pin).payload["tool"] != tool:
+        saved = _revision(conn, account, entry_id, pin).payload
+        if saved["tool"] != tool:
             daily.fail("CUT_TOOL_CHANGED")
+        graph = saved.get("graph")
+        studio_graph.consent(graph, body.get("review"))
         assembly._validate(conn, packet, payload)
-        return assembly.enqueue_validated(conn, account, packet, payload)
+        export = assembly.enqueue_validated(conn, account, packet, payload)
+        if graph:
+            return studio_graph.enqueue(conn, account, slug, entry_id, pin, export, graph)
+        return export
 
 
 def trace(engine, slug, entry_id, version, digest):
@@ -135,7 +170,8 @@ def trace(engine, slug, entry_id, version, digest):
     with engine.connect() as conn:
         account = daily._account(conn, slug)
         entry = daily._entry(conn, account, entry_id)
-        pin = _pin(_revision(conn, account, entry_id, {"version": version, "sha256": digest}))
+        revision = _revision(conn, account, entry_id, {"version": version, "sha256": digest})
+        pin = _pin(revision)
         # A newer assembly may already own the entry's current Review pointer.
         # Only the job for this pin can identify its historical whole-cut run.
         query = assembly._jobs(account, entry_id).add_columns(Job.attempts).where(
@@ -162,6 +198,8 @@ def trace(engine, slug, entry_id, version, digest):
             receipt = assembly.result(conn, account, packet, row.id)
             output["output"] = {key: receipt[key] for key in connection_tools.OUTPUT["required"]}
             output["review"] = whole_review._replay(conn, account, entry, row.id, checked_receipt=receipt)
+        if graph := revision.payload.get("graph"):
+            output["graph_run"] = studio_graph.progress(conn, output, pin, graph)
         return output
 
 
