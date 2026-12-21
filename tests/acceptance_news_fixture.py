@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
+from tests.loopback_client import TestClient
 
 import master_helpers as masters
 from selection_helpers import doc_from_words
