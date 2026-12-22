@@ -6,8 +6,10 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.orm import Session
 
+from factory.backend.core import ffmpeg
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review.service import ReviewError, account_id
+from factory.backend.services import ready_videos as ready
 from factory.backend.services import social_hub as hub
 from factory.backend.services import social_grants
 from factory.backend.services import social_templates
@@ -112,6 +114,24 @@ def overview(slug: str, request: Request):
     if request.app.state.settings.socpublic_enabled:
         data["socpublic_enabled"] = True
     return data
+
+
+@router.get("/ready-videos")
+def ready_videos(slug: str, request: Request, response: Response):
+    engine, account = _scope(request, slug)
+    settings = request.app.state.settings
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(ready.overview, engine, MediaPaths(settings.media_dir), account, slug, _zone(engine, slug),
+                 posters=ffmpeg.locate(settings.ffmpeg_candidates()) is not None)
+
+
+@router.get("/ready-videos/{job_id}/poster")
+def ready_poster(slug: str, job_id: Identifier, request: Request):
+    engine, account = _scope(request, slug)
+    settings = request.app.state.settings
+    image = _call(ready.poster, engine, MediaPaths(settings.media_dir), account, job_id,
+                  ffmpeg.locate(settings.ffmpeg_candidates()))
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/autopilot")
