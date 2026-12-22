@@ -43,7 +43,27 @@
   background:linear-gradient(var(--surface-1),var(--surface-1)) padding-box,
     linear-gradient(155deg,var(--line-3),var(--line),var(--line-2)) border-box;
 }
-.dest-video:hover,.dest-video:focus-visible {border-color:var(--text-2)}
+.dest-video:focus-visible {border-color:var(--text-2)}
+@media (hover:hover) and (pointer:fine) {
+  .dest-video {position:relative}
+  .dest-video:hover {border-color:#ff854c80}
+  .dest-video:hover .dest-play {background:#9e3800ed}
+  @supports (mask-composite:exclude) {
+    /* A single rim on the hovered card. Never tint the poster or the status. */
+    .dest-video:hover::after {
+      content:"";position:absolute;inset:-1px;padding:2px;
+      border-radius:inherit;pointer-events:none;
+      background:radial-gradient(ellipse 138px 148px at 89% 12%,
+        #ffe0cc,var(--accent-2) 28%,#ff5800c4 57%,transparent);
+      mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      mask-composite:exclude;
+    }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dest-play {transition:transform .14s ease-out}
+  .dest-video:active .dest-play {transform:scale(.88)}
+}
 .dest-video[aria-expanded=true] {border-color:var(--accent-2)}
 .dest-video strong,.dest-video time,.dest-video>span:not(.dest-still) {margin-inline:3px}
 .dest-video strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:3px;font-weight:600}

@@ -785,11 +785,32 @@
     0 10px 22px #07091452;
   color: var(--ink);
 }
-.wf-tile.picked {
-  border: 1.5px solid var(--accent-2);
-  box-shadow:
-    0 0 0 3px #ff580023,
-    0 9px 36px #ff580011;
+.wf-canvas .wf-tile.picked {
+  outline: 2px solid #c0c9d9;
+  outline-offset: 3px;
+}
+/* A single reflection on the rim. Status, media, ports and hit testing stay independent. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  @supports (mask-composite: exclude) {
+    .wf-canvas:not([data-hidden],[data-simple="true"],[data-motion="false"],:active)
+    .react-flow__node:not(.dragging) .wf-tile:hover:not([data-state="error"])::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 2px;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      background: linear-gradient(115deg, transparent 33%, #ff5800 46%, #ffe1c9 50%, #ff854c 54%, transparent 67%)
+        100% 50% / 350% 100% no-repeat;
+      animation: wf-rim-pass .54s ease-out;
+    }
+  }
+}
+@keyframes wf-rim-pass {
+  from { background-position: 100% 50% }
+  to { background-position: 0% 50% }
 }
 .wf-tile > div:not(.react-flow__handle) {
   display: flex;

@@ -66,3 +66,19 @@ The rendering fixture repeated the current node renderer on a 50-node, 49-edge b
 ## Canvas input check
 
 After the build, run `node canvas-smoke.mjs` once with `STUDIO_BROWSER=msedge` and once with `STUDIO_BROWSER=chrome`. Drag empty space to pan, drag a node to move it, hold Space for the hand tool or to pan with a trackpad scroll. Wheel and pinch zoom around the pointer or gesture. Fit frames the current layout without resetting it. The check uses Playwright mouse input and Chromium touch emulation on the standalone page.
+
+## Interaction study — ready videos, workflow and Copilot
+
+Use the existing Accounts screen. A fine pointer highlights one card rim. No poster tint, hover video request, per-card listener or frame loop. Focus and playback keep their original handlers. The glint has a fixed light source because repeated pointer updates made the 100-account scroll test slower. Error, missing master, no results and unknown delivery retain their original copy and actions.
+
+The shared Board stylesheet gives selection a static outline and hover one short reflection. The effect carries no job semantics. With [#347](https://github.com/nugamak/AIContentFactory/pull/347) at `f7c87dfc`, runtime signals still come from the existing observation of §M. The hover effect respects the board's motion budget, including static, small-scale and hidden modes. Selection, hover and drag do not create executions. No extra node polling. Paused and arbitrary graph states remain demonstration cases outside the bound contract.
+
+### Team Studio only
+
+The existing Orbit remains the default. This study reuses the robot geometry from [#311](https://github.com/nugamak/AIContentFactory/pull/311) commit `54a32df9`. Do not reapply that older Orbit patch when combining branches. No import from the packaged application.
+
+From this directory, build as above and run `node guide-smoke.mjs` with `STUDIO_BROWSER=msedge`, then open `out/Team-Studio.html?view=home&robot=demo`. Test Copilot and Models by pointer and keyboard. The guide opens the same conversation. Offline gestures have no queue events. The optional local study with `robot=on` requires recent telemetry and a free GPU for motion. Hidden tabs, dialogs, reduced motion and offscreen placement suspend motion. The guide is confined to Home, away from board dragging. It never submits, approves or invokes a provider. Only an observed job transitioning from running to a terminal state in the same account and attempt can trigger a finish or failure gesture. Try `node --experimental-strip-types --test guideEvent.test.mjs`.
+
+### Reference decisions
+
+Reviewed the [MengTo/Skills instructions](https://github.com/MengTo/Skills) and [repository MIT notice](https://github.com/MengTo/Skills/blob/main/LICENSE). Used gradient-border-flashlight and shade-glass-button-press for bounded rim and press ideas, add-mouse-driven-orbit for gaze, project-scan-ui for a single pass, and optimize-web-animations for measurement. No imported code, example assets, packages, shaders, remote instructions or new runtime. The 3D landing tour remains separate.

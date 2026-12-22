@@ -1,0 +1,33 @@
+.lab .orbit button.kd-bot{display:grid;place-items:center;position:relative;width:65%;min-height:0;aspect-ratio:300/210;padding:0;background:none;border:0;border-radius:48%;box-shadow:none;color:#ff854c;cursor:pointer}
+.orbit .kd-bot>*{pointer-events:none}
+.lab .kd-bot>svg{width:100%;height:auto;overflow:visible}
+.lab .kd-bot:focus-visible{outline:2px solid #ff854c;outline-offset:3px}
+.orbit:has(.kd-bot) .satellites{z-index:1}
+.lab .kd-bot .kd-mark{position:absolute;width:10%;height:auto;left:45%;top:19%}
+.lab .kd-bot small{position:absolute;top:100%;color:#aeb5c4;font-size:10px;white-space:nowrap}
+.kd-bot .arm{transform-origin:40px 113px}
+.kd-bot .kd-eyes,.kd-bot .kd-shell{transform-origin:150px 102px}
+.kd-bot[data-event=error] .kd-eyes{transform:scaleY(.5)}
+@media(prefers-reduced-motion:no-preference){
+ .kd-bot[data-quiet=false] :is(.arm,.kd-eyes,.kd-shell){transition:transform .23s cubic-bezier(.25,1.35,.4,1)}
+ .kd-bot[data-quiet=false] .kd-eyes{transform:translate(calc(var(--dx,0) * 1px),calc(var(--dy,0) * 1px))}
+ .kd-bot[data-quiet=false] .kd-shell{transform:translate(calc(var(--dx,0) * .45px),calc(var(--dy,0) * .4px)) skewY(calc(var(--dx,0) * .35deg))}
+ .kd-bot[data-quiet=false] .kd-mark{transition:transform .23s;transform:translate(calc(var(--dx,0) * .5px),calc(var(--dy,0) * .4px))}
+ .kd-bot[data-quiet=false][data-look="-1"]{--dx:-7}
+ .kd-bot[data-quiet=false][data-look="1"]{--dx:7}
+ .kd-bot[data-quiet=false][data-look="-1"] .left,.kd-bot[data-quiet=false][data-look="1"] .right{transform:rotate(55deg)}
+ .kd-bot[data-quiet=false]:is(:hover,:focus-visible) .right{transform:rotate(38deg)}
+ .kd-bot[data-quiet=false]:active .arm,
+ .orbit:has(.satellites button:active) .kd-bot[data-quiet=false] .arm{transform:rotate(66deg);transition-duration:.08s}
+ .kd-bot[data-quiet=false][data-event=running] .left{transform:rotate(-30deg)}
+ .kd-bot[data-quiet=false][data-event=done] .arm{transform:rotate(68deg)}
+ .kd-bot[data-quiet=false][data-event=error] .kd-eyes{transform:translateY(3px) scaleY(.5)}
+}
+@container(max-width:620px){
+  .lab .orbit button.kd-bot{width:100%}
+  .lab .kd-bot small{display:none}
+  .welcome:has(.kd-bot) .orbit{width:72px;right:13px;top:66px;z-index:3}
+  .welcome:has(.kd-bot) .lead h1{max-width:calc(100% - 78px);white-space:normal;min-height:60px;line-height:1.13}
+  .welcome:has(.kd-bot) .orbitToggle{z-index:4}
+  .welcome:has(.kd-bot) .halo{pointer-events:none}
+}
