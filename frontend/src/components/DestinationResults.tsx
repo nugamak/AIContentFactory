@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ChevronRight, Film, Play, X } from "lucide-react";
+import { ChevronRight, Film, Folder, Play, X } from "lucide-react";
 import { api } from "../api/client";
+import type { ReviewState } from "../review/types";
 import type { ControlItem } from "../layout/control";
 import type { Account, Platform } from "../api/types";
 import { accountPath } from "../layout/AccountContext";
@@ -20,6 +21,14 @@ type Delivery = {
 type Video = {
   item_id: string; run_id: string; edit_id: string; artifact_id: string; sha256: string;
   label: string; ready_at: string; available: boolean; duration_us?: number | null;
+  // Nullable projection for this exact edit and master, never the latest review of the item.
+  item_kind?: "CLIP_EDIT" | "WHOLE_COMPOSITION";
+  edit_version_no?: number | null;
+  format?: "mp4" | null;
+  width?: number | null;
+  height?: number | null;
+  project?: {kind:"DAILY" | "RUN"; id:string; title:string} | null;
+  review_state?: ReviewState | null;
   poster_url: string | null; delivery: Delivery | null;
 };
 type Destination = {
@@ -31,51 +40,89 @@ type Props = {
   account: Account; profile?: ControlItem; selection: PreviewSelection | null; select: (next: PreviewSelection | null) => void;
 };
 
-function keyFor(destination: Destination, video: Video) {
-  return JSON.stringify([destination.id, video.item_id, video.edit_id, video.artifact_id, video.sha256]);
+function keyFor(video: Video, destination?: Destination) {
+  return JSON.stringify([destination?.id, video.item_id, video.edit_id, video.artifact_id, video.sha256]);
 }
 
 function latest(videos: Video[]) {
   const seen = new Set<string>();
   return [...videos].sort((a,b) => Date.parse(b.ready_at) - Date.parse(a.ready_at)
-    || b.artifact_id.localeCompare(a.artifact_id)).filter(v => {
-      if (!v.artifact_id || !v.item_id || !v.edit_id || !v.sha256 || seen.has(v.artifact_id)) return false;
-      seen.add(v.artifact_id);
+    || keyFor(b).localeCompare(keyFor(a))).filter(v => {
+      const key = keyFor(v);
+      if (!v.artifact_id || !v.item_id || !v.edit_id || !v.sha256 || seen.has(key)) return false;
+      seen.add(key);
       return true;
     }).slice(0,3);
 }
 
+function positive(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+// Only the master's measured dimensions can establish its format. Keep non-standard
+// sizes intact rather than rounding them to the destination's preferred ratio.
+function formatOf({width, height}: Video) {
+  if (!positive(width) || !positive(height)) return null;
+  const pixels = width+" × "+height;
+  const ratio = [[16,9],[9,16],[1,1],[4,5],[5,4],[4,3],[3,4]] as const;
+  const match = ratio.find(([x,y])=>width*y===height*x);
+  return {pixels, short:match ? match.join(":") : width+"×"+height};
+}
+
+function timestamp(value?: string | null) {
+  return value && /(Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
+}
+
 function useVideoInfo(v: Video, zone: string) {
-  const { lang } = useI18n();
+  const {lang,t:messages} = useI18n();
   const t = useLocalCopy();
   const d = v.delivery;
-  const planned = d?.state === "SCHEDULED" && d.scheduled_at;
-  const posted = d?.mode === "LIVE" && d.state === "CONFIRMED" && d.confirmed_at;
-  const failed = d && ["FAILED","DEAD_LETTER","REFUSED"].includes(d.state);
   const mock = d?.mode === "MOCK";
-  const status = !v.available ? t("Файл недоступен","File unavailable")
-    : failed ? t("Сбой публикации","Delivery failed")
-    : posted ? t("Опубликовано","Published")
+  const posted = d?.mode === "LIVE" && d.state === "CONFIRMED" && timestamp(d.confirmed_at);
+  const planned = d?.state === "SCHEDULED" && timestamp(d.scheduled_at);
+  const failed = d && ["FAILED","DEAD_LETTER","REFUSED"].includes(d.state);
+  const unknown = t("Нет данных","Unknown");
+  const review = v.review_state==="APPROVED" ? t("Одобрено","Approved")
+    : v.review_state==="REJECTED" ? t("Отклонено","Rejected")
+    : v.review_state==="NEW" ? t("Без решения","Undecided") : unknown;
+  const states = messages.enums.jobState;
+  const waiting = d && ["LEASED","WAITING_APPROVAL","WAITING_RESOURCE","WAITING_QUOTA","RETRY_SCHEDULED",
+    "PUBLISH_STATUS_UNKNOWN"].includes(d.state) ? states[d.state as keyof typeof states] : null;
+  const delivery = posted ? t("Опубликовано","Published")
     : planned ? t("В расписании","Scheduled")
-    : t("Готово","Ready");
-  const stamp = (v.available && (posted || planned)) || v.ready_at;
-  const date = new Date(stamp);
-  let formatted = '';
+    : failed ? t("Сбой публикации","Delivery failed")
+    : d?.state==="CANCELLED" ? t("Отменено","Cancelled")
+    : d?.state==="QUEUED" ? t("В очереди","Queued")
+    : d?.state==="RUNNING" ? t("В процессе","In progress")
+    : mock && (d.state==="COMPLETED" || d.state==="CONFIRMED") ? t("Завершён","Completed")
+    : waiting ?? unknown;
+
+  const stamp = posted || planned || timestamp(v.ready_at);
+  let formatted = "";
   try {
-    if (Number.isFinite(date.valueOf())) formatted = date.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB',
-      {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:zone});
+    if (stamp && zone) formatted = new Date(stamp).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB",
+      {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:zone});
   } catch { /* No local time without a valid destination timezone. */ }
-  const seconds = v.duration_us && v.duration_us > 0 ? Math.max(1,Math.round(v.duration_us/1e6)) : 0;
-  return {status, mock, failed, planned, stamp, formatted, seconds,
-    dateLabel: v.available && posted ? t("Публикация","Publication") :
-      v.available && planned ? t("Расписание","Schedule") : t("Готовность","Ready at")};
+  const seconds = positive(v.duration_us) ? Math.max(1,Math.round(v.duration_us/1e6)) : 0;
+  const p = v.project;
+  const project = p?.id && p.title?.trim() && (p.kind==="DAILY" || (p.kind==="RUN" && p.id===v.run_id)) ? p : null;
+  return {review, project, formatted, seconds, stamp,
+    version: positive(v.edit_version_no) ? "v"+v.edit_version_no : null,
+    format: formatOf(v), container: v.format === "mp4" ? "MP4" : null,
+    reviewTone: v.review_state==="APPROVED" ? "ok" : v.review_state==="REJECTED" ? "error" : "neutral",
+    publication: mock ? t("Тест · ","Test · ")+delivery : delivery,
+    publicationTone: failed ? "error" : posted ? "ok" : planned ? "planned" : "neutral",
+    dateShort: posted ? t("Пост","Post") : planned ? t("План","Plan") : t("Файл","File"),
+    dateLabel: posted ? t("Дата публикации","Published at") : planned ? t("Расписание","Scheduled") : t("Готовность","Ready at"),
+  };
 }
 
 function PreviewCard({video:v, zone, slug, selected, toggle}: {
   video: Video; zone: string; slug: string; selected: boolean; toggle: (trigger: HTMLButtonElement) => void;
 }) {
   const t = useLocalCopy();
-  const {status, mock, failed, planned, stamp, formatted, seconds, dateLabel} = useVideoInfo(v,zone);
+  const {version,format,container,project,review,reviewTone,publication,publicationTone,stamp,formatted,seconds,dateLabel,dateShort}
+    = useVideoInfo(v,zone);
   const [broken, setBroken] = useState<string>();
   const poster = v.poster_url;
   const showPoster = poster && poster !== broken && poster.startsWith(socialPath(slug)+"/")
@@ -90,11 +137,24 @@ function PreviewCard({video:v, zone, slug, selected, toggle}: {
       {seconds > 0 && <span className="dest-duration">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</span>}
     </span>
     <strong>{v.label}</strong>
-    <span className={failed || !v.available ? "dest-error" : planned ? "dest-planned" : "dest-state"}>
-      {mock && (failed || v.delivery?.state === "SCHEDULED") ? t("Тест · ","Test · ") : ""}{status}
+    <span className="dest-project" title={project?.title}>
+      <Folder size={13} aria-hidden/><span className="visually-hidden">{t("Проект","Project")} </span>
+      <bdi>{project?.title ?? t("Проект неизвестен","Unknown project")}</bdi>
     </span>
-    {formatted && <time dateTime={stamp} title={dateLabel+" · "+zone}>
-      <span className="visually-hidden">{dateLabel} </span>{formatted}
+    <span className="dest-spec" title={format?.pixels}>
+      <span><span className="visually-hidden">{t("Версия монтажа","Edit version")} </span>{version ?? "v—"}</span>
+      <span><span className="visually-hidden">{t("Формат","Format")} </span>{format?.short ?? container ?? t("Формат —","Format —")}</span>
+      {format && container && <span className="dest-container">{container}</span>}
+    </span>
+    {!v.available && <span className="dest-missing">{t("Файл недоступен","File unavailable")}</span>}
+    <span className="dest-mark" data-tone={reviewTone}>
+      <span>Review</span><span>{review}</span>
+    </span>
+    <span className="dest-mark" data-tone={publicationTone}>
+      <span>{t("Пост","Post")}</span><span>{publication}</span>
+    </span>
+    {formatted && stamp && <time dateTime={stamp} title={dateLabel+" · "+zone}>
+      {dateShort} · {formatted}
     </time>}
   </button>;
 }
@@ -103,8 +163,21 @@ function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:(
   const t = useLocalCopy();
   const [error,setError] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const review = new URLSearchParams({run:v.run_id,clip:v.item_id,exportEdit:v.edit_id,exportMaster:v.artifact_id});
-  const {status,formatted,dateLabel,mock} = useVideoInfo(v,zone);
+  // Review only accepts master pins for whole compositions. An older clip may still
+  // be playable here even when Review has since moved to a different edit.
+  const whole = v.item_kind === "WHOLE_COMPOSITION";
+  const current = v.review_state==="NEW" || v.review_state==="APPROVED" || v.review_state==="REJECTED";
+  const reviewParams = new URLSearchParams({run:v.run_id,clip:v.item_id});
+  if (whole) {
+    reviewParams.set("exportEdit",v.edit_id);
+    reviewParams.set("exportMaster",v.artifact_id);
+  }
+  const {version,format,container,project,review,reviewTone,publication,publicationTone,formatted,dateLabel} = useVideoInfo(v,zone);
+  const reviewHref = v.run_id && current && (whole ? v.available : v.item_kind==="CLIP_EDIT")
+    ? accountPath(slug,"review")+"?"+reviewParams : null;
+  const projectHref = project?.kind==="DAILY"
+    ? accountPath(slug,"daily")+"?"+new URLSearchParams({entry:project.id})
+    : project?.kind==="RUN" ? reviewHref : null;
   useEffect(() => {
     panel.current?.focus({preventScroll:true});
     panel.current?.scrollIntoView({block:"nearest"});
@@ -115,12 +188,27 @@ function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:(
       url={"/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(v.item_id)+
         "/approval-renders/"+encodeURIComponent(v.artifact_id)}/>
       : <p role="status">{t("Файл недоступен","File unavailable")}</p>}
-    <div><strong>{v.label}</strong>
-      <p>{status} · {dateLabel} {formatted || "—"} ({zone})</p>
-      {mock && <p>{t("Тестовая доставка без публикации","Simulated delivery only")}</p>}
-      {v.run_id && <Link to={accountPath(slug,"review")+"?"+review}>Review</Link>}
-      <Link to={accountPath(slug,"social")+(v.delivery?.job_id ? "#social-job-"+encodeURIComponent(v.delivery.job_id) : "")}>
-        {t("Публикации","Publications")}</Link>
+    <div className="dest-details">
+      <strong>{v.label}</strong>
+      <dl>
+        <dt>{t("Проект","Project")}</dt>
+        <dd>{project && projectHref ?
+          <Link to={projectHref}><bdi>{project.title}</bdi><ChevronRight aria-hidden size={14}/></Link>
+          : <bdi>{project?.title ?? t("Нет данных","Unknown")}</bdi>}</dd>
+        <dt>{t("Версия монтажа","Edit version")}</dt><dd>{version ?? "—"}</dd>
+        <dt>{t("Формат","Format")}</dt><dd>{[container,format?.pixels].filter(Boolean).join(" · ") || "—"}</dd>
+        <dt>{t("Файл","File")}</dt>
+        <dd>{v.available && !error ? t("Готово","Ready") : t("Недоступен","Unavailable")}</dd>
+        <dt>Review</dt><dd data-tone={reviewTone}>{review}</dd>
+        <dt>{t("Публикация","Publication")}</dt><dd data-tone={publicationTone}>{publication}</dd>
+        {formatted && <><dt>{dateLabel}</dt><dd>{formatted} ({zone})</dd></>}
+      </dl>
+      {v.delivery?.mode==="MOCK" && <p>{t("Тестовая доставка без публикации","Simulated delivery only")}</p>}
+      <div className="dest-links">
+        {reviewHref && <Link to={reviewHref}>{whole ? "Review" : t("Текущий клип в Review","Current clip in Review")}</Link>}
+        <Link to={accountPath(slug,"social")+(v.delivery?.job_id ? "#social-job-"+encodeURIComponent(v.delivery.job_id) : "")}>
+          {t("Публикации","Publications")}</Link>
+      </div>
     </div>
     <Button size="sm" iconOnly icon={<X size={16}/>} onClick={close}>{t("Закрыть","Close")}</Button>
   </div>;
@@ -141,7 +229,7 @@ export function DestinationResults({account,selection,select,profile}:Props) {
   const query = useQuery({queryKey:["destination-results", slug, account.id], enabled:visible,
     queryFn:({signal})=>api<Response>(socialPath(slug)+"/ready-videos","GET",undefined,{signal}),
     retry:false, staleTime:30000, refetchInterval:q=>q.state.error ? false : 30000});
-  const info = query.data?.account_slug === slug && Array.isArray(query.data.destinations) ? query.data : undefined;
+  const info = !query.isError && query.data?.account_slug === slug && Array.isArray(query.data.destinations) ? query.data : undefined;
   const chosen = selection?.slug === slug ? selection : null;
   function close() {
     select(null);
@@ -162,7 +250,7 @@ export function DestinationResults({account,selection,select,profile}:Props) {
     {info?.destinations.length===0 && <p>{t("Нет назначенных видео","No videos assigned")}</p>}
     {info?.destinations.map(d=>{
       const videos = latest(d.videos);
-      const active = videos.find(v=>chosen?.key === keyFor(d,v));
+      const active = videos.find(v=>chosen?.key === keyFor(v,d));
       return <div className="dest-row" key={d.id}>
         <div className="dest-info">
           {["YOUTUBE","INSTAGRAM","TIKTOK"].includes(d.platform)
@@ -171,11 +259,11 @@ export function DestinationResults({account,selection,select,profile}:Props) {
           <small>{d.auth_state === "MOCK_GRANTED" ? t("Тестовое подключение","Test connection") : d.auth_state === "REVOKED" ? t("Отключено","Disconnected") : d.auth_state}</small>
         </div>
         {videos.length ? <div className="dest-strip">{videos.map(v=>{
-          const key = keyFor(d,v);
+          const key = keyFor(v,d);
           return <PreviewCard key={key} video={v} slug={slug} zone={info.timezone} selected={active===v}
             toggle={trigger=>active===v ? close() : select({slug,key,trigger})}/>;
         })}</div> : <p>{t("Пока нет готовых видео","No ready videos yet")}</p>}
-        {active && <Viewer key={keyFor(d,active)} video={active} slug={slug} close={close} zone={info.timezone}/>}
+        {active && <Viewer key={keyFor(active,d)} video={active} slug={slug} close={close} zone={info.timezone}/>}
       </div>;
     })}
   </section>;
