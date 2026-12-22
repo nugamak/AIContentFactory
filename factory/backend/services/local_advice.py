@@ -1,5 +1,7 @@
 """On-demand Daily resource advice. This projection cannot acquire or grant a lease."""
 
+import ctypes
+import sys
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -56,6 +58,43 @@ def _occupancy(engine, settings):
     return "NO_ACTIVE_JOB"
 
 
+class _PerformanceInfo(ctypes.Structure):
+    """Windows PERFORMANCE_INFORMATION. All memory counts except PageSize are in pages."""
+
+    _fields_ = [
+        ("cb", ctypes.c_uint32),
+        *((key, ctypes.c_size_t) for key in (
+            "CommitTotal", "CommitLimit", "CommitPeak", "PhysicalTotal", "PhysicalAvailable",
+            "SystemCache", "KernelTotal", "KernelPaged", "KernelNonpaged", "PageSize",
+        )),
+        ("HandleCount", ctypes.c_uint32),
+        ("ProcessCount", ctypes.c_uint32),
+        ("ThreadCount", ctypes.c_uint32),
+    ]
+
+
+def _performance_info():
+    info = _PerformanceInfo()
+    info.cb = ctypes.sizeof(info)
+    read = ctypes.WinDLL("psapi.dll", winmode=0x800).GetPerformanceInfo  # System32 only
+    read.argtypes = [ctypes.POINTER(_PerformanceInfo), ctypes.c_uint32]
+    read.restype = ctypes.c_int
+    return info if read(ctypes.byref(info), info.cb) else None
+
+
+def _commit_sample():
+    if sys.platform != "win32":
+        return {}
+    try:
+        info = _performance_info()
+    except (OSError, AttributeError):
+        info = None
+    room = None
+    if info and info.PageSize and info.CommitLimit and info.CommitTotal <= info.CommitLimit:
+        room = (info.CommitLimit - info.CommitTotal) * info.PageSize // MIB
+    return {"windows_commit_available_mib": room}
+
+
 def _sample(engine, settings):
     try:
         info = gpu.query_device(0, timeout_s=3).info
@@ -75,7 +114,7 @@ def _sample(engine, settings):
                 total_mib=info.total_mb if valid else None, free_mib=info.free_mb if valid else None,
                 ram_available_mib=ram, margin_mib=margin,
                 room_mib=max(0, free - margin) if valid else None,
-                occupancy=_occupancy(engine, settings))
+                occupancy=_occupancy(engine, settings), **_commit_sample())
 
 
 def _verdict(state, sample, threshold):
@@ -115,7 +154,8 @@ def advise(engine, settings, task, state):
             kv = 72 * 8 * (128 + 128) * 2 * local_script.CONTEXT_TOKENS
             choice.update(quantization="Q4_K_M", context_tokens=local_script.CONTEXT_TOKENS,
                           weights_bytes=local_script.MODEL_BYTES, kv_estimate_bytes=kv,
-                          runtime_buffers_bytes=None)
+                          # #351, same pinned runner. Rounded process peak, never admission.
+                          reference_commit_mib=5910, runtime_buffers_bytes=None)
         else:
             preset = daily_comfy.PRESETS[key]
             choice.update(width=preset.width, height=preset.height)

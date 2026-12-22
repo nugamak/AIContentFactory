@@ -66,12 +66,12 @@ for (const language of ["ru", "en"] as const) {
         sample: {
           checked_at: "2026-12-22T12:38:46Z", gpu: "Test GPU", total_mib: 6144,
           free_mib: busy ? 612 : 5404, margin_mib: 512, room_mib: busy ? 100 : 4892,
-          ram_available_mib: null, occupancy: busy ? "BUSY" : "NO_ACTIVE_JOB",
+          ram_available_mib: 15000, windows_commit_available_mib: busy ? null : 5476, occupancy: busy ? "BUSY" : "NO_ACTIVE_JOB",
         },
         profiles: [{ id: "factory-local-qwen3", verdict: busy ? "LIMITED" : "UNKNOWN",
           reason: busy ? "OCCUPIED" : "WORKSPACE", threshold_mib: null,
           context_tokens: 2048, quantization: "Q4_K_M", weights_bytes: 4669552000,
-          kv_estimate_bytes: 576 * 1024**2 }],
+          kv_estimate_bytes: 576 * 1024**2, reference_commit_mib: 5910 }],
       } } });
     });
     const ru = language === "ru";
@@ -88,8 +88,12 @@ for (const language of ["ru", "en"] as const) {
       await expect(status).toContainText(value);
     }
     await expect(status.locator("time")).toHaveAttribute("datetime", "2026-12-22T12:38:46Z");
+    await expect(status).toContainText("5476 MiB");
+    await expect(status).toContainText("5910 MiB");
+    await expect(status).toContainText(ru ? "Освободите память" : "Free some memory");
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await check.click();
+    await expect(status).not.toContainText("5476 MiB");
     await expect(status).toContainText(ru ? "GPU занята" : "GPU busy");
     await expect(status).toContainText("100 MiB");
     await expect(status).not.toContainText("4892 MiB");

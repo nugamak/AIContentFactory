@@ -1,6 +1,7 @@
 """On-demand recommendations never reserve a device or infer permission."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import insert, select, update
@@ -50,6 +51,8 @@ def test_script_checks_measure_on_click_without_writing_or_loading(migrated, mon
         assert qwen["reason"] == "WORKSPACE" and qwen["runtime_buffers_bytes"] is None
         # Requalify the cache calculation if the pinned GGUF changes.
         assert local_script.MODEL_SHA == "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26"
+        assert (local_script.BUILD, local_script.RUNNER_SHA) == (
+            "llama.cpp CUDA12 AVX2 2.42.0", "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04")
         assert qwen["context_tokens"] == 2048 and qwen["kv_estimate_bytes"] == 576 * 1024**2
         assert qwen["weights_bytes"] == local_script.MODEL_BYTES and qwen["quantization"] == "Q4_K_M"
         refresh = api.post(URL, headers=headers).json()["advice"]
@@ -118,3 +121,29 @@ def test_missing_queue_evidence_or_unmanaged_video_cannot_confirm_fit(fast, fast
     assert [p["reason"] for p in result["profiles"]] == ["TELEMETRY", "TELEMETRY"]
     disabled = local_advice.advise(fast_engine, fast, "script", "GPU_DISABLED")
     assert disabled["profiles"][0]["verdict"] == "NO_FIT"
+
+@pytest.mark.parametrize(("total", "limit", "page", "expected"), [
+    (100, 100 + 5432 * 256 + 255, 4096, 5432),
+    (40, 40, 16384, 0),
+    (50, 49, 4096, None),
+    (10, 11, 0, None),
+])
+def test_windows_commit_is_separate_from_physical_ram(monkeypatch, total, limit, page, expected):
+    info = local_advice._PerformanceInfo(CommitTotal=total, CommitLimit=limit, PageSize=page)
+    monkeypatch.setattr(local_advice, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(local_advice, "_performance_info", lambda: info)
+    assert local_advice._commit_sample() == {"windows_commit_available_mib": expected}
+
+
+def test_missing_commit_cannot_authorize_or_block_a_job(fast, fast_engine, monkeypatch):
+    def missing():
+        raise OSError("no counters")
+    monkeypatch.setattr(local_advice, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(local_advice, "_performance_info", missing)
+    monkeypatch.setattr(gpu, "query_device", lambda *a, **k: device())
+    result = local_advice.advise(fast_engine, fast, "script", "FILES_FOUND")
+    assert result["sample"]["windows_commit_available_mib"] is None
+    assert result["profiles"][0]["reference_commit_mib"] == 5910
+    assert result["profiles"][0]["verdict"] == "UNKNOWN"
+    monkeypatch.setattr(local_advice, "sys", SimpleNamespace(platform="linux"))
+    assert local_advice._commit_sample() == {}

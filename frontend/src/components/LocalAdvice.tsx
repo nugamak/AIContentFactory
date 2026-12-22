@@ -3,13 +3,14 @@ import { Badge } from "./primitives";
 type Verdict = "FIT" | "LIMITED" | "NO_FIT" | "UNKNOWN";
 type Profile = {
   id: string; verdict: Verdict; reason: string; threshold_mib: number | null;
-  quantization?: string; context_tokens?: number; weights_bytes?: number; kv_estimate_bytes?: number;
+  quantization?: string; context_tokens?: number; weights_bytes?: number; kv_estimate_bytes?: number; reference_commit_mib?: number;
   width?: number; height?: number;
 };
 export type Advice = {
   sample: {
     checked_at: string; gpu: string | null; total_mib: number | null; free_mib: number | null;
     margin_mib: number; room_mib: number | null; ram_available_mib: number | null; occupancy: string;
+    windows_commit_available_mib?: number | null;
   };
   profiles: Profile[];
 };
@@ -49,6 +50,10 @@ export function LocalAdvice({ advice, ru }: { advice: Advice; ru: boolean }) {
       {new Date(s.checked_at).toLocaleString(ru ? "ru-RU" : "en-GB")}</time></small>
     <small>{t("Свободно", "Free")} · VRAM {mib(s.free_mib)} / {mib(s.total_mib)} · RAM {mib(s.ram_available_mib)}
       <br/>{t("Запас", "Reserve")} {mib(s.margin_mib)} · {t("После запаса", "After reserve")} {mib(s.room_mib)}</small>
+    {s.windows_commit_available_mib !== undefined && <small>
+      {t("До лимита Windows (commit)", "Windows commit headroom")} · {mib(s.windows_commit_available_mib)}.
+      {" "}{t("Это отдельный лимит выделения памяти.", "This is separate from free physical RAM.")}
+    </small>}
     {occupied && <small>{t("GPU занята или восстанавливается.", "GPU busy or recovering.")}</small>}
     {profiles.map(p => {
       const weights = p.weights_bytes;
@@ -66,6 +71,14 @@ export function LocalAdvice({ advice, ru }: { advice: Advice; ru: boolean }) {
           {t("Это не замер VRAM. Скорость и вызов инструментов не проверены.",
             "Actual VRAM, speed and tool calling are unverified.")}
         </small> : <small>{t("Порог профиля", "Profile threshold")} · {mib(p.threshold_mib)}</small>}
+        {script && p.reference_commit_mib != null && s.windows_commit_available_mib !== undefined && <small>
+          {t("Пик commit процесса Qwen в тесте на RTX 3060 Laptop", "Qwen process peak commit in an RTX 3060 Laptop test")}
+          {" · "}{mib(p.reference_commit_mib)}.{" "}
+          {s.windows_commit_available_mib != null && s.windows_commit_available_mib < p.reference_commit_mib
+            ? t("Сейчас запас ниже этого пика. Освободите память и проверьте снова.",
+              "Headroom is below that peak. Free some memory and check again.")
+            : t("Расход на вашем задании может отличаться.", "Your job may use a different amount.")}
+        </small>}
         <span>{reasons[p.reason] ?? unknown}</span>
       </div>;
     })}

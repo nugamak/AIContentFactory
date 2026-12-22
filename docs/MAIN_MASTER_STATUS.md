@@ -634,3 +634,18 @@ only covers MCP transport recovery.
 ```powershell
 python -B -m pytest -q -p no:cacheprovider tests/test_prompt_sets.py tests/test_finalizer_adapter.py tests/test_social_hub.py::test_ready_video_bound_to_link_and_exact_review_no_writes tests/test_social_hub.py::test_ready_video_reschedule_cancellation_and_stale_review
 ```
+
+### Windows commit headroom follow-up
+
+Main compared the [#351 CPU and GPU measurements](https://github.com/nugamak/AIContentFactory/pull/351#issuecomment-7954206362)
+with a separate installed #352 preflight at `e8b288dd`. The two account fixtures
+had 5476–5572 MiB of commit headroom before dispatch despite more than 14 GiB
+of available physical RAM. No job was started in that preflight. Expose the
+current [Windows commit headroom](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-performance_information)
+separately, rounded down in MiB. An unreadable counter is unknown.
+
+The pinned Qwen reference is the largest of three reported process peaks
+(5909.80 MiB rounded up to 5910 MiB on the RTX 3060 Laptop). This describes
+one runner and workload. Do not combine it with VRAM or RAM, infer headroom
+from physical memory, assume page file growth, or use it for admission.
+The integration PR records the independent installed measurements and limits.
