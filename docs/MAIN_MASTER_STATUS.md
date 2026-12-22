@@ -546,3 +546,106 @@ a render or a publication. Keep the offline gallery and #269 out of deployment.
 The acceptance gate is an installed two-account schedule across restarts with
 exact Queue and Review links, separate from the design import probe. Record
 the checked tree, CI and Windows receipt in the integration PR.
+
+## 2026-12-22 · Destination results and local resource checks
+
+Main integrated design [#346](https://github.com/nugamak/AIContentFactory/pull/346)
+and server [#348](https://github.com/nugamak/AIContentFactory/pull/348) at
+[66eb43e5](https://github.com/nugamak/AIContentFactory/commit/66eb43e59241f167eb91b5bf3ef0ab100832e47f).
+[Combined CI](https://github.com/nugamak/AIContentFactory/actions/runs/51052406564)
+passed on tree `31eb5b1fb9ecc80bbc0de06969084c83725c53e0`.
+[Main checks](https://github.com/nugamak/AIContentFactory/actions/runs/51064276151)
+track the same tree. Installed Windows checks covered two local accounts,
+mock destinations, downloads and cross-account denials. Design separately
+verified a real source preview after restart. Seeking can cancel a preview
+request. No live delivery or clean-PC certification.
+
+### Handoff to design
+
+* **Account cards · integrated.** Use [the scoped projection](../factory/backend/services/ready_videos.py)
+  at `GET /api/accounts/{slug}/social/ready-videos`. Join the account to each
+  destination by its social link ID. Show up to three videos beside that link.
+  One master can appear under multiple links. Identity is item + edit +
+  artifact + SHA-256. Use the supplied project kind and ID, item_kind,
+  edit_version_no, ready_at, format, duration_us, width, height, availability
+  and optional poster_url. Preserve nulls. Review follows the exact current
+  artifact. A clip link opens the current clip, while a whole composition can
+  pin the edit and master in Review. Delivery is per destination. Only LIVE +
+  CONFIRMED with confirmed_at can signal a post. The current projection
+  returns MOCK and a null confirmation time.
+* **Graph · [#347](https://github.com/nugamak/AIContentFactory/pull/347) in design.**
+  Use [the existing trace](../frontend/src/workflow/exportRun.ts) and
+  [contract M](WORKFLOW_CONTRACT.md). Match account, entry, version, SHA,
+  connection and source job/digest before rendering events for
+  `factory.run/1` and `daily.finalize`. The top-level run_id is the export job.
+  graph_run has its own job_id, state, attempts, phase (ASSEMBLY, MASTER,
+  READY) and nullable master. review.run_id points to Review. Navigation
+  only reads. No per-edge telemetry for arbitrary graphs. Paused and skipped
+  examples remain fixtures.
+* **Copilot · prototype.** [The design assistant](../frontend/prototypes/team-studio/assistant.ts)
+  returns plan, help, models, diagnose, settings or blocked. These are local
+  reply kinds. No workflow progress, tool execution, grants or approvals
+  follow from a reply. Keep the existing editor and confirmation paths.
+
+### Local models and development controls
+
+Main owns the read-only advice in [Daily checks](../factory/backend/services/local_advice.py).
+OSS supplied [#351](https://github.com/nugamak/AIContentFactory/pull/351)
+at `578986a45ebe40ce6f9f777c9f14cc3ac5698fe7`. Its calculator is an independent
+experiment. No dependency on its branch or the [MIT source](https://github.com/51bodila/all-uncensored-ai/blob/ea7f78802ede280b4e619f0c4d0d1e24559a9c4e/LICENSE).
+Use Providers → Choose by task or Workspace → Models → Check without generation.
+Existing script and video checks return optional `advice.sample` and
+`advice.profiles[]`. A new click samples GPU 0, host RAM, the configured
+margin, GPU leases and unresolved ComfyUI work again. No process or account
+details, extra devices, refunds for Ollama or changes to paid routing.
+
+For the pinned Qwen3 GGUF the file plus FP16 cache at 2048 tokens is about
+5029.2 MiB. Runtime buffers, actual residency, throughput and tool use remain
+unknown. Russian JSON is the writer's intended task. An Ollama tag provides
+no equivalent evidence. Wan FIT covers only the preset's free-memory floor
+after the reserve. An unmanaged queue cannot verify installed weights.
+Neither a positive estimate nor a stale screen can grant a lease. Existing
+workers recheck GPU conditions under the mutex and validate their assets.
+Next, record peak device memory for the exact runner under an authorized
+lease before considering a stronger Qwen recommendation.
+
+**Offline development check · reference only.** OSS and main checked
+[OpenHack's package](https://github.com/openhackai/OpenHack/blob/2789eadd8e41e8c15444a835f25f46a30a4cefe0/package.json)
+and [AGPL-3.0-only terms](https://github.com/openhackai/OpenHack/blob/2789eadd8e41e8c15444a835f25f46a30a4cefe0/LICENSE).
+No installed CLI on PATH or qualified local provider. Source context and
+paths can reach the selected model provider. No code sent, tool execution,
+distribution or runtime integration. [#349](https://github.com/nugamak/AIContentFactory/pull/349)
+only covers MCP transport recovery.
+
+1. With the locked development dependencies and existing FFmpeg, run the
+   local policy checks below in a fresh test directory. They cover account
+   separation, untrusted files, allowlisted tool inputs and receipt validation.
+   They do not certify a production MCP server.
+2. Any later tool comparison needs an isolated offline environment, verified
+   package at the pin above, a confirmed local-only provider, disabled updates
+   and telemetry, no credentials, no network and no file writes or tool access.
+   Use only synthetic policy examples from the tests. Keep the application
+   checkout and user data outside the environment. Stop if isolation or local
+   routing is uncertain.
+3. Record the input fixture hashes, tool and model revisions, expected policy
+   and actual result per example. Confirm observations with local regression
+   tests before proposing any change. Keep the comparison separate from CI.
+
+```powershell
+python -B -m pytest -q -p no:cacheprovider tests/test_prompt_sets.py tests/test_finalizer_adapter.py tests/test_social_hub.py::test_ready_video_bound_to_link_and_exact_review_no_writes tests/test_social_hub.py::test_ready_video_reschedule_cancellation_and_stale_review
+```
+
+### Windows commit headroom follow-up
+
+Main compared the [#351 CPU and GPU measurements](https://github.com/nugamak/AIContentFactory/pull/351#issuecomment-7954206362)
+with a separate installed #352 preflight at `e8b288dd`. The two account fixtures
+had 5476–5572 MiB of commit headroom before dispatch despite more than 14 GiB
+of available physical RAM. No job was started in that preflight. Expose the
+current [Windows commit headroom](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-performance_information)
+separately, rounded down in MiB. An unreadable counter is unknown.
+
+The pinned Qwen reference is the largest of three reported process peaks
+(5909.80 MiB rounded up to 5910 MiB on the RTX 3060 Laptop). This describes
+one runner and workload. Do not combine it with VRAM or RAM, infer headroom
+from physical memory, assume page file growth, or use it for admission.
+The integration PR records the independent installed measurements and limits.
