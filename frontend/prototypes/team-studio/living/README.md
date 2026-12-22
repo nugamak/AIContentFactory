@@ -17,6 +17,21 @@ Open `out/Living.html?view=home&robot=demo` locally. Enable Orbit if it was prev
 
 ## Ownership and behavior
 
+The optional live guide reads `GET /api/workers?gpu_only=true` every 250 ms after the previous
+read finishes, only while Orbit is visible, in view, motion-enabled and outside a modal.
+The existing dashboard and Composer keep their own refresh cadence. The snapshot is specific
+to the current installation. It contains only the configured lock name, its state (no row
+before first use), and a reservation flag. This flag covers GPU leases across accounts and
+unresolved local ComfyUI submissions, even if a worker has left. It never grants permission
+to start work. No process enumeration, prompt, PID or job ID is needed for this read.
+
+An active reservation, LOCKED, RECOVERING, STALE, unknown data or a timeout keeps the SVG.
+Before resuming, check telemetry and confirm the registry again in case a new lease started.
+The worker's own cooldown still applies. Polling does not guarantee synchronous notification
+or observation of a lease shorter than a poll. Offline demos do not subscribe.
+Run `node --experimental-strip-types --test reservation.test.mjs` and the workers tests in
+`tests/test_api.py` to exercise this contract.
+
 - Orbit controls visibility, the dialog, OS motion preference and the existing GPU guard. Robot handles freshness and account-scoped job transitions. Switching accounts remounts the whole guide to forget in-progress cues. A single observed running attempt may yield one success or failure signal. No signal grants permission to run anything.
 - Only the local study supplies gesture controls. Enter, Space, taps and actual clicks use the original button handler. Demo control clicks stay within the strip. Off retains the button. Economy, reduced motion, missing resources and WebGL loss keep the original static SVG. A lost context stays disabled until remount.
 - The director owns a single one-shot lane, gaze, bounded frame requests and the next idle wake-up. Input and task changes interrupt the current clip. Local typing, drags, foreground media and modal decisions suppress gestures. No elapsed time or pending gesture is replayed after suspension. No LLM is involved.
