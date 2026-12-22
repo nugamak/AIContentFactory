@@ -29,6 +29,7 @@ MODEL = "DavidAU/Qwen3-8B-Hivemind-Instruct-Heretic-Abliterated-Uncensored-NEO-I
 REVISION = "97773734e46b47752fa87dbdc222c2d6213c96c6"
 MODEL_SHA = "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26"
 MODEL_BYTES = 4669552000
+CONTEXT_TOKENS = 2048
 RUNNER_SHA = "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04"
 IMPL_SHA = "b7a4656ef409acb4f669658bc6db1d9e48c19b06da990b16be590b40f7e8e5f7"
 BUILD = "llama.cpp CUDA12 AVX2 2.42.0"
@@ -324,7 +325,7 @@ def open_server(*, cancel=None):
     with tempfile.TemporaryDirectory(prefix="factory-local-script-") as tmp:
         proc = subprocess.Popen([str(server), "--offline", "--model",str(model),"--alias",ALIAS,
             "--host","127.0.0.1","--port",str(port),"--api-key",token,"--no-webui","--no-webui-mcp-proxy",
-            "--parallel","1","--ctx-size","2048","--batch-size","256","--ubatch-size","128","--threads","4",
+            "--parallel","1","--ctx-size",str(CONTEXT_TOKENS),"--batch-size","256","--ubatch-size","128","--threads","4",
             "--n-gpu-layers","99","--flash-attn","on","--cache-ram","0","--reasoning","off"],
             cwd=tmp,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))

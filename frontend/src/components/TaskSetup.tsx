@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LocalAdvice, type Advice } from "./LocalAdvice";
 import { useMutation } from "@tanstack/react-query";
 import { Laptop } from "lucide-react";
 import { api } from "../api/client";
@@ -8,10 +9,11 @@ import { money } from "../lib/format";
 import { Badge, Button, Card } from "./primitives";
 
 type LocalTask = "voice" | "script" | "video" | "edit";
-type Probe = { state?: string; free_mb_required?: number; voices?: Record<string, string> };
+type Probe = { advice?: Advice; state?: string; free_mb_required?: number; voices?: Record<string, string> };
 type Copy = (ru: string, en: string) => string;
 
 export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
+  const { lang } = useI18n();
   const request = useMutation({
     retry: false,
     mutationFn: () => api<Probe>(`/api/providers/daily-check/${task}`, "POST", undefined,
@@ -68,8 +70,9 @@ export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
         </> : <>
           <span>{stateText[result.state ?? ""] ?? unknown}</span>
           {result.free_mb_required != null && <small className="muted">
-            {copy("Порог свободной видеопамяти с запасом", "Free VRAM threshold including margin")} · {result.free_mb_required} MiB
+            {copy("Порог для 144 × 256 с запасом", "144 × 256 threshold including reserve")} · {result.free_mb_required} MiB
           </small>}
+          {result.advice && <LocalAdvice advice={result.advice} ru={lang === "ru"} />}
         </>)}
     </div>
   </div>;

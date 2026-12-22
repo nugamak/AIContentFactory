@@ -54,4 +54,47 @@ for (const language of ["ru", "en"] as const) {
     await expect(page.locator("#role-BULK_FILTER")).toBeFocused();
     expect(calls).toEqual(["voice","video","script","edit"].map(s => "/api/providers/daily-check/" + s));
   });
+
+  test(`Local advice refreshes on demand and stays scoped to the task · ${language}`, async ({page}) => {
+    await useLanguage(page, language);
+    await page.setViewportSize({width:320, height:900});
+    let checks = 0;
+    await page.route("**/api/providers/daily-check/script", async route => {
+      expect(route.request().method()).toBe("POST");
+      const busy = ++checks === 2;
+      return route.fulfill({ json: { state: "FILES_FOUND", advice: {
+        sample: {
+          checked_at: "2026-12-22T12:38:46Z", gpu: "Test GPU", total_mib: 6144,
+          free_mib: busy ? 612 : 5404, margin_mib: 512, room_mib: busy ? 100 : 4892,
+          ram_available_mib: null, occupancy: busy ? "BUSY" : "NO_ACTIVE_JOB",
+        },
+        profiles: [{ id: "factory-local-qwen3", verdict: busy ? "LIMITED" : "UNKNOWN",
+          reason: busy ? "OCCUPIED" : "WORKSPACE", threshold_mib: null,
+          context_tokens: 2048, quantization: "Q4_K_M", weights_bytes: 4669552000,
+          kv_estimate_bytes: 576 * 1024**2 }],
+      } } });
+    });
+    const ru = language === "ru";
+    await page.goto("/providers");
+    const panel = page.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"});
+    const task = panel.getByRole("combobox");
+    const check = panel.getByRole("button", {name:ru ? "Проверить без генерации" : "Check without generation"});
+    const status = panel.getByRole("status");
+    await task.selectOption("script");
+    expect(checks).toBe(0);
+    await check.press("Enter");
+    await expect(status).toContainText(ru ? "Недостаточно данных" : "Insufficient data");
+    for (const value of ["Test GPU","4892 MiB","Q4_K_M","2048","576","5029.2 MiB","llama.cpp","Ollama"]) {
+      await expect(status).toContainText(value);
+    }
+    await expect(status.locator("time")).toHaveAttribute("datetime", "2026-12-22T12:38:46Z");
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await check.click();
+    await expect(status).toContainText(ru ? "GPU занята" : "GPU busy");
+    await expect(status).toContainText("100 MiB");
+    await expect(status).not.toContainText("4892 MiB");
+    await task.selectOption("video");
+    await expect(status).toBeEmpty();
+    expect(checks).toBe(2);
+  });
 }

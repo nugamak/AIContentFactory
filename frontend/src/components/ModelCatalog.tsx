@@ -41,6 +41,9 @@ export function ModelCatalog({ provider }: { provider: "anymodel" | "ollama" }) 
       data && errors[data.state]}</div>
     {data?.state === "LISTED" && data.models.length > 0 && <details>
       <summary>{ru ? "Названия моделей" : "Model names"} ({data.models.length}/{data.total})</summary>
+      {local && <small className="muted">{ru
+        ? "По названию Ollama нельзя оценить память, русский язык, JSON или вызов инструментов. Для сценария проверьте профиль Qwen в подборе по задаче."
+        : "An Ollama tag cannot establish memory use, Russian, JSON or tool support. Check the Qwen script profile in Choose by task."}</small>}
       <ul>{data.models.map((name, i) => <li key={i} style={{ overflowWrap: "anywhere" }}><code>{name}</code></li>)}</ul>
     </details>}
   </div>;

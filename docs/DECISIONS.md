@@ -698,3 +698,13 @@ CreativeVersion, CPU job, lease, segment keys and exact Review. Validate the
 installed build and the saved input at the point of use. Keep the Studio
 story lane separate from this Daily editing operation. The shared boundary
 is [workflow contract H](WORKFLOW_CONTRACT.md).
+
+## 2026-12-22 · Local resource advice
+
+**Can the local model selector authorize execution?** No. The explicit Daily tool check
+can describe its fixed profiles, the measured GPU 0 and the existing queue's occupancy.
+The caller cannot provide a model path, lease, memory allowance or command. No extra
+routing, downloads, credentials or workers. The worker keeps the live GPU and identity
+checks. Treat the Qwen working set as unknown until calibrated. Preserve the current
+pinned runtime, context and cost policy. An Ollama tag alone is inventory only.
+[OSS handoff #351](https://github.com/nugamak/AIContentFactory/pull/351).
