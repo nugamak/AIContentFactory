@@ -1,4 +1,5 @@
 import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
+import { MuseConnection } from "../workflow/MuseStudio";
 import { TaskSetup } from "../components/TaskSetup";
 import { ModelCatalog } from "../components/ModelCatalog";
 import { errorMessage } from "../api/client";
@@ -292,6 +293,7 @@ export function Providers() {
       <QueryView query={providers} loading={<Card><SkeletonRows rows={8} /></Card>}>
         {(p) => (
           <div className="stack providers-page">
+            <MuseConnection />
             <nav className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
               <a className="studio-setup-link" href="#provider-local">
                 <strong>{copy("Локальные инструменты", "Local tools")}</strong>

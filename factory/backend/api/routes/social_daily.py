@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph
+from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph, studio_muse
 from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
@@ -36,6 +36,50 @@ def control_accounts(request: Request, response: Response, limit: int = Query(20
 
     response.headers["Cache-Control"] = "private, no-store"
     return page(request.app.state.engine, after, limit)
+
+
+
+MUSE = "/api/accounts/{slug}/studio/muse"
+MuseId = Annotated[str, Field(pattern=r"^[a-f0-9]{36}$")]
+
+
+class MuseSave(Body):
+    prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+    scenario: Literal["normal", "lost", "restart"]
+
+
+class MuseRun(Body):
+    sha256: Digest
+    confirmed: StrictBool
+
+
+@router.post(MUSE + "/connect")
+def muse_connect(slug: str, request: Request):
+    return _call(studio_muse.connect, request.app.state.engine, request.app.state.settings, slug)
+
+
+@router.get(MUSE)
+def muse_history(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_muse.read, request.app.state.engine, slug)
+
+
+@router.post(MUSE)
+def muse_save(slug: str, body: MuseSave, request: Request):
+    return _call(studio_muse.save, request.app.state.engine, slug, body.prompt, body.scenario)
+
+
+@router.get(MUSE + "/{doc}")
+def muse_read(slug: str, doc: MuseId, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(studio_muse.read, request.app.state.engine, slug, doc)
+
+
+@router.post(MUSE + "/{doc}/run")
+def muse_start(slug: str, doc: MuseId, body: MuseRun, request: Request):
+    if not body.confirmed:
+        raise HTTPException(422, "MUSE_CONFIRMATION_REQUIRED")
+    return _call(studio_muse.start, request.app.state.engine, slug, doc, body.sha256)
 
 
 class NewPlan(Body):

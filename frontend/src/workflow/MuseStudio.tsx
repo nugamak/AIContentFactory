@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { api } from "../api/client";
+import { Badge, Button, ButtonLink, Card } from "../components/primitives";
+import { useI18n } from "../i18n";
+import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+
+type List = { connected: boolean; plans: { id: string; prompt: string }[] };
+type Plan = {
+  prompt: string; scenario: string; sha256: string; job_id: string | null;
+  phase?: string; state?: string; operation_id?: string; source_sha256?: string;
+  counts?: { create: number; status: number; content: number };
+  review?: { run_id: string; item_id: string; edit_version_id: string };
+  master?: { id: string; sha256: string };
+};
+const root = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
+const studio = (slug: string) => accountPath(slug, "workflow-studio") + "?view=muse";
+
+export function MuseConnection() {
+  const { accounts } = useCurrentAccount();
+  const { lang } = useI18n();
+  return <Card title="Muse Video 2" meta={<Badge tone="warn">MOCK · $0</Badge>}>
+    <p>{lang === "ru" ? "Проверка без ключа и подключения к Meta. Выберите аккаунт для настройки в Workflow Studio."
+      : "Offline rehearsal without a key or a Meta account. Choose an account to set up in Workflow Studio."}</p>
+    <div className="row wrap">{accounts.filter(a => a.status === "ACTIVE").map(a =>
+      <ButtonLink key={a.id} to={studio(a.slug)}>Muse · {a.name}</ButtonLink>)}</div>
+  </Card>;
+}
+
+export function MuseStudio({ slug, name, doc }: { slug: string; name: string; doc: string | null }) {
+  const { lang } = useI18n();
+  const t = (ru: string, en: string) => lang === "ru" ? ru : en;
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState("");
+  const [scenario, setScenario] = useState("normal");
+  const base = root(slug);
+  const target = base + "/" + encodeURIComponent(doc ?? "");
+  const plans = useQuery({ queryKey: ["muse", slug],
+    queryFn: ({ signal }) => api<List>(base, "GET", undefined, { signal }), retry: false });
+  const active = useQuery({ queryKey: ["muse", slug, doc], enabled: !!doc, retry: false,
+    queryFn: ({ signal }) => api<Plan>(target, "GET", undefined, { signal }),
+    refetchInterval: q => {
+      const row = q.state.data;
+      return row?.job_id && !["COMPLETED","FAILED","CANCELLED","DEAD_LETTER"].includes(row.state ?? "") ? 2500 : false;
+    } });
+  const connect = useMutation({ mutationFn: () => api(base + "/connect", "POST"), onSuccess: () => plans.refetch() });
+  const save = useMutation({ mutationFn: () => api<{id:string}>(base, "POST", { prompt, scenario }),
+    onSuccess: data => { void plans.refetch(); navigate(studio(slug) + "&doc=" + data.id); } });
+  const start = useMutation({ mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }),
+    onSettled: () => active.refetch() });
+  const row = active.data;
+  const options = [
+    ["normal", t("Обычный запуск", "Normal run")],
+    ["restart", t("Перезапуск после сохранения ID", "Restart after saving the ID")],
+    ["lost", t("Потеря ответа до получения ID", "Lose the response before the ID")],
+  ];
+  const error = plans.error ?? active.error ?? connect.error ?? save.error ?? start.error;
+  const review = row?.review, master = row?.master;
+  return <div className="stack" style={{ maxWidth: 860, overflowWrap: "anywhere" }}>
+    <Card title={"Workflow Studio · " + name} meta={<Badge tone="warn">MOCK · $0</Badge>}>
+      <div className="stack">
+        <strong>Muse Video 2 → Queue → Review</strong>
+        <span>{t("Имитация без сети. Вместо видео по описанию получится цветовой тест со звуком. 15 секунд, 720 × 1280.",
+          "Offline simulation. The result is a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>
+        {error && <p role="alert">{save.error ? t("Для каждого режима используйте отдельное описание. Проверьте сохранённые версии.",
+          "Use a different prompt for each scenario. Check saved versions.") : error.message}</p>}
+        {plans.data && !plans.data.connected && <div><Button variant="primary" disabled={connect.isPending}
+          onClick={() => connect.mutate()}>{t("Подключить имитацию", "Connect simulator")}</Button></div>}
+        {plans.data?.connected && !doc && <>
+          <label className="stack">{t("Описание нового теста", "New test prompt")}
+            <textarea className="input" rows={3} maxLength={240} value={prompt} onChange={e => setPrompt(e.target.value)} />
+          </label>
+          <label className="stack">{t("Сценарий проверки", "Test scenario")}
+            <select className="input" value={scenario} onChange={e => setScenario(e.target.value)}>
+              {options.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <div><Button disabled={!prompt.trim() || save.isPending} variant="primary" onClick={() => save.mutate()}>
+            {t("Сохранить версию", "Save version")}</Button></div>
+        </>}
+        {doc && <div><ButtonLink to={studio(slug)}>{t("Все тесты аккаунта", "All account tests")}</ButtonLink></div>}
+      </div>
+    </Card>
+    {row && <Card title={"v1 · " + row.prompt} meta={options.find(([id]) => id === row.scenario)?.[1]}>
+      <div className="stack" aria-live="polite">
+        <small>SHA-256 · {row.sha256}</small>
+        {!row.job_id ? <>
+          <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
+            "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>
+          <div><Button variant="primary" disabled={start.isPending || active.isError} onClick={() => start.mutate(row.sha256)}>
+            {t("Запустить тест", "Start test")}</Button></div>
+        </> : <>
+          <strong>{row.phase} · {row.state}</strong>
+          <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id })}>
+            Queue · {row.job_id}</ButtonLink></div>
+          {row.operation_id && <code>{row.operation_id}</code>}
+          {row.counts && <span>POST × {row.counts.create} · GET {t("статус","status")} × {row.counts.status} · GET MP4 × {row.counts.content}</span>}
+          {row.phase === "WAIT_RESTART" && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
+            "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}
+          {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
+            "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
+          {row.source_sha256 && <small>{t("Исходник","Source")} SHA-256 · {row.source_sha256}</small>}
+          {review && master && <>
+            <small>Review SHA-256 · {master.sha256}</small>
+            <div className="row wrap">
+              <ButtonLink variant="primary" to={accountPath(slug,"review") + "?" + new URLSearchParams({
+                run: review.run_id, clip: review.item_id, exportEdit: review.edit_version_id, exportMaster: master.id,
+              })}>{t("Открыть мастер в Review", "Open master in Review")}</ButtonLink>
+              <a className="btn" download={master.id + ".mp4"}
+                href={"/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+review.item_id+"/approval-renders/"+master.id}>
+                {t("Скачать MP4", "Download MP4")}</a>
+            </div>
+          </>}
+        </>}
+      </div>
+    </Card>}
+    {!doc && !!plans.data?.plans.length && <Card title={t("Сохранённые версии", "Saved versions")}>
+      <div className="stack">{plans.data.plans.map(p =>
+        <a key={p.id} href={studio(slug)+"&doc="+p.id}>{p.prompt}</a>)}</div>
+    </Card>}
+  </div>;
+}

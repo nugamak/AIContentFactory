@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EpisodeBinding, EpisodeStudio } from "./EpisodeStudio";
+import { MuseStudio } from "./MuseStudio";
 import { ExportStudio } from "./ExportStudio";
 import { api } from "../api/client";
 import { useJobs, useProviders } from "../api/hooks";
@@ -21,6 +22,8 @@ import { GraphBinding } from "./GraphBinding";
 export default function Live() {
   const [params] = useSearchParams();
   const { account } = useCurrentAccount();
+  if (params.get("view") === "muse")
+    return <MuseStudio key={account!.id + ":" + params.get("doc")} slug={account!.slug} name={account!.name} doc={params.get("doc")} />;
   if (params.get("view") === "episodes")
     return <EpisodeStudio key={account!.id} account={account!} />;
   if (params.get("view") === "exports")

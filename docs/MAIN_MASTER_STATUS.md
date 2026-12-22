@@ -546,3 +546,32 @@ a render or a publication. Keep the offline gallery and #269 out of deployment.
 The acceptance gate is an installed two-account schedule across restarts with
 exact Queue and Review links, separate from the design import probe. Record
 the checked tree, CI and Windows receipt in the integration PR.
+
+## 2026-12-22 · Closed Windows beta, offline Studio handoff
+
+The candidate starts at `66eb43e59241f167eb91b5bf3ef0ab100832e47f`.
+No optional design, local GPU, advisor or research branch is needed.
+[Meta Muse Video 2](https://dev.meta.ai/docs/muse-video) has a single-ID JSON create,
+poll and content contract. [Model API access](https://dev.meta.ai/help/accounts-and-login/supported-countries)
+and [geographic use](https://dev.meta.ai/legal/geographic-use-policy) must be checked
+for the actual account before any live work. No access or credentials were tested.
+[HappyWan](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference)
+requires separate regional configuration and is deferred with remote GPU execution.
+
+- Choose an active account in Providers, connect the simulator and save one immutable
+  Studio recipe. Same normalized input on the same account has one operation key across
+  all fault settings. Use a distinct test description for each scenario.
+- The CPU worker runs a local HTTP mock of `muse-video-2.0` with FFmpeg test media.
+  No API key, live transport, cost, publishing route or new model is included.
+  The mock receipt binds account, request and operation independently of the client ledger.
+  Count `audit_log` rows with `entity_type=muse_mock`, `entity_id=<parent job ID>`
+  and actions `create`, `status`, `content`. The accepted POST is durable before response loss.
+- The restart case holds until the desktop supervisor changes. Relaunch the same installation.
+  The saved AI call ID permits reads only. An ambiguous create without an ID must stop
+  pending reconciliation. Neither a Studio replay nor Queue Retry may submit again.
+  No live reconciliation or arbitrary graph execution is implied.
+- The received file stays a separate owned test source. A normal CPU approval render
+  produces the account-pinned Review master with no decision. Verify the SHA of the
+  downloaded master against its own receipt. Whole publication remains blocked.
+  Source tests cover concurrency, a lost reply, worker reclaim, swapped IDs and exact
+  downloads. Keep installed Windows evidence and hosted CI separate in the Draft PR.
