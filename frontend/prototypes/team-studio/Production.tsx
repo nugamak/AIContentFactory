@@ -1,3 +1,4 @@
+import { Robot } from "./Robot";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -91,7 +92,7 @@ export function Production() {
 }
 
 export function Orbit({ children }: { children: ReactNode }) {
-  const { f, t, show, ask, modal } = useStudio();
+  const { f, t, show, ask, modal, a, online } = useStudio();
   const [visible, toggle] = useState(() => {
     try {
       return localStorage.getItem("lab.orbit") !== "off";
@@ -102,20 +103,26 @@ export function Orbit({ children }: { children: ReactNode }) {
   const [looking, look] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(false);
-  const blocked = !!modal || !view || gpuGuard(f, Date.now());
+  const opts = new URLSearchParams(location.search);
+  const robot = opts.get("robot");
+  const demo = !online && robot === "demo";
+  const blocked = !!modal || !view || (!demo && gpuGuard(f, Date.now()));
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let inView = false;
-    const refresh = () => setView(!document.hidden && inView);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const refresh = () => setView(!document.hidden && inView && !reduced.matches);
     const watcher = new IntersectionObserver(([entry]) => {
       inView = !!entry?.isIntersecting;
       refresh();
     });
     watcher.observe(el);
+    reduced.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       watcher.disconnect();
+      reduced.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [visible]);
@@ -135,7 +142,10 @@ export function Orbit({ children }: { children: ReactNode }) {
           onBlur={() => look(0)}
         >
           <div className="halo" aria-hidden="true" />
-          <div
+          {robot === "on" || demo ? (
+            <Robot disabledMotion={blocked} demo={demo} look={looking} open={() => ask()}
+              jobs={online ? f.jobs : undefined} account={a.id} observed={f.clock}/>
+          ) : <div
             className="headset"
             aria-hidden="true"
             style={{
@@ -155,11 +165,12 @@ export function Orbit({ children }: { children: ReactNode }) {
             <b className="ear" />
             <b className="ear right" />
             <span className="reflex" />
-          </div>
+          </div>}
           <div className="satellites" role="group" aria-label="Factory Orbit">
             {tools.map(({ icon: Icon, name, go }, i) => (
               <button
                 key={i}
+                aria-label={name}
                 title={name}
                 onFocus={() => look(i % 2 ? 1 : -1)}
                 onMouseEnter={() => look(i % 2 ? 1 : -1)}
