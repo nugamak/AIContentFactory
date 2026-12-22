@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from factory import __version__
+from factory.backend.api.routes import prompt_sets
 from factory.backend.api.routes import accounts, creative, discovery, integrations, pipeline_runs, queue, review, social, source_rights, system
 from factory.backend.api.routes import access_demo, avatar, social_daily, socpublic
 from factory.backend.api.security import boundary_error, require_ui_request
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, *, ui_dir: Path | None = None) 
     app.state.telemetry = Telemetry(settings)
     app.state.access_demo = access_demo.Sandbox()
     app.include_router(access_demo.router)
+    app.include_router(prompt_sets.router)
     app.include_router(social.batch_router)
     app.include_router(social_daily.router)
     if settings.socpublic_enabled:

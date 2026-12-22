@@ -528,3 +528,21 @@ tests and OSS probes do not enable new production providers. #267, #269,
 #310, #311 and #339 remain outside this integration. No clean-machine
 installation, public release, editorial approval, paid requests or external
 delivery are claimed.
+
+## 2026-12-22 · Creative Library and the scheduled Studio graph
+
+[Main after #340](https://github.com/nugamak/AIContentFactory/commit/1ec77d158bfa4340ac615e6cd1b9ebf63fc77cd0)
+passed [CI 644](https://github.com/nugamak/AIContentFactory/actions/runs/50874590409).
+The next integration candidate preserves the original chain #296 → #298 → #310 →
+[#339](https://github.com/nugamak/AIContentFactory/pull/339) at
+`e4068477e8366303b832e09e5f810243cd976b45`. Main already contains its #289 base.
+Design confirmed the main navigation test covers both the drawer transition
+and account navigation. The import test now uses the same loopback client as
+the rest of Creative Library. No change to Host enforcement or graph execution.
+
+A local folder requires explicit registration per account. Its private sets
+remain references. A matched note can seed an empty draft, never authorize
+a render or a publication. Keep the offline gallery and #269 out of deployment.
+The acceptance gate is an installed two-account schedule across restarts with
+exact Queue and Review links, separate from the design import probe. Record
+the checked tree, CI and Windows receipt in the integration PR.
