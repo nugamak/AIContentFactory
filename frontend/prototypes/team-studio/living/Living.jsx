@@ -32,7 +32,9 @@ function watchWork(button, host, pause) {
     refresh();
   });
   const end = () => { dragging = false; refresh(); };
-  for (const event of ["pointerup","pointercancel","dragend","blur"]) on(window, event, end);
+  for (const event of ["pointerup","pointercancel","dragend"]) on(window, event, end);
+  // A control losing focus during pointerdown must not end the drag.
+  window.addEventListener("blur", end, {signal: controller.signal});
   for (const event of ["focusin","focusout","play","pause","ended","emptied"]) on(document, event, refresh);
   const changes = new MutationObserver(refresh);
   changes.observe(document.getElementById("root"), {childList:true, subtree:true, attributes:true,

@@ -80,6 +80,17 @@ try {
           await play.click();
           await expect(canvas).toHaveAttribute("data-gesture",gesture);
         }
+        // Moving focus away from the play button also emits a descendant blur.
+        await play.focus();
+        const title = await p.locator(".lead h1").boundingBox();
+        await p.mouse.move(title.x + 5, title.y + 5);
+        await p.mouse.down();
+        await p.mouse.move(title.x + 74, title.y + 8, {steps: 6});
+        await expect(canvas).toHaveAttribute("data-gesture","rest");
+        const held = await canvas.getAttribute("data-frames");
+        await p.waitForTimeout(300);
+        assert.equal(await canvas.getAttribute("data-frames"), held);
+        await p.mouse.up();
         await p.locator(".lead textarea").first().focus();
         await expect(canvas).toHaveAttribute("data-gesture","rest");
         const frames = await canvas.getAttribute("data-frames");
