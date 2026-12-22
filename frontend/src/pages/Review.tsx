@@ -13,6 +13,7 @@ import { Transcript } from "../review/Transcript";
 import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
 import { OfferCheck } from "../review/OfferCheck";
+import { useSilentPreview } from "../review/useSilentPreview";
 import { MasterPlaybackCheck } from "../review/MasterPlaybackCheck";
 import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
@@ -233,6 +234,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const src = videoMode === "master"
     ? masterSelected ? `${path}/approval-renders/${artifact}` : null
     : previewSrc;
+  const inspection = useSilentPreview(videoMode === "master" ? src : null, video);
+  const playerSrc = inspection.source ?? src;
+  const playerKey = videoMode === "master" ? JSON.stringify([playbackIdentity, playerSrc]) : playerSrc;
+  const { silent } = inspection;
   // The immutable S1 preview uses v1's SOURCE interval, never a later edit's offset.
   const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
   const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
@@ -286,7 +291,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     });
   }
   async function decide(decision: "APPROVED" | "REJECTED" | "CLEARED") {
-    if (!draft || !canWrite || changed) return;
+    if (!draft || !canWrite || changed || silent) return;
     if (decision === "APPROVED" && (!ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed)) return;
     const trigger = document.activeElement;
     const restoreFocus = decision === "REJECTED" ? !!rejectForm.current?.contains(trigger)
@@ -327,11 +332,13 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     }
   }
   const editData = edit.data;
-  const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
+  const approvalHelp = silent
+    ? lang === "ru" ? "Чтобы принять решение, вернитесь к мастеру и запустите его." : "Return to the master and play it before deciding."
+    : c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
     changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
     masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed })];
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
-  const viewing = videoMode === "suggestion" ? (whole ? c.noSelectedMaster : c.suggestion) : masterSelected
+  const viewing = silent ? (lang === "ru" ? "Просмотр без звука" : "Silent preview") : videoMode === "suggestion" ? (whole ? c.noSelectedMaster : c.suggestion) : masterSelected
     ? `${c.master} · ${savedVersion}` : c.noSelectedMaster;
   const selected = editData.words.find(w => w.index === selectedWord);
   const selectedInCut = selected && selected.index >= draft.first && selected.index <= draft.last;
@@ -414,9 +421,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         })}><span className="review-long-label">{c.render}</span><span className="review-short-label">{c.renderShort}</span></Button>
       </div>
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
-        {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
-        <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
-        <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
+        {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={silent || !canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
+        <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={silent || !canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
+        <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={silent || !canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
       </div>
       {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
         {views.map((tab, index) => <button type="button" role="tab" id={uiId + "-tab-" + tab.id} key={tab.id}
@@ -452,7 +459,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <label>{c.reason}<select aria-label={c.reason} value={reason} onChange={e => setReason(e.target.value as typeof reason)}>{REASONS.map(r => <option key={r} value={r}>{c[r]}</option>)}</select></label>
       <label>{c.note}<textarea aria-label={c.note} aria-describedby={reason === "OTHER" ? uiId + "-required" : undefined} maxLength={500} value={note} required={reason === "OTHER"} onChange={e => setNote(e.target.value)} /></label>
       {reason === "OTHER" && <p id={uiId + "-required"} className="review-required" aria-live="polite">{c.noteRequired}</p>}
-      <div className="review-inline"><Button type="submit" variant="solid-danger" disabled={!canWrite || changed || (reason === "OTHER" && !note.trim())}>{c.confirmReject}</Button><Button onClick={closeRejection}>{c.cancel}</Button></div>
+      <div className="review-inline"><Button type="submit" variant="solid-danger" disabled={silent || !canWrite || changed || (reason === "OTHER" && !note.trim())}>{c.confirmReject}</Button><Button onClick={closeRejection}>{c.cancel}</Button></div>
     </form>}
     <div className="review-stage" id={uiId + "-stage"} role={mobile ? "tabpanel" : undefined} aria-labelledby={mobile ? uiId + "-tab-" + (view === "preview" ? "preview" : "edit") : undefined} hidden={mobile && view === "history"} data-mode={view}>
       <div className="review-player-panel">
@@ -460,26 +467,47 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {!whole && <button aria-pressed={videoMode === "suggestion"} onClick={() => {
             pendingBoundarySeek.current = null; setSeekNotice(""); setVideoMode("suggestion");
           }}>{c.suggestion}</button>}
-          <button aria-pressed={videoMode === "master" && masterSelected} disabled={!ready} onClick={() => {
+          <button aria-pressed={videoMode === "master" && masterSelected && !silent} disabled={!ready} onClick={() => {
             pendingBoundarySeek.current = null; setSeekNotice("");
+            if (silent) inspection.change();
             setSelectedMaster(playbackIdentity); setVideoMode("master");
           }}>{c.master}<span className={ready ? "review-live-dot" : ""} /></button>
         </div>
         <div className="review-video" data-playable={Boolean(src && !mediaFailed)}>
-          {src && !mediaFailed ? <video key={videoMode === "master" ? playbackIdentity : src} ref={video} src={src} controls preload="metadata" playsInline aria-label={c.player}
-            onLoadedMetadata={event => positionBoundaryCue(event.currentTarget)}
-            onError={() => { pendingBoundarySeek.current = null; setMediaFailed(true); }}
-            onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
+          {playerSrc && !mediaFailed ? <video key={playerKey} ref={video} src={playerSrc} controls preload="metadata" playsInline aria-label={c.player}
+            muted={silent} controlsList={silent ? "nodownload" : undefined}
+            onLoadedMetadata={event => { inspection.loaded(event.currentTarget); positionBoundaryCue(event.currentTarget); }}
+            onError={event => {
+              if (event.currentTarget !== video.current) return;
+              pendingBoundarySeek.current = null;
+              if (silent) inspection.change(true);
+              else setMediaFailed(true);
+            }}
+            onPlaying={event => {
+              if (!silent && event.currentTarget === video.current && videoMode === "master" && masterSelected) setWatched(playbackIdentity);
+            }} /> :
             <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
-          <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
+          <span className="review-video__tag">{silent ? viewing : videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
         </div>
         {videoMode === "master"
-          ? masterSelected && !mediaFailed && <p className="review-muted review-player-hint">{c.masterHint}</p>
+          ? masterSelected && !mediaFailed && <>
+            <button type="button" className="btn" disabled={busy} onClick={() => {
+              setWatched(null);
+              inspection.change();
+            }}>{silent
+              ? lang === "ru" ? "Вернуться к мастеру" : "Return to master"
+              : lang === "ru" ? "Плавный просмотр без звука" : "Smooth silent preview"}</button>
+            <p className="review-muted review-player-hint" role="status">{silent
+              ? lang === "ru" ? "Только изображение. Позиция сохранится при возврате к мастеру." : "Video only. Returning to the master keeps your position."
+              : inspection.failed
+                ? lang === "ru" ? "Просмотр без звука недоступен. Открыт исходный мастер." : "Silent preview unavailable. Showing the original master."
+                : c.masterHint}</p>
+          </>
           : <p className="review-muted review-player-hint">{whole
             ? lang === "ru" ? "Подготовьте master и воспроизведите его перед одобрением." : "Render the master and play it before approving."
             : c.previewHint}</p>}
         {videoMode === "master" && masterSelected && src && !mediaFailed &&
-          <MasterPlaybackCheck key={playbackIdentity} player={video} ru={lang === "ru"} />}
+          <MasterPlaybackCheck key={playerKey} player={video} ru={lang === "ru"} />}
         {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
@@ -610,7 +638,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         artifactId={artifact} sourceId={editData.source?.id} whole={whole} />}
     {!whole && canWrite && !changed && item.review_state === "APPROVED" && item.decision?.decision === "APPROVED" &&
       item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
-      (videoMode === "master" && masterSelected
+      (videoMode === "master" && masterSelected && !silent
         ? <PublicationReadiness key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
             slug={slug} accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact}
             sourceId={editData.source?.id} c={c} />

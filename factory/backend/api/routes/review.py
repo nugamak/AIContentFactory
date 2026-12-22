@@ -21,6 +21,7 @@ from factory.backend.core import ffmpeg as ff
 from factory.backend.pipeline.storage import MediaPaths, UnsafePath
 from factory.backend.review import openedit, service
 from factory.backend.review.openedit import Options as OpenEditOptions
+from factory.backend.review.silent_preview import SilentPreview
 from factory.backend.services import publication_attempts, publications, x_publication, youtube_markers
 from factory.backend.services.youtube_reconciliation import MARKER_PATTERN
 from factory.backend.services.youtube_google import VerificationError
@@ -183,6 +184,16 @@ def master_stream(slug: str, item_id: ID, artifact_id: ID, request: Request) -> 
     engine, paths, account = _ctx(request, slug)
     path, sha = _call(lambda: service.master_file(engine, paths, account, item_id, artifact_id))
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-cache", "ETag": f'"{sha}"'})
+
+
+@router.get("/content-items/{item_id}/approval-renders/{artifact_id}/silent-preview")
+def silent_preview(slug: str, item_id: ID, artifact_id: ID, request: Request) -> FileResponse:
+    engine, paths, account = _ctx(request, slug)
+    path, sha = _call(lambda: service.master_file(engine, paths, account, item_id, artifact_id))
+    try:
+        return SilentPreview(path, sha)
+    except (OSError, ValueError):
+        raise HTTPException(422, "Silent preview unavailable for this master.") from None
 
 
 class PublicationReadinessBody(BaseModel):

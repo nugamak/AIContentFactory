@@ -471,6 +471,24 @@ def test_the_render_stream_and_approval_api(api, s2):
     assert whole.headers["content-type"] == "video/mp4" and whole.headers["etag"] == f'"{made["sha256"]}"'
     part = api.get(f"{url}/approval-renders/{made['id']}", headers={"Range": "bytes=0-99"})
     assert part.status_code == 206 and len(part.content) == 100
+    preview = f"{url}/approval-renders/{made['id']}/silent-preview"
+    silent = api.get(preview)
+    assert silent.status_code == 200 and silent.headers["etag"] != whole.headers["etag"]
+    assert silent.headers["cache-control"] == "private, no-store"
+    offset = next(i for i, (a, b) in enumerate(zip(whole.content, silent.content)) if a != b)
+    assert whole.content[offset:offset + 4] == b"trak"
+    assert silent.content == whole.content[:offset] + b"free" + whole.content[offset + 4:]
+    for start, stop in [(0, 16), (offset - 1, offset + 1), (offset + 1, offset + 3),
+                        (offset + 2, offset + 80), (len(silent.content) - 24, len(silent.content))]:
+        part = api.get(preview, headers={"Range": f"bytes={start}-{stop - 1}"})
+        assert part.status_code == 206 and part.content == silent.content[start:stop]
+    assert api.get(preview, headers={"Range": "bytes=-5"}).content == silent.content[-5:]
+    assert api.get(preview, headers={"Range": "bytes=0-8", "If-Range": whole.headers["etag"]}).content == silent.content
+    assert api.get(preview, headers={"Range": "bytes=0-8,20-30"}).status_code == 400
+    assert api.get(preview, headers={"Range": "bytes=999999999-"}).status_code == 416
+    assert api.get(preview.replace("/gaming/", "/food/")).status_code == 404
+    assert api.get(preview.replace(row["id"], s2.items[1]["id"])).status_code == 404
+    assert api.get(preview.removesuffix("/silent-preview")).content == whole.content
     box = api.get("/api/accounts/gaming/review/inbox").json()
     shown = next(c for r in box["runs"] for c in r["items"] if c["id"] == row["id"])
     assert shown["approval_render"] == ready
