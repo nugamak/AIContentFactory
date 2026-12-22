@@ -1,0 +1,53 @@
+{
+  "main": "a3af12f72975ffe178beae164c7b99e3da747567",
+  "test_date": "2026-12-22",
+  "platform": "Windows x64, build 26300",
+  "revisions": {"2.3.0": "2118f14f8a19bc158d8a1cf90af58d85d187f849", "2.4.0": "4e6c17e5f16069c97778cdffe673e6fe2fafcaf7"},
+  "scope": "loopback, synthetic marker, no product job, no live accounts or media",
+  "discovery_difference": "Two property titles and one root title absent in 2.4.0 on both transports. Do not compare raw discovery as if it were the trusted application schema.",
+  "other_packages": {"annotated-types": "0.8.0", "anyio": "4.16.0", "attrs": "26.1.0", "cffi": "2.1.1", "click": "8.5.1", "cryptography": "51.0.1", "h11": "0.16.0", "httpcore2": "2.18.1", "httpx2": "2.18.1", "idna": "3.22", "jsonschema": "4.26.0", "jsonschema-specifications": "2025.9.1", "opentelemetry-api": "1.46.1", "pycparser": "3.12", "pydantic": "2.14.4", "pydantic_core": "2.50.5", "PyJWT": "2.15.1", "python-multipart": "0.0.34", "pywin32": "312", "referencing": "0.37.0", "rpds-py": "2026.9.1", "sse-starlette": "3.7.3", "starlette": "1.10.0", "truststore": "0.10.5", "typing_extensions": "4.16.0", "typing-inspection": "0.4.5", "uvicorn": "0.56.0"},
+  "timing_fields": ["initialize_ms", "observation_ms"],
+  "pair_order": [["2.3.0", "2.4.0"], ["2.4.0", "2.3.0"]],
+  "pilot": "One 2.3.0 stdio initialize hit a 6 s timeout before any hold call. Kept apart from the matched 20 s handshake runs.",
+  "runs": {
+    "2.3.0": {
+      "baseline": [
+        {"transport": "stdio", "tool": "read_fixture_receipt", "mode": "legacy", "remote_refusals": 4, "catalog_refusals": 2, "sdk_extra_field_rejected": false, "local_request_refusals": 5, "output": {"sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5", "size_bytes": 22}, "narrow_schema": {"properties": {"source_job_id": {"pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "title": "Source Job Id", "type": "string"}, "source_sha256": {"pattern": "^[0-9a-f]{64}$", "title": "Source Sha256", "type": "string"}}, "required": ["source_job_id", "source_sha256"], "type": "object", "title": "read_fixture_receiptArguments"}},
+        {"transport": "streamable-http-loopback", "tool": "read_fixture_receipt", "mode": "legacy", "remote_refusals": 4, "catalog_refusals": 2, "sdk_extra_field_rejected": false, "local_request_refusals": 5, "output": {"sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5", "size_bytes": 22}, "narrow_schema": {"properties": {"source_job_id": {"pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "title": "Source Job Id", "type": "string"}, "source_sha256": {"pattern": "^[0-9a-f]{64}$", "title": "Source Sha256", "type": "string"}}, "required": ["source_job_id", "source_sha256"], "type": "object", "title": "read_fixture_receiptArguments"}}
+      ],
+      "outcomes": [
+        {"case": "cancel", "client": "CancelledError", "handler_exited": true, "same_client_usable": true, "parent_exited": true, "sentinel_exited": true},
+        {"case": "timeout", "client": "MCPError", "handler_exited": true, "same_client_usable": true, "parent_exited": true, "sentinel_exited": true},
+        {"case": "before", "mode": "legacy", "opt_cancel": false, "keep": false, "events": ["started", "wire_closed", "committed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "legacy", "opt_cancel": false, "keep": false, "events": ["started", "committed", "wire_closed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "before", "mode": "2026-07-28", "opt_cancel": false, "keep": false, "events": ["started", "wire_closed", "committed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "2026-07-28", "opt_cancel": false, "keep": false, "events": ["started", "committed", "wire_closed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1}
+      ],
+      "stdio_times": [[[3313, 31], [3672, 1000]], [[3359, 47], [3250, 1015]]],
+      "raw_sha256": ["c8a509128e3d0612c1e4203cbf58535d3815bc6395adde60b4f8444005ee471c", "d10c5183b32736b926b329868f2114a9850223c0a8b731b4ddbac7f7dede5ead"],
+      "sorted_json_input_schema_sha256": "8bbcaff5af4027f679e25cd5f14fd1303b30d23ef6b904a9677bc3dd1404e2a4"
+    },
+    "2.4.0": {
+      "baseline": [
+        {"transport": "stdio", "tool": "read_fixture_receipt", "mode": "legacy", "remote_refusals": 4, "catalog_refusals": 2, "sdk_extra_field_rejected": false, "local_request_refusals": 5, "output": {"sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5", "size_bytes": 22}, "narrow_schema": {"properties": {"source_job_id": {"pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "type": "string"}, "source_sha256": {"pattern": "^[0-9a-f]{64}$", "type": "string"}}, "required": ["source_job_id", "source_sha256"], "type": "object"}},
+        {"transport": "streamable-http-loopback", "tool": "read_fixture_receipt", "mode": "legacy", "remote_refusals": 4, "catalog_refusals": 2, "sdk_extra_field_rejected": false, "local_request_refusals": 5, "output": {"sha256": "ca0b95ca31a3a6b958cd7baa48c8d35eae78fbe911ec157451a310196d98cac5", "size_bytes": 22}, "narrow_schema": {"properties": {"source_job_id": {"pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "type": "string"}, "source_sha256": {"pattern": "^[0-9a-f]{64}$", "type": "string"}}, "required": ["source_job_id", "source_sha256"], "type": "object"}}
+      ],
+      "outcomes": [
+        {"case": "cancel", "client": "CancelledError", "handler_exited": true, "same_client_usable": true, "parent_exited": true, "sentinel_exited": true},
+        {"case": "timeout", "client": "RequestTimeoutError", "handler_exited": true, "same_client_usable": true, "parent_exited": true, "sentinel_exited": true},
+        {"case": "before", "mode": "legacy", "opt_cancel": false, "keep": false, "events": ["started", "wire_closed", "committed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "legacy", "opt_cancel": false, "keep": false, "events": ["started", "committed", "wire_closed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "before", "mode": "2026-07-28", "opt_cancel": false, "keep": false, "events": ["started", "wire_closed", "committed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "2026-07-28", "opt_cancel": false, "keep": false, "events": ["started", "committed", "wire_closed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "before", "mode": "legacy", "opt_cancel": true, "keep": false, "events": ["started", "wire_closed", "committed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "legacy", "opt_cancel": true, "keep": false, "events": ["started", "committed", "wire_closed"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "before", "mode": "2026-07-28", "opt_cancel": true, "keep": false, "events": ["started", "wire_closed", "handler_cancelled"], "errors": ["RemoteProtocolError"], "recovered": "UNKNOWN", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 0, "calls": 1},
+        {"case": "after", "mode": "2026-07-28", "opt_cancel": true, "keep": false, "events": ["started", "committed", "wire_closed", "handler_cancelled"], "errors": ["RemoteProtocolError"], "recovered": "VERIFIED", "same_client_verified": null, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1},
+        {"case": "after", "mode": "2026-07-28", "opt_cancel": false, "keep": true, "events": ["started", "committed", "wire_closed"], "errors": ["ConnectionClosedError"], "recovered": "VERIFIED", "same_client_verified": true, "wrong_id": "UNKNOWN", "effects": 1, "calls": 1}
+      ],
+      "stdio_times": [[[4047, 31], [4063, 1015]], [[4016, 31], [3953, 1016]]],
+      "raw_sha256": ["2b48c9128ced8557b1800e7b3628c2175d9f91af433c49cbd0788198ec27daa1", "27501d4be18d9fe6256f2d181c33d75b255e36c319324fbd9cff4670ce070471"],
+      "sorted_json_input_schema_sha256": "62b45028c4b43710b761d2a0b170dd3b92e837a16c7360d4977c5d4d6e9eb9d3"
+    }
+  }
+}

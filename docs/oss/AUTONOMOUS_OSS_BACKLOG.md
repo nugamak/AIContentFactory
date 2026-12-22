@@ -1,5 +1,9 @@
 # Autonomous OSS backlog
 
+## External tools · 2026-12-22
+
+[MCP 2.3 and 2.4](MCP_RECOVERY.md) were compared with local fixtures. Require durable operation lookup and exact account / artifact binding before any real external worker. Continue with AutoClip style and caption compatibility without a second ASR.
+
 ## Placement and playback · 2026-12-21
 
 [Follow-up to #333](ACTIVE_PICTURE_PLAYBACK.md). The explicit full-width projection preserved y=733 on all 150 Review insert frames. No automatic crop. Keep live 1× smoothness open. Validate the optional playback retry on a foreground device in the next installed build. Keep scoped UI and offline filter evidence separate.
