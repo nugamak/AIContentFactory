@@ -71,6 +71,18 @@ for(const [width,lang,count] of [[1440,"ru",3],[1024,"en",2],[390,"ru",2],[320,"
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
     expect(reads).toEqual([]);
     const card=alpha.locator("button").first();
+    // Narrow layouts may scroll the whole page to bring the target into view.
+    // Compare placement within the row, independent of the viewport offset.
+    const placement=()=>card.evaluate(el=>{
+      const box=el.getBoundingClientRect(), row=el.parentElement!.getBoundingClientRect();
+      return [box.x-row.x,box.y-row.y,box.width,box.height];
+    });
+    await card.scrollIntoViewIfNeeded();
+    await page.evaluate(()=>document.fonts.ready);
+    const initial=await placement();
+    await card.hover();
+    expect(await placement()).toEqual(initial);
+    expect(reads).toEqual([]);
     await card.press("Enter");
     await expect(alpha.getByRole("link",{name:"Review"})).toHaveAttribute("href",
       "/a/gaming/review?run=run&clip=item-first&exportEdit=edit-first&exportMaster=first");
