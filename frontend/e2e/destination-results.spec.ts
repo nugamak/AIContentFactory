@@ -42,6 +42,7 @@ for(const [width,lang,count] of [[1440,"ru",3],[1024,"en",2],[390,"ru",2],[320,"
     const {reads,writes}=await open(page,width,lang);
     const rows=page.locator(".dest-row"), alpha=rows.first(), beta=rows.nth(1);
     await expect(rows).toHaveCount(3);
+    expect(await alpha.locator(".platform-mark__glyph").evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
     await expect(page.locator(".dest-task a")).toHaveAttribute("href","/queue?account=gaming&job=last");
     await expect(alpha.locator("button:visible")).toHaveCount(count);
     await expect(alpha.locator(".dest-video strong")).toHaveText(["Film first","Film missing","Film sorted"]);

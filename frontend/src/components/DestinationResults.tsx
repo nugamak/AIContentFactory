@@ -83,7 +83,8 @@ function PreviewCard({video:v, zone, slug, selected, toggle}: {
   return <button type="button" className="dest-video" aria-expanded={selected}
     onClick={e => toggle(e.currentTarget)} title={v.label}>
     <span className="dest-still">
-      {showPoster ? <img src={poster} loading="lazy" decoding="async" alt="" onError={() => setBroken(poster)}/>
+      {showPoster ? <img src={poster} loading="lazy" decoding="async" alt="" onError={() => setBroken(poster)}
+        onLoad={({currentTarget:img})=>{img.dataset.portrait=String(img.naturalHeight>img.naturalWidth);}}/>
         : <Film aria-hidden size={22}/>}
       {v.available && <span className="dest-play"><Play size={12} fill="currentColor" aria-hidden/></span>}
       {seconds > 0 && <span className="dest-duration">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</span>}
