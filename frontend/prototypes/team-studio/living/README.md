@@ -32,6 +32,11 @@ or observation of a lease shorter than a poll. Offline demos do not subscribe.
 Run `node --experimental-strip-types --test reservation.test.mjs` and the workers tests in
 `tests/test_api.py` to exercise this contract.
 
+The SVG stays mounted. The first successful WebGL draw marks its canvas ready.
+CSS restores the SVG on removal of that canvas, without waiting for passive
+effect cleanup. The browser smoke check samples DOM mutations during handoffs.
+These observations cannot certify physical display timing.
+
 - Orbit controls visibility, the dialog, OS motion preference and the existing GPU guard. Robot handles freshness and account-scoped job transitions. Switching accounts remounts the whole guide to forget in-progress cues. A single observed running attempt may yield one success or failure signal. No signal grants permission to run anything.
 - Only the local study supplies gesture controls. Enter, Space, taps and actual clicks use the original button handler. Demo control clicks stay within the strip. Off retains the button. Economy, reduced motion, missing resources and WebGL loss keep the original static SVG. A lost context stays disabled until remount.
 - The director owns a single one-shot lane, gaze, bounded frame requests and the next idle wake-up. Input and task changes interrupt the current clip. Local typing, drags, foreground media and modal decisions suppress gestures. No elapsed time or pending gesture is replayed after suspension. No LLM is involved.

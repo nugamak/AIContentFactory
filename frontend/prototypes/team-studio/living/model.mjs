@@ -157,6 +157,7 @@ export function createModel(canvas,mark,showcase) {
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"})
  const root=new T.Scene(),camera=new T.PerspectiveCamera(19.2,300/210,.1,50)
  function release(){
+   canvas.removeAttribute("data-ready")
    const assets=new Set()
    root.traverse(({material,geometry})=>{
      if(material)for(const item of [geometry,material,material.map,material.matcap])if(item)assets.add(item)
@@ -178,6 +179,7 @@ export function createModel(canvas,mark,showcase) {
        renderer.render(root,camera)
        const {render,memory}=renderer.info
        if(render.frame===1){
+         if(!renderer.getContext().isContextLost())canvas.setAttribute("data-ready","")
          canvas.dataset.stats=JSON.stringify({calls:render.calls,triangles:render.triangles,...memory})
        }
        canvas.dataset.frames=String(render.frame)

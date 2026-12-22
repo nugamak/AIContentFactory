@@ -2,7 +2,10 @@
   transform:none!important;
   transition:none!important;
 }
-.lab .kd-bot:is([data-guide=live],[data-guide=off]) :is(svg,.kd-mark) { visibility:hidden }
+/* The canvas can disappear a paint before React's passive effect updates data-guide.
+   Keep the SVG underneath until the first draw, then swap on the same DOM change. */
+.lab .kd-bot:has(> .kd-stage[data-ready], > .kd-off) :is(svg,.kd-mark) { visibility:hidden }
+.kd-stage:not([data-ready]) { visibility:hidden }
 .kd-stage { position:absolute; inset:0; width:100%; height:100% }
 .kd-off {
   position:absolute; display:grid; place-items:center; min-width:44px; min-height:44px;

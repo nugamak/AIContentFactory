@@ -36,6 +36,22 @@ try {
       const clip = p.locator(".kd-lab select").nth(1);
       const play = p.locator(".kd-lab button").first();
       const ready = () => expect(canvas).toHaveAttribute("data-frames", /[1-9]/);
+      // Check every observable DOM handoff, including the time before useEffect runs.
+      const coverage = await bot.evaluateHandle(button => {
+        const samples = [];
+        const sample = () => {
+          const c = button.querySelector("canvas");
+          const visible = el => getComputedStyle(el).visibility === "visible";
+          samples.push({ svg:visible(button.querySelector("svg")),
+            frame:!!c && Number(c.dataset.frames) > 0 && visible(c),
+            off:!!button.querySelector(".kd-off") });
+        };
+        const observer = new MutationObserver(sample);
+        observer.observe(button, { childList:true, attributes:true, subtree:true,
+          attributeFilter:["data-ready","data-guide"] });
+        sample();
+        return () => { observer.disconnect(); return samples; };
+      });
       const open = async key => {
         if (key) await bot.press(key);
         else if (width < 600) await bot.tap();
@@ -136,6 +152,12 @@ try {
       }
       await mode.selectOption("auto");
       await ready();
+      const swaps = await coverage.evaluate(finish => finish());
+      await coverage.dispose();
+      assert.ok(swaps.some(s => s.frame) && swaps.some(s => s.svg) && swaps.some(s => s.off));
+      for (const s of swaps) {
+        assert.equal(Number(s.svg) + Number(s.frame) + Number(s.off), 1, JSON.stringify(s));
+      }
       await p.locator(".orbitToggle").click();
       await expect(bot).toHaveCount(0);
       await p.locator(".orbitToggle").click();
