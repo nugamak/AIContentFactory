@@ -1,5 +1,7 @@
 # Workflow Studio, template library and Factory AI Copilot
 
+[Optional Living 3D Copilot study, controls and tests](living/README.md)
+
 [Design scope and decisions](./DESIGN_CHECK.md) · [Issue #280](https://github.com/nugamak/AIContentFactory/issues/280) · [Navigation inventory and prior UX research](../../../docs/WORKFLOW_STUDIO.md)
 
 This design study is isolated from the installed application. The same PR retains its existing opt-in route. No route imports this folder. Use the existing frontend dependencies, then run these commands from `frontend/prototypes/team-studio`.

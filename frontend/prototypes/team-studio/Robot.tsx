@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Job } from "../../src/api/types";
 import { guideEvent } from "./guideEvent";
+import { Living, living } from "./livingSlot";
 import { KadrMark } from "../../src/brand/KadrDeck";
 import "./robot.css";
 
@@ -41,7 +42,7 @@ export function Robot({disabledMotion,look,open,demo,jobs,account,observed}:Prop
   return <button type="button" ref={button} className="kd-bot" data-quiet={quiet}
     data-look={look} data-event={event} onClick={open} aria-label="KadrDeck · AI Copilot"
     onPointerMove={e=>{
-      if(quiet||e.pointerType!=="mouse"||e.buttons)return;
+      if(living||quiet||e.pointerType!=="mouse"||e.buttons)return;
       // The button is the only hit target. Five horizontal stops avoid
       // retargeting the SVG transitions on every pixel of a mouse move.
       const b=e.currentTarget;
@@ -90,6 +91,7 @@ export function Robot({disabledMotion,look,open,demo,jobs,account,observed}:Prop
       </g>
     </svg>
     <KadrMark/>
+    {living && <Living target={button} demo={demo} quiet={quiet} event={event}/>}
     {demo && <small>DEMO</small>}
   </button>;
 }

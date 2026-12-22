@@ -1,0 +1,36 @@
+# Living 3D guide
+
+This is an isolated study on the existing Team Studio Home screen. The default `node build.mjs` uses the empty slot and has no Three.js dependency. Only the optional build resolves the lab's local MIT Three.js 0.180.0 folder. No install or network requests at runtime. No production route, installer, queue writer, model or external asset.
+
+Run from `frontend/prototypes/team-studio` after the normal frontend setup. Set `KD_THREE_ROOT` to an existing local Three.js package directory containing its package.json, build, examples and LICENSE.
+
+```powershell
+node --experimental-strip-types --test guideEvent.test.mjs living/motion.test.mjs
+node build.mjs --living
+$env:STUDIO_BROWSER = "msedge"
+node living/smoke.mjs
+$env:STUDIO_BROWSER = "chrome"
+node living/smoke.mjs
+```
+
+Open `out/Living.html?view=home&robot=demo` locally. Enable Orbit if it was previously hidden. The DEMO strip replays one gesture, enlarges the same canvas or changes camera-relative orientation. Choose Showcase to test the full turn. The busy switch tests the static fallback. Job reactions here are demonstrations. The document's CSP blocks connections. The real button still opens the existing Copilot panel. Try `robot=on` to check the conservative fallback with no telemetry.
+
+## Ownership and behavior
+
+- Orbit controls visibility, the dialog, OS motion preference and the existing GPU guard. Robot handles freshness and account-scoped job transitions. Switching accounts remounts the whole guide to forget in-progress cues. A single observed running attempt may yield one success or failure signal. No signal grants permission to run anything.
+- Only the local study supplies gesture controls. Enter, Space, taps and actual clicks use the original button handler. Demo control clicks stay within the strip. Off retains the button. Economy, reduced motion, missing resources and WebGL loss keep the original static SVG. A lost context stays disabled until remount.
+- The director owns a single one-shot lane, gaze, bounded frame requests and the next idle wake-up. Input and task changes interrupt the current clip. Local typing, drags, foreground media and modal decisions suppress gestures. No elapsed time or pending gesture is replayed after suspension. No LLM is involved.
+- Balanced caps the buffer at 480 px wide and DPR 1.5. Showcase caps it at 960 px and DPR 2. Both target at most 30 animated frames per second. A resize or pose inspection can request a separate still. Fallback, unmount and loss dispose geometry, materials, maps, the renderer and listeners. The smoke check retains the previous context long enough to verify actual context loss.
+- The shell, visor, articulated fingers and shoulder, elbow and wrist pivots extend the existing local Motion-lab spatial study. One set of geometry supplies all views. The KD badge uses the existing KadrMark image. Material capture textures are generated locally at 256 px and the two badges at 160 × 112. No screen effects, asset downloads or HDR map.
+
+## Research and attribution
+
+The optional artifact embeds Three.js and its MIT notice and emits `Living-notices.txt`. No example characters, code or third-party models are distributed. Design references informed the following decisions.
+
+- [Metal](https://github.com/MengTo/Skills/tree/main/agent-skills/3d/3d-metal-material), [turnaround](https://github.com/MengTo/Skills/tree/main/agent-skills/game-development/character-turnaround-sheet), [hands](https://github.com/MengTo/Skills/tree/main/agent-skills/procedural-film/animate-human-and-robot-hands) and [rig](https://github.com/MengTo/Skills/tree/main/agent-skills/game-development/character-rig) informed the material separation, four fixed views and rigid joints.
+- [Three.js RobotExpressive](https://threejs.org/examples/webgl_animation_skinning_morph.html) and [AnimationAction](https://threejs.org/docs/pages/AnimationAction.html) informed release and return timing. This small procedural rig uses explicit rotations.
+- [BrandBot](https://github.com/Aidan945/brandbot) and [BoopFace](https://github.com/CX-ArtLab/BoopFace) informed gaze and separate eye timing. [Jelly Baby](https://github.com/scottstts/Jelly-Baby) was a motion reference only. No GPL code was imported.
+
+## Acceptance boundary
+
+Run the browser checks against the optional build. A visibility event and WebGL startup failure are injected. Offscreen movement and explicit context loss use browser APIs. Mobile sizes are touch emulation. The offline harness cannot certify an installed Factory.exe, production resource telemetry, physical phone behavior or concurrent GPU inference. Before enabling the guide outside the lab, verify those boundaries with the main integrator on a pinned build.
