@@ -6,12 +6,13 @@
 .lab .kd-bot .kd-mark{position:absolute;width:10%;height:auto;left:45%;top:19%}
 .lab .kd-bot small{position:absolute;top:100%;color:#aeb5c4;font-size:10px;white-space:nowrap}
 .kd-bot .arm{transform-origin:40px 113px}
-.kd-bot .kd-eyes,.kd-bot .kd-shell{transform-origin:150px 102px}
+.kd-bot .kd-eyes{transform-origin:150px 102px}
 .kd-bot[data-event=error] .kd-eyes{transform:scaleY(.5)}
 @media(prefers-reduced-motion:no-preference){
- .kd-bot[data-quiet=false] :is(.arm,.kd-eyes,.kd-shell){transition:transform .23s cubic-bezier(.25,1.35,.4,1)}
+ .kd-bot[data-quiet=false] :is(.arm,.kd-eyes){transition:transform .23s cubic-bezier(.25,1.35,.4,1)}
  .kd-bot[data-quiet=false] .kd-eyes{transform:translate(calc(var(--dx,0) * 1px),calc(var(--dy,0) * 1px))}
- .kd-bot[data-quiet=false] .kd-shell{transform:translate(calc(var(--dx,0) * .45px),calc(var(--dy,0) * .4px)) skewY(calc(var(--dx,0) * .35deg))}
+ /* Tilt the illustration as a whole, leaving the button and focus ring fixed. */
+ .kd-bot[data-quiet=false]>svg{transition:transform .23s;transform:rotate(calc(var(--dx,0) * .35deg))}
  .kd-bot[data-quiet=false] .kd-mark{transition:transform .23s;transform:translate(calc(var(--dx,0) * .5px),calc(var(--dy,0) * .4px))}
  .kd-bot[data-quiet=false][data-look="-1"]{--dx:-7}
  .kd-bot[data-quiet=false][data-look="1"]{--dx:7}
