@@ -58,6 +58,67 @@ test.beforeEach(async ({ page }) => {
   audits.set(page, errors);
 });
 const audits = new WeakMap<Page, string[]>();
+test("media cards keep mouse pan, node drag, port drag and Fit View distinct", async ({page:p})=>{
+  await button(p,"Blank board").click();
+  for(const name of ["Brief","Script"]){
+    await button(p,"Nodes").click();
+    await p.getByLabel("Node search").fill(name);
+    await p.locator(".wf-picker [draggable=true]").first().press("Enter");
+  }
+  await button(p,"Professional").click();
+  await button(p,"Fit view").click();
+  await expect(p.locator(".react-flow__minimap")).toBeVisible();
+  const brief=p.locator(".wf-tile[data-kind=idea]");
+  const script=p.locator(".wf-tile[data-kind=script]");
+  const transform=()=>p.locator(".react-flow__viewport").evaluate(el=>(el as HTMLElement).style.transform);
+  await expect(brief).toBeInViewport();
+  await expect(script).toBeInViewport();
+  const drag=async(x:number,y:number,dx:number,dy:number)=>{
+    await p.mouse.move(x,y);await p.mouse.down();
+    await p.mouse.move(x+dx,y+dy,{steps:10});await p.mouse.up();
+  };
+  const blank=await p.locator(".react-flow__pane").evaluate(el=>{
+    const b=el.getBoundingClientRect();
+    for(let y=b.top+105;y<b.bottom-80;y+=20)for(let x=b.left+30;x<b.right-100;x+=20){
+      if(document.elementFromPoint(x,y)===el)return {x,y};
+    }
+    throw Error("No empty canvas");
+  });
+  const a=await transform();
+  await drag(blank.x,blank.y,45,20);
+  await expect.poll(transform).not.toBe(a);
+  const b=await transform();
+  const start=(await brief.boundingBox())!;
+  await drag(start.x+35,start.y+40,0,45);
+  await expect.poll(async()=> (await brief.boundingBox())!.y).toBeGreaterThan(start.y+25);
+  expect(await transform()).toBe(b);
+  const source=(await brief.locator(".source").boundingBox())!;
+  const target=(await script.locator(".target").boundingBox())!;
+  await drag(source.x+source.width/2,source.y+source.height/2,target.x-source.x,target.y-source.y);
+  await expect(p.locator(".react-flow__edge .wf-runtime-edge")).toHaveCount(1);
+  expect(await transform()).toBe(b);
+  await p.mouse.move(blank.x,blank.y);
+  await p.mouse.wheel(0,-120);
+  await expect.poll(transform).not.toBe(b);
+  await button(p,"Fit view").click();
+  await expect(script).toBeInViewport();
+});
+
+test("selection does not imply execution, local media stays in this session",async({page:p})=>{
+  await start(p,"story");
+  const tile=p.locator('.wf-tile[data-kind="video"]');
+  await tile.click();
+  await expect(tile).toHaveAttribute("data-state","unknown");
+  await expect(p.locator(".wf-signal,[data-handoff]")).toHaveCount(0);
+  await p.locator(".wf-local summary").click();
+  await p.locator(".wf-local input").setInputFiles({name:"broken.png",mimeType:"image/png",buffer:Buffer.from("unsupported")});
+  await expect(tile).toContainText("Media unavailable");
+  await expect(tile).toContainText("Local preview");
+  await p.locator(".wf-local input").setInputFiles({name:"clip.wav",mimeType:"audio/wav",buffer:Buffer.from("local")});
+  await expect(tile.locator("audio")).toHaveAttribute("preload","none");
+  await p.reload();
+  await expect(p.locator(".wf-media")).toHaveCount(0);
+});
 test.afterEach(async ({ page }) => {
   expect(audits.get(page)).toEqual([]);
 });
