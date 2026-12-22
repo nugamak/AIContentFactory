@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { InlineVideo } from "../components/InlineVideo";
+import { useEffect, useMemo, useState } from "react";
 import { FolderSync, RefreshCw, Maximize2 } from "lucide-react";
 import { api } from "../api/client";
 import type { Message } from "./types";
@@ -96,21 +97,6 @@ export function FolderUpdate({state, t}:{state:ReturnType<typeof usePromptSets>;
   </section>;
 }
 
-function ArchivedClip({url,label,stop}:{url:string;label:string;stop:()=>void}){
-  const media=useRef<HTMLVideoElement>(null);
-  useEffect(()=>{
-    const v=media.current;
-    if(!v)return;
-    const observer=new IntersectionObserver(([entry])=>{if(!entry?.isIntersecting)v.pause()});
-    const hide=()=>{if(document.hidden)v.pause()};
-    observer.observe(v);
-    document.addEventListener("visibilitychange",hide);
-    return ()=>{v.pause();observer.disconnect();document.removeEventListener("visibilitychange",hide)};
-  },[url]);
-  return <video ref={media} aria-label={label} controls playsInline muted preload="none"
-    src={url+"/preview"} poster={url+"/poster"} onPlay={stop}/>;
-}
-
 export function SetDetail({row,studio,lang,stop,reload}:{row:SourceRow;studio:StudioImport;lang:Language;stop:()=>void;reload:()=>void}){
   const [version,choose]=useState(row.version);
   const [revision,select]=useState(0);
@@ -161,7 +147,7 @@ export function SetDetail({row,studio,lang,stop,reload}:{row:SourceRow;studio:St
       <small>{video?video.width+" × "+video.height:t("Без видео","No video")} · {t("Права неизвестны","Rights unknown")}</small>
     </div>
     {!row.available&&<p role="status">{t("Оригинал недоступен. Показана сохранённая копия.","Source offline. Showing stored copy.")}</p>}
-    {historical&&visual&&<div>{video?<ArchivedClip key={source(video)} url={source(video)} label={label} stop={stop}/>:null}
+    {historical&&visual&&<div>{video?<InlineVideo key={source(video)} url={source(video)+"/preview"} poster={source(video)+"/poster"} label={label} stop={stop}/>:null}
       <small>{t("Выше — последняя версия. Здесь — выбранная.","Latest version above. Selected version here.")}</small></div>}
     {clips.slice(1).map(f=><a key={f.name} target="_blank" rel="noreferrer" href={source(f)+"/preview"}>{f.name}</a>)}
     {config.note&&<p className="kp-note">{config.note}</p>}

@@ -1,4 +1,7 @@
 import { useLocation } from "react-router-dom";
+import { useControl } from "../layout/control";
+import { useState } from "react";
+import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { Cpu, Users } from "lucide-react";
 import { useAccounts } from "../api/hooks";
 import { AccountCard } from "../components/AccountCard";
@@ -10,6 +13,8 @@ import { useI18n } from "../i18n";
 export function Accounts() {
   const { t, lang } = useI18n();
   const accounts = useAccounts();
+  const control = useControl(!!accounts.data?.length);
+  const [preview, select] = useState<PreviewSelection | null>(null);
   const { hash } = useLocation();
   const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
@@ -35,12 +40,14 @@ export function Accounts() {
         }
       >
         {(list) => (
-          <div className="stack">
-            <div className="grid grid-auto">
-              {list.map((a) => (
-                <AccountCard key={a.slug} account={a} />
-              ))}
-            </div>
+          <div className="stack account-list">
+            {list.map((a) => (
+              <div key={a.slug} className="account-group">
+                <AccountCard account={a} />
+                <DestinationResults account={a} selection={preview} select={select}
+                  profile={control.isError ? undefined : control.data?.items.get(a.slug)} />
+              </div>
+            ))}
           </div>
         )}
       </QueryView>
