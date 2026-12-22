@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { onlyPlayer } from "./MediaPreview";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -419,18 +420,17 @@ export function Inspector({
           </select>
         </label>
       )}
-      {["source", "frames", "video", "render", "edit", "scene"].includes(n.kind) && (
-        <details className="wf-local">
+        <details className="wf-local" onPlayCapture={e=>onlyPlayer(e.target as HTMLMediaElement)}>
           <summary>{t("Своё превью", "Local preview")}</summary>
           <p>
             {t(
-              "До закрытия доски. Файл остаётся на устройстве. Миниатюры по умолчанию — иллюстрации.",
-              "Session only. Files stay on this device. Default thumbnails are illustrations.",
+              "До закрытия доски. Файл остаётся на устройстве и не участвует в запуске.",
+              "Session only. This file stays on your device and is not used in a run.",
             )}
           </p>
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/wav,audio/mpeg,audio/ogg"
             aria-label={t("Выберите файл", "Choose file")}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -440,8 +440,8 @@ export function Inspector({
           />
           {preview && (
             <>
-              {preview.video ? (
-                <video controls preload="metadata" src={preview.url} />
+              {preview.audio ? <audio controls preload="none" src={preview.url}/> : preview.video ? (
+                <video controls muted playsInline preload="none" poster={preview.poster} src={preview.url} />
               ) : (
                 <img src={preview.url} alt={t("Превью", "Preview")} />
               )}
@@ -449,7 +449,6 @@ export function Inspector({
             </>
           )}
         </details>
-      )}
       <div className="wf-note">
         {n.kind === "review" ? <ShieldCheck /> : <CircleAlert />}
         <p>{readiness(n.kind, feed, t)}</p>

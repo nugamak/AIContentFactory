@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { readPoster } from "./MediaPreview";
 import {
   Archive,
   ArchiveRestore,
@@ -183,7 +184,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
     loadLocal("wf.lang") === "en" ? "en" : loadLocal("wf.lang") === "ru" ? "ru" : null,
   );
   const lang = language ?? initialLanguage,
-    t = words(lang);
+    t = useMemo(()=>words(lang),[lang]);
   const small = useNarrow("(max-width: 760px)");
   const hideRail = useNarrow("(max-width: 960px)");
   const [pro, setPro] = useState(() => loadLocal("wf.mode") === "pro");
@@ -196,23 +197,34 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   const [panel, show] = useState<Panel | null>(null);
   const [archived, archive] = useState(false);
   const previews = useRef<Record<string, LocalPreview>>({});
+  const pending = useRef(new Map<string,()=>void>());
   const [, redraw] = useState(0);
   function release(id?: string) {
     for (const key of id ? [id] : Object.keys(previews.current)) {
       const media = previews.current[key];
+      pending.current.get(key)?.();
+      pending.current.delete(key);
       if (media) URL.revokeObjectURL(media.url);
       delete previews.current[key];
     }
   }
   useEffect(() => () => release(), []);
   function attach(id: string, file?: File) {
-    if (file && !["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"].includes(file.type)) {
-      notify(t("Выберите PNG, JPEG, WebP, MP4 или WebM", "Choose PNG, JPEG, WebP, MP4 or WebM"));
+    if (file && !["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg"].includes(file.type)) {
+      notify(t("Выберите PNG, JPEG, WebP, MP4, WebM, WAV, MP3 или OGG", "Choose PNG, JPEG, WebP, MP4, WebM, WAV, MP3 or OGG"));
       return;
     }
     release(id);
-    if (file)
-      previews.current[id] = { url: URL.createObjectURL(file), video: file.type.startsWith("video/") };
+    if (file) {
+      const media = { url: URL.createObjectURL(file), video: file.type.startsWith("video/"), audio:file.type.startsWith("audio/") };
+      previews.current[id]=media;
+      if(media.video)pending.current.set(id,readPoster(media.url,poster=>{
+        if(previews.current[id]!==media)return;
+        pending.current.delete(id);
+        previews.current[id]={...media,poster};
+        redraw(n=>n+1);
+      }));
+    }
     redraw((n) => n + 1);
   }
   const [notice, notify] = useState("");
@@ -1044,6 +1056,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
               ) : (
                 <div className="wf-stage">
                   <Board
+                    attach={attach}
                     previews={previews.current}
                     graph={g}
                     selected={item?.id ?? ""}

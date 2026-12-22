@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -55,7 +55,10 @@ import {
   type Step,
   type Text,
 } from "./graph";
-import { Poster } from "./Posters";
+import { MediaPreview, mediaLabel, onlyPlayer } from "./MediaPreview";
+import { StageLabel, SignalEdge, useSignals } from "./Signals";
+import { wireKey, type Preview, type Stage, type Frame } from "./executionFrame";
+import "./nodeMedia.css";
 
 export const icons: Record<Kind, typeof Box> = {
   assembly: FileVideo,
@@ -106,60 +109,14 @@ export function choices(k: Kind, t: Text): string[] {
   }
 }
 function hint(n: Step, t: Text) {
-  if (n.kind === "review") return t("Ручная проверка", "Manual review");
+  if (n.kind === "review") return t("Требуется решение", "Decision required");
   if (n.kind === "scene") return t("Внешняя сцена", "External scene");
   if (n.kind === "source") return t("Нужны права", "Rights required");
   if (n.kind === "idea") return n.note || t("Добавьте описание", "Enter a brief");
   return choices(n.kind, t)[Number(n.setting)] || "";
 }
-export type LocalPreview = { url: string; video: boolean };
-function TileVisual({ item, media }: { item: Step; media?: LocalPreview }) {
-  if (media)
-    return (
-      <div className="wf-sample">
-        {media.video ? (
-          <video className="nodrag nopan nokey" muted preload="metadata" playsInline src={media.url + "#t=0.1"} />
-        ) : (
-          <img src={media.url} alt="" />
-        )}
-      </div>
-    );
-  if (["voice", "asr"].includes(item.kind))
-    return (
-      <div className="wf-waves" aria-hidden>
-        {Array.from({ length: 44 }, (_, i) => (
-          <i key={i} style={{ height: 6 + Math.abs(Math.sin(i * 1.73) * Math.sin(i * 0.27)) * 34 }} />
-        ))}
-      </div>
-    );
-  if (["frames", "video", "edit", "source", "shorts", "scene", "animate", "render"].includes(item.kind))
-    return (
-      <div className={"wf-sample wf-sample-" + item.kind} aria-hidden>
-        <Poster
-          kind={
-            ["scene", "render", "animate"].includes(item.kind)
-              ? "render"
-              : ["shorts", "source"].includes(item.kind)
-                ? "cut"
-                : "story"
-          }
-        />
-        {item.kind === "frames" && (
-          <>
-            <i />
-            <i />
-          </>
-        )}
-      </div>
-    );
-  return (
-    <div className="wf-lines" aria-hidden>
-      <i />
-      <i />
-      <i />
-    </div>
-  );
-}
+export type LocalPreview = Preview;
+const edgeTypes={signal:SignalEdge};
 type FlowNode = Node<
   {
     item: Step;
@@ -168,24 +125,31 @@ type FlowNode = Node<
     input: Position;
     output: Position;
     groupSize: number;
-    active: boolean;
+    picked: boolean;
+    stage?: Stage;
+    readOnly?:boolean;
     media?: LocalPreview;
   },
   "step"
 >;
-function Tile({ data: d }: NodeProps<FlowNode>) {
+function Tile({data}: NodeProps<FlowNode>) { return <TileBody {...data}/>; }
+const TileBody=memo(function TileBody(d:FlowNode["data"]) {
   const { item: n, t } = d,
     Icon = d.groupSize ? Layers3 : icons[n.kind];
+  const phase=d.stage?.phase??"unknown";
+  const detail=d.groupSize ? t("Развернуть", "Expand") : d.media ? mediaLabel(d.media,t) :
+    d.stage?.detail || (n.kind==="idea" && n.note ? t("Текст идеи","Brief text") : hint(n,t));
+  const title=d.groupSize ? t("Группа","Group") : titles(t)[n.kind];
   return (
-    <div className={"wf-tile" + (d.active ? " picked" : "")} data-kind={n.kind}>
+    <div className={"wf-tile" + (d.picked ? " picked" : "")} data-kind={n.kind} data-state={phase}>
       {(ports[n.kind][0] || d.groupSize > 0) && (
-        <Handle type="target" position={d.input} isConnectable={!d.groupSize} />
+        <Handle type="target" position={d.input} isConnectable={!d.groupSize && !d.readOnly} />
       )}
       <div>
         <span className="wf-icon">
           <Icon size={18} />
         </span>
-        <strong>{d.groupSize ? t("Группа", "Group") : titles(t)[n.kind]}</strong>
+        <strong title={title}>{title}</strong>
         <small>{String(d.index + 1).padStart(2, "0")}</small>
       </div>
       {d.groupSize ? (
@@ -193,23 +157,34 @@ function Tile({ data: d }: NodeProps<FlowNode>) {
           <FolderOpen />
           {d.groupSize} {t("узл.", "steps")}
         </div>
-      ) : n.kind === "review" ? (
-        <div className="wf-approval">
-          <CheckCheck size={18} />
-          {t("Решение автора", "Human decision")}
-        </div>
+      ) : d.media ? (
+        <MediaPreview key={d.media.url} media={d.media} t={t}/>
       ) : (
-        <TileVisual item={n} media={d.media} />
+        <section className="wf-excerpt">
+          {n.note ? <span>{n.note}</span> : <>
+            <Icon size={23} strokeWidth={1.5}/>
+            {n.kind==="review" ? t("Проверка автора","Manual review") :
+              n.kind==="assembly" ? "Daily" : n.kind==="finalize" ? "FFmpeg" :
+              ["voice","asr"].includes(n.kind) ? t("Нет аудио","No audio") :
+              n.kind==="idea" ? t("Идея ролика","Video brief") : n.kind==="script" ? t("Текст сценария","Script text") :
+              t("Нет превью","No preview")}
+          </>}
+        </section>
       )}
-      <p>{d.groupSize ? t("Развернуть", "Expand") : hint(n, t)}</p>
+      <StageLabel phase={phase} t={t} href={d.stage?.href} detail={d.stage?.detail}/>
+      <p title={detail}>{detail || title}</p>
       {(ports[n.kind][1] || d.groupSize > 0) && (
-        <Handle type="source" position={d.output} isConnectable={!d.groupSize} />
+        <Handle type="source" position={d.output} isConnectable={!d.groupSize && !d.readOnly} />
       )}
     </div>
   );
-}
+});
 const nodeTypes = { step: Tile };
 export type BoardProps = {
+  frame?: Frame;
+  readOnly?: boolean;
+  economical?: boolean;
+  attach?: (id:string,file:File)=>void;
   graph: Graph;
   selected: string;
   select: (id: string) => void;
@@ -254,16 +229,31 @@ function Canvas(props: BoardProps) {
     const node = graph.nodes.find((n) => n.id === id);
     if (!node) return;
     if (graph.group.includes(id)) setFolded(false);
+    if(portrait){ void flow.setCenter(102,order.indexOf(node.kind)*190+80,{zoom:1.2});return; }
     select(id);
-    void flow.setCenter(node.position.x + 102, node.position.y + 76, { zoom: 1 });
+    void flow.setCenter(node.position.x + 102, node.position.y + 98, { zoom: 1 });
   };
   const bounds = useRef<HTMLDivElement>(null);
+  const {frame,readOnly}=props;
+  const [portrait,stack]=useState(()=>!!readOnly && window.innerWidth<646);
+  const [effects,toggle]=useState(true);
+  const [reduced,reduce]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{
+    const query=matchMedia("(prefers-reduced-motion: reduce)");
+    const change=()=>reduce(query.matches);
+    query.addEventListener("change",change);
+    return ()=>query.removeEventListener("change",change);
+  },[]);
+  const staticOnly=props.economical || reduced;
+  const motion=!!frame && !frame.stale && !staticOnly && effects && zoom>=.45;
+  useSignals(bounds,frame,motion);
   const fit = () => void flow.fitView({ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 });
   useEffect(() => {
     const box = bounds.current;
     if (!box) return;
     let timer = 0;
     const resize = new ResizeObserver(() => {
+      stack(!!readOnly && box.clientWidth<620);
       window.clearTimeout(timer);
       timer = window.setTimeout(
         () => void flow.fitView({ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 }),
@@ -275,7 +265,7 @@ function Canvas(props: BoardProps) {
       resize.disconnect();
       window.clearTimeout(timer);
     };
-  }, [flow, folded, g.nodes.length]);
+  }, [flow, folded, g.nodes.length, readOnly]);
   function changes(list: NodeChange<FlowNode>[]) {
     const next = { ...moving };
     const saved = new Map<string, Point>();
@@ -296,8 +286,10 @@ function Canvas(props: BoardProps) {
         nodes: graph.nodes.map((n) => (saved.has(n.id) ? { ...n, position: saved.get(n.id)! } : n)),
       });
   }
+  const indices=useMemo(()=>new Map(graph.nodes.map((step,i)=>[step.id,i])),[graph.nodes]);
+  const order=portrait?["assembly","finalize","review"]:[];
   const visible = g.nodes.map((n, i) => {
-    const index = graph.nodes.findIndex((step) => step.id === n.id);
+    const index = indices.get(n.id)!;
     const reverse = Math.floor(index / (graph.nodes.length > 6 ? 4 : 3)) % 2 === 1;
     const turn = (index + 1) % (graph.nodes.length > 6 ? 4 : 3) === 0;
     const first = index > 0 && index % (graph.nodes.length > 6 ? 4 : 3) === 0;
@@ -305,8 +297,8 @@ function Canvas(props: BoardProps) {
     return {
       id: n.id,
       type: "step" as const,
-      position: moving[n.id] ?? n.position,
-      draggable: groupSize ? false : undefined,
+      position: portrait ? {x:0,y:order.indexOf(n.kind)*190} : moving[n.id] ?? n.position,
+      draggable: readOnly || groupSize ? false : undefined,
       selected: n.id === selected && !groupSize,
       ariaLabel: i + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
       data: {
@@ -314,22 +306,23 @@ function Canvas(props: BoardProps) {
         index,
         t,
         groupSize,
-        media: props.previews[n.id],
-        active: !groupSize ? n.id === selected : graph.group.includes(selected),
-        input: first ? Position.Top : reverse ? Position.Right : Position.Left,
-        output: turn ? Position.Bottom : reverse ? Position.Left : Position.Right,
+        stage:frame?.stages[n.id],
+        readOnly,
+        media: frame?.stages[n.id]?.media ?? props.previews[n.id],
+        picked: !groupSize ? n.id === selected : graph.group.includes(selected),
+        input: portrait || first ? Position.Top : reverse ? Position.Right : Position.Left,
+        output: portrait || turn ? Position.Bottom : reverse ? Position.Left : Position.Right,
       },
     };
   });
-  const wires: Edge[] = g.edges.map((e) => ({
-    ...e,
-    id: e.source + "-" + e.target,
-    type: "smoothstep",
-    style: {
-      stroke: e.target === selected || e.source === selected ? "var(--accent)" : "#939fb6",
-      strokeWidth: 2.1,
-    },
-  }));
+  const wires = useMemo(()=>{
+    return g.edges.map(e=>{
+      const id=wireKey(e.source,e.target);
+      const phase=frame?.wires[id]?.phase??"unknown";
+      return {...e,id,type:"signal",data:{phase,observed:frame?.updated,moving:motion && phase==="running",
+        selected:e.source===selected || e.target===selected}};
+    });
+  },[g.edges,frame,selected,motion]);
   const ok: IsValidConnection<Edge> = (c) => !folded && mayConnect(graph, c.source, c.target);
   const receive = (c: Connection) => props.connect(c.source, c.target);
   const filter = (k: Kind) => titles(t)[k].toLowerCase().includes(query.trim().toLowerCase());
@@ -337,9 +330,17 @@ function Canvas(props: BoardProps) {
     <div
       ref={bounds}
       className="wf-canvas"
+      data-portrait={portrait}
+      data-motion={motion}
+      data-simple={zoom<.45}
+      onPlayCapture={e=>onlyPlayer(e.target as HTMLMediaElement)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if(readOnly)return;
+        const id=(e.target as Element).closest<HTMLElement>(".react-flow__node")?.dataset.id;
+        const file=e.dataTransfer.files[0];
+        if(id && file && id!==groupId){props.attach?.(id,file);return;}
         const k = e.dataTransfer.getData("application/x-factory-node") as Kind;
         if (kinds.includes(k))
           props.add(k, flow.screenToFlowPosition({ x: e.clientX - 95, y: e.clientY - 62 }));
@@ -350,6 +351,10 @@ function Canvas(props: BoardProps) {
         nodes={visible}
         edges={wires}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onlyRenderVisibleElements={g.nodes.length>36 && zoom>.45}
+        minZoom={.04}
+        nodesDraggable={navigation.nodesDraggable && !readOnly}
         onNodesChange={(batch) => changes(batch.toArray())}
         onNodeClick={(_, n) => choose(n.id)}
         onNodeDoubleClick={(_, n) => focus(n.id)}
@@ -359,13 +364,13 @@ function Canvas(props: BoardProps) {
         onInit={fit}
         maxZoom={1.8}
         deleteKeyCode={null}
-        nodesConnectable={!folded}
+        nodesConnectable={!folded && !readOnly}
         nodesFocusable
         edgesFocusable={false}
         fitView
         fitViewOptions={{ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 }}
         ariaLabelConfig={{
-          "node.a11yDescription.default": t(
+          "node.a11yDescription.default": readOnly ? t("Только просмотр","Read only") : t(
             "Выберите узел клавишей Enter или Пробел. Стрелки перемещают его.",
             "Enter or Space selects the node. Arrow keys move it.",
           ),
@@ -400,7 +405,11 @@ function Canvas(props: BoardProps) {
           </button>
         </div>
       )}
-      <div className="wf-floating">
+      {readOnly ? <div className="wf-floating">
+        <button aria-pressed={effects && !staticOnly} disabled={staticOnly} onClick={()=>toggle(!effects)}>
+          {staticOnly ? t("Без движения","Static") : t("Анимация","Animation")}
+        </button>
+      </div> : <div className="wf-floating">
         <button
           className="wf-add"
           onClick={() => props.setLibrary(!props.library)}
@@ -421,7 +430,7 @@ function Canvas(props: BoardProps) {
             {folded ? t("Развернуть", "Expand") : t("Свернуть", "Collapse")}
           </button>
         )}
-      </div>
+      </div>}
       {props.library && (
         <div
           className="wf-picker"
