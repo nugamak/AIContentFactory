@@ -32,7 +32,12 @@ export function ExportExecution({account, path, pin, locked}:Props) {
     (!submitted || (submitted.job_id===result.run_id && submitted.review_job_id===progress?.job_id));
   return <>
     <div className="export-meta">
-      <strong>v{pin.version} · FFmpeg · AAC {pin.audio_kbps} kb/s</strong>
+      <strong className="export-version-line">
+        <span className="export-account-name">
+          <span className="visually-hidden">{t("Аккаунт","Account")} </span>
+          <bdi>{account.name}</bdi> ·{" "}
+        </span>v{pin.version} · FFmpeg · AAC {pin.audio_kbps} kb/s
+      </strong>
       {pin.graph && fresh && !trace.isError && <>
         <p>Daily → FFmpeg → Review · {t("граф","graph")} v{pin.graph.data.revision}</p>
         <CopyGraph pin={pin} account={account} t={t}/>

@@ -82,8 +82,49 @@ async function setup(page:Page, graphMode=false, lang="en") {
     }
     return route.fulfill(p in data?{json:data[p]}:{status:404,json:{}});
   });
-  return {control,posts,run,complete,render,tool,receipt,errors};
+  return {accounts,control,posts,run,complete,render,tool,receipt,errors};
 }
+
+for(const lang of ["ru","en"]) {
+  test(`FIXTURE export version keeps the current account visible on narrow screens (${lang})`,async({page})=>{
+    const {accounts,posts}=await setup(page,false,lang);
+    accounts[0]!.name="Gaming RU";
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(selected);
+    const studio=page.locator("main.export-studio");
+    const row=studio.locator(".export-version-line");
+    const name=row.locator("bdi");
+    await studio.getByRole("checkbox").press("Space");
+    await page.keyboard.press("Tab");
+    await expect(studio.getByRole("button",{name:lang==="ru"?"Запустить версию":"Run version"})).toBeFocused();
+    await expect(name).toHaveText("Gaming RU");
+    await expect(row).toContainText("v1 · FFmpeg · AAC 96 kb/s");
+    await expect(row).toBeInViewport({ratio:1});
+
+    await page.setViewportSize({width:761,height:844});
+    await expect(name).toBeHidden();
+    await page.setViewportSize({width:760,height:844});
+    await expect(name).toBeVisible();
+    await studio.getByRole("combobox",{name:lang==="ru"?"Аккаунт":"Account",exact:true}).press("End");
+    await expect(page).toHaveURL("/a/food/workflow-studio?view=exports");
+    await expect(row).toHaveCount(0);
+    expect(posts).toEqual([]);
+  });
+}
+
+test("FIXTURE long export account names wrap without hiding the version",async({page})=>{
+  const {accounts}=await setup(page);
+  const name="GamingStudio".repeat(4);
+  accounts[0]!.name=name;
+  await page.setViewportSize({width:320,height:640});
+  await page.goto(selected);
+  const row=page.locator(".export-version-line");
+  await expect(row.locator("bdi")).toHaveText(name);
+  await expect(row).toContainText("v1 · FFmpeg");
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeInViewport({ratio:1});
+  expect(await row.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+});
 
 test("FIXTURE control → explicit saved version, lost reply, exact Queue and Review",async({page})=>{
   const {posts,errors}=await setup(page);
