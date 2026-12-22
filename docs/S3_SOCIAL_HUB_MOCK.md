@@ -33,3 +33,25 @@ Select a pinned Creative Library shot plan for each account, set its local daily
 To continue, use an account-owned source in Ingest and Review, or explicitly bind an existing run after confirming its source digest. Render the desired version, view its master and approve it in Review. Bind that exact master to the brief before planning publication. Reference consent and source rights still apply when scheduling and dispatching. An operator must select the actual publication destinations.
 
 Revisions `0019`, `0020` and `0021` follow `0018`. They preserve versioned account templates, daily profiles and briefs, and bulk confirmation evidence across restarts. Take a normal database backup before upgrading. The API, render workers and mock publishers use the existing Factory queue and database.
+
+### Recent videos by destination
+
+`GET /api/accounts/{slug}/social/ready-videos` returns the account slug, IANA timezone and
+the local destinations with up to three distinct master versions each. A card requires an
+explicit S3 schedule event and a matching account, connection, platform, external ID,
+run, item, edit payload and master digest. Operator receipts lacking this binding are
+excluded. A newer delivery for the same tuple replaces its delivery status only.
+The master commit timestamp orders cards, with artifact and edit IDs breaking ties.
+Unavailable files keep their position. No background job or approval is created.
+
+Each video includes `item_kind` from the saved edit, `edit_version_no`, `format` (mp4),
+measured dimensions and duration when available, and a project (the linked Daily entry
+or the owning run). `review_state` is null for a superseded edit or a decision without
+the exact master. Only a current whole composition supports the pinned Review link
+with `exportEdit` and `exportMaster`. For clips, the ordinary run and clip link opens
+the current edit. Read the selected MP4 through the existing approval-render route.
+
+Delivery is explicitly `MOCK`; `SCHEDULED` projects a queued attempt. A completed
+simulation has no live confirmation time. The optional relative poster URL resolves a
+single local frame on demand after checking the same assignment and Review file.
+Missing FFmpeg or a failed poster does not change delivery, approval or media.

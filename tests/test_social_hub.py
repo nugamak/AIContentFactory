@@ -454,3 +454,127 @@ def test_worker_revocation_records_typed_block_and_filters_legacy_raw_error(env)
         conn.execute(update(Job).where(Job.id == job).values(last_error=sentinel))
     sanitized, = actor_overview(env)["jobs"]
     assert sanitized["error"] == "SOCIAL_MOCK_FAILED" and sentinel not in str(sanitized)
+
+
+def test_ready_video_bound_to_link_and_exact_review_no_writes(env, tmp_path):
+    a, b = destination(env, "201"), destination(env, "202")
+    empty = destination(env, "203")
+    hub.link(env.engine, env.accounts["food"], dict(platform="X", external_id="201", label="Other",
+                                                  scopes=providers.CATALOG["X"]["required_scopes"]))
+    url = "/api/accounts/gaming/social/ready-videos"
+    with TestClient(create_app(env.settings, ui_dir=tmp_path / "none")) as client:
+        assert client.get(url.replace("gaming", "unknown")).status_code == 404
+        assert all(not d["videos"] for d in client.get(url).json()["destinations"])
+        first, second = schedule(env, body(env, a, b))
+        run_job(env, first)
+        before = actor_overview(env)
+        res = client.get(url)
+        assert "no-store" in res.headers["cache-control"]
+        data = res.json()
+        assert data["account_slug"] == "gaming" and data["timezone"] == env.timezone
+        videos = {d["id"]: d["videos"] for d in data["destinations"]}
+        assert not videos[empty["id"]]
+        card, = videos[a["id"]]
+        other, = videos[b["id"]]
+        assert card["delivery"]["mode"] == "MOCK" and card["delivery"]["state"] == "COMPLETED"
+        assert card["delivery"]["confirmed_at"] is None and card["delivery"]["job_id"] == first
+        assert other["delivery"]["state"] == "SCHEDULED" and other["delivery"]["job_id"] == second
+        for key in ("item_id", "artifact_id", "edit_id", "sha256"):
+            assert card[key] == other[key] == env.master[key]
+        assert card["item_kind"] == "CLIP_EDIT"
+        assert card["review_state"] == "APPROVED" and card["edit_version_no"] >= 1
+        assert card["project"]["kind"] == "RUN" and card["project"]["id"] == card["run_id"]
+        assert card["format"] == "mp4" and card["width"] > 0 and card["height"] > 0
+        assert card["available"] and card["duration_us"] == env.artifact["media_info"]["duration_us"]
+        assert "rel_path" not in res.text and "Owned clip" not in res.text and "scopes" not in res.text
+        poster = client.get(card["poster_url"])
+        assert poster.headers["content-type"] == "image/jpeg" and poster.content.startswith(b"\xff\xd8")
+        assert client.get(card["poster_url"].replace("gaming", "food")).status_code == 404
+        assert client.get(url.replace("gaming", "food")).json()["destinations"][0]["videos"] == []
+        assert client.get(url).json() == data and actor_overview(env) == before
+        flip(file_of(env, env.artifact))
+        missing = client.get(url).json()["destinations"][0]["videos"][0]
+        assert missing["artifact_id"] == card["artifact_id"] and not missing["available"]
+        assert missing["poster_url"] is None and client.get(card["poster_url"]).status_code == 404
+        assert actor_overview(env) == before
+
+
+def test_ready_video_reschedule_cancellation_and_stale_review(env):
+    from factory.backend.database.models import ContentItem
+    from factory.backend.services.ready_videos import overview
+
+    target = destination(env)
+    old, = schedule(env, body(env, target, local_time="2035-02-01T12:00"))
+    package = actor_overview(env)["jobs"][0]
+    change = {"request_id": str(uuid4()), "expected_manifest_sha256": package["manifest_sha256"],
+              "local_time": "2035-03-01T12:00", "timezone": env.timezone}
+    new, = hub.reschedule(env.engine, env.paths, env.account, old, change, env.timezone)["jobs"]
+
+    def current():
+        data = overview(env.engine, env.paths, env.account, "gaming", env.timezone, posters=False)
+        video, = data["destinations"][0]["videos"]
+        return video
+
+    video = current()
+    assert video["delivery"]["job_id"] == new and video["poster_url"] is None
+    hub.cancel(env.engine, env.account, new)
+    assert current()["delivery"]["state"] == "CANCELLED"
+    with write_transaction(env.engine) as conn:
+        conn.execute(update(ContentItem).where(ContentItem.id == env.master["item_id"]).values(
+            current_edit_version_id=None, current_review_decision_id=None, review_state="NEW"))
+    stale = current()
+    assert stale["review_state"] is None and stale["available"]
+    assert stale["ready_at"] == video["ready_at"]
+
+
+def test_ready_video_stable_top_three_preserves_unavailable_history(env):
+    """Simulated historical assignments, including one master on two destinations."""
+    from factory.backend.core.ids import hash_payload, new_ulid
+    from factory.backend.database.models import Artifact
+    from factory.backend.services.ready_videos import overview
+    from factory.backend.services.social_daily_tables import entries
+
+    a, b = destination(env), destination(env, "2")
+    job, _ = schedule(env, body(env, a, b))
+    ids = []
+    with write_transaction(env.engine) as conn:
+        original = conn.execute(select(Job.__table__).where(Job.id == job)).mappings().one()
+        conn.execute(entries.insert().values(
+            id=new_ulid(), account_id=env.account, day="2034-01-02", slot=1, profile_version=1,
+            plan_id=str(uuid4()), plan_version=1, plan_sha256="b"*64, scheduled_at=env.now,
+            brief={}, run_id=original.pipeline_id))
+        for i in range(4):
+            artifact_id, job_id = new_ulid(), new_ulid()
+            ids.append(artifact_id)
+            # Newest job is for an older master. A delivery time must not promote it.
+            stamp = env.now + timedelta(hours=1 if i < 3 else -1)
+            conn.execute(Artifact.__table__.insert().values(dict(env.artifact) | {
+                "id": artifact_id, "created_at": stamp, "producer_key": hash_payload({"copy":i}),
+                "state": "FAILED", "rel_path": f"missing/{artifact_id}.mp4"}))
+            payload = dict(original.payload, artifact_id=artifact_id)
+            del payload["manifest_sha256"]
+            payload["manifest_sha256"] = hash_payload(payload)
+            conn.execute(Job.__table__.insert().values(dict(original) | {
+                "payload": payload, "id": job_id, "idempotency_key": hash_payload({"job":i}), "state": "FAILED"}))
+            social_journal.append(conn, job_id, "SCHEDULED")
+    data = overview(env.engine, env.paths, env.account, "gaming", env.timezone, posters=True)
+    by_dest = {d["id"]: d["videos"] for d in data["destinations"]}
+    assert [v["artifact_id"] for v in by_dest[a["id"]]] == list(reversed(ids[:3]))
+    assert all(not v["available"] and v["review_state"] is None and v["delivery"]["state"] == "FAILED"
+               for v in by_dest[a["id"]])
+    other, = by_dest[b["id"]]
+    assert other["project"]["kind"] == "DAILY" and other["available"] and other["review_state"] == "APPROVED"
+
+
+def test_ready_video_invalid_associations_are_not_visible(env):
+    from factory.backend.services.ready_videos import overview
+
+    job, = schedule(env, body(env, destination(env)))
+    with env.engine.connect() as conn:
+        package = conn.scalar(select(Job.payload).where(Job.id == job))
+    for key in ("connection_id", "external_id", "platform", "account_id", "edit_id", "item_id",
+                "run_id", "artifact_id", "source_artifact_id", "sha256", "mode"):
+        with write_transaction(env.engine) as conn:
+            conn.execute(update(Job).where(Job.id == job).values(payload=package | {key: "wrong"}))
+        assert not overview(env.engine, env.paths, env.account, "gaming", env.timezone,
+                            posters=True)["destinations"][0]["videos"], key
