@@ -1,4 +1,5 @@
 import { Robot } from "./Robot";
+import { living } from "./livingSlot";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -16,7 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useStudio } from "./context";
-import { clipUrl, jobUrl, pathFor } from "./data";
+import { clipUrl, get, jobUrl, pathFor } from "./data";
+import { watchReservation } from "./reservation";
 import { gpuGuard, knownSpend, latestDuration } from "./compose";
 
 // No inference about draft execution. Queue and Review belong to the selected account.
@@ -104,9 +106,19 @@ export function Orbit({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(false);
   const opts = new URLSearchParams(location.search);
-  const robot = opts.get("robot");
+  const robot = opts.get("robot") ?? (living ? (online ? "on" : "demo") : null);
   const demo = !online && robot === "demo";
-  const blocked = !!modal || !view || (!demo && gpuGuard(f, Date.now()));
+  const liveGuide = living && online && robot === "on";
+  const suspended = !!modal || !visible || !view;
+  const [released, setReleased] = useState(false);
+  useEffect(() => {
+    if (!liveGuide || suspended) {
+      setReleased(false);
+      return;
+    }
+    return watchReservation(get, setReleased);
+  }, [liveGuide, suspended]);
+  const blocked = suspended || (!demo && (liveGuide ? !released : gpuGuard(f, Date.now())));
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -143,7 +155,7 @@ export function Orbit({ children }: { children: ReactNode }) {
         >
           <div className="halo" aria-hidden="true" />
           {robot === "on" || demo ? (
-            <Robot disabledMotion={blocked} demo={demo} look={looking} open={() => ask()}
+            <Robot key={a.id} disabledMotion={blocked} demo={demo} look={looking} open={() => ask()}
               jobs={online ? f.jobs : undefined} account={a.id} observed={f.clock}/>
           ) : <div
             className="headset"

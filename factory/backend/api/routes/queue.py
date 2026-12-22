@@ -14,13 +14,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine, select
 
 from factory.backend.api import deps
+from factory.backend.core import comfy_wire
 from factory.backend.core.ids import new_ulid, utcnow
 from factory.backend.core.process import is_alive
-from factory.backend.database.models import Account, Job, Publication, PublicationAttempt, Worker, YouTubeTransfer, YouTubeUploadObservation
+from factory.backend.database.models import Account, GpuLockRecord, Job, Publication, PublicationAttempt, Worker, YouTubeTransfer, YouTubeUploadObservation
 from factory.backend.discovery.config import youtube_config
 from factory.backend.discovery.quota import bucket_status
 from factory.backend.jobs.queue import X_UPLOAD_STAGE, YOUTUBE_UPLOAD_STAGE, JobNotFound, JobQueue, JobSpec
-from factory.backend.jobs.states import InvalidTransition, JobState, ResourceClass
+from factory.backend.jobs.states import ACTIVE, InvalidTransition, JobState, ResourceClass
 from factory.backend.settings import Settings
 from factory.backend.workers.gpu_lock import gpu_lock_status
 from factory.backend.workers.registry import LIVE_STATES
@@ -211,7 +212,21 @@ def diagnostic(body: DiagnosticRequest, q: QueueDep) -> dict[str, Any]:
 
 
 @router.get("/workers")
-def workers(engine: EngineDep, settings: SettingsDep) -> dict[str, Any]:
+def workers(engine: EngineDep, settings: SettingsDep, response: Response, gpu_only: bool = False) -> dict[str, Any]:
+    if gpu_only:
+        # A read-only installation snapshot, not an admission check. A local ComfyUI
+        # prompt may outlive its worker lease. Never return job or owner details here.
+        response.headers["Cache-Control"] = "private, no-store"
+        active = select(Job.id).where(Job.resource_class == ResourceClass.GPU, Job.state.in_(ACTIVE))
+        pending = select(Job.id).where(Job.stage == comfy_wire.STAGE,
+                                       Job.result["phase"].as_string().in_(comfy_wire.GPU_PHASES))
+        name = settings.gpu_lock_name
+        own = select(GpuLockRecord.state).where(GpuLockRecord.lock_name == name)
+        with engine.connect() as conn:
+            lock, reserved = conn.execute(select(own.scalar_subquery(), active.exists() | pending.exists())).one()
+        return {"gpu_lock_name": name, "gpu_reserved": reserved,
+                "gpu_locks": [] if lock is None else [{"lock_name": name, "state": lock}]}
+
     now = utcnow()
     with engine.connect() as conn:
         live = conn.execute(select(Worker.__table__).where(Worker.state.in_(LIVE_STATES))

@@ -1,0 +1,39 @@
+.lab .kd-bot[data-guide] :is(svg,.kd-mark,.arm,.kd-eyes) {
+  transform:none!important;
+  transition:none!important;
+}
+/* The canvas can disappear a paint before React's passive effect updates data-guide.
+   Keep the SVG underneath until the first draw, then swap on the same DOM change. */
+.lab .kd-bot:has(> .kd-stage[data-ready], > .kd-off) :is(svg,.kd-mark) { visibility:hidden }
+.kd-stage:not([data-ready]) { visibility:hidden }
+.kd-stage { position:absolute; inset:0; width:100%; height:100% }
+.kd-off {
+  position:absolute; display:grid; place-items:center; min-width:44px; min-height:44px;
+  border-radius:50%; color:#ff854c; background:#151821; border:1px solid #ff854c;
+}
+.lab .kd-switches { display:contents }
+.lab .kd-lab {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:14px 18px;
+  border:1px solid #373b46; border-radius:16px; background:#151821; color:#aeb5c4;
+  font-size:12px;
+}
+.kd-lab strong { color:#ff854c }
+.kd-lab strong span { color:#e8eaed; margin-left:6px }
+.kd-lab label { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0 }
+.lab .kd-lab :is(select,button) {
+  width:auto; max-width:100%; min-height:36px; border:1px solid #4f5563; border-radius:12px;
+  background:#1b1e28; color:#e8eaed; font:inherit; padding:6px 11px;
+}
+.lab .kd-lab :is(select,button):focus-visible { outline:2px solid #ff854c; outline-offset:2px }
+.lab .kd-lab button:is([aria-pressed=true],:enabled:hover) { border-color:#ff854c; color:#ff854c }
+.lab .kd-lab :disabled { opacity:.55 }
+.lab .welcome .orbitToggle { z-index:4 }
+.lab .welcome:has(.kd-bot[data-large=true]) {
+  display:grid; place-items:center; background:#11131b; padding:10px 0 34px;
+}
+.lab .welcome:has(.kd-bot[data-large=true]) :is(.lead,.halo,.satellites) { display:none }
+.lab .welcome .orbit:has(.kd-bot[data-large=true]) {
+  position:relative; inset:auto; transform:none; width:min(92%,800px); aspect-ratio:300/210;
+  max-width:none; height:auto; z-index:auto;
+}
+.lab .orbit button.kd-bot[data-large=true] { width:100% }

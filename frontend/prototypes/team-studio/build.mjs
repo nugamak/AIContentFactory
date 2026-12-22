@@ -6,12 +6,27 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const id = resolve(here, "index.tsx");
 const out = resolve(here, "out");
+// Only the explicitly requested study may resolve the lab's local Three.js.
+const living = process.argv.includes("--living");
+const three = resolve(process.env.KD_THREE_ROOT || root + "/node_modules/three");
+const notices = [];
+if (living) {
+  const pkg = JSON.parse(fs.readFileSync(resolve(three, "package.json"), "utf8"));
+  if (pkg.name !== "three" || pkg.version !== "0.180.0" || pkg.license !== "MIT")
+    throw Error("Point KD_THREE_ROOT at Three.js 0.180.0 (MIT)");
+  notices.push("three 0.180.0 (MIT)\n" + fs.readFileSync(resolve(three, "LICENSE"), "utf8"));
+}
 fs.mkdirSync(out, { recursive: true });
 const result = await build({
   configFile: false,
   root,
   logLevel: "error",
   publicDir: false,
+  resolve: { alias: living ? [
+    { find: "./livingSlot", replacement: resolve(here, "living/Living.jsx") },
+    { find: /^three$/, replacement: resolve(three, "build/three.module.js") },
+    { find: "three/addons", replacement: resolve(three, "examples/jsm") },
+  ] : [] },
   oxc: { jsx: { runtime: "automatic" } },
   build: {
     write: false,
@@ -23,7 +38,7 @@ const result = await build({
 const set = (Array.isArray(result) ? result[0] : result).output;
 const css = set.find((x) => x.fileName.endsWith(".css")).source;
 const code = set.find((x) => x.type === "chunk").code;
-const licences = [];
+const licences = notices;
 const modules = new Set();
 for (const chunk of set)
   if (chunk.modules)
@@ -34,6 +49,7 @@ for (const chunk of set)
 for (const dep of [...modules, "@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono"]
   .filter((v, i, a) => a.indexOf(v) === i)
   .sort()) {
+  if (living && dep === "three") continue;
   const folder = root + "/node_modules/" + dep;
   if (!fs.existsSync(folder)) continue;
   const info = JSON.parse(fs.readFileSync(folder + "/package.json", "utf8"));
@@ -59,8 +75,8 @@ const html =
   "</pre></template><script>" +
   code.replace(/<\/script/gi, "<\\/script") +
   "</script></body></html>";
-fs.writeFileSync(resolve(out, "Team-Studio.html"), html);
-fs.writeFileSync(resolve(out, "Third-party-notices.txt"), licences.join("\n\n"));
+fs.writeFileSync(resolve(out, living ? "Living.html" : "Team-Studio.html"), html);
+fs.writeFileSync(resolve(out, living ? "Living-notices.txt" : "Third-party-notices.txt"), licences.join("\n\n"));
 console.log(
   "Offline bytes",
   Buffer.byteLength(html),

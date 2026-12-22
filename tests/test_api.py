@@ -306,6 +306,53 @@ def test_workers_endpoint_lists_slots_and_gpu(client):
     w = client.get("/api/workers").json()
     assert w["live"] == [] and w["expected_slots"] == ["CPU0", "NET0", "PUB0", "AI0"]
     assert w["gpu_enabled"] is True
+    assert "gpu_reserved" not in w
+
+
+def test_workers_gpu_snapshot_is_private_and_tracks_slot_and_durable_prompt(client, monkeypatch):
+    from factory.backend.api.routes import queue as routes
+    from factory.backend.core import comfy_wire
+    from factory.backend.core.ids import utcnow
+    from factory.backend.database.models import GpuLockRecord, Job
+
+    def forbidden(*args):
+        pytest.fail("The GPU projection must not enumerate worker processes or full lock records")
+
+    monkeypatch.setattr(routes, "gpu_lock_status", forbidden)
+    monkeypatch.setattr(routes, "is_alive", forbidden)
+    engine = client.app.state.engine
+    name = client.app.state.settings.gpu_lock_name
+
+    def check(reserved, state=None):
+        r = client.get("/api/workers?gpu_only=true")
+        assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
+        assert r.json() == {"gpu_lock_name": name, "gpu_reserved": reserved,
+                            "gpu_locks": [] if not state else [{"lock_name": name, "state": state}]}
+
+    check(False)
+    with write_transaction(engine) as conn:
+        for key in ("another-lock", name):
+            conn.execute(GpuLockRecord.__table__.insert().values(
+                lock_name=key, state="LOCKED", job_id="private", pid=42, updated_at=utcnow()))
+    for state in ("LOCKED", "STALE", "RECOVERING", "AVAILABLE"):
+        with write_transaction(engine) as conn:
+            conn.execute(GpuLockRecord.__table__.update().where(GpuLockRecord.lock_name == name).values(state=state))
+        check(False, state)
+    queue = JobQueue(engine)
+    queue.enqueue(JobSpec(stage="diag.sleep", resource_class=ResourceClass.CPU, payload={}))
+    queue.start(queue.lease("cpu", ResourceClass.CPU))
+    job = queue.enqueue(JobSpec(stage=comfy_wire.STAGE, resource_class=ResourceClass.GPU,
+                                account_id=account(client, "food")["id"], payload={})).job_id
+    check(False, "AVAILABLE")
+    lease = queue.lease("gpu", ResourceClass.GPU)
+    check(True, "AVAILABLE")
+    queue.start(lease)
+    check(True, "AVAILABLE")
+    queue.defer(lease, 30, reason="awaiting service", state=JobState.WAITING_RESOURCE)
+    for phase in (*comfy_wire.GPU_PHASES, "ATTACHED"):
+        with write_transaction(engine) as conn:
+            conn.execute(Job.__table__.update().where(Job.id == job).values(result={"phase": phase}))
+        check(phase != "ATTACHED", "AVAILABLE")
 
 
 # -- integrations ----------------------------------------------------------------
