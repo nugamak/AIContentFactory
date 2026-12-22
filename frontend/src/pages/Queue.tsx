@@ -283,7 +283,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
         <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && RETRYABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock", "creative.studio.muse_mock"].includes(job.stage) && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>

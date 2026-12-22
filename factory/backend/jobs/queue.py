@@ -506,7 +506,8 @@ def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, no
     """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
     now = now or utcnow()
     state = _state_in(conn, job_id)
-    if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() in (X_UPLOAD_STAGE, social_journal.STAGE):
+    if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() in (
+            X_UPLOAD_STAGE, social_journal.STAGE, "creative.studio.muse_mock"):
         raise InvalidTransition(state, S.QUEUED)
     if state is S.PUBLISH_STATUS_UNKNOWN:
         # Section 102 reserves this transition for reconciliation after the remote outcome is known.
