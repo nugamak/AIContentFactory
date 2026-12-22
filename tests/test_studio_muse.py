@@ -12,6 +12,7 @@ from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import studio_muse
 from factory.backend.workers.runner import Worker
 from test_creative_library import UI, studio
+from test_pipeline_prepare import media_settings
 from test_social_daily import ok
 
 ROOT = "/api/accounts/gaming/studio/muse"
@@ -77,7 +78,15 @@ def test_saved_id_resumes_exact_master(studio, migrated, monkeypatch):
         assert render
         assert conn.scalar(select(AICall.output_sha256).where(AICall.job_id == job)) == after["source_sha256"]
         assert conn.scalar(select(Artifact.sha256).where(Artifact.id == job)) == after["source_sha256"]
-    execute(migrated, db, render)
+    # Reproduce the low-disk hold independently of the runner's free capacity.
+    # Only the render retries. Keep both the operation and the downloaded source.
+    execute(migrated.model_copy(update={"disk_critical_gb": 10**9}), db, render)
+    with db.connect() as conn:
+        held = conn.execute(select(Job.state, Job.last_error).where(Job.id == render)).one()
+    assert held.state == "RETRY_SCHEDULED" and "not enough free disk space" in held.last_error
+    assert ok(api.get(url)) == after
+    # Reuse the standard tiny-media test profile. The actual output-size check remains active.
+    execute(media_settings(migrated), db, render)
     execute(migrated, db, job)
     ready = ok(api.get(url))
     assert ready["phase"] == "READY" and ready["master"], ready
