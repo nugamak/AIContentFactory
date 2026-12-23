@@ -126,8 +126,8 @@ async def local_http():
 
 
 async def main():
-    if version("mcp") != "2.3.0" or not __debug__:
-        raise RuntimeError("Use the existing pinned MCP 2.3.0 environment without -O")
+    if not __debug__ or version("mcp") not in {"2.3.0", "2.4.0"} or version("mcp-types") != version("mcp"):
+        raise RuntimeError("Use matching MCP and mcp-types 2.3.0 or 2.4.0 without -O")
     with tempfile.TemporaryDirectory() as work:
         target = StdioServerParameters(command=sys.executable, args=["-I", "-B", str(Path(__file__).resolve()), "--fixture"],
                                        cwd=work)

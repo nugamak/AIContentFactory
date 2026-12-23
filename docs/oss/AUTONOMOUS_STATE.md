@@ -1,5 +1,9 @@
 # Autonomous continuation state
 
+## 2026-12-22 · MCP cancellation and recovery
+
+[Windows comparison](MCP_RECOVERY.md) · [Paired receipts](MCP_RECOVERY.json). Both SDKs passed the narrow read and stdio cleanup. A 2.4 modern JSON handler can cancel after the effect. Reconcile by job ID without resubmission. Keep the existing internal dispatcher. No production transport enabled.
+
 ## 2026-12-21 · Review playback and anchored 1080p input
 
 [Windows evidence and limits](ACTIVE_PICTURE_PLAYBACK.md) · [measurements](ACTIVE_PICTURE_PLAYBACK.json). Follows #333. The previously observed single-row shift is corrected on a prepared input through installed #332. Keep the tool outside the default renderer. The Review UI change offers replay of the exact selected artifact after observed browser drops. Tested separately from the stock UI on the same nine installed masters. No automatic replay, publication or approval. Keep the release and main with the primary integrator.
