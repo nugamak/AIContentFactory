@@ -4,6 +4,10 @@
 
 [Follow-up to #333](ACTIVE_PICTURE_PLAYBACK.md). The explicit full-width projection preserved y=733 on all 150 Review insert frames. No automatic crop. Keep live 1× smoothness open. Validate the optional playback retry on a foreground device in the next installed build. Keep scoped UI and offline filter evidence separate.
 
+## Local model capacity · 2026-12-22
+
+[Advisor handoff](LOCAL_MODEL_ADVISOR.md). Before any live claim compare observed peak host RAM and device residency against the pinned Daily profile on an authorized run. Keep unknown data explicit. Design may use the labelled fixtures only. No external scan. Keep the existing worker, grant and lease ownership.
+
 ## Active picture follow-up · 2026-12-21
 
 [Scale before padding](ACTIVE_PICTURE.md) is verified for known unpadded takes in the offline probe. For a new local edition use the existing 1080p plan when appropriate. Before any product change, primary to check installed performance, placement and layered captions on a native edition. Never infer a clean plate from black pixels in a master. The Video2X and weight gates below are unchanged.

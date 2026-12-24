@@ -1,0 +1,343 @@
+{
+  "code_base": "a3af12f72975ffe178beae164c7b99e3da747567",
+  "sources": [
+    {
+      "url": "https://github.com/51bodila/all-uncensored-ai",
+      "revision": "ea7f78802ede280b4e619f0c4d0d1e24559a9c4e",
+      "license": "MIT",
+      "decision": "ADAPT",
+      "status": "SELECTED_COMPONENTS_TESTED",
+      "blobs": {
+        "LICENSE": "b44e16cbe08c0d3b8531b05d9b1ac4b241a2967e",
+        "data/models.json": "c7da0d1eecff7715755ec245dc687a04a63f31d0",
+        "uai/__init__.py": "5ae157dbfba83a1e2308441f9788de00366ee7b5",
+        "uai/detect.py": "a295b6567379dc7db237a450f2aacbba68defb2c",
+        "uai/fit.py": "6f04ec972d4ef62d2996fd7861fdf1f2ddeaddce",
+        "uai/kv.py": "6c35c4b59a464e816ae62ce6c46c692631bbeb91",
+        "uai/models.py": "e9e8907bdf6247ea0f89bddb48365ed853c8650b"
+      }
+    },
+    {
+      "url": "https://github.com/openhackai/OpenHack",
+      "revision": "2789eadd8e41e8c15444a835f25f46a30a4cefe0",
+      "license": "AGPL-3.0-only",
+      "decision": "REFERENCE",
+      "status": "SOURCE_REVIEWED",
+      "blobs": {
+        ".bun-version": "e516bb9d963a0cc79a2d530e45103ac21eac0643",
+        "LICENSE": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+        "README.md": "f28a45807bf8508aabd9eca37a87c2c4ef5243e6",
+        "THIRD_PARTY_NOTICES.md": "981d430f731c493b730de863a0fb14e7ffacb19d",
+        "package.json": "040939d20d3ad6424cc92a0a9e4eed24751f44db",
+        "src/core/telemetry.ts": "ec106a00352b192bd36fac970c81b1e619996570",
+        "src/core/updates.ts": "b45f719119a23cdae82d2a47dfdba62a73567d5e",
+        "src/harnesses/code-scanning/store.ts": "d54634c466dea38005edff88ff5314abb810f3e2",
+        "src/providers/chat-completions.ts": "baec3be29f43e90900eed592e3e70e3b33a4acc9",
+        "src/providers/index.ts": "2a3396617d0b57a2c9ecd7cdde9b3c629be4c9f7",
+        "src/shared/providers.ts": "64504ea2d964e543ad92be7605bc7e6d8212d686"
+      }
+    }
+  ],
+  "catalog": {
+    "raw_rows": 442,
+    "distinct_gguf": 417,
+    "explicit_license_or_commit_or_digest": 0,
+    "exact_daily_gguf_repo_rows": 0
+  },
+  "windows_read_only": {
+    "utc": "2026-12-22T12:38:46.916631+00:00",
+    "device": {
+      "present": true,
+      "info": {
+        "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "driver": "621.47",
+        "total_mb": 6144,
+        "used_mb": 591,
+        "free_mb": 5404,
+        "utilization_pct": 0
+      }
+    },
+    "ram_available": 14862684160,
+    "header": {
+      "general.architecture": "qwen3",
+      "qwen3.block_count": 72,
+      "qwen3.attention.head_count": 32,
+      "qwen3.attention.head_count_kv": 8,
+      "qwen3.attention.key_length": 128,
+      "qwen3.attention.value_length": 128,
+      "qwen3.embedding_length": 2560,
+      "qwen3.context_length": 262144
+    },
+    "weights_bytes": 4669552000,
+    "model_sha256": "25c95fbfe74e0fca6527076546033f68c79b879c5a2c0c9252e937c59f251c26",
+    "runner_sha256": "c36ac3a4574533836dd2e44a9077b22258217a2a134f349661f0948ff9973e04",
+    "impl_sha256": "b7a4656ef409acb4f669658bc6db1d9e48c19b06da990b16be590b40f7e8e5f7",
+    "model_revision": "97773734e46b47752fa87dbdc222c2d6213c96c6",
+    "kv_f16": [
+      294912,
+      0
+    ]
+  },
+  "windows_observation_limits": [
+    "No load, no lease request, no API requests to providers",
+    "Upstream cases use simulated resources and no Model argument",
+    "GGUF sizes and mock host inputs do not establish peak RAM or speed"
+  ],
+  "design": {
+    "demo_only": true,
+    "cases": {
+      "one_card": {
+        "schema": "oss.local-fit/1",
+        "model": {
+          "provider": "llamacpp",
+          "model": "demo-only"
+        },
+        "task": "script",
+        "requested_tokens": 2048,
+        "context_limit": 2048,
+        "allocated_tokens": 2048,
+        "observed": {
+          "free_gpu_mib": 7168,
+          "free_ram_bytes": 8589934592,
+          "resident_bytes": null,
+          "lease_code": "ACQUIRED"
+        },
+        "profile": {
+          "weights_bytes": 4294967296,
+          "gpu_overhead_bytes": 536870912,
+          "job_est_vram_mib": null
+        },
+        "budget": {
+          "gpu_bytes": 6979321856,
+          "ram_bytes": 7516192768
+        },
+        "estimated": {
+          "weights_plus_kv_bytes": 4563402752,
+          "kv_bytes": 268435456,
+          "gpu_bytes": 5100273664,
+          "ram_bytes": 1073741824
+        },
+        "notes": [],
+        "can_start": false,
+        "status": "FIT",
+        "reasons": [
+          "MEMORY_ESTIMATE_ONLY"
+        ],
+        "alternative": "RECHECK_AT_DISPATCH"
+      },
+      "resident": {
+        "schema": "oss.local-fit/1",
+        "model": {
+          "provider": "llamacpp",
+          "model": "demo-only"
+        },
+        "task": "script",
+        "requested_tokens": 2048,
+        "context_limit": 2048,
+        "allocated_tokens": 2048,
+        "observed": {
+          "free_gpu_mib": 2048,
+          "free_ram_bytes": 8589934592,
+          "resident_bytes": 5368709120,
+          "lease_code": "ACQUIRED"
+        },
+        "profile": {
+          "weights_bytes": 4294967296,
+          "gpu_overhead_bytes": 536870912,
+          "job_est_vram_mib": null
+        },
+        "budget": {
+          "gpu_bytes": 1610612736,
+          "ram_bytes": 7516192768
+        },
+        "estimated": {
+          "weights_plus_kv_bytes": 4563402752,
+          "kv_bytes": 268435456,
+          "gpu_bytes": 5100273664,
+          "ram_bytes": 1073741824
+        },
+        "notes": [
+          "SUBTOTAL_ABOVE_BUDGET",
+          "RESIDENT_NOT_RECLAIMED"
+        ],
+        "can_start": false,
+        "status": "LIMITED",
+        "reasons": [
+          "GPU_BUDGET"
+        ],
+        "alternative": "RECHECK_RESOURCES"
+      },
+      "two_cards": {
+        "schema": "oss.local-fit/1",
+        "model": {
+          "provider": "llamacpp",
+          "model": "demo-only"
+        },
+        "task": "script",
+        "requested_tokens": 2048,
+        "context_limit": 2048,
+        "allocated_tokens": 2048,
+        "observed": {
+          "free_gpu_mib": 7168,
+          "free_ram_bytes": 8589934592,
+          "resident_bytes": null,
+          "lease_code": "ACQUIRED"
+        },
+        "profile": {
+          "weights_bytes": 9663676416,
+          "gpu_overhead_bytes": 536870912,
+          "job_est_vram_mib": null
+        },
+        "budget": {
+          "gpu_bytes": 6979321856,
+          "ram_bytes": 7516192768
+        },
+        "estimated": {
+          "weights_plus_kv_bytes": 9932111872,
+          "kv_bytes": 268435456,
+          "gpu_bytes": 10468982784,
+          "ram_bytes": 1073741824
+        },
+        "notes": [
+          "SUBTOTAL_ABOVE_BUDGET",
+          "GPU0_ONLY"
+        ],
+        "can_start": false,
+        "status": "NO_FIT",
+        "reasons": [
+          "GPU_CAPACITY"
+        ],
+        "alternative": "SMALLER_LOCAL_PROFILE"
+      },
+      "missing_usage": {
+        "schema": "oss.local-fit/1",
+        "model": {
+          "provider": "llamacpp",
+          "model": "demo-only"
+        },
+        "task": "script",
+        "requested_tokens": 2048,
+        "context_limit": 2048,
+        "allocated_tokens": 2048,
+        "observed": {
+          "free_gpu_mib": null,
+          "free_ram_bytes": 8589934592,
+          "resident_bytes": null,
+          "lease_code": "ACQUIRED"
+        },
+        "profile": {
+          "weights_bytes": 4294967296,
+          "gpu_overhead_bytes": 536870912,
+          "job_est_vram_mib": null
+        },
+        "budget": {
+          "gpu_bytes": null,
+          "ram_bytes": 7516192768
+        },
+        "estimated": {
+          "weights_plus_kv_bytes": 4563402752,
+          "kv_bytes": 268435456,
+          "gpu_bytes": 5100273664,
+          "ram_bytes": 1073741824
+        },
+        "notes": [],
+        "can_start": false,
+        "status": "UNKNOWN",
+        "reasons": [
+          "BACKEND_UNVERIFIED",
+          "BUDGET_UNKNOWN"
+        ],
+        "alternative": "CHECK_PROFILE"
+      },
+      "runtime_limit": {
+        "schema": "oss.local-fit/1",
+        "model": {
+          "provider": "llamacpp",
+          "model": "demo-only"
+        },
+        "task": "script",
+        "requested_tokens": 4096,
+        "context_limit": 2048,
+        "allocated_tokens": 2048,
+        "observed": {
+          "free_gpu_mib": 7168,
+          "free_ram_bytes": 8589934592,
+          "resident_bytes": null,
+          "lease_code": "ACQUIRED"
+        },
+        "profile": {
+          "weights_bytes": 4294967296,
+          "gpu_overhead_bytes": 536870912,
+          "job_est_vram_mib": null
+        },
+        "budget": {
+          "gpu_bytes": 6979321856,
+          "ram_bytes": 7516192768
+        },
+        "estimated": {
+          "weights_plus_kv_bytes": 4563402752,
+          "kv_bytes": 268435456,
+          "gpu_bytes": 5100273664,
+          "ram_bytes": 1073741824
+        },
+        "notes": [],
+        "can_start": false,
+        "status": "NO_FIT",
+        "reasons": [
+          "CONTEXT_LIMIT"
+        ],
+        "alternative": "CHECK_CONTEXT"
+      }
+    }
+  },
+  "open_hack": {
+    "status": "NOT_RUN",
+    "external_upload": false,
+    "findings": null,
+    "integrator_decision": null
+  },
+  "existing_backend_controls": {
+    "status": "PASS",
+    "environment": "Windows source tests with local fixtures, no installed app",
+    "tests": [
+      "tests/test_creative_library.py::test_upload_still_enforces_size_media_and_rights",
+      "tests/test_creative_library.py::test_subject_scoped_revocable_consent_and_media",
+      "tests/test_review_s21.py::test_the_api_hides_another_accounts_objects",
+      "tests/test_creative_reference_cut.py::test_wrong_packet_account_and_reference_fail_before_export",
+      "tests/test_creative_reference_cut.py::test_reference_withdrawn_during_render_blocks_export",
+      "tests/test_edit_workflow.py::test_refuse_stale_foreign_unknown_and_recheck_grants"
+    ]
+  },
+  "upstream_controls": {
+    "one_card": {
+      "budget": 7,
+      "size": 4,
+      "label": "fits",
+      "context": 16384
+    },
+    "busy": {
+      "budget": 2,
+      "size": 4,
+      "label": "slow",
+      "context": 8192
+    },
+    "resident": {
+      "budget": 7,
+      "size": 4,
+      "label": "fits",
+      "context": 16384
+    },
+    "two_cards": {
+      "budget": 14,
+      "size": 9,
+      "label": "fits",
+      "context": 32768
+    },
+    "missing_usage": {
+      "budget": 7,
+      "size": 4,
+      "label": "fits",
+      "context": 16384
+    }
+  }
+}
