@@ -631,3 +631,43 @@ original heads on the same baseline. The application candidate is
   response, exact downloads and local handoff of authorized MP4 and WAV files.
   Keep any fault-injected build separate. No live Muse connection, external server,
   automatic approval, publishing, clean-client certification or rollout.
+
+### Final Queue confirmation and saved account state
+
+Integrated [#368](https://github.com/nugamak/AIContentFactory/pull/368) at
+`831251603f3f7f29b5669b3258ae60da15329381`, tree
+`0fcece1d6c97437aa89e72f53109cd8fa6bb7aca` after
+[CI 692](https://github.com/nugamak/AIContentFactory/actions/runs/52162668747).
+GitHub recorded #365, #366 and #367 as merged by ancestry. The design owner
+reported a refused Draft transition while CI 691 was considered pending.
+The integrator verified the successful original and combined checks and the
+[installed result](https://github.com/nugamak/AIContentFactory/pull/368#issuecomment-8129309943) and merged the existing combined PR.
+No separate transition was attempted on #367. Track the main run
+[CI 697](https://github.com/nugamak/AIContentFactory/actions/runs/52170401459)
+independently.
+
+- [Controlled failures](https://github.com/nugamak/AIContentFactory/pull/365#issuecomment-8129464401) used a private variant with
+  identical bytes and interrupted GETs. The unmodified build reopened all
+  three results. [Two manual media paths](https://github.com/nugamak/AIContentFactory/pull/368#issuecomment-8129637400) used
+  the installed app with synthetic source files and separate audio markers.
+  Confirmed cancellation stopped the local job after ID persistence. A second
+  cancellation was a no-op, Retry was blocked and the original remained
+  cancelled on restart. Escape lost keyboard focus in this version.
+- Branch `codex/closed-beta-queue-confirmation` at
+  `97f846b4aaca7d401282ecf071de46621edb207b` before this note integrates
+  [#369](https://github.com/nugamak/AIContentFactory/pull/369) at
+  `382204db228b29172a2cf1ff83f563be23a00688` and
+  [#370](https://github.com/nugamak/AIContentFactory/pull/370) at
+  `d3339140c4d431720542ca54e0a9d2a3c8e0ca9b`. The latter supersedes
+  the initial version that could briefly show an actionable row from a late
+  read. Preserve the job-specific lock and cancel stale list queries before
+  fetching the current status. No change to worker admission, API or storage.
+- The combined UI passed type checking, production build, 30 unit and
+  31 targeted Edge tests, including delayed replies and account changes.
+  The delayed transport tests used controlled responses. Require exact hosted
+  checks and a packaged CPU profile for the final candidate. Verify held Enter,
+  Escape focus, cancellation after saving an ID, account-bound history,
+  the saved graph and exact Review bytes after exit. Record checks on the PR.
+- Keep #356 and the previous test profile intact. A live provider, an owner's
+  server, clean Windows client, credentials, publishing and pricing are outside
+  the offline rehearsal.

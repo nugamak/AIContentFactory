@@ -21,7 +21,7 @@ for (const language of ["ru", "en"] as const) {
         { ...scope, id, version: 1, prompt: "Offline test", scenario: "lost", sha256: "1".repeat(64),
           job_id: "01H".padEnd(26, "1"), state: "FAILED", phase: "OUTCOME_UNKNOWN",
           counts: { create: 1, status: 0, content: 0 } } :
-        { plans: [{ id, prompt: "Offline test" }], connected: true, mode: "MOCK" } });
+        { ...scope, plans: [{ id, prompt: "Offline test" }], connected: true } });
     });
     await page.goto("/providers");
     await page.locator('a[href="/a/gaming/workflow-studio?view=muse"]').first().click();
@@ -54,7 +54,7 @@ for (const language of ["ru", "en"] as const) {
         { ...scope, id, version: 1, prompt: "Time out", scenario: "normal", ...pins,
           state: posts.length ? "QUEUED" : "FAILED", phase: posts.length ? "RECHECK_QUEUED" : "CHECK_REQUIRED",
           recheck: posts.length ? null : { eligible, available_at: after } } :
-        { plans: [], connected: true, mode: "MOCK" } });
+        { ...scope, plans: [], connected: true } });
     });
     await page.goto("/a/gaming/workflow-studio?view=muse&doc=" + id);
     const check = page.getByRole("button", { name: /Проверить сохранённый ID|Check saved ID/ });
@@ -89,7 +89,7 @@ for (const language of ["ru", "en"] as const) {
         { ...scope, id, version: 1, prompt: "Wait test", scenario: "normal", sha256: "1".repeat(64),
           job_id: "01H".padEnd(26, "1"), operation_id: "video_saved", state: done ? "FAILED" : "WAITING_RESOURCE",
           phase: done ? "CHECK_REQUIRED" : "POLLING", poll_wait: done ? null : wait } :
-        { plans: [{ id, prompt: "Wait test" }], connected: true, mode: "MOCK" } });
+        { ...scope, plans: [{ id, prompt: "Wait test" }], connected: true } });
     });
     await page.goto("/a/gaming/workflow-studio?view=muse&doc=" + id);
     const notice = page.locator(".callout").filter({ hasText: /429|503/ });

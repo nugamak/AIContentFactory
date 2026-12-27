@@ -1,0 +1,172 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+
+test.use({ serviceWorkers: "block" });
+
+const id = "01K00000000000000000000001";
+const cancelPath = "/api/queue/jobs/" + id + "/cancel";
+
+async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" | "rejected" = "ok", owner: "gaming" | "food" = "gaming") {
+  const data = fixtureResponses();
+  data["/api/ui/preferences"] = { language };
+  data["/api/accounts"] = [
+    { id: "fixture-account", slug: "gaming", name: "Gaming", status: "ACTIVE" },
+    { id: "another-account", slug: "food", name: "Food", status: "ACTIVE" },
+  ];
+  await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
+  const accountId = owner === "gaming" ? "fixture-account" : "another-account";
+  const job = {
+    id, stage: "creative.studio.muse_mock", resource_class: "CPU", state: "WAITING_RESOURCE",
+    account_id: accountId, attempts: 1, max_attempts: 4, result: null, last_error: null,
+    created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z",
+  };
+  const writes: string[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/**", async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") {
+      writes.push(req.method() + " " + path);
+      if (req.method() === "POST" && path === cancelPath) {
+        await pending;
+        if (outcome === "rejected") return route.fulfill({ status: 409, json: { detail: { code: "JOB_CHANGED" } } });
+        job.state = "CANCELLED";
+        if (outcome === "lost") return route.abort("failed");
+        return route.fulfill({ json: { cancelled: true, job: job.state } });
+      }
+    } else if (path === "/api/queue/jobs") {
+      const different = new URL(req.url()).searchParams.get("account") !== owner;
+      const other = { ...job, id: "01K00000000000000000000002", account_id: "another-account", state: "QUEUED" };
+      return route.fulfill({ json: { jobs: [different ? other : job] } });
+    } else if (path in data) return route.fulfill({ json: data[path] });
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await page.goto("/queue?account=" + owner + "&job=" + id);
+  const cancel = page.getByRole("button", { name: language === "ru" ? "Отменить" : "Cancel", exact: true });
+  const group = page.getByRole("group", { name: language === "ru" ? "Отменить задачу?" : "Cancel job?" });
+  const confirm = group.getByRole("button", { name: language === "ru" ? "Отменить" : "Cancel job" });
+  await expect(cancel).toBeEnabled();
+  return { writes, release, cancel, group, confirm, snapshot: { ...job } };
+}
+
+for (const language of ["ru", "en"] as const) {
+  const ru = language === "ru";
+  test("Queue · dismiss returns focus without confirming a held key · " + language, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 820 });
+    const { cancel, confirm, group, writes, release } = await queue(page, language);
+    release();
+    await cancel.focus();
+    await page.keyboard.down("Enter");
+    await expect(confirm).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await group.getByRole("button", { name: ru ? "Оставить" : "Keep" }).press("Enter");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(confirm).toBeFocused();
+    const show = page.getByRole("button", { name: ru ? "Показать очередь" : "Show queue", exact: true });
+    await show.focus();
+    await page.keyboard.press("Escape");
+    await expect(group).toHaveCount(0);
+    await expect(show).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+
+  test("Queue · a pending cancel stays locked across a list remount · " + language, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 820 });
+    const { cancel, confirm, writes, release } = await queue(page, language);
+    try {
+      await cancel.press("Enter");
+      await confirm.press("Enter");
+      await expect.poll(() => writes.length).toBe(1);
+      await expect(cancel).toBeDisabled();
+      await page.getByRole("button", { name: ru ? "Показать очередь" : "Show queue", exact: true }).press("Enter");
+      await expect(page).not.toHaveURL(/job=/);
+      await expect(cancel).toBeDisabled();
+    } finally { release(); }
+    await expect(page.locator("tbody")).toContainText(ru ? "Отменена" : "Cancelled");
+    await expect(cancel).toHaveCount(0);
+    const notice = page.getByRole("status").filter({ hasText: ru ? "Задача отменена" : "Job cancelled" });
+    await expect(notice).toHaveCount(1);
+    expect(writes).toEqual(["POST " + cancelPath]);
+  });
+}
+
+test("Queue · a lost cancel reply triggers a read without resubmission", async ({ page }) => {
+  const { cancel, confirm, writes, release } = await queue(page, "en", "lost");
+  await cancel.press("Enter");
+  await confirm.press("Enter");
+  release();
+  await expect(page.getByRole("alert").filter({ hasText: "Cancellation not confirmed" })).toBeVisible();
+  await expect(page.locator("tbody")).toContainText("Cancelled");
+  await expect(cancel).toHaveCount(0);
+  expect(writes).toEqual(["POST " + cancelPath]);
+});
+
+test("Queue · a refused cancel unlocks the unchanged job after reading its status", async ({ page }) => {
+  const { cancel, confirm, writes, release } = await queue(page, "ru", "rejected");
+  await cancel.press("Enter");
+  await confirm.press("Enter");
+  await page.getByRole("button", { name: "Показать очередь", exact: true }).press("Enter");
+  await expect(cancel).toBeDisabled();
+  release();
+  await expect(page.getByRole("alert").filter({ hasText: "Нет подтверждения отмены" })).toBeVisible();
+  await expect(cancel).toBeEnabled();
+  await expect(page.locator("tbody")).not.toContainText("Отменена");
+  expect(writes).toEqual(["POST " + cancelPath]);
+});
+
+test("Queue · a delayed outcome stays with its account", async ({ page }) => {
+  const { cancel, confirm, writes, release } = await queue(page, "en");
+  const account = page.getByRole("combobox", { name: "Filter by account" });
+  try {
+    await cancel.press("Enter");
+    await confirm.press("Enter");
+    await expect(cancel).toBeDisabled();
+    await account.selectOption("food");
+    await expect(page.locator("tbody")).toContainText("Food");
+    await expect(cancel).toBeEnabled();
+    const refresh = page.waitForResponse(r => r.url().includes("/api/queue/jobs?") && r.url().includes("account=food"));
+    release();
+    await refresh;
+  } finally { release(); }
+  await expect(page.getByRole("status").filter({ hasText: "Job cancelled" })).toHaveCount(0);
+  await account.selectOption("gaming");
+  await expect(page.locator("tbody")).toContainText("Cancelled");
+  await expect(page.getByRole("status").filter({ hasText: "Job cancelled" })).toHaveCount(0);
+  expect(writes).toEqual(["POST " + cancelPath]);
+});
+
+for (const owner of ["gaming", "food"] as const) {
+  test("Queue · supersede a first list read started before cancellation · " + owner, async ({ page }) => {
+    const { cancel, confirm, release, writes, snapshot } = await queue(page, "en", "ok", owner);
+    let releaseStale!: () => void;
+    const stale = new Promise<void>(resolve => { releaseStale = resolve; });
+    let reads = 0;
+    await page.route("**/api/queue/jobs?*", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get("account") !== owner || params.has("job_id") || ++reads > 1) return route.fallback();
+      // The first list snapshot predates the POST. Keep it in flight until the new read succeeds.
+      await stale;
+      await route.fulfill({ json: { jobs: [snapshot] } });
+    });
+    try {
+      await cancel.press("Enter");
+      await confirm.press("Enter");
+      await expect.poll(() => writes.length).toBe(1);
+      await page.getByRole("button", { name: "Show queue", exact: true }).press("Enter");
+      await expect.poll(() => reads).toBe(1);
+      release();
+      await expect(page.locator("tbody")).toContainText("Cancelled");
+      expect(reads).toBeGreaterThanOrEqual(2);
+    } finally { release(); releaseStale(); }
+    await expect(page.getByRole("status").filter({ hasText: "Job cancelled" })).toHaveCount(1);
+    await expect(cancel).toHaveCount(0);
+    expect(writes).toEqual(["POST " + cancelPath]);
+  });
+}

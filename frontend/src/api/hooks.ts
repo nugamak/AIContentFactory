@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   AIRole,
@@ -160,16 +160,26 @@ export function useKillSwitch() {
   });
 }
 
-export function useJobAction() {
+export function useJobAction(id: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "cancel" | "retry" }) =>
-      api<{ cancelled: boolean; job: Job["state"] } | { state: Job["state"] }>(`/api/queue/jobs/${id}/${action}`, "POST"),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.jobs });
+  // A filter change can remount the same job while its action is still in flight.
+  const mutationKey = ["queue-action", id];
+  const pending = useIsMutating({ mutationKey });
+  const action = useMutation({
+    mutationKey,
+    retry: false,
+    mutationFn: (kind: "cancel" | "retry") =>
+      api<{ cancelled: boolean; job: Job["state"] } | { state: Job["state"] }>(`/api/queue/jobs/${id}/${kind}`, "POST"),
+    onSettled: async () => {
+      // A lost response can still mean the server applied the action.
       void qc.invalidateQueries({ queryKey: keys.status });
+      // Invalidation can reuse the first in-flight GET when the list has no cached data.
+      // Abort snapshots from before the write, then keep the action locked through the fresh read.
+      await qc.cancelQueries({ queryKey: keys.jobs });
+      await qc.invalidateQueries({ queryKey: keys.jobs });
     },
   });
+  return { mutateAsync: action.mutateAsync, isPending: action.isPending || pending > 0 };
 }
 
 export function useDiagnosticJob() {
