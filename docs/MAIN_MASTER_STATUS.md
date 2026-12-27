@@ -575,3 +575,31 @@ requires separate regional configuration and is deferred with remote GPU executi
   downloaded master against its own receipt. Whole publication remains blocked.
   Source tests cover concurrency, a lost reply, worker reclaim, swapped IDs and exact
   downloads. Keep installed Windows evidence and hosted CI separate in the Draft PR.
+
+## 2026-12-28 · Independent Muse receipts and an offline Windows candidate
+
+Baseline [#363](https://github.com/nugamak/AIContentFactory/pull/363) at
+`cd6adb30ff8cac4a695d8fdd669dcc436fc98682`, [CI 686](https://github.com/nugamak/AIContentFactory/actions/runs/52150145249).
+The installed tests of #360 and #362 covered separate prepared Windows profiles,
+real local media processing and simulated HTTP 429/503. Keep the #356 kit for rollback.
+
+Main branch work on `codex/muse-same-source-recovery`, code
+`9ec249b02478f922c6c3a14a9969b08f46c824e0`, addresses the [identical bytes case](https://github.com/nugamak/AIContentFactory/pull/362#issuecomment-8124971410).
+On the baseline a second acknowledged operation failed the unique account/source digest
+index after downloading the same bytes. In the first local Windows regression check
+two different operations produced separate downloadable masters. The other account
+used its own source. The combined CI and installed-build results belong in the PR.
+
+- Keep one registered source for the digest in this account. Require the exact MP4,
+  the original simulator producer, the original OWN grant at version 1 and both
+  independent operation receipts. Never infer permission from a hash match.
+- Give each operation a distinct whole run, item, edit, render and Review decision
+  boundary. Original records without a stored source ID retain the job-ID binding.
+  Reject a mixed or incomplete target. Check the lease before recording a late reply.
+- A verified download with incompatible local provenance stops with
+  `CHECK_REQUIRED`, `blocking_reason=SOURCE_CONFLICT` and no retry permission.
+  A concurrent writer may leave an unregistered copy for existing TTL cleanup.
+- Next gate is a combined Windows build with the validated OSS receiver and
+  design handoff, subject to their own checks. Verify saved IDs over restart,
+  exact Review exports and the manual return path on a separate local profile.
+  No live provider, remote worker, account authorization, new weights or release.
