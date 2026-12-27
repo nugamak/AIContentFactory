@@ -154,11 +154,19 @@ def recheck(engine, slug, doc, sha, job_id, operation):
 def _poll_wait(job):
     """Project only a safe reason and the queue's earliest possible provider read."""
     data = job.result or {}
+    interrupted = job.state == "RETRY_SCHEDULED" and job.last_error == "TransientJobError: MUSE_READ_FAILED"
+    if interrupted and data.get("phase") in (None, "WAIT_RESTART"):
+        # A first broken read uses normal Queue backoff. No polling window has
+        # started yet. Never manufacture a deadline or manual recheck right.
+        due = job.next_attempt_at
+        return {"reason": "READ_FAILED", "content": False,
+                "timing": "DUE" if due <= utcnow() else "SCHEDULED",
+                "next_poll_at": due.isoformat(), "deadline_at": None}
     if job.state not in ("WAITING_RESOURCE", "RETRY_SCHEDULED") or data.get("phase") != "POLLING":
         return None
     # Older saved waits only have the queue reason. Reclaim can replace that field.
     reason = POLL_REASONS.get(data.get("poll_reason") or job.last_error, "RESUMING")
-    if job.state == "RETRY_SCHEDULED" and job.last_error == "TransientJobError: MUSE_READ_FAILED":
+    if interrupted:
         reason = "READ_FAILED"
     due = max(job.next_attempt_at, datetime.fromtimestamp(data["poll_after"], UTC))
     deadline = datetime.fromtimestamp(data["poll_deadline"], UTC)
@@ -198,7 +206,10 @@ def read(engine, slug, doc=None):
         data = job.result or {}
         phase = data.get("phase", "QUEUED")
         conflict = phase == "SOURCE_CONFLICT"
-        if conflict:
+        wait = _poll_wait(job) if op and not data.get("review") else None
+        if wait:
+            phase = "POLLING"
+        elif conflict:
             phase = "CHECK_REQUIRED"
         elif call and not op:
             phase = "SUBMITTING" if job.state == "RUNNING" and call.state == "SUBMITTING" else "OUTCOME_UNKNOWN"
@@ -212,7 +223,7 @@ def read(engine, slug, doc=None):
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
                 "recheck": recheck_info,
                 **({"blocking_reason": "SOURCE_CONFLICT"} if conflict else {}),
-                "poll_wait": _poll_wait(job) if op and phase == "POLLING" else None,
+                "poll_wait": wait,
                 "counts": {k: counts[k] for k in ("create", "status", "content")},
                 "source_sha256": data.get("source_sha256"), "review": data.get("review"),
                 "master": data.get("master") if job.state == "COMPLETED" else None}
