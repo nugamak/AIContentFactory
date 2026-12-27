@@ -17,6 +17,7 @@ import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
 import { SavedUpload } from "./SavedUpload";
 import { PublicationVisibility } from "./PublicationVisibility";
+import { MUSE_STAGE, MuseJobResult } from "../workflow/MuseResult";
 import { socialCopy } from "./socialCopy";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
@@ -139,6 +140,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
     && isYouTubeVideoId(result.video_id) ? result.video_id : null;
   const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
     && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
+  const muse = job.stage === MUSE_STAGE;
   const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
   const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
     && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
@@ -201,7 +203,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
           <PublicationVisibility key={`${accountSlug}/${result.publication_id}/${acceptedVideo}`}
             account={accountSlug} publication={result.publication_id} video={acceptedVideo} />
         )}
-        {!showUploadOutcome && job.last_error && (
+        {muse && accountSlug && <MuseJobResult job={job} slug={accountSlug} />}
+        {!muse && !showUploadOutcome && job.last_error && (
           <div>
             <span className="eyebrow">
               {x.lastError} {job.error_class && `· ${job.error_class}`}
@@ -211,7 +214,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!showUploadOutcome && job.result && (
+        {!muse && !showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -219,7 +222,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+        {!muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
@@ -271,7 +274,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
           {job.pipeline_step ? (
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
-            <Chip>{x.diagnostic}</Chip>
+            <Chip>{job.stage === MUSE_STAGE ? "Muse · MOCK" : x.diagnostic}</Chip>
           )}
         </td>
         <td>
@@ -283,7 +286,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
         <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {!["s3.x.publish", "s3.social.mock", "creative.studio.muse_mock"].includes(job.stage) && RETRYABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock", MUSE_STAGE].includes(job.stage) && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>
@@ -328,6 +331,7 @@ export function Queue() {
   const setParam = (key: "filter" | "account" | "job", value: string) => {
     const next = new URLSearchParams(params);
     if (key === "account") next.delete("job");
+    if (key === "account" || key === "job") next.delete("museDoc");
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
@@ -439,7 +443,7 @@ export function Queue() {
           </QueryView>
         </Card>
 
-        <Card title={x.demoPipeline} actions={<DemoBadge short />}>
+        {!requestedJob && <Card title={x.demoPipeline} actions={<DemoBadge short />}>
           <div className="stack">
             <JobStepper
               label={x.demoPipelineLabel}
@@ -454,7 +458,7 @@ export function Queue() {
             />
             <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.demoNote}</p>
           </div>
-        </Card>
+        </Card>}
       </div>
     </>
   );

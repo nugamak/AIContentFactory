@@ -575,3 +575,59 @@ requires separate regional configuration and is deferred with remote GPU executi
   downloaded master against its own receipt. Whole publication remains blocked.
   Source tests cover concurrency, a lost reply, worker reclaim, swapped IDs and exact
   downloads. Keep installed Windows evidence and hosted CI separate in the Draft PR.
+
+## 2026-12-28 · Independent Muse receipts and an offline Windows candidate
+
+Baseline [#363](https://github.com/nugamak/AIContentFactory/pull/363) at
+`cd6adb30ff8cac4a695d8fdd669dcc436fc98682`, [CI 686](https://github.com/nugamak/AIContentFactory/actions/runs/52150145249).
+The installed tests of #360 and #362 covered separate prepared Windows profiles,
+real local media processing and simulated HTTP 429/503. Keep the #356 kit for rollback.
+
+Main branch work on `codex/muse-same-source-recovery`, code
+`9ec249b02478f922c6c3a14a9969b08f46c824e0`, addresses the [identical bytes case](https://github.com/nugamak/AIContentFactory/pull/362#issuecomment-8124971410).
+On the baseline a second acknowledged operation failed the unique account/source digest
+index after downloading the same bytes. In the first local Windows regression check
+two different operations produced separate downloadable masters. The other account
+used its own source. The combined CI and installed-build results belong in the PR.
+
+- Keep one registered source for the digest in this account. Require the exact MP4,
+  the original simulator producer, the original OWN grant at version 1 and both
+  independent operation receipts. Never infer permission from a hash match.
+- Give each operation a distinct whole run, item, edit, render and Review decision
+  boundary. Original records without a stored source ID retain the job-ID binding.
+  Reject a mixed or incomplete target. Check the lease before recording a late reply.
+- A verified download with incompatible local provenance stops with
+  `CHECK_REQUIRED`, `blocking_reason=SOURCE_CONFLICT` and no retry permission.
+  A concurrent writer may leave an unregistered copy for existing TTL cleanup.
+- Next gate is a combined Windows build with the validated OSS receiver and
+  design handoff, subject to their own checks. Verify saved IDs over restart,
+  exact Review exports and the manual return path on a separate local profile.
+  No live provider, remote worker, account authorization, new weights or release.
+
+### Offline Studio, Queue and Review integration
+
+The integration branch `codex/closed-beta-studio-recovery` preserves the three
+original heads on the same baseline. The application candidate is
+`73be57f4b43682c4d32f9b83931838f9bd9e7308` before this journal update.
+
+- [Main #365](https://github.com/nugamak/AIContentFactory/pull/365) at
+  `8eab849cf294fb65aa9d6dc3aa1b518b015d15bb` handles separate receipts for identical bytes.
+- [OSS #366](https://github.com/nugamak/AIContentFactory/pull/366) at
+  `bd734640672072b659b1070c17bbf205670dffcf` validates the response, decoded audio and
+  video timeline before registration. Respect all Retry-After values.
+- Integration change `3e5e9b6a2b85853600c548e61c12ca4123d5f0d6` exposes the first
+  interrupted GET as READ_FAILED with the existing queue retry time. The deadline
+  is null until a polling window actually starts. No permission to create or
+  manually recheck follows from this read projection.
+- [Design #367](https://github.com/nugamak/AIContentFactory/pull/367) at
+  `ee2ab7f945e1c7645adbcf4abe923d54992a8409` verifies the document and job against
+  the account before linking the exact master from Queue. No raw job receipts.
+  Missing context leads to the account list of saved tests.
+- Windows source checks passed for 66 backend cases with offline FFmpeg and
+  simulated HTTP, TypeScript, the production UI build and 30 unit tests.
+  A warning about Starlette TestClient remains. Hosted checkout SHAs, installed
+  results and remaining acceptance gates are recorded on the integration PR.
+- Next verify the packaged CPU workflow on two accounts, full restart, unknown
+  response, exact downloads and local handoff of authorized MP4 and WAV files.
+  Keep any fault-injected build separate. No live Muse connection, external server,
+  automatic approval, publishing, clean-client certification or rollout.
