@@ -20,9 +20,10 @@ POLL_SECONDS = 15
 class PollLater(ResultError):
     """Only for a GET on an acknowledged video. Never retry a create here."""
 
-    def __init__(self, reason: str, delay_s: float = POLL_SECONDS):
+    def __init__(self, reason: str, delay_s: float = POLL_SECONDS, *, content: bool = False):
         super().__init__(reason)
         self.delay_s = delay_s
+        self.content = content
 
 
 def _retry_delay(value: str) -> float:
@@ -105,7 +106,8 @@ class MuseVideo:
                               trust_env=False, follow_redirects=False) as client:
                 with client.stream("GET" if body is None else "POST", path, json=body) as r:
                     if body is None and r.status_code in (429, 503):
-                        raise PollLater(f"MUSE_GET_{r.status_code}", _retry_delay(r.headers.get("Retry-After", "")))
+                        raise PollLater(f"MUSE_GET_{r.status_code}", _retry_delay(r.headers.get("Retry-After", "")),
+                                        content=video)
                     mime = r.headers.get("content-type", "").split(";")[0]
                     if r.status_code != 200 or mime != ("video/mp4" if video else "application/json"):
                         raise ResultError("MUSE_INVALID_RESPONSE")
