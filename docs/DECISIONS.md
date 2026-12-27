@@ -698,3 +698,14 @@ CreativeVersion, CPU job, lease, segment keys and exact Review. Validate the
 installed build and the saved input at the point of use. Keep the Studio
 story lane separate from this Daily editing operation. The shared boundary
 is [workflow contract H](WORKFLOW_CONTRACT.md).
+
+## 2026-12-27 — one explicit Studio read after a Muse timeout
+
+How can an accepted operation finish after automatic polling stops?
+Only the offline Studio rehearsal may enqueue a single status check and,
+on completion, fetch the MP4 for the same accepted ID. Keep the original
+deadline and honor the entire server delay. A legacy clipped delay is
+unknown and blocks the check. Consume this permission before I/O, even
+on worker loss. Use one guarded transition on the same queue job.
+Generic retry stays blocked. No new submission or live access.
+The primary owns installed acceptance and integration.
