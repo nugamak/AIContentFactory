@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { PreparedXJob } from "./PreparedXJob";
@@ -225,30 +225,28 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   );
 }
 
-function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
-  { job: Job; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; toast: ReturnType<typeof useToast>; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
   const x = t.queue;
   const observation = queueObservation(job);
-  const action = useJobAction();
-  const toast = useToast();
-  const run = (kind: "cancel" | "retry") =>
-    action.mutate(
-      { id: job.id, action: kind },
-      {
-        onSuccess: (response) => {
-          if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
-          if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
-            return toast("ok", x.cancelled, shortId(job.id));
-          }
-          const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
-          toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
-        },
-        onError: (e) => toast("error", kind === "cancel" ? x.notCancelled : x.notRetried, errorMessage(e)),
-      },
-    );
+  const action = useJobAction(job.id);
+  // A row can disappear before its POST finishes (e.g. back to the full queue).
+  const run = async (kind: "cancel" | "retry") => {
+    try {
+      const response = await action.mutateAsync(kind);
+      if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
+      if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
+        return toast("ok", x.cancelled, shortId(job.id));
+      }
+      const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
+      toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
+    } catch (e) {
+      toast("error", kind === "cancel" ? x.cancelUnconfirmed : x.notRetried, errorMessage(e));
+    }
+  };
   return (
     <Fragment>
       <tr>
@@ -294,7 +292,7 @@ function JobRow({ job, pipeline, accountName, accountSlug, expanded, onToggle }:
               </Button>
             </Tooltip>
             {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && CANCELLABLE.includes(job.state) && (
-              <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" onConfirm={() => run("cancel")}>
+              <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" disabled={action.isPending} onConfirm={() => run("cancel")}>
                 {x.cancel}
               </ConfirmButton>
             )}
@@ -325,6 +323,16 @@ export function Queue() {
   // account goes to the backend as is, so an unknown one is an error, never "all jobs".
   const accountFilter = params.get("account") || null;
   const jobs = useJobs(200, accountFilter, requestedJob);
+  const notify = useToast();
+  // Keep the outcome across row remounts, but never send it into another account or page.
+  const scope = useRef<string | null | undefined>(accountFilter);
+  useLayoutEffect(() => {
+    scope.current = accountFilter;
+    return () => { scope.current = undefined; };
+  }, [accountFilter]);
+  const toast: ReturnType<typeof useToast> = (...args) => {
+    if (scope.current === accountFilter) notify(...args);
+  };
   const setParam = (key: "filter" | "account" | "job", value: string) => {
     const next = new URLSearchParams(params);
     if (key === "account") next.delete("job");
@@ -425,6 +433,7 @@ export function Queue() {
                       <JobRow
                         key={job.id}
                         job={job}
+                        toast={toast}
                         pipeline={pipeline}
                         accountName={accountName(job)}
                         accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
