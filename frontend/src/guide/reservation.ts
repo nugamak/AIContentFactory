@@ -1,5 +1,18 @@
-import type { GpuLock, Telemetry } from "../../src/api/types";
-import { gpuGuard } from "./compose.ts";
+import type { GpuLock, Telemetry } from "../api/types";
+
+export function gpuGuard(f: { tel?: Telemetry; clock?: number; gpuReserved?: boolean }, now: number) {
+  const g = f.tel?.gpu;
+  return (
+    !f.clock ||
+    now - f.clock > 30000 ||
+    g?.available !== true ||
+    g.utilization_pct == null ||
+    !Number.isFinite(g.utilization_pct) ||
+    g.utilization_pct < 0 ||
+    g.utilization_pct > 80 ||
+    f.gpuReserved !== false
+  );
+}
 
 type Snapshot = {
   gpu_lock_name: string;

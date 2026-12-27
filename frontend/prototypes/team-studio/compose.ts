@@ -83,19 +83,7 @@ export function modelList(p: ProvidersResponse | undefined, blocked: boolean) {
       return { key: JSON.stringify([m.provider, m.id]), label: m.label, provider: m.provider, reason };
     });
 }
-export function gpuGuard(f: Feed, now: number) {
-  const g = f.tel?.gpu;
-  return (
-    !f.clock ||
-    now - f.clock > 30000 ||
-    g?.available !== true ||
-    g.utilization_pct == null ||
-    !Number.isFinite(g.utilization_pct) ||
-    g.utilization_pct < 0 ||
-    g.utilization_pct > 80 ||
-    f.gpuReserved !== false
-  );
-}
+export { gpuGuard } from "../../src/guide/reservation.ts";
 export function latestDuration(f: Feed) {
   const done = f.jobs
     ?.filter((j) => j.state === "COMPLETED" && j.finished_at && j.started_at)

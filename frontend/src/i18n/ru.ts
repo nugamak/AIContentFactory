@@ -329,6 +329,9 @@ export const ru: Messages = {
   },
   dashboard: {
     production: "Начните работу",
+    guideToggle: "Робот Copilot",
+    openGuide: "Открыть помощника",
+    guideLabel: "Открыть помощника Copilot · {name}",
     productionDesc: "Соберите оригинальный выпуск по заданию или сделайте клипы из готовой записи.",
     productGuide: "О продукте",
     title: "Главная",

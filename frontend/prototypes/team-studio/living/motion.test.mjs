@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { follow, idleClock, length, pose } from "./motion.mjs";
+import { follow, idleClock, length, pose } from "../../../src/guide/motion.mjs";
 
 function series(showcase) {
   let seed = 101;

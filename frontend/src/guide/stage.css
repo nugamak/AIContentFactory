@@ -1,0 +1,9 @@
+.kd-bot[data-guide] :is(svg,.kd-mark,.arm,.kd-eyes) {
+  transform:none!important;
+  transition:none!important;
+}
+/* The canvas can disappear a paint before React's passive effect updates data-guide.
+   Keep the SVG underneath until the first draw, then swap on the same DOM change. */
+.kd-bot:has(> .kd-stage[data-ready], > .kd-off) :is(svg,.kd-mark) { visibility:hidden }
+.kd-stage:not([data-ready]) { visibility:hidden }
+.kd-stage { position:absolute; inset:0; width:100%; height:100% }

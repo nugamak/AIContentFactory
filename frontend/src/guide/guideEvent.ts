@@ -1,4 +1,4 @@
-import type { Job } from "../../src/api/types";
+import type { Job } from "../api/types";
 
 type Snapshot = Pick<Job, "id" | "account_id" | "attempts" | "state">[];
 

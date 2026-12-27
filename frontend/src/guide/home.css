@@ -1,0 +1,111 @@
+.studio-start { container-type: inline-size; }
+.studio-start .guide-toggle {
+  gap: 9px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.guide-toggle[aria-checked="true"] { color: var(--text); }
+.guide-toggle > span {
+  width: 30px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--text-3);
+}
+.guide-toggle > span::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.guide-toggle[aria-checked="true"] > span { background: var(--accent); }
+.guide-toggle[aria-checked="true"] > span::before { transform: translateX(12px); }
+@media (prefers-reduced-motion:no-preference) {
+  .guide-toggle > span::before { transition: transform 140ms ease-out; }
+}
+
+.home-guide {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 266px);
+  padding-block: 4px 34px;
+  background: radial-gradient(ellipse at 50% 45%, #ff580018, transparent 70%);
+  isolation: isolate;
+}
+.home-guide::before, .home-guide::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 91%;
+  height: 48%;
+  top: 19%;
+  border: 1px solid #ff854c3b;
+  border-radius: 50%;
+  transform: rotate(-13deg);
+  pointer-events: none;
+}
+.home-guide::after { transform: rotate(13deg); border-color: #aeb5c426; }
+.home-guide button.kd-bot { width: min(152px, 72%); }
+.home-guide__caption {
+  position: absolute;
+  top: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 115%;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+}
+.home-guide__caption span { color: var(--accent-2); }
+.home-guide .kd-bot:is(:hover, :focus-visible) .home-guide__caption { color: var(--accent-2); }
+.home-guide .kd-bot .home-guide__caption { pointer-events: auto; }
+.home-guide .kd-bot:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+@container (width < 790px) {
+  .home-guide {
+    justify-self: start;
+    justify-items: start;
+    width: min(100%, 320px);
+    padding-block: 0;
+    background: radial-gradient(ellipse 32% 67% at 22% 50%, #ff58001c, transparent);
+  }
+  .home-guide::before, .home-guide::after {
+    width: 44%;
+    top: 23%;
+    height: 54%;
+  }
+  .home-guide button.kd-bot { margin-left: 2%; width: 40%; }
+  .home-guide__caption {
+    left: 112%;
+    top: 0;
+    height: 100%;
+    max-width: 128%;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .home-guide .kd-bot:focus-visible .home-guide__caption { text-decoration: underline; }
+}
+@container (min-width: 790px) {
+  .home-guide {
+    grid-area: 1 / 2 / 4 / 3;
+    width: clamp(245px, 26cqi, 350px);
+    justify-self: end;
+    padding-block: 0 34px;
+  }
+  .home-guide button.kd-bot { width: min(215px, 72%); }
+}
+@media (forced-colors: active) {
+  .guide-toggle > span { outline: 1px solid ButtonText; }
+  .guide-toggle > span::before { background: ButtonText; }
+}

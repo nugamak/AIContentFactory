@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { released, watchReservation } from "./reservation.ts";
+import { released, watchReservation } from "../../src/guide/reservation.ts";
 
 const free = { gpu_lock_name: "studio", gpu_locks: [], gpu_reserved: false };
 const lock = (state) => ({ ...free, gpu_locks: [{ lock_name: "studio", state }] });
