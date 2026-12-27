@@ -60,7 +60,7 @@ export const useTelemetry = () =>
 /** ``account`` is an account slug; the backend never assumes one (spec §9A). */
 export const useJobs = (limit = 100, account?: string | null, jobId?: string | null) =>
   useQuery({
-    queryKey: [...keys.jobs, limit, account ?? "all", jobId ?? null],
+    queryKey: [...keys.jobs, limit, account ?? null, jobId ?? null],
     queryFn: ({signal}) => {
       const params = new URLSearchParams({limit: String(limit)});
       if (account) params.set("account", account);
