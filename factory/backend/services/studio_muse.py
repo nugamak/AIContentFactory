@@ -27,6 +27,7 @@ from factory.backend.workers.handlers import register
 STAGE = "creative.studio.muse_mock"
 KIND = "muse_workflow"
 ROLE = "STUDIO_MUSE_MOCK"
+POLL_WINDOW_S = 10 * 60
 calls = AICall.__table__
 jobs = Job.__table__
 versions = CreativeVersion.__table__
@@ -128,6 +129,8 @@ def read(engine, slug, doc=None):
         phase = data.get("phase", "QUEUED")
         if call and not op:
             phase = "SUBMITTING" if job.state == "RUNNING" and call.state == "SUBMITTING" else "OUTCOME_UNKNOWN"
+        elif op and not data.get("review") and job.state in ("FAILED", "CANCELLED", "DEAD_LETTER"):
+            phase = "CHECK_REQUIRED"
         if data.get("review"):
             source = conn.execute(select(Artifact.__table__).where(Artifact.account_id == account,
                                   Artifact.id == job.id)).mappings().one()
@@ -289,6 +292,39 @@ def _attach(ctx, tools, paths, inputs, op):
         return state
 
 
+def _poll(ctx, tools, paths, inputs, operation, state):
+    # Start on the first deferred GET. Time spent in the deliberate WAIT_RESTART
+    # rehearsal or waiting for the local Review render is outside this window.
+    deadline = state.get("poll_deadline")
+    if deadline is not None:
+        now = utcnow().timestamp()
+        if now >= deadline:
+            with write_transaction(ctx.engine) as conn:
+                job, _ = _bound(conn, ctx)
+                call = _call(conn, job.account_id, job.id)
+                if not call or call.provider_meta["id"] != operation:
+                    daily.fail("MUSE_OPERATION_CHANGED")
+                conn.execute(calls.update().where(calls.c.id == call.id).values(
+                    state="OUTCOME_UNKNOWN", finished_at=utcnow(), error_class="TIMEOUT"))
+            raise PermanentJobError("MUSE_POLL_TIMEOUT")
+        # A worker may have died between committing the wait and releasing the lease.
+        if state["poll_after"] > now:
+            raise ResourceUnavailable("MUSE_POLL_WAIT", retry_after_s=state["poll_after"] - now)
+    ctx.check_cancelled()
+    try:
+        return _attach(ctx, tools, paths, inputs, operation)
+    except muse.PollLater as exc:
+        now = utcnow().timestamp()
+        if deadline is None:
+            deadline = now + POLL_WINDOW_S
+        due = min(deadline, now + exc.delay_s)
+        with write_transaction(ctx.engine) as conn:
+            job, _ = _bound(conn, ctx)
+            conn.execute(jobs.update().where(jobs.c.id == job.id).values(
+                result={"phase": "POLLING", "poll_deadline": deadline, "poll_after": due}))
+        raise ResourceUnavailable(str(exc), retry_after_s=max(0, due - now)) from None
+
+
 @register(STAGE)
 def worker(ctx):
     try:
@@ -307,7 +343,7 @@ def worker(ctx):
                     _bound(conn, ctx)
                     conn.execute(jobs.update().where(jobs.c.id == job.id).values(result={"phase": "WAIT_RESTART"}))
                 raise ResourceUnavailable("MUSE_WAIT_RESTART", retry_after_s=5)
-            state = _attach(ctx, tools, paths, inputs, meta["id"])
+            state = _poll(ctx, tools, paths, inputs, meta["id"], state)
         ctx.check_cancelled()
         ref = state["review"]
         answer = review.request_render(ctx.engine, paths, job.account_id, ref["item_id"],
@@ -326,7 +362,7 @@ def worker(ctx):
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=result))
         return result
     except ResultError as exc:
-        if str(exc) in ("MUSE_PENDING", "MUSE_READ_FAILED"):
+        if str(exc) == "MUSE_READ_FAILED":
             raise TransientJobError(str(exc)) from None
         raise PermanentJobError(str(exc)) from None
     except review.ReviewError as exc:
