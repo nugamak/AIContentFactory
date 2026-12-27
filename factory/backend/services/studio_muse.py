@@ -1,5 +1,6 @@
 """An account-pinned Studio recipe on the normal CPU worker. No live transport."""
 from collections import Counter
+from datetime import UTC, datetime
 
 import psutil
 from sqlalchemy import select
@@ -28,6 +29,7 @@ STAGE = "creative.studio.muse_mock"
 KIND = "muse_workflow"
 ROLE = "STUDIO_MUSE_MOCK"
 POLL_WINDOW_S = 10 * 60
+POLL_REASONS = {"MUSE_PENDING": "PENDING", "MUSE_GET_429": "HTTP_429", "MUSE_GET_503": "HTTP_503"}
 calls = AICall.__table__
 jobs = Job.__table__
 versions = CreativeVersion.__table__
@@ -104,6 +106,29 @@ def _call(conn, account, job_id):
                         calls.c.job_id == job_id)).one_or_none()
 
 
+def _poll_wait(job):
+    """Project only a safe reason and the queue's earliest possible provider read."""
+    data = job.result or {}
+    if job.state not in ("WAITING_RESOURCE", "RETRY_SCHEDULED") or data.get("phase") != "POLLING":
+        return None
+    # Older saved waits only have the queue reason. Reclaim can replace that field.
+    reason = POLL_REASONS.get(data.get("poll_reason") or job.last_error, "RESUMING")
+    if job.state == "RETRY_SCHEDULED" and job.last_error == "TransientJobError: MUSE_READ_FAILED":
+        reason = "READ_FAILED"
+    due = max(job.next_attempt_at, datetime.fromtimestamp(data["poll_after"], UTC))
+    deadline = datetime.fromtimestamp(data["poll_deadline"], UTC)
+    now = utcnow()
+    if now >= deadline:
+        timing = "EXPIRED"
+    elif due >= deadline:
+        timing = "NO_POLL"
+    else:
+        timing = "DUE" if due <= now else "SCHEDULED"
+    return {"reason": reason, "content": data.get("poll_content") is True and reason in ("HTTP_429", "HTTP_503"),
+            "timing": timing, "next_poll_at": due.isoformat() if timing in ("DUE", "SCHEDULED") else None,
+            "deadline_at": deadline.isoformat()}
+
+
 def read(engine, slug, doc=None):
     with engine.connect() as conn:
         account = daily._account(conn, slug)
@@ -144,6 +169,7 @@ def read(engine, slug, doc=None):
                         Artifact.state == "COMPLETE")):
                     daily.fail("MUSE_MASTER_CHANGED")
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
+                "poll_wait": _poll_wait(job) if op and phase == "POLLING" else None,
                 "counts": {k: counts[k] for k in ("create", "status", "content")},
                 "source_sha256": data.get("source_sha256"), "review": data.get("review"),
                 "master": data.get("master") if job.state == "COMPLETED" else None}
@@ -321,7 +347,8 @@ def _poll(ctx, tools, paths, inputs, operation, state):
         with write_transaction(ctx.engine) as conn:
             job, _ = _bound(conn, ctx)
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(
-                result={"phase": "POLLING", "poll_deadline": deadline, "poll_after": due}))
+                result={"phase": "POLLING", "poll_deadline": deadline, "poll_after": due,
+                        "poll_reason": str(exc), "poll_content": exc.content}))
         raise ResourceUnavailable(str(exc), retry_after_s=max(0, due - now)) from None
 
 

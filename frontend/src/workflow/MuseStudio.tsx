@@ -1,14 +1,23 @@
 import { useState } from "react";
+import { Clock3 } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import { Badge, Button, ButtonLink, Card } from "../components/primitives";
+import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 
 type List = { connected: boolean; plans: { id: string; prompt: string }[] };
+type PollWait = {
+  reason: "PENDING" | "HTTP_429" | "HTTP_503" | "READ_FAILED" | "RESUMING";
+  content: boolean;
+  timing: "SCHEDULED" | "DUE" | "NO_POLL" | "EXPIRED";
+  next_poll_at: string | null;
+  deadline_at: string;
+};
 type Plan = {
   prompt: string; scenario: string; sha256: string; job_id: string | null;
+  poll_wait?: PollWait | null;
   phase?: string; state?: string; operation_id?: string; source_sha256?: string;
   counts?: { create: number; status: number; content: number };
   review?: { run_id: string; item_id: string; edit_version_id: string };
@@ -16,6 +25,37 @@ type Plan = {
 };
 const root = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
 const studio = (slug: string) => accountPath(slug, "workflow-studio") + "?view=muse";
+
+function PollNotice({ wait }: { wait: PollWait }) {
+  const { lang, locale } = useI18n();
+  const ru = lang === "ru";
+  const reason = {
+    PENDING: ru ? "Видео ещё готовится" : "Video is still processing",
+    HTTP_429: ru ? "Слишком много запросов (429)" : "Too many requests (429)",
+    HTTP_503: ru ? "Сервис временно недоступен (503)" : "Service temporarily unavailable (503)",
+    READ_FAILED: ru ? "Не удалось получить ответ" : "Could not read the response",
+    RESUMING: ru ? "Возобновляем проверку" : "Resuming status checks",
+  }[wait.reason];
+  const time = (iso: string) => <time dateTime={iso}>{new Date(iso).toLocaleString(locale, {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "shortOffset",
+  })}</time>;
+  return <Callout tone={wait.reason === "PENDING" ? "info" : "warn"} icon={<Clock3 aria-hidden />}>
+    <strong>{reason}</strong>
+    {wait.content && <div>{ru ? "Скачивание MP4 приостановлено." : "MP4 download paused."}</div>}
+    {wait.timing === "SCHEDULED" && wait.next_poll_at && <div>
+      {ru ? "Следующая проверка не раньше " : "Next check no earlier than "}{time(wait.next_poll_at)}
+    </div>}
+    {wait.timing === "DUE" && wait.next_poll_at && <div>
+      {ru ? "Проверка ждёт своей очереди с " : "Check due since "}{time(wait.next_poll_at)}
+    </div>}
+    {wait.timing === "NO_POLL" && <div>
+      {ru ? "До конца ожидания новых проверок не будет. Срок истекает " :
+        "No more checks before the waiting period ends at "}{time(wait.deadline_at)}
+    </div>}
+    {wait.timing === "EXPIRED" && <div>{ru ? "Время ожидания истекло. Новых проверок не будет." :
+      "The waiting period has ended. No further checks are scheduled."}</div>}
+  </Callout>;
+}
 
 export function MuseConnection() {
   const { accounts } = useCurrentAccount();
@@ -91,7 +131,9 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
           <div><Button variant="primary" disabled={start.isPending || active.isError} onClick={() => start.mutate(row.sha256)}>
             {t("Запустить тест", "Start test")}</Button></div>
         </> : <>
-          <strong>{row.phase} · {row.state}</strong>
+          {row.phase === "POLLING" && row.poll_wait && !active.isError
+            ? <PollNotice wait={row.poll_wait} />
+            : <strong>{row.phase} · {row.state}</strong>}
           <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id })}>
             Queue · {row.job_id}</ButtonLink></div>
           {row.operation_id && <code>{row.operation_id}</code>}
