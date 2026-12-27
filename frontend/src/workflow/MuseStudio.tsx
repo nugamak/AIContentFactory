@@ -5,7 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
-import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+import { MuseMaster, museRoot as root, museStudio as studio, type MuseResult } from "./MuseResult";
+import { useCurrentAccount } from "../layout/AccountContext";
 
 type List = { connected: boolean; plans: { id: string; prompt: string }[] };
 type PollWait = {
@@ -15,17 +16,13 @@ type PollWait = {
   next_poll_at: string | null;
   deadline_at: string;
 };
-type Plan = {
-  prompt: string; scenario: string; sha256: string; job_id: string | null;
+type Plan = MuseResult & {
+  prompt: string; scenario: string; sha256: string;
   poll_wait?: PollWait | null;
   recheck?: { eligible: boolean; available_at: string | null } | null;
-  phase?: string; state?: string; operation_id?: string; source_sha256?: string;
+  operation_id?: string; source_sha256?: string;
   counts?: { create: number; status: number; content: number };
-  review?: { run_id: string; item_id: string; edit_version_id: string };
-  master?: { id: string; sha256: string };
 };
-const root = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
-const studio = (slug: string) => accountPath(slug, "workflow-studio") + "?view=muse";
 
 function PollNotice({ wait }: { wait: PollWait }) {
   const { lang, locale } = useI18n();
@@ -105,7 +102,6 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     ["lost", t("Потеря ответа до получения ID", "Lose the response before the ID")],
   ];
   const error = plans.error ?? active.error ?? connect.error ?? save.error ?? start.error;
-  const review = row?.review, master = row?.master;
   return <div className="stack" style={{ maxWidth: 860, overflowWrap: "anywhere" }}>
     <Card title={"Workflow Studio · " + name} meta={<Badge tone="warn">MOCK · $0</Badge>}>
       <div className="stack">
@@ -143,7 +139,7 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
           {row.phase === "POLLING" && row.poll_wait && !active.isError
             ? <PollNotice wait={row.poll_wait} />
             : <strong>{row.phase} · {row.state}</strong>}
-          <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id })}>
+          <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id, museDoc: doc! })}>
             Queue · {row.job_id}</ButtonLink></div>
           {row.operation_id && <code>{row.operation_id}</code>}
           {row.counts && <span>POST × {row.counts.create} · GET {t("статус","status")} × {row.counts.status} · GET MP4 × {row.counts.content}</span>}
@@ -175,17 +171,7 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
           {["RECHECK_QUEUED", "RECHECK_STARTED"].includes(row.phase ?? "") &&
             <p>{t("Проверяем сохранённый ID без новой генерации.", "Checking the saved ID without a new generation.")}</p>}
           {row.source_sha256 && <small>{t("Исходник","Source")} SHA-256 · {row.source_sha256}</small>}
-          {review && master && <>
-            <small>Review SHA-256 · {master.sha256}</small>
-            <div className="row wrap">
-              <ButtonLink variant="primary" to={accountPath(slug,"review") + "?" + new URLSearchParams({
-                run: review.run_id, clip: review.item_id, exportEdit: review.edit_version_id, exportMaster: master.id,
-              })}>{t("Открыть мастер в Review", "Open master in Review")}</ButtonLink>
-              <a className="btn" download={master.id + ".mp4"}
-                href={"/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+review.item_id+"/approval-renders/"+master.id}>
-                {t("Скачать MP4", "Download MP4")}</a>
-            </div>
-          </>}
+          {!active.isError && <MuseMaster slug={slug} row={row} />}
         </>}
       </div>
     </Card>}
