@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Job } from "../api/types";
-import { Button, ButtonLink } from "../components/primitives";
+import { Button, ButtonLink, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 
@@ -59,7 +59,7 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
   });
   const row = pinned && read.isSuccess && read.isFetchedAfterMount ? read.data : null;
   return <div className="stack-sm">
-    <strong>Muse Video 2 · MOCK</strong>
+    <div className="row wrap"><strong>Muse Video 2 · MOCK</strong><JobStateBadge state={job.state} /></div>
     {pinned && read.isPending && <span role="status">{ru ? "Проверяем версию…" : "Checking version…"}</span>}
     {pinned && read.isError && <>
       <span role="alert">{ru ? "Не удалось подтвердить версию для этого задания." : "Could not verify the version for this job."}</span>

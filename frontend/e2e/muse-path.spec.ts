@@ -108,3 +108,136 @@ test("Queue · no document lookup from an unscoped link, a malformed pin or a fo
   }
   expect(calls).toEqual([]);
 });
+
+for (const lang of ["ru", "en"] as const) {
+  test("Muse · refresh a failed read and block a conflicting source · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    const calls: string[] = [];
+    await page.route("**" + api + "/*", r => {
+      calls.push(r.request().method());
+      if (calls.length === 1) return r.fulfill({ status: 503, json: {} });
+      return r.fulfill({ json: { ...ready, operation_id: "video_test", phase: "CHECK_REQUIRED",
+        state: "FAILED", review: null, master: null, blocking_reason: "SOURCE_CONFLICT" } });
+    });
+    await page.goto(target);
+    await page.getByRole("button", { name: /Обновить состояние|Refresh state/ }).press("Enter");
+    await expect(page.getByRole("alert")).toContainText(lang === "ru" ? "права на исходник" : "source rights");
+    await expect(page.getByRole("button", { name: /Проверить сохранённый ID|Check saved ID|Запустить тест|Start test/ })).toHaveCount(0);
+    await expect(page.locator("a[download]")).toHaveCount(0);
+    expect(calls).toEqual(["GET", "GET"]);
+  });
+
+  test("Muse · reconcile a lost run reply by reading the saved version · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    const calls: string[] = [];
+    await page.route("**" + api + "/**", r => {
+      calls.push(r.request().method());
+      if (r.request().method() === "POST") return r.abort();
+      if (calls.length === 3) return r.fulfill({ status: 503, json: {} });
+      return r.fulfill({ json: calls.length > 3 ? ready :
+        { ...ready, state: null, job_id: null, phase: null, review: null, master: null } });
+    });
+    await page.goto(target);
+    const start = page.getByRole("button", { name: /Запустить тест|Start test/ });
+    await start.press("Enter");
+    await page.getByRole("button", { name: /Обновить состояние|Refresh state/ }).click();
+    await expect(page.locator("a[download]")).toBeVisible();
+    await expect(start).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(calls).toEqual(["GET", "POST", "GET", "GET"]);
+  });
+}
+
+test("Muse · late save cannot switch accounts or transfer a draft", async ({ page }) => {
+  await setup(page, "en");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let saves = 0;
+  await page.route("**" + api, async r => {
+    if (r.request().method() === "GET") return r.fulfill({json: { connected: true, plans: [] }});
+    saves++;
+    await gate;
+    await r.fulfill({ json: { id: doc, payload: { account_id: "A" } } });
+  });
+  await page.route("**/api/accounts/food/studio/muse", r => r.fulfill({json: {connected: true, plans: []}}));
+  await page.goto(view);
+  const input = page.getByRole("textbox", { name: "New test prompt" });
+  await input.fill("Gaming only");
+  const save = page.getByRole("button", { name: "Save version" });
+  await save.press("Enter");
+  await expect(save).toBeDisabled();
+  const response = page.waitForResponse(r => r.url().endsWith(api) && r.request().method() === "POST");
+  try {
+    await page.getByRole("combobox", { name: "Account", exact: true }).press("ArrowDown");
+    await expect(page).toHaveURL("/a/food/workflow-studio?view=muse");
+    await expect(input).toHaveValue("");
+  } finally { release(); }
+  await (await response).finished();
+  await input.fill("Food only");
+  await expect(input).toHaveValue("Food only");
+  await expect(page).toHaveURL("/a/food/workflow-studio?view=muse");
+  expect(saves).toBe(1);
+});
+
+test("Muse · switching from a pinned run keeps only the mode", async ({ page }) => {
+  await setup(page, "ru");
+  await page.route("**" + api + "/*", r => r.fulfill({ json: ready }));
+  const requests: string[] = [];
+  await page.route("**/api/accounts/food/studio/muse**", r => {
+    requests.push(r.request().method() + " " + new URL(r.request().url()).pathname);
+    return r.fulfill({json: { connected: false, plans: [] }});
+  });
+  await page.goto(target);
+  await expect(page.locator("a[download]")).toBeVisible();
+  await page.getByRole("combobox", { name: "Аккаунт", exact: true }).press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Подключить имитацию" })).toBeVisible();
+  await expect(page.locator("a[download]")).toHaveCount(0);
+  expect(requests).toEqual(["GET /api/accounts/food/studio/muse"]);
+});
+
+test("Muse · a first deferred read has no deadline and no new submission", async ({ page }) => {
+  await setup(page, "en");
+  const calls: string[] = [];
+  await page.route("**" + api + "/*", r => {
+    calls.push(r.request().method());
+    return r.fulfill({ json: { ...ready, phase: "POLLING", state: "RETRY_SCHEDULED",
+      review: null, master: null, poll_wait: { reason: "READ_FAILED", timing: "SCHEDULED",
+        next_poll_at: "2030-01-10T23:11:12Z", deadline_at: null, content: false } } });
+  });
+  await page.goto(target);
+  await expect(page.locator(".callout")).toContainText("Could not read the response");
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2030-01-10T23:11:12Z");
+  await expect(page.locator("a[download]")).toHaveCount(0);
+  expect(calls.every(m => m === "GET")).toBe(true);
+});
+
+test("Muse · lost save retains the prompt and refreshes the list without resubmitting", async ({ page }) => {
+  await setup(page, "en");
+  let saved = 0;
+  await page.route("**" + api, r => {
+    if (r.request().method() === "POST") { saved++; return r.abort(); }
+    return r.fulfill({ json: { connected: true, plans: saved ? [{ id: doc, prompt: ready.prompt }] : [] } });
+  });
+  await page.goto(view);
+  const input = page.getByRole("textbox", { name: "New test prompt" });
+  await input.fill(ready.prompt);
+  await page.getByRole("button", { name: "Save version" }).press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Save not confirmed");
+  await expect(page.getByRole("link", { name: ready.prompt })).toHaveAttribute("href", target);
+  await expect(input).toHaveValue(ready.prompt);
+  expect(saved).toBe(1);
+});
+
+test("Muse · unavailable document cannot expose cached master links", async ({ page }) => {
+  await setup(page, "en");
+  let reads = 0;
+  await page.route("**" + api + "/*", r => ++reads === 1 ? r.fulfill({ json: ready }) :
+    r.fulfill({ status: 409, json: { detail: { code: "MUSE_MASTER_CHANGED" } } }));
+  await page.goto(target);
+  await expect(page.locator("a[download]")).toBeVisible();
+  await page.getByRole("link", { name: "All account tests" }).click();
+  await expect(page.getByRole("textbox", { name: "New test prompt" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("alert")).toContainText("saved data changed");
+  await expect(page.locator("a[download], a[href*='exportMaster']")).toHaveCount(0);
+});

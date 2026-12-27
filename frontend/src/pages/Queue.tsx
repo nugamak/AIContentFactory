@@ -443,7 +443,7 @@ export function Queue() {
           </QueryView>
         </Card>
 
-        <Card title={x.demoPipeline} actions={<DemoBadge short />}>
+        {!requestedJob && <Card title={x.demoPipeline} actions={<DemoBadge short />}>
           <div className="stack">
             <JobStepper
               label={x.demoPipelineLabel}
@@ -458,7 +458,7 @@ export function Queue() {
             />
             <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.demoNote}</p>
           </div>
-        </Card>
+        </Card>}
       </div>
     </>
   );
