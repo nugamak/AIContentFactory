@@ -6,6 +6,7 @@ import { DestinationResults, type PreviewSelection } from "../components/Destina
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "./AccountContext";
 import { type ControlItem, useControl } from "./control";
+import { ControlStory, hasStory } from "./ControlStory";
 import "./control.css";
 
 function clock(at: string | null, zone: string | null, locale: string) {
@@ -14,7 +15,7 @@ function clock(at: string | null, zone: string | null, locale: string) {
   catch { return "—"; }
 }
 const job = (r:ControlItem) => r.errors[0] ?? r.jobs[0];
-type Panel = { slug: string; kind: "details" } | { slug: string; kind: "videos"; accountId: string };
+type Panel = { slug: string; kind: "details"; accountId?: string } | { slug: string; kind: "videos"; accountId: string };
 
 // Keep the viewer's lifetime inside the open row. Filtering it out or changing
 // accounts must stop the player, even if the cached results are still fresh.
@@ -34,11 +35,11 @@ export function ControlCenter() {
   const [attention,only] = useState(false);
   const [reverse,flip] = useState(false);
   const [panel,expand] = useState<Panel | null>(null);
-  const videoButton = useRef<HTMLButtonElement>(null);
+  const panelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    // At the end of the scrollable list the lazy preview can start entirely
-    // below the fold. Reveal it once on opening, never on a snapshot refresh.
-    if (panel?.kind === "videos") videoButton.current?.scrollIntoView({block:"nearest"});
+    // Keep the toggle and start of its panel in view, even on the last row.
+    // Never scroll on a snapshot refresh.
+    if (panel) panelButton.current?.scrollIntoView({block:"nearest"});
   }, [panel]);
   const [picked,pick] = useState<string[]>([]);
   const [plan,preview] = useState("");
@@ -95,8 +96,10 @@ export function ControlCenter() {
     {rows.length===0 && <p>{l("Нет подходящих профилей","No matching profiles")}</p>}
     {rows.map((r,i)=>{
       const account=profiles.get(r.slug), current=job(r);
-      const active=panel?.kind==="details" && panel.slug===r.slug;
+      const active=panel?.kind==="details" && panel.slug===r.slug && panel.accountId===account?.id;
+      const bound=hasStory(r);
       const showing=panel?.kind==="videos" && panel.slug===r.slug && panel.accountId===account?.id;
+      const detailsId="control-details-"+r.slug;
       const videosId="control-videos-"+r.slug;
       const videosLabel=l("Готовые видео","Ready videos");
       const checklist=selected.includes(r);
@@ -109,12 +112,15 @@ export function ControlCenter() {
             <input type="checkbox" checked={checklist} aria-label={r.name} onChange={()=>{
               pick(checklist?picked.filter(x=>x!==r.slug):[...picked,r.slug]);check(false);
             }}/>
-            <button aria-expanded={active} onClick={()=>expand(active ? null : {kind:"details",slug:r.slug})}>
+            <button type="button" ref={active ? panelButton : null}
+              aria-expanded={active} aria-controls={active ? detailsId : undefined}
+              onKeyDown={e=>{if(active && e.key==="Escape") expand(null);}}
+              onClick={()=>expand(active ? null : {kind:"details",slug:r.slug,accountId:account?.id})}>
               <div>{r.name}<small>{account?.niche||r.slug}</small></div><ChevronRight size={14}/></button>
             <div className="kd-state">{state(r)}<small>{current?.stage || "—"}</small></div>
             {layout===2 ? <div className="kd-chain">{stages.length?stages.map(j=>
               <span key={j.job_id}>{j.stage}<small>{j.state}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
-              <div>{r.workflow_id || "Daily"} · {r.version_id ?? "—"}<small>{platform || l("Нет сведений о каналах","Channels unknown")}</small></div>}
+              <div>{bound ? "Daily · v"+r.version_id : (r.workflow_id || "Daily")+" · "+(r.version_id ?? "—")}<small>{platform || l("Нет сведений о каналах","Channels unknown")}</small></div>}
             <div title={ops}><small>{ops}</small>{r.daily_goal} / {r.masters_ready ?? "—"} / {r.confirmed_deliveries ?? "—"}</div>
             <div><small>{when}</small>{clock(r.next_run_at,r.timezone,locale)}</div>
           </div>
@@ -122,7 +128,7 @@ export function ControlCenter() {
             <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}>
               Workflow Studio <ChevronRight size={14}/>
             </Link>
-            {account && <button type="button" ref={showing ? videoButton : null}
+            {account && <button type="button" ref={showing ? panelButton : null}
               aria-label={videosLabel+" · "+r.name}
               aria-expanded={showing} aria-controls={showing ? videosId : undefined}
               onKeyDown={e=>{if(showing && e.key==="Escape") expand(null);}}
@@ -134,17 +140,26 @@ export function ControlCenter() {
             onKeyDown={e=>{
               if(e.key==="Escape" && !e.defaultPrevented && !document.fullscreenElement) {
                 e.preventDefault();
-                videoButton.current?.focus();
+                panelButton.current?.focus();
                 expand(null);
               }
             }}>
             <Videos key={account.id} account={account} />
           </div>}
-          {active && <div className="kd-inspect">
-            <strong>{r.slug} · {r.workflow_id ?? unknown} / {r.version_id ?? "—"}</strong>
+          {active && <div id={detailsId} className="kd-inspect" onKeyDown={e=>{
+            if(e.key==="Escape" && !e.defaultPrevented) {
+              e.preventDefault();
+              panelButton.current?.focus();
+              expand(null);
+            }
+          }}>
+            {bound && account && r.permissions.read
+              ? <ControlStory account={account} row={r} t={l} />
+              : <strong>{r.name} · {r.workflow_id || r.version_id != null || r.workflow_sha256
+                ? l("Не удалось проверить схему Daily","Daily workflow not verified")
+                : l("Нет закреплённой схемы Daily","No bound Daily workflow")}</strong>}
             <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
             <small>{platform || "—"} · {l("Заявленные каналы и MOCK не подтверждают доставку.","Declared channels and MOCK do not confirm delivery.")}</small>
-            <p>{l("Модели и инструменты","Models and tools")} · {unknown}</p>
             {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
             {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
             <small>{l("Выберите выпуск и версию экспорта в Workflow Studio.","Choose an entry and an export version in Workflow Studio.")}</small>
