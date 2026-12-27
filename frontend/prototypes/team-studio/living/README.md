@@ -1,8 +1,16 @@
 # Living 3D guide
 
-This is an isolated study on the existing Team Studio Home screen. The default `node build.mjs` uses the empty slot and has no Three.js dependency. Only the optional build resolves the lab's local MIT Three.js 0.180.0 folder. No install or network requests at runtime. No production route, installer, queue writer, model or external asset.
+## Installed Home
 
-Run from `frontend/prototypes/team-studio` after the normal frontend setup. Set `KD_THREE_ROOT` to an existing local Three.js package directory containing its package.json, build, examples and LICENSE.
+On the standard dashboard, turn on **Copilot robot** in **Start production**. This per-browser setting (`aicf.home.robot`) defaults to off. The button opens the displayed account's existing Factory Agent in Workspace. With no account it opens Accounts. Neither action submits a task. Control Center and editor routes do not mount the guide.
+
+The runtime and reservation reader are shared in `frontend/src/guide`. The app imports the 3D renderer only when the guide is enabled, visible and allowed by the GPU and motion checks. Three.js 0.180.0 is pinned locally. Its MIT notice ships as `three.LICENSE.txt`. A failed import or WebGL context leaves a usable SVG shortcut until remount. Keyboard, reservation, motion and fallback checks are in `frontend/e2e/home-guide.spec.ts`.
+
+## Offline study
+
+Team Studio remains a separate demonstration. The default `node build.mjs` uses an empty renderer slot. The optional living build resolves the pinned package in frontend/node_modules or a local 0.180.0 directory specified by KD_THREE_ROOT. Only the study includes gesture controls and the simulated load switch. Its Copilot and mock job controls are not imported by the dashboard.
+
+Run from `frontend/prototypes/team-studio` after the normal frontend setup.
 
 ```powershell
 node --experimental-strip-types --test guideEvent.test.mjs living/motion.test.mjs
@@ -13,13 +21,13 @@ $env:STUDIO_BROWSER = "chrome"
 node living/smoke.mjs
 ```
 
-Open `out/Living.html?view=home&robot=demo` locally. Enable Orbit if it was previously hidden. The DEMO strip replays one gesture, enlarges the same canvas or changes camera-relative orientation. Choose Showcase to test the full turn. The busy switch tests the static fallback. Job reactions here are demonstrations. The document's CSP blocks connections. The real button still opens the existing Copilot panel. Try `robot=on` to check the conservative fallback with no telemetry.
+Open `out/Living.html?view=home&robot=demo` locally. Enable Orbit if it was previously hidden. The DEMO strip replays one gesture, enlarges the same canvas or changes camera-relative orientation. Choose Showcase to test the full turn. The busy switch tests the static fallback. Job reactions here are demonstrations. The document's CSP blocks connections. The button in the study opens its existing Copilot panel. Try `robot=on` to check the conservative fallback with no telemetry.
 
 ## Ownership and behavior
 
 The optional live guide reads `GET /api/workers?gpu_only=true` every 250 ms after the previous
-read finishes, only while Orbit is visible, in view, motion-enabled and outside a modal.
-The existing dashboard and Composer keep their own refresh cadence. The snapshot is specific
+read finishes, only while Orbit is visible, in view, motion-enabled and, in the study, outside a modal.
+The dashboard shares its existing recent jobs query with the guide. The snapshot is specific
 to the current installation. It contains only the configured lock name, its state (no row
 before first use), and a reservation flag. This flag covers GPU leases across accounts and
 unresolved local ComfyUI submissions, even if a worker has left. It never grants permission

@@ -1,3 +1,4 @@
+import { HomeGuide, useHomeGuide } from "../guide/HomeGuide";
 import { designPreview } from "../layout/QuickAccounts";
 import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -150,10 +151,9 @@ function NowCard() {
   );
 }
 
-function RecentJobs() {
+function RecentJobs({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const { t } = useI18n();
   const fmt = useFmt();
-  const jobs = useJobs(8);
   const d = t.dashboard;
   return (
     <Card title={d.recentJobs} icon={<ListOrdered />} flush actions={<ButtonLink to="/queue" size="sm" variant="ghost">{d.allJobs}</ButtonLink>}>
@@ -365,6 +365,8 @@ function RecentErrors() {
 
 export function Dashboard() {
   const [params] = useSearchParams();
+  const { enabled, toggle } = useHomeGuide();
+  const jobs = useJobs(8);
   const monitor = params.has("control") ? params.get("control") === "1" : designPreview;
   const { t, lang } = useI18n();
   const { accounts, target } = useCurrentAccount();
@@ -388,7 +390,12 @@ export function Dashboard() {
         <div className="btn-row">
           <ButtonLink to="/accounts" icon={<Users />} variant={target ? "default" : "primary"}>{t.nav.items.accounts}</ButtonLink>
           <ButtonLink to="/providers" icon={<Cpu />}>{t.nav.items.providers}</ButtonLink>
+          {!monitor && <button type="button" className="btn guide-toggle" role="switch" aria-checked={enabled} onClick={toggle}>
+            <span aria-hidden="true" />{d.guideToggle}
+          </button>}
         </div>
+        {enabled && !monitor && <HomeGuide key={productionAccount?.id ?? "none"} account={productionAccount}
+          jobs={jobs.data?.jobs} updated={jobs.dataUpdatedAt} />}
         {productionAccount && <div className="studio-start__account">
           <p>{lang === "ru" ? "Рабочий аккаунт" : "Production account"} <strong>{productionAccount.name}</strong></p>
           <div className="btn-row">
@@ -402,7 +409,7 @@ export function Dashboard() {
       <div className="dash-grid">
         <div className="stack">
           {!designPreview && <AccountsSummary />}
-          <RecentJobs />
+          <RecentJobs jobs={jobs} />
         </div>
         <div className="stack">
           <RecentErrors />

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStudio } from "../context";
-import { direct } from "./director.mjs";
+import { direct, watchWork } from "../../../src/guide/director.mjs";
 import "./living.css";
 
 export const living = true;
@@ -13,35 +13,6 @@ const actions = [
   ["point","Указать","Point"], ["press","Нажать","Press"],
   ["running","Работа","Working"], ["done","Готово","Success"], ["error","Ошибка","Error"],
 ];
-
-function watchWork(button, host, pause) {
-  const controller = new AbortController();
-  const on = (el, event, fn) => el.addEventListener(event, fn, {capture:true, signal:controller.signal});
-  let dragging = false;
-  function refresh() {
-    const field = document.activeElement;
-    const editing = field && !host?.contains(field) &&
-      field.matches("textarea,input,select,[contenteditable=true],[role=textbox]");
-    const playing = Array.from(document.querySelectorAll("video,audio")).some(v => !v.paused && !v.ended);
-    pause(Boolean(dragging || editing || playing || document.querySelector(
-      'dialog[open],[aria-modal=true],[role=alert]:not(:empty),.react-flow__node.dragging'
-    )));
-  }
-  on(document, "pointerdown", e => {
-    dragging = !button.closest(".orbit").contains(e.target) && !host?.contains(e.target);
-    refresh();
-  });
-  const end = () => { dragging = false; refresh(); };
-  for (const event of ["pointerup","pointercancel","dragend"]) on(window, event, end);
-  // A control losing focus during pointerdown must not end the drag.
-  window.addEventListener("blur", end, {signal: controller.signal});
-  for (const event of ["focusin","focusout","play","pause","ended","emptied"]) on(document, event, refresh);
-  const changes = new MutationObserver(refresh);
-  changes.observe(document.getElementById("root"), {childList:true, subtree:true, attributes:true,
-    attributeFilter:["open","aria-modal","role"]});
-  refresh();
-  return () => { changes.disconnect(); controller.abort(); };
-}
 
 export function Living({ target, demo, quiet, event }) {
   const { t } = useStudio();

@@ -1,6 +1,7 @@
-import { Robot } from "./Robot";
-import { living } from "./livingSlot";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import "./robot.css";
+import { Robot } from "../../src/guide/Robot";
+import { Living, living } from "./livingSlot";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   CalendarClock,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useStudio } from "./context";
 import { clipUrl, get, jobUrl, pathFor } from "./data";
-import { watchReservation } from "./reservation";
+import { useGuideMotion } from "../../src/guide/useGuideMotion";
 import { gpuGuard, knownSpend, latestDuration } from "./compose";
 
 // No inference about draft execution. Queue and Review belong to the selected account.
@@ -104,40 +105,12 @@ export function Orbit({ children }: { children: ReactNode }) {
   });
   const [looking, look] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState(false);
   const opts = new URLSearchParams(location.search);
   const robot = opts.get("robot") ?? (living ? (online ? "on" : "demo") : null);
   const demo = !online && robot === "demo";
   const liveGuide = living && online && robot === "on";
-  const suspended = !!modal || !visible || !view;
-  const [released, setReleased] = useState(false);
-  useEffect(() => {
-    if (!liveGuide || suspended) {
-      setReleased(false);
-      return;
-    }
-    return watchReservation(get, setReleased);
-  }, [liveGuide, suspended]);
-  const blocked = suspended || (!demo && (liveGuide ? !released : gpuGuard(f, Date.now())));
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let inView = false;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const refresh = () => setView(!document.hidden && inView && !reduced.matches);
-    const watcher = new IntersectionObserver(([entry]) => {
-      inView = !!entry?.isIntersecting;
-      refresh();
-    });
-    watcher.observe(el);
-    reduced.addEventListener("change", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      watcher.disconnect();
-      reduced.removeEventListener("change", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [visible]);
+  const ready = useGuideMotion(ref, visible && !modal, liveGuide ? get : undefined);
+  const blocked = !ready || (!demo && !liveGuide && gpuGuard(f, Date.now()));
   const tools = [
     { icon: Sparkles, name: "Copilot", go: () => ask() },
     { icon: Settings2, name: t("Модели", "Models"), go: () => show("models") },
@@ -155,7 +128,7 @@ export function Orbit({ children }: { children: ReactNode }) {
         >
           <div className="halo" aria-hidden="true" />
           {robot === "on" || demo ? (
-            <Robot key={a.id} disabledMotion={blocked} demo={demo} look={looking} open={() => ask()}
+            <Robot key={a.id} stage={living ? props => <Living {...props} /> : undefined} disabledMotion={blocked} demo={demo} look={looking} open={() => ask()}
               jobs={online ? f.jobs : undefined} account={a.id} observed={f.clock}/>
           ) : <div
             className="headset"

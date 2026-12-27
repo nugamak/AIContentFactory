@@ -1,15 +1,24 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { Job } from "../../src/api/types";
+import { useEffect, useId, useRef, useState, type RefObject, type ReactNode } from "react";
+import type { Job } from "../api/types";
 import { guideEvent } from "./guideEvent";
-import { Living, living } from "./livingSlot";
-import { KadrMark } from "../../src/brand/KadrDeck";
+import { KadrMark } from "../brand/KadrDeck";
 import "./robot.css";
 
+export type StageProps = {
+  target: RefObject<HTMLButtonElement | null>;
+  demo: boolean;
+  quiet: boolean;
+  event: ReturnType<typeof guideEvent>;
+};
+
 type Props = {
+  stage?: (props: StageProps) => ReactNode;
+  label?: string;
+  caption?: ReactNode;
   disabledMotion: boolean; look: number; open: () => void; demo: boolean;
   jobs?: Job[]; account: string; observed?: number;
 };
-export function Robot({disabledMotion,look,open,demo,jobs,account,observed}:Props){
+export function Robot({disabledMotion,look,open,demo,jobs,account,observed,stage,label,caption}:Props){
   const button=useRef<HTMLButtonElement>(null);
   const last=useRef<Job[]>(undefined);
   const [event,signal]=useState<ReturnType<typeof guideEvent>>("idle");
@@ -40,9 +49,9 @@ export function Robot({disabledMotion,look,open,demo,jobs,account,observed}:Prop
   const id=useId().replaceAll(":","_");
   const paint=(name:string)=>"url(#"+id+name+")";
   return <button type="button" ref={button} className="kd-bot" data-quiet={quiet}
-    data-look={look} data-event={event} onClick={open} aria-label="KadrDeck · AI Copilot"
+    data-look={look} data-event={event} onClick={open} aria-label={label ?? "KadrDeck · AI Copilot"}
     onPointerMove={e=>{
-      if(living||quiet||e.pointerType!=="mouse"||e.buttons)return;
+      if(stage||quiet||e.pointerType!=="mouse"||e.buttons)return;
       // The button is the only hit target. Five horizontal stops avoid
       // retargeting the SVG transitions on every pixel of a mouse move.
       const b=e.currentTarget;
@@ -91,7 +100,8 @@ export function Robot({disabledMotion,look,open,demo,jobs,account,observed}:Prop
       </g>
     </svg>
     <KadrMark/>
-    {living && <Living target={button} demo={demo} quiet={quiet} event={event}/>}
+    {stage?.({target:button, demo, quiet, event})}
+    {caption}
     {demo && <small>DEMO</small>}
   </button>;
 }

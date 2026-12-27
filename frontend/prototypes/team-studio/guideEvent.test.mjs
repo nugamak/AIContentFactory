@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guideEvent } from "./guideEvent.ts";
+import { guideEvent } from "../../src/guide/guideEvent.ts";
 
 const job = { id: "one", account_id: "a", attempts: 1, state: "RUNNING" };
 const done = { ...job, state: "COMPLETED" };

@@ -327,6 +327,9 @@ export const en = {
   },
   dashboard: {
     production: "Start production",
+    guideToggle: "Copilot robot",
+    openGuide: "Open assistant",
+    guideLabel: "Open assistant Copilot · {name}",
     productionDesc: "Build an original release from a brief or turn a recording into clips.",
     productGuide: "Product guide",
     title: "Dashboard",
