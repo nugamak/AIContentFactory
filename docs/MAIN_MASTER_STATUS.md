@@ -603,3 +603,31 @@ used its own source. The combined CI and installed-build results belong in the P
   design handoff, subject to their own checks. Verify saved IDs over restart,
   exact Review exports and the manual return path on a separate local profile.
   No live provider, remote worker, account authorization, new weights or release.
+
+### Offline Studio, Queue and Review integration
+
+The integration branch `codex/closed-beta-studio-recovery` preserves the three
+original heads on the same baseline. The application candidate is
+`73be57f4b43682c4d32f9b83931838f9bd9e7308` before this journal update.
+
+- [Main #365](https://github.com/nugamak/AIContentFactory/pull/365) at
+  `8eab849cf294fb65aa9d6dc3aa1b518b015d15bb` handles separate receipts for identical bytes.
+- [OSS #366](https://github.com/nugamak/AIContentFactory/pull/366) at
+  `bd734640672072b659b1070c17bbf205670dffcf` validates the response, decoded audio and
+  video timeline before registration. Respect all Retry-After values.
+- Integration change `3e5e9b6a2b85853600c548e61c12ca4123d5f0d6` exposes the first
+  interrupted GET as READ_FAILED with the existing queue retry time. The deadline
+  is null until a polling window actually starts. No permission to create or
+  manually recheck follows from this read projection.
+- [Design #367](https://github.com/nugamak/AIContentFactory/pull/367) at
+  `ee2ab7f945e1c7645adbcf4abe923d54992a8409` verifies the document and job against
+  the account before linking the exact master from Queue. No raw job receipts.
+  Missing context leads to the account list of saved tests.
+- Windows source checks passed for 66 backend cases with offline FFmpeg and
+  simulated HTTP, TypeScript, the production UI build and 30 unit tests.
+  A warning about Starlette TestClient remains. Hosted checkout SHAs, installed
+  results and remaining acceptance gates are recorded on the integration PR.
+- Next verify the packaged CPU workflow on two accounts, full restart, unknown
+  response, exact downloads and local handoff of authorized MP4 and WAV files.
+  Keep any fault-injected build separate. No live Muse connection, external server,
+  automatic approval, publishing, clean-client certification or rollout.
