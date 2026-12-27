@@ -53,6 +53,11 @@ class MuseRun(Body):
     confirmed: StrictBool
 
 
+class MuseRecheck(MuseRun):
+    job_id: Identifier
+    operation_id: Annotated[str, Field(pattern=r"^video_[A-Za-z0-9_-]{1,100}$")]
+
+
 @router.post(MUSE + "/connect")
 def muse_connect(slug: str, request: Request):
     return _call(studio_muse.connect, request.app.state.engine, request.app.state.settings, slug)
@@ -80,6 +85,14 @@ def muse_start(slug: str, doc: MuseId, body: MuseRun, request: Request):
     if not body.confirmed:
         raise HTTPException(422, "MUSE_CONFIRMATION_REQUIRED")
     return _call(studio_muse.start, request.app.state.engine, slug, doc, body.sha256)
+
+
+@router.post(MUSE + "/{doc}/recheck")
+def muse_recheck(slug: str, doc: MuseId, body: MuseRecheck, request: Request):
+    if not body.confirmed:
+        raise HTTPException(422, "MUSE_CONFIRMATION_REQUIRED")
+    return _call(studio_muse.recheck, request.app.state.engine, slug, doc, body.sha256,
+                 body.job_id, body.operation_id)
 
 
 class NewPlan(Body):

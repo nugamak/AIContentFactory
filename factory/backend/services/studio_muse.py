@@ -1,6 +1,7 @@
 """An account-pinned Studio recipe on the normal CPU worker. No live transport."""
 from collections import Counter
 from datetime import UTC, datetime
+from math import isfinite
 
 import psutil
 from sqlalchemy import select
@@ -16,9 +17,9 @@ from factory.backend.creative.replicate_result import ResultError
 from factory.backend.database.base import write_transaction
 from factory.backend.database.models import AICall, Artifact, AuditLog, Job, PipelineRun
 from factory.backend.jobs.control import kill_switch_engaged
-from factory.backend.jobs.queue import JobSpec, enqueue_in
+from factory.backend.jobs.queue import JobSpec, enqueue_in, resume_muse_read_in
 from factory.backend.jobs.retry import PermanentJobError, TransientJobError
-from factory.backend.jobs.states import ResourceClass
+from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import editdoc, service as review
 from factory.backend.services import audit, social_daily as daily, whole_review
@@ -106,6 +107,48 @@ def _call(conn, account, job_id):
                         calls.c.job_id == job_id)).one_or_none()
 
 
+def _matches(call, job, inputs):
+    return (call.provider == muse.PROVIDER and call.model == muse.MODEL
+            and call.subject_key == job.idempotency_key and call.request_sha256 == hash_payload(inputs))
+
+
+def _recheck_window(job, call, inputs):
+    """Only a timed-out acknowledged read. Never infer an old clipped Retry-After."""
+    data = job.result or {}
+    if (not call or call.state != "OUTCOME_UNKNOWN" or call.error_class != "TIMEOUT"
+            or call.success or not _matches(call, job, inputs) or data.get("review")
+            or data.get("phase") not in ("POLLING", "RECHECK_QUEUED")):
+        return None
+    deadline, after = data["poll_deadline"], data["poll_after"]
+    floor = data.get("recheck_after", after if after < deadline else None)
+    if floor is None:
+        return {"eligible": False, "available_at": None}
+    due = datetime.fromtimestamp(max(deadline, after, floor), UTC)
+    return {"eligible": utcnow() >= due, "available_at": due.isoformat()}
+
+
+def recheck(engine, slug, doc, sha, job_id, operation):
+    # Serialize stale tabs and double clicks. The ordinary Queue retry stays forbidden.
+    with write_transaction(engine) as conn:
+        account = daily._account(conn, slug)
+        plan = _plan(conn, account, doc)
+        job = conn.execute(select(jobs).where(jobs.c.id == job_id, jobs.c.account_id == account,
+                           jobs.c.stage == STAGE, jobs.c.idempotency_key == _key(account, plan.payload))).one_or_none()
+        call = _call(conn, account, job_id)
+        if (not job or job.state != JobState.FAILED or job.last_error != "PermanentJobError: MUSE_POLL_TIMEOUT"
+                or plan.digest != sha or job.payload != dict(account=account, slug=slug, doc=doc, digest=sha,
+                                                            scenario=plan.payload["scenario"])
+                or (job.result or {}).get("phase") != "POLLING" or not call
+                or (call.provider_meta or {}).get("id") != operation or not _accepted(conn, job, operation)
+                or not (_recheck_window(job, call, plan.payload["input"]) or {}).get("eligible")
+                or kill_switch_engaged(conn)):
+            daily.fail("MUSE_RECHECK_BLOCKED")
+        resume_muse_read_in(conn, job_id, operation)
+        audit.record(conn, actor="ui", action="muse.recheck", entity_type="job", entity_id=job.id,
+                     detail={"operation_id": operation, "recipe_sha256": sha})
+        return {"job_id": job.id, "account_id": account}
+
+
 def _poll_wait(job):
     """Project only a safe reason and the queue's earliest possible provider read."""
     data = job.result or {}
@@ -168,7 +211,12 @@ def read(engine, slug, doc=None):
                         Artifact.content_item_id == ref["item_id"], Artifact.pipeline_run_id == ref["run_id"],
                         Artifact.state == "COMPLETE")):
                     daily.fail("MUSE_MASTER_CHANGED")
+        recheck_info = None
+        if (op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
+                and data.get("phase") == "POLLING"):
+            recheck_info = _recheck_window(job, call, plan.payload["input"])
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
+                "recheck": recheck_info,
                 "poll_wait": _poll_wait(job) if op and phase == "POLLING" else None,
                 "counts": {k: counts[k] for k in ("create", "status", "content")},
                 "source_sha256": data.get("source_sha256"), "review": data.get("review"),
@@ -221,9 +269,7 @@ def _dispatch(ctx, tools):
         if call:
             meta = call.provider_meta or {}
             if (not meta.get("id") or not _accepted(conn, job, meta["id"])
-                    or call.provider != muse.PROVIDER or call.model != muse.MODEL
-                    or call.subject_key != job.idempotency_key
-                    or call.request_sha256 != hash_payload(inputs)):
+                    or not _matches(call, job, inputs)):
                 daily.fail("MUSE_OUTCOME_UNKNOWN")
             return meta
         if job.result:
@@ -313,7 +359,7 @@ def _attach(ctx, tools, paths, inputs, op):
         ref = whole_review.create_whole(conn, account, job_id, "MOCK · "+inputs["prompt"][:110], payload, "OWN", 1)
         state = {"phase": "MASTER", "review": ref, "source_sha256": digest}
         conn.execute(calls.update().where(calls.c.id == call.id).values(state="SUCCESS", success=True,
-                     output_sha256=digest, finished_at=now))
+                     output_sha256=digest, finished_at=now, error_class=None))
         conn.execute(jobs.update().where(jobs.c.id == job_id).values(result=state))
         return state
 
@@ -343,13 +389,35 @@ def _poll(ctx, tools, paths, inputs, operation, state):
         now = utcnow().timestamp()
         if deadline is None:
             deadline = now + POLL_WINDOW_S
-        due = min(deadline, now + exc.delay_s)
+        after = now + exc.delay_s
+        due = min(deadline, after)
         with write_transaction(ctx.engine) as conn:
             job, _ = _bound(conn, ctx)
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(
                 result={"phase": "POLLING", "poll_deadline": deadline, "poll_after": due,
+                        "recheck_after": after if isfinite(after) else None,
                         "poll_reason": str(exc), "poll_content": exc.content}))
         raise ResourceUnavailable(str(exc), retry_after_s=max(0, due - now)) from None
+
+
+def _recheck_once(ctx, tools, paths):
+    # Claim the one read before I/O. A reclaimed lease must not replay it.
+    ctx.check_cancelled()
+    with write_transaction(ctx.engine) as conn:
+        job, inputs = _bound(conn, ctx)
+        call = _call(conn, job.account_id, job.id)
+        operation = job.result["recheck_id"]
+        if (job.result["phase"] != "RECHECK_QUEUED" or not call or not operation
+                or (call.provider_meta or {}).get("id") != operation or not _accepted(conn, job, operation)
+                or not (_recheck_window(job, call, inputs) or {}).get("eligible")):
+            daily.fail("MUSE_RECHECK_BLOCKED")
+        conn.execute(jobs.update().where(jobs.c.id == job.id).values(
+            result=dict(job.result, phase="RECHECK_STARTED")))
+    try:
+        return _attach(ctx, tools, paths, inputs, operation)
+    except ResultError as exc:
+        # A pending response, further throttling or lost GET cannot reopen automatic polling.
+        raise PermanentJobError(str(exc)) from None
 
 
 @register(STAGE)
@@ -362,7 +430,10 @@ def worker(ctx):
         state = job.result or {}
         if state.get("phase") == "READY":
             return state
-        if not state.get("review"):
+        if "recheck_id" in state:
+            ctx.report_progress(deadline_in_s=180)
+            state = _recheck_once(ctx, tools, paths)
+        elif not state.get("review"):
             ctx.report_progress(deadline_in_s=180)
             meta = _dispatch(ctx, tools)
             if ctx.payload["scenario"] == "restart" and meta["session"] == _session():

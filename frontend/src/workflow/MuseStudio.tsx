@@ -18,6 +18,7 @@ type PollWait = {
 type Plan = {
   prompt: string; scenario: string; sha256: string; job_id: string | null;
   poll_wait?: PollWait | null;
+  recheck?: { eligible: boolean; available_at: string | null } | null;
   phase?: string; state?: string; operation_id?: string; source_sha256?: string;
   counts?: { create: number; status: number; content: number };
   review?: { run_id: string; item_id: string; edit_version_id: string };
@@ -36,9 +37,7 @@ function PollNotice({ wait }: { wait: PollWait }) {
     READ_FAILED: ru ? "Не удалось получить ответ" : "Could not read the response",
     RESUMING: ru ? "Возобновляем проверку" : "Resuming status checks",
   }[wait.reason];
-  const time = (iso: string) => <time dateTime={iso}>{new Date(iso).toLocaleString(locale, {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "shortOffset",
-  })}</time>;
+  const time = (iso: string) => localTime(iso, locale);
   return <Callout tone={wait.reason === "PENDING" ? "info" : "warn"} icon={<Clock3 aria-hidden />}>
     <strong>{reason}</strong>
     {wait.content && <div>{ru ? "Скачивание MP4 приостановлено." : "MP4 download paused."}</div>}
@@ -57,6 +56,12 @@ function PollNotice({ wait }: { wait: PollWait }) {
   </Callout>;
 }
 
+function localTime(iso: string, locale: string) {
+  return <time dateTime={iso}>{new Date(iso).toLocaleString(locale, {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "shortOffset",
+  })}</time>;
+}
+
 export function MuseConnection() {
   const { accounts } = useCurrentAccount();
   const { lang } = useI18n();
@@ -69,7 +74,7 @@ export function MuseConnection() {
 }
 
 export function MuseStudio({ slug, name, doc }: { slug: string; name: string; doc: string | null }) {
-  const { lang } = useI18n();
+  const { lang, locale } = useI18n();
   const t = (ru: string, en: string) => lang === "ru" ? ru : en;
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState("");
@@ -88,6 +93,10 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
   const save = useMutation({ mutationFn: () => api<{id:string}>(base, "POST", { prompt, scenario }),
     onSuccess: data => { void plans.refetch(); navigate(studio(slug) + "&doc=" + data.id); } });
   const start = useMutation({ mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }),
+    onSettled: () => active.refetch() });
+  const recheck = useMutation({ retry: false,
+    mutationFn: ({ sha256, job_id, operation_id }: Plan) => api(target + "/recheck", "POST",
+      { sha256, job_id, operation_id, confirmed: true }),
     onSettled: () => active.refetch() });
   const row = active.data;
   const options = [
@@ -142,6 +151,29 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
             "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}
           {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
             "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
+          {row.phase === "CHECK_REQUIRED" && row.operation_id && !active.isError && <div className="stack">
+            {row.recheck ? <>
+              <span>{t("Время ожидания истекло. Повторной отправки не будет.",
+                "The wait expired. The request will not be resubmitted.")}</span>
+              {row.recheck.eligible ? <div>
+                <p>{t("Проверка выполнится один раз. Если видео готово, MP4 поступит в Review.",
+                  "This checks once. If the video is ready, the MP4 will go to Review.")}</p>
+                <Button disabled={recheck.isPending} onClick={() => recheck.mutate(row)}>
+                  {t("Проверить сохранённый ID", "Check saved ID")}</Button>
+              </div> : row.recheck.available_at ? <div>
+                {t("Проверка доступна не раньше ", "Check available no earlier than ")}
+                {localTime(row.recheck.available_at, locale)}{" "}
+                <Button disabled={active.isFetching} onClick={() => void active.refetch()}>
+                  {t("Обновить состояние", "Refresh state")}</Button>
+              </div> : <span>{t("Срок ограничения неизвестен. Проверка заблокирована.",
+                "The provider delay is unknown. Checking is blocked.")}</span>}
+              {recheck.isError && <span role="alert">{t("Не удалось подтвердить проверку. Обновите состояние задания.",
+                "Could not confirm the check. Refresh the job state.")}</span>}
+            </> : <span>{t("Автоматические проверки остановлены. Повторная отправка заблокирована.",
+              "Automatic checks stopped. Resubmission is blocked.")}</span>}
+          </div>}
+          {["RECHECK_QUEUED", "RECHECK_STARTED"].includes(row.phase ?? "") &&
+            <p>{t("Проверяем сохранённый ID без новой генерации.", "Checking the saved ID without a new generation.")}</p>}
           {row.source_sha256 && <small>{t("Исходник","Source")} SHA-256 · {row.source_sha256}</small>}
           {review && master && <>
             <small>Review SHA-256 · {master.sha256}</small>

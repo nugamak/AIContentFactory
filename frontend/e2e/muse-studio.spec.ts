@@ -25,8 +25,44 @@ for (const language of ["ru", "en"] as const) {
     await page.reload();
     await expect(warning).toBeVisible();
     await expect(page.getByRole("button", { name: /Запустить тест|Start test/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Проверить сохранённый ID|Check saved ID/ })).toHaveCount(0);
     expect(methods.length).toBeGreaterThan(1);
     expect(methods.every(m => m === "GET")).toBe(true);
+  });
+
+  test("Offline Muse · recheck needs an explicit action on the saved operation · " + language, async ({ page }) => {
+    await useLanguage(page, language);
+    const id = "c".repeat(36);
+    const pins = { job_id: "1".repeat(26), operation_id: "video_saved", sha256: "2".repeat(64) };
+    const posts: unknown[] = [];
+    let eligible = false;
+    const after = "2030-01-10T23:11:12+00:00";
+    await page.route("**/api/accounts/gaming/studio/muse**", route => {
+      const request = route.request();
+      if (request.method() === "POST") {
+        posts.push([new URL(request.url()).pathname, request.postDataJSON()]);
+        return route.fulfill({ json: { job_id: pins.job_id } });
+      }
+      return route.fulfill({ json: request.url().endsWith("/" + id) ?
+        { id, version: 1, prompt: "Time out", scenario: "normal", ...pins,
+          state: posts.length ? "QUEUED" : "FAILED", phase: posts.length ? "RECHECK_QUEUED" : "CHECK_REQUIRED",
+          recheck: posts.length ? null : { eligible, available_at: after } } :
+        { plans: [], connected: true, mode: "MOCK" } });
+    });
+    await page.goto("/a/gaming/workflow-studio?view=muse&doc=" + id);
+    const check = page.getByRole("button", { name: /Проверить сохранённый ID|Check saved ID/ });
+    await expect(page.locator("time[datetime='" + after + "']")).toBeVisible();
+    await expect(check).toHaveCount(0);
+    eligible = true;
+    await page.getByRole("button", { name: /Обновить состояние|Refresh state/ }).click();
+    await expect(check).toBeVisible();
+    await page.reload();
+    await expect(check).toBeVisible();
+    expect(posts).toHaveLength(0);
+    await check.click();
+    await expect(page.getByText(/Проверяем сохранённый ID|Checking the saved ID/)).toBeVisible();
+    await expect(check).toHaveCount(0);
+    expect(posts).toEqual([["/api/accounts/gaming/studio/muse/" + id + "/recheck", { ...pins, confirmed: true }]]);
   });
 
   test("Offline Muse · polling notices survive reload and stop at the deadline · " + language, async ({ page }) => {

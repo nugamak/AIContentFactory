@@ -502,6 +502,18 @@ def cancel_in(conn: Connection, job_id: str, *, reason: str = "cancelled", now: 
     return True
 
 
+def resume_muse_read_in(conn: Connection, job_id: str, operation: str) -> None:
+    """Only Studio can authorize a read on its verified timeout, inside the same write transaction."""
+    row = conn.execute(select(_jobs.c.state, _jobs.c.stage, _jobs.c.result).where(_jobs.c.id == job_id)).one()
+    if row.stage != "creative.studio.muse_mock" or row.state != S.FAILED or (row.result or {}).get("phase") != "POLLING":
+        raise InvalidTransition(row.state, S.QUEUED)
+    check_transition(row.state, S.QUEUED)
+    now = utcnow()
+    conn.execute(update(_jobs).where(_jobs.c.id == job_id).values(
+        state=S.QUEUED.value, next_attempt_at=now, finished_at=None, updated_at=now,
+        last_error=None, error_class=None, result=dict(row.result, phase="RECHECK_QUEUED", recheck_id=operation)))
+
+
 def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, now: datetime | None = None) -> None:
     """``JobQueue.requeue`` on the caller's open write transaction (DECISIONS S2.2-QUEUE)."""
     now = now or utcnow()
