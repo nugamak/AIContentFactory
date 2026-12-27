@@ -1,18 +1,43 @@
 """Muse Video 2 JSON / MP4 boundary. This beta provides only a local HTTP transport."""
 import json
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 import re
 
 import httpx
 
 from factory.backend.core import ffmpeg
-from factory.backend.core.ids import new_ulid, sha256_hex
+from factory.backend.core.ids import new_ulid, sha256_hex, utcnow
 from factory.backend.core.money import Money
 from factory.backend.creative.replicate_result import ResultError
 
 MODEL = "muse-video-2.0"
 PROVIDER = "meta-muse-mock"
 MAX_BYTES = 16 * 1024 * 1024
+POLL_SECONDS = 15
+
+
+class PollLater(ResultError):
+    """Only for a GET on an acknowledged video. Never retry a create here."""
+
+    def __init__(self, reason: str, delay_s: float = POLL_SECONDS):
+        super().__init__(reason)
+        self.delay_s = delay_s
+
+
+def _retry_delay(value: str) -> float:
+    # Avoid a tight loop even on a zero, stale or malformed Retry-After.
+    value = value.strip()
+    if value.isascii() and value.isdecimal():
+        digits = value.lstrip("0") or "0"
+        return max(POLL_SECONDS, int(digits)) if len(digits) <= 9 else float("inf")
+    try:
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is not None:
+            return max(POLL_SECONDS, (when - utcnow()).total_seconds())
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return POLL_SECONDS
 
 
 def inputs(prompt: str, ratio: str) -> dict:
@@ -79,6 +104,8 @@ class MuseVideo:
             with httpx.Client(transport=self.transport, base_url="https://muse.invalid",
                               trust_env=False, follow_redirects=False) as client:
                 with client.stream("GET" if body is None else "POST", path, json=body) as r:
+                    if body is None and r.status_code in (429, 503):
+                        raise PollLater(f"MUSE_GET_{r.status_code}", _retry_delay(r.headers.get("Retry-After", "")))
                     mime = r.headers.get("content-type", "").split(";")[0]
                     if r.status_code != 200 or mime != ("video/mp4" if video else "application/json"):
                         raise ResultError("MUSE_INVALID_RESPONSE")
@@ -107,7 +134,7 @@ class MuseVideo:
         if not isinstance(row, dict) or (row.get("id"), row.get("object"), row.get("model")) != (prediction, "video", MODEL):
             raise ResultError("MUSE_OPERATION_CHANGED")
         if row.get("status") in ("queued", "in_progress"):
-            raise ResultError("MUSE_PENDING")
+            raise PollLater("MUSE_PENDING")
         if (row.get("status") != "completed" or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or sha256_hex(inputs["prompt"].encode()) != prompt_hash
                 or row.get("size") != "720x1280" or row.get("seconds") != "15"):
