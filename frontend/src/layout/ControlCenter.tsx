@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Boxes, ChevronRight, LayoutGrid, ListFilter, Search, Table2 } from "lucide-react";
+import { Boxes, ChevronRight, Film, LayoutGrid, ListFilter, Search, Table2 } from "lucide-react";
+import type { Account } from "../api/types";
+import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "./AccountContext";
 import { type ControlItem, useControl } from "./control";
@@ -12,6 +14,15 @@ function clock(at: string | null, zone: string | null, locale: string) {
   catch { return "—"; }
 }
 const job = (r:ControlItem) => r.errors[0] ?? r.jobs[0];
+type Panel = { slug: string; kind: "details" } | { slug: string; kind: "videos"; accountId: string };
+
+// Keep the viewer's lifetime inside the open row. Filtering it out or changing
+// accounts must stop the player, even if the cached results are still fresh.
+function Videos({ account }: { account: Account }) {
+  const [selection, select] = useState<PreviewSelection | null>(null);
+  return <DestinationResults compact account={account} selection={selection} select={select} />;
+}
+
 export function ControlCenter() {
   const {lang,locale,t} = useI18n(), ru = lang === "ru";
   const l = (a:string,b:string) => ru ? a : b;
@@ -22,7 +33,13 @@ export function ControlCenter() {
   const [group,by] = useState(0);
   const [attention,only] = useState(false);
   const [reverse,flip] = useState(false);
-  const [detail,expand] = useState("");
+  const [panel,expand] = useState<Panel | null>(null);
+  const videoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // At the end of the scrollable list the lazy preview can start entirely
+    // below the fold. Reveal it once on opening, never on a snapshot refresh.
+    if (panel?.kind === "videos") videoButton.current?.scrollIntoView({block:"nearest"});
+  }, [panel]);
   const [picked,pick] = useState<string[]>([]);
   const [plan,preview] = useState("");
   const [review,check] = useState(false);
@@ -31,11 +48,11 @@ export function ControlCenter() {
     <Link to="/accounts">{t.nav.items.accounts}</Link></p>;
   const { items, checked, paused } = view.data;
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
-  const names = new Map(accounts.map(a=>[a.slug,a.niche]));
+  const profiles = new Map(accounts.map(a=>[a.slug,a]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
   const state = (r:ControlItem) => paused || r.status === "PAUSED" ? l("Пауза","Paused") : r.errors.length ? l("Внимание","Attention") :
     job(r)?.state ?? (r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled"));
-  const keys = (r:ControlItem) => [r.name,names.get(r.slug),r.social_profiles.map(p=>p.platform).sort().join(" + "),r.workflow_id,state(r)];
+  const keys = (r:ControlItem) => [r.name,profiles.get(r.slug)?.niche,r.social_profiles.map(p=>p.platform).sort().join(" + "),r.workflow_id,state(r)];
   const key = (r:ControlItem) => keys(r)[group] || "—";
   const all = [...items.values()];
   const rows = all.filter(r => (!attention || r.errors.length) && [...keys(r),r.slug,job(r)?.stage].join(" ")
@@ -77,7 +94,11 @@ export function ControlCenter() {
     <div className={"kd-rows layout"+layout}>
     {rows.length===0 && <p>{l("Нет подходящих профилей","No matching profiles")}</p>}
     {rows.map((r,i)=>{
-      const active=detail===r.slug, current=job(r);
+      const account=profiles.get(r.slug), current=job(r);
+      const active=panel?.kind==="details" && panel.slug===r.slug;
+      const showing=panel?.kind==="videos" && panel.slug===r.slug && panel.accountId===account?.id;
+      const videosId="control-videos-"+r.slug;
+      const videosLabel=l("Готовые видео","Ready videos");
       const checklist=selected.includes(r);
       const stages=[...r.errors,...r.jobs];
       const platform=r.social_profiles.map(p=>p.platform+" ×"+p.count+" "+p.kind).join(" · ");
@@ -88,8 +109,8 @@ export function ControlCenter() {
             <input type="checkbox" checked={checklist} aria-label={r.name} onChange={()=>{
               pick(checklist?picked.filter(x=>x!==r.slug):[...picked,r.slug]);check(false);
             }}/>
-            <button aria-expanded={active} onClick={()=>expand(active?"":r.slug)}>
-              <div>{r.name}<small>{names.get(r.slug)||r.slug}</small></div><ChevronRight size={14}/></button>
+            <button aria-expanded={active} onClick={()=>expand(active ? null : {kind:"details",slug:r.slug})}>
+              <div>{r.name}<small>{account?.niche||r.slug}</small></div><ChevronRight size={14}/></button>
             <div className="kd-state">{state(r)}<small>{current?.stage || "—"}</small></div>
             {layout===2 ? <div className="kd-chain">{stages.length?stages.map(j=>
               <span key={j.job_id}>{j.stage}<small>{j.state}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
@@ -101,6 +122,23 @@ export function ControlCenter() {
             <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}>
               Workflow Studio <ChevronRight size={14}/>
             </Link>
+            {account && <button type="button" ref={showing ? videoButton : null}
+              aria-label={videosLabel+" · "+r.name}
+              aria-expanded={showing} aria-controls={showing ? videosId : undefined}
+              onKeyDown={e=>{if(showing && e.key==="Escape") expand(null);}}
+              onClick={()=>expand(showing ? null : {kind:"videos",slug:r.slug,accountId:account.id})}>
+              <Film size={15} aria-hidden/>{videosLabel}
+            </button>}
+          </div>}
+          {showing && account && r.permissions.read && <div id={videosId} className="kd-videos"
+            onKeyDown={e=>{
+              if(e.key==="Escape" && !e.defaultPrevented && !document.fullscreenElement) {
+                e.preventDefault();
+                videoButton.current?.focus();
+                expand(null);
+              }
+            }}>
+            <Videos key={account.id} account={account} />
           </div>}
           {active && <div className="kd-inspect">
             <strong>{r.slug} · {r.workflow_id ?? unknown} / {r.version_id ?? "—"}</strong>
