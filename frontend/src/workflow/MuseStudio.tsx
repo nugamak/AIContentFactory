@@ -9,7 +9,7 @@ import { MuseMaster, museRoot as root, museStudio as studio, validDoc, type Muse
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import "./export.css";
 
-type List = { connected: boolean; plans: { id: string; prompt: string }[] };
+type List = { account_id: string; mode: "MOCK"; connected: boolean; plans: { id: string; prompt: string }[] };
 type PollWait = {
   reason: "PENDING" | "HTTP_429" | "HTTP_503" | "READ_FAILED" | "RESUMING";
   content: boolean;
@@ -55,6 +55,24 @@ function PollNotice({ wait }: { wait: PollWait }) {
   </Callout>;
 }
 
+function RunProgress({ row }: { row: Plan }) {
+  const { lang, t } = useI18n();
+  const ru = lang === "ru";
+  if (row.state === "COMPLETED") return null; // Only the verified master below can announce readiness.
+  if (row.state === "CANCELLED") return <strong>{ru ? "Задание отменено" : "Job cancelled"}</strong>;
+  if (row.state === "FAILED" || row.state === "DEAD_LETTER") {
+    return <div className="stack-sm">
+      <strong>{t.enums.jobState[row.state]}</strong>
+      <small translate="no">{row.phase} · {row.state}</small>
+    </div>;
+  }
+  if (row.phase === "POLLING" && row.poll_wait) return <PollNotice wait={row.poll_wait} />;
+  if (row.phase === "MASTER") return <strong>{ru ? "Подготовка мастера для Review" : "Preparing the master for Review"}</strong>;
+  if (row.phase === "WAIT_RESTART") return <strong>{ru ? "Нужен перезапуск" : "Restart required"}</strong>;
+  if (row.phase === "SUBMITTING") return <strong>{ru ? "Отправляем запрос симулятору" : "Sending request to the simulator"}</strong>;
+  return <strong>{(row.state && t.enums.jobState[row.state]) || (ru ? "Статус уточняется" : "Checking status")}</strong>;
+}
+
 function localTime(iso: string, locale: string) {
   return <time dateTime={iso}>{new Date(iso).toLocaleString(locale, {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "shortOffset",
@@ -88,7 +106,13 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
   const base = root(slug);
   const target = base + "/" + encodeURIComponent(doc ?? "");
   const plans = useQuery({ queryKey: ["muse", slug], enabled: !doc, refetchOnMount: "always",
-    queryFn: ({ signal }) => api<List>(base, "GET", undefined, { signal }), retry: false });
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const data = await api<List>(base, "GET", undefined, { signal });
+      if (data.account_id !== account?.id || data.mode !== "MOCK")
+        throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
+      return data;
+    } });
   const active = useQuery({ queryKey: ["muse", slug, doc], enabled: !!doc && validDoc(doc), retry: false,
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
@@ -124,6 +148,7 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     onSettled: () => active.refetch() });
   const row = active.isSuccess && active.isFetchedAfterMount ? active.data : undefined;
   const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
+  const stopped = ["COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"].includes(row?.state ?? "");
   const conflict = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && row.blocking_reason === "SOURCE_CONFLICT";
   const options = [
     ["normal", t("Обычный запуск", "Normal run")],
@@ -212,16 +237,12 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
             <div><Button variant="primary" disabled={start.isPending || active.isFetching || start.isError} onClick={() => start.mutate(row.sha256)}>
               {t("Запустить тест", "Start test")}</Button></div>
           </> : <>
-            {row.phase === "POLLING" && row.poll_wait
-              ? <PollNotice wait={row.poll_wait} />
-              : row.state === "COMPLETED" && row.phase === "READY" && row.review && row.master
-              ? <strong>{t("Мастер готов к проверке", "Master ready for review")}</strong>
-              : <strong>{row.phase} · {row.state}</strong>}
+            <RunProgress row={row} />
             <MuseMaster slug={slug} row={row} />
             <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id, museDoc: doc! })}>
               Queue · {row.job_id}</ButtonLink></div>
             {row.operation_id && <code>{row.operation_id}</code>}
-            {row.phase === "WAIT_RESTART" && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
+            {row.phase === "WAIT_RESTART" && !stopped && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
               "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}
             {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
               "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
@@ -229,7 +250,7 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
               "Файл уже есть в этом аккаунте. Проверьте происхождение и права на исходник. Мастер для этого задания не создан.",
               "This file already exists in this account. Check its origin and source rights. No master was created for this job.")}</p>}
             {!conflict && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
-              {row.recheck ? <>
+              {row.state === "FAILED" && row.recheck ? <>
                 <span>{t("Время ожидания истекло. Повторной отправки не будет.",
                   "The wait expired. The request will not be resubmitted.")}</span>
                 {row.recheck.eligible ? <div>
@@ -247,7 +268,7 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
               </> : <span>{t("Автоматические проверки остановлены. Повторная отправка заблокирована.",
                 "Automatic checks stopped. Resubmission is blocked.")}</span>}
             </div>}
-            {["RECHECK_QUEUED", "RECHECK_STARTED"].includes(row.phase ?? "") &&
+            {!stopped && ["RECHECK_QUEUED", "RECHECK_STARTED"].includes(row.phase ?? "") &&
               <p>{t("Проверяем сохранённый ID без новой генерации.", "Checking the saved ID without a new generation.")}</p>}
           </>}
           <small>SHA-256 · {row.sha256}</small>

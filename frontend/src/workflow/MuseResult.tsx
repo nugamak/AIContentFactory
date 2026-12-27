@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { Job } from "../api/types";
+import type { Job, JobState } from "../api/types";
 import { Button, ButtonLink, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
@@ -13,7 +13,7 @@ export const validDoc = (value: string) => /^[a-f0-9]{36}$/.test(value);
 
 export type MuseResult = {
   account_id: string; id: string; job_id: string | null; mode: "MOCK";
-  phase?: string; state?: string;
+  phase?: string; state?: JobState;
   review?: { run_id: string; item_id: string; edit_version_id: string } | null;
   master?: { id: string; sha256: string } | null;
 };
@@ -22,13 +22,18 @@ const ulid = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 export function MuseMaster({ slug, row }: { slug: string; row: MuseResult }) {
   const { lang } = useI18n();
   const { review, master } = row;
-  if (row.state !== "COMPLETED" || row.phase !== "READY" || !review || !master ||
+  if (row.state !== "COMPLETED") return null;
+  if (row.phase !== "READY" || !review || !master ||
       ![review.run_id, review.item_id, review.edit_version_id, master.id].every(id => ulid.test(id)) ||
-      !/^[a-f0-9]{64}$/.test(master.sha256)) return null;
+      !/^[a-f0-9]{64}$/.test(master.sha256)) {
+    return <span role="alert">{lang === "ru" ? "Мастер не подтверждён. Откройте сохранённый тест ещё раз." :
+      "Master not verified. Reopen the saved test."}</span>;
+  }
   const target = new URLSearchParams({
     run: review.run_id, clip: review.item_id, exportEdit: review.edit_version_id, exportMaster: master.id,
   });
   return <>
+    <strong>{lang === "ru" ? "Мастер готов к проверке" : "Master ready for review"}</strong>
     <small>Review SHA-256 · {master.sha256}</small>
     <div className="row wrap">
       <ButtonLink variant="primary" to={accountPath(slug, "review") + "?" + target}>

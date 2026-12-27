@@ -27,7 +27,7 @@ async function setup(page: Page, lang: "ru" | "en") {
   await useLanguage(page, lang);
   await page.route("**/api/accounts", r => r.fulfill({ json: accounts }));
   await page.route("**/api/queue/jobs?*", r => r.fulfill({ json: { jobs: [task] } }));
-  await page.route("**" + api, r => r.fulfill({ json: { connected: true, plans: [] } }));
+  await page.route("**" + api, r => r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true, plans: [] } }));
 }
 
 for (const lang of ["ru", "en"] as const) {
@@ -154,12 +154,12 @@ test("Muse · late save cannot switch accounts or transfer a draft", async ({ pa
   const gate = new Promise<void>(resolve => { release = resolve; });
   let saves = 0;
   await page.route("**" + api, async r => {
-    if (r.request().method() === "GET") return r.fulfill({json: { connected: true, plans: [] }});
+    if (r.request().method() === "GET") return r.fulfill({json: { account_id: "A", mode: "MOCK", connected: true, plans: [] }});
     saves++;
     await gate;
     await r.fulfill({ json: { id: doc, payload: { account_id: "A" } } });
   });
-  await page.route("**/api/accounts/food/studio/muse", r => r.fulfill({json: {connected: true, plans: []}}));
+  await page.route("**/api/accounts/food/studio/muse", r => r.fulfill({json: { account_id: "B", mode: "MOCK", connected: true, plans: []}}));
   await page.goto(view);
   const input = page.getByRole("textbox", { name: "New test prompt" });
   await input.fill("Gaming only");
@@ -185,7 +185,7 @@ test("Muse · switching from a pinned run keeps only the mode", async ({ page })
   const requests: string[] = [];
   await page.route("**/api/accounts/food/studio/muse**", r => {
     requests.push(r.request().method() + " " + new URL(r.request().url()).pathname);
-    return r.fulfill({json: { connected: false, plans: [] }});
+    return r.fulfill({json: { account_id: "B", mode: "MOCK", connected: false, plans: [] }});
   });
   await page.goto(target);
   await expect(page.locator("a[download]")).toBeVisible();
@@ -216,7 +216,7 @@ test("Muse · lost save retains the prompt and refreshes the list without resubm
   let saved = 0;
   await page.route("**" + api, r => {
     if (r.request().method() === "POST") { saved++; return r.abort(); }
-    return r.fulfill({ json: { connected: true, plans: saved ? [{ id: doc, prompt: ready.prompt }] : [] } });
+    return r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true, plans: saved ? [{ id: doc, prompt: ready.prompt }] : [] } });
   });
   await page.goto(view);
   const input = page.getByRole("textbox", { name: "New test prompt" });
@@ -240,4 +240,80 @@ test("Muse · unavailable document cannot expose cached master links", async ({ 
   await page.goBack();
   await expect(page.getByRole("alert")).toContainText("saved data changed");
   await expect(page.locator("a[download], a[href*='exportMaster']")).toHaveCount(0);
+});
+
+for (const language of ["ru", "en"] as const) {
+  test("Muse · localized progress distinguishes a source from a finished master · " + language, async ({ page }) => {
+    await setup(page, language);
+    const ru = language === "ru";
+    let state = "QUEUED", phase = "QUEUED";
+    const methods: string[] = [];
+    await page.route("**" + api + "/*", r => {
+      methods.push(r.request().method());
+      return r.fulfill({ json: { ...ready, state, phase, review: phase === "MASTER" ? review : null,
+        master: null, operation_id: "saved-op", recheck: phase === "CHECK_REQUIRED" ? { eligible: true } : null } });
+    });
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.goto(target);
+    const live = page.locator("main [aria-live='polite']");
+    await expect(live).toContainText(ru ? "В очереди" : "Queued");
+    await expect(live).not.toContainText("QUEUED · QUEUED");
+    phase = "MASTER";
+    state = "WAITING_RESOURCE";
+    await page.reload();
+    await expect(live).toContainText(ru ? "Подготовка мастера" : "Preparing the master");
+    await expect(page.locator("a[download]")).toHaveCount(0);
+    state = "CANCELLED";
+    await page.reload();
+    await expect(live).toContainText(ru ? "отменено" : "cancelled");
+    await expect(live).not.toContainText(ru ? "Подготовка мастера" : "Preparing the master");
+    await expect(page.locator("a[download]")).toHaveCount(0);
+    // Even a stale eligibility flag must not revive a cancelled operation.
+    phase = "CHECK_REQUIRED";
+    await page.reload();
+    await expect(live).toContainText(ru ? "Автоматические проверки остановлены" : "Automatic checks stopped");
+    await expect(live.getByRole("button")).toHaveCount(0);
+    state = "COMPLETED";
+    phase = "READY";
+    await page.reload();
+    await expect(live).toContainText(ru ? "Мастер не подтверждён" : "Master not verified");
+    await expect(page.locator("a[download], a[href*='exportMaster']")).toHaveCount(0);
+    expect(methods.every(m => m === "GET")).toBe(true);
+  });
+}
+
+test("Muse · ignore an account or mode mismatch before rendering a saved prompt", async ({ page }) => {
+  await setup(page, "en");
+  const scopes = [
+    { account_id: "B", mode: "MOCK" },
+    { account_id: "A", mode: "LIVE" },
+    { account_id: "A", mode: "MOCK" },
+  ];
+  let finishSecond!: () => void;
+  const secondRead = new Promise<void>(resolve => { finishSecond = resolve; });
+  const methods: string[] = [];
+  await page.route("**" + api, async r => {
+    const scope = scopes[methods.length];
+    methods.push(r.request().method());
+    if (methods.length === 2) await secondRead;
+    return r.fulfill({ json: { ...scope, connected: true, plans: [{ id: doc, prompt: ready.prompt }] } });
+  });
+  await page.goto(view);
+  const retry = page.getByRole("button", { name: "Refresh state" });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText(ready.prompt)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save version" })).toHaveCount(0);
+  // Starting the request does not mean React has replaced the first error.
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => methods.length).toBe(2);
+    await expect(page.locator("main [role=status]")).toHaveText("Loading…");
+  } finally { finishSecond(); }
+  await expect(page.getByRole("alert")).toContainText("saved data changed");
+  await expect(retry).toBeEnabled();
+  await expect(page.getByText(ready.prompt)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save version" })).toHaveCount(0);
+  await retry.press("Enter");
+  await expect(page.getByRole("link", { name: ready.prompt })).toHaveAttribute("href", target);
+  expect(methods).toEqual(["GET", "GET", "GET"]);
 });
