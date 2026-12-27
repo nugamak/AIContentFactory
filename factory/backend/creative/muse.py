@@ -1,12 +1,15 @@
 """Muse Video 2 JSON / MP4 boundary. This beta provides only a local HTTP transport."""
 import json
 from email.utils import parsedate_to_datetime
+from math import isclose
 from pathlib import Path
 import re
+from tempfile import NamedTemporaryFile
 
 import httpx
 
 from factory.backend.core import ffmpeg
+from factory.backend.core.atomic import move_no_overwrite
 from factory.backend.core.ids import new_ulid, sha256_hex, utcnow
 from factory.backend.core.money import Money
 from factory.backend.creative.replicate_result import ResultError
@@ -29,6 +32,9 @@ class PollLater(ResultError):
 def _retry_delay(value: str) -> float:
     # Avoid a tight loop even on a zero, stale or malformed Retry-After.
     value = value.strip()
+    # Intermediaries can fold repeated numeric fields. Keep HTTP dates intact.
+    if re.fullmatch(r"[0-9]+(?:\s*,\s*[0-9]+)+", value):
+        return max(_retry_delay(item) for item in value.split(","))
     if value.isascii() and value.isdecimal():
         digits = value.lstrip("0") or "0"
         return max(POLL_SECONDS, int(digits)) if len(digits) <= 9 else float("inf")
@@ -88,6 +94,58 @@ def simulator(ctx, tools, expected, record):
     return httpx.MockTransport(handler)
 
 
+def _unique_fields(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ResultError("MUSE_INVALID_RESPONSE")
+    return row
+
+
+def _reject_constant(_):
+    raise ResultError("MUSE_INVALID_RESPONSE")
+
+
+def _check_media(probe: Path, path: Path) -> None:
+    # Bound decoding to the short beta signal. A faststart MP4 can report all
+    # 360 frames and 15 seconds even when the tail of mdat is missing.
+    result = ffmpeg.run(probe, [
+        "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-threads", "2",
+        "-max_pixels", "1048576", "-read_intervals", "%+#4096", "-show_entries",
+        "stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames,sample_rate:"
+        "stream_side_data=rotation:format=duration:frame=media_type,pts_time,nb_samples",
+        "-of", "json", str(path),
+    ], timeout=15)
+    # ffprobe can log decode errors while still exiting with zero.
+    if not result.ok or result.stderr.strip():
+        raise ResultError("MUSE_MEDIA_MISMATCH")
+    try:
+        info = json.loads(result.stdout)
+        tracks = {s["codec_type"]: s for s in info["streams"]}
+        v, a = tracks["video"], tracks["audio"]
+        if (len(info["streams"]) != 2 or v["codec_name"] != "h264" or a["codec_name"] != "aac"
+                or (v["width"], v["height"], v["avg_frame_rate"], v["nb_frames"]) != (720, 1280, "24/1", "360")
+                or any(tag.get("rotation", 0) for tag in v.get("side_data_list", []))
+                or float(info["format"]["duration"]) != 15):  # exact, as in whole_review
+            raise ResultError("MUSE_MEDIA_MISMATCH")
+        # Check both clocks independently of stream order. Allow 1 ms timestamp
+        # rounding and less than one video frame of AAC padding at the end.
+        rate = int(a["sample_rate"])
+        frames = samples = 0
+        for frame in info["frames"]:
+            video = frame["media_type"] == "video"
+            expected = frames / 24 if video else samples / rate
+            if not isclose(float(frame["pts_time"]), expected, abs_tol=0.001):
+                raise ResultError("MUSE_MEDIA_MISMATCH")
+            if video:
+                frames += 1
+            else:
+                samples += frame["nb_samples"]
+        if frames != 360 or not 15 <= samples / rate < 15 + 1 / 24:
+            raise ResultError("MUSE_MEDIA_MISMATCH")
+    except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        raise ResultError("MUSE_MEDIA_MISMATCH") from None
+
+
 class MuseVideo:
     provider = PROVIDER
     model = MODEL
@@ -103,26 +161,41 @@ class MuseVideo:
         cap = MAX_BYTES if video else 64 * 1024
         try:
             with httpx.Client(transport=self.transport, base_url="https://muse.invalid",
-                              trust_env=False, follow_redirects=False) as client:
+                              headers={"Accept-Encoding": "identity"}, trust_env=False, follow_redirects=False) as client:
                 with client.stream("GET" if body is None else "POST", path, json=body) as r:
                     if body is None and r.status_code in (429, 503):
-                        raise PollLater(f"MUSE_GET_{r.status_code}", _retry_delay(r.headers.get("Retry-After", "")),
-                                        content=video)
-                    mime = r.headers.get("content-type", "").split(";")[0]
-                    if r.status_code != 200 or mime != ("video/mp4" if video else "application/json"):
+                        delays = (_retry_delay(v) for v in r.headers.get_list("retry-after"))
+                        raise PollLater(f"MUSE_GET_{r.status_code}", max(delays, default=POLL_SECONDS), content=video)
+                    mime = r.headers.get("content-type", "").partition(";")[0].strip().lower()
+                    if (r.status_code != 200 or mime != ("video/mp4" if video else "application/json")
+                            or len(r.headers.get_list("content-type")) != 1
+                            or r.headers.get("content-encoding", "identity").strip().lower() != "identity"):
                         raise ResultError("MUSE_INVALID_RESPONSE")
+                    length = r.headers.get("content-length")
+                    if length is not None:
+                        if not re.fullmatch(r"[0-9]{1,10}", length):
+                            raise ResultError("MUSE_INVALID_RESPONSE")
+                        if int(length) > cap:
+                            raise ResultError("MUSE_RESPONSE_TOO_LARGE")
                     data = bytearray()
                     for chunk in r.iter_bytes():
                         if len(data) + len(chunk) > cap:
                             raise ResultError("MUSE_RESPONSE_TOO_LARGE")
                         data.extend(chunk)
-                    return bytes(data) if video else json.loads(data)
-        except (ValueError, RecursionError, httpx.HTTPError):
+                    if length is not None and len(data) != int(length):
+                        raise ResultError("MUSE_INVALID_RESPONSE")
+                    if video:
+                        return bytes(data)
+                    return json.loads(data.decode(), object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
+        except (ValueError, RecursionError):
+            raise ResultError("MUSE_INVALID_RESPONSE") from None
+        except httpx.HTTPError:
             raise ResultError("MUSE_READ_FAILED") from None
 
     def create(self, inputs: dict, token: str) -> str:
         row = self._read("/v1/videos", inputs)
         if (not isinstance(row, dict) or row.get("model") != MODEL or row.get("object") != "video"
+                or row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or row.get("status") not in ("queued", "in_progress", "completed")
                 or not isinstance(row.get("id"), str) or not re.fullmatch(r"video_[A-Za-z0-9_-]{1,100}", row["id"])):
             raise ResultError("MUSE_INVALID_ACK")
@@ -135,21 +208,25 @@ class MuseVideo:
         row = self._read(url)
         if not isinstance(row, dict) or (row.get("id"), row.get("object"), row.get("model")) != (prediction, "video", MODEL):
             raise ResultError("MUSE_OPERATION_CHANGED")
+        if (row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
+                or sha256_hex(inputs["prompt"].encode()) != prompt_hash):
+            raise ResultError("MUSE_RESULT_MISMATCH")
         if row.get("status") in ("queued", "in_progress"):
             raise PollLater("MUSE_PENDING")
-        if (row.get("status") != "completed" or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
-                or sha256_hex(inputs["prompt"].encode()) != prompt_hash
+        if (row.get("status") != "completed"
                 or row.get("size") != "720x1280" or row.get("seconds") != "15"):
             raise ResultError("MUSE_RESULT_MISMATCH")
         data = self._read(url+"/content", video=True)
         if len(data) < 16 or data[4:8] != b"ftyp":
             raise ResultError("MUSE_NOT_MP4")
-        with path.open("xb") as f:
-            f.write(data)
-        result = ffmpeg.run(probe, ["-v", "error", "-show_streams", "-of", "json", str(path)], timeout=15)
-        streams = json.loads(result.stdout)["streams"] if result.ok else []
-        if (len(streams) != 2 or streams[0].get("codec_name") != "h264" or streams[1].get("codec_name") != "aac"
-                or (streams[0].get("width"), streams[0].get("height")) != (720, 1280)
-                or streams[0].get("avg_frame_rate") != "24/1" or streams[0].get("nb_frames") != "360"):
-            raise ResultError("MUSE_MEDIA_MISMATCH")
+        tmp = None
+        try:
+            with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as f:
+                tmp = Path(f.name)
+                f.write(data)
+            _check_media(probe, tmp)
+            move_no_overwrite(tmp, path)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
         return {"sha256": sha256_hex(data), "size_bytes": len(data)}
