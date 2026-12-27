@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ChevronRight, Film, Folder, Play, X } from "lucide-react";
@@ -37,7 +37,7 @@ type Destination = {
 type Response = { account_slug: string; timezone: string; destinations: Destination[] };
 export type PreviewSelection = { slug: string; key: string; trigger: HTMLButtonElement };
 type Props = {
-  account: Account; profile?: ControlItem; selection: PreviewSelection | null; select: (next: PreviewSelection | null) => void;
+  account: Account; profile?: ControlItem; compact?: boolean; selection: PreviewSelection | null; select: (next: PreviewSelection | null) => void;
 };
 
 function keyFor(video: Video, destination?: Destination) {
@@ -159,7 +159,9 @@ function PreviewCard({video:v, zone, slug, selected, toggle}: {
   </button>;
 }
 
-function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:()=>void; zone:string}) {
+function Viewer({video:v, slug, close, zone, context}: {
+  video: Video; slug: string; close: () => void; zone: string; context?: string;
+}) {
   const t = useLocalCopy();
   const [error,setError] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -175,6 +177,13 @@ function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:(
   const {version,format,container,project,review,reviewTone,publication,publicationTone,formatted,dateLabel} = useVideoInfo(v,zone);
   const reviewHref = v.run_id && current && (whole ? v.available : v.item_kind==="CLIP_EDIT")
     ? accountPath(slug,"review")+"?"+reviewParams : null;
+  const links = (
+    <div className="dest-links">
+      {reviewHref && <Link to={reviewHref}>{whole ? "Review" : t("Текущий клип в Review","Current clip in Review")}</Link>}
+      <Link to={accountPath(slug,"social")+(v.delivery?.job_id ? "#social-job-"+encodeURIComponent(v.delivery.job_id) : "")}>
+        {t("Публикации","Publications")}</Link>
+    </div>
+  );
   const projectHref = project?.kind==="DAILY"
     ? accountPath(slug,"daily")+"?"+new URLSearchParams({entry:project.id})
     : project?.kind==="RUN" ? reviewHref : null;
@@ -184,6 +193,10 @@ function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:(
   },[]);
   return <div ref={panel} tabIndex={-1} role="region" aria-label={v.label} className="dest-viewer"
     onKeyDown={e=>{if(e.key==="Escape" && !document.fullscreenElement){e.preventDefault(); close();}}}>
+    {context && <div className="dest-context">
+      <strong><bdi>{context}</bdi> · {version ?? "v—"}</strong>
+      {links}
+    </div>}
     {v.available && !error ? <InlineVideo start label={v.label} onError={()=>setError(true)}
       url={"/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(v.item_id)+
         "/approval-renders/"+encodeURIComponent(v.artifact_id)}/>
@@ -204,17 +217,13 @@ function Viewer({video:v, slug, close, zone}: {video:Video; slug:string; close:(
         {formatted && <><dt>{dateLabel}</dt><dd>{formatted} ({zone})</dd></>}
       </dl>
       {v.delivery?.mode==="MOCK" && <p>{t("Тестовая доставка без публикации","Simulated delivery only")}</p>}
-      <div className="dest-links">
-        {reviewHref && <Link to={reviewHref}>{whole ? "Review" : t("Текущий клип в Review","Current clip in Review")}</Link>}
-        <Link to={accountPath(slug,"social")+(v.delivery?.job_id ? "#social-job-"+encodeURIComponent(v.delivery.job_id) : "")}>
-          {t("Публикации","Publications")}</Link>
-      </div>
+      {!context && links}
     </div>
     <Button size="sm" iconOnly icon={<X size={16}/>} onClick={close}>{t("Закрыть","Close")}</Button>
   </div>;
 }
 
-export function DestinationResults({account,selection,select,profile}:Props) {
+export function DestinationResults({account,selection,select,profile,compact}:Props) {
   const { t: messages } = useI18n();
   const task = profile?.jobs[0] ?? profile?.errors[0];
   const t = useLocalCopy();
@@ -231,11 +240,18 @@ export function DestinationResults({account,selection,select,profile}:Props) {
     retry:false, staleTime:30000, refetchInterval:q=>q.state.error ? false : 30000});
   const info = !query.isError && query.data?.account_slug === slug && Array.isArray(query.data.destinations) ? query.data : undefined;
   const chosen = selection?.slug === slug ? selection : null;
+  // In the compact layout the player replaces the strip. Restore focus once
+  // the buttons have returned to the layout, only on an explicit close.
+  const returnTo = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    returnTo.current?.focus();
+    returnTo.current = null;
+  }, [chosen]);
   function close() {
+    returnTo.current = chosen?.trigger ?? null;
     select(null);
-    chosen?.trigger.focus();
   }
-  return <section className="destinations" ref={root} aria-label={t("Готовые видео","Ready videos")+" · "+account.name}>
+  return <section className="destinations" ref={root} aria-busy={query.isPending} aria-label={t("Готовые видео","Ready videos")+" · "+account.name}>
     <header><h3>{t("Готовые видео","Ready videos")} <span>· {account.name}</span></h3>
       <Link to={accountPath(slug,"social")}>{t("Публикации","Publications")} <ChevronRight size={14}/></Link>
     </header>
@@ -258,12 +274,13 @@ export function DestinationResults({account,selection,select,profile}:Props) {
           <strong>{d.label}</strong><bdi>{d.external_id}</bdi>
           <small>{d.auth_state === "MOCK_GRANTED" ? t("Тестовое подключение","Test connection") : d.auth_state === "REVOKED" ? t("Отключено","Disconnected") : d.auth_state}</small>
         </div>
-        {videos.length ? <div className="dest-strip">{videos.map(v=>{
+        {videos.length ? <div className="dest-strip" hidden={compact && !!active}>{videos.map(v=>{
           const key = keyFor(v,d);
           return <PreviewCard key={key} video={v} slug={slug} zone={info.timezone} selected={active===v}
             toggle={trigger=>active===v ? close() : select({slug,key,trigger})}/>;
         })}</div> : <p>{t("Пока нет готовых видео","No ready videos yet")}</p>}
-        {active && <Viewer key={keyFor(active,d)} video={active} slug={slug} close={close} zone={info.timezone}/>}
+        {active && <Viewer key={keyFor(active,d)} video={active} slug={slug} close={close} zone={info.timezone}
+          context={compact ? account.name : undefined}/>}
       </div>;
     })}
   </section>;
