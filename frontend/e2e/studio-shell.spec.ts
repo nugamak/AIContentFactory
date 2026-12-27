@@ -165,10 +165,17 @@ for (const [language, stopped] of [["ru", false], ["en", false], ["ru", true], [
     await expect(button).toBeFocused();
 
     const account = bar.locator("select.acct-select__control");
+    await expect(account).toHaveValue("gaming");
     await account.press("ArrowDown");
     await expect(page).toHaveURL(/\/a\/food\/review$/);
+    // The router can update history before React commits the controlled select and moves focus.
+    await expect(account).toHaveValue("food");
+    await expect(page.locator("main")).toBeFocused();
     await account.press("ArrowUp");
     await expect(page).toHaveURL(/\/a\/gaming\/review$/);
+
+    await expect(account).toHaveValue("gaming");
+    await expect(page.locator("main")).toBeFocused();
 
     // A native select can clip its value even when its outer box fits the grid.
     await page.goto("/queue");
