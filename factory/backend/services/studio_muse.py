@@ -15,13 +15,15 @@ from factory.backend.creative.media_provider import MediaGenerationProvider
 from factory.backend.creative.models import CreativeVersion
 from factory.backend.creative.replicate_result import ResultError
 from factory.backend.database.base import write_transaction
-from factory.backend.database.models import AICall, Artifact, AuditLog, Job, PipelineRun
+from factory.backend.database.models import (
+    AICall, Artifact, AuditLog, ContentItem, EditDocumentVersion, Job, PipelineRun,
+)
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.queue import JobSpec, enqueue_in, resume_muse_read_in
 from factory.backend.jobs.retry import PermanentJobError, TransientJobError
 from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
-from factory.backend.review import editdoc, service as review
+from factory.backend.review import editdoc, master, service as review
 from factory.backend.services import audit, social_daily as daily, whole_review
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
@@ -195,28 +197,21 @@ def read(engine, slug, doc=None):
                          AuditLog.entity_id == job.id)))
         data = job.result or {}
         phase = data.get("phase", "QUEUED")
-        if call and not op:
+        conflict = phase == "SOURCE_CONFLICT"
+        if conflict:
+            phase = "CHECK_REQUIRED"
+        elif call and not op:
             phase = "SUBMITTING" if job.state == "RUNNING" and call.state == "SUBMITTING" else "OUTCOME_UNKNOWN"
         elif op and not data.get("review") and job.state in ("FAILED", "CANCELLED", "DEAD_LETTER"):
             phase = "CHECK_REQUIRED"
-        if data.get("review"):
-            source = conn.execute(select(Artifact.__table__).where(Artifact.account_id == account,
-                                  Artifact.id == job.id)).mappings().one()
-            ref = data["review"]
-            _origin(conn, account, job, source, ref["run_id"])
-            if data.get("master"):
-                pin = data["master"]
-                if not conn.scalar(select(Artifact.id).where(
-                        Artifact.id == pin["id"], Artifact.account_id == account, Artifact.sha256 == pin["sha256"],
-                        Artifact.content_item_id == ref["item_id"], Artifact.pipeline_run_id == ref["run_id"],
-                        Artifact.state == "COMPLETE")):
-                    daily.fail("MUSE_MASTER_CHANGED")
+        _check_result(conn, account, job, data)
         recheck_info = None
         if (op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
                 and data.get("phase") == "POLLING"):
             recheck_info = _recheck_window(job, call, plan.payload["input"])
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
                 "recheck": recheck_info,
+                **({"blocking_reason": "SOURCE_CONFLICT"} if conflict else {}),
                 "poll_wait": _poll_wait(job) if op and phase == "POLLING" else None,
                 "counts": {k: counts[k] for k in ("create", "status", "content")},
                 "source_sha256": data.get("source_sha256"), "review": data.get("review"),
@@ -288,34 +283,107 @@ def _dispatch(ctx, tools):
         operation = provider.create(inputs, "")
     except ResultError:
         with write_transaction(ctx.engine) as conn:
+            _bound(conn, ctx)
             conn.execute(calls.update().where(calls.c.id == cid).values(state="OUTCOME_UNKNOWN",
                          finished_at=utcnow(), error_class="TRANSPORT"))
         daily.fail("MUSE_OUTCOME_UNKNOWN")
     meta = {"id": operation, "session": _session()}
     with write_transaction(ctx.engine) as conn:
+        job, current = _bound(conn, ctx)
+        if current != inputs or not _accepted(conn, job, operation):
+            daily.fail("MUSE_OPERATION_CHANGED")
         if conn.scalar(select(calls.c.id).where(calls.c.role == ROLE, calls.c.provider_meta["id"].as_string() == operation)):
             daily.fail("MUSE_OPERATION_CONFLICT")
         conn.execute(calls.update().where(calls.c.id == cid).values(provider_meta=meta))
     return meta
 
 
+def _review_source(conn, account, job, ref):
+    source = conn.execute(select(Artifact.__table__).where(
+        Artifact.id == job.result.get("source_id", job.id), Artifact.account_id == account
+    )).mappings().one_or_none()
+    if source is None:
+        daily.fail("MUSE_SOURCE_CHANGED")
+    origin = _origin(conn, account, job, source, ref["run_id"])
+    edit = conn.execute(select(EditDocumentVersion.payload, EditDocumentVersion.payload_sha256)
+        .join(ContentItem, ContentItem.id == EditDocumentVersion.content_item_id)
+        .where(ContentItem.account_id == account, ContentItem.id == ref["item_id"],
+               ContentItem.pipeline_run_id == ref["run_id"], ContentItem.selection_source == editdoc.WHOLE_SOURCE,
+               ContentItem.current_edit_version_id == EditDocumentVersion.id, EditDocumentVersion.account_id == account,
+               EditDocumentVersion.id == ref["edit_version_id"], EditDocumentVersion.version_no == 1,
+               EditDocumentVersion.source_artifact_id == source["id"],
+               EditDocumentVersion.kind == editdoc.WHOLE_KIND)).one_or_none()
+    if (edit is None or editdoc.payload_sha256(edit.payload) != edit.payload_sha256
+            or edit.payload.get("origin") != origin
+            or edit.payload.get("source") != {"artifact_id": source["id"], "sha256": source["sha256"]}):
+        daily.fail("MUSE_MASTER_CHANGED")
+    return source, edit.payload_sha256
+
+
+def _check_result(conn, account, job, data):
+    """Never project a partial or mixed saved Review link, including on worker reclaim."""
+    ready = data.get("phase") == "READY"
+    if not ready and data.get("phase") != "MASTER":
+        if "review" in data or "master" in data or job.state == "COMPLETED":
+            daily.fail("MUSE_MASTER_CHANGED")
+        return
+    ref, pin = data.get("review"), data.get("master")
+    if (not isinstance(ref, dict) or set(ref) != {"run_id", "item_id", "edit_version_id"}
+            or not all(isinstance(value, str) and value for value in ref.values())
+            or (ready and (not isinstance(pin, dict) or set(pin) != {"id", "sha256"}
+                           or not all(isinstance(value, str) and value for value in pin.values())))
+            or (not ready and ("master" in data or job.state == "COMPLETED"))):
+        daily.fail("MUSE_MASTER_CHANGED")
+    source, edit_hash = _review_source(conn, account, job, ref)
+    if pin and not conn.scalar(select(Artifact.id).where(
+            Artifact.id == pin["id"], Artifact.account_id == account, Artifact.sha256 == pin["sha256"],
+            Artifact.content_item_id == ref["item_id"], Artifact.pipeline_run_id == ref["run_id"],
+            Artifact.state == "COMPLETE", Artifact.derived_from_id == source["id"],
+            Artifact.artifact_class == master.ARTIFACT_CLASS, Artifact.media_type == master.MEDIA_TYPE,
+            Artifact.producer[("params", "edit_payload_sha256")].as_string() == edit_hash)):
+        daily.fail("MUSE_MASTER_CHANGED")
+
+
+def _source_owner(conn, account, source):
+    """Only original simulator bytes with an unchanged, independently accepted grant."""
+    owner = conn.execute(select(jobs).where(jobs.c.id == source["id"], jobs.c.account_id == account,
+                         jobs.c.stage == STAGE)).one_or_none()
+    if (not owner or (owner.result or {}).get("source_id", owner.id) != owner.id
+            or not (owner.result or {}).get("review")):
+        daily.fail("MUSE_SOURCE_CONFLICT")
+    owner_ref = owner.result["review"]
+    if not isinstance(owner_ref, dict) or not isinstance(owner_ref.get("run_id"), str):
+        daily.fail("MUSE_SOURCE_CONFLICT")
+    _receipt(conn, account, owner, source, owner_ref["run_id"])
+
+
 def _origin(conn, account, job, source, run_id):
+    expected = _receipt(conn, account, job, source, run_id)
+    if source["id"] != job.id:
+        _source_owner(conn, account, source)
+    return expected
+
+
+def _receipt(conn, account, job, source, run_id):
     p, state = job.payload, job.result
     plan = _plan(conn, account, p["doc"])
     call = _call(conn, account, job.id)
     run = conn.execute(select(PipelineRun.client_request_id, PipelineRun.config_snapshot).where(
-        PipelineRun.account_id == account, PipelineRun.id == run_id)).one()
+        PipelineRun.account_id == account, PipelineRun.id == run_id,
+        PipelineRun.source_artifact_id == source["id"])).one_or_none()
     expected = {"method": "MUSE_MOCK", "job_id": job.id, "recipe_sha256": plan.digest}
     if (job.stage != STAGE or job.account_id != account or p["account"] != account or p["digest"] != plan.digest
             or source["account_id"] != account or not call or not (call.provider_meta or {}).get("id")
             or job.idempotency_key != _key(account, plan.payload) or call.state != "SUCCESS"
-            or call.subject_key != job.idempotency_key or call.request_sha256 != hash_payload(plan.payload["input"])
-            or call.provider != muse.PROVIDER or call.model != muse.MODEL or not call.success
-            or call.output_sha256 != source["sha256"] or source["id"] != job.id or source["state"] != "COMPLETE"
+            or not _matches(call, job, plan.payload["input"]) or not call.success
+            or call.output_sha256 != source["sha256"] or source["state"] != "COMPLETE"
+            or source["artifact_class"] != "SOURCE_LOCAL" or source["producer_key"] != f"muse:{source['id']}"
             or source["rights_version"] != 1 or source["rights_class"] != "OWN"
-            or source["producer"] != {"method": "MUSE_MOCK", "operation_id": call.provider_meta["id"], "job_id": job.id}
+            or (source["id"] == job.id and source["producer"] != {
+                "method": "MUSE_MOCK", "operation_id": call.provider_meta["id"], "job_id": job.id})
             or not _accepted(conn, job, call.provider_meta["id"])
-            or not state or state["source_sha256"] != source["sha256"] or state["review"]["run_id"] != run_id
+            or not state or state.get("source_id", job.id) != source["id"] or not run
+            or state.get("source_sha256") != source["sha256"] or (state.get("review") or {}).get("run_id") != run_id
             or run.client_request_id != f"whole-{job.id}" or run.config_snapshot.get("whole") != expected):
         daily.fail("MUSE_SOURCE_CHANGED")
     return expected
@@ -333,14 +401,63 @@ def _attach(ctx, tools, paths, inputs, op):
     target = ctx.attempt_dir / "received.mp4"
     receipt = provider.receive(op, inputs, sha256_hex(inputs["prompt"].encode()), target, tools.ffprobe)
     ctx.check_cancelled()
+    try:
+        return _admit(ctx, paths, target, receipt, inputs, op)
+    except review.ReviewError as exc:
+        if exc.code not in ("MUSE_SOURCE_CONFLICT", "WHOLE_SOURCE_CHANGED", "MUSE_SOURCE_CHANGED"):
+            raise
+        # The provider completed. Keep local rejection separate and durable, even
+        # if the worker exits before Queue can commit its terminal state.
+        with write_transaction(ctx.engine) as conn:
+            job, call = _attachment_call(conn, ctx, inputs, op)
+            conn.execute(calls.update().where(calls.c.id == call.id).values(
+                state="SUCCESS", success=True, output_sha256=receipt["sha256"], finished_at=utcnow(), error_class=None))
+            conn.execute(jobs.update().where(jobs.c.id == job.id).values(result={"phase": "SOURCE_CONFLICT"}))
+            audit.record(conn, actor="worker:muse", action="muse.source.blocked", entity_type="job",
+                         entity_id=job.id, detail={"reason": exc.code})
+        raise PermanentJobError("MUSE_SOURCE_CONFLICT") from None
+
+
+def _attachment_call(conn, ctx, inputs, op):
+    job, current = _bound(conn, ctx)
+    call = _call(conn, job.account_id, job.id)
+    if ((job.result or {}).get("review") or current != inputs or not call or call.success
+            or (call.provider_meta or {}).get("id") != op or not _accepted(conn, job, op)
+            or not _matches(call, job, inputs)):
+        daily.fail("MUSE_OPERATION_CHANGED")
+    return job, call
+
+
+def _admit(ctx, paths, target, receipt, inputs, op):
     account, job_id = ctx.payload["account"], ctx.lease.job_id
-    rel, media = whole_review._stage(paths, ctx.settings, account, job_id, None, target.read_bytes(), receipt)
-    with write_transaction(ctx.engine) as conn:
-        job, current = _bound(conn, ctx)
-        call = _call(conn, account, job_id)
-        if (job.result or {}).get("review") or current != inputs or not call or call.provider_meta["id"] != op:
-            daily.fail("MUSE_SOURCE_CHANGED")
-        now, digest = utcnow(), receipt["sha256"]
+    digest = receipt["sha256"]
+    with ctx.engine.connect() as conn:
+        existing = whole_review._source(conn, account, digest)
+    # A concurrent import may win while probing. Validate that winner outside
+    # the transaction once, without another provider read or touching its file.
+    for _ in range(2):
+        if existing:
+            with ctx.engine.connect() as conn:
+                _source_owner(conn, account, existing)
+        rel, media = whole_review._stage(paths, ctx.settings, account, job_id, existing, target.read_bytes(), receipt)
+        ctx.check_cancelled()
+        with write_transaction(ctx.engine) as conn:
+            job, call = _attachment_call(conn, ctx, inputs, op)
+            winner = whole_review._source(conn, account, digest)
+            if existing is None and winner is not None:
+                existing = winner
+                continue
+            if winner != existing:
+                daily.fail("MUSE_SOURCE_CHANGED")
+            return _bind_source(conn, job, call, existing, rel, media, receipt, inputs)
+    daily.fail("MUSE_SOURCE_CHANGED")
+
+
+def _bind_source(conn, job, call, existing, rel, media, receipt, inputs):
+    account, job_id, op = job.account_id, job.id, call.provider_meta["id"]
+    now, digest = utcnow(), receipt["sha256"]
+    if existing is None:
+        source_id = job_id
         conn.execute(Artifact.__table__.insert().values(
             id=job_id, account_id=account, artifact_class="SOURCE_LOCAL", state="COMPLETE",
             producer_key=f"muse:{job_id}", producer={"method": "MUSE_MOCK", "job_id": job_id, "operation_id": op},
@@ -350,18 +467,26 @@ def _attach(ctx, tools, paths, inputs, op):
             rights_evidence_note=f"Local simulation {op}", rights_attested_by="ui", rights_attested_at=now))
         audit.record(conn, actor="ui", action="rights.attested", entity_type="artifact", entity_id=job_id,
                      detail={"class": "OWN", "version": 1})
-        payload = editdoc.validate_whole({
-            "schema": editdoc.SCHEMA, "kind": editdoc.WHOLE_KIND, "audio_intent": "AUDIBLE",
-            "origin": {"method": "MUSE_MOCK", "job_id": job_id, "recipe_sha256": ctx.payload["digest"]},
-            "source": {"artifact_id": job_id, "sha256": digest},
-            "range": {"start_us": 0, "end_us": editdoc.WHOLE_DURATION_US, "time_derivation_algo": editdoc.WHOLE_ALGO},
-            "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
-        ref = whole_review.create_whole(conn, account, job_id, "MOCK · "+inputs["prompt"][:110], payload, "OWN", 1)
-        state = {"phase": "MASTER", "review": ref, "source_sha256": digest}
-        conn.execute(calls.update().where(calls.c.id == call.id).values(state="SUCCESS", success=True,
-                     output_sha256=digest, finished_at=now, error_class=None))
-        conn.execute(jobs.update().where(jobs.c.id == job_id).values(result=state))
-        return state
+    else:
+        _source_owner(conn, account, existing)
+        source_id = existing["id"]
+        if (existing["media_info"] != media or existing["size_bytes"] != receipt["size_bytes"]
+                or existing["rel_path"] != rel or source_id == job_id):
+            daily.fail("MUSE_SOURCE_CHANGED")
+        audit.record(conn, actor="worker:muse", action="muse.source.reused", entity_type="job", entity_id=job_id,
+                     detail={"source_id": source_id, "sha256": digest, "operation_id": op})
+    payload = editdoc.validate_whole({
+        "schema": editdoc.SCHEMA, "kind": editdoc.WHOLE_KIND, "audio_intent": "AUDIBLE",
+        "origin": {"method": "MUSE_MOCK", "job_id": job_id, "recipe_sha256": job.payload["digest"]},
+        "source": {"artifact_id": source_id, "sha256": digest},
+        "range": {"start_us": 0, "end_us": editdoc.WHOLE_DURATION_US, "time_derivation_algo": editdoc.WHOLE_ALGO},
+        "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
+    ref = whole_review.create_whole(conn, account, job_id, "MOCK · "+inputs["prompt"][:110], payload, "OWN", 1)
+    state = {"phase": "MASTER", "source_id": source_id, "review": ref, "source_sha256": digest}
+    conn.execute(calls.update().where(calls.c.id == call.id).values(state="SUCCESS", success=True,
+                 output_sha256=digest, finished_at=now, error_class=None))
+    conn.execute(jobs.update().where(jobs.c.id == job_id).values(result=state))
+    return state
 
 
 def _poll(ctx, tools, paths, inputs, operation, state):
@@ -420,6 +545,14 @@ def _recheck_once(ctx, tools, paths):
         raise PermanentJobError(str(exc)) from None
 
 
+def _fence_review(conn, ctx, ref):
+    current, _ = _bound(conn, ctx)
+    if (current.result or {}).get("review") != ref:
+        daily.fail("MUSE_MASTER_CHANGED")
+    _review_source(conn, current.account_id, current, ref)
+    return current
+
+
 @register(STAGE)
 def worker(ctx):
     try:
@@ -427,7 +560,10 @@ def worker(ctx):
         paths = MediaPaths(ctx.settings.media_dir)
         with ctx.engine.connect() as conn:
             job, inputs = _bound(conn, ctx)
-        state = job.result or {}
+            state = job.result or {}
+            _check_result(conn, job.account_id, job, state)
+        if state.get("phase") == "SOURCE_CONFLICT":
+            raise PermanentJobError("MUSE_SOURCE_CONFLICT")
         if state.get("phase") == "READY":
             return state
         if "recheck_id" in state:
@@ -446,17 +582,18 @@ def worker(ctx):
         ref = state["review"]
         answer = review.request_render(ctx.engine, paths, job.account_id, ref["item_id"],
             edit_version_id=ref["edit_version_id"], tools=tools, actor="policy:muse-mock",
-            fence=lambda conn: _bound(conn, ctx))["approval_render"]
+            fence=lambda conn: _fence_review(conn, ctx, ref))["approval_render"]
         if answer["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
             daily.fail("MUSE_MASTER_FAILED")
         if answer["state"] != "READY":
             raise ResourceUnavailable("MUSE_WAIT_MASTER", retry_after_s=3)
         with write_transaction(ctx.engine) as conn:
-            _bound(conn, ctx)
+            current = _fence_review(conn, ctx, ref)
             digest = conn.execute(select(Artifact.sha256).where(Artifact.account_id == job.account_id,
                 Artifact.pipeline_run_id == ref["run_id"], Artifact.id == answer["artifact_id"],
                 Artifact.state == "COMPLETE")).scalar_one()
             result = dict(state, phase="READY", master={"id": answer["artifact_id"], "sha256": digest})
+            _check_result(conn, job.account_id, current, result)
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=result))
         return result
     except ResultError as exc:
