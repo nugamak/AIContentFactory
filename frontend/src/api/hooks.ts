@@ -173,6 +173,9 @@ export function useJobAction(id: string) {
     onSettled: async () => {
       // A lost response can still mean the server applied the action.
       void qc.invalidateQueries({ queryKey: keys.status });
+      // Invalidation can reuse the first in-flight GET when the list has no cached data.
+      // Abort snapshots from before the write, then keep the action locked through the fresh read.
+      await qc.cancelQueries({ queryKey: keys.jobs });
       await qc.invalidateQueries({ queryKey: keys.jobs });
     },
   });

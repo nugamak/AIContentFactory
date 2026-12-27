@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 const id = "01K00000000000000000000001";
 const cancelPath = "/api/queue/jobs/" + id + "/cancel";
 
-async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" | "rejected" = "ok") {
+async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" | "rejected" = "ok", owner: "gaming" | "food" = "gaming") {
   const data = fixtureResponses();
   data["/api/ui/preferences"] = { language };
   data["/api/accounts"] = [
@@ -14,9 +14,10 @@ async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" |
     { id: "another-account", slug: "food", name: "Food", status: "ACTIVE" },
   ];
   await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
+  const accountId = owner === "gaming" ? "fixture-account" : "another-account";
   const job = {
     id, stage: "creative.studio.muse_mock", resource_class: "CPU", state: "WAITING_RESOURCE",
-    account_id: "fixture-account", attempts: 1, max_attempts: 4, result: null, last_error: null,
+    account_id: accountId, attempts: 1, max_attempts: 4, result: null, last_error: null,
     created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z",
   };
   const writes: string[] = [];
@@ -35,18 +36,18 @@ async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" |
         return route.fulfill({ json: { cancelled: true, job: job.state } });
       }
     } else if (path === "/api/queue/jobs") {
-      const food = new URL(req.url()).searchParams.get("account") === "food";
+      const different = new URL(req.url()).searchParams.get("account") !== owner;
       const other = { ...job, id: "01K00000000000000000000002", account_id: "another-account", state: "QUEUED" };
-      return route.fulfill({ json: { jobs: [food ? other : job] } });
+      return route.fulfill({ json: { jobs: [different ? other : job] } });
     } else if (path in data) return route.fulfill({ json: data[path] });
     return route.fulfill({ status: 404, json: {} });
   });
-  await page.goto("/queue?account=gaming&job=" + id);
+  await page.goto("/queue?account=" + owner + "&job=" + id);
   const cancel = page.getByRole("button", { name: language === "ru" ? "Отменить" : "Cancel", exact: true });
   const group = page.getByRole("group", { name: language === "ru" ? "Отменить задачу?" : "Cancel job?" });
   const confirm = group.getByRole("button", { name: language === "ru" ? "Отменить" : "Cancel job" });
   await expect(cancel).toBeEnabled();
-  return { writes, release, cancel, group, confirm };
+  return { writes, release, cancel, group, confirm, snapshot: { ...job } };
 }
 
 for (const language of ["ru", "en"] as const) {
@@ -140,3 +141,32 @@ test("Queue · a delayed outcome stays with its account", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Job cancelled" })).toHaveCount(0);
   expect(writes).toEqual(["POST " + cancelPath]);
 });
+
+for (const owner of ["gaming", "food"] as const) {
+  test("Queue · supersede a first list read started before cancellation · " + owner, async ({ page }) => {
+    const { cancel, confirm, release, writes, snapshot } = await queue(page, "en", "ok", owner);
+    let releaseStale!: () => void;
+    const stale = new Promise<void>(resolve => { releaseStale = resolve; });
+    let reads = 0;
+    await page.route("**/api/queue/jobs?*", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get("account") !== owner || params.has("job_id") || ++reads > 1) return route.fallback();
+      // The first list snapshot predates the POST. Keep it in flight until the new read succeeds.
+      await stale;
+      await route.fulfill({ json: { jobs: [snapshot] } });
+    });
+    try {
+      await cancel.press("Enter");
+      await confirm.press("Enter");
+      await expect.poll(() => writes.length).toBe(1);
+      await page.getByRole("button", { name: "Show queue", exact: true }).press("Enter");
+      await expect.poll(() => reads).toBe(1);
+      release();
+      await expect(page.locator("tbody")).toContainText("Cancelled");
+      expect(reads).toBeGreaterThanOrEqual(2);
+    } finally { release(); releaseStale(); }
+    await expect(page.getByRole("status").filter({ hasText: "Job cancelled" })).toHaveCount(1);
+    await expect(cancel).toHaveCount(0);
+    expect(writes).toEqual(["POST " + cancelPath]);
+  });
+}
