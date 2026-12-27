@@ -284,10 +284,18 @@ for (const language of ["ru", "en"] as const) {
 
 test("Muse · ignore an account or mode mismatch before rendering a saved prompt", async ({ page }) => {
   await setup(page, "en");
-  let scope = { account_id: "B", mode: "MOCK" };
+  const scopes = [
+    { account_id: "B", mode: "MOCK" },
+    { account_id: "A", mode: "LIVE" },
+    { account_id: "A", mode: "MOCK" },
+  ];
+  let finishSecond!: () => void;
+  const secondRead = new Promise<void>(resolve => { finishSecond = resolve; });
   const methods: string[] = [];
-  await page.route("**" + api, r => {
+  await page.route("**" + api, async r => {
+    const scope = scopes[methods.length];
     methods.push(r.request().method());
+    if (methods.length === 2) await secondRead;
     return r.fulfill({ json: { ...scope, connected: true, plans: [{ id: doc, prompt: ready.prompt }] } });
   });
   await page.goto(view);
@@ -295,12 +303,16 @@ test("Muse · ignore an account or mode mismatch before rendering a saved prompt
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByText(ready.prompt)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save version" })).toHaveCount(0);
-  scope = { account_id: "A", mode: "LIVE" };
-  await retry.press("Enter");
-  await expect.poll(() => methods.length).toBe(2);
+  // Starting the request does not mean React has replaced the first error.
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => methods.length).toBe(2);
+    await expect(page.locator("main [role=status]")).toHaveText("Loading…");
+  } finally { finishSecond(); }
+  await expect(page.getByRole("alert")).toContainText("saved data changed");
   await expect(retry).toBeEnabled();
   await expect(page.getByText(ready.prompt)).toHaveCount(0);
-  scope.mode = "MOCK";
+  await expect(page.getByRole("button", { name: "Save version" })).toHaveCount(0);
   await retry.press("Enter");
   await expect(page.getByRole("link", { name: ready.prompt })).toHaveAttribute("href", target);
   expect(methods).toEqual(["GET", "GET", "GET"]);
