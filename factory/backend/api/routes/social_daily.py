@@ -43,7 +43,13 @@ MUSE = "/api/accounts/{slug}/studio/muse"
 MuseId = Annotated[str, Field(pattern=r"^[a-f0-9]{36}$")]
 
 
+class ServerProfile(Body):
+    origin: str = Field(min_length=1, max_length=267)
+    model: str = Field(min_length=1, max_length=128)
+
+
 class MuseSave(Body):
+    server_id: MuseId | None = None
     prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
     scenario: Literal["normal", "lost", "restart"]
 
@@ -56,6 +62,12 @@ class MuseRun(Body):
 class MuseRecheck(MuseRun):
     job_id: Identifier
     operation_id: Annotated[str, Field(pattern=r"^video_[A-Za-z0-9_-]{1,100}$")]
+
+
+@router.post(MUSE + "/server")
+def server_profile(slug: str, body: ServerProfile, request: Request):
+    return _call(studio_muse.connect_server, request.app.state.engine, request.app.state.settings,
+                 slug, body.origin, body.model)
 
 
 @router.post(MUSE + "/connect")
@@ -71,7 +83,7 @@ def muse_history(slug: str, request: Request, response: Response):
 
 @router.post(MUSE)
 def muse_save(slug: str, body: MuseSave, request: Request):
-    return _call(studio_muse.save, request.app.state.engine, slug, body.prompt, body.scenario)
+    return _call(studio_muse.save, request.app.state.engine, slug, body.prompt, body.scenario, body.server_id)
 
 
 @router.get(MUSE + "/{doc}")

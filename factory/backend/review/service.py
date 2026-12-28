@@ -1101,6 +1101,7 @@ def edit_view(engine: Engine, paths: MediaPaths, account: str, item_id: str) -> 
                 "version": version_dto(current, current_id=current["id"]), "based_on_version_id": current["id"],
                 "range": _range_dto(payload["range"]), "framing": payload["framing"]["policy"],
                 "captions": payload["captions"], "words": [], "word_count": 0,
+                **({"offline_test": True} if payload["origin"]["method"] in ("MUSE_MOCK", "SERVER_VIDEO_MOCK") else {}),
                 "audio_intent": payload["audio_intent"], "media_duration_us": editdoc.WHOLE_DURATION_US}
     view = _transcript_view(paths, account, inputs.transcript)
     rng = payload["range"]
