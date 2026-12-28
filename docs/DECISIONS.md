@@ -720,3 +720,14 @@ in process. Bind the model, profile digest and request key across restarts.
 No credential, provider routing, remote trust, automatic approval or network
 activation follows from a successful simulation. A real server requires its
 own verified protocol, permissions, rights and cost policy.
+
+## 2026-12-28 — scope offline operation IDs and confirm server refusals
+
+When may Studio accept a reused operation ID or close a failed server call?
+For the offline fixtures only, keep one ID space for Muse and one per
+canonical HTTPS origin for the server simulator. Neither changing accounts
+nor selecting another model on that origin makes a repeated ID safe.
+Use the existing pinned profiles and receipts. Block ambiguous collisions.
+Recognize only the bound server policy refusal documented in workflow
+contract §P. Preserve the existing queue, GET-only recovery and no-replay
+rules. This defines no live server behavior, price, permission or rights.

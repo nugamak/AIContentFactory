@@ -373,9 +373,41 @@ def _session():
 def _resume_call(conn, job):
     # A worker may have exited after committing the refusal but before Queue.fail.
     call = _call(conn, job.account_id, job.id)
-    if call and call.provider == muse.PROVIDER and call.state == "DEFINITE_FAILURE":
+    if call and call.state == "DEFINITE_FAILURE":
         raise PermanentJobError("MUSE_PROVIDER_FAILED")
     return call
+
+
+def _operation_scope(conn, job):
+    # Neither the account nor the model is part of the GET route.
+    if "server_id" not in job.payload:
+        return muse.PROVIDER, None
+    profile = _server(conn, job.account_id, job.payload["server_id"])
+    return server_video.PROVIDER, profile.payload["origin"]
+
+
+def _operation_conflict(conn, job, operation):
+    """Prove disjoint scopes inside the acknowledgment transaction, including for legacy calls."""
+    matches = conn.execute(select(calls).where(calls.c.role == ROLE,
+                           calls.c.provider_meta["id"].as_string() == operation)).all()
+    if not matches:
+        return False
+    scope = _operation_scope(conn, job)
+    for call in matches:
+        old = conn.execute(select(jobs).where(jobs.c.id == call.job_id, jobs.c.account_id == call.account_id,
+                                             jobs.c.stage == STAGE)).one_or_none()
+        if not old or not isinstance(old.payload, dict) or not isinstance(old.payload.get("doc"), str):
+            return True
+        try:
+            plan = _plan(conn, old.account_id, old.payload["doc"])
+            if (old.payload != _payload(old.account_id, old.payload["slug"], plan)
+                    or old.idempotency_key != _key(old.account_id, plan.payload)
+                    or not _matches(call, old, plan.payload["input"]) or not _accepted(conn, old, operation)
+                    or _operation_scope(conn, old) == scope):
+                return True
+        except (review.ReviewError, KeyError, TypeError):
+            return True
+    return False
 
 
 def _dispatch(ctx, tools):
@@ -387,6 +419,10 @@ def _dispatch(ctx, tools):
             if (not meta.get("id") or not _accepted(conn, job, meta["id"])
                     or not _matches(call, job, inputs)):
                 daily.fail("MUSE_OUTCOME_UNKNOWN")
+            # The worker may have committed the timeout just before losing its
+            # lease. Preserve the receipt and the user's one explicit check.
+            if call.state == "OUTCOME_UNKNOWN" and call.error_class == "TIMEOUT":
+                raise PermanentJobError("MUSE_POLL_TIMEOUT")
             return meta
         if job.result:
             daily.fail("MUSE_LEDGER_CHANGED")
@@ -411,11 +447,18 @@ def _dispatch(ctx, tools):
     meta = {"id": operation, "session": _session()}
     with write_transaction(ctx.engine) as conn:
         job, current = _bound(conn, ctx)
-        if current != inputs or not _accepted(conn, job, operation):
+        call = _call(conn, job.account_id, job.id)
+        if (current != inputs or not _accepted(conn, job, operation) or not call or call.id != cid
+                or not _matches(call, job, inputs) or call.state != "SUBMITTING" or call.provider_meta is not None):
             daily.fail("MUSE_OPERATION_CHANGED")
-        if conn.scalar(select(calls.c.id).where(calls.c.role == ROLE, calls.c.provider_meta["id"].as_string() == operation)):
-            daily.fail("MUSE_OPERATION_CONFLICT")
-        conn.execute(calls.update().where(calls.c.id == cid).values(provider_meta=meta))
+        conflict = _operation_conflict(conn, job, operation)
+        if conflict:
+            conn.execute(calls.update().where(calls.c.id == cid).values(
+                state="OUTCOME_UNKNOWN", finished_at=utcnow(), error_class="BAD_RESPONSE"))
+        else:
+            conn.execute(calls.update().where(calls.c.id == cid).values(provider_meta=meta))
+    if conflict:
+        daily.fail("MUSE_OPERATION_CONFLICT")
     return meta
 
 
@@ -536,7 +579,8 @@ def _attach(ctx, tools, paths, inputs, op):
                 daily.fail("MUSE_OPERATION_CHANGED")
             # Only the free simulator has known billing. A failed video alone
             # cannot release a paid reservation or establish the actual charge.
-            if (call.provider != muse.PROVIDER or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
+            if (call.provider != exc.provider or call.provider not in (muse.PROVIDER, server_video.PROVIDER)
+                    or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
                     or call.prompt_sha256 != prompt_hash or call.output_sha256 is not None
                     or (call.state, call.error_class) != expected):
                 daily.fail("MUSE_OPERATION_CHANGED")
@@ -641,9 +685,8 @@ def _poll(ctx, tools, paths, inputs, operation, state):
         now = utcnow().timestamp()
         if now >= deadline:
             with write_transaction(ctx.engine) as conn:
-                job, _ = _bound(conn, ctx)
-                call = _call(conn, job.account_id, job.id)
-                if not call or call.provider_meta["id"] != operation:
+                job, call = _attachment_call(conn, ctx, inputs, operation)
+                if call.state != "SUBMITTING":
                     daily.fail("MUSE_OPERATION_CHANGED")
                 conn.execute(calls.update().where(calls.c.id == call.id).values(
                     state="OUTCOME_UNKNOWN", finished_at=utcnow(), error_class="TIMEOUT"))

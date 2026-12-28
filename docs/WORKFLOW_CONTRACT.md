@@ -520,3 +520,22 @@ Verify the destination before allowing any outbound request. Keep credentials
 out of the recipe and use the existing scoped credential store. Require a
 separate live connection and explicit dispatch permission. Never promote a
 test receipt, zero cost estimate or local ownership to a live record.
+
+### Offline operation identity and refusal
+
+In the fixture an operation ID belongs to one provider and canonical origin.
+Muse has its own ID space. Server accounts and models on a single origin
+share one ID space. A collision there, or an unverifiable prior server
+binding, leaves the new outcome unknown. No GET or new create is permitted
+for that ambiguous operation. Previously accepted jobs keep their own IDs.
+
+Only the server simulator interprets the following narrow refusal contract.
+An HTTP 200 status GET for the accepted ID must match the pinned model,
+request_key, object video, size 720x1280 and seconds "15". Require status
+failed and error {"code":"content_policy_violation","retryable":false}.
+The only optional fields are a matching prompt, integer progress 0 and
+a string error.message, which is discarded. Unknown, contradictory or
+transport errors cannot establish a refusal. Both ordinary polling and the
+one explicit timeout check settle a verified refusal as DEFINITE_FAILURE
+with REJECTED, with no further request even on worker reclaim. The separate
+Muse simulator retains its own rules. No live contract is implied.

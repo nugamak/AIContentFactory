@@ -22,10 +22,11 @@ POLL_SECONDS = 15
 
 
 class OperationFailed(ResultError):
-    """A recognized terminal status for an acknowledged Muse operation."""
+    """A provider-specific terminal status for an acknowledged offline operation."""
 
-    def __init__(self, kind: FailureKind):
+    def __init__(self, provider: str, kind: FailureKind):
         super().__init__("MUSE_PROVIDER_FAILED")
+        self.provider = provider
         self.kind = kind
 
 
@@ -230,6 +231,9 @@ class OfflineVideo:
             raise ResultError("MUSE_INVALID_ACK")
         return row["id"]
 
+    def _failure_kind(self, row: dict) -> FailureKind | None:
+        return None
+
     def receive(self, prediction: str, inputs: dict, prompt_hash: str, path: Path, probe: Path) -> dict:
         if not re.fullmatch(r"video_[A-Za-z0-9_-]{1,100}", prediction):
             raise ResultError("MUSE_OPERATION_CHANGED")
@@ -244,13 +248,12 @@ class OfflineVideo:
         error = row.get("error")
         # A retry hint never authorizes another POST. Keep unknown shapes and
         # contradictory responses on the existing unconfirmed error path.
-        if (self.provider == PROVIDER and row.get("status") == "failed"
+        if (row.get("status") == "failed"
                 and row.get("size") == "720x1280" and row.get("seconds") == "15"
                 and isinstance(error, dict) and type(error.get("retryable")) is bool):
-            if error.get("code") == "content_policy_violation" and not error["retryable"]:
-                raise OperationFailed(FailureKind.REJECTED)
-            if error.get("code") == "service_overloaded":
-                raise OperationFailed(FailureKind.UNAVAILABLE)
+            kind = self._failure_kind(row)
+            if kind is not None:
+                raise OperationFailed(self.provider, kind)
         if error is not None:
             raise ResultError("MUSE_RESULT_MISMATCH")
         if row.get("status") in ("queued", "in_progress"):
@@ -277,3 +280,12 @@ class OfflineVideo:
 class MuseVideo(OfflineVideo):
     provider = PROVIDER
     inputs = staticmethod(inputs)
+
+    def _failure_kind(self, row: dict) -> FailureKind | None:
+        error = row["error"]
+        if self.provider == PROVIDER:
+            if error.get("code") == "content_policy_violation" and not error["retryable"]:
+                return FailureKind.REJECTED
+            if error.get("code") == "service_overloaded":
+                return FailureKind.UNAVAILABLE
+        return None
