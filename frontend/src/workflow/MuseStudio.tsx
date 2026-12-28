@@ -24,10 +24,10 @@ type PollWait = {
 };
 type Plan = MuseResult & {
   prompt: string; scenario: string; sha256: string;
-  blocking_reason?: "SOURCE_CONFLICT" | null;
+  blocking_reason?: "SOURCE_CONFLICT" | "OPERATION_CONFLICT" | "PROVIDER_REJECTED" | null;
   poll_wait?: PollWait | null;
   recheck?: { eligible: boolean; available_at: string | null } | null;
-  operation_id?: string; source_sha256?: string;
+  operation_id?: string | null; source_sha256?: string | null;
   counts?: { create: number; status: number; content: number };
 };
 
@@ -179,6 +179,10 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     onSettled: () => active.refetch() });
   const stopped = ["COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"].includes(row?.state ?? "");
   const conflict = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && row.blocking_reason === "SOURCE_CONFLICT";
+  const idConflict = row?.phase === "OUTCOME_UNKNOWN" && row.state === "FAILED" && !row.operation_id &&
+    row.blocking_reason === "OPERATION_CONFLICT";
+  const rejected = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && !!row.server && !!row.operation_id &&
+    row.blocking_reason === "PROVIDER_REJECTED";
   const options = [
     ["normal", t("Обычный запуск", "Normal run")],
     ["restart", t("Перезапуск после сохранения ID", "Restart after saving the ID")],
@@ -188,7 +192,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const sending = connect.isPending || start.isPending || save.isPending || recheck.isPending;
   const invalid = !!doc && !validDoc(doc);
   const error = current.error ?? (doc ? (!row?.job_id && start.error) ||
-    (row?.phase === "CHECK_REQUIRED" && recheck.error) : save.error ?? (!list?.connected && connect.error));
+    (row?.phase === "CHECK_REQUIRED" && !rejected && recheck.error) : save.error ?? (!list?.connected && connect.error));
   const code = error instanceof ApiError ? error.code : null;
   const recover = () => {
     start.reset();
@@ -235,10 +239,10 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     <div className="stack">
       <Card title={name} meta={<Badge tone="warn">MOCK · $0</Badge>}>
         <div className="stack">
-          <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. В Review поступит цветовой тест со звуком, 15 секунд, 720 × 1280.",
-            "Offline simulation without keys. No model runs. Review receives a 15-second colour test with sound, 720 × 1280.") :
-            t("Имитация без сети. Вместо видео по описанию получится цветовой тест со звуком. 15 секунд, 720 × 1280.",
-            "Offline simulation. The result is a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>
+          <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. При успехе в Review появится цветовой тест со звуком, 15 секунд, 720 × 1280.",
+            "Offline simulation without keys. No model runs. A successful test sends a 15-second colour test with sound to Review, 720 × 1280.") :
+            t("Имитация без сети. При успехе вы получите цветовой тест со звуком, 15 секунд, 720 × 1280. Описание на него не влияет.",
+            "Offline simulation. A successful test produces a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>
           {(invalid || error) && <div className="stack-sm">
             <span role="alert">{problem()}</span>
             {!invalid && <div><Button disabled={current.isFetching || sending} onClick={recover}>
@@ -292,15 +296,21 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
             {row.operation_id && <code>{row.operation_id}</code>}
             {row.phase === "WAIT_RESTART" && !stopped && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
               "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}
-            {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{row.server ?
-              t("Симулятор не вернул ID. Повторная отправка заблокирована. Обращений к вашему серверу не было.",
-                "The simulator returned no ID. Resubmission is blocked. Your server was never contacted.") :
-              t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
-                "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
+            {idConflict && <p role="alert">{t(
+              "Не удалось однозначно связать ID операции с заданием. Повторная отправка заблокирована.",
+              "The operation ID could not be matched to a single job. Resubmission is blocked.")}</p>}
+            {!idConflict && row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{row.server ?
+              t("ID операции не подтверждён. Повторная отправка заблокирована. Обращений к вашему серверу не было.",
+                "The operation ID is unconfirmed. Resubmission is blocked. Your server was never contacted.") :
+              t("ID операции не подтверждён. Операция могла начаться. Повторная отправка заблокирована до сверки.",
+                "The operation ID is unconfirmed. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
             {conflict && <p role="alert">{t(
               "Файл уже есть в этом аккаунте. Проверьте происхождение и права на исходник. Мастер для этого задания не создан.",
               "This file already exists in this account. Check its origin and source rights. No master was created for this job.")}</p>}
-            {!conflict && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
+            {rejected && <p role="alert">{t(
+              "Симулятор сервера отклонил запрос. Повторная отправка заблокирована.",
+              "The server simulator rejected the request. Resubmission is blocked.")}</p>}
+            {!conflict && !rejected && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
               {row.state === "FAILED" && row.recheck ? <>
                 <span>{t("Время ожидания истекло. Повторной отправки не будет.",
                   "The wait expired. The request will not be resubmitted.")}</span>

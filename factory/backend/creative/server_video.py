@@ -4,6 +4,7 @@ from ipaddress import IPv4Address
 
 import httpx
 
+from factory.backend.ai.contract import FailureKind
 from factory.backend.creative import muse
 from factory.backend.creative.replicate_result import ResultError
 
@@ -55,6 +56,20 @@ class ServerVideo(muse.OfflineVideo):
         if token or inputs != self.inputs(inputs["prompt"], "9:16"):
             raise ResultError("SERVER_REQUEST_INVALID")
         return super().create(inputs, "")
+
+    def _failure_kind(self, row: dict) -> FailureKind | None:
+        # §P only, after validating the accepted ID, model, key and media contract.
+        error = row["error"]
+        progress = row.get("progress", 0)
+        if (self.provider == PROVIDER and self.request_key
+                and row.keys() <= {"id", "object", "model", "request_key", "status", "size",
+                                  "seconds", "prompt", "progress", "error"}
+                and type(progress) is int and progress == 0
+                and error.keys() <= {"code", "retryable", "message"}
+                and isinstance(error.get("message", ""), str)
+                and error.get("code") == "content_policy_violation" and error["retryable"] is False):
+            return FailureKind.REJECTED
+        return None
 
 
 def probe(server):
