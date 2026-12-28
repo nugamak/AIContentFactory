@@ -11,10 +11,14 @@ import { useLocalCopy } from "../pages/socialTools";
 import type { RenderStatus } from "../review/types";
 import { allowed, matchesTrace, runExport, sendWhole, useExportTools, useExportTrace, type EditPin, type Execution } from "./exportRun";
 
+import { RunMap } from "./RunMap";
+import { exportFrame } from "./executionFrame";
 import { CopyGraph } from "./GraphBinding";
 
 type Props={account:Account; path:string; pin:EditPin; locked:boolean};
 type Receipt={sha256:string; size_bytes:number; workflow:EditPin; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix"};
+type Verified={artifact:string;item:string;edit:string;url:string};
+type ReportMaster=(media:Verified|undefined)=>void;
 type Review=NonNullable<Execution["review"]>;
 
 export function ExportExecution({account, path, pin, locked}:Props) {
@@ -25,11 +29,16 @@ export function ExportExecution({account, path, pin, locked}:Props) {
   const result = trace.data;
   const refresh = () => trace.refetch();
   const [submitted,setSubmitted] = useState<{job_id:string;review_job_id?:string}>();
+  const [master,reportMaster]=useState<Verified>();
   const progress=result?.graph_run;
   const fresh = !!result && matchesTrace(result,path,slug,pin) && result.account_id===account.id &&
     (result.state==="NOT_STARTED" ? result.run_id===null && !result.output && !result.review : !!result.run_id) &&
     (result.run_id && pin.graph ? !!progress?.job_id && progress.job_id!==result.run_id : !progress) &&
     (!submitted || (submitted.job_id===result.run_id && submitted.review_job_id===progress?.job_id));
+  const preview=!trace.isError && master && master.artifact===progress?.master &&
+    master.item===result?.review?.item_id && master.edit===result.review.edit_version_id
+      ? {url:master.url,video:true,version:pin.version,origin:"final" as const} : undefined;
+  const frame=fresh ? exportFrame(pin,result,trace.dataUpdatedAt,t,messages.enums.jobState,preview) : undefined;
   return <>
     <div className="export-meta">
       <strong className="export-version-line">
@@ -67,7 +76,7 @@ export function ExportExecution({account, path, pin, locked}:Props) {
         </>}
         {result.error_code && <code role="alert">{result.error_code}</code>}
         {result.state==="COMPLETED" && (result.output ?
-          <Completed key={result.run_id} path={path} result={result} locked={locked || trace.isFetching}
+          <Completed report={reportMaster} key={result.run_id} path={path} result={result} locked={locked || trace.isFetching}
             pin={pin} refresh={refresh}/> :
           <p role="alert">{t("Нет проверенной квитанции.","No verified receipt.")}</p>)}
       </> :
@@ -77,6 +86,8 @@ export function ExportExecution({account, path, pin, locked}:Props) {
     <Button icon={<RefreshCw />} variant="ghost" disabled={trace.isFetching} onClick={()=>void refresh()}>
       {t("Обновить статус","Refresh status")}
     </Button>
+    {pin.graph && frame && <RunMap title={account.name+" · v"+pin.version+" · "+pin.sha256.slice(0,10)}
+      t={t} graph={pin.graph.data} frame={frame} offline={trace.isError}/>}
   </>;
 }
 
@@ -147,7 +158,7 @@ function Confirm({label,extra,action,submit,refresh,disabled,dailyHref}:{extra?:
   </>;
 }
 
-function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;result:Execution;locked:boolean;refresh:()=>Promise<unknown>}) {
+function Completed({path,pin,result,locked,refresh,report}:{report:ReportMaster;path:string;pin:EditPin;result:Execution;locked:boolean;refresh:()=>Promise<unknown>}) {
   const t = useLocalCopy();
   const job=result.run_id!;
   const assembly=path.slice(0,-"/workflow".length);
@@ -171,7 +182,7 @@ function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;res
     </details>
     {pin.graph ? (result.graph_run?.state==="COMPLETED" && (
       result.review && result.graph_run.phase==="READY" && result.graph_run.master ?
-        <ReviewTarget slug={result.account_slug} review={result.review} expected={result.graph_run.master}/> :
+        <ReviewTarget slug={result.account_slug} review={result.review} expected={result.graph_run.master} report={report}/> :
         <p role="alert">{t("Нет точного мастера графа.","The exact graph master is unavailable.")}</p>
     )) : result.review ?
       <ReviewTarget slug={result.account_slug} review={result.review}/> :
@@ -184,18 +195,25 @@ function Completed({path,pin,result,locked,refresh}:{path:string;pin:EditPin;res
   </>;
 }
 
-export function ReviewTarget({slug,review,expected}:{slug:string;review:Review;expected?:string}) {
+export function ReviewTarget({slug,review,expected,report}:{report?:ReportMaster;slug:string;review:Review;expected?:string}) {
   const t = useLocalCopy();
   const path = "/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(review.item_id);
   const master = useQuery({queryKey:["studio-render",slug,review.item_id,review.edit_version_id],gcTime:0,retry:false,
     queryFn:({signal})=>api<{approval_render:RenderStatus}>(path+"/approval-render","GET",undefined,{signal}),
     refetchInterval:q=>["QUEUED","RUNNING","RETRYING"].includes(q.state.data?.approval_render.state??"") ? 4000 : false});
   const status=master.data?.approval_render;
-  if(master.isPending)return <Checking/>;
-  if(master.isError || !status || !review.run_id || !review.item_id || !review.edit_version_id ||
+  const mismatch=master.isError || !status || !review.run_id || !review.item_id || !review.edit_version_id ||
     (expected && (status.state!=="READY" || status.artifact_id!==expected)) ||
     (status.edit_version_id && status.edit_version_id!==review.edit_version_id) ||
-    (status.state==="READY" && (!status.artifact_id || status.edit_version_id!==review.edit_version_id)))
+    (status.state==="READY" && (!status.artifact_id || status.edit_version_id!==review.edit_version_id));
+  useEffect(()=>{
+    if(!report || !expected || mismatch)return;
+    report({artifact:expected,item:review.item_id,edit:review.edit_version_id,
+      url:path+"/approval-renders/"+encodeURIComponent(expected)});
+    return ()=>report(undefined);
+  },[report,expected,mismatch,review.item_id,review.edit_version_id,path]);
+  if(master.isPending)return <Checking/>;
+  if(mismatch)
     return <p role="alert">{t("Не удалось подтвердить версию Review.","Review version could not be verified.")}</p>;
   const target=new URLSearchParams({run:review.run_id, clip:review.item_id, exportEdit:review.edit_version_id});
   if(status.state==="READY")target.set("exportMaster",status.artifact_id!);
