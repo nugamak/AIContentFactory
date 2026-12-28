@@ -125,6 +125,35 @@ def test_audio_hole_in_full_length_video_is_not_a_source(signal, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_server_stretched_picture_stops_before_review(signal, tmp_path, studio, migrated, monkeypatch):
+    from test_studio_server_model import register, save
+
+    tools, source = signal
+    wide = tmp_path / "wide.mp4"
+    # Keep both encoded streams intact. Only the container says to show 720x1280 as 9:8.
+    result = ffmpeg.run(tools.ffmpeg, [
+        "-nostdin", "-v", "error", "-i", str(source), "-map", "0", "-c", "copy",
+        "-aspect", "9:8", "-n", str(wide)])
+    assert result.ok, result.stderr
+    api, db = studio
+    monkeypatch.setattr(muse, "_sample", lambda *_: wide.read_bytes())
+    url, pin = save(api, register(api))
+    job = ok(api.post(url + "/run", headers=UI, json=pin))["job_id"]
+    execute(migrated, db, job)
+    db.dispose()
+    info = ok(api.get(url))
+    assert info["phase"] == "CHECK_REQUIRED" and info["operation_id"]
+    assert not any(info.get(k) for k in ("master", "review", "source_sha256", "recheck", "blocking_reason"))
+    assert info["counts"] == dict(create=1, status=1, content=1)
+    with db.connect() as conn:
+        assert conn.scalar(select(Job.last_error).where(Job.id == job)) == "PermanentJobError: MUSE_MEDIA_MISMATCH"
+        assert not conn.scalar(select(Artifact.id))
+        assert not conn.scalar(select(Job.id).where(Job.stage == "s2.approval_render"))
+    assert ok(api.post(url + "/run", headers=UI, json=pin))["job_id"] == job
+    assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
+    assert ok(api.get(url)) == info
+
+
 def test_truncated_faststart_stops_before_review_and_never_resubmits(studio, migrated, signal, monkeypatch):
     api, db = studio
     data = signal[1].read_bytes()
