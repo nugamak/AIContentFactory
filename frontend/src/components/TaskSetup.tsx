@@ -1,3 +1,4 @@
+import { ModelShowcase, roleStatus } from "./ModelShowcase";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Laptop } from "lucide-react";
@@ -77,24 +78,24 @@ export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
 
 function RoleCheck({ p, role, copy }: { p: ProvidersResponse; role: ProvidersResponse["roles"]["roles"][number]; copy: Copy }) {
   const { t } = useI18n();
-  const provider = p.roles.providers.find(item => item.id === role.provider);
-  const model = p.roles.models.find(item => item.id === role.model && item.provider === role.provider);
+  const { provider, model, paid, enabled, compatible, mock, issue, match, showPolicy } = roleStatus(p, role, copy);
   const tariff = model?.tariff;
-  const compatible = provider?.available && model?.status === "active" && model.capabilities.includes(role.required_capability);
   const { policy } = p.paid_ai;
   const unit = (value: number, currency: string) => money([{ amount_micros: value, currency }]);
   return <div className="stack-sm">
     <div className="row wrap">
       <strong style={{overflowWrap:"anywhere"}}>{provider?.label ?? role.provider} · {model?.label ?? role.model}</strong>
-      <Badge tone={compatible ? "ok" : "warn"}>{compatible ? copy("Подходит по каталогу", "Catalog match") : copy("Совместимость не подтверждена", "Compatibility unverified")}</Badge>
+      {issue && <Badge tone={mock ? "demo" : "warn"}>{issue}</Badge>}
+      <Badge tone={compatible ? "neutral" : "warn"}>{match}</Badge>
     </div>
-    <p>{t.enums.roleText[role.role]} {copy("Нужна возможность", "Required capability")} · {t.enums.capability[role.required_capability]}</p>
-    {provider?.kind === "mock" ? <p>{copy("Имитатор для тестов", "Test simulator")}</p> : <>
+    <p>{t.enums.roleText[role.role]} · {copy("Нужна возможность", "Required capability")} · {t.enums.capability[role.required_capability]}</p>
+    {!mock && <>
       <p>{tariff ? copy(`За 1 млн токенов по настройкам · вход ${unit(tariff.input, tariff.currency)}, выход ${unit(tariff.output, tariff.currency)}`,
         `Configured per 1M tokens · input ${unit(tariff.input, tariff.currency)}, output ${unit(tariff.output, tariff.currency)}`)
         : copy("Тариф неизвестен. Стоимость не рассчитана.", "Rate unknown. No available estimate.")}</p>
-      {provider?.paid && <small>{policy.enabled ? copy("Платные запросы включены", "Paid calls enabled") : copy("Платные запросы выключены", "Paid calls off")}
-        {" · "}{copy("Лимит за день", "Daily cap")} {money([policy.daily_cap])} · {copy("за месяц", "monthly")} {money([policy.monthly_cap])}</small>}
+      {paid && <small>{enabled ? copy("Платные запросы включены · ", "Paid calls enabled · ")
+        : showPolicy ? copy("Платные запросы выключены · ", "Paid calls off · ") : ""}
+        {copy("Лимит за день", "Daily cap")} {money([policy.daily_cap])} · {copy("за месяц", "monthly")} {money([policy.monthly_cap])}</small>}
       <p className="muted">{copy("Совместимость по настройкам не подтверждает доступ к API. Чтение каталога не запускает модель.",
         "Catalog compatibility does not prove API access. Reading the catalog does not run the model.")}</p>
     </>}
@@ -112,6 +113,7 @@ export function TaskSetup({ p }: { p: ProvidersResponse }) {
   const role = p.roles.roles.find(item => item.role === task);
   return <Card title={copy("Подбор по задаче", "Choose by task")} icon={<Laptop />}>
     <div className="stack-sm">
+      <ModelShowcase p={p} value={task} choose={select}/>
       <label className="field">{copy("Что вы хотите сделать?", "What would you like to do?")}
         <select className="select" value={task} onChange={event => select(event.target.value)} style={{width:"100%", minWidth:0}}>
           <optgroup label={copy("На этом ПК · Daily", "On this PC · Daily")}>
