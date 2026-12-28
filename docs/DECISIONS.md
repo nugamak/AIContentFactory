@@ -709,3 +709,14 @@ unknown and blocks the check. Consume this permission before I/O, even
 on worker loss. Use one guarded transition on the same queue job.
 Generic retry stays blocked. No new submission or live access.
 The primary owns installed acceptance and integration.
+
+## 2026-12-28 — prepare an owner video server without a live endpoint
+
+How can Studio test a user's own video model before a server is available?
+Store an immutable account-scoped HTTPS origin and model as an offline profile.
+Use the existing media interface, Studio job, queue, request journal and exact
+Review verification. Rehearse a proposed asynchronous video contract entirely
+in process. Bind the model, profile digest and request key across restarts.
+No credential, provider routing, remote trust, automatic approval or network
+activation follows from a successful simulation. A real server requires its
+own verified protocol, permissions, rights and cost policy.

@@ -230,7 +230,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
 
 function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onToggle }:
   { job: Job; toast: ReturnType<typeof useToast>; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
   const x = t.queue;
@@ -272,7 +272,7 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
           {job.pipeline_step ? (
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
-            <Chip>{job.stage === MUSE_STAGE ? "Muse · MOCK" : x.diagnostic}</Chip>
+            <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK") : x.diagnostic}</Chip>
           )}
         </td>
         <td>

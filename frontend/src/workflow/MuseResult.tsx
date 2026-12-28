@@ -5,14 +5,17 @@ import type { Job, JobState } from "../api/types";
 import { Button, ButtonLink, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
+import { ServerIdentity, validServer, type ServerProfile } from "./ServerProfile";
 
 export const MUSE_STAGE = "creative.studio.muse_mock";
 export const museRoot = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
-export const museStudio = (slug: string) => accountPath(slug, "workflow-studio") + "?view=muse";
+export const museStudio = (slug: string, server = false) =>
+  accountPath(slug, "workflow-studio") + "?view=muse" + (server ? "&server=1" : "");
 export const validDoc = (value: string) => /^[a-f0-9]{36}$/.test(value);
 
 export type MuseResult = {
   account_id: string; id: string; job_id: string | null; mode: "MOCK";
+  server?: ServerProfile;
   phase?: string; state?: JobState;
   review?: { run_id: string; item_id: string; edit_version_id: string } | null;
   master?: { id: string; sha256: string } | null;
@@ -57,14 +60,17 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
     enabled: pinned, retry: false, gcTime: 0, refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const row = await api<MuseResult>(museRoot(slug) + "/" + doc, "GET", undefined, { signal });
-      if (row.mode !== "MOCK" || row.account_id !== job.account_id || row.id !== doc || row.job_id !== job.id)
+      if (row.mode !== "MOCK" || row.account_id !== job.account_id || row.id !== doc || row.job_id !== job.id ||
+          (row.server !== undefined && !validServer(row.server)))
         throw new Error("MUSE_JOB_MISMATCH");
       return row;
     },
   });
   const row = pinned && read.isSuccess && read.isFetchedAfterMount ? read.data : null;
+  const label = row?.server ? (ru ? "Мой сервер" : "My server") : row ? "Muse Video 2" : (ru ? "Видео" : "Video");
   return <div className="stack-sm">
-    <div className="row wrap"><strong>Muse Video 2 · MOCK</strong><JobStateBadge state={job.state} /></div>
+    <div className="row wrap"><strong>{label} · MOCK</strong><JobStateBadge state={job.state} /></div>
+    {row?.server && <ServerIdentity server={row.server} />}
     {pinned && read.isPending && <span role="status">{ru ? "Проверяем версию…" : "Checking version…"}</span>}
     {pinned && read.isError && <>
       <span role="alert">{ru ? "Не удалось подтвердить версию для этого задания." : "Could not verify the version for this job."}</span>
@@ -72,9 +78,11 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
         {ru ? "Обновить состояние" : "Refresh state"}</Button></div>
     </>}
     {row && job.state === "COMPLETED" && <MuseMaster slug={slug} row={row} />}
-    {row ? <div><ButtonLink to={museStudio(slug) + "&doc=" + doc}>
+    {row ? <div><ButtonLink to={museStudio(slug, !!row.server) + "&doc=" + doc}>
       {ru ? "Сохранённый тест" : "Saved test"}</ButtonLink></div> :
-      (!pinned || read.isError) && <div><ButtonLink to={museStudio(slug)}>
-        {ru ? "Все тесты аккаунта" : "All account tests"}</ButtonLink></div>}
+      (!pinned || read.isError) && <div className="row wrap">
+        <ButtonLink to={museStudio(slug)}>{ru ? "Все тесты аккаунта" : "All account tests"}</ButtonLink>
+        <ButtonLink to={museStudio(slug, true)}>{ru ? "Тесты сервера" : "Server tests"}</ButtonLink>
+      </div>}
   </div>;
 }

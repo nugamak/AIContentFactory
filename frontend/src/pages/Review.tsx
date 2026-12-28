@@ -471,7 +471,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
             onError={() => { pendingBoundarySeek.current = null; setMediaFailed(true); }}
             onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
             <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
-          <span className="review-video__tag">{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
+          <span className="review-video__tag">{editData.offline_test && "MOCK · "}{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
         </div>
         {videoMode === "master"
           ? masterSelected && !mediaFailed && <p className="review-muted review-player-hint">{c.masterHint}</p>
@@ -603,7 +603,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     {item.decision && <div className="review-current-decision"><strong>{c.decision}: {c[item.review_state]}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
       {item.decision.reason_code && <span>{selectReason(item.decision.reason_code)}</span>}{item.decision.note && <p>{item.decision.note}</p>}
     </div>}
-    {canWrite && !changed && !mediaFailed && item.item_version === editData.item_version &&
+    {editData.offline_test && <p className="review-muted">{lang === "ru"
+      ? "Локальный тест. Модель не запускалась. Проверка оффера для тестового видео недоступна."
+      : "Offline test. No model ran. Offer checks are unavailable for test videos."}</p>}
+    {!editData.offline_test && canWrite && !changed && !mediaFailed && item.item_version === editData.item_version &&
       currentId && artifact && videoMode === "master" && masterSelected &&
       <OfferCheck key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
         path={path} slug={slug} itemId={item.id} editId={currentId} itemVersion={item.item_version}

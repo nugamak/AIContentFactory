@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 
 import httpx
 
+from factory.backend.ai.contract import FailureKind
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import move_no_overwrite
 from factory.backend.core.ids import new_ulid, sha256_hex, utcnow
@@ -18,6 +19,14 @@ MODEL = "muse-video-2.0"
 PROVIDER = "meta-muse-mock"
 MAX_BYTES = 16 * 1024 * 1024
 POLL_SECONDS = 15
+
+
+class OperationFailed(ResultError):
+    """A recognized terminal status for an acknowledged Muse operation."""
+
+    def __init__(self, kind: FailureKind):
+        super().__init__("MUSE_PROVIDER_FAILED")
+        self.kind = kind
 
 
 class PollLater(ResultError):
@@ -68,11 +77,18 @@ def _sample(ctx, tools, operation):
     return path.read_bytes()
 
 
-def simulator(ctx, tools, expected, record):
+def simulator(ctx, tools, expected, record, *, server=None, request_key=None):
     """Count requests at the simulated server, including an accepted but unacknowledged POST."""
     def handler(req):
         path = req.url.path
-        meta = dict(object="video", model=MODEL, size="720x1280", seconds="15", prompt=expected["prompt"])
+        if server:
+            if (str(req.url.copy_with(path="/")) != server["origin"] + "/" or "authorization" in req.headers
+                    or req.headers.get("idempotency-key") != (request_key if req.method == "POST" else None)):
+                return httpx.Response(400)
+        meta = dict(object="video", model=server["model"] if server else MODEL,
+                    size="720x1280", seconds="15", prompt=expected["prompt"])
+        if server:
+            meta["request_key"] = request_key
         if req.method == "POST" and path == "/v1/videos":
             if json.loads(req.content) != expected:
                 return httpx.Response(400)
@@ -87,7 +103,12 @@ def simulator(ctx, tools, expected, record):
             if not record("content" if match[2] else "status", operation):
                 return httpx.Response(404)
             if match[2]:
-                return httpx.Response(200, content=_sample(ctx, tools, operation), headers={"Content-Type": "video/mp4"})
+                data = _sample(ctx, tools, operation)
+                headers = {"Content-Type": "video/mp4"}
+                if server:
+                    headers.update({"X-Content-SHA256": sha256_hex(data), "X-Operation-ID": operation,
+                                    "X-Request-Key": request_key})
+                return httpx.Response(200, content=data, headers=headers)
             return httpx.Response(200, json=dict(meta, id=operation, status="completed", progress=100))
         return httpx.Response(404)
 
@@ -146,11 +167,13 @@ def _check_media(probe: Path, path: Path) -> None:
         raise ResultError("MUSE_MEDIA_MISMATCH") from None
 
 
-class MuseVideo:
-    provider = PROVIDER
+class OfflineVideo:
+    """Shared asynchronous wire format. No transport capable of going online."""
+
+    origin = "https://muse.invalid"
+    request_key: str | None = None
     model = MODEL
     estimate = Money(0, "USD")  # simulator only
-    inputs = staticmethod(inputs)
 
     def __init__(self, transport: httpx.MockTransport):
         if not isinstance(transport, httpx.MockTransport):
@@ -160,9 +183,10 @@ class MuseVideo:
     def _read(self, path, body=None, *, video=False):
         cap = MAX_BYTES if video else 64 * 1024
         try:
-            with httpx.Client(transport=self.transport, base_url="https://muse.invalid",
+            with httpx.Client(transport=self.transport, base_url=self.origin,
                               headers={"Accept-Encoding": "identity"}, trust_env=False, follow_redirects=False) as client:
-                with client.stream("GET" if body is None else "POST", path, json=body) as r:
+                headers = {"Idempotency-Key": self.request_key} if body is not None and self.request_key else {}
+                with client.stream("GET" if body is None else "POST", path, json=body, headers=headers) as r:
                     if body is None and r.status_code in (429, 503):
                         delays = (_retry_delay(v) for v in r.headers.get_list("retry-after"))
                         raise PollLater(f"MUSE_GET_{r.status_code}", max(delays, default=POLL_SECONDS), content=video)
@@ -185,6 +209,10 @@ class MuseVideo:
                     if length is not None and len(data) != int(length):
                         raise ResultError("MUSE_INVALID_RESPONSE")
                     if video:
+                        if self.request_key and (r.headers.get("x-content-sha256") != sha256_hex(data)
+                                or r.headers.get("x-request-key") != self.request_key
+                                or r.headers.get("x-operation-id") != path.split("/")[-2]):
+                            raise ResultError("SERVER_CONTENT_MISMATCH")
                         return bytes(data)
                     return json.loads(data.decode(), object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
         except (ValueError, RecursionError):
@@ -194,7 +222,8 @@ class MuseVideo:
 
     def create(self, inputs: dict, token: str) -> str:
         row = self._read("/v1/videos", inputs)
-        if (not isinstance(row, dict) or row.get("model") != MODEL or row.get("object") != "video"
+        if (not isinstance(row, dict) or row.get("model") != self.model or row.get("object") != "video"
+                or (self.request_key and row.get("request_key") != self.request_key)
                 or row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or row.get("status") not in ("queued", "in_progress", "completed")
                 or not isinstance(row.get("id"), str) or not re.fullmatch(r"video_[A-Za-z0-9_-]{1,100}", row["id"])):
@@ -206,10 +235,23 @@ class MuseVideo:
             raise ResultError("MUSE_OPERATION_CHANGED")
         url = f"/v1/videos/{prediction}"
         row = self._read(url)
-        if not isinstance(row, dict) or (row.get("id"), row.get("object"), row.get("model")) != (prediction, "video", MODEL):
+        if (not isinstance(row, dict) or (row.get("id"), row.get("object"), row.get("model")) != (prediction, "video", self.model)
+                or (self.request_key and row.get("request_key") != self.request_key)):
             raise ResultError("MUSE_OPERATION_CHANGED")
-        if (row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
+        if (row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or sha256_hex(inputs["prompt"].encode()) != prompt_hash):
+            raise ResultError("MUSE_RESULT_MISMATCH")
+        error = row.get("error")
+        # A retry hint never authorizes another POST. Keep unknown shapes and
+        # contradictory responses on the existing unconfirmed error path.
+        if (self.provider == PROVIDER and row.get("status") == "failed"
+                and row.get("size") == "720x1280" and row.get("seconds") == "15"
+                and isinstance(error, dict) and type(error.get("retryable")) is bool):
+            if error.get("code") == "content_policy_violation" and not error["retryable"]:
+                raise OperationFailed(FailureKind.REJECTED)
+            if error.get("code") == "service_overloaded":
+                raise OperationFailed(FailureKind.UNAVAILABLE)
+        if error is not None:
             raise ResultError("MUSE_RESULT_MISMATCH")
         if row.get("status") in ("queued", "in_progress"):
             raise PollLater("MUSE_PENDING")
@@ -230,3 +272,8 @@ class MuseVideo:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
         return {"sha256": sha256_hex(data), "size_bytes": len(data)}
+
+
+class MuseVideo(OfflineVideo):
+    provider = PROVIDER
+    inputs = staticmethod(inputs)

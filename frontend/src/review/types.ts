@@ -51,6 +51,7 @@ export interface EditView {
   based_on_version_id: string | null; range: Range; framing: Framing;
   captions: Captions; words: { index: number; text: string; start_us: number; end_us: number; output_start_us?: number }[];
   word_count: number; media_duration_us: number;
+  offline_test?: boolean;
   audio_intent?: "AUDIBLE" | "INTENTIONAL_SILENCE";
   pause_cuts?: Version["pause_cuts"];
 }
