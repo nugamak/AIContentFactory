@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Workflow, X } from "lucide-react";
 import { useWorkers } from "../api/hooks";
 import { Button } from "../components/primitives";
 import { Board } from "./Board";
 import { accepts, type Frame } from "./executionFrame";
-import type { Graph, Text } from "./graph";
+import { position, type Graph, type Text } from "./graph";
 import "./studio.css";
 
 const noop=()=>{};
@@ -13,6 +13,14 @@ const noop=()=>{};
 export function RunMap({graph,title,t,frame,offline}:{
   graph:Graph;title:string;t:Text;frame:Frame;offline:boolean;
 }) {
+  // The validated export lane has a fixed dependency order. A persisted
+  // document may serialize its nodes by ID, including in reverse order.
+  // Lay out a view only. Keep the saved graph, its IDs and digest intact.
+  const display = useMemo(() => {
+    const order = ["assembly", "finalize", "review"];
+    const nodes = [...graph.nodes].sort((a,b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+    return {...graph, nodes: nodes.map((node,i) => ({...node, position: position(i,nodes.length)}))};
+  }, [graph]);
   const [open,show]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const [expired,expire]=useState(false);
@@ -50,7 +58,7 @@ export function RunMap({graph,title,t,frame,offline}:{
           {" · "}{new Date(visible.updated).toLocaleTimeString()}</span>
         <button aria-label={t("Закрыть","Close")} onClick={()=>dialog.current?.close()}><X/></button>
       </header>
-      <Board graph={graph} frame={stale?{...visible,stale:true}:visible} economical={economical}
+      <Board graph={display} frame={stale?{...visible,stale:true}:visible} economical={economical}
         readOnly pro previews={{}} selected="" t={t} select={noop} update={noop} connect={noop}
         library={false} setLibrary={noop} add={noop} group={noop} folded={false} setFolded={noop}/>
     </dialog>,document.body)}
