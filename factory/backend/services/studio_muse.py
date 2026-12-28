@@ -259,6 +259,17 @@ def _poll_wait(job):
             "deadline_at": deadline.isoformat()}
 
 
+def _conflict_result(call_id):
+    # Private to this job. Never persist the colliding operation or the other job here.
+    return {"phase": "OUTCOME_UNKNOWN", "conflict_call_id": call_id}
+
+
+def _conflict_call(call):
+    return (call.state == "OUTCOME_UNKNOWN" and call.error_class == "BAD_RESPONSE"
+            and call.provider_meta is None and not call.success and call.finished_at is not None
+            and call.output_sha256 is None)
+
+
 def _blocking_reason(job, call, operation, phase):
     """Project only a corroborated cause after the job, call and any operation were verified."""
     data = job.result or {}
@@ -268,8 +279,9 @@ def _blocking_reason(job, call, operation, phase):
             or call.output_sha256 is not None or data.get("source_sha256") or data.get("review")):
         return None
     if (phase == "OUTCOME_UNKNOWN" and job.last_error == "PermanentJobError: MUSE_OPERATION_CONFLICT"
-            and call.state == "OUTCOME_UNKNOWN" and call.error_class == "BAD_RESPONSE"
-            and call.provider_meta is None):
+            and _conflict_call(call)
+            # Fully failed jobs from #381 only have last_error and the bound terminal call.
+            and (job.result is None or data == _conflict_result(call.id))):
         return "OPERATION_CONFLICT"
     if (phase == "CHECK_REQUIRED" and job.last_error == "PermanentJobError: MUSE_PROVIDER_FAILED"
             and operation and call.provider == server_video.PROVIDER
@@ -434,6 +446,13 @@ def _dispatch(ctx, tools):
         job, inputs = _bound(conn, ctx)
         call = _resume_call(conn, job)
         if call:
+            # Reclaim rewrites last_error. Only the exact pair committed at acknowledgment
+            # can restore the conflict. A missing ID or BAD_RESPONSE alone is ambiguous.
+            if "conflict_call_id" in (job.result or {}):
+                if (job.result == _conflict_result(call.id) and _conflict_call(call)
+                        and _matches(call, job, inputs)):
+                    raise PermanentJobError("MUSE_OPERATION_CONFLICT")
+                daily.fail("MUSE_OUTCOME_UNKNOWN")
             meta = call.provider_meta or {}
             if (not meta.get("id") or not _accepted(conn, job, meta["id"])
                     or not _matches(call, job, inputs)):
@@ -474,6 +493,7 @@ def _dispatch(ctx, tools):
         if conflict:
             conn.execute(calls.update().where(calls.c.id == cid).values(
                 state="OUTCOME_UNKNOWN", finished_at=utcnow(), error_class="BAD_RESPONSE"))
+            conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=_conflict_result(cid)))
         else:
             conn.execute(calls.update().where(calls.c.id == cid).values(provider_meta=meta))
     if conflict:

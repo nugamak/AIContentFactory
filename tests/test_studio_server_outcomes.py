@@ -166,6 +166,45 @@ def test_same_origin_keeps_duplicate_guard(studio, migrated, monkeypatch, change
     assert seen == [("POST", "video.example.invalid", "/v1/videos")] * 2
 
 
+@pytest.mark.parametrize("damage", [None, "missing", "foreign", "transport", "unexpected_meta"])
+def test_operation_conflict_survives_worker_loss_only_with_bound_receipt(studio, migrated, monkeypatch, damage):
+    api, db = studio
+    seen = watch_provider(monkeypatch)
+    first, _, old = start(api, ORIGIN, scenario="restart")
+    execute(migrated, db, old)
+    prior = ok(api.get(first))
+    url, pin, job = start(api, ORIGIN, root=FOOD)
+    queue, owner = JobQueue(db), "C" * 26
+    lease = queue.lease(owner, ResourceClass.CPU, job_id=job)
+    queue.start(lease)
+    with pytest.raises(PermanentJobError, match="MUSE_OPERATION_CONFLICT"):
+        studio_muse.worker(JobContext(lease, migrated, db, owner, current_identity()))
+    # Lose the worker before Queue.fail records the exception.
+    call = ledger(db, job)
+    assert call.error_class == "BAD_RESPONSE" and call.provider_meta is None
+    other = ledger(db, old)
+    with write_transaction(db) as conn:
+        if damage in ("missing", "foreign"):
+            value = None if damage == "missing" else {"phase": "OUTCOME_UNKNOWN", "conflict_call_id": other.id}
+            conn.execute(update(Job).where(Job.id == job).values(result=value))
+        elif damage == "transport":
+            conn.execute(update(AICall).where(AICall.id == call.id).values(error_class="TRANSPORT"))
+        elif damage == "unexpected_meta":
+            conn.execute(update(AICall).where(AICall.id == call.id).values(provider_meta={"session": "bad"}))
+    committed = ledger(db, job)
+    db.dispose()
+    assert queue.reclaim_owned_by(owner, reason="lost worker") == [job]
+    execute(migrated, db, job)
+    db.dispose()
+    info = cannot_repeat(api, url, pin, job)
+    assert info["phase"] == "OUTCOME_UNKNOWN" and info["operation_id"] is None
+    assert info.get("blocking_reason") == ("OPERATION_CONFLICT" if damage is None else None)
+    assert info["counts"] == dict(create=1, status=0, content=0)
+    assert all(value not in repr(info) for value in (OP, call.id, other.id, old, "conflict_call_id"))
+    assert ok(api.get(first)) == prior and ledger(db, job) == committed
+    assert seen == [("POST", "video.example.invalid", "/v1/videos")] * 2
+
+
 @pytest.mark.parametrize("damage", ["profile", "provider"])
 def test_unverifiable_old_origin_cannot_authorize_read(studio, migrated, monkeypatch, damage):
     api, db = studio
@@ -243,6 +282,16 @@ def test_stop_message_requires_agreement_between_job_and_call(studio, migrated, 
         with write_transaction(db) as conn:
             conn.execute(update(AICall).where(AICall.job_id == job).values(
                 state=original.state, finished_at=original.finished_at, error_class=original.error_class))
+    if conflict:
+        # A conflicting receipt cannot override the job. A completed legacy pair remains valid.
+        other_call = ledger(db, other)
+        with write_transaction(db) as conn:
+            conn.execute(update(Job).where(Job.id == job).values(
+                result={"phase": "OUTCOME_UNKNOWN", "conflict_call_id": other_call.id}))
+        assert ok(api.get(url)) == expected
+        with write_transaction(db) as conn:
+            conn.execute(update(Job).where(Job.id == job).values(result=None))
+        assert ok(api.get(url)) == current
     with write_transaction(db) as conn:
         conn.execute(update(Job).where(Job.id == job).values(last_error="PermanentJobError: MUSE_RESULT_MISMATCH"))
     assert ok(api.get(url)) == expected

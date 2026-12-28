@@ -539,3 +539,10 @@ transport errors cannot establish a refusal. Both ordinary polling and the
 one explicit timeout check settle a verified refusal as DEFINITE_FAILURE
 with REJECTED, with no further request even on worker reclaim. The separate
 Muse simulator retains its own rules. No live contract is implied.
+
+On a collision the worker commits a private reference to its own call in
+the same transaction as the terminal unknown outcome. Reclaim can restore
+the conflict only with that matching receipt and bound call. A missing
+operation ID or a bad response on its own cannot establish a collision.
+Already failed jobs from #381 with no receipt retain the specific message
+when the recorded conflict error and terminal call agree.

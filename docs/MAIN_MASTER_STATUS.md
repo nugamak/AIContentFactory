@@ -696,3 +696,18 @@ Keep that private Windows kit and its data for rollback.
   no duplicate requests, jobs or Review decisions. The live server protocol,
   identity, costs and rights remain unverified. No inference or external request
   is part of this test.
+
+## 2026-12-29 · Server simulator recovery on the account switcher baseline
+
+- Integration branch `codex/integrate-kd-381-384` starts from #386
+  (`7beb1f56`). It includes #381 (`e3955f67`, CI #712) and its dependent
+  #384 (`d2375eb7`, CI #715 after a Web retry). Keep the original branches
+  and the #380 Windows kit intact.
+- A lost worker between collision recording and queue failure previously
+  erased the specific cause. The new job receipt and call settle together.
+  A targeted regression reproduced the missing message before the change.
+  Reclaim must preserve one create, zero reads and the other account's job.
+  Unverified evidence must keep the generic message in both languages.
+- Track the combined checkout, installed restart checks, hosted CI and
+  merge outcome on the integration PR. Only synthetic provider responses
+  are in scope. Real server access and clean Windows acceptance remain open.
