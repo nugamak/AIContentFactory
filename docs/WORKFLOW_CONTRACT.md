@@ -459,3 +459,64 @@ rights for one local run. The graph retains its date and account time zone.
   after restart for unfinished work. No live browser tab or external timer
   is needed. There is no Windows autostart, publishing or Review decision
   implied by a schedule.
+
+## P. Account-scoped video server rehearsal
+
+The **My server** card opens the existing Studio video recipe in offline mode.
+Select the content account and save a server origin with its model ID. Use
+`https://video.example.invalid` and `demo/video-v1` for a test. Neither value
+identifies a connected service. The only transport is an in-process
+`httpx.MockTransport`. No DNS, sockets, credentials, proxy, redirects, model
+inference or external fees. The simulator produces a moving colour signal
+with a tone. It does not interpret the prompt.
+
+### Local API and persistence
+
+- POST `/api/accounts/{slug}/studio/muse/server` with exactly
+  `{"origin":"https://video.example.invalid","model":"demo/video-v1"}`.
+  Use a DNS name or dotted IPv4 and optional TCP port under HTTPS.
+  No userinfo, path prefix, query, fragment, token or credentials. The origin
+  and model ID are ordinary profile data. Never paste secrets into them.
+  A normalized origin and case-sensitive model identify an immutable
+  `video_server` CreativeVersion v1 scoped to the current account.
+  Repeating the same save returns the same ID. Changing either creates a
+  separate profile. No schema migration or change to the Muse connection.
+- GET the parent path to read `servers` and `plans`. The legacy `connected`
+  flag only controls Muse. Save a server recipe by POSTing `server_id`,
+  `prompt` and `scenario` (normal, restart or lost) to the same parent.
+  Existing clients omit the ID. The first recipe pins the profile digest,
+  model, input, account and simulation scenario. Another scenario cannot
+  bypass the existing operation guard. Read-only navigation never starts a job.
+- The existing run, explicit timeout recheck, Queue cancellation, validation,
+  assembly and exact Review paths are unchanged. Studio retains the shared
+  CPU stage and mock audit counters. AICall uses provider `server-video-mock`
+  and the pinned model. The source receipt uses `SERVER_VIDEO_MOCK`.
+  The only grant covers the locally made test signal. Review identifies
+  the test and suppresses offer checks. No publication or approval follows.
+
+### Proposed wire profile for comparison with the owner's server
+
+This describes the fixture, not a requirement to deploy a particular server.
+Compare against the actual API before building a live transport.
+
+| Request | Successful fixture response |
+| --- | --- |
+| GET /v1/models | JSON data array with the configured model ID and task text-to-video. The fixture echoes the selected model and does not discover real models. |
+| POST /v1/videos | JSON with id, object video, model, request_key and queued status. Send the stable opaque request key as Idempotency-Key. |
+| GET /v1/videos/{id} | JSON for the same ID, model and request_key. Wait on queued or in_progress. On completed require size 720x1280 and seconds "15". |
+| GET /v1/videos/{id}/content | video/mp4 with X-Operation-ID, X-Request-Key and X-Content-SHA256. Validate all three, exact media timing, 360 frames and AAC before import. |
+
+The create body is `{"model":"demo/video-v1","prompt":"A harbour","duration":15,"ratio":"9:16","resolution":"720p"}`.
+The simulated source is limited to 16 MiB. The Review render has its own ID
+and SHA-256. A saved operation resumes by GET only. A missing acknowledgment
+stays OUTCOME_UNKNOWN. Reopening, resubmitting the same recipe or Queue Retry
+cannot issue another create. The user must restart Factory.exe in the same
+folder for the restart scenario. A browser refresh alone is insufficient.
+
+For live qualification obtain a non-secret base URL and API description,
+model identifiers, access scheme and network boundary, request and result
+examples, timing and cancellation semantics, cost limits and media rights.
+Verify the destination before allowing any outbound request. Keep credentials
+out of the recipe and use the existing scoped credential store. Require a
+separate live connection and explicit dispatch permission. Never promote a
+test receipt, zero cost estimate or local ownership to a live record.

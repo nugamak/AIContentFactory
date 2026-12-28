@@ -671,3 +671,28 @@ independently.
 - Keep #356 and the previous test profile intact. A live provider, an owner's
   server, clean Windows client, credentials, publishing and pricing are outside
   the offline rehearsal.
+
+### 2026-12-28 · Owner video server rehearsal
+
+Base [#371](https://github.com/nugamak/AIContentFactory/pull/371) merged as
+`975dd0a0cc0e50b20c80a7f3a101d76c5bd39f24` with
+[post-merge CI 699](https://github.com/nugamak/AIContentFactory/actions/runs/52178235009).
+Keep that private Windows kit and its data for rollback.
+
+- Branch `codex/server-video-profile` adds [contract P](WORKFLOW_CONTRACT.md#p-account-scoped-video-server-rehearsal).
+  Backend `be2e2d549436f3ced6eaa5a4cd0b77194e26a3e6`, UI
+  `54dec1fff8ec213aa9db76366a9e16d2a6db20df`. The rehearsal uses the
+  existing Studio job, MediaGenerationProvider, CPU worker and Review.
+  Profiles stay scoped to an account. No change to deployment, worker gates,
+  database schema or publishing. The separate Meta work is outside this PR.
+- Four initial API and queue checks passed with the real transport and
+  credential store forbidden. Initial RU/EN checks covered a late response
+  after switching accounts, saved versions, Queue and Review links. Further
+  controls reject ambiguous numeric hosts, profile corruption and mismatched
+  file receipts. Review labels local signals and excludes offer checks.
+- Record final targeted tests, installed acceptance and CI separately on the PR.
+  Require a fresh profile, a held operation across a full Factory.exe restart,
+  an unknown submission, two accounts, a second reopen, exact downloads and
+  no duplicate requests, jobs or Review decisions. The live server protocol,
+  identity, costs and rights remain unverified. No inference or external request
+  is part of this test.

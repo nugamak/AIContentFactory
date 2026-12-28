@@ -810,3 +810,10 @@ No commit, push, merge, deployment or Council call.
 - [x] Bind the exact local assembly job to a prepared assignment after validating every accepted take and recorded line against its frozen storyboard.
 - [x] Expose the opt-in from Daily and use the existing queue, current-rights checks, Review handoff and master QA.
 - [x] Validate duplicate start, worker reclaim and a later storyboard revision on the pinned assembly. Replay the real Mira release with the three accepted GPU takes and exact WAVs in the browser.
+
+### Server video rehearsal — 2026-12-28
+
+- [x] Pin an offline server profile per account and reuse the existing Studio dispatch and Review path.
+- [x] Test normal execution, restart and uncertain creation in the API and UI layers.
+- [ ] Verify the packaged candidate on two accounts and record the precise result on its PR.
+- [ ] Compare the fixture to the owner's actual server protocol and access policy once available.
