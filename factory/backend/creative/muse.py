@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 
 import httpx
 
+from factory.backend.ai.contract import FailureKind
 from factory.backend.core import ffmpeg
 from factory.backend.core.atomic import move_no_overwrite
 from factory.backend.core.ids import new_ulid, sha256_hex, utcnow
@@ -18,6 +19,14 @@ MODEL = "muse-video-2.0"
 PROVIDER = "meta-muse-mock"
 MAX_BYTES = 16 * 1024 * 1024
 POLL_SECONDS = 15
+
+
+class OperationFailed(ResultError):
+    """A recognized terminal status for an acknowledged Muse operation."""
+
+    def __init__(self, kind: FailureKind):
+        super().__init__("MUSE_PROVIDER_FAILED")
+        self.kind = kind
 
 
 class PollLater(ResultError):
@@ -229,8 +238,20 @@ class OfflineVideo:
         if (not isinstance(row, dict) or (row.get("id"), row.get("object"), row.get("model")) != (prediction, "video", self.model)
                 or (self.request_key and row.get("request_key") != self.request_key)):
             raise ResultError("MUSE_OPERATION_CHANGED")
-        if (row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
+        if (row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or sha256_hex(inputs["prompt"].encode()) != prompt_hash):
+            raise ResultError("MUSE_RESULT_MISMATCH")
+        error = row.get("error")
+        # A retry hint never authorizes another POST. Keep unknown shapes and
+        # contradictory responses on the existing unconfirmed error path.
+        if (self.provider == PROVIDER and row.get("status") == "failed"
+                and row.get("size") == "720x1280" and row.get("seconds") == "15"
+                and isinstance(error, dict) and type(error.get("retryable")) is bool):
+            if error.get("code") == "content_policy_violation" and not error["retryable"]:
+                raise OperationFailed(FailureKind.REJECTED)
+            if error.get("code") == "service_overloaded":
+                raise OperationFailed(FailureKind.UNAVAILABLE)
+        if error is not None:
             raise ResultError("MUSE_RESULT_MISMATCH")
         if row.get("status") in ("queued", "in_progress"):
             raise PollLater("MUSE_PENDING")
