@@ -1,0 +1,23 @@
+.kd-local { margin-bottom: clamp(42px, 6vw, 88px); }
+.kd-local-toolbar, .kd-local-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.kd-local-toolbar {
+  justify-content: space-between;
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--surface-1), var(--surface-0));
+  border-radius: 20px;
+}
+.kd-local-toolbar strong { font-size: 18px; letter-spacing: -.025em; }
+.kd-local-toolbar p { color: var(--text-2); margin: 6px 0 0; line-height: 1.5; font-size: 14px; }
+.kd-local-buttons button { background: var(--surface-1); border-color: var(--line-control); cursor: pointer; }
+.kd-local-buttons button:hover { border-color: var(--accent-2); background: var(--surface-2); }
+.kd-local-buttons svg { color: var(--accent-2); }
+.kd-local-buttons button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.kd-local-feedback:not(:empty) { margin-top: 12px; color: var(--text-2); font-size: 14px; }
+.kd-local-gallery { height: clamp(520px, 51vw, 712px); margin-top: 8px; }
+@media (max-width: 760px) {
+  .kd-local-gallery { height: clamp(562px, calc(100svh - 88px), 670px); }
+  .kd-local-buttons { gap: 6px; }
+  .kd-local-buttons button { padding-inline: 12px; gap: 8px; }
+  .kd-local-buttons button[aria-label] { min-width: 44px; }
+}
