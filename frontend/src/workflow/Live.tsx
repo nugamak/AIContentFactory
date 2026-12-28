@@ -22,8 +22,12 @@ import { GraphBinding } from "./GraphBinding";
 export default function Live() {
   const [params] = useSearchParams();
   const { account } = useCurrentAccount();
-  if (params.get("view") === "muse")
-    return <MuseStudio key={account!.id + ":" + params.get("doc")} slug={account!.slug} name={account!.name} doc={params.get("doc")} />;
+  if (params.get("view") === "muse") {
+    const server = params.get("server") === "1";
+    const doc = params.get("doc");
+    return <MuseStudio key={account!.id + ":" + server + ":" + doc} slug={account!.slug} name={account!.name}
+      doc={doc} serverMode={server} />;
+  }
   if (params.get("view") === "episodes")
     return <EpisodeStudio key={account!.id} account={account!} />;
   if (params.get("view") === "exports")

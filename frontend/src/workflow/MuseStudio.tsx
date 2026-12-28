@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { ArrowLeft, Clock3, Workflow } from "lucide-react";
+import { ArrowLeft, Clock3, Server, Workflow } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { MuseMaster, museRoot as root, museStudio as studio, validDoc, type MuseResult } from "./MuseResult";
+import { ServerIdentity, ServerProfileForm, validServer, type ServerProfile } from "./ServerProfile";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import "./export.css";
 
-type List = { account_id: string; mode: "MOCK"; connected: boolean; plans: { id: string; prompt: string }[] };
+type List = {
+  account_id: string; mode: "MOCK"; connected: boolean;
+  servers?: ServerProfile[];
+  plans: { id: string; prompt: string; server_id?: string }[];
+};
 type PollWait = {
   reason: "PENDING" | "HTTP_429" | "HTTP_503" | "READ_FAILED" | "RESUMING";
   content: boolean;
@@ -83,33 +88,48 @@ export function MuseConnection() {
   const { accounts } = useCurrentAccount();
   const { lang } = useI18n();
   const active = accounts.filter(a => a.status === "ACTIVE");
-  return <Card title="Muse Video 2" meta={<Badge tone="warn">MOCK · $0</Badge>}>
-    {!active.length ? <div className="stack-sm">
+  const serverLabel = lang === "ru" ? "Мой сервер" : "My server";
+  const badge = <Badge tone="warn">MOCK · $0</Badge>;
+  if (!active.length) return <Card title={"Muse Video 2 · " + serverLabel} meta={badge}>
+    <div className="stack-sm">
       <p>{lang === "ru" ? "Для локальной проверки нужен активный аккаунт." : "An active account is required for the offline test."}</p>
       <div><ButtonLink to="/accounts">{lang === "ru" ? "Аккаунты" : "Accounts"}</ButtonLink></div>
-    </div> : <>
+    </div>
+  </Card>;
+  return <div className="grid grid-2">
+    <Card title="Muse Video 2" meta={badge}>
       <p>{lang === "ru" ? "Проверка без ключа и подключения к Meta. Выберите аккаунт для настройки в Workflow Studio."
         : "Offline rehearsal without a key or a Meta account. Choose an account to set up in Workflow Studio."}</p>
       <div className="row wrap">{active.map(a =>
         <ButtonLink key={a.id} to={studio(a.slug)}>Muse · {a.name}</ButtonLink>)}</div>
-    </>}
-  </Card>;
+    </Card>
+    <Card title={serverLabel} icon={<Server aria-hidden />} meta={badge}>
+      <p>{lang === "ru" ? "Сохраните адрес и ID видеомодели. Локальный тест пройдёт без ключа, обращения к серверу и генерации."
+        : "Save the address and video model ID. The offline test uses no key, makes no server requests and runs no model."}</p>
+      <div className="row wrap">{active.map(a =>
+        <ButtonLink key={a.id} to={studio(a.slug, true)}>{serverLabel} · {a.name}</ButtonLink>)}</div>
+    </Card>
+  </div>;
 }
 
-export function MuseStudio({ slug, name, doc }: { slug: string; name: string; doc: string | null }) {
+export function MuseStudio({ slug, name, doc, serverMode }: {
+  slug: string; name: string; doc: string | null; serverMode: boolean;
+}) {
   const { lang, locale } = useI18n();
   const t = (ru: string, en: string) => lang === "ru" ? ru : en;
   const { accounts, account } = useCurrentAccount();
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState("");
   const [scenario, setScenario] = useState("normal");
+  const [serverId, setServerId] = useState<string | null>(null);
   const base = root(slug);
   const target = base + "/" + encodeURIComponent(doc ?? "");
   const plans = useQuery({ queryKey: ["muse", slug], enabled: !doc, refetchOnMount: "always",
     retry: false,
     queryFn: async ({ signal }) => {
       const data = await api<List>(base, "GET", undefined, { signal });
-      if (data.account_id !== account?.id || data.mode !== "MOCK")
+      if (data.account_id !== account?.id || data.mode !== "MOCK" ||
+          (data.servers !== undefined && (!Array.isArray(data.servers) || !data.servers.every(validServer))))
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return data;
     } });
@@ -117,7 +137,8 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const row = await api<Plan>(target, "GET", undefined, { signal });
-      if (row.id !== doc || row.account_id !== account?.id || row.mode !== "MOCK")
+      if (row.id !== doc || row.account_id !== account?.id || row.mode !== "MOCK" ||
+          (row.server !== undefined && !validServer(row.server)))
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return row;
     },
@@ -127,17 +148,27 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     } });
   const connect = useMutation({ mutationFn: () => api(base + "/connect", "POST"),
     onSettled: () => plans.refetch() });
+  const row = active.isSuccess && active.isFetchedAfterMount ? active.data : undefined;
+  const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
+  // The URL selects a workspace, but a saved document always describes its own provider.
+  const server = row ? !!row.server : serverMode;
+  const servers = list?.servers ?? [];
+  const selected = servers.find(s => s.id === serverId) ?? (serverId === null && servers.length === 1 ? servers[0] : undefined);
+  const history = list?.plans.filter(p => validDoc(p.id) && (p.server_id != null) === server) ?? [];
   const save = useMutation({
     mutationFn: async () => {
-      const saved = await api<{ id: string; payload: { account_id: string } }>(base, "POST", { prompt, scenario });
-      if (!validDoc(saved.id) || saved.payload?.account_id !== account?.id)
+      const profile = server ? selected?.id : undefined;
+      if (server && !profile) throw new Error("SERVER_PROFILE_MISSING");
+      const saved = await api<{ id: string; payload: { account_id: string; server_id?: string } }>(
+        base, "POST", { prompt, scenario, server_id: profile });
+      if (!validDoc(saved.id) || saved.payload?.account_id !== account?.id || saved.payload.server_id !== profile)
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return saved;
     },
   });
   // This navigation belongs to the mounted form. A late save must not undo an account switch.
   const saveHere = () => save.mutate(undefined, {
-    onSuccess: saved => navigate(studio(slug) + "&doc=" + saved.id),
+    onSuccess: saved => navigate(studio(slug, server) + "&doc=" + saved.id),
     onError: () => void plans.refetch(),
   });
   const start = useMutation({ mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }),
@@ -146,8 +177,6 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     mutationFn: ({ sha256, job_id, operation_id }: Plan) => api(target + "/recheck", "POST",
       { sha256, job_id, operation_id, confirmed: true }),
     onSettled: () => active.refetch() });
-  const row = active.isSuccess && active.isFetchedAfterMount ? active.data : undefined;
-  const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
   const stopped = ["COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"].includes(row?.state ?? "");
   const conflict = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && row.blocking_reason === "SOURCE_CONFLICT";
   const options = [
@@ -170,6 +199,8 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
   };
   const problem = () => {
     if (invalid || code === "MUSE_WORKFLOW_MISSING") return t("Тест не найден в этом аккаунте.", "Test not found for this account.");
+    if (code === "SERVER_PROFILE_MISSING" || code === "SERVER_PROFILE_CHANGED")
+      return t("Не удалось подтвердить профиль сервера для этого аккаунта.", "Could not verify the server profile for this account.");
     if (code === "STALE_VERSION") return t("Описание уже занято. Откройте сохранённую версию или измените описание.",
       "This prompt is already in use. Open the saved version or change the prompt.");
     if (code === "MUSE_FFMPEG_REQUIRED") return t("Для локального теста нужен FFmpeg. Проверьте установку.",
@@ -193,9 +224,9 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
       <Link to={accountPath(slug, "workflow-studio")}><Workflow size={16}/> Workflow Studio</Link>
     </nav>
     <div className="export-heading">
-      <div><h1>Muse Video 2</h1><p>Workflow Studio → Queue → Review</p></div>
+      <div><h1>{server ? t("Мой сервер", "My server") : "Muse Video 2"}</h1><p>Workflow Studio → Queue → Review</p></div>
       <label>{t("Аккаунт", "Account")}
-        <select className="input" value={slug} onChange={e => navigate(studio(e.target.value))}>
+        <select className="input" value={slug} onChange={e => navigate(studio(e.target.value, server))}>
           {accounts.filter(a => a.slug === slug || a.status === "ACTIVE").map(a =>
             <option key={a.id} value={a.slug}>{a.name} · {a.slug}</option>)}
         </select>
@@ -204,7 +235,9 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
     <div className="stack">
       <Card title={name} meta={<Badge tone="warn">MOCK · $0</Badge>}>
         <div className="stack">
-          <span>{t("Имитация без сети. Вместо видео по описанию получится цветовой тест со звуком. 15 секунд, 720 × 1280.",
+          <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. В Review поступит цветовой тест со звуком, 15 секунд, 720 × 1280.",
+            "Offline simulation without keys. No model runs. Review receives a 15-second colour test with sound, 720 × 1280.") :
+            t("Имитация без сети. Вместо видео по описанию получится цветовой тест со звуком. 15 секунд, 720 × 1280.",
             "Offline simulation. The result is a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>
           {(invalid || error) && <div className="stack-sm">
             <span role="alert">{problem()}</span>
@@ -212,9 +245,22 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
               {t("Обновить состояние", "Refresh state")}</Button></div>}
           </div>}
           {!invalid && !error && !row && !list && <span role="status">{t("Загружаем версию…", "Loading…")}</span>}
-          {!doc && list && !list.connected && <div><Button variant="primary" disabled={connect.isPending}
+          {!doc && list && !server && !list.connected && <div><Button variant="primary" disabled={connect.isPending}
             onClick={() => connect.mutate()}>{t("Подключить имитацию", "Connect simulator")}</Button></div>}
-          {list?.connected && !doc && <>
+          {!doc && list && server && <>
+            {servers.length > 0 && <label>{t("Профиль сервера", "Server profile")}
+              <select className="input" value={selected?.id ?? (serverId === "" ? "" : "choose")}
+                disabled={save.isPending} onChange={e => { setServerId(e.target.value); save.reset(); }}>
+                <option disabled value="choose">{t("Выберите профиль", "Choose a profile")}</option>
+                {servers.map(s => <option key={s.id} value={s.id}>{s.model} · {s.origin}</option>)}
+                <option value="">{t("+ Новый профиль", "+ New profile")}</option>
+              </select>
+            </label>}
+            {(servers.length === 0 || serverId === "") && <ServerProfileForm base={base} accountId={list.account_id}
+              saved={setServerId} refresh={() => void plans.refetch()} />}
+            {selected && <ServerIdentity server={selected} />}
+          </>}
+          {!doc && (server ? selected : list?.connected) && <>
             <label className="stack">{t("Описание нового теста", "New test prompt")}
               <textarea className="input" rows={3} maxLength={240} value={prompt} disabled={save.isPending} onChange={e => { setPrompt(e.target.value); if (save.isError) save.reset(); }} />
             </label>
@@ -226,11 +272,13 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
             <div><Button disabled={!prompt.trim() || save.isPending} variant="primary" onClick={saveHere}>
               {t("Сохранить версию", "Save version")}</Button></div>
           </>}
-          {doc && <div><ButtonLink to={studio(slug)}>{t("Все тесты аккаунта", "All account tests")}</ButtonLink></div>}
+          {doc && <div><ButtonLink to={studio(slug, server)}>{server ? t("Тесты сервера", "Server tests") :
+            t("Все тесты аккаунта", "All account tests")}</ButtonLink></div>}
         </div>
       </Card>
       {row && <Card title={"v1 · " + row.prompt} meta={options.find(([id]) => id === row.scenario)?.[1]}>
         <div className="stack" aria-live="polite">
+          {row.server && <ServerIdentity server={row.server} />}
           {!row.job_id ? <>
             <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
               "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>
@@ -244,8 +292,11 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
             {row.operation_id && <code>{row.operation_id}</code>}
             {row.phase === "WAIT_RESTART" && !stopped && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
               "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}
-            {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
-              "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
+            {row.phase === "OUTCOME_UNKNOWN" && <p role="alert">{row.server ?
+              t("Симулятор не вернул ID. Повторная отправка заблокирована. Обращений к вашему серверу не было.",
+                "The simulator returned no ID. Resubmission is blocked. Your server was never contacted.") :
+              t("Ответ потерян. Операция могла начаться. Повторная отправка заблокирована. Нужна сверка у провайдера.",
+                "The response was lost. The operation may have started. Resubmission is blocked pending reconciliation.")}</p>}
             {conflict && <p role="alert">{t(
               "Файл уже есть в этом аккаунте. Проверьте происхождение и права на исходник. Мастер для этого задания не создан.",
               "This file already exists in this account. Check its origin and source rights. No master was created for this job.")}</p>}
@@ -276,9 +327,14 @@ export function MuseStudio({ slug, name, doc }: { slug: string; name: string; do
           {row.counts && <small>POST × {row.counts.create} · GET {t("статус","status")} × {row.counts.status} · GET MP4 × {row.counts.content}</small>}
         </div>
       </Card>}
-      {!doc && !!list?.plans.length && <Card title={t("Сохранённые версии", "Saved versions")}>
-        <div className="stack">{list.plans.map(p =>
-          <a key={p.id} href={studio(slug)+"&doc="+p.id}>{p.prompt}</a>)}</div>
+      {!doc && history.length > 0 && <Card title={t("Сохранённые версии", "Saved versions")}>
+        <div className="stack">{history.map(p => {
+          const pinned = servers.find(s => s.id === p.server_id);
+          return <div key={p.id}>
+            <Link to={studio(slug, server) + "&doc=" + p.id}>{p.prompt}</Link>
+            {pinned && <div className="field__hint" translate="no">{pinned.model} · {pinned.origin}</div>}
+          </div>;
+        })}</div>
       </Card>}
     </div>
   </main>;
