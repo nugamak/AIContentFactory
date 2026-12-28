@@ -268,10 +268,18 @@ def _session():
     return hash_payload([parent.pid, parent.create_time()])
 
 
+def _resume_call(conn, job):
+    # A worker may have exited after committing the refusal but before Queue.fail.
+    call = _call(conn, job.account_id, job.id)
+    if call and call.provider == muse.PROVIDER and call.state == "DEFINITE_FAILURE":
+        raise PermanentJobError("MUSE_PROVIDER_FAILED")
+    return call
+
+
 def _dispatch(ctx, tools):
     with write_transaction(ctx.engine) as conn:
         job, inputs = _bound(conn, ctx)
-        call = _call(conn, job.account_id, job.id)
+        call = _resume_call(conn, job)
         if call:
             meta = call.provider_meta or {}
             if (not meta.get("id") or not _accepted(conn, job, meta["id"])
@@ -410,7 +418,29 @@ def check_origin(conn, account, payload, source, run_id):
 def _attach(ctx, tools, paths, inputs, op):
     provider = _provider(ctx, tools, inputs)
     target = ctx.attempt_dir / "received.mp4"
-    receipt = provider.receive(op, inputs, sha256_hex(inputs["prompt"].encode()), target, tools.ffprobe)
+    prompt_hash = sha256_hex(inputs["prompt"].encode())
+    try:
+        receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
+    except muse.OperationFailed as exc:
+        ctx.check_cancelled()
+        with write_transaction(ctx.engine) as conn:
+            job, call = _attachment_call(conn, ctx, inputs, op)
+            state = job.result or {}
+            if state.get("phase") == "RECHECK_STARTED" and state.get("recheck_id") == op:
+                expected = ("OUTCOME_UNKNOWN", "TIMEOUT")
+            elif state.get("phase") in (None, "WAIT_RESTART", "POLLING") and "recheck_id" not in state:
+                expected = ("SUBMITTING", None)
+            else:
+                daily.fail("MUSE_OPERATION_CHANGED")
+            # Only the free simulator has known billing. A failed video alone
+            # cannot release a paid reservation or establish the actual charge.
+            if (call.provider != muse.PROVIDER or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
+                    or call.prompt_sha256 != prompt_hash or call.output_sha256 is not None
+                    or (call.state, call.error_class) != expected):
+                daily.fail("MUSE_OPERATION_CHANGED")
+            conn.execute(calls.update().where(calls.c.id == call.id).values(
+                state="DEFINITE_FAILURE", success=False, finished_at=utcnow(), error_class=exc.kind.value))
+        raise PermanentJobError(str(exc)) from None
     ctx.check_cancelled()
     try:
         return _admit(ctx, paths, target, receipt, inputs, op)
@@ -541,7 +571,7 @@ def _recheck_once(ctx, tools, paths):
     ctx.check_cancelled()
     with write_transaction(ctx.engine) as conn:
         job, inputs = _bound(conn, ctx)
-        call = _call(conn, job.account_id, job.id)
+        call = _resume_call(conn, job)
         operation = job.result["recheck_id"]
         if (job.result["phase"] != "RECHECK_QUEUED" or not call or not operation
                 or (call.provider_meta or {}).get("id") != operation or not _accepted(conn, job, operation)
