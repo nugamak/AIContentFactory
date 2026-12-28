@@ -1,6 +1,6 @@
 import { Activity, Bell, Cpu, Gauge, HardDrive, Menu, MemoryStick, MonitorCog, OctagonX, Play } from "lucide-react";
 import { type ReactNode, type Ref, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useKillSwitch, useSystemStatus, useTelemetry } from "../api/hooks";
 import type { Notice, SystemStatus, Telemetry } from "../api/types";
@@ -10,7 +10,7 @@ import { loadTone } from "../components/ResourceGauge";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { mbToGb, pct, type Tone, useFmt } from "../lib/format";
-import { accountPath, useCurrentAccount } from "./AccountContext";
+import { accountSwitchPath, useCurrentAccount } from "./AccountContext";
 
 const OVERALL_TONE: Record<SystemStatus["overall"], Tone> = { RUNNING: "ok", IDLE: "neutral", STOPPED: "danger", DEGRADED: "warn" };
 
@@ -169,13 +169,15 @@ function StopControl({ status }: { status: SystemStatus | undefined }) {
 }
 
 /**
- * The only account selector in the application (spec §7). It shows "All
- * accounts" on a whole-factory page; switching keeps the sub-page you are on.
+ * The global account selector shows "All accounts" on a whole-factory page.
+ * It shares the sidebar’s account switch policy.
  */
 function AccountSelect() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const { accounts, slug, section } = useCurrentAccount();
+  const { accounts, slug, section, accountsStatus } = useCurrentAccount();
+  const unavailable = accountsStatus === "error";
+  const { search } = useLocation();
   const current = accounts.find((a) => a.slug === slug);
 
   return (
@@ -187,11 +189,12 @@ function AccountSelect() {
       <select
         className="acct-select__control"
         value={current ? current.slug : ""}
-        onChange={(e) => navigate(e.target.value ? accountPath(e.target.value, section) : "/")}
-        disabled={!accounts.length}
+        onChange={(e) => navigate(e.target.value ? accountSwitchPath(e.target.value, section, search) : "/")}
+        disabled={unavailable || !accounts.length}
       >
-        {accounts.length ? <option value="">{t.topbar.allAccounts}</option> : <option value="">{t.topbar.noAccounts}</option>}
-        {accounts.map((a) => (
+        {unavailable ? <option value={current?.slug ?? ""}>{lang === "ru" ? "Список недоступен" : "List unavailable"}</option> :
+          <option value="">{accounts.length ? t.topbar.allAccounts : t.topbar.noAccounts}</option>}
+        {!unavailable && accounts.map((a) => (
           <option key={a.slug} value={a.slug}>
             {a.name}
           </option>

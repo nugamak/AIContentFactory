@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useControl } from "../layout/control";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { Cpu, Users } from "lucide-react";
 import { useAccounts } from "../api/hooks";
@@ -15,7 +15,17 @@ export function Accounts() {
   const accounts = useAccounts();
   const control = useControl(!!accounts.data?.length);
   const [preview, select] = useState<PreviewSelection | null>(null);
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
+  const setup = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash !== "#setup" || accounts.isPending) return;
+    // The shell restores main focus on navigation. Reveal the guide after that and the initial list.
+    const frame = requestAnimationFrame(() => {
+      setup.current?.focus({ preventScroll: true });
+      setup.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, hash, accounts.isPending]);
   const code = (s: string) => <code className="code" translate="no">{s}</code>;
   return (
     <>
@@ -52,7 +62,7 @@ export function Accounts() {
         )}
       </QueryView>
       <details id="setup" className="studio-setup-guide" open={hash === "#setup" || accounts.isSuccess && accounts.data.length === 0 ? true : undefined}>
-        <summary>{lang === "ru" ? "Как добавить аккаунт" : "How to add an account"}</summary>
+        <summary ref={setup}>{lang === "ru" ? "Как добавить аккаунт" : "How to add an account"}</summary>
         <ol>
           <li>{lang === "ru" ? "Возьмите один из файлов в" : "Use an existing profile in"} {code("configs/accounts/")}
             {" "}{lang === "ru" ? "как шаблон для нового канала." : "as the template for the new channel."}</li>

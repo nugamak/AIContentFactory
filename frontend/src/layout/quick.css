@@ -8,35 +8,84 @@
   box-shadow:inset 0 1px #ffffff57, inset 0 -1px #ff854c33, 0 2px 6px #0004;
 }
 [data-kd] .glass-sidebar__items [aria-current=page] svg {color:#ff5800}
-.kd-switch {position:relative;flex:1;min-width:0}
+.kd-switch {position:relative;display:flex;flex-direction:column;min-width:0;flex:1}
 .kd-switch button {font:inherit;text-align:left;background:none;border:0;color:inherit;cursor:pointer}
-.kd-switch>.glass-sidebar__account-link {width:100%}
+.kd-switch>.glass-sidebar__account-link {width:100%;position:relative}
 .kd-switch .glass-sidebar__account-copy {flex:1;min-width:0}
+.kd-switch>.glass-sidebar__account-link>svg {flex:none;color:var(--text-2)}
+.kd-switch>[aria-expanded=true]>svg {transform:rotate(180deg);color:#ff965e}
+.kd-switch>[aria-expanded=true] .glass-sidebar__avatar {border-color:#ff854c}
 #kd-accounts {
-  position:absolute; bottom:calc(100% + 10px); left:0; z-index:12; display:grid;
-  grid-template-rows:auto auto minmax(0,1fr) auto; gap:7px; padding:12px;
-  max-height:min(520px,100dvh - 180px); width:min(307px,100vw - 56px);
-  border:1px solid #ffffff38; border-radius:21px; color:#e8eaed; font-size:14px;
+  order:-1; display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto; gap:4px; padding:9px;
+  margin-bottom:8px; height:clamp(265px,47dvh,410px);
+  border:1px solid #ffffff2b; border-radius:20px; color:#e8eaed; font-size:14px;
   background:radial-gradient(ellipse at 10% 0%,#ffffff0d,transparent 55%),#191c25;
-  box-shadow:inset 0 1px #ffffff40,0 16px 54px #0009;
+  box-shadow:inset 0 1px #ffffff30,0 8px 24px #0003;
 }
-@media(min-width:961px) {
-  #kd-accounts {left:calc(100% + 26px); bottom:0}
-  .is-collapsed .kd-switch>.glass-sidebar__account-link>svg {display:none}
+#kd-accounts[data-short=true] {height:clamp(265px,36dvh,310px)}
+@media (width > 960px) {
+  .factory-glass-sidebar.is-collapsed .kd-switch #kd-accounts {
+    position:absolute; bottom:0; left:calc(100% + 24px); z-index:12;
+    width:320px; height:min(480px,100dvh - 130px); padding:12px;
+    box-shadow:inset 0 1px #ffffff40,0 16px 54px #0009;
+  }
+  .is-collapsed .kd-switch #kd-accounts[data-short=true] {height:min(326px,100dvh - 130px)}
+  .is-collapsed .kd-switch>.glass-sidebar__account-link>svg {
+    position:absolute;right:0;bottom:2px;box-sizing:content-box;padding:1px;
+    border-radius:50%;background:#272c39;border:1px solid #ffffff35
+  }
 }
-#kd-accounts :is(a,button,label,footer),.kd-profile {display:flex;align-items:center;gap:7px}
-#kd-accounts :is(button,a,label) {min-height:36px;border-radius:11px;padding:5px 8px;min-width:0;color:inherit}
+#kd-accounts :is(a,button,label,footer),.kd-profile {display:flex;align-items:center;gap:6px}
+#kd-accounts :is(button,a,label) {min-height:36px;border-radius:11px;padding:5px 6px;min-width:0;color:inherit}
 #kd-accounts :is(button,a):hover {background:#ffffff0b}
-#kd-accounts :is([aria-pressed=true],[aria-current=true]) {color:#ff854c;background:#ff580011}
-#kd-accounts label {background:#11131b;border:1px solid #ffffff18}
-#kd-accounts input {border:none;background:none;min-width:0;color:inherit;width:100%}
-.kd-switch :focus-visible {outline:2px solid #ff854c;outline-offset:-2px}
-.kd-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.kd-list small {display:block;color:#aeb5c4;font-size:12px;overflow-wrap:anywhere}
-.kd-list>div>small {padding:8px}
+#kd-accounts>button {font-size:13px;color:#c3c9d6}
+#kd-accounts>button span {margin-left:auto;background:#ffffff0d;font-variant-numeric:tabular-nums;padding:2px 7px;border-radius:8px}
+#kd-accounts :is([aria-pressed=true],[aria-current=true]) {color:#ff965e;background:#ff580014}
+#kd-accounts label {background:#11131b;border:1px solid #ffffff26;padding-inline:10px}
+#kd-accounts input {border:none;background:none;min-width:0;color:inherit;width:100%;padding:0;font:inherit}
+#kd-accounts label:focus-within,.kd-switch :focus-visible {outline:2px solid #ff854c;outline-offset:-2px}
+#kd-accounts input:focus {outline:none;box-shadow:none}
+.kd-list p {font-size:13px;margin:12px 6px;color:#c3c9d6}
+.kd-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#606b83 transparent}
+#kd-accounts small {display:block;color:#b5bccb;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.kd-list>div>small {padding:6px;letter-spacing:.03em}
 .kd-profile a {flex:1}
-.kd-profile a>span {flex:none;width:30px;text-align:center;padding:6px;border-radius:50%;background:#ffffff0d}
+.kd-profile a>span {
+  flex:none;display:grid;place-items:center;position:relative;
+  width:30px;height:30px;border-radius:50%;background:#ffffff10;font-weight:600;
+}
+.kd-profile a>span::after {
+  content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;
+  border-radius:50%;border:1px solid #191c25;background:#aeb5c4;
+}
+.kd-profile [data-status=ACTIVE]::after {background:#61dcb1}
+.kd-profile [data-status=PAUSED]::after {background:#f9c26a}
 .kd-profile a div {min-width:0}
 .kd-profile strong {display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#kd-accounts footer {justify-content:space-between;font-size:13px;border-top:1px solid #ffffff1a;padding-top:6px}
-@media(max-height:490px) {#kd-accounts {max-height:calc(100dvh - 100px);gap:1px;padding:6px}}
+#kd-accounts .kd-profile button {justify-content:center;flex:none;width:36px;color:#aeb5c4}
+#kd-accounts .kd-profile button[aria-pressed=true] {color:#ff965e}
+.kd-profile button[aria-pressed=true] svg {fill:currentColor}
+#kd-accounts footer {
+  flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:1px;
+  border-top:1px solid #ffffff1a;padding-top:5px;
+}
+#kd-accounts footer small {flex-basis:100%;padding-left:4px}
+#kd-accounts footer a {padding-inline:2px;gap:2px;font-size:12px}
+#kd-accounts footer a:first-of-type {color:#e8eaed}
+#kd-accounts footer a:last-child {color:#ff965e}
+@media(max-height:540px) {
+  .factory-glass-sidebar .kd-switch #kd-accounts {
+    position:absolute;left:0;bottom:100%;width:100%;height:min(330px,100dvh - 142px);
+    z-index:12;gap:1px;padding:6px;
+  }
+  #kd-accounts footer {padding:0}
+}
+@media(max-height:410px) and (360px <= width <= 960px) {
+  .factory-glass-sidebar .kd-switch #kd-accounts {width:min(290px,calc(88vw - 30px));height:calc(100dvh - 80px)}
+  .kd-switch .glass-sidebar__account-copy small {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #kd-accounts {animation:kd-switch-in 160ms ease-out}
+  @keyframes kd-switch-in {from {opacity:0;transform:translateY(4px)}}
+}

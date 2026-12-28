@@ -8,15 +8,29 @@ interface AccountContextValue {
   slug: string | null;
   account: Account | null;
   accounts: Account[];
+  accountsStatus: ReturnType<typeof useAccounts>["status"];
   /** Where "this account" links point: the URL account, else the last one used. */
   target: string | null;
   /** The sub-page inside the account, e.g. "discovery"; "overview" outside an account. */
   section: string;
 }
 
-const EMPTY: AccountContextValue = { slug: null, account: null, accounts: [], target: null, section: "overview" };
+const EMPTY: AccountContextValue = { slug: null, account: null, accounts: [], accountsStatus: "pending", target: null, section: "overview" };
 const Ctx = createContext<AccountContextValue>(EMPTY);
 const STORAGE_KEY = "aicf.account";
+
+/** Account switches retain a view, never a record, cursor, preset or fragment. */
+export function accountSwitchPath(slug: string, section: string, search: string) {
+  const path = accountPath(slug, section);
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  if (section === "workspace" && (tab === "projects" || tab === "skills" || tab === "models" || tab === "agent"))
+    return path + "?tab=" + tab;
+  const view = params.get("view");
+  if (section === "workflow-studio" && (view === "board" || view === "runs"))
+    return path + "?view=" + view;
+  return path;
+}
 
 function readStored(): string | null {
   try {
@@ -41,7 +55,7 @@ export const accountPath = (slug: string, section = "overview") => `/a/${slug}/$
  * whole-factory pages have a target, never as state.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { data } = useAccounts();
+  const { data, status: accountsStatus } = useAccounts();
   const accounts = useMemo(() => data ?? [], [data]);
   const { slug, section } = accountRoute(useLocation().pathname);
   const [remembered, setRemembered] = useState<string | null>(readStored);
@@ -60,8 +74,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => {
     const known = (s: string | null) => (s && accounts.some((a) => a.slug === s) ? s : null);
     const target = known(slug) ?? known(remembered) ?? accounts[0]?.slug ?? null;
-    return { slug, account: accounts.find((a) => a.slug === slug) ?? null, accounts, target, section };
-  }, [slug, section, accounts, remembered]);
+    return { slug, account: accounts.find((a) => a.slug === slug) ?? null, accounts, accountsStatus, target, section };
+  }, [slug, section, accounts, accountsStatus, remembered]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

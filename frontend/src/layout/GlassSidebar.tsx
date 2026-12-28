@@ -3,9 +3,8 @@ import { forwardRef, useLayoutEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSystemStatus } from "../api/hooks";
 import { useI18n } from "../i18n";
-import { useCurrentAccount } from "./AccountContext";
 import { KadrMark, Wordmark } from "../brand/KadrDeck";
-import { QuickAccounts, designPreview, useGlassLens } from "./QuickAccounts";
+import { QuickAccounts, useGlassLens } from "./QuickAccounts";
 import { FACTORY_NAV } from "./nav";
 
 export type GlassSidebarProps = {
@@ -16,9 +15,11 @@ export type GlassSidebarProps = {
   onToggleCollapse: () => void;
 };
 
-// The dock owns both destinations so there is only one current link per page.
-const factoryItems = FACTORY_NAV.filter(item => item.key !== "accounts" && item.key !== "settings");
-const accountsRoute = FACTORY_NAV.find(item => item.key === "accounts")!;
+// Preserve the original link order and keep a direct route to the account directory.
+const factoryItems = [
+  ...FACTORY_NAV.filter(item => item.key !== "accounts" && item.key !== "settings"),
+  FACTORY_NAV.find(item => item.key === "accounts")!,
+];
 const settingsRoute = FACTORY_NAV.find(item => item.key === "settings")!;
 
 function MenuItems({ onNavigate }: { onNavigate: () => void }) {
@@ -47,10 +48,8 @@ function MenuItems({ onNavigate }: { onNavigate: () => void }) {
 export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
   function GlassSidebar({ open, collapsed, onNavigate, onClose, onToggleCollapse }, ref) {
     const { t } = useI18n();
-    const { accounts, target } = useCurrentAccount();
     const status = useSystemStatus();
     const version = status.data?.version;
-    const accountName = accounts.find((a) => a.slug === target)?.name;
     const collapseLabel = collapsed ? t.nav.expandSidebar : t.nav.collapseSidebar;
     const nav = useRef<HTMLElement>(null);
     const { pathname } = useLocation();
@@ -109,16 +108,7 @@ export const GlassSidebar = forwardRef<HTMLElement, GlassSidebarProps>(
         </nav>
 
         <div className="glass-sidebar__footer">
-          {designPreview ? <QuickAccounts onNavigate={onNavigate} /> :
-          <NavLink to={accountsRoute.to} className="glass-sidebar__account-link"
-            aria-label={accountName ? `${t.nav.items.accounts} · ${accountName}` : t.nav.items.accounts}
-            title={accountName ? `${t.nav.items.accounts} · ${accountName}` : t.nav.items.accounts} onClick={onNavigate}>
-            <span className="glass-sidebar__avatar" aria-hidden="true">{accountName ? Array.from(accountName)[0]?.toUpperCase() : <accountsRoute.icon />}</span>
-            <span className="glass-sidebar__account-copy">
-              <strong>{accountName || t.nav.items.accounts}</strong>
-              {accountName && <small>{t.nav.items.accounts}</small>}
-            </span>
-          </NavLink>}
+          <QuickAccounts onNavigate={onNavigate} />
           <NavLink to={settingsRoute.to} aria-label={t.nav.items.settings} title={t.nav.items.settings}
             className={({ isActive }) => `nav-link glass-sidebar__link glass-sidebar__settings${isActive ? " is-active" : ""}`}
             onClick={onNavigate}

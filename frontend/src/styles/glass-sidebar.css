@@ -220,8 +220,8 @@
   }
   .studio-shell .is-collapsed .glass-sidebar__link svg { height: 21px; width: 21px; }
   /* The keyboard label is outside the scroll clip. The accessible name remains on the link. */
-  .factory-glass-sidebar.is-collapsed a:focus-visible { anchor-name: --rail-focus; }
-  .factory-glass-sidebar.is-collapsed a:focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
+  .factory-glass-sidebar.is-collapsed :is(a, .glass-sidebar__account-link[aria-expanded="false"]):focus-visible { anchor-name: --rail-focus; }
+  .factory-glass-sidebar.is-collapsed :is(a, .glass-sidebar__account-link[aria-expanded="false"]):focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
     display: flex;
     position: fixed;
     position-anchor: --rail-focus;
@@ -239,7 +239,7 @@
     pointer-events: none;
   }
   @supports (top: anchor(center)) {
-    .factory-glass-sidebar.is-collapsed a:focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
+    .factory-glass-sidebar.is-collapsed :is(a, .glass-sidebar__account-link[aria-expanded="false"]):focus-visible :is(.glass-sidebar__link-label, .glass-sidebar__account-copy) {
       translate: 0 -50%;
     }
   }
