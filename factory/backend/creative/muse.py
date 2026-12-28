@@ -133,7 +133,7 @@ def _check_media(probe: Path, path: Path) -> None:
     result = ffmpeg.run(probe, [
         "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-threads", "2",
         "-max_pixels", "1048576", "-read_intervals", "%+#4096", "-show_entries",
-        "stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames,sample_rate:"
+        "stream=codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,nb_frames,sample_rate:"
         "stream_side_data=rotation:format=duration:frame=media_type,pts_time,nb_samples",
         "-of", "json", str(path),
     ], timeout=15)
@@ -146,6 +146,8 @@ def _check_media(probe: Path, path: Path) -> None:
         v, a = tracks["video"], tracks["audio"]
         if (len(info["streams"]) != 2 or v["codec_name"] != "h264" or a["codec_name"] != "aac"
                 or (v["width"], v["height"], v["avg_frame_rate"], v["nb_frames"]) != (720, 1280, "24/1", "360")
+                # The requested 9:16 must also hold on display. Prepare treats unspecified SAR as square.
+                or v.get("sample_aspect_ratio") not in (None, "0:1", "1:1")
                 or any(tag.get("rotation", 0) for tag in v.get("side_data_list", []))
                 or float(info["format"]["duration"]) != 15):  # exact, as in whole_review
             raise ResultError("MUSE_MEDIA_MISMATCH")
