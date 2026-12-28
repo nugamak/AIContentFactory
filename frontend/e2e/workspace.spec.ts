@@ -12,6 +12,8 @@ test("Workspace requires two confirmations and pins the exact account revision",
   const writer=daily+"/entries/only-this-entry/script-proposal";
   const packet="8".repeat(64);
   const writerVisits:string[]=[];
+  let release!:()=>void;
+  const saving=new Promise<void>(resolve=>{release=resolve});
   let saved:{id:string;version:number;payload:unknown}|undefined;
   await page.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
   await page.route("**/api/**",route=>{
@@ -24,7 +26,7 @@ test("Workspace requires two confirmations and pins the exact account revision",
       expect(body.shots.map((s:{duration:number})=>s.duration)).toEqual([5,5,5]);
       expect(url.searchParams.get("expected")).toBe("0");
       saved={id:path.split("/").at(-1)!,version:1,payload:{sha256:digest,document:{plan:body,duration_s:15}}};
-      return respond(saved);
+      return saving.then(()=>respond(saved));
     }
     if(path===library)return respond({documents:[actor]});
     if(path==="/api/accounts/gaming/creative-library")return respond({documents:[]});
@@ -47,14 +49,27 @@ test("Workspace requires two confirmations and pins the exact account revision",
     return path in data?respond(data[path]):route.fulfill({status:404,json:{}});
   });
   await page.goto("/a/food/workspace");
+  const activity=page.locator("[data-kd-thinking]");
+  await expect(activity).toHaveAttribute("data-kd-thinking","idle");
+  await page.locator('input[type="file"]').setInputFiles({name:"long.txt",mimeType:"text/plain",buffer:Buffer.alloc(4097)});
+  await expect(activity).toHaveAttribute("data-kd-thinking","error");
+  await expect(activity).toHaveAttribute("data-motion","still");
   await page.locator('input[type="file"]').setInputFiles({name:"brief.txt",mimeType:"text/plain",buffer:Buffer.from("Tea\nSteam\nMint\nCup")});
   await page.getByRole("button",{name:"Plan video"}).press("Enter");
+  await expect(activity).toHaveText("Project draft");
   await expect(page.getByLabel("Action 2",{exact:true})).toHaveValue("Mint");
   const save=page.getByRole("button",{name:"Confirm and save project"});
   await expect(save).toBeDisabled();
   await page.getByLabel("Character revision").selectOption(actor.id+"@2");
   expect(writes).toEqual([]);
-  await save.click();
+  await save.press("Enter");
+  try {
+    await expect(activity).toHaveText("Saving project…");
+    await expect(save).toBeDisabled();
+    await expect(page.getByText("Project saved",{exact:false})).toHaveCount(0);
+  } finally {release()}
+  await expect(activity).toHaveText("Project saved · v1");
+  await expect(activity).toHaveAttribute("data-motion","still");
   await page.getByLabel(/Production date/).fill("2027-01-03");
   expect(writes).toEqual(["PUT "+library+"/plans/"+saved?.id]);
   await page.getByRole("button",{name:"Confirm Daily assignment"}).click();
@@ -72,10 +87,52 @@ test("Workspace requires two confirmations and pins the exact account revision",
   expect(writes.at(-1)).toBe("POST "+writer);
   await page.goto("/a/gaming/workspace");
   await expect(page.getByLabel("Task for Factory Agent")).toHaveValue("");
+  await expect(activity).toHaveText("Copilot");
   await expect(page.getByText("Original actor",{exact:false})).toHaveCount(0);
 });
 
 for(const [lang,width] of [["ru",320],["en",1366]] as const) {
+  test("Copilot animates only visible pending work · "+lang, async ({page})=>{
+    const ru=lang==="ru";
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.setViewportSize({width,height:820});
+    await page.addInitScript(locale=>localStorage.setItem("aicf.lang",locale),lang);
+    await page.route("**/api/ui/preferences",route=>route.fulfill({json:{language:lang}}));
+    let release!:()=>void;
+    const waiting=new Promise<void>(resolve=>{release=resolve});
+    let reads=0;
+    await page.route("**/api/accounts/food/creative-library",async route=>{
+      reads++;
+      await waiting;
+      return route.fulfill({status:503,json:{message:"Library offline"}});
+    });
+    await page.goto("/a/food/workspace?tab=agent");
+    const status=page.locator("[data-kd-thinking]");
+    const motion=(mode:string)=>expect(status).toHaveAttribute("data-motion",mode);
+    const sphere=status.locator("svg g");
+    try {
+      await expect(status).toHaveText(ru?"Загрузка библиотеки…":"Loading library…");
+      await expect(status).toHaveAttribute("role","status");
+      await motion("active");
+      await expect(sphere).toHaveAttribute("transform",/rotate/);
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await motion("still");
+      await expect(sphere).not.toHaveAttribute("transform",/rotate/);
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await motion("active");
+      const tab=(name:string)=>page.locator(".desk-tabs").getByRole("link",{name});
+      await tab(ru?"Сценарии":"Skills").press("Enter");
+      await expect(status).toBeHidden();
+      await motion("still");
+      await tab("Factory Agent").press("Enter");
+      await status.scrollIntoViewIfNeeded();
+      await motion("active");
+    } finally {release()}
+    await expect(status).toHaveText(ru?"Ошибка загрузки библиотеки":"Library unavailable");
+    await motion("still");
+    expect(reads).toBe(1);
+  });
+
   test("Workspace keeps a draft across tools but isolates accounts · "+lang, async ({page,baseURL})=>{
     const ru=lang==="ru";
     await page.emulateMedia({reducedMotion:"reduce"});

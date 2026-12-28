@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Clapperboard, Paperclip, Sparkles } from "lucide-react";
+import { ArrowRight, Clapperboard, Paperclip } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -9,6 +9,7 @@ import { useLocalCopy } from "../pages/socialTools";
 import { ErrorState } from "../components/states";
 import { useI18n } from "../i18n";
 import { useLibrary } from "./library";
+import { ThinkingSphere } from "./ThinkingSphere";
 import { QwenProposal } from "../creative/QwenProposal";
 import { Assignment } from "../pages/DailyAssignment";
 
@@ -26,7 +27,9 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
   const [fromModel,setFromModel]=useState(false);
   const [project,setProject]=useState(""),[actor,setActor]=useState("");
   const [draft,setDraft]=useState<Plan|null>(null),[saved,setSaved]=useState<Saved|null>(null);
-  const [source,setSource]=useState("clips"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const [source,setSource]=useState("clips"),[error,setError]=useState("");
+  const [pending,setPending]=useState<"reading"|"saving"|null>(null);
+  const busy=pending!==null;
   const lock=useRef(false), file=useRef<HTMLInputElement>(null), id=useRef("");
   const lastPreset = useRef(preset);
   useEffect(() => {
@@ -66,26 +69,26 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
   async function save(){
     if(!draft||!selected||lock.current)return;
     if(fromModel&&(selected.id!==draft.character.id||selected.version!==draft.character.version))return;
-    setError(""); setBusy(true);lock.current=true;
+    setError(""); setPending("saving");lock.current=true;
     try{
       const data={...draft,character:{id:selected.id,version:selected.version}};
       const row=await api<Saved>(libraryPath(slug)+"/plans/"+id.current+"?expected=0","PUT",data);
       setSaved(row);void cache.invalidateQueries({queryKey:["workspace",slug,"library"]});
     }catch{
       setError(t("Версия не подтверждена. Проверьте проект и права на персонажа. Черновик остался открыт.","Revision unconfirmed. Check Projects and character permissions. Your draft is still open."));
-    }finally{lock.current=false;setBusy(false);}
+    }finally{lock.current=false;setPending(null);}
   }
   async function attach(f:File){
     if(f.size>4096||!f.name.toLowerCase().endsWith(".txt")){
       setError(t("Выберите TXT до 4 КБ.","Choose a TXT file up to 4 KB."));return;
     }
-    setBusy(true);
+    setPending("reading");
     try{
       const content=await f.text();
       if(content.length>406||content.includes("\0"))throw Error();
       setBrief(content.trim());setError("");
     }catch{setError(t("Нужен короткий текст из четырёх строк или меньше.","Use a short brief of up to four lines."));}
-    finally{setBusy(false);}
+    finally{setPending(null);}
   }
   const suggestions=[
     [/наре[зж]|фрагмент|shorts from|cut clips/i,"overview",t("Нарезка из исходника","Cut clips from a source")],
@@ -96,8 +99,22 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
   const suggestion=suggestions.find(([pattern])=>pattern.test(brief));
   const route=source==="clips"?t("Готовые MP4 и WAV → FFmpeg","Existing MP4 and WAV → FFmpeg"):
     t("Wan · ComfyUI → Piper → FFmpeg. Проверьте модели отдельно.","Wan · ComfyUI → Piper → FFmpeg. Check the models separately.");
+  // An acknowledged save stays visible across the library refresh it triggers.
+  const state=pending ?? (saved ? "saved" : error ? "error" : library.isFetching ? "library"
+    : library.isError ? "library-error" : draft ? "draft" : "idle");
+  const labels={
+    idle:"Copilot",
+    reading:t("Чтение TXT…","Reading TXT…"),
+    library:t("Загрузка библиотеки…","Loading library…"),
+    "library-error":t("Ошибка загрузки библиотеки","Library unavailable"),
+    draft:t("Черновик проекта","Project draft"),
+    saving:t("Сохранение проекта…","Saving project…"),
+    saved:t("Проект сохранён","Project saved")+" · v"+saved?.version,
+    error:draft ? t("Сохранение не подтверждено","Save unconfirmed") : t("Проверьте запрос","Check the brief"),
+  };
+  const activity=<ThinkingSphere state={state} label={labels[state]}/>;
   return <div className="desk-agent">
-    {!draft&&<div className="agent-heading"><Sparkles aria-hidden/><h2>{t("Какой ролик соберём?","What shall we make?")}</h2>
+    {!draft&&<div className="agent-heading">{activity}<h2>{t("Какой ролик соберём?","What shall we make?")}</h2>
       <p>{t("Опишите идею. Qwen предложит три сцены по пять секунд. Без модели можно начать с резервного шаблона.","Describe your idea. Qwen can draft three five-second shots. A fallback template works without a model.")}</p></div>}
     {!draft?<div className="agent-input">
       <label>{t("Задача для Factory Agent","Task for Factory Agent")}
@@ -153,10 +170,7 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
           <Link to="?tab=models">{t("Проверить модели","Check models")} <ArrowRight aria-hidden/></Link>
         </div>}
         <p>{t("Лимит расходов API — 0. Генерация и права проверяются отдельно в Daily.","API spending cap is zero. Generation and rights are checked separately in Daily.")}</p>
-        {saved?<><p role="status">{t("Проект сохранён","Project saved")} · v{saved.version}</p>
-          <Assignment slug={slug} project={{...saved,digest:saved.payload.sha256}}/>
-          <Link to={accountPath(slug,"creative-library")+"?plan="+saved.id+"&version="+saved.version}>{t("Редактировать версию","Edit revision")}</Link></>:
-        <fieldset disabled={busy}>
+        {!saved&&<fieldset disabled={busy}>
           <legend>{t("Проверьте сцены до сохранения","Check the shots before saving")}</legend>
           {draft.shots.map((s,i)=><div className={fromModel?"agent-shot agent-shot--qwen":"agent-shot"} key={s.scene_id}>
             <strong>{i*5}–{i*5+5} {t("с","s")}</strong>
@@ -174,6 +188,10 @@ export function Agent({slug,preset}:{slug:string;preset:string|null}) {
           <div className="agent-bar"><button type="button" className="btn" onClick={()=>void library.refetch()}>{t("Обновить список","Refresh list")}</button>
             <button type="button" className="btn btn--primary" onClick={()=>void save()} disabled={!selected||draft.shots.some(s=>!s.scene.trim()||!s.action.trim())}>{t("Подтвердить и сохранить проект","Confirm and save project")}</button></div>
         </fieldset>}
+        {activity}
+        {saved&&<>
+          <Assignment slug={slug} project={{...saved,digest:saved.payload.sha256}}/>
+          <Link to={accountPath(slug,"creative-library")+"?plan="+saved.id+"&version="+saved.version}>{t("Редактировать версию","Edit revision")}</Link></>}
         <button disabled={busy} className="btn" onClick={()=>{setDraft(null);setSaved(null);setError("");}}>{t("Вернуться к запросу","Back to brief")}</button>
       </section>}
     {error && <p role="alert">{error}</p>}
