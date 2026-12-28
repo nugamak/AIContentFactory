@@ -41,7 +41,9 @@
 }
 .desk-agent {width:min(100%,850px);margin:clamp(8px,4vh,58px) auto;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .agent-heading,.desk-agent>p {text-align:center}
-.agent-heading>svg {color:var(--accent);height:34px;width:34px}
+.agent-progress {display:inline-flex;align-items:center;gap:8px;max-width:100%;vertical-align:middle;font-size:13px;font-weight:550;line-height:1.35;color:var(--text-2);text-align:start}
+.agent-progress svg {height:30px;width:30px}
+.agent-progress:is([data-kd-thinking=error],[data-kd-thinking=library-error]) {color:var(--danger)}
 .agent-heading h2 {font-size:clamp(24px,3vw,38px);letter-spacing:-.04em;margin:10px 0}
 .agent-input,.agent-plan,.desk-assignment {padding:clamp(14px,2.4vw,25px);background:var(--surface-1);border:1px solid var(--line);border-radius:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .agent-input {border-color:var(--line-control);box-shadow:0 12px 64px -26px var(--accent-dim)}
