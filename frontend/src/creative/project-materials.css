@@ -9,6 +9,7 @@
 }
 .kd-materials summary { cursor: pointer; font-weight: 650 }
 .kd-materials summary::marker, .kd-materials .kd-check, .kd-materials b { color: var(--accent-2) }
+.kd-materials .kd-check > span { display: block }
 .kd-subjects, .kd-shot-list { display: grid; gap: 8px; margin-block: 10px }
 .kd-subjects { grid-template-columns: repeat(auto-fit,minmax(min(100%,238px),1fr)) }
 .kd-subjects > section { background: var(--surface-1); padding: 12px; border-radius: 10px; min-width: 0 }
@@ -18,5 +19,7 @@
   white-space: normal; min-width: 0; overflow-wrap: anywhere;
 }
 .kd-materials .kd-shot-list button[aria-pressed=true] { border-color: var(--accent) }
+.kd-materials .kd-shot-list b { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums }
+.kd-materials .kd-shot-list span { min-width: 0 }
 .kd-materials :is(summary,button):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px }
 .kd-materials small { color: var(--text-2) }
