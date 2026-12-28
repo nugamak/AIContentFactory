@@ -32,6 +32,45 @@ async function setup(page: Page, lang: "ru" | "en") {
 }
 
 for (const lang of ["ru", "en"] as const) {
+  test("Studio · ID conflict and confirmed server rejection survive reload · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    const ru = lang === "ru";
+    const methods: string[] = [];
+    const failed = { ...plan, job_id: task.id, state: "FAILED", last_error: "private fixture detail" };
+    const conflict = { ...failed, phase: "OUTCOME_UNKNOWN", blocking_reason: "OPERATION_CONFLICT" };
+    const rejection = { ...failed, phase: "CHECK_REQUIRED", blocking_reason: "PROVIDER_REJECTED", operation_id: "video_saved" };
+    let answer: object = conflict;
+    await page.route("**" + api + "/**", r => {
+      methods.push(r.request().method());
+      return r.fulfill({ json: answer });
+    });
+    const notice = page.getByRole("alert");
+    const blocked = ru ? "Повторная отправка заблокирована." : "Resubmission is blocked.";
+    const ambiguous = ru ? "Не удалось однозначно связать ID операции с заданием." :
+      "The operation ID could not be matched to a single job.";
+    const refused = ru ? "Симулятор сервера отклонил запрос." : "The server simulator rejected the request.";
+    for (const [data, message] of [[conflict, ambiguous], [rejection, refused]] as const) {
+      answer = data;
+      await page.goto(target);
+      await expect(notice).toHaveText(message + " " + blocked);
+      await page.reload();
+      await expect(notice).toHaveText(message + " " + blocked);
+      await expect(page.getByRole("link", { name: "Queue · " + task.id })).toBeVisible();
+      await expect(page.locator("main")).not.toContainText(/private fixture detail|Automatic checks stopped|Автоматические проверки остановлены/);
+      await expect(page.getByRole("button", { name: /Запустить тест|Start test|Проверить сохранённый ID|Check saved ID/ })).toHaveCount(0);
+      await expect(page.locator("a[download], a[href*='exportMaster']")).toHaveCount(0);
+    }
+    // A legacy record or a Muse receipt cannot confirm rejection by the server simulator.
+    for (const extra of [{ blocking_reason: undefined }, { server: undefined }]) {
+      answer = { ...rejection, ...extra };
+      await page.reload();
+      await expect(page.getByText(/Automatic checks stopped|Автоматические проверки остановлены/)).toBeVisible();
+      await expect(notice).toHaveCount(0);
+    }
+    expect(methods.length).toBeGreaterThanOrEqual(6);
+    expect(methods.every(method => method === "GET")).toBe(true);
+  });
+
   test("My server · offline profile through Queue to the exact Review master · " + lang, async ({ page }) => {
     await setup(page, lang);
     const ru = lang === "ru";

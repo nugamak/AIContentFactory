@@ -259,6 +259,25 @@ def _poll_wait(job):
             "deadline_at": deadline.isoformat()}
 
 
+def _blocking_reason(job, call, operation, phase):
+    """Project only a corroborated cause after the job, call and any operation were verified."""
+    data = job.result or {}
+    if data.get("phase") == "SOURCE_CONFLICT":
+        return "SOURCE_CONFLICT"
+    if (job.state != "FAILED" or not call or call.success or not call.finished_at
+            or call.output_sha256 is not None or data.get("source_sha256") or data.get("review")):
+        return None
+    if (phase == "OUTCOME_UNKNOWN" and job.last_error == "PermanentJobError: MUSE_OPERATION_CONFLICT"
+            and call.state == "OUTCOME_UNKNOWN" and call.error_class == "BAD_RESPONSE"
+            and call.provider_meta is None):
+        return "OPERATION_CONFLICT"
+    if (phase == "CHECK_REQUIRED" and job.last_error == "PermanentJobError: MUSE_PROVIDER_FAILED"
+            and operation and call.provider == server_video.PROVIDER
+            and call.state == "DEFINITE_FAILURE" and call.error_class == "REJECTED"):
+        return "PROVIDER_REJECTED"
+    return None
+
+
 def read(engine, slug, doc=None):
     with engine.connect() as conn:
         account = daily._account(conn, slug)
@@ -299,24 +318,24 @@ def read(engine, slug, doc=None):
                          AuditLog.entity_id == job.id)))
         data = job.result or {}
         phase = data.get("phase", "QUEUED")
-        conflict = phase == "SOURCE_CONFLICT"
         wait = _poll_wait(job) if op and not data.get("review") else None
         if wait:
             phase = "POLLING"
-        elif conflict:
+        elif phase == "SOURCE_CONFLICT":
             phase = "CHECK_REQUIRED"
         elif call and not op:
             phase = "SUBMITTING" if job.state == "RUNNING" and call.state == "SUBMITTING" else "OUTCOME_UNKNOWN"
         elif op and not data.get("review") and job.state in ("FAILED", "CANCELLED", "DEAD_LETTER"):
             phase = "CHECK_REQUIRED"
         _check_result(conn, account, job, data)
+        reason = _blocking_reason(job, call, op, phase)
         recheck_info = None
         if (op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
                 and data.get("phase") == "POLLING"):
             recheck_info = _recheck_window(job, call, plan.payload["input"])
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
                 "recheck": recheck_info,
-                **({"blocking_reason": "SOURCE_CONFLICT"} if conflict else {}),
+                **({"blocking_reason": reason} if reason else {}),
                 "poll_wait": wait,
                 "counts": {k: counts[k] for k in ("create", "status", "content")},
                 "source_sha256": data.get("source_sha256"), "review": data.get("review"),

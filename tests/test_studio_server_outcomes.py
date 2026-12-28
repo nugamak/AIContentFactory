@@ -109,6 +109,7 @@ def test_bound_server_refusal_is_final(studio, migrated, monkeypatch, manual, in
         assert committed == call
     info = cannot_repeat(api, url, pin, job)
     assert info["phase"] == "CHECK_REQUIRED" and info["operation_id"] == OP
+    assert info["blocking_reason"] == "PROVIDER_REJECTED"
     assert "private fixture detail" not in repr((call, info))
     assert info["counts"] == dict(create=1, status=1 + manual, content=0)
     assert seen == [("POST", "video.example.invalid", "/v1/videos")] + [
@@ -133,7 +134,9 @@ def test_id_is_local_to_provider_and_origin(studio, migrated, monkeypatch, first
     session = "second"
     for url, pin, job in (b, a):
         execute(migrated, db, job)
-        assert cannot_repeat(api, url, pin, job)["counts"] == dict(create=1, status=1, content=0)
+        info = cannot_repeat(api, url, pin, job)
+        assert info["counts"] == dict(create=1, status=1, content=0)
+        assert info.get("blocking_reason") == ("PROVIDER_REJECTED" if "server" in info else None)
         assert ledger(db, job).state == "DEFINITE_FAILURE"
     assert ledger(db, a[2]).subject_key != ledger(db, b[2]).subject_key
     hosts = [httpx.URL(origin or muse.OfflineVideo.origin).host for origin in (first, second)]
@@ -154,6 +157,10 @@ def test_same_origin_keeps_duplicate_guard(studio, migrated, monkeypatch, change
     assert ok(api.get(first)) == before and before["operation_id"] == OP
     info = cannot_repeat(api, url, pin, job)
     assert info["phase"] == "OUTCOME_UNKNOWN" and not info["operation_id"]
+    assert info["blocking_reason"] == "OPERATION_CONFLICT"
+    assert OP not in repr(info) and old not in repr(info) and before["id"] not in repr(info)
+    if "root" in changes:
+        assert before["account_id"] not in repr(info)
     assert info["counts"] == dict(create=1, status=0, content=0)
     assert ledger(db, job).state == "OUTCOME_UNKNOWN"
     assert seen == [("POST", "video.example.invalid", "/v1/videos")] * 2
@@ -174,7 +181,9 @@ def test_unverifiable_old_origin_cannot_authorize_read(studio, migrated, monkeyp
     original = ledger(db, old)
     url, pin, job = start(api, "https://other.invalid")
     execute(migrated, db, job)
-    assert cannot_repeat(api, url, pin, job)["phase"] == "OUTCOME_UNKNOWN"
+    info = cannot_repeat(api, url, pin, job)
+    assert info["phase"] == "OUTCOME_UNKNOWN" and info["blocking_reason"] == "OPERATION_CONFLICT"
+    assert ORIGIN not in repr(info)
     assert ledger(db, old) == original
     call = ledger(db, job)
     assert (call.state, call.error_class, call.provider_meta) == ("OUTCOME_UNKNOWN", "BAD_RESPONSE", None)
@@ -199,7 +208,8 @@ def test_timeout_reclaim_keeps_one_status_check(studio, migrated, monkeypatch):
     assert queue.reclaim_owned_by(owner, reason="interrupted") == [job]
     execute(migrated, db, job)
     assert ledger(db, job) == timed_out
-    assert ok(api.get(url))["recheck"]["eligible"]
+    waiting = ok(api.get(url))
+    assert waiting["recheck"]["eligible"] and "blocking_reason" not in waiting
     assert [method for method, *_ in seen] == ["POST", "GET"]
     payload = dict(pin, job_id=job, operation_id=OP)
     ok(api.post(url + "/recheck", headers=UI, json=payload))
@@ -207,6 +217,36 @@ def test_timeout_reclaim_keeps_one_status_check(studio, migrated, monkeypatch):
     assert ledger(db, job).state == "DEFINITE_FAILURE"
     assert cannot_repeat(api, url, pin, job)["counts"] == dict(create=1, status=2, content=0)
     assert [method for method, *_ in seen] == ["POST", "GET", "GET"]
+
+
+@pytest.mark.parametrize("conflict", [True, False])
+def test_stop_message_requires_agreement_between_job_and_call(studio, migrated, monkeypatch, conflict):
+    api, db = studio
+    seen = watch_provider(monkeypatch)
+    if conflict:
+        _, _, other = start(api, ORIGIN, scenario="restart", prompt="Other binding")
+        execute(migrated, db, other)
+    url, _, job = start(api, ORIGIN)
+    execute(migrated, db, job)
+    current = ok(api.get(url))
+    assert current["blocking_reason"] == ("OPERATION_CONFLICT" if conflict else "PROVIDER_REJECTED")
+    expected = dict(current)
+    del expected["blocking_reason"]
+    original = ledger(db, job)
+    requests = seen.copy()
+    # Earlier records may lack a terminal receipt. Neither side alone proves the cause.
+    for fields in (dict(state="SUBMITTING", finished_at=None, error_class=None),
+                   dict(error_class="TRANSPORT" if conflict else "UNAVAILABLE")):
+        with write_transaction(db) as conn:
+            conn.execute(update(AICall).where(AICall.job_id == job).values(**fields))
+        assert ok(api.get(url)) == expected
+        with write_transaction(db) as conn:
+            conn.execute(update(AICall).where(AICall.job_id == job).values(
+                state=original.state, finished_at=original.finished_at, error_class=original.error_class))
+    with write_transaction(db) as conn:
+        conn.execute(update(Job).where(Job.id == job).values(last_error="PermanentJobError: MUSE_RESULT_MISMATCH"))
+    assert ok(api.get(url)) == expected
+    assert seen == requests
 
 
 @pytest.mark.parametrize("change", ["cancel", "key", "provider", "cost"])
