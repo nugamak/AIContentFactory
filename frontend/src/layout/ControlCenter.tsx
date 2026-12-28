@@ -65,7 +65,7 @@ export function ControlCenter() {
   const rows = all.filter(r => {
     if (attention && !r.errors.length) return false;
     if (!term) return true;
-    const terms = controlStages(r, t.enums).flatMap(j => [j.stage, j.state, j.stageLabel, j.stateLabel]);
+    const terms = [...r.errors, ...r.jobs, ...controlStages(r, t.enums)].flatMap(j => [j.stage, j.state]);
     return [...keys(r), r.slug, ...terms].join(" ").toLowerCase().includes(term);
   }).sort((a,b)=>
     (key(a).localeCompare(key(b),locale) || a.name.localeCompare(b.name,locale))*(reverse?-1:1));
@@ -128,7 +128,7 @@ export function ControlCenter() {
                 {current && showState && " · " + controlLabel(t.enums.jobState, current.state)}</small>}
             </div>
             {layout===2 ? <div className="kd-chain">{stages.length?stages.map(j=>
-              <span key={j.job_id} data-attention={j.attention}>{j.stageLabel}<small>{j.stateLabel}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
+              <span key={j.job_id}>{j.stage}<small>{j.state}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
               <div>{r.workflow_id || "Daily"} · {r.version_id ?? "—"}<small>{platform || l("Нет сведений о каналах","Channels unknown")}</small></div>}
             <div title={ops}><small>{ops}</small>{r.daily_goal} / {r.masters_ready ?? "—"} / {r.confirmed_deliveries ?? "—"}</div>
             <div><small>{when}</small>{clock(r.next_run_at,r.timezone,locale)}</div>
@@ -160,8 +160,8 @@ export function ControlCenter() {
             <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
             <small>{platform || "—"} · {l("Заявленные каналы и MOCK не подтверждают доставку.","Declared channels and MOCK do not confirm delivery.")}</small>
             <p>{l("Модели и инструменты","Models and tools")} · {unknown}</p>
-            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ? controlLabel(t.enums.jobState, s.state) : unknown}</small>)}
-            {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stageLabel} · {j.stateLabel} · {j.job_id}</Link>)}
+            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
+            {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
             <small>{l("Выберите выпуск и версию экспорта в Workflow Studio.","Choose an entry and an export version in Workflow Studio.")}</small>
             <div className="kd-views">{(["overview","daily","review"] as const).map(s=>
               <Link key={s} to={accountPath(r.slug,s)}>{t.nav.items[s]}</Link>)}</div>

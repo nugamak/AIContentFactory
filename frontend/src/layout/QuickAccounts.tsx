@@ -181,9 +181,9 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
               <div><strong title={a.name}>{a.name}</strong>
                 <small>{status[a.status] ?? "—"} · {a.slug}</small>
                 {attention && <small className="kd-attention">
-                  <CircleAlert size={13} aria-hidden/>{attention.stageLabel} · {attention.stateLabel}
+                  <CircleAlert size={13} aria-hidden/>{attention.stage} · {attention.state}
                 </small>}
-                {job && <small>{job.stageLabel} · {job.stateLabel}</small>}
+                {job && <small>{job.stage} · {job.state}</small>}
               </div>
             </Link>
             <button type="button" aria-pressed={favorites.includes(a.slug)}

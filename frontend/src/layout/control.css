@@ -25,8 +25,8 @@
 .has-error .kd-state{color:#ff947a}
 .kd-chain{display:flex;gap:5px;flex-wrap:wrap}
 .kd-chain span{border-left:2px solid #78849b;padding-left:7px}
-.kd-chain span[data-attention=true]{border-color:#ff854c}
-.kd-control .kd-chain [data-attention=true] small,.kd-control .has-error .kd-state small{color:#ffb27b}
+.has-error .kd-chain span:first-child{border-color:#ff854c}
+.kd-control .has-error .kd-chain span:first-child small,.kd-control .has-error .kd-state small{color:#ffb27b}
 .kd-inspect{border-top:1px solid #ffffff19;padding:14px;font-size:13px}
 .kd-inspect .kd-views{margin-top:12px}
 .kd-control .kd-task{color:#ff854c;margin:6px 6px 6px 0}
