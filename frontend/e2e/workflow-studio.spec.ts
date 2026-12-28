@@ -327,13 +327,23 @@ test("typed continuation, reversible multi-selection and per-board edit history"
   await page.getByLabel("Node search").fill("Brief");
   await page.locator(".wf-picker [draggable=true]").first().press("Enter");
   await expect(tiles).toHaveCount(1);
+  // The new tile is visible at the origin before React Flow measures it and
+  // fits the first node. A hover alone can still sample the pre-fit handle.
   const output = tiles.locator(".source");
+  const pane = page.locator(".react-flow__pane");
+  await expect.poll(async () => {
+    const [tile, area] = await Promise.all([tiles.boundingBox(), pane.boundingBox()]);
+    return !!tile && !!area && Math.abs(tile.x + tile.width / 2 - area.x - area.width / 2) < 3;
+  }, { message: "first node fitted to the center of the canvas" }).toBe(true);
   await output.hover();
   const pos = (await output.boundingBox())!;
   const x = pos.x + pos.width / 2, y = pos.y + pos.height / 2;
+  const drop = { x: x + 95, y: y + 85 };
+  expect(await pane.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el, drop)).toBe(true);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 95, y + 85, {steps: 16});
+  await page.mouse.move(drop.x, drop.y, {steps: 16});
+  await expect(page.locator(".react-flow__connection-path")).toBeVisible();
   await page.mouse.up();
   const options = page.locator(".wf-picker button");
   await expect(options).toHaveCount(1);
