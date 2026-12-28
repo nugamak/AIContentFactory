@@ -9,7 +9,6 @@
   box-shadow: inset 0 1px #ffffff12, 0 5px 12px #080a1238;
 }
 .wf-canvas .wf-tile:is(:hover,:focus-within) { --rim: #f0f3ff; }
-.wf-canvas .wf-tile.picked { outline: 2px solid #d5dbea; outline-offset: 3px; }
 .wf-canvas .wf-tile[data-state="running"] { --rim: #ff5800; --state: #ff945c; }
 .wf-canvas .wf-tile[data-state="error"] { --rim: #f57a75; --state: #ff918c; }
 .wf-canvas .wf-tile:is([data-state="done"],[data-state="reused"]) { --state: #81d8bd; }

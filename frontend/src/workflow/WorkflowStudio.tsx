@@ -210,8 +210,10 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   }
   useEffect(() => () => release(), []);
   function attach(id: string, file?: File) {
-    if (file && !["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg"].includes(file.type)) {
-      notify(t("Выберите PNG, JPEG, WebP, MP4, WebM, WAV, MP3 или OGG", "Choose PNG, JPEG, WebP, MP4, WebM, WAV, MP3 or OGG"));
+    if (file && !g?.nodes.some(n => n.id === id && n.kind !== "review")) return;
+    if (file && (file.size === 0 || file.size > 100 * 1024 * 1024 ||
+        !["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg"].includes(file.type))) {
+      notify(t("Выберите PNG, JPEG, WebP, MP4, WebM, WAV, MP3 или OGG до 100 МБ", "Choose PNG, JPEG, WebP, MP4, WebM, WAV, MP3 or OGG up to 100 MB"));
       return;
     }
     release(id);
@@ -252,9 +254,45 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   };
   const write = (value: Flow) =>
     store({ ...shelf, items: shelf.items.map((f) => (f.id === value.id ? value : f)) });
+  // A bounded editing history, separate from explicit version snapshots.
+  // Never keep object URLs, approvals or files in the document.
+  const historyStack = useRef<{past: Graph[]; future: Graph[]}>({past:[],future:[]});
+  const resetHistory = () => { historyStack.current = {past:[],future:[]}; };
   const update = (graph: Graph) => {
-    if (flow) write({ ...flow, graph, updated: stamp() });
+    if (!flow || graph === flow.graph) return;
+    historyStack.current = {past:[...historyStack.current.past.slice(-29),flow.graph],future:[]};
+    write({ ...flow, graph, updated: stamp() });
   };
+  function travel(action: "past" | "future") {
+    if (!flow) return;
+    const stack = historyStack.current;
+    const graph = stack[action].pop();
+    if (!graph) return;
+    stack[action === "past" ? "future" : "past"].push(flow.graph);
+    for (const id of Object.keys(previews.current)) if (!graph.nodes.some(n => n.id === id)) release(id);
+    write({...flow,graph,updated:stamp()});
+    foldNodes(false);
+    if (!graph.nodes.some(n => n.id === nodeId)) selectNode("");
+  }
+  function duplicate(ids: string[]) {
+    if (!g) return;
+    const selected = new Set(ids);
+    const source = g.nodes.filter(n => selected.has(n.id));
+    if (!source.length) return;
+    const pairs = new Map<string,string>();
+    const offset = Math.max(...g.nodes.map(n => n.position.y)) - Math.min(...source.map(n => n.position.y)) + 248;
+    const nodes = source.map(n => {
+      const clone = step(n.kind,{x:n.position.x,y:n.position.y+offset});
+      pairs.set(n.id,clone.id);
+      return {...clone,note:n.note,setting:n.setting};
+    });
+    const edges = g.edges.flatMap(e => {
+      const from = pairs.get(e.source), to = pairs.get(e.target);
+      return from && to ? [{source:from,target:to}] : [];
+    });
+    update({...g,nodes:[...g.nodes,...nodes],edges:[...g.edges,...edges]});
+    choose(nodes[0]!.id);
+  }
   function go(next: View) {
     if (next === "home") release();
     setView(next);
@@ -295,6 +333,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
     show((current) => ((!small && current === "step") || (!hideRail && current === "nav") ? null : current));
   }, [small, hideRail]);
   function open(f: Flow, isNew = false) {
+    resetHistory();
     release();
     store(
       isNew
@@ -314,7 +353,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
     selectNode(id);
     if (small) show("step");
   };
-  function add(k: Kind, point?: Point) {
+  function add(k: Kind, point?: Point, after?: string) {
     if (!g) return;
     let pos = point ?? position(g.nodes.length, g.nodes.length + 1);
     while (
@@ -323,7 +362,13 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
     )
       pos = { x: pos.x, y: pos.y + 202 };
     const node = step(k, pos);
-    update({ ...g, nodes: [...g.nodes, node] });
+    const next = { ...g, nodes: [...g.nodes, node] };
+    const connected = after ? link(next,after,node.id) : next;
+    if (after && connected === next) {
+      notify(t("Проверьте типы и занятые входы", "Check types and occupied inputs"));
+      return;
+    }
+    update(connected);
     foldNodes(false);
     library(false);
     choose(node.id);
@@ -678,6 +723,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
                 key={v.number}
                 onClick={() => {
                   release();
+                  resetHistory();
                   write(restore(flow, v));
                   selectNode("");
                   foldNodes(false);
@@ -1057,7 +1103,11 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
               ) : (
                 <div className="wf-stage">
                   <Board
+                    key={flow.id}
                     attach={attach}
+                    duplicate={duplicate}
+                    undo={historyStack.current.past.length ? () => travel("past") : undefined}
+                    redo={historyStack.current.future.length ? () => travel("future") : undefined}
                     previews={previews.current}
                     graph={g}
                     selected={item?.id ?? ""}

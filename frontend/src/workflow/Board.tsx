@@ -20,6 +20,10 @@ import {
   Box,
   Captions,
   CheckCheck,
+  Undo2,
+  Redo2,
+  CopyPlus,
+  LayoutGrid,
   ChevronDown,
   ChevronRight,
   Clapperboard,
@@ -48,6 +52,7 @@ import {
   kinds,
   ports,
   mayConnect,
+  position,
   titles,
   type Graph,
   type Kind,
@@ -191,7 +196,10 @@ export type BoardProps = {
   pro: boolean;
   t: Text;
   update: (g: Graph) => void;
-  add: (k: Kind, point?: Point) => void;
+  add: (k: Kind, point?: Point, after?: string) => void;
+  undo?: () => void;
+  redo?: () => void;
+  duplicate?: (ids: string[]) => void;
   connect: (src: string, dst: string) => void;
   library: boolean;
   setLibrary: (open: boolean) => void;
@@ -216,6 +224,12 @@ function Canvas(props: BoardProps) {
   const navigation = useCanvasNavigation();
   const { graph, select, t, selected, pro, folded, setFolded } = props;
   const [query, search] = useState("");
+  const [continuation, suggest] = useState<{from:string; point:Point}>();
+  const [multi, mark] = useState<string[]>([]);
+  useEffect(() => { if (!props.library) suggest(undefined); }, [props.library]);
+  useEffect(() => { mark([]); }, [folded]);
+  const source = continuation && graph.nodes.find(n => n.id === continuation.from);
+  const nextKinds = source ? kinds.filter(k => ports[source.kind][1] === ports[k][0]) : kinds;
   const [zoom, setZoom] = useState(1);
   const flow = useReactFlow<FlowNode, Edge>();
   const [moving, move] = useState<Record<string, Point>>({});
@@ -267,9 +281,14 @@ function Canvas(props: BoardProps) {
     };
   }, [flow, folded, g.nodes.length, readOnly]);
   function changes(list: NodeChange<FlowNode>[]) {
+    if (readOnly) return;
     const next = { ...moving };
     const saved = new Map<string, Point>();
-    for (const c of list) if (c.type === "select" && c.selected) choose(c.id);
+    for (const c of list) if (c.type === "select" && c.selected) {
+      if (list.some(change => change.type === "select" && !change.selected)) mark([]);
+      else if (selected !== c.id) mark(old => Array.from(new Set([...old,selected,c.id])));
+      choose(c.id);
+    }
     for (const c of list)
       if (c.type === "position" && c.position) {
         if (c.dragging) next[c.id] = c.position;
@@ -288,6 +307,7 @@ function Canvas(props: BoardProps) {
   }
   const indices=useMemo(()=>new Map(graph.nodes.map((step,i)=>[step.id,i])),[graph.nodes]);
   const order=portrait?["assembly","finalize","review"]:[];
+  const selection = new Set([selected, ...multi]);
   const visible = g.nodes.map((n, i) => {
     const index = indices.get(n.id)!;
     const reverse = Math.floor(index / (graph.nodes.length > 6 ? 4 : 3)) % 2 === 1;
@@ -299,7 +319,7 @@ function Canvas(props: BoardProps) {
       type: "step" as const,
       position: portrait ? {x:0,y:order.indexOf(n.kind)*190} : moving[n.id] ?? n.position,
       draggable: readOnly || groupSize ? false : undefined,
-      selected: n.id === selected && !groupSize,
+      selected: !readOnly && selection.has(n.id) && !groupSize,
       ariaLabel: i + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
       data: {
         item: n,
@@ -308,8 +328,8 @@ function Canvas(props: BoardProps) {
         groupSize,
         stage:frame?.stages[n.id],
         readOnly,
-        media: frame?.stages[n.id]?.media ?? props.previews[n.id],
-        picked: !groupSize ? n.id === selected : graph.group.includes(selected),
+        media: readOnly ? (frame?.stale ? undefined : frame?.stages[n.id]?.media) : props.previews[n.id],
+        picked: !groupSize ? selection.has(n.id) : graph.group.includes(selected),
         input: portrait || first ? Position.Top : reverse ? Position.Right : Position.Left,
         output: portrait || turn ? Position.Bottom : reverse ? Position.Left : Position.Right,
       },
@@ -331,7 +351,7 @@ function Canvas(props: BoardProps) {
       ref={bounds}
       className="wf-canvas"
       data-portrait={portrait}
-      data-motion={motion}
+      data-motion={readOnly ? motion : undefined}
       data-simple={zoom<.45}
       onPlayCapture={e=>onlyPlayer(e.target as HTMLMediaElement)}
       onDragOver={(e) => e.preventDefault()}
@@ -340,7 +360,10 @@ function Canvas(props: BoardProps) {
         if(readOnly)return;
         const id=(e.target as Element).closest<HTMLElement>(".react-flow__node")?.dataset.id;
         const file=e.dataTransfer.files[0];
-        if(id && file && id!==groupId){props.attach?.(id,file);return;}
+        if (file) {
+          if (id && id !== groupId) props.attach?.(id, file);
+          return;
+        }
         const k = e.dataTransfer.getData("application/x-factory-node") as Kind;
         if (kinds.includes(k))
           props.add(k, flow.screenToFlowPosition({ x: e.clientX - 95, y: e.clientY - 62 }));
@@ -356,9 +379,26 @@ function Canvas(props: BoardProps) {
         minZoom={.04}
         nodesDraggable={navigation.nodesDraggable && !readOnly}
         onNodesChange={(batch) => changes(batch.toArray())}
-        onNodeClick={(_, n) => choose(n.id)}
+        onNodeClick={(e, n) => {
+          if (readOnly || (e.target instanceof Element && e.target.closest("audio,video,button,a"))) return;
+          if ((e.shiftKey || e.ctrlKey || e.metaKey) && !folded) {
+            mark(old => Array.from(new Set([...old,selected,n.id])));
+          } else mark([]);
+          choose(n.id);
+        }}
+        onPaneClick={() => mark([])}
         onNodeDoubleClick={(_, n) => focus(n.id)}
         onConnect={receive}
+        onConnectEnd={(e, state) => {
+          if (readOnly || !pro || folded || state.isValid || state.toNode || state.fromHandle?.type !== "source" ||
+              !(e.target instanceof Element) || !e.target.classList.contains("react-flow__pane")) return;
+          const from = state.fromNode?.id;
+          const pointer = "changedTouches" in e ? e.changedTouches[0] : e;
+          if (!pointer || !from || graph.edges.some(edge => edge.source === from)) return;
+          suggest({from,point:flow.screenToFlowPosition({x:pointer.clientX,y:pointer.clientY})});
+          search("");
+          props.setLibrary(true);
+        }}
         isValidConnection={ok}
         onMoveEnd={(_, v) => setZoom(v.zoom)}
         onInit={fit}
@@ -451,7 +491,7 @@ function Canvas(props: BoardProps) {
               onChange={(e) => search(e.target.value)}
             />
           </label>
-          {graph.nodes.some((n) => filter(n.kind)) && (
+          {!source && graph.nodes.some((n) => filter(n.kind)) && (
             <>
               <small>{t("На доске", "On board")}</small>
               {graph.nodes
@@ -471,18 +511,18 @@ function Canvas(props: BoardProps) {
                 ))}
             </>
           )}
-          <small>{t("Добавить или перетащить", "Add or drag")}</small>
-          {kinds.filter(filter).map((k) => {
+          <small>{source ? t("Подключить следующий узел", "Connect next node") : t("Добавить или перетащить", "Add or drag")}</small>
+          {nextKinds.filter(filter).map((k) => {
             const Icon = icons[k];
             return (
               <button
                 key={k}
-                draggable
+                draggable={!source}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("application/x-factory-node", k);
                   e.dataTransfer.effectAllowed = "copy";
                 }}
-                onClick={() => props.add(k)}
+                onClick={() => props.add(k,source && continuation?.point,source?.id)}
               >
                 <Icon />
                 {titles(t)[k]}
@@ -490,9 +530,23 @@ function Canvas(props: BoardProps) {
               </button>
             );
           })}
-          {!kinds.some(filter) && <p>{t("Ничего не найдено", "No matches")}</p>}
+          {!nextKinds.some(filter) && <p>{t("Ничего не найдено", "No matches")}</p>}
         </div>
       )}
+      {pro && !readOnly && !props.library && <div className="wf-edit-tools">
+        <button type="button" aria-label={t("Отменить правку","Undo edit")} disabled={!props.undo} onClick={props.undo}><Undo2/></button>
+        <button type="button" aria-label={t("Вернуть правку","Redo edit")} disabled={!props.redo} onClick={props.redo}><Redo2/></button>
+        <button type="button" disabled={!selected || folded} aria-label={t("Дублировать выделение","Duplicate selection")}
+          onClick={() => { props.duplicate?.([...selection]); mark([]); }}><CopyPlus/></button>
+        <button type="button" aria-label={t("Разложить узлы","Arrange nodes")} disabled={!graph.nodes.length} onClick={() => {
+          props.update({...graph,nodes:graph.nodes.map((n,i) => ({...n,position:position(i,graph.nodes.length)}))});
+          requestAnimationFrame(fit);
+        }}><LayoutGrid/></button>
+        {document.fullscreenEnabled && <button type="button" aria-label={t("Полный экран","Full screen")} onClick={() => {
+          if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+          else void bounds.current?.requestFullscreen().catch(() => undefined);
+        }}><Maximize/></button>}
+      </div>}
       <div className="wf-camera">
         <button aria-label={t("Уменьшить", "Zoom out")} onClick={() => void flow.zoomOut()}>
           <Minus />
@@ -507,10 +561,10 @@ function Canvas(props: BoardProps) {
           <Maximize />
         </button>
       </div>
-      <span className="wf-caption">
+      {(!pro || props.library) && <span className="wf-caption">
         <Sparkles size={12} />
         {t("Двойной клик приближает узел", "Double-click a node to zoom")}
-      </span>
+      </span>}
     </div>
   );
 }

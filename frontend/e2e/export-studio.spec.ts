@@ -263,6 +263,7 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   const map=page.locator("dialog.wf-run-map");
   await show.press("Enter");
   await expect(map.locator(".wf-tile")).toHaveCount(3);
+  await expect(map.locator(".wf-edit-tools, .wf-add, input[type=file]")).toHaveCount(0);
   await expect(map.locator(".wf-media")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(show).toBeFocused();

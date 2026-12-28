@@ -420,17 +420,18 @@ export function Inspector({
           </select>
         </label>
       )}
+      {n.kind !== "review" && (
         <details className="wf-local" onPlayCapture={e=>onlyPlayer(e.target as HTMLMediaElement)}>
           <summary>{t("Своё превью", "Local preview")}</summary>
           <p>
             {t(
-              "До закрытия доски. Файл остаётся на устройстве и не участвует в запуске.",
-              "Session only. This file stays on your device and is not used in a run.",
+              "До 100 МБ. Только для просмотра на этой доске. Файл не загружается на сервер и не участвует в запуске.",
+              "Up to 100 MB. Preview on this board only. The file is never uploaded or used in a run.",
             )}
           </p>
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/wav,audio/mpeg,audio/ogg"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/wav,audio/x-wav,audio/mpeg,audio/ogg"
             aria-label={t("Выберите файл", "Choose file")}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -449,6 +450,7 @@ export function Inspector({
             </>
           )}
         </details>
+      )}
       <div className="wf-note">
         {n.kind === "review" ? <ShieldCheck /> : <CircleAlert />}
         <p>{readiness(n.kind, feed, t)}</p>
