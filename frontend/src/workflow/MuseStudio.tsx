@@ -24,7 +24,7 @@ type PollWait = {
 };
 type Plan = MuseResult & {
   prompt: string; scenario: string; sha256: string;
-  blocking_reason?: "SOURCE_CONFLICT" | "OPERATION_CONFLICT" | "PROVIDER_REJECTED" | null;
+  blocking_reason?: "SOURCE_CONFLICT" | "OPERATION_CONFLICT" | "PROVIDER_REJECTED" | "MEDIA_INVALID" | null;
   poll_wait?: PollWait | null;
   recheck?: { eligible: boolean; available_at: string | null } | null;
   operation_id?: string | null; source_sha256?: string | null;
@@ -183,6 +183,8 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     row.blocking_reason === "OPERATION_CONFLICT";
   const rejected = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && !!row.server && !!row.operation_id &&
     row.blocking_reason === "PROVIDER_REJECTED";
+  const invalidMedia = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && !!row.operation_id &&
+    row.blocking_reason === "MEDIA_INVALID";
   const options = [
     ["normal", t("Обычный запуск", "Normal run")],
     ["restart", t("Перезапуск после сохранения ID", "Restart after saving the ID")],
@@ -192,7 +194,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const sending = connect.isPending || start.isPending || save.isPending || recheck.isPending;
   const invalid = !!doc && !validDoc(doc);
   const error = current.error ?? (doc ? (!row?.job_id && start.error) ||
-    (row?.phase === "CHECK_REQUIRED" && !rejected && recheck.error) : save.error ?? (!list?.connected && connect.error));
+    (row?.phase === "CHECK_REQUIRED" && !rejected && !invalidMedia && recheck.error) : save.error ?? (!list?.connected && connect.error));
   const code = error instanceof ApiError ? error.code : null;
   const recover = () => {
     start.reset();
@@ -310,7 +312,10 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
             {rejected && <p role="alert">{t(
               "Симулятор сервера отклонил запрос. Повторная отправка заблокирована.",
               "The server simulator rejected the request. Resubmission is blocked.")}</p>}
-            {!conflict && !rejected && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
+            {invalidMedia && <p role="alert">{t(
+              "Полученное видео не прошло проверку. Мастер не создан. Повторная отправка заблокирована.",
+              "The received video failed validation. No master was created. Resubmission is blocked.")}</p>}
+            {!conflict && !rejected && !invalidMedia && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
               {row.state === "FAILED" && row.recheck ? <>
                 <span>{t("Время ожидания истекло. Повторной отправки не будет.",
                   "The wait expired. The request will not be resubmitted.")}</span>

@@ -32,13 +32,14 @@ async function setup(page: Page, lang: "ru" | "en") {
 }
 
 for (const lang of ["ru", "en"] as const) {
-  test("Studio · ID conflict and confirmed server rejection survive reload · " + lang, async ({ page }) => {
+  test("Studio · ID conflict, confirmed server rejection and invalid video survive reload · " + lang, async ({ page }) => {
     await setup(page, lang);
     const ru = lang === "ru";
     const methods: string[] = [];
     const failed = { ...plan, job_id: task.id, state: "FAILED", last_error: "private fixture detail" };
     const conflict = { ...failed, phase: "OUTCOME_UNKNOWN", blocking_reason: "OPERATION_CONFLICT" };
     const rejection = { ...failed, phase: "CHECK_REQUIRED", blocking_reason: "PROVIDER_REJECTED", operation_id: "video_saved" };
+    const invalid = { ...rejection, blocking_reason: "MEDIA_INVALID" };
     let answer: object = conflict;
     await page.route("**" + api + "/**", r => {
       methods.push(r.request().method());
@@ -49,7 +50,10 @@ for (const lang of ["ru", "en"] as const) {
     const ambiguous = ru ? "Не удалось однозначно связать ID операции с заданием." :
       "The operation ID could not be matched to a single job.";
     const refused = ru ? "Симулятор сервера отклонил запрос." : "The server simulator rejected the request.";
-    for (const [data, message] of [[conflict, ambiguous], [rejection, refused]] as const) {
+    const mismatch = ru ? "Полученное видео не прошло проверку. Мастер не создан." :
+      "The received video failed validation. No master was created.";
+    for (const [data, message] of [[conflict, ambiguous], [rejection, refused], [invalid, mismatch],
+      [{ ...invalid, server: undefined }, mismatch]] as const) {
       answer = data;
       await page.goto(target);
       await expect(notice).toHaveText(message + " " + blocked);

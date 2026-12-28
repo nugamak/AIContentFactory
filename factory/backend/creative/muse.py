@@ -30,6 +30,13 @@ class OperationFailed(ResultError):
         self.kind = kind
 
 
+class MediaMismatch(ResultError):
+    """A completed probe measured incompatible media, independent of provider status."""
+
+    def __init__(self):
+        super().__init__("MUSE_MEDIA_MISMATCH")
+
+
 class PollLater(ResultError):
     """Only for a GET on an acknowledged video. Never retry a create here."""
 
@@ -142,6 +149,8 @@ def _check_media(probe: Path, path: Path) -> None:
         raise ResultError("MUSE_MEDIA_MISMATCH")
     try:
         info = json.loads(result.stdout)
+        if not isinstance(info["streams"], list) or not isinstance(info["frames"], list):
+            raise ResultError("MUSE_MEDIA_MISMATCH")
         tracks = {s["codec_type"]: s for s in info["streams"]}
         v, a = tracks["video"], tracks["audio"]
         if (len(info["streams"]) != 2 or v["codec_name"] != "h264" or a["codec_name"] != "aac"
@@ -150,7 +159,7 @@ def _check_media(probe: Path, path: Path) -> None:
                 or v.get("sample_aspect_ratio") not in (None, "0:1", "1:1")
                 or any(tag.get("rotation", 0) for tag in v.get("side_data_list", []))
                 or float(info["format"]["duration"]) != 15):  # exact, as in whole_review
-            raise ResultError("MUSE_MEDIA_MISMATCH")
+            raise MediaMismatch()
         # Check both clocks independently of stream order. Allow 1 ms timestamp
         # rounding and less than one video frame of AAC padding at the end.
         rate = int(a["sample_rate"])
@@ -159,13 +168,13 @@ def _check_media(probe: Path, path: Path) -> None:
             video = frame["media_type"] == "video"
             expected = frames / 24 if video else samples / rate
             if not isclose(float(frame["pts_time"]), expected, abs_tol=0.001):
-                raise ResultError("MUSE_MEDIA_MISMATCH")
+                raise MediaMismatch()
             if video:
                 frames += 1
             else:
                 samples += frame["nb_samples"]
         if frames != 360 or not 15 <= samples / rate < 15 + 1 / 24:
-            raise ResultError("MUSE_MEDIA_MISMATCH")
+            raise MediaMismatch()
     except (ValueError, KeyError, TypeError, ZeroDivisionError):
         raise ResultError("MUSE_MEDIA_MISMATCH") from None
 

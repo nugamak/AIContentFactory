@@ -4,14 +4,24 @@ import json
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from factory.backend.core import ffmpeg
+from factory.backend.core.process import current_identity
 from factory.backend.creative import muse
-from factory.backend.database.models import Artifact, Job
+from factory.backend.database.base import write_transaction
+from factory.backend.database.models import AICall, Artifact, Job
+from factory.backend.jobs.queue import JobQueue, LeaseLost
+from factory.backend.jobs.retry import PermanentJobError
+from factory.backend.jobs.states import ResourceClass
+from factory.backend.services import studio_muse
 from factory.backend.settings import Settings
+from factory.backend.workers.context import JobContext
 from test_pipeline_prepare import tools_or_skip
 from test_studio_muse import UI, execute, ok, prepare, studio
+from test_studio_muse_failure import ledger
+from test_studio_muse_recheck import expire
+from test_studio_server_outcomes import cannot_repeat
 
 INPUT = muse.inputs("sample", "9:16")
 DONE = dict(id="video_sample", model=muse.MODEL, object="video", status="completed",
@@ -101,6 +111,22 @@ def mp4(data):
     return httpx.Response(200, content=data, headers={"Content-Type": "Video/MP4 ; test=1"})
 
 
+def test_inconclusive_probe_does_not_confirm_a_media_mismatch(monkeypatch, tmp_path):
+    report = dict(
+        streams=[dict(codec_type="video", codec_name="h264", width=720, height=1280,
+                      avg_frame_rate="24/1", nb_frames="360"),
+                 dict(codec_type="audio", codec_name="aac", sample_rate="48000")],
+        format={"duration": "15"}, frames=[])
+    partial = json.dumps(report)
+    for result in (ffmpeg.RunResult(ffmpeg.TIMEOUT_RC, partial, ""), ffmpeg.RunResult(1, partial, ""),
+                   ffmpeg.RunResult(0, partial, "decoder error"), ffmpeg.RunResult(0, "{", ""),
+                   ffmpeg.RunResult(0, json.dumps(dict(report, frames={})), "")):
+        monkeypatch.setattr(ffmpeg, "run", lambda *_args, **_kw: result)
+        with pytest.raises(muse.ResultError, match="MUSE_MEDIA_MISMATCH") as error:
+            muse._check_media(tmp_path / "probe", tmp_path / "sample.mp4")
+        assert not isinstance(error.value, muse.MediaMismatch)
+
+
 def test_audio_first_is_valid_and_does_not_replace_an_existing_file(signal, tmp_path):
     tools, source = signal
     target = tmp_path / "received.mp4"
@@ -120,14 +146,13 @@ def test_audio_hole_in_full_length_video_is_not_a_source(signal, tmp_path):
         "-nostdin", "-v", "error", "-i", str(source), "-c", "copy", "-bsf:a",
         "noise=drop='between(n,200,299)'", "-movflags", "+faststart", "-n", str(gap)])
     assert result.ok, result.stderr
-    with pytest.raises(muse.ResultError, match="MUSE_MEDIA_MISMATCH"):
+    with pytest.raises(muse.MediaMismatch, match="MUSE_MEDIA_MISMATCH"):
         receive(tmp_path / "out.mp4", mp4(gap.read_bytes()), tools.ffprobe)
     assert not list(tmp_path.iterdir())
 
 
-def test_server_stretched_picture_stops_before_review(signal, tmp_path, studio, migrated, monkeypatch):
-    from test_studio_server_model import register, save
-
+@pytest.fixture
+def stretched(signal, tmp_path, monkeypatch):
     tools, source = signal
     wide = tmp_path / "wide.mp4"
     # Keep both encoded streams intact. Only the container says to show 720x1280 as 9:8.
@@ -135,15 +160,24 @@ def test_server_stretched_picture_stops_before_review(signal, tmp_path, studio, 
         "-nostdin", "-v", "error", "-i", str(source), "-map", "0", "-c", "copy",
         "-aspect", "9:8", "-n", str(wide)])
     assert result.ok, result.stderr
-    api, db = studio
     monkeypatch.setattr(muse, "_sample", lambda *_: wide.read_bytes())
+
+
+def test_server_stretched_picture_stops_before_review(stretched, studio, migrated):
+    from test_studio_server_model import register, save
+
+    api, db = studio
     url, pin = save(api, register(api))
     job = ok(api.post(url + "/run", headers=UI, json=pin))["job_id"]
     execute(migrated, db, job)
     db.dispose()
     info = ok(api.get(url))
     assert info["phase"] == "CHECK_REQUIRED" and info["operation_id"]
-    assert not any(info.get(k) for k in ("master", "review", "source_sha256", "recheck", "blocking_reason"))
+    assert not any(info.get(k) for k in ("master", "review", "source_sha256", "recheck"))
+    assert info["blocking_reason"] == "MEDIA_INVALID"
+    call = ledger(db, job)
+    assert (call.state, call.error_class) == ("OUTCOME_UNKNOWN", "INVALID_OUTPUT")
+    assert call.finished_at and not call.success and not call.output_sha256
     assert info["counts"] == dict(create=1, status=1, content=1)
     with db.connect() as conn:
         assert conn.scalar(select(Job.last_error).where(Job.id == job)) == "PermanentJobError: MUSE_MEDIA_MISMATCH"
@@ -152,6 +186,73 @@ def test_server_stretched_picture_stops_before_review(signal, tmp_path, studio, 
     assert ok(api.post(url + "/run", headers=UI, json=pin))["job_id"] == job
     assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
     assert ok(api.get(url)) == info
+
+
+@pytest.mark.parametrize("manual,damage", [(False, None), (True, None), (False, "job"), (True, "call")])
+def test_invalid_video_reclaim_never_reads_again(stretched, studio, migrated, monkeypatch, manual, damage):
+    api, db = studio
+    if manual:
+        url, job, payload, _ = expire(studio, migrated, monkeypatch, [("status", 503, "15")])
+        pin = {k: payload[k] for k in ("sha256", "confirmed")}
+        ok(api.post(url + "/recheck", headers=UI, json=payload))
+    else:
+        url, pin, job = prepare(api, "normal")
+    queue, owner = JobQueue(db), "W" * 26
+    lease = queue.lease(owner, ResourceClass.CPU, job_id=job)
+    queue.start(lease)
+    with pytest.raises(PermanentJobError, match="MUSE_MEDIA_MISMATCH"):
+        studio_muse.worker(JobContext(lease, migrated, db, owner, current_identity()))
+    before = ledger(db, job)
+    assert (before.state, before.error_class) == ("OUTCOME_UNKNOWN", "INVALID_OUTPUT")
+    assert before.finished_at and not before.success and not before.output_sha256
+    assert "blocking_reason" not in ok(api.get(url))
+    # Neither half of the receipt alone can prove the reason or reopen the transport.
+    if damage:
+        with write_transaction(db) as conn:
+            if damage == "call":
+                conn.execute(update(AICall).where(AICall.job_id == job).values(error_class="TIMEOUT"))
+            else:
+                conn.execute(update(Job).where(Job.id == job).values(result=None))
+        before = ledger(db, job)
+    db.dispose()
+    assert queue.reclaim_owned_by(owner, reason="before Queue.fail") == [job]
+    execute(migrated, db, job)
+    assert ledger(db, job) == before
+    info = cannot_repeat(api, url, pin, job)
+    assert info["counts"] == dict(create=1, status=2 if manual else 1, content=1)
+    assert info["operation_id"] == before.provider_meta["id"]
+    assert info.get("blocking_reason") == (None if damage else "MEDIA_INVALID")
+
+
+@pytest.mark.parametrize("change", ["cancel", "reclaim", "operation", "prompt", "cost"])
+def test_late_media_check_cannot_settle_changed_job(stretched, studio, migrated, monkeypatch, change):
+    api, db = studio
+    _, _, job = prepare(api, "normal")
+    queue, owner = JobQueue(db), "W" * 26
+    lease = queue.lease(owner, ResourceClass.CPU, job_id=job)
+    queue.start(lease)
+    check = muse._check_media
+
+    def race(probe, path):
+        if change == "cancel":
+            assert queue.cancel(job)
+        elif change == "reclaim":
+            assert queue.reclaim_owned_by(owner, reason="lost during probe") == [job]
+        else:
+            patch = {"operation": dict(provider_meta={"id": "video_other"}), "prompt": dict(prompt_sha256="0"*64),
+                     "cost": dict(actual_cost_currency=None, actual_cost_micros=None)}
+            with write_transaction(db) as conn:
+                conn.execute(update(AICall).where(AICall.job_id == job).values(**patch[change]))
+        check(probe, path)
+
+    monkeypatch.setattr(muse, "_check_media", race)
+    lost = change in ("cancel", "reclaim")
+    with pytest.raises(LeaseLost if lost else PermanentJobError, match=None if lost else "MUSE_OPERATION_CHANGED"):
+        studio_muse.worker(JobContext(lease, migrated, db, owner, current_identity()))
+    call = ledger(db, job)
+    assert call.state == "SUBMITTING" and not call.error_class and not call.finished_at
+    with db.connect() as conn:
+        assert conn.scalar(select(Job.result).where(Job.id == job)) is None
 
 
 def test_truncated_faststart_stops_before_review_and_never_resubmits(studio, migrated, signal, monkeypatch):
