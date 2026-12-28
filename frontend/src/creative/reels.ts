@@ -101,7 +101,10 @@ export function restore(order: unknown, supplied: Reel[]): Reel[] {
 }
 
 // Private folders can supply illustrative clips, never trusted origin or job status.
-export async function folderRows(files: File[], recipes: string[], createUrl: (file: File) => string) {
+export async function folderRows(
+  files: File[], recipes: string[], createUrl: (file: File) => string,
+  view: "library" | "wide-preview" = "library",
+) {
   const relative = new Map(files.map(f => [f.webkitRelativePath.split("/").slice(1).join("/"), f]));
   const manifest = relative.get("Collection.json");
   if (!manifest || manifest.size > 200000) throw Error("manifest");
@@ -124,7 +127,11 @@ export async function folderRows(files: File[], recipes: string[], createUrl: (f
       origin:"REFERENCE_ONLY", source:link(value.source), publicDisplay:false,
       seconds: Number.isFinite(value.seconds) && value.seconds > 0 ? value.seconds : 0,
     };
-    return {ref,video,image};
+    return {ref,video,image,enabled:value.disabled === false};
   });
-  return entries.map(({ref,video,image}) => ({...ref,preview:createUrl(video),poster:createUrl(image)}));
+  // Limit private previews before minting any object URLs. Library behavior is unchanged.
+  const selected = view === "wide-preview"
+    ? entries.filter(e => e.enabled && e.ref.ratio === "wide").slice(0,5)
+    : entries;
+  return selected.map(({ref,video,image}) => ({...ref,preview:createUrl(video),poster:createUrl(image)}));
 }

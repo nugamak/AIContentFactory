@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, Captions, Clapperboard, Compass, Cpu, FileText, Film, Layers, Maximize2, Plug, Radio, Users } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { LocalVideoSelection } from "./LocalVideoSelection";
 import { KadrDeck } from "../brand/KadrDeck";
 import { copy } from "./copy";
 import preview from "./review-preview.webp";
@@ -9,8 +10,18 @@ const stageIcons = [Users, Compass, FileText, Clapperboard, Captions, Radio];
 const toolIcons = [Cpu, Plug, Layers];
 const repository = "https://github.com/nugamak/AIContentFactory";
 
+const readLanguage = () => new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "ru";
+
 export default function Landing() {
-  const language = new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "ru";
+  const local = window.self === window.top && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+  const [language, setLanguage] = useState<"ru" | "en">(readLanguage);
+  // A full reload would discard the local folder. Preserve normal link behavior elsewhere.
+  useEffect(() => {
+    if (!local) return;
+    const restore = () => setLanguage(readLanguage());
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [local]);
   const t = copy[language];
 
   useEffect(() => {
@@ -41,6 +52,14 @@ export default function Landing() {
             <div className="landing-language" role="group" aria-label={t.language}>
               {(["ru", "en"] as const).map((lang) => (
                 <a key={lang} href={`/landing?lang=${lang}`} hrefLang={lang} lang={lang}
+                  onClick={event => {
+                    if (!local || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+                    event.preventDefault();
+                    if (lang !== language) {
+                      history.pushState(null, "", event.currentTarget.href);
+                      setLanguage(lang);
+                    }
+                  }}
                   aria-current={lang === language ? "true" : undefined}>{lang.toUpperCase()}</a>
               ))}
             </div>
@@ -69,6 +88,8 @@ export default function Landing() {
             </figcaption>
           </figure>
         </section>
+
+        {local && <LocalVideoSelection lang={language}/>}
 
         <section className="landing-section" id="workflow" aria-labelledby="workflow-title">
           <div className="landing-width">

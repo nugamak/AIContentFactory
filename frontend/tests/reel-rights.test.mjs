@@ -63,6 +63,23 @@ test("a private pack is always reference-only and cannot bind an unknown recipe"
 });
 
 
+test("local landing limits object URLs to explicitly enabled wide previews and keeps them private",async()=>{
+  const values = [ {...film,id:"portrait",ratio:"portrait"}, {...film,id:"hidden",disabled:true},
+    {...film,id:"unspecified",disabled:undefined}, ...Array.from({length:6},(_,i)=>({...film,id:"reel-"+i})) ];
+  const files=[
+    {webkitRelativePath:"Pack/Collection.json",size:500,text:async()=>JSON.stringify(values)},
+    {webkitRelativePath:"Pack/preview/a.mp4",size:1234,type:"video/mp4",name:"a.mp4"},
+    {webkitRelativePath:"Pack/poster/b.webp",size:123,type:"image/webp",name:"b.webp"},
+  ];
+  let count=0;
+  const local=await folderRows(files,[],()=>"blob:local-"+(++count),"wide-preview");
+  assert.deepEqual(local.map(r=>r.id),["reel-0","reel-1","reel-2","reel-3","reel-4"]);
+  assert.equal(count,10);
+  assert.ok(local.every(r=>r.origin==="REFERENCE_ONLY" && !r.publicDisplay && !r.landing_approved && !r.recipe));
+  assert.deepEqual(showcase(local),[]);
+  assert.equal((await folderRows(files,[],()=>"blob:library")).length,values.length);
+});
+
 test("an offline design study strips bindings and grants no public rights", () => {
   const rows = ["a","b","c"].map(id => ({
     ...film,id,ratio:"portrait",recipe:id,origin:"REFERENCE_ONLY",publicDisplay:false,landing_approved:false,
