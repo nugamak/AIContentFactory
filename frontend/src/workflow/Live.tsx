@@ -5,7 +5,7 @@ import { MuseStudio } from "./MuseStudio";
 import { ExportStudio } from "./ExportStudio";
 import { api } from "../api/client";
 import { useJobs, useProviders } from "../api/hooks";
-import { useCurrentAccount, accountPath } from "../layout/AccountContext";
+import { useCurrentAccount, accountSwitchPath } from "../layout/AccountContext";
 import { useI18n } from "../i18n";
 import type { Hub } from "../pages/socialTypes";
 import { useReviewInbox } from "../review/hooks";
@@ -92,7 +92,7 @@ function GraphStudio() {
       graphBinding={props => <GraphBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       storyBinding={props => <StoryBinding key={props.revision} account={account!} {...props} />}
       feed={feed}
-      switchTo={(target) => navigate(accountPath(target, "workflow-studio") + window.location.search)}
+      switchTo={(target) => navigate(accountSwitchPath(target, "workflow-studio", window.location.search))}
     />
   );
 }
