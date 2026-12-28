@@ -1,5 +1,6 @@
 import { useControl } from "./control";
-import { ChevronUp, Layers, Plus, Search, Star, Users } from "lucide-react";
+import { controlStages } from "./controlStages";
+import { CircleAlert, ChevronUp, Layers, Plus, Search, Star, Users } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
@@ -128,7 +129,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
     (ru ? "Избранное" : "Favorites") : group ? a.niche || "—" : t.nav.items.accounts;
   subset.sort((a,b) => Number(favorites.includes(b.slug))-Number(favorites.includes(a.slug)) ||
     title(a).localeCompare(title(b)) || a.name.localeCompare(b.name));
-  const hasStages = subset.some(a => snapshot?.items.get(a.slug)?.jobs.length);
+  const hasStages = subset.some(a => {
+    const row = snapshot?.items.get(a.slug);
+    return row && (row.errors.length || row.jobs.length);
+  });
   const find = ru ? "Найти аккаунт" : "Find account";
   const empty = isError ? (ru ? "Список недоступен" : "List unavailable") :
     accountsStatus === "pending" ? (ru ? "Загрузка…" : "Loading…") : !accounts.length ? t.topbar.noAccounts :
@@ -158,9 +162,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
     <div className="kd-list" ref={list}>
       {!subset.length ? <p role="status">{empty}</p> : subset.map((a,i) => {
         const current = a.slug === slug;
-        const job = snapshot?.items.get(a.slug)?.jobs[0];
-        const stage = job && ((t.enums.pipeline as Record<string,string>)[job.stage] ?? job.stage);
-        const state = job && ((t.enums.jobState as Record<string,string>)[job.state] ?? job.state);
+        const row = snapshot?.items.get(a.slug);
+        const stages = row ? controlStages(row, t.enums) : [];
+        const attention = stages.find(j => j.attention);
+        const job = stages.find(j => !j.attention);
         return <div key={a.slug}>
           {(!i || title(subset[i-1]!) !== title(a)) && <small>{title(a)}</small>}
           <div className="kd-profile">
@@ -175,7 +180,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
               <span aria-hidden data-status={a.status}>{Array.from(a.name)[0]?.toUpperCase()}</span>
               <div><strong title={a.name}>{a.name}</strong>
                 <small>{status[a.status] ?? "—"} · {a.slug}</small>
-                {job && <small>{stage} · {state}</small>}
+                {attention && <small className="kd-attention">
+                  <CircleAlert size={13} aria-hidden/>{attention.stageLabel} · {attention.stateLabel}
+                </small>}
+                {job && <small>{job.stageLabel} · {job.stateLabel}</small>}
               </div>
             </Link>
             <button type="button" aria-pressed={favorites.includes(a.slug)}
@@ -187,7 +195,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
       })}
     </div>
     <footer>
-      {hasStages && snapshot && <small>{(ru ? "Этапы на " : "Stages as of ") + new Date(snapshot.checked).toLocaleTimeString(lang)}</small>}
+      {snapshot && (snapshot.paused || hasStages) && <small className={snapshot.paused ? "kd-attention" : undefined}>
+        {snapshot.paused ? (ru ? "Общая пауза" : "Factory paused") + " · " : (ru ? "Этапы на " : "Stages as of ")}
+        {new Date(snapshot.checked).toLocaleTimeString(lang)}
+      </small>}
       {subset.length > 0 && control.isError && <small>{ru ? "Этапы недоступны" : "Stages unavailable"}</small>}
       <Link to="/accounts" onClick={go}>{t.topbar.allAccounts}</Link>
       <Link to="/accounts#setup" onClick={go}><Plus size={14} aria-hidden/>{ru ? "Как добавить" : "How to add"}</Link>

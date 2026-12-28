@@ -5,6 +5,7 @@ import type { Account } from "../api/types";
 import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "./AccountContext";
+import { controlLabel, controlStages } from "./controlStages";
 import { type ControlItem, useControl } from "./control";
 import "./control.css";
 
@@ -50,13 +51,23 @@ export function ControlCenter() {
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
   const profiles = new Map(accounts.map(a=>[a.slug,a]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
-  const state = (r:ControlItem) => paused || r.status === "PAUSED" ? l("Пауза","Paused") : r.errors.length ? l("Внимание","Attention") :
-    job(r)?.state ?? (r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled"));
+  const state = (r:ControlItem) => {
+    if (paused || r.status === "PAUSED") return l("Пауза","Paused");
+    if (r.errors.length) return l("Внимание","Attention");
+    const current = job(r);
+    return current ? controlLabel(t.enums.jobState, current.state) :
+      r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled");
+  };
   const keys = (r:ControlItem) => [r.name,profiles.get(r.slug)?.niche,r.social_profiles.map(p=>p.platform).sort().join(" + "),r.workflow_id,state(r)];
   const key = (r:ControlItem) => keys(r)[group] || "—";
   const all = [...items.values()];
-  const rows = all.filter(r => (!attention || r.errors.length) && [...keys(r),r.slug,job(r)?.stage].join(" ")
-    .toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>
+  const term = filter.trim().toLowerCase();
+  const rows = all.filter(r => {
+    if (attention && !r.errors.length) return false;
+    if (!term) return true;
+    const terms = controlStages(r, t.enums).flatMap(j => [j.stage, j.state, j.stageLabel, j.stateLabel]);
+    return [...keys(r), r.slug, ...terms].join(" ").toLowerCase().includes(term);
+  }).sort((a,b)=>
     (key(a).localeCompare(key(b),locale) || a.name.localeCompare(b.name,locale))*(reverse?-1:1));
   const selected = picked.flatMap(id=>items.has(id)?[items.get(id)!]:[]);
   const actions = [l("Назначить процесс","Assign workflow"),l("Расписание","Schedule"),l("Пауза","Pause"),l("Возобновить","Resume")];
@@ -100,7 +111,8 @@ export function ControlCenter() {
       const videosId="control-videos-"+r.slug;
       const videosLabel=l("Готовые видео","Ready videos");
       const checklist=selected.includes(r);
-      const stages=[...r.errors,...r.jobs];
+      const stages=controlStages(r, t.enums);
+      const showState = r.errors.length > 0 || paused || r.status==="PAUSED";
       const platform=r.social_profiles.map(p=>p.platform+" ×"+p.count+" "+p.kind).join(" · ");
       return <div key={r.slug} className="kd-group">
         {group>0 && (!i||key(rows[i-1]!)!==key(r)) && <h3>{key(r)}</h3>}
@@ -111,9 +123,12 @@ export function ControlCenter() {
             }}/>
             <button aria-expanded={active} onClick={()=>expand(active ? null : {kind:"details",slug:r.slug})}>
               <div>{r.name}<small>{account?.niche||r.slug}</small></div><ChevronRight size={14}/></button>
-            <div className="kd-state">{state(r)}<small>{current?.stage || "—"}</small></div>
+            <div className="kd-state">{state(r)}
+              {layout!==2 && <small>{current ? controlLabel(t.enums.pipeline, current.stage) : "—"}
+                {current && showState && " · " + controlLabel(t.enums.jobState, current.state)}</small>}
+            </div>
             {layout===2 ? <div className="kd-chain">{stages.length?stages.map(j=>
-              <span key={j.job_id}>{j.stage}<small>{j.state}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
+              <span key={j.job_id} data-attention={j.attention}>{j.stageLabel}<small>{j.stateLabel}</small></span>):<small>{l("Нет событий","No events")}</small>}</div> :
               <div>{r.workflow_id || "Daily"} · {r.version_id ?? "—"}<small>{platform || l("Нет сведений о каналах","Channels unknown")}</small></div>}
             <div title={ops}><small>{ops}</small>{r.daily_goal} / {r.masters_ready ?? "—"} / {r.confirmed_deliveries ?? "—"}</div>
             <div><small>{when}</small>{clock(r.next_run_at,r.timezone,locale)}</div>
@@ -145,8 +160,8 @@ export function ControlCenter() {
             <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
             <small>{platform || "—"} · {l("Заявленные каналы и MOCK не подтверждают доставку.","Declared channels and MOCK do not confirm delivery.")}</small>
             <p>{l("Модели и инструменты","Models and tools")} · {unknown}</p>
-            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
-            {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
+            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ? controlLabel(t.enums.jobState, s.state) : unknown}</small>)}
+            {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stageLabel} · {j.stateLabel} · {j.job_id}</Link>)}
             <small>{l("Выберите выпуск и версию экспорта в Workflow Studio.","Choose an entry and an export version in Workflow Studio.")}</small>
             <div className="kd-views">{(["overview","daily","review"] as const).map(s=>
               <Link key={s} to={accountPath(r.slug,s)}>{t.nav.items[s]}</Link>)}</div>
