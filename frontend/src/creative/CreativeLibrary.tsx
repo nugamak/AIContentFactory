@@ -174,6 +174,15 @@ function Studio({slug}:{slug:string}) {
     setSaved({compiled:row.payload,plan:loaded});
   })}
   const current=plan.shots[position]!;
+  const validTimes = plan.shots.every(s => Number.isInteger(s.duration) && s.duration >= 1 && s.duration <= 60);
+  const start = plan.shots.slice(0,position).reduce((sum,s) => sum + s.duration, 0);
+  const total = plan.shots.reduce((sum,s) => sum + s.duration, 0);
+  const frozen = version > 0 && saved && plan === saved.plan;
+  const dailyHint = total > 15
+    ? t(`Для Daily сократите план на ${total-15} с.`, `For Daily, shorten the plan by ${total-15} s.`)
+    : total < 15
+      ? t(`Для Daily добавьте ${15-total} с.`, `For Daily, add ${15-total} s.`)
+      : !frozen ? t("Для перехода в Daily сохраните раскадровку.", "Freeze this storyboard to open Daily.") : "";
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
   const timing = durations[current.camera];
   const cards=lib?.cards.filter(c=>c.kind===tab)??[];
@@ -181,7 +190,7 @@ function Studio({slug}:{slug:string}) {
   const visible=cards.filter(c=>(!category||String(c.details.category??c.details.mode??c.provenance)===category)
     &&(c.name.ru+" "+c.name.en+" "+c.id+" "+c.text[lang]).toLowerCase().includes(search.toLowerCase()));
   const card=visible.find(c=>c.id===selected)??visible[0];
-  const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
+  const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&validTimes&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()));
   const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
   const originals=originalBriefs(t);
   const excerpt=sourceCard(t);
@@ -312,6 +321,14 @@ function Studio({slug}:{slug:string}) {
         <button disabled={!position} onClick={()=>moveShot(-1)}>{t("Переместить раньше","Move earlier")}</button>
         <button disabled={position===plan.shots.length-1} onClick={()=>moveShot(1)}>{t("Переместить позже","Move later")}</button>
         <button disabled={plan.shots.length===1} onClick={()=>{setPosition(0);change({...plan,shots:plan.shots.filter((_,i)=>i!==position)})}}>{t("Убрать кадр","Remove shot")}</button></div>
+      <p className="creative-timing" aria-live="polite" aria-atomic="true">
+        {validTimes ? <>
+          <strong>{t(`Кадр ${position+1} из ${plan.shots.length}`, `Shot ${position+1} of ${plan.shots.length}`)}</strong>
+          {" · "}{start}–{start+current.duration} {t("с","s")} · {t("всего", "total")} {total} {t("с","s")}
+          {dailyHint && <> · {dailyHint}</>}
+        </> : t("Длительность каждого кадра должна быть целым числом от 1 до 60 секунд.",
+          "Set each shot to a whole number of seconds from 1 to 60.")}
+      </p>
       <div className="creative-workbench">
       <div>
       <h2>{t("Настройки кадра", "Shot settings")} {position+1}</h2>
@@ -344,7 +361,7 @@ function Studio({slug}:{slug:string}) {
       <h2>{t("Предпросмотр промпта","Prompt preview")}</h2>
       <dl className="creative-facts">
         {chosenWorkflow && <div><dt>{t("Шаблон", "Template")}</dt><dd>{chosenWorkflow.name[lang]}</dd></div>}
-        <div><dt>{t("Формат", "Format")}</dt><dd>{plan.ratio} · {plan.shots.reduce((total,shot)=>total+shot.duration,0)} {t("с","s")}</dd></div>
+        <div><dt>{t("Формат", "Format")}</dt><dd>{plan.ratio} · {validTimes ? total + " " + t("с","s") : "—"}</dd></div>
         <div><dt>{t("Профиль вывода", "Output profile")}</dt><dd>{profile?.model??profile?.provider??plan.profile.replaceAll("_"," ")}</dd></div>
       </dl>
       {!compiled && canCompile && <p>{t("Соберите промпт, чтобы проверить, как параметры кадра попали в задание.",
@@ -352,6 +369,9 @@ function Studio({slug}:{slug:string}) {
       {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
+      {frozen && saved && saved.compiled.document.duration_s!==15 &&
+        <p>{t(`Версия v${version} сохранена. Для Daily нужен план на 15 с.`,
+          `Saved v${version}. Daily requires a 15 s storyboard.`)}</p>}
       {version>0 && saved && plan===saved.plan && saved.compiled.document.duration_s===15 &&
         <Link to={accountPath(slug,"daily")+(plan.workflow ? "?" + new URLSearchParams({
           template:planId,version:String(version),plan_sha256:saved.compiled.sha256,

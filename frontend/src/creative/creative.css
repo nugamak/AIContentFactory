@@ -25,6 +25,8 @@
 .creative-original {grid-column:1/-1;display:grid;min-width:0;gap:var(--s-2);overflow-wrap:anywhere;}
 .creative-original button {justify-self:start;}
 .creative-start > p {grid-row:2;grid-column:1/-1;margin:0;color:var(--text-2);}
+.creative-timing {margin-bottom:var(--s-3);color:var(--text-2);line-height:1.55;}
+.creative-timing strong {color:var(--text);}
 .creative-workbench {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:var(--s-4);}
 .creative-workbench h2 {margin-top:0;}
 .creative-advanced {border-top:1px solid var(--line);}
