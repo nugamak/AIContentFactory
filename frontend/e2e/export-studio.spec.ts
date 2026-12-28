@@ -193,6 +193,33 @@ for(const lang of ["ru","en"]) for(const width of [390,1440]) {
   });
 }
 
+test("FIXTURE delayed export refusal respects focus moved to another control", async ({page}) => {
+  const {posts, errors} = await setup(page, false, "en");
+  let reply!: () => void;
+  const gate = new Promise<void>(resolve => { reply = resolve; });
+  await page.route("**"+path+"/run", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(path+"/run");
+    await gate;
+    return route.fulfill({status:409,json:{detail:{code:"CUT_OUTPUT_CHANGED",message:"CUT_OUTPUT_CHANGED"}}});
+  });
+  await page.goto(selected);
+  const studio = page.locator("main.export-studio");
+  const entry = studio.getByRole("combobox",{name:"Entry",exact:true});
+  await studio.getByRole("checkbox").press("Space");
+  await studio.getByRole("button",{name:"Run version"}).press("Enter");
+  await expect.poll(() => posts.length).toBe(1);
+  await entry.focus();
+  await expect(entry).toBeFocused();
+  reply();
+  const alert = studio.getByRole("alert");
+  await expect(alert.locator("code")).toHaveText("CUT_OUTPUT_CHANGED");
+  await expect(entry).toBeFocused();
+  await expect(studio.getByRole("checkbox")).not.toBeChecked();
+  expect(posts).toEqual([path+"/run"]);
+  expect(errors).toEqual([]);
+});
+
 test("FIXTURE stale or ambiguous selection, cross-account trace and paid connection fail closed",async({page})=>{
   const {posts,tool,run,control,errors}=await setup(page);
   for(const url of [selected.replace(pin.sha256,"f".repeat(64)),selected+"&version=1",studio+"&entry=edition&version=1"]){
