@@ -148,6 +148,75 @@ for (const lang of ["ru", "en"] as const) {
   });
 }
 
+for (const action of ["run", "recheck"] as const) {
+  test("My server · lock a saved test through re-entry and reconciliation · " + action, async ({ page }) => {
+    await setup(page, "en");
+    const profile = { id: "b".repeat(36), mode: "MOCK", origin: "https://studio.example.invalid:8443", model: "lab/my-video.1" };
+    const other = "c".repeat(36);
+    const server = view + "&server=1";
+    const pins = action === "run" ? {} : { job_id: job, operation_id: "video_saved" };
+    const writes: unknown[] = [];
+    let releasePost!: () => void, releaseRead!: () => void;
+    const posting = new Promise<void>(resolve => { releasePost = resolve; });
+    const reading = new Promise<void>(resolve => { releaseRead = resolve; });
+    let committed = false, verifying = false;
+    await page.route("**/api/accounts/*/studio/muse**", async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() !== "GET") {
+        writes.push([request.method(), path, request.postDataJSON()]);
+        await posting;
+        committed = true;
+        return route.fulfill({ json: { job_id: job } });
+      }
+      const food = path.startsWith("/api/accounts/food/");
+      const scope = { account_id: food ? "B" : "A", mode: "MOCK" };
+      const plans = [{ id: doc, prompt: food ? "Food test" : ready.prompt, server_id: profile.id },
+        { id: other, prompt: "Another test", server_id: profile.id }];
+      if (path.endsWith("/muse")) return route.fulfill({ json: { ...scope, connected: false, servers: [profile], plans } });
+      if (committed && path === api + "/" + doc) {
+        verifying = true;
+        await reading;
+        return route.fulfill({ json: { ...ready, server: profile } });
+      }
+      const plan = plans.find(p => path.endsWith("/" + p.id))!;
+      return route.fulfill({ json: { ...scope, ...plan, server: profile, scenario: "normal", sha256: ready.sha256,
+        job_id: null, ...pins, ...(action === "recheck" && { state: "FAILED", phase: "CHECK_REQUIRED",
+          recheck: { eligible: true, available_at: null } }) } });
+    });
+
+    await page.goto(server + "&doc=" + doc);
+    const button = page.getByRole("button", { name: action === "run" ? "Start test" : "Check saved ID" });
+    const account = page.getByRole("combobox", { name: "Account", exact: true });
+    const open = (name: string) => page.getByRole("link", { name }).press("Enter");
+    try {
+      await button.press("Enter");
+      await expect.poll(() => writes.length).toBe(1);
+      await account.selectOption("food");
+      await open("Food test");
+      await expect(button).toBeEnabled();
+      await account.selectOption("gaming");
+      await open("Another test");
+      await expect(button).toBeEnabled();
+      await open("Server tests");
+      await open(ready.prompt);
+      await expect(page).toHaveURL(server + "&doc=" + doc);
+      await expect(button).toBeVisible();
+      // Try a second native activation without Playwright waiting for the POST to finish.
+      const locked = await button.isDisabled();
+      await button.evaluate(el => (el as HTMLButtonElement).click());
+      releasePost();
+      await expect.poll(() => verifying).toBe(true);
+      await expect(button).toBeDisabled();
+      expect(locked).toBe(true);
+    } finally { releasePost(); releaseRead(); }
+    await expect(button).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Queue · " + job })).toHaveAttribute("href",
+      "/queue?account=gaming&job=" + job + "&museDoc=" + doc);
+    expect(writes).toEqual([["POST", api + "/" + doc + "/" + action, { sha256: ready.sha256, ...pins, confirmed: true }]]);
+  });
+}
+
 test("Muse · late save cannot switch accounts or transfer a draft", async ({ page }) => {
   await setup(page, "en");
   let release!: () => void;
