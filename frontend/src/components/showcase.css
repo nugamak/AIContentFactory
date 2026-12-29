@@ -1,0 +1,22 @@
+.kd-model-picker { min-width: 0; }
+.kd-model-picker summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+.kd-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 6px; }
+.kd-models header { display: flex; align-items: center; gap: 6px; }
+.kd-models header span { flex: 1; font-size: 13px; color: #b7bfcc; }
+.kd-models button {
+  background: #1b1e28; color: #e8eaed; border: 1px solid #ffffff25; border-radius: 12px;
+  cursor: pointer; font: inherit; text-align: start; padding: 10px;
+}
+.kd-models button:disabled { opacity: .46; cursor: default; }
+.kd-models header button { display: grid; place-items: center; }
+.kd-models small { color: #b7bfcc; font-size: 12px; }
+.kd-films { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: thin; padding: 5px 4px 10px; }
+.kd-films button {
+  flex: 0 0 min(87%, 234px); min-width: 0; padding: 14px; display: flex; gap: 5px;
+  flex-direction: column; align-items: flex-start; overflow-wrap: anywhere;
+}
+.kd-films button > :not(svg) { width: 100%; }
+.kd-films button:hover { border-color: #ffffff60; }
+.kd-films button[aria-pressed=true] { border-color: #ff5800; background: linear-gradient(145deg, #302528, #191921); }
+.kd-films button[aria-pressed=true] :is(span,svg) { color: #ff925e; }
+.kd-model-picker :is(summary,button):focus-visible { outline: 2px solid #ff925e; outline-offset: 1px; }
