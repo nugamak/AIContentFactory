@@ -197,6 +197,12 @@ def encoding_binary(exe: Path, tool: str = "ffmpeg") -> Path | None:
 TOOLS = ("ffmpeg", "ffprobe")
 
 
+def _fresh_binary_sha256(path: Path) -> str:
+    """Stream a newly opened, blocking file with one reusable buffer per full read."""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg", *, fresh: bool = False) -> Fingerprint | None:
     """The implementation of ``tool`` (``ffmpeg`` or ``ffprobe``) behind ``tools``: ``fingerprint_of`` the bytes of the
     binary that runs (``encoding_binary``: the target of a Chocolatey shim, never the shim) and its normalized output of
@@ -225,7 +231,7 @@ def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg", *, fresh: bool = False
     if cached is not None and not fresh:
         return cached
     try:
-        before_sha256 = sha256_file(binary) if fresh else None
+        before_sha256 = _fresh_binary_sha256(binary) if fresh else None
     except OSError:
         return None
     result = run(binary, ["-hide_banner", "-version"], timeout=20)
@@ -233,7 +239,7 @@ def fingerprint(tools: FFmpegTools, tool: str = "ffmpeg", *, fresh: bool = False
     if not result.ok or not text.startswith(f"{tool} version "):
         return None
     try:
-        executable_sha256 = sha256_file(binary)
+        executable_sha256 = _fresh_binary_sha256(binary) if fresh else sha256_file(binary)
     except OSError:
         return None
     if fresh and before_sha256 != executable_sha256:
