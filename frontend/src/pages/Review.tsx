@@ -14,6 +14,7 @@ import { OpenEditSettings } from "../review/OpenEditSettings";
 import { SourceRights } from "../review/SourceRights";
 import { OfferCheck } from "../review/OfferCheck";
 import { MasterPlaybackCheck } from "../review/MasterPlaybackCheck";
+import { ExportOrigin } from "../review/ExportOrigin";
 import { PublicationReadiness } from "../review/PublicationReadiness";
 import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
@@ -482,6 +483,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <MasterPlaybackCheck key={playbackIdentity} player={video} ru={lang === "ru"} />}
         {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
+          {whole && pinEdit && pinMaster && masterSelected && videoMode === "master" &&
+            !mediaFailed && !queryError && !conflict && editData.version &&
+            <ExportOrigin run={item.run_id} item={item.id} edit={pinEdit} master={pinMaster} editNo={editData.version.version_no}/>}
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
           {videoMode === "master" && masterSelected && artifact && src && !mediaFailed &&
             !changed && !conflict && !queryError && !busy &&

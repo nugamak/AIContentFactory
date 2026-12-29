@@ -222,7 +222,11 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
+        {!muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">
+          {job.stage === "creative.daily.assembly" && job.state === "COMPLETED"
+            ? lang === "ru" ? "Проверьте сборку в Daily или Workflow Studio." : "Check the edit in Daily or Workflow Studio."
+            : x.noResult}
+        </span>}
       </div>
     </div>
   );
@@ -272,16 +276,17 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
           {job.pipeline_step ? (
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
-            <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK") : x.diagnostic}</Chip>
+            <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK")
+              : job.stage === "creative.daily.assembly" ? stageLabel(job.stage) : x.diagnostic}</Chip>
           )}
         </td>
         <td>
           <JobStateBadge state={job.state} />
         </td>
-        <td className="col-num">
+        <td className="col-num" data-caption={x.colAttempt}>
           {job.attempts}/{job.max_attempts}
         </td>
-        <td className="col-num faint">{fmt.ago(job.updated_at)}</td>
+        <td className="col-num faint" data-caption={x.colUpdated}>{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
             {!["s3.x.publish", "s3.social.mock", MUSE_STAGE].includes(job.stage) && RETRYABLE.includes(job.state) && (
@@ -420,7 +425,7 @@ export function Queue() {
           >
             {() => (
               <div className="table-wrap queue-job-table">
-                <table className="table">
+                <table className="table" data-assembly={!!requestedJob && visible.length===1 && visible[0]?.stage==="creative.daily.assembly"}>
                   <thead>
                     <tr>
                       <th aria-label={x.expand} />

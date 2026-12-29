@@ -245,6 +245,123 @@ test("FIXTURE stale or ambiguous selection, cross-account trace and paid connect
   expect(errors).toEqual([]);
 });
 
+for(const lang of ["en","ru"]) test(`FIXTURE status refresh recovers only failed export reads (${lang})`,async({page})=>{
+  const {posts,complete,run,errors}=await setup(page,false,lang);
+  const ru=lang==="ru";
+  await page.setViewportSize({width:ru?390:1440,height:840});
+  const tools="/api/accounts/gaming/connections/tools";
+  const approval="/api/accounts/gaming/content-items/"+review.item_id+"/approval-render";
+  const calls:string[]=[];
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()==="GET" && [tools,assembly,approval].includes(url.pathname)){
+      const first=!calls.includes(url.pathname);
+      calls.push(url.pathname);
+      if(first)return route.fulfill({status:503,json:{detail:"PRIVATE_ERROR"}});
+      if(url.pathname===assembly)await pending;
+    }
+    return route.fallback();
+  });
+  const host=page.locator(".export-studio");
+  const alert=host.getByRole("alert");
+  const refresh=host.getByRole("button",{name:ru?"Обновить статус":"Refresh status",exact:true});
+  await page.goto(selected);
+  await expect(alert).toContainText(ru?"Не удалось проверить FFmpeg":"Could not check FFmpeg");
+  await refresh.press("Enter");
+  await expect(host.getByRole("checkbox")).not.toBeChecked();
+  await expect(refresh).toBeFocused();
+  complete();
+  run.review=review;
+  await refresh.press("Enter");
+  await expect(alert).toContainText(ru?"Не удалось загрузить данные сборки":"Could not load edit details");
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect.poll(()=>calls.length).toBe(4);
+  await expect(host.locator('button[aria-busy="true"]')).toBeFocused();
+  release();
+  await expect(alert).toContainText(ru?"Не удалось загрузить статус мастера":"Could not load the Review master status");
+  await expect(host).not.toContainText("PRIVATE_ERROR");
+  const target=host.locator('a[href^="/a/gaming/review?"]');
+  await expect(target).toHaveCount(0);
+  await refresh.press("Enter");
+  await expect(target).toHaveAttribute("href",master);
+  await expect(refresh).toBeFocused();
+  await expect(page).toHaveURL(selected);
+  expect(calls).toEqual([tools,tools,assembly,assembly,approval,approval]);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+for(const lang of ["ru","en"]) test(`FIXTURE Review confirms the exact export independently from the edit (${lang})`,async({page})=>{
+  const {posts,complete,run,receipt,errors}=await setup(page,false,lang);
+  complete();
+  run.review=review;
+  const job="01K00000000000000000000001";
+  const version={...pin,version:2,sha256:"f".repeat(64)};
+  const url=studio+"&entry=edition&version=2&sha256="+version.sha256;
+  await page.route("**"+path+"/run?*",route=>{
+    expect(route.request().method()).toBe("GET");
+    expect(new URL(route.request().url()).search).toBe("?version=2&sha256="+version.sha256);
+    return route.fulfill({json:{...run,...version,run_id:job}});
+  });
+  await page.route("**"+assembly+"?job_id="+job,route=>route.fulfill({
+    json:{job_id:job,state:"COMPLETED",receipt:{...receipt,workflow:version}}
+  }));
+  await page.route("**/api/queue/jobs?*",route=>route.fulfill({json:{jobs:[{
+    id:job,stage:"creative.daily.assembly",account_id:run.account_id,resource_class:"CPU",
+    state:"COMPLETED",attempts:1,max_attempts:4,created_at:"2026-12-01T12:00:00Z",
+    updated_at:"2026-12-01T12:00:00Z",result:null,last_error:null
+  }]}}));
+  await page.setViewportSize({width:320,height:820});
+  // Keep the synthetic player loading. Real MP4 playback belongs to the installed test.
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/approval-renders/master1",async route=>{await pending;await route.abort();});
+  try {
+    await page.goto(url);
+    const queue=page.locator('a[href="/queue?account=gaming&job='+job+'"]');
+    const link=page.locator('a[href^="/a/gaming/review?"]');
+    await queue.press("Enter");
+    const details=page.locator(".queue-job-details");
+    await expect(details).toContainText(job);
+    const pane=page.locator(".queue-job-table");
+    await expect(pane.locator('[title="COMPLETED"]')).toBeInViewport();
+    await expect(pane).toContainText(lang==="ru"?"Сборка Daily":"Daily assembly");
+    expect(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await expect(details).toContainText("Workflow Studio");
+    await expect(details).not.toContainText(lang==="ru"?"Результата пока нет":"No result yet");
+    await page.goBack();
+    await expect(queue).toBeFocused();
+    await link.press("Enter");
+    await expect(page).toHaveURL(master);
+    const origin=page.locator(".review-export-origin");
+    await expect(origin).toContainText(lang==="ru"?"Экспорт v2":"Export v2");
+    await expect(origin).toContainText(lang==="ru"?"Монтаж v1":"Edit v1");
+    await expect(page.locator(".review-run select")).toHaveValue(review.run_id);
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(origin).toBeVisible();
+    await page.reload();
+    await expect(origin).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // The history hint is not authoritative. A different item cannot inherit this label.
+    run.review={...review,item_id:"other-item"};
+    const read=page.waitForResponse(r=>new URL(r.url()).pathname===path+"/run");
+    await page.reload();
+    await read;
+    await expect(page.locator(".review-playback-context")).toBeVisible();
+    await expect(origin).toHaveCount(0);
+    await page.goto(master);
+    await expect(page.locator(".review-player-panel video")).toBeVisible();
+    await expect(origin).toHaveCount(0);
+    expect(posts).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {release();}
+});
+
 test("FIXTURE completed version rejects mismatched receipt and replaced master",async({page})=>{
   const {posts,complete,run,receipt,render,errors}=await setup(page);
   complete();
@@ -280,6 +397,8 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   await page.getByLabel(/I confirm rights to the whole/).check();
   await launch.click();
   await expect(page.getByRole("link",{name:/Review handoff job/})).toHaveAttribute("href","/queue?account=gaming&job=parent");
+  await expect(page.getByRole("status").filter({hasText:"Export · Completed"})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"Review · Waiting resource · Master render"})).toBeVisible();
   const open=page.getByRole("link",{name:"Open master in Review"});
   await expect(open).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Send whole video to Review"})).toHaveCount(0);
