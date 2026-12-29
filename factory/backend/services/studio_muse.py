@@ -23,8 +23,8 @@ from factory.backend.database.models import (
 )
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.queue import JobSpec, enqueue_in, resume_muse_read_in
-from factory.backend.jobs.retry import PermanentJobError, TransientJobError
-from factory.backend.jobs.states import JobState, ResourceClass
+from factory.backend.jobs.retry import PermanentJobError, TransientJobError, classify
+from factory.backend.jobs.states import ErrorClass, JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import editdoc, master, service as review
 from factory.backend.services import audit, social_daily as daily, whole_review
@@ -632,10 +632,17 @@ def _attach(ctx, tools, paths, inputs, op):
     # The progress directory uses only the timestamp prefix of the lease.
     # Two quick attempts may share it. Give the received file a separate suffix.
     attempt = ctx.lease.token[:8] + sha256_hex(ctx.lease.token.encode())[:16]
-    target = _received_path(ctx, attempt)
     prompt_hash = sha256_hex(inputs["prompt"].encode())
     try:
+        target = _received_path(ctx, attempt)
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
+    except OSError as exc:
+        # No verified receipt yet. Preserve Queue's I/O classification without
+        # recording the temporary path or granting a new local recovery.
+        ctx.check_cancelled()
+        if classify(exc) == ErrorClass.TRANSIENT:
+            raise TransientJobError("MUSE_RECEIVE_IO") from None
+        raise PermanentJobError("MUSE_RECEIVE_IO") from None
     except (muse.OperationFailed, muse.MediaMismatch) as exc:
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
