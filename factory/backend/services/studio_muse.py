@@ -1,4 +1,5 @@
 """An account-pinned Studio recipe on the normal CPU worker. No live transport."""
+import errno
 import re
 from collections import Counter
 from datetime import UTC, datetime
@@ -22,8 +23,8 @@ from factory.backend.database.models import (
 )
 from factory.backend.jobs.control import kill_switch_engaged
 from factory.backend.jobs.queue import JobSpec, enqueue_in, resume_muse_read_in
-from factory.backend.jobs.retry import PermanentJobError, TransientJobError
-from factory.backend.jobs.states import JobState, ResourceClass
+from factory.backend.jobs.retry import PermanentJobError, TransientJobError, classify
+from factory.backend.jobs.states import ErrorClass, JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import editdoc, master, service as review
 from factory.backend.services import audit, social_daily as daily, whole_review
@@ -626,15 +627,25 @@ def check_origin(conn, account, payload, source, run_id):
         daily.fail("MUSE_SOURCE_CHANGED")
 
 
+def _fail_io(ctx, exc, code):
+    """Keep the original retry classification without persisting an OS path."""
+    ctx.check_cancelled()
+    if classify(exc) == ErrorClass.TRANSIENT:
+        raise TransientJobError(code) from None
+    raise PermanentJobError(code) from None
+
+
 def _attach(ctx, tools, paths, inputs, op):
     provider = _provider(ctx, tools, inputs)
     # The progress directory uses only the timestamp prefix of the lease.
     # Two quick attempts may share it. Give the received file a separate suffix.
     attempt = ctx.lease.token[:8] + sha256_hex(ctx.lease.token.encode())[:16]
-    target = _received_path(ctx, attempt)
     prompt_hash = sha256_hex(inputs["prompt"].encode())
     try:
+        target = _received_path(ctx, attempt)
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
+    except OSError as exc:
+        _fail_io(ctx, exc, "MUSE_RECEIVE_IO")
     except (muse.OperationFailed, muse.MediaMismatch) as exc:
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
@@ -669,6 +680,29 @@ def _attach(ctx, tools, paths, inputs, op):
     return _admit(ctx, tools, paths, inputs, op, receipt, attempt)
 
 
+def _stage_delivery(ctx, paths, existing, data, receipt, *, recovering):
+    """Only an already pinned, new source can use the one local recovery in _local_review."""
+    try:
+        whole_review._stage_file(paths, ctx.payload["account"], ctx.lease.job_id, existing, data, receipt)
+    except OSError as exc:
+        ctx.check_cancelled()
+        # A sharing/lock violation differs from a permanent access denial. Never
+        # put an OS error containing a local path into the queue or worker log.
+        code = getattr(exc, "winerror", None)
+        if exc.errno == errno.ENOSPC or code in (39, 112):
+            reason = "MUSE_STAGE_NO_SPACE"
+        elif code in (32, 33):
+            reason = "MUSE_STAGE_LOCKED"
+        else:
+            # Preserve the queue's existing handling of other I/O errors.
+            if not recovering and isinstance(exc, (TimeoutError, ConnectionError)):
+                raise TransientJobError("MUSE_STAGE_IO") from None
+            raise PermanentJobError("MUSE_STAGE_IO") from None
+        if recovering or existing is not None:
+            raise PermanentJobError(reason) from None
+        raise TransientJobError(reason) from None
+
+
 def _admit(ctx, tools, paths, inputs, op, receipt, attempt=None):
     ctx.check_cancelled()
     pinned = attempt is None
@@ -678,8 +712,12 @@ def _admit(ctx, tools, paths, inputs, op, receipt, attempt=None):
             pinned = True
             if not existing:
                 _source_path(paths, ctx.payload["account"], ctx.lease.job_id)
-            whole_review._stage_file(paths, ctx.payload["account"], ctx.lease.job_id, existing, data, receipt)
+            _stage_delivery(ctx, paths, existing, data, receipt, recovering=False)
         return _local_review(ctx, tools, paths, inputs, op, receipt, resume=attempt is None)
+    except OSError as exc:
+        # A source can become unreadable after the move, including on resume
+        # when the existing file skips _stage_delivery entirely.
+        _fail_io(ctx, exc, "MUSE_LOCAL_IO")
     except review.ReviewError as exc:
         if exc.code not in ("MUSE_SOURCE_CONFLICT", "WHOLE_SOURCE_CHANGED", "MUSE_SOURCE_CHANGED"):
             raise
@@ -833,7 +871,7 @@ def _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing):
                     pin = _probe_state(current, call, op, receipt, winner["id"], True)
                     conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
                 return pin, winner
-        whole_review._stage_file(paths, account, job.id, None, data, receipt)
+        _stage_delivery(ctx, paths, None, data, receipt, recovering=True)
     elif pin["source_id"] != job.result["source_id"]:
         _checked_source(paths, account, job.id, receipt)
     return pin, existing
