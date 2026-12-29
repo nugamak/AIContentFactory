@@ -48,7 +48,9 @@ async function setup(page:Page, graphMode=false, lang="en") {
           source_sha256:pin.source_sha256,capability_sha256:pin.capability_sha256,max_external_cost_usd_micros:0});
         expect(body.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["assembly","finalize","review"]);
         expect(body.graph.edges).toHaveLength(2);
-        const saved={...pin,graph:{data:body.graph,audio_intent:"AUDIBLE"}};
+        // Stored node order need not match the execution order.
+        const dataForView = {...body.graph, nodes: [...body.graph.nodes].reverse()};
+        const saved={...pin,graph:{data:dataForView,audio_intent:"AUDIBLE"}};
         Object.assign(data[path]!,{versions:[saved]});
         return route.fulfill({json:saved});
       }
@@ -286,9 +288,33 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   await page.reload();
   await expect(page.getByText("Review version could not be verified.")).toBeVisible();
   await expect(open).toHaveCount(0);
+  const show=page.getByRole("button",{name:"Show run graph"});
+  const map=page.locator("dialog.wf-run-map");
+  await show.press("Enter");
+  await expect(map.locator(".wf-tile")).toHaveCount(3);
+  await expect(map.locator(".wf-edit-tools, .wf-add, input[type=file]")).toHaveCount(0);
+  for (const [i,kind] of ["assembly","finalize","review"].entries()) {
+    const tile = map.locator(".wf-tile").nth(i);
+    await expect(tile).toHaveAttribute("data-kind", kind);
+    await expect(tile.locator("small").first()).toHaveText("0" + (i + 1));
+  }
+  await expect(map.locator(".wf-media")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(show).toBeFocused();
   render.artifact_id="master1";
   await page.reload();
   await expect(open).toHaveAttribute("href",master);
+  await page.setViewportSize({width:390,height:844});
+  await show.press("Enter");
+  await expect(map).toContainText("gaming · v1");
+  await expect(map.locator('[data-kind="review"]')).toHaveAttribute("data-state","done");
+  await expect(map.locator('[data-kind="review"] a')).toHaveAttribute("href","/queue?account=gaming&job=parent");
+  await expect(map.getByRole("button",{name:"Play · Master · v1"})).toBeVisible();
+  await expect(map.getByRole("button",{name:"Play · Master · v1"})).toBeInViewport();
+  await expect(map.locator(".wf-canvas")).toHaveAttribute("data-portrait","true");
+  await expect(map.locator("video,.wf-signal,[data-handoff]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole("button",{name:"Open a copy in the builder"}).click();
   await expect(page.getByRole("button",{name:"Check",exact:true})).toBeVisible();
   expect(posts).toEqual([path,path+"/run"]);
