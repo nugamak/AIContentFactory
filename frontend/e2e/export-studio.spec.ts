@@ -550,3 +550,30 @@ test("FIXTURE reset ambiguous export and keep focus moved during a retry",async(
   expect([entries,versions]).toEqual([2,0]);
   expect([...posts,...errors]).toEqual([]);
 });
+
+test("FIXTURE rejected date leads to recent entries without selecting a version",async({page})=>{
+  const {posts,errors}=await setup(page);
+  const dates:(string|null)[]=[];
+  let versions=0;
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname===root) {
+      const before=url.searchParams.get("before");
+      dates.push(before);
+      if (before) return route.fulfill({status:422,json:{detail:"PRIVATE_ERROR"}});
+    }
+    if (url.pathname===path) versions++;
+    return route.fallback();
+  });
+  await page.goto(selected+"&before=bad");
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("alert")).toContainText("Check the date");
+  await expect(host).not.toContainText(/PRIVATE_ERROR|SHA-256/);
+  await host.getByRole("link",{name:"Recent entries"}).press("Enter");
+  await expect(page).toHaveURL(studio);
+  await expect(host).toContainText("Boat");
+  await expect(host.getByRole("combobox",{name:"Entry",exact:true})).toHaveValue("");
+  expect(dates).toEqual(["bad",null]);
+  expect(versions).toBe(0);
+  expect([...posts,...errors]).toEqual([]);
+});

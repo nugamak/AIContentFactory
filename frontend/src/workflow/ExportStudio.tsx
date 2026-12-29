@@ -125,6 +125,13 @@ function Entries({account,locked}:{account:Account;locked:boolean}) {
     !Number.isSafeInteger(e.slot) || !text(e.plan_name) || (e.scenario!=null && typeof e.scenario!=="string")) ||
     new Set(raw.map(e=>e.id)).size!==raw.length);
   const daily = useReadRecovery(list, t("Не удалось загрузить выпуски Daily", "Could not load Daily entries"), malformed);
+  if (before && list.error instanceof ApiError && list.error.status===422) {
+    return <Card>
+      <p role="alert">{t("Проверьте дату в ссылке или откройте новые выпуски.",
+        "Check the date in the link or open recent entries.")}</p>
+      <ButtonLink to="?view=exports">{t("Новые выпуски","Recent entries")}</ButtonLink>
+    </Card>;
+  }
   if (daily.issue) return <Card>{daily.issue}</Card>;
   const entries = list.isFetchedAfterMount ? raw ?? [] : [];
   const entry = entries.find(e=>e.id===selected);
