@@ -15,7 +15,7 @@
     terminal run (DECISIONS S2.2-SWEEP); so the run must have no LEASED / RUNNING job, whatever the run's state,
     and the file must be older than the lease timeout.
 * ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs that no held lease owns,
-  plus stale, marked Daily cut directories and verified Studio duplicates after successful handoff.
+  plus stale, marked Daily cut directories and, on Windows, verified Studio duplicates after successful handoff.
 * ``close_unleasable_gpu_jobs``: plan §5.5 "GPU job that can never be leased". An ASR job pinned to the GPU that has
   been ready for ``gpu_unleasable_timeout_s`` while the GPU has been CONTINUOUSLY and DEFINITIVELY unavailable for as long is cancelled by the
   system with the marker ``GPU_DISABLED`` (reconcile_serial turns it into the run's FAILED ``GPU_DISABLED``). A GPU

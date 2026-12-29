@@ -21,6 +21,10 @@ from factory.backend.settings import Settings
 from factory.backend.workers import progress
 
 
+# A final POSIX stat followed by unlink cannot guarantee deletion of the verified file.
+_HANDLE_DISPOSITION = os.name == "nt"
+
+
 def _plain(root: Path, path: Path, *, directory=False):
     """Check each component before opening its child, including Windows junctions."""
     current = root
@@ -74,19 +78,16 @@ def _stamp(info):
 
 def _hold(stack, path, info, *, disposable=False):
     """Hold the same file from before hashing through the last identity check."""
-    if os.name == "nt":
-        import msvcrt
-        import win32con
-        import win32file
+    import msvcrt
+    import win32con
+    import win32file
 
-        # Deny writes and replacements, even those preserving length and mtime.
-        access = win32con.GENERIC_READ | (win32con.DELETE if disposable else 0)
-        handle = win32file.CreateFile(str(path), access, win32file.FILE_SHARE_READ, None,
-                                      win32file.OPEN_EXISTING, win32file.FILE_FLAG_OPEN_REPARSE_POINT, None)
-        fd = msvcrt.open_osfhandle(int(handle), os.O_BINARY | os.O_RDONLY)
-        handle.Detach()  # the CRT owns the handle now
-    else:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    # Deny writes and replacements, even those preserving length and mtime.
+    access = win32con.GENERIC_READ | (win32con.DELETE if disposable else 0)
+    handle = win32file.CreateFile(str(path), access, win32file.FILE_SHARE_READ, None,
+                                  win32file.OPEN_EXISTING, win32file.FILE_FLAG_OPEN_REPARSE_POINT, None)
+    fd = msvcrt.open_osfhandle(int(handle), os.O_BINARY | os.O_RDONLY)
+    handle.Detach()  # the CRT owns the handle now
     stream = stack.enter_context(os.fdopen(fd, "rb"))
     if not os.path.samestat(info, os.fstat(fd)):
         raise ValueError("file changed while opening")
@@ -98,27 +99,19 @@ def _matches(stream, digest):
 
 
 def _discard(root, path, stream, stamp):
-    if os.name == "nt":
-        import msvcrt
-        import win32file
+    import msvcrt
+    import win32file
 
-        if _stamp(_plain(root, path)) != stamp:
-            return False
-        win32file.SetFileInformationByHandle(msvcrt.get_osfhandle(stream.fileno()), win32file.FileDispositionInfo, True)
-    else:
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            info = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
-            if _stamp(info) != stamp or _stamp(_plain(root, path)) != stamp:
-                return False
-            os.unlink(path.name, dir_fd=directory)
-        finally:
-            os.close(directory)
+    if _stamp(_plain(root, path)) != stamp:
+        return False
+    win32file.SetFileInformationByHandle(msvcrt.get_osfhandle(stream.fileno()), win32file.FileDispositionInfo, True)
     return True
 
 
 def sweep(settings: Settings, engine: Engine, job_id: str, attempt: Path) -> int:
     """One old attempt. The caller isolates errors, including Windows sharing violations."""
+    if not _HANDLE_DISPOSITION:
+        return 0
     if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", attempt.name) or not ULID_RE.fullmatch(job_id):
         return 0
     root = settings.data_dir.absolute()

@@ -51,14 +51,25 @@ def test_receipt_without_source_survives_then_ready_can_be_reopened(studio, migr
     maintenance.sweep_attempt_dirs(migrated, db)
     assert duplicate.exists() and received.exists()  # grace after completion
     _later(monkeypatch, migrated)
-    assert maintenance.sweep_attempt_dirs(migrated, db) >= 1
-    assert not received.exists() and not duplicate.exists()
+    # Even a complete, old, byte-identical pair must survive without handle disposition.
+    with monkeypatch.context() as patch:
+        if os.name == "nt":
+            patch.setattr(studio_scratch, "_HANDLE_DISPOSITION", False)
+        patch.setattr(studio_scratch, "_plain", lambda *a, **kw: pytest.fail("inspected Studio path"))
+        patch.setattr(studio_scratch, "_matches", lambda *a: pytest.fail("hashed Studio file"))
+        assert maintenance.sweep_attempt_dirs(migrated, db) == 0
+        assert received.read_bytes() == duplicate.read_bytes() == data
+    if os.name == "nt":
+        assert maintenance.sweep_attempt_dirs(migrated, db) >= 1
+        assert not received.exists() and not duplicate.exists()
     assert (folder / "progress.json").is_file() and all(p.read_bytes() == data for p in untouched)
     with monkeypatch.context() as patch:
         hashes = []
         patch.setattr(studio_scratch, "_matches", lambda *args: hashes.append(True))
         assert maintenance.sweep_attempt_dirs(migrated, db) == 0
         assert hashes == []
+    if os.name != "nt":
+        assert received.read_bytes() == duplicate.read_bytes() == data
     db.dispose()
     assert source.read_bytes() == data and ok(api.get(url)) == ready
     item, master = ready["review"]["item_id"], ready["master"]
@@ -70,7 +81,8 @@ def test_receipt_without_source_survives_then_ready_can_be_reopened(studio, migr
     assert ok(api.get(url)) == ready
 
 
-def test_muse_sweep_requires_the_same_pins_and_bytes_at_unlink(studio, migrated, monkeypatch):
+@pytest.mark.skipif(os.name != "nt", reason="Windows handle disposition")
+def test_muse_sweep_requires_the_same_pins_and_bytes_at_disposition(studio, migrated, monkeypatch):
     api, db = studio
     url, _, job = prepare(api, "normal")
     execute(migrated, db, job)
@@ -145,9 +157,8 @@ def test_muse_sweep_requires_the_same_pins_and_bytes_at_unlink(studio, migrated,
     linked.hardlink_to(received)
     preserved()
     linked.unlink()
-    if os.name == "nt":
-        with received.open("rb"):  # sharing violation on the second candidate
-            preserved()
+    with received.open("rb"):  # sharing violation on the second candidate
+        preserved()
     duplicate.write_bytes(data[:48])
     received.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
     maintenance.sweep_attempt_dirs(migrated, db)
