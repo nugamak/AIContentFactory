@@ -1,20 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import type { Pin, StoryOffer as Offer } from "../api/storyWorkflow";
 import { Button } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
-type Pin = { id: string; version: number; sha256: string };
-type Offer = {
-  quote_sha256: string;
-  previous_version: number;
-  current: Pin | null;
-  document: {
-    profile_version: number; steps: string[]; topics: string[]; timezone: string; times: string[];
-    plan: Pin & { name: string }; video: string; voice: string; product_sha256: string;
-    banner: { start_s: number; end_s: number }; captions: boolean; writer_seed: number | null;
-  };
-};
 type Props = {
   root: string; profileVersion: number; day: string; busy: boolean;
   onLaunch: (digest: string) => void;
