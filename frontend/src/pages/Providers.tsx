@@ -1,9 +1,11 @@
-import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
+import { useCallback, useRef } from "react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Cloud, Cpu, KeyRound, Laptop, RotateCcw, Route, ShieldCheck, Undo2, Wallet, Search } from "lucide-react";
 import { MuseConnection } from "../workflow/MuseStudio";
 import { TaskSetup } from "../components/TaskSetup";
 import { ModelCatalog } from "../components/ModelCatalog";
-import { errorMessage } from "../api/client";
-import { useProviders, useSetPaidAI, useSetRoleModel, useSetRouting } from "../api/hooks";
+import { ApiError, errorMessage } from "../api/client";
+import { keys, useProviders, useSetPaidAI, useSetRoleModel, useSetRouting } from "../api/hooks";
 import type { ProvidersResponse, RoutingMode } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { PageHeader } from "../components/PageHeader";
@@ -12,6 +14,7 @@ import { Badge, Button, Callout, Card, Chip, Segmented, SkeletonRows } from "../
 import { Fill, QueryView } from "../components/states";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
+import { useCurrentAccount } from "../layout/AccountContext";
 import { money, type Tone } from "../lib/format";
 
 const CREDENTIAL_TONE: Record<ProvidersResponse["gateway"]["credential"], Tone> = {
@@ -282,6 +285,56 @@ function Consensus() {
   );
 }
 
+// AccountProvider owns polling. Never offer a previously active account after a failed refresh.
+function VideoConnections() {
+  const { t, lang } = useI18n();
+  const { accountsStatus } = useCurrentAccount();
+  const client = useQueryClient();
+  const filter = { queryKey: keys.accounts, exact: true };
+  const fetching = useIsFetching(filter) > 0;
+  const ready = accountsStatus === "success";
+  const ru = lang === "ru";
+  const label = ru ? "Видеоподключения" : "Video connections";
+  const retry = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
+  const region = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    if (restore.current && document.activeElement === document.body) {
+      // Land on the group, never on a different account's link.
+      (retry.current ?? node).focus();
+    }
+    return () => { restore.current = node.contains(document.activeElement); };
+  }, []);
+  if (ready) return <div key="ready" role="group" aria-label={label} tabIndex={-1} ref={region}>
+    <MuseConnection />
+  </div>;
+
+  const state = client.getQueryState(keys.accounts);
+  const paused = state?.fetchStatus === "paused";
+  const denied = state?.error instanceof ApiError && [401, 403].includes(state.error.status);
+  const busy = fetching || paused || accountsStatus === "pending";
+  return <div key="unavailable" ref={region}>
+    <Card title={label}>
+      <div className="stack-sm">
+        <div role={busy ? "status" : "alert"}>
+          {paused ? (ru ? "Ждём подключения к сети." : "Waiting for a network connection.")
+            : busy ? (ru ? "Загружаем аккаунты…" : "Loading accounts…")
+            : denied ? (ru ? "Список аккаунтов недоступен. Проверьте права доступа." : "Account list unavailable. Check your access.")
+            : (ru ? "Не удалось загрузить список аккаунтов." : "Could not load the account list.")}
+        </div>
+        <div className="row wrap">
+          <Button size="sm" ref={retry} icon={<RotateCcw />} aria-disabled={busy}
+            onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+            onClick={() => { if (!busy) void client.refetchQueries(filter, { cancelRefetch: false }); }}>
+            {t.common.tryAgain}
+          </Button>
+          <span className="muted">{ru ? "Подбор инструментов доступен ниже." : "You can still choose tools below."}</span>
+        </div>
+      </div>
+    </Card>
+  </div>;
+}
+
 export function Providers() {
   const { t, lang } = useI18n();
   const copy = (ru: string, en: string) => lang === "ru" ? ru : en;
@@ -293,7 +346,7 @@ export function Providers() {
       <QueryView query={providers} loading={<Card><SkeletonRows rows={8} /></Card>}>
         {(p) => (
           <div className="stack providers-page">
-            <MuseConnection />
+            <VideoConnections />
             <nav className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
               <a className="studio-setup-link" href="#provider-local">
                 <strong>{copy("Локальные инструменты", "Local tools")}</strong>
