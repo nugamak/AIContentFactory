@@ -226,7 +226,7 @@ def check_current(conn, account, payload, source, run_id):
                        .where(_runs.c.id == run_id, _runs.c.account_id == account)).one()
     if (run.source_artifact_id, run.rights_version_snapshot) != (source["id"], source["rights_version"]):
         daily.fail("WHOLE_SOURCE_RIGHTS_CHANGED")
-    if origin["method"] in ("MUSE_MOCK", "SERVER_VIDEO_MOCK"):
+    if origin["method"] in ("MUSE_MOCK", "SERVER_VIDEO_MOCK", "META_VIDEO"):
         from factory.backend.services.studio_muse import check_origin
         return check_origin(conn, account, payload, source, run_id)
     if origin["method"] == "AVATAR_MARK":

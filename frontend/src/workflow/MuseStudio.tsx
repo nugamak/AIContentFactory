@@ -5,7 +5,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
-import { MuseMaster, museRoot as root, museStudio as studio, validDoc, type MuseResult } from "./MuseResult";
+import { MuseMaster, museRoot as root, museStudio as studio, validDigest, validDoc, validMuseProvider, validUlid,
+  verifiedMaster, type MuseResult } from "./MuseResult";
+import { MuseMetaOffer, metaEstimate, validOffer, type MetaOffer } from "./MuseMetaOffer";
 import { ServerIdentity, ServerProfileForm, validServer, type ServerProfile } from "./ServerProfile";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import "./export.css";
@@ -13,7 +15,7 @@ import "./export.css";
 type List = {
   account_id: string; mode: "MOCK"; connected: boolean;
   servers?: ServerProfile[];
-  plans: { id: string; prompt: string; server_id?: string }[];
+  plans: { id: string; prompt: string; server_id?: string; external?: boolean }[];
 };
 type PollWait = {
   reason: "PENDING" | "HTTP_429" | "HTTP_503" | "READ_FAILED" | "RESUMING";
@@ -24,7 +26,8 @@ type PollWait = {
 };
 type Plan = MuseResult & {
   prompt: string; scenario: string; sha256: string;
-  blocking_reason?: "SOURCE_CONFLICT" | "OPERATION_CONFLICT" | "PROVIDER_REJECTED" | "MEDIA_INVALID" | null;
+  blocking_reason?: "SOURCE_CONFLICT" | "OPERATION_CONFLICT" | "PROVIDER_REJECTED" | "MEDIA_INVALID" | "DELIVERY_UNVERIFIED" | null;
+  external_offer?: MetaOffer;
   poll_wait?: PollWait | null;
   recheck?: { eligible: boolean; available_at: string | null } | null;
   operation_id?: string | null; source_sha256?: string | null;
@@ -74,7 +77,9 @@ function RunProgress({ row }: { row: Plan }) {
   if (row.phase === "POLLING" && row.poll_wait) return <PollNotice wait={row.poll_wait} />;
   if (row.phase === "MASTER") return <strong>{ru ? "Подготовка мастера для Review" : "Preparing the master for Review"}</strong>;
   if (row.phase === "WAIT_RESTART") return <strong>{ru ? "Нужен перезапуск" : "Restart required"}</strong>;
-  if (row.phase === "SUBMITTING") return <strong>{ru ? "Отправляем запрос симулятору" : "Sending request to the simulator"}</strong>;
+  if (row.phase === "SUBMITTING") return <strong>{row.mode === "META" ?
+    (ru ? "Отправляем запрос в Meta" : "Sending request to Meta") :
+    (ru ? "Отправляем запрос симулятору" : "Sending request to the simulator")}</strong>;
   return <strong>{(row.state && t.enums.jobState[row.state]) || (ru ? "Статус уточняется" : "Checking status")}</strong>;
 }
 
@@ -137,8 +142,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const row = await api<Plan>(target, "GET", undefined, { signal });
-      if (row.id !== doc || row.account_id !== account?.id || row.mode !== "MOCK" ||
-          (row.server !== undefined && !validServer(row.server)))
+      if (row.id !== doc || row.account_id !== account?.id || !validMuseProvider(row))
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return row;
     },
@@ -152,6 +156,9 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
   // The URL selects a workspace, but a saved document always describes its own provider.
   const server = row ? !!row.server : serverMode;
+  const external = row?.mode === "META";
+  const offer = row?.mode === "MOCK" && !server && row.scenario === "normal" && validUlid(row.job_id) &&
+    validDigest(row.sha256) && verifiedMaster(row) && validOffer(row.external_offer) ? row.external_offer : undefined;
   const servers = list?.servers ?? [];
   const selected = servers.find(s => s.id === serverId) ?? (serverId === null && servers.length === 1 ? servers[0] : undefined);
   const history = list?.plans.filter(p => validDoc(p.id) && (p.server_id != null) === server) ?? [];
@@ -185,6 +192,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     row.blocking_reason === "PROVIDER_REJECTED";
   const invalidMedia = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && !!row.operation_id &&
     row.blocking_reason === "MEDIA_INVALID";
+  const unverified = external && row.phase === "CHECK_REQUIRED" && row.blocking_reason === "DELIVERY_UNVERIFIED";
   const options = [
     ["normal", t("Обычный запуск", "Normal run")],
     ["restart", t("Перезапуск после сохранения ID", "Restart after saving the ID")],
@@ -204,7 +212,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     void current.refetch();
   };
   const problem = () => {
-    if (invalid || code === "MUSE_WORKFLOW_MISSING") return t("Тест не найден в этом аккаунте.", "Test not found for this account.");
+    if (invalid || code === "MUSE_WORKFLOW_MISSING") return t("Версия не найдена в этом аккаунте.", "Version not found for this account.");
     if (code === "SERVER_PROFILE_MISSING" || code === "SERVER_PROFILE_CHANGED")
       return t("Не удалось подтвердить профиль сервера для этого аккаунта.", "Could not verify the server profile for this account.");
     if (code === "STALE_VERSION") return t("Описание уже занято. Откройте сохранённую версию или измените описание.",
@@ -239,12 +247,14 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
       </label>
     </div>
     <div className="stack">
-      <Card title={name} meta={<Badge tone="warn">MOCK · $0</Badge>}>
+      <Card title={name} meta={(!doc || row) && <Badge tone="warn">{external ? "Meta · Muse Video 2" : "MOCK · $0"}</Badge>}>
         <div className="stack">
-          <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. При успехе в Review появится цветовой тест со звуком, 15 секунд, 720 × 1280.",
+          {external ? <span>{t("Запрос в Meta. Оценка ", "Meta request. Estimate ")}{metaEstimate(locale)}.
+            {t(" Фактическая сумма не подтверждена.", " Actual charge unconfirmed.")}</span> :
+          (!doc || row) && <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. При успехе в Review появится цветовой тест со звуком, 15 секунд, 720 × 1280.",
             "Offline simulation without keys. No model runs. A successful test sends a 15-second colour test with sound to Review, 720 × 1280.") :
             t("Имитация без сети. При успехе вы получите цветовой тест со звуком, 15 секунд, 720 × 1280. Описание на него не влияет.",
-            "Offline simulation. A successful test produces a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>
+            "Offline simulation. A successful test produces a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>}
           {(invalid || error) && <div className="stack-sm">
             <span role="alert">{problem()}</span>
             {!invalid && <div><Button disabled={current.isFetching || sending} onClick={recover}>
@@ -278,11 +288,13 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
             <div><Button disabled={!prompt.trim() || save.isPending} variant="primary" onClick={saveHere}>
               {t("Сохранить версию", "Save version")}</Button></div>
           </>}
-          {doc && <div><ButtonLink to={studio(slug, server)}>{server ? t("Тесты сервера", "Server tests") :
+          {doc && <div><ButtonLink to={studio(slug, server)}>{external || !row ? t("Сохранённые версии", "Saved versions") :
+            server ? t("Тесты сервера", "Server tests") :
             t("Все тесты аккаунта", "All account tests")}</ButtonLink></div>}
         </div>
       </Card>
-      {row && <Card title={"v1 · " + row.prompt} meta={options.find(([id]) => id === row.scenario)?.[1]}>
+      {row && <Card title={"v1 · " + row.prompt} meta={external ? "Meta" :
+        offer ? "MOCK" : options.find(([id]) => id === row.scenario)?.[1]}>
         <div className="stack" aria-live="polite">
           {row.server && <ServerIdentity server={row.server} />}
           {!row.job_id ? <>
@@ -315,8 +327,11 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
             {invalidMedia && <p role="alert">{t(
               "Полученное видео не прошло проверку. Мастер не создан. Повторная отправка заблокирована.",
               "The received video failed validation. No master was created. Resubmission is blocked.")}</p>}
-            {!conflict && !rejected && !invalidMedia && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
-              {row.state === "FAILED" && row.recheck ? <>
+            {unverified && <p role="alert">{t(
+              "Не удалось подтвердить файл от Meta для Review. Повторная отправка заблокирована.",
+              "The file from Meta could not be verified for Review. Resubmission is blocked.")}</p>}
+            {!unverified && !conflict && !rejected && !invalidMedia && row.phase === "CHECK_REQUIRED" && row.operation_id && <div className="stack">
+              {!external && row.state === "FAILED" && row.recheck ? <>
                 <span>{t("Время ожидания истекло. Повторной отправки не будет.",
                   "The wait expired. The request will not be resubmitted.")}</span>
                 {row.recheck.eligible ? <div>
@@ -342,11 +357,13 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           {row.counts && <small>POST × {row.counts.create} · GET {t("статус","status")} × {row.counts.status} · GET MP4 × {row.counts.content}</small>}
         </div>
       </Card>}
+      {row && offer && <MuseMetaOffer key={[row.sha256, offer.request_sha256, offer.enabled].join(":")}
+        slug={slug} source={row} offer={offer} refreshing={active.isFetching} />}
       {!doc && history.length > 0 && <Card title={t("Сохранённые версии", "Saved versions")}>
         <div className="stack">{history.map(p => {
           const pinned = servers.find(s => s.id === p.server_id);
           return <div key={p.id}>
-            <Link to={studio(slug, server) + "&doc=" + p.id}>{p.prompt}</Link>
+            <Link to={studio(slug, server) + "&doc=" + p.id}>{p.external && "Meta · "}{p.prompt}</Link>
             {pinned && <div className="field__hint" translate="no">{pinned.model} · {pinned.origin}</div>}
           </div>;
         })}</div>

@@ -137,10 +137,10 @@ def validate_whole(payload: Mapping[str, Any]) -> dict[str, Any]:
     origin = payload["origin"]
     if not isinstance(origin, dict):
         raise EditInvalid("invalid whole-composition provenance")
-    if origin.get("method") in ("MUSE_MOCK", "SERVER_VIDEO_MOCK"):
+    if origin.get("method") in ("MUSE_MOCK", "SERVER_VIDEO_MOCK", "META_VIDEO"):
         if (set(origin) != {"method", "job_id", "recipe_sha256"} or "openedit" in payload
                 or payload["audio_intent"] != "AUDIBLE"):
-            raise EditInvalid("invalid offline video origin")
+            raise EditInvalid("invalid Studio video origin")
         ids, digest = ("job_id",), origin["recipe_sha256"]
     elif origin.get("method") == "AVATAR_MARK":
         if (set(origin) != {"method", "job_id", "recipe_sha256"} or "openedit" not in payload

@@ -731,3 +731,9 @@ Use the existing pinned profiles and receipts. Block ambiguous collisions.
 Recognize only the bound server policy refusal documented in workflow
 contract §P. Preserve the existing queue, GET-only recovery and no-replay
 rules. This defines no live server behavior, price, permission or rights.
+
+## 2026-12-29 - Single Studio video commissioning
+
+The Windows acceptance artifact remains #371. The integration checkout is a separate development candidate. Use the existing normal Muse rehearsal as the commissioning project. Its verified account, run, saved text, version and exact master identify what is being commissioned. The charge belongs to that real PipelineRun, with separate explicit permission and paid caps. The resulting external source gets a separate licensed whole edit and its own Review master. No automatic promotion from a mock to a paid operation, no placeholder project, no change to the rehearsal or its rights. Reuse the Studio worker, polling, file checks, queue and S2 render.
+
+Use one fixed Meta Model API text recipe. Require an explicit restricted session, an independently provisioned single-request grant, account-bound vault key and operator confirmation. Do not rely on provider idempotency. An accepted operation, an unknown cost and admission of a local file are distinct. Reserve the full estimate before dispatch, hold it while billing is unknown and forbid replay. Only synthetic transports and disposable profiles are authorized for this development pass. Clean Windows and a separately authorized real result precede any scheduling tests.

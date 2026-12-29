@@ -30,7 +30,7 @@ def local_settings(root: Path, *, gpu_session: bool = False, comfy_port: int | N
         data_dir=data, host=HOST, port=PORT, ui_dev_port=0, cpu_workers=1, gpu_enabled=gpu_session,
         comfy_local_port=comfy_port, desktop_cycle_sha=None,
         ai_workers=0, net_workers=0, pub_workers=0, ai_mock_enabled=False, socpublic_enabled=False,
-        desktop_social_mock_only=False, desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
+        meta_video_session=False, desktop_social_mock_only=False, desktop_discovery_only=False, desktop_replicate_only=False, media_generation_enabled=False,
     )
     try:
         folder = Path((data / "voice-folder.txt").read_text(encoding="utf-8"))
@@ -131,6 +131,11 @@ def session_settings(root: Path, args: list[str]) -> Settings:
     """Only the current launcher process opts in. A shortcut always starts in CPU mode."""
     if not args:
         return local_settings(root)
+    if args == ["--muse-video"]:
+        settings = local_settings(root)
+        settings.net_workers = 1
+        settings.meta_video_session = True
+        return settings
     if args == ["--replicate"]:
         settings = local_settings(root)
         settings.net_workers = 1
@@ -241,6 +246,22 @@ def main() -> None:
 
     speech_source = None
     generation_session = False
+    if sys.argv[1:] == ["--muse-video"]:
+        from factory.backend.services.studio_meta import PERMIT
+
+        if not (local_settings(PROJECT_ROOT).data_dir / PERMIT).is_file():
+            messagebox.showwarning("Meta Muse Video 2", "Нет разрешения на запрос. Откройте обычный ярлык Factory.",
+                                   parent=root)
+            root.destroy()
+            return
+        if not messagebox.askokcancel(
+            "Meta Muse Video 2",
+            "Разрешить сеанс Meta? Ранее подтверждённое задание может продолжиться сразу. "
+            "За один ролик 15 с возможна плата около 1,20 USD. Публикация выключена.",
+            parent=root, default="cancel",
+        ):
+            root.destroy()
+            return
     if sys.argv[1:] == ["--replicate"]:
         from factory.backend.services.media_generation import PERMIT
 
@@ -297,6 +318,8 @@ def main() -> None:
                     endpoint = "Qwen + Wan по запросу + Piper"
                 session = f"Локальная GPU · {endpoint} · без публикации"
             with reserve(settings) as sock:
+                if settings.meta_video_session:
+                    session = "Meta Muse Video 2 / one authorized request / no publishing"
                 if settings.desktop_replicate_only:
                     session = "Replicate · проверка готовых дублей · CPU · без публикации"
                     if generation_session:

@@ -162,6 +162,7 @@ export const ru: Messages = {
       "creative.daily.generate": "Генерация Daily",
       "creative.daily.export_review": "Экспорт Daily",
       "creative.studio.muse_mock": "Muse · имитация",
+      "creative.studio.muse": "Muse · Meta",
       discover: "Поиск",
       ingest: "Загрузка",
       transcribe: "Транскрибация",

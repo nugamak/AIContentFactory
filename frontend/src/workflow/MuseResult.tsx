@@ -8,30 +8,46 @@ import { accountPath } from "../layout/AccountContext";
 import { ServerIdentity, validServer, type ServerProfile } from "./ServerProfile";
 
 export const MUSE_STAGE = "creative.studio.muse_mock";
+export const META_STAGE = "creative.studio.muse";
+export const META_ESTIMATE = 1_200_000;
 export const museRoot = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
 export const museStudio = (slug: string, server = false) =>
   accountPath(slug, "workflow-studio") + "?view=muse" + (server ? "&server=1" : "");
-export const validDoc = (value: string) => /^[a-f0-9]{36}$/.test(value);
+export const validDoc = (value: string) => typeof value === "string" && /^[a-f0-9]{36}$/.test(value);
+export const validDigest = (value: string) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+export const validUlid = (value: string | null) => typeof value === "string" && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(value);
 
 export type MuseResult = {
-  account_id: string; id: string; job_id: string | null; mode: "MOCK";
+  account_id: string; id: string; job_id: string | null; mode: "MOCK" | "META";
+  scenario?: string; estimate_micros?: number; actual_micros?: number | null;
   server?: ServerProfile;
   phase?: string; state?: JobState;
   review?: { run_id: string; item_id: string; edit_version_id: string } | null;
   master?: { id: string; sha256: string } | null;
 };
 
-const ulid = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+export function validMuseProvider(row: MuseResult) {
+  if (row.mode === "MOCK") return row.server === undefined || validServer(row.server);
+  return row.mode === "META" && row.server === undefined && row.scenario === "normal" &&
+    validUlid(row.job_id) && row.estimate_micros === META_ESTIMATE && row.actual_micros === null;
+}
+
+export function verifiedMaster(row: MuseResult) {
+  const { review, master } = row;
+  return row.state === "COMPLETED" && row.phase === "READY" && review && master &&
+    [review.run_id, review.item_id, review.edit_version_id, master.id].every(validUlid) &&
+    validDigest(master.sha256) ? { review, master } : null;
+}
+
 export function MuseMaster({ slug, row }: { slug: string; row: MuseResult }) {
   const { lang } = useI18n();
-  const { review, master } = row;
   if (row.state !== "COMPLETED") return null;
-  if (row.phase !== "READY" || !review || !master ||
-      ![review.run_id, review.item_id, review.edit_version_id, master.id].every(id => ulid.test(id)) ||
-      !/^[a-f0-9]{64}$/.test(master.sha256)) {
-    return <span role="alert">{lang === "ru" ? "Мастер не подтверждён. Откройте сохранённый тест ещё раз." :
-      "Master not verified. Reopen the saved test."}</span>;
+  const verified = verifiedMaster(row);
+  if (!verified) {
+    return <span role="alert">{lang === "ru" ? "Мастер не подтверждён. Откройте сохранённую версию ещё раз." :
+      "Master not verified. Reopen the saved version."}</span>;
   }
+  const { review, master } = verified;
   const target = new URLSearchParams({
     run: review.run_id, clip: review.item_id, exportEdit: review.edit_version_id, exportMaster: master.id,
   });
@@ -54,14 +70,15 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
   const ru = lang === "ru";
   const [params] = useSearchParams();
   const doc = params.get("museDoc") ?? "";
+  const external = job.stage === META_STAGE;
   const pinned = validDoc(doc) && params.get("account") === slug && params.get("job") === job.id;
   const read = useQuery({
-    queryKey: ["muse-receipt", job.account_id, slug, job.id, job.state, doc],
+    queryKey: ["muse-receipt", job.account_id, slug, job.id, job.stage, job.state, doc],
     enabled: pinned, retry: false, gcTime: 0, refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const row = await api<MuseResult>(museRoot(slug) + "/" + doc, "GET", undefined, { signal });
-      if (row.mode !== "MOCK" || row.account_id !== job.account_id || row.id !== doc || row.job_id !== job.id ||
-          (row.server !== undefined && !validServer(row.server)))
+      if (row.mode !== (external ? "META" : "MOCK") || !validMuseProvider(row) ||
+          row.account_id !== job.account_id || row.id !== doc || row.job_id !== job.id)
         throw new Error("MUSE_JOB_MISMATCH");
       return row;
     },
@@ -69,7 +86,7 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
   const row = pinned && read.isSuccess && read.isFetchedAfterMount ? read.data : null;
   const label = row?.server ? (ru ? "Мой сервер" : "My server") : row ? "Muse Video 2" : (ru ? "Видео" : "Video");
   return <div className="stack-sm">
-    <div className="row wrap"><strong>{label} · MOCK</strong><JobStateBadge state={job.state} /></div>
+    <div className="row wrap"><strong>{external ? "Meta · Muse Video 2" : label + " · MOCK"}</strong><JobStateBadge state={job.state} /></div>
     {row?.server && <ServerIdentity server={row.server} />}
     {pinned && read.isPending && <span role="status">{ru ? "Проверяем версию…" : "Checking version…"}</span>}
     {pinned && read.isError && <>
@@ -79,10 +96,11 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
     </>}
     {row && job.state === "COMPLETED" && <MuseMaster slug={slug} row={row} />}
     {row ? <div><ButtonLink to={museStudio(slug, !!row.server) + "&doc=" + doc}>
-      {ru ? "Сохранённый тест" : "Saved test"}</ButtonLink></div> :
+      {external ? (ru ? "Запрос в Meta" : "Meta request") : (ru ? "Сохранённый тест" : "Saved test")}</ButtonLink></div> :
       (!pinned || read.isError) && <div className="row wrap">
-        <ButtonLink to={museStudio(slug)}>{ru ? "Все тесты аккаунта" : "All account tests"}</ButtonLink>
-        <ButtonLink to={museStudio(slug, true)}>{ru ? "Тесты сервера" : "Server tests"}</ButtonLink>
+        <ButtonLink to={museStudio(slug)}>{external ? (ru ? "Сохранённые версии" : "Saved versions") :
+          (ru ? "Все тесты аккаунта" : "All account tests")}</ButtonLink>
+        {!external && <ButtonLink to={museStudio(slug, true)}>{ru ? "Тесты сервера" : "Server tests"}</ButtonLink>}
       </div>}
   </div>;
 }

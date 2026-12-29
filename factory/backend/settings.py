@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     retry_cap_s: float = 600.0
     cpu_workers: int = Field(default=1, ge=0, le=4)
     net_workers: int = Field(default=1, ge=0, le=2)
+    meta_video_session: bool = False  # Dedicated NET scope. Never grants spend by itself.
     media_generation_enabled: bool = False  # Extra session scope, never a budget grant.
     desktop_social_mock_only: bool = False  # Narrow PUB leases to the offline Social Hub stage.
     desktop_replicate_only: bool = False  # Limits NET leases, never starts a worker.

@@ -101,6 +101,12 @@ class Worker:
                 from factory.backend.services.media_generation import STAGE as generate
                 scopes = (STAGE, generate) if self.settings.media_generation_enabled else (STAGE,)
                 allowed = scopes if allowed is None else ()
+            from factory.backend.services.studio_meta import STAGE as meta_stage
+            if self.settings.meta_video_session:
+                allowed = (meta_stage,) if allowed is None and not self.settings.media_generation_enabled else ()
+            elif allowed is None:
+                # A normal NET session must never claim a saved external Studio request.
+                excluded_net = (excluded_net, meta_stage) if excluded_net else meta_stage
         try:
             while not self.stop.is_set():
                 try:

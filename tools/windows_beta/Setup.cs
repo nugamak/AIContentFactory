@@ -159,7 +159,7 @@ internal static class Setup {
     }
 
     internal static Form CreateForm() {
-        var form = new Form { Text = "KadrDeck · Windows Beta", Width = 540, Height = Discovery ? 468 : 370,
+        var form = new Form { Text = "KadrDeck · Windows Beta", Width = 540, Height = Discovery ? 498 : 400,
                               FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                               Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) };
         var note = new Label { Left = 18, Top = 18, AutoSize = true, MaximumSize = new System.Drawing.Size(490, 0),
@@ -179,6 +179,13 @@ internal static class Setup {
             Text = "Replicate на один запуск · получить готовые дубли · CPU" };
         var autopilot = new CheckBox { Left = 18, Top = 199, Width = 490, Height = 26, Visible = Discovery,
             Text = "Автопилот на один запуск · выбрать этапы после проверки файлов" };
+        // Text-to-video requires no ASR runtime. Keep it independent of the optional Discovery bundle.
+        var muse = new CheckBox { Left = 18, Top = Discovery ? 229 : 139, Width = 490, Height = 26,
+            Text = "Meta Muse Video 2 · по разрешению · возможны расходы" };
+        muse.CheckedChanged += (sender, e) => {
+            if (muse.Checked) autopilot.Checked = gpu.Checked = discovery.Checked = replicate.Checked = false;
+            autopilot.Enabled = gpu.Enabled = discovery.Enabled = replicate.Enabled = !muse.Checked;
+        };
         autopilot.CheckedChanged += (sender, e) => {
             if (autopilot.Checked) gpu.Checked = discovery.Checked = replicate.Checked = false;
             gpu.Enabled = discovery.Enabled = replicate.Enabled = !autopilot.Checked;
@@ -191,9 +198,9 @@ internal static class Setup {
             if (replicate.Checked) gpu.Checked = discovery.Checked = false;
             gpu.Enabled = !discovery.Checked && !replicate.Checked;
         };
-        int offset = Discovery ? 96 : 0;
+        int offset = Discovery ? 126 : 30;
         var status = new Label { Left = 18, Top = 218 + offset, Width = 490, Height = 88, Text = Home };
-        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, discovery, replicate, autopilot, status});
+        form.Controls.AddRange(new Control[]{note, gpu, portLabel, port, discovery, replicate, autopilot, muse, status});
         int left = 18;
         foreach (var mode in new[]{"install","check","remove"}) {
             var action = mode;
@@ -205,6 +212,7 @@ internal static class Setup {
                 if (action == "remove" && MessageBox.Show(form, "Удалить только файлы этой версии? Данные останутся в папке data.",
                     "KadrDeck", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 bool useAuto = action == "install" && Discovery && autopilot.Checked;
+                bool useMuse = action == "install" && muse.Checked;
                 bool useDiscovery = action == "install" && Discovery && discovery.Checked;
                 bool useReplicate = action == "install" && Discovery && replicate.Checked;
                 bool useGpu = action == "install" && !useDiscovery && !useReplicate && gpu.Checked;
@@ -227,8 +235,9 @@ internal static class Setup {
                 try {
                     await System.Threading.Tasks.Task.Run(() => Manage(action));
                     if (action == "install") {
-                        if (useGpu || useDiscovery || useReplicate || useAuto) {
+                        if (useGpu || useDiscovery || useReplicate || useAuto || useMuse) {
                             string arguments = useAuto ? "-E -s -B -m factory.desktop --autopilot" + (Cycle.Length == 0 ? "" : " " + Cycle)
+                                : useMuse ? "-E -s -B -m factory.desktop --muse-video"
                                 : useReplicate ? "-E -s -B -m factory.desktop --replicate"
                                 : useDiscovery ? "-E -s -B -m factory.desktop --discovery" : gpuArgs;
                             Process.Start(new ProcessStartInfo(Python, arguments) {
@@ -238,7 +247,9 @@ internal static class Setup {
                             discovery.Checked = false;
                             replicate.Checked = false;
                             autopilot.Checked = false;
+                            muse.Checked = false;
                             status.Text = useAuto ? "Выберите этапы автопилота в окне студии. Ярлык запускает только CPU."
+                                : useMuse ? "Подтвердите сеанс Meta. Обычный ярлык Factory оставляет сеть выключенной."
                                 : useReplicate ? "Подтвердите проверку Replicate. Ярлык Factory запускает только CPU."
                                 : useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
                                 : "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";

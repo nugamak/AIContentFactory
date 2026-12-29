@@ -24,6 +24,15 @@ static class LayoutTest {
                 form.PerformLayout();
 
                 var gpu = form.Controls.OfType<CheckBox>().Single(c => c.Text.Contains("GPU"));
+                var muse = form.Controls.OfType<CheckBox>().Single(c => c.Text.Contains("Muse Video"));
+                if (muse.Checked) return 2;
+                if (muse.Bottom > form.Controls.OfType<Button>().Min(c => c.Top) ||
+                    muse.Width < muse.PreferredSize.Width || muse.Height < muse.PreferredSize.Height) return 3;
+                gpu.Checked = true;
+                muse.Checked = true;
+                if (form.Controls.OfType<CheckBox>().Any(c => c != muse && (c.Checked || c.Enabled))) return 4;
+                muse.Checked = false;
+                if (!gpu.Enabled) return 5;
                 var note = form.Controls.OfType<Label>().OrderBy(c => c.Top).First();
                 if (note.Bottom > gpu.Top || note.Height < note.PreferredHeight ||
                     !form.ClientRectangle.Contains(gpu.Bounds) ||

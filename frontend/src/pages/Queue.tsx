@@ -17,7 +17,7 @@ import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
 import { SavedUpload } from "./SavedUpload";
 import { PublicationVisibility } from "./PublicationVisibility";
-import { MUSE_STAGE, MuseJobResult } from "../workflow/MuseResult";
+import { META_STAGE, MUSE_STAGE, MuseJobResult } from "../workflow/MuseResult";
 import { socialCopy } from "./socialCopy";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
@@ -140,7 +140,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
     && isYouTubeVideoId(result.video_id) ? result.video_id : null;
   const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
     && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
-  const muse = job.stage === MUSE_STAGE;
+  const muse = job.stage === MUSE_STAGE || job.stage === META_STAGE;
   const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
   const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
     && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
@@ -277,7 +277,7 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
             <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK")
-              : job.stage === "creative.daily.assembly" ? stageLabel(job.stage) : x.diagnostic}</Chip>
+              : job.stage === META_STAGE || job.stage === "creative.daily.assembly" ? stageLabel(job.stage) : x.diagnostic}</Chip>
           )}
         </td>
         <td>
@@ -289,7 +289,7 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
         <td className="col-num faint" data-caption={x.colUpdated}>{fmt.ago(job.updated_at)}</td>
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            {!["s3.x.publish", "s3.social.mock", MUSE_STAGE].includes(job.stage) && RETRYABLE.includes(job.state) && (
+            {!["s3.x.publish", "s3.social.mock", MUSE_STAGE, META_STAGE].includes(job.stage) && RETRYABLE.includes(job.state) && (
               <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
                 {x.retry}
               </Button>

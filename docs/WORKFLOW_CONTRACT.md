@@ -546,3 +546,59 @@ the conflict only with that matching receipt and bound call. A missing
 operation ID or a bad response on its own cannot establish a collision.
 Already failed jobs from #381 with no receipt retain the specific message
 when the recorded conflict error and terminal call agree.
+
+## Q. One manually commissioned Meta video
+
+The original Windows #371 artifact stays offline. This section applies only
+to a build from the external-preflight branch. It does not grant API access.
+
+- Use the normal Muse rehearsal in Studio. A completed, validated v1 and its
+  run and master identify the commissioning project. The immutable request
+  also binds the account, saved text, model, parameters, provider and estimate.
+  A successful rehearsal never schedules or authorizes a paid operation.
+- GET of that Studio document includes `external_offer`. A separate explicit
+  confirmation sends `sha256`, `request_sha256` and `confirmed=true` to
+  `POST /api/accounts/{slug}/studio/muse/{doc}/meta`. It only queues the
+  request. Repeating this application request returns the same document and
+  job. The original doc, license and master are preserved.
+- An explicit Meta-only desktop session, grant and vault key, applicable
+  rights and eligibility, paid switch and both USD caps are required.
+  See `studio_meta.Permit` for the closed grant schema. The short-lived
+  `studio-meta-permit.json` belongs to the local data root. No key goes
+  there. The vault service is AIContentFactory and the account-specific
+  key name is produced by `providers.keyring_username` for
+  `meta-muse-{account_id}-{project}`. No environment credential fallback.
+  The operator must independently verify actual region, project entitlement,
+  terms, license, price and the owner's separate approval before provisioning.
+- Exactly one text-only `muse-video-2.0`, 15 s, 9:16, 720p. No user media.
+  The standard estimate is USD 1.20. No actual cost is invented. Reserve it
+  on the commissioning PipelineRun before submission. The final gate checks
+  current caps with that reservation included. Never release the estimate
+  on unverified delivery, timeout or transport failure. Reconcile against
+  provider billing before treating it as an actual charge or refund.
+- The dedicated NET lease uses the same Studio worker and admission logic.
+  A durable call and a local exclusive marker in
+  `~/.kadrdeck/meta-submissions/{request_sha256}` prevent a second POST
+  even after restoring the app profile on the same OS user. A partial mark
+  blocks submission. Never move a permit to another machine, erase a mark
+  or use a cloned user home. Cross-machine or full OS rollback protection
+  is not provided. A lost acknowledgement stops for reconciliation. A late
+  acknowledgement belongs to that call only. It cannot revive a cancelled job.
+  If a process disappears before persisting an ID, the next Studio lease
+  settles the original submitting call as OUTCOME_UNKNOWN / INTERRUPTED.
+  Its estimate remains held. A late, bound ID may still be recorded as
+  evidence, without enabling a new POST, status read or Review attachment.
+- Poll the accepted ID and download only via the official content endpoint.
+  No redirects, cookies, alternate URLs, implicit POST retries or automatic
+  generation after a timeout. The existing bounded MP4 receiver (16 MiB,
+  720x1280, 15 seconds, video and audio) can reject a provider success.
+  The grant's license reference is required for the new source. Reusing an
+  existing source's rights is forbidden. Only the exact S2 master qualifies
+  for READY. Generic Queue retry and the mock-only recheck are unavailable.
+- References are [Meta video API](https://dev.meta.ai/docs/muse-video),
+  [schemas](https://dev.meta.ai/docs/api-reference/videos/schemas),
+  [pricing](https://dev.meta.ai/docs/pricing-rate-limits) and
+  [geographic use policy](https://dev.meta.ai/legal/geographic-use-policy).
+  Generated samples and local tests cannot confirm a live model's availability,
+  response envelope, billed amount or media compatibility. Do not send a
+  confidential prompt. Muse video has no zero-data-retention guarantee.
