@@ -29,7 +29,6 @@ import {
   Clapperboard,
   FileVideo,
   Film,
-  Focus,
   FolderOpen,
   Group,
   Image,
@@ -185,6 +184,8 @@ const TileBody=memo(function TileBody(d:FlowNode["data"]) {
   );
 });
 const nodeTypes = { step: Tile };
+const detailZoom = .45;
+const fitOptions = { padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 };
 export type BoardProps = {
   frame?: Frame;
   readOnly?: boolean;
@@ -239,13 +240,21 @@ function Canvas(props: BoardProps) {
     if (id === groupId) setFolded(false);
     select(id);
   };
-  const focus = (id: string) => {
+  const afterExpand = useRef<(Point & { zoom: number }) | null>(null);
+  const focus = (id: string, targetZoom = 1) => {
     const node = graph.nodes.find((n) => n.id === id);
     if (!node) return;
-    if (graph.group.includes(id)) setFolded(false);
     if(portrait){ void flow.setCenter(102,order.indexOf(node.kind)*190+80,{zoom:1.2});return; }
+    mark([]);
     select(id);
-    void flow.setCenter(node.position.x + 102, node.position.y + 98, { zoom: 1 });
+    const x = node.position.x + 102, y = node.position.y + 98;
+    if (folded && graph.group.includes(id)) {
+      // The next resize would otherwise refit the entire graph over the chosen node.
+      afterExpand.current = { x, y, zoom: targetZoom };
+      setFolded(false);
+    } else {
+      void flow.setCenter(x, y, { zoom: targetZoom });
+    }
   };
   const bounds = useRef<HTMLDivElement>(null);
   const {frame,readOnly}=props;
@@ -259,9 +268,10 @@ function Canvas(props: BoardProps) {
     return ()=>query.removeEventListener("change",change);
   },[]);
   const staticOnly=props.economical || reduced;
-  const motion=!!frame && !frame.stale && !staticOnly && effects && zoom>=.45;
+  const overview = !readOnly && zoom < .1;
+  const motion=!!frame && !frame.stale && !staticOnly && effects && zoom>=detailZoom;
   useSignals(bounds,frame,motion);
-  const fit = () => void flow.fitView({ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 });
+  const fit = () => void flow.fitView(fitOptions);
   useEffect(() => {
     const box = bounds.current;
     if (!box) return;
@@ -269,10 +279,12 @@ function Canvas(props: BoardProps) {
     const resize = new ResizeObserver(() => {
       stack(!!readOnly && box.clientWidth<620);
       window.clearTimeout(timer);
-      timer = window.setTimeout(
-        () => void flow.fitView({ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 }),
-        60,
-      );
+      timer = window.setTimeout(() => {
+        const target = afterExpand.current;
+        afterExpand.current = null;
+        if (target) void flow.setCenter(target.x, target.y, { zoom: target.zoom });
+        else void flow.fitView(fitOptions);
+      }, 60);
     });
     resize.observe(box);
     return () => {
@@ -308,7 +320,7 @@ function Canvas(props: BoardProps) {
   const indices=useMemo(()=>new Map(graph.nodes.map((step,i)=>[step.id,i])),[graph.nodes]);
   const order=portrait?["assembly","finalize","review"]:[];
   const selection = new Set([selected, ...multi]);
-  const visible = g.nodes.map((n, i) => {
+  const visible = g.nodes.map((n) => {
     const index = indices.get(n.id)!;
     const reverse = Math.floor(index / (graph.nodes.length > 6 ? 4 : 3)) % 2 === 1;
     const turn = (index + 1) % (graph.nodes.length > 6 ? 4 : 3) === 0;
@@ -320,7 +332,7 @@ function Canvas(props: BoardProps) {
       position: portrait ? {x:0,y:order.indexOf(n.kind)*190} : moving[n.id] ?? n.position,
       draggable: readOnly || groupSize ? false : undefined,
       selected: !readOnly && selection.has(n.id) && !groupSize,
-      ariaLabel: i + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
+      ariaLabel: index + 1 + " · " + (groupSize ? t("Развернуть группу", "Expand group") : titles(t)[n.kind]),
       data: {
         item: n,
         index,
@@ -345,14 +357,31 @@ function Canvas(props: BoardProps) {
   },[g.edges,frame,selected,motion]);
   const ok: IsValidConnection<Edge> = (c) => !folded && mayConnect(graph, c.source, c.target);
   const receive = (c: Connection) => props.connect(c.source, c.target);
-  const filter = (k: Kind) => titles(t)[k].toLowerCase().includes(query.trim().toLowerCase());
+  const term = query.trim().toLowerCase();
+  const names = titles(t);
+  const filter = (k: Kind) => names[k].toLowerCase().includes(term);
+  const number = /^[#№]?\s*(\d+)$/.exec(term)?.[1];
+  const found = props.library && !source
+    ? graph.nodes.filter((n, i) => number ? i + 1 === Number(number) : filter(n.kind))
+    : [];
+  const additions = nextKinds.filter(filter);
+  const goTo = (id: string) => {
+    const current = flow.getZoom();
+    focus(id, current < detailZoom ? 1 : current);
+    if (props.library) {
+      props.setLibrary(false);
+      search("");
+      bounds.current?.querySelector<HTMLButtonElement>(".wf-add")?.focus({ preventScroll: true });
+    }
+  };
   return (
     <div
       ref={bounds}
       className="wf-canvas"
       data-portrait={portrait}
       data-motion={readOnly ? motion : undefined}
-      data-simple={zoom<.45}
+      data-simple={zoom<detailZoom}
+      data-overview={overview}
       onPlayCapture={e=>onlyPlayer(e.target as HTMLMediaElement)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -375,8 +404,8 @@ function Canvas(props: BoardProps) {
         edges={wires}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        onlyRenderVisibleElements={g.nodes.length>36 && zoom>.45}
-        minZoom={.04}
+        onlyRenderVisibleElements={g.nodes.length>36 && zoom>detailZoom}
+        minZoom={.005}
         nodesDraggable={navigation.nodesDraggable && !readOnly}
         onNodesChange={(batch) => changes(batch.toArray())}
         onNodeClick={(e, n) => {
@@ -408,7 +437,7 @@ function Canvas(props: BoardProps) {
         nodesFocusable
         edgesFocusable={false}
         fitView
-        fitViewOptions={{ padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 }}
+        fitViewOptions={fitOptions}
         ariaLabelConfig={{
           "node.a11yDescription.default": readOnly ? t("Только просмотр","Read only") : t(
             "Выберите узел клавишей Enter или Пробел. Стрелки перемещают его.",
@@ -417,14 +446,22 @@ function Canvas(props: BoardProps) {
         }}
         aria-label={t("Схема процесса", "Workflow canvas")}
       >
-        <Background gap={22} size={1.2} color="#414652" />
+        {!overview && <Background gap={22} size={1.2} color="#414652" />}
         {pro && graph.nodes.length > 0 && (
           <MiniMap
             pannable
             zoomable
+            ariaLabel={t("Мини-карта процесса", "Workflow minimap")}
+            onClick={(_, point) => void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })}
+            onNodeClick={(event, n) => {
+              event.stopPropagation();
+              goTo(n.id);
+            }}
             position="bottom-right"
             nodeColor={(n) => (n.id === selected ? "#FF5800" : "#808ca6")}
             maskColor="#080b13aa"
+            maskStrokeColor="#becbe5"
+            maskStrokeWidth={1}
             bgColor="#202432"
             style={{ width: 126, height: 74, bottom: 13 }}
           />
@@ -486,33 +523,31 @@ function Canvas(props: BoardProps) {
             <input
               autoFocus
               aria-label={t("Поиск узлов", "Node search")}
-              placeholder={t("Найти узел", "Search nodes")}
+              placeholder={source ? t("Найти узел", "Search nodes") : t("Название или номер", "Name or number")}
               value={query}
               onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && term && !e.nativeEvent.isComposing && found.length === 1) {
+                  e.preventDefault();
+                  goTo(found[0]!.id);
+                }
+              }}
             />
           </label>
-          {!source && graph.nodes.some((n) => filter(n.kind)) && (
+          {found.length > 0 && (
             <>
               <small>{t("На доске", "On board")}</small>
-              {graph.nodes
-                .filter((n) => filter(n.kind))
-                .map((n) => (
-                  <button
-                    key={n.id}
-                    onClick={() => {
-                      focus(n.id);
-                      props.setLibrary(false);
-                    }}
-                  >
-                    <Focus />
-                    {titles(t)[n.kind]}
-                    <ChevronRight />
-                  </button>
-                ))}
+              {found.map((n) => (
+                <button key={n.id} onClick={() => goTo(n.id)}>
+                  <span className="wf-step-number">{String(indices.get(n.id)! + 1).padStart(2, "0")}</span>
+                  {names[n.kind]}
+                  <ChevronRight />
+                </button>
+              ))}
             </>
           )}
-          <small>{source ? t("Подключить следующий узел", "Connect next node") : t("Добавить или перетащить", "Add or drag")}</small>
-          {nextKinds.filter(filter).map((k) => {
+          {additions.length > 0 && <small>{source ? t("Подключить следующий узел", "Connect next node") : t("Добавить или перетащить", "Add or drag")}</small>}
+          {additions.map((k) => {
             const Icon = icons[k];
             return (
               <button
@@ -530,7 +565,7 @@ function Canvas(props: BoardProps) {
               </button>
             );
           })}
-          {!nextKinds.some(filter) && <p>{t("Ничего не найдено", "No matches")}</p>}
+          {!found.length && !additions.length && <p>{t("Ничего не найдено", "No matches")}</p>}
         </div>
       )}
       {pro && !readOnly && !props.library && <div className="wf-edit-tools">
@@ -552,7 +587,7 @@ function Canvas(props: BoardProps) {
           <Minus />
         </button>
         <button title="100%" onClick={() => void flow.zoomTo(1)}>
-          {Math.round(zoom * 100)}%
+          {zoom < .01 ? "<1" : Math.round(zoom * 100)}%
         </button>
         <button aria-label={t("Увеличить", "Zoom in")} onClick={() => void flow.zoomIn()}>
           <Plus />
