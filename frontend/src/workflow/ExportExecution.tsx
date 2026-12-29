@@ -106,13 +106,15 @@ function Start({account,path,pin,locked,dailyHref,onRun,refresh}:Props & {dailyH
     submit={async()=>{onRun(await runExport(path,pin,!!pin.graph));}}/></>;
 }
 
-function SourceChanged({dailyHref}:{dailyHref:string}) {
+function SourceChanged({dailyHref, trigger}:{dailyHref:string; trigger:React.RefObject<HTMLButtonElement | null>}) {
   const t = useLocalCopy();
   const alert = useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    // Disabling the submit button can drop keyboard focus. Respect focus moved elsewhere.
-    if(document.activeElement===document.body) alert.current?.focus();
-  },[]);
+    // A fast rejection may arrive before the browser blurs the disabled submit
+    // button. Only reclaim its focus, never focus moved to another control.
+    const active = document.activeElement;
+    if (active === document.body || active === trigger.current) alert.current?.focus();
+  },[trigger]);
   return <div ref={alert} role="alert" tabIndex={-1} className="export-source-error">
     <strong>{t("Запуск не принят.","Run not accepted.")}</strong>{" "}
     {t("Исходная сборка изменилась или недоступна.","The source edit has changed or is unavailable.")}{" "}
@@ -126,6 +128,7 @@ function Confirm({label,extra,action,submit,refresh,disabled,dailyHref}:{extra?:
   const t = useLocalCopy();
   const [consent,setConsent] = useState(false);
   const [whole,setWhole] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const ready = consent && (!extra || whole);
   const lock = useRef(false);
   const mutation = useMutation({mutationFn:submit,retry:false,onSettled:async()=>{
@@ -137,12 +140,12 @@ function Confirm({label,extra,action,submit,refresh,disabled,dailyHref}:{extra?:
       onChange={e=>setConsent(e.target.checked)}/> {label}</label>
     {extra && <label className="export-consent"><input type="checkbox" checked={whole} disabled={disabled || mutation.isPending}
       onChange={e=>setWhole(e.target.checked)}/> {extra}</label>}
-    <Button variant="primary" icon={<Play />} disabled={disabled || mutation.isPending || !ready} onClick={()=>{
+    <Button ref={trigger} variant="primary" icon={<Play />} disabled={disabled || mutation.isPending || !ready} onClick={()=>{
       if(!lock.current && !disabled && ready){lock.current=true; mutation.mutate();}
     }}>{mutation.isPending ? t("Проверяем…","Checking…") : action}</Button>
     {mutation.error && (dailyHref && mutation.error instanceof ApiError &&
       mutation.error.status===409 && mutation.error.code==="CUT_OUTPUT_CHANGED"
-      ? <SourceChanged dailyHref={dailyHref}/>
+      ? <SourceChanged dailyHref={dailyHref} trigger={trigger}/>
       : <p role="alert">{errorMessage(mutation.error)}</p>)}
   </>;
 }
