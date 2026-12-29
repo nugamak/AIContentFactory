@@ -59,6 +59,10 @@ class MuseRun(Body):
     confirmed: StrictBool
 
 
+class MetaRun(MuseRun):
+    request_sha256: Digest
+
+
 class MuseRecheck(MuseRun):
     job_id: Identifier
     operation_id: Annotated[str, Field(pattern=r"^video_[A-Za-z0-9_-]{1,100}$")]
@@ -89,7 +93,17 @@ def muse_save(slug: str, body: MuseSave, request: Request):
 @router.get(MUSE + "/{doc}")
 def muse_read(slug: str, doc: MuseId, request: Request, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
-    return _call(studio_muse.read, request.app.state.engine, slug, doc)
+    return _call(studio_muse.read, request.app.state.engine, slug, doc, request.app.state.settings)
+
+
+@router.post(MUSE + "/{doc}/meta")
+def muse_external(slug: str, doc: MuseId, body: MetaRun, request: Request):
+    from factory.backend.services import studio_meta
+
+    if not body.confirmed:
+        raise HTTPException(422, "META_CONFIRMATION_REQUIRED")
+    return _call(studio_meta.start, request.app.state.engine, request.app.state.settings,
+                 slug, doc, body.sha256, body.request_sha256)
 
 
 @router.post(MUSE + "/{doc}/run")

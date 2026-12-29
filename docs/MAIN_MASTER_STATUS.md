@@ -711,3 +711,27 @@ Keep that private Windows kit and its data for rollback.
 - Track the combined checkout, installed restart checks, hosted CI and
   merge outcome on the integration PR. Only synthetic provider responses
   are in scope. Real server access and clean Windows acceptance remain open.
+
+## 2026-12-29 · Closed Windows beta, single external rehearsal
+
+- Keep the original #371 archive from main `975dd0a0`, built at
+  `3a20b719` with the same tree. Outer SHA-256
+  `959ba5f7dd30d078f291a9f83bd8bc3c7afe94a9faf911c5b65973cf3a4f3209`.
+  Independent OSS handoff and static checks complete. No clean x64 client
+  OS or guest is available, so first install is still open.
+- Separate development branch `codex/kd-beta-external-preflight` from
+  main `b26f160b` (#404, CI #753). See workflow contract Q. The external
+  client is absent from #371. Keep #405–408 independent.
+- Disposable SQLite and HTTP simulation, fresh NET worker processes, real
+  CPU FFmpeg. Five scenarios passed, including profile restoration after a
+  lost acknowledgement, a provider completion with invalid media, a late
+  ID after cancellation, lowered cap and a deferred success. Each had
+  at most one simulated create. Actual cost stayed unknown. The final
+  licensed fixture reached a distinct 15-second master in Gaming. Food
+  returned 404. Edge followed Studio to Queue to Review and downloaded the
+  exact SHA-256 on a reopened profile. No Review link on either failure.
+- No paid execution, publication, real user profile or installed live
+  transport. Next accept #371 on clean Windows. Independently validate
+  entitlement and approve one specific request before any live run.
+  Do not test schedules until a real MP4 reaches Review and the clean
+  installation has passed.

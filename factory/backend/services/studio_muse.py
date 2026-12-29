@@ -1,4 +1,4 @@
-"""An account-pinned Studio recipe on the normal CPU worker. No live transport."""
+"""Account-pinned Studio recipes with a separate opt-in NET lease for Meta."""
 import errno
 import re
 from collections import Counter
@@ -27,7 +27,7 @@ from factory.backend.jobs.retry import PermanentJobError, TransientJobError, cla
 from factory.backend.jobs.states import ErrorClass, JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import editdoc, master, service as review
-from factory.backend.services import audit, social_daily as daily, whole_review
+from factory.backend.services import audit, social_daily as daily, studio_meta as meta_video, whole_review
 from factory.backend.workers import progress
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
@@ -113,7 +113,13 @@ def connect_server(engine, settings, slug, origin, model):
         return {"account_id": account, "server": _server_view(_server(conn, account, key))}
 
 
+def _stage(spec):
+    return meta_video.STAGE if spec.get("provider") == muse.META_PROVIDER else STAGE
+
+
 def _key(account, spec):
+    if _stage(spec) == meta_video.STAGE:
+        return spec["request_sha256"]
     # A transport fault selector, a new tab or a second save cannot buy another operation.
     if "server_id" in spec:
         return hash_payload([STAGE, account, server_video.PROVIDER, spec["server_sha256"], spec["input"]])
@@ -151,7 +157,8 @@ def _plan(conn, account, doc):
     spec = row.payload
     try:
         if (hash_payload(spec) != row.digest or spec["scenario"] not in ("normal", "restart", "lost")
-                or spec != _spec(conn, account, spec["input"]["prompt"], spec["scenario"], spec.get("server_id"))
+                or spec != (meta_video.validate(conn, account, spec) if _stage(spec) == meta_video.STAGE else
+                            _spec(conn, account, spec["input"]["prompt"], spec["scenario"], spec.get("server_id")))
                 or doc != _key(account, spec)[:36]):
             daily.fail("MUSE_WORKFLOW_CHANGED")
     except (KeyError, AttributeError, TypeError, ResultError):
@@ -161,16 +168,22 @@ def _plan(conn, account, doc):
 
 def _payload(account, slug, plan):
     data = dict(account=account, slug=slug, doc=plan.document_id, digest=plan.digest, scenario=plan.payload["scenario"])
+    if _stage(plan.payload) == meta_video.STAGE:
+        data.update({k: plan.payload[k] for k in ("project_run", "request_sha256", "grant_sha256")})
     if "server_id" in plan.payload:
         data["server_id"] = plan.payload["server_id"]
     return data
 
 
 def _provider_id(job):
+    if job.stage == meta_video.STAGE:
+        return muse.META_PROVIDER
     return server_video.PROVIDER if "server_id" in job.payload else muse.PROVIDER
 
 
 def _method(job):
+    if job.stage == meta_video.STAGE:
+        return "META_VIDEO"
     return "SERVER_VIDEO_MOCK" if "server_id" in job.payload else "MUSE_MOCK"
 
 
@@ -178,7 +191,7 @@ def start(engine, slug, doc, sha):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         plan = _plan(conn, account, doc)
-        if sha != plan.digest or kill_switch_engaged(conn):
+        if _stage(plan.payload) != STAGE or sha != plan.digest or kill_switch_engaged(conn):
             daily.fail("MUSE_START_BLOCKED")
         payload = _payload(account, slug, plan)
         job = enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
@@ -187,12 +200,13 @@ def start(engine, slug, doc, sha):
 
 
 def _call(conn, account, job_id):
-    return conn.execute(select(calls).where(calls.c.account_id == account, calls.c.role == ROLE,
+    return conn.execute(select(calls).where(calls.c.account_id == account, calls.c.role.in_((ROLE, meta_video.ROLE)),
                         calls.c.job_id == job_id)).one_or_none()
 
 
 def _matches(call, job, inputs):
-    return (call.provider == _provider_id(job) and call.model == inputs["model"]
+    return ((meta_video.billing_matches(call, job) if job.stage == meta_video.STAGE else call.role == ROLE)
+            and call.provider == _provider_id(job) and call.model == inputs["model"]
             and call.subject_key == job.idempotency_key and call.request_sha256 == hash_payload(inputs))
 
 
@@ -309,7 +323,7 @@ def _blocking_reason(job, call, operation, phase, inputs):
     return None
 
 
-def read(engine, slug, doc=None):
+def read(engine, slug, doc=None, settings=None):
     with engine.connect() as conn:
         account = daily._account(conn, slug)
         result = dict(account_id=account, connected=_connected(conn, account), mode="MOCK")
@@ -317,6 +331,7 @@ def read(engine, slug, doc=None):
             rows = conn.execute(select(versions).where(versions.c.account_id == account, versions.c.kind == KIND)
                                 .order_by(versions.c.document_id))
             plans = [{"id": r.document_id, "prompt": r.payload["input"]["prompt"],
+                      **({"external": True} if _stage(r.payload) == meta_video.STAGE else {}),
                       **({"server_id": r.payload["server_id"]} if "server_id" in r.payload else {})} for r in rows]
             profiles = conn.execute(_servers(account).order_by(versions.c.document_id))
             # A damaged profile must not prevent reopening unrelated server or Muse history.
@@ -331,10 +346,13 @@ def read(engine, slug, doc=None):
         plan = _plan(conn, account, doc)
         if "server_id" in plan.payload:
             result["server"] = _server_view(_server(conn, account, plan.payload["server_id"]))
-        job = conn.execute(select(jobs).where(jobs.c.account_id == account, jobs.c.stage == STAGE,
+        job = conn.execute(select(jobs).where(jobs.c.account_id == account, jobs.c.stage == _stage(plan.payload),
                            jobs.c.idempotency_key == _key(account, plan.payload))).one_or_none()
         result.update(id=doc, version=1, sha256=plan.digest, prompt=plan.payload["input"]["prompt"],
                       scenario=plan.payload["scenario"], job_id=None)
+        external = _stage(plan.payload) == meta_video.STAGE
+        if external:
+            result.update(mode="META", estimate_micros=muse.META_ESTIMATE.amount_micros, actual_micros=None)
         if not job:
             return result
         if job.payload != _payload(account, slug, plan):
@@ -345,7 +363,8 @@ def read(engine, slug, doc=None):
         op = (call.provider_meta or {}).get("id") if call else None
         if op and not _accepted(conn, job, op):
             daily.fail("MUSE_OPERATION_CHANGED")
-        counts = Counter(conn.scalars(select(AuditLog.action).where(AuditLog.entity_type == "muse_mock",
+        events = meta_video.EVENTS if external else "muse_mock"
+        counts = Counter(conn.scalars(select(AuditLog.action).where(AuditLog.entity_type == events,
                          AuditLog.entity_id == job.id)))
         data = job.result or {}
         phase = data.get("phase", "QUEUED")
@@ -360,8 +379,13 @@ def read(engine, slug, doc=None):
             phase = "CHECK_REQUIRED"
         _check_result(conn, account, job, data)
         reason = _blocking_reason(job, call, op, phase, plan.payload["input"])
+        if external and phase == "CHECK_REQUIRED" and op and not data.get("review"):
+            reason = "DELIVERY_UNVERIFIED"
+        if (job.stage == STAGE and "server_id" not in plan.payload and plan.payload["scenario"] == "normal"
+                and job.state == "COMPLETED" and phase == "READY"):
+            result["external_offer"] = meta_video.offer(conn, settings, account, plan, job)
         recheck_info = None
-        if (op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
+        if (not external and op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
                 and data.get("phase") == "POLLING"):
             recheck_info = _recheck_window(job, call, plan.payload["input"])
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
@@ -379,7 +403,7 @@ def _bound(conn, ctx):
     account = daily._account(conn, p["slug"])
     plan = _plan(conn, account, p["doc"])
     job = conn.execute(select(jobs).where(jobs.c.id == ctx.lease.job_id)).one()
-    if (job.payload != p or job.stage != STAGE or job.account_id != account or account != p["account"]
+    if (job.payload != p or job.stage != _stage(plan.payload) or job.account_id != account or account != p["account"]
             or p != _payload(account, p["slug"], plan)
             or job.idempotency_key != _key(account, plan.payload)):
         daily.fail("MUSE_BINDING_CHANGED")
@@ -387,6 +411,8 @@ def _bound(conn, ctx):
 
 
 def _accepted(conn, job, operation):
+    if job.stage == meta_video.STAGE:
+        return meta_video.accepted(conn, job, operation)
     # The simulator owns the acceptance receipt independently of the client's operation ID.
     # An unacknowledged ID cannot be recovered by looking in this journal.
     receipt = conn.execute(select(AuditLog.detail).where(
@@ -396,6 +422,9 @@ def _accepted(conn, job, operation):
 
 
 def _provider(ctx, tools, inputs) -> MediaGenerationProvider:
+    if ctx.lease.stage == meta_video.STAGE:
+        return meta_video.provider(ctx, inputs)
+
     def record(event, operation):
         with write_transaction(ctx.engine) as conn:
             job, _ = _bound(conn, ctx)
@@ -432,6 +461,8 @@ def _resume_call(conn, job, inputs):
                 and _accepted(conn, job, op)):
             raise PermanentJobError("MUSE_MEDIA_MISMATCH")
         daily.fail("MUSE_OUTCOME_UNKNOWN")
+    if call and job.stage == meta_video.STAGE and call.state != "SUBMITTING":
+        raise PermanentJobError("META_DELIVERY_UNVERIFIED")
     if call and call.state == "DEFINITE_FAILURE":
         raise PermanentJobError("MUSE_PROVIDER_FAILED")
     return call
@@ -493,14 +524,24 @@ def _dispatch(ctx, tools):
         if job.result:
             daily.fail("MUSE_LEDGER_CHANGED")
         now, cid = utcnow(), new_ulid()
-        conn.execute(calls.insert().values(id=cid, provider=_provider_id(job), model=inputs["model"], role=ROLE,
+        external = job.stage == meta_video.STAGE
+        billing = meta_video.reservation(conn, ctx.settings, job) if external else dict(
+            owner_scope="GLOBAL", global_reason="Offline Studio rehearsal", estimated_cost_currency="USD",
+            estimated_cost_micros=0, actual_cost_currency="USD", actual_cost_micros=0)
+        conn.execute(calls.insert().values(id=cid, provider=_provider_id(job), model=inputs["model"],
+            role=meta_video.ROLE if external else ROLE,
             account_id=job.account_id, job_id=job.id, subject_key=job.idempotency_key, request_id=cid,
-            owner_scope="GLOBAL", global_reason="Offline Studio rehearsal", request_sha256=hash_payload(inputs),
+            request_sha256=hash_payload(inputs),
             prompt_sha256=sha256_hex(inputs["prompt"].encode()), state="SUBMITTING", success=False,
-            created_at=now, submitted_at=now, estimated_cost_currency="USD", estimated_cost_micros=0,
-            actual_cost_currency="USD", actual_cost_micros=0))
+            created_at=now, submitted_at=now, **billing))
     # Crash here, or an ambiguous response: neither reclaim nor Retry may create again.
     ctx.check_cancelled()
+    if external:
+        try:
+            operation = _provider(ctx, tools, inputs).create(inputs, "")
+        except (ResultError, review.ReviewError):
+            operation = None
+        return meta_video.finish_create(ctx, inputs, cid, operation)
     provider = _provider(ctx, tools, inputs)
     try:
         operation = provider.create(inputs, "")
@@ -514,8 +555,10 @@ def _dispatch(ctx, tools):
     with write_transaction(ctx.engine) as conn:
         job, current = _bound(conn, ctx)
         call = _call(conn, job.account_id, job.id)
-        if (current != inputs or not _accepted(conn, job, operation) or not call or call.id != cid
+        if (current != inputs or not call or call.id != cid
                 or not _matches(call, job, inputs) or call.state != "SUBMITTING" or call.provider_meta is not None):
+            daily.fail("MUSE_OPERATION_CHANGED")
+        if not _accepted(conn, job, operation):
             daily.fail("MUSE_OPERATION_CHANGED")
         conflict = _operation_conflict(conn, job, operation)
         if conflict:
@@ -575,6 +618,12 @@ def _check_result(conn, account, job, data):
         daily.fail("MUSE_MASTER_CHANGED")
 
 
+def _reuse_owner(conn, job, source):
+    if job.stage == meta_video.STAGE:
+        daily.fail("MUSE_SOURCE_CONFLICT")
+    _source_owner(conn, job.account_id, source)
+
+
 def _source_owner(conn, account, source):
     """Only original simulator bytes with an unchanged, independently accepted grant."""
     owner = conn.execute(select(jobs).where(jobs.c.id == source["id"], jobs.c.account_id == account,
@@ -603,13 +652,16 @@ def _receipt(conn, account, job, source, run_id):
         PipelineRun.account_id == account, PipelineRun.id == run_id,
         PipelineRun.source_artifact_id == source["id"])).one_or_none()
     expected = {"method": _method(job), "job_id": job.id, "recipe_sha256": plan.digest}
-    if (job.stage != STAGE or job.account_id != account or p != _payload(account, p["slug"], plan)
+    if (job.stage != _stage(plan.payload) or job.account_id != account or p != _payload(account, p["slug"], plan)
             or source["account_id"] != account or not call or not (call.provider_meta or {}).get("id")
             or job.idempotency_key != _key(account, plan.payload) or call.state != "SUCCESS"
             or not _matches(call, job, plan.payload["input"]) or not call.success
             or call.output_sha256 != source["sha256"] or source["state"] != "COMPLETE"
             or source["artifact_class"] != "SOURCE_LOCAL" or source["producer_key"] != f"muse:{source['id']}"
-            or source["rights_version"] != 1 or source["rights_class"] != "OWN"
+            or source["rights_version"] != 1
+            or source["rights_class"] != ("LICENSED" if job.stage == meta_video.STAGE else "OWN")
+            or (job.stage == meta_video.STAGE and (source["id"] != job.id or
+                source["rights_evidence_note"] != meta_video.rights_reference(conn, job)))
             or (source["id"] == job.id and source["producer"] != {
                 "method": _method(job), "operation_id": call.provider_meta["id"], "job_id": job.id})
             or not _accepted(conn, job, call.provider_meta["id"])
@@ -621,7 +673,8 @@ def _receipt(conn, account, job, source, run_id):
 
 
 def check_origin(conn, account, payload, source, run_id):
-    job = conn.execute(select(jobs).where(jobs.c.id == payload["origin"]["job_id"], jobs.c.stage == STAGE,
+    job = conn.execute(select(jobs).where(jobs.c.id == payload["origin"]["job_id"],
+                       jobs.c.stage.in_((STAGE, meta_video.STAGE)),
                        jobs.c.account_id == account)).one_or_none()
     if not job or payload["origin"] != _origin(conn, account, job, source, run_id):
         daily.fail("MUSE_SOURCE_CHANGED")
@@ -635,6 +688,18 @@ def _fail_io(ctx, exc, code):
     raise PermanentJobError(code) from None
 
 
+def _reject_meta(ctx, inputs, op):
+    # Provider output and local acceptance are different facts. Never infer a refund.
+    ctx.check_cancelled()
+    with write_transaction(ctx.engine) as conn:
+        job, call = _pending_delivery(conn, ctx, inputs, op)
+        conn.execute(calls.update().where(calls.c.id == call.id).values(
+            state="OUTCOME_UNKNOWN", success=False, finished_at=utcnow(), error_class="BAD_RESPONSE"))
+        conn.execute(jobs.update().where(jobs.c.id == job.id).values(
+            result={"phase": "CHECK_REQUIRED", "unverified_call_id": call.id}))
+    raise PermanentJobError("META_DELIVERY_UNVERIFIED") from None
+
+
 def _attach(ctx, tools, paths, inputs, op):
     provider = _provider(ctx, tools, inputs)
     # The progress directory uses only the timestamp prefix of the lease.
@@ -645,8 +710,14 @@ def _attach(ctx, tools, paths, inputs, op):
         target = _received_path(ctx, attempt)
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
     except OSError as exc:
+        if ctx.lease.stage == meta_video.STAGE:
+            _reject_meta(ctx, inputs, op)
         _fail_io(ctx, exc, "MUSE_RECEIVE_IO")
+    except muse.PollLater:
+        raise
     except (muse.OperationFailed, muse.MediaMismatch) as exc:
+        if ctx.lease.stage == meta_video.STAGE:
+            _reject_meta(ctx, inputs, op)
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
             job, call = _attachment_call(conn, ctx, inputs, op)
@@ -677,6 +748,10 @@ def _attach(ctx, tools, paths, inputs, op):
             conn.execute(calls.update().where(calls.c.id == call.id).values(
                 state=outcome, success=False, finished_at=utcnow(), error_class=kind.value))
         raise PermanentJobError(str(exc)) from None
+    except ResultError:
+        if ctx.lease.stage == meta_video.STAGE:
+            _reject_meta(ctx, inputs, op)
+        raise
     return _admit(ctx, tools, paths, inputs, op, receipt, attempt)
 
 
@@ -745,6 +820,12 @@ def _attachment_call(conn, ctx, inputs, op, *, delivered=False):
     return job, call
 
 
+def _billing_ok(job, call):
+    if job.stage == meta_video.STAGE:
+        return meta_video.billing_matches(call, job)
+    return (call.actual_cost_micros, call.actual_cost_currency) == (0, "USD")
+
+
 def _pending_delivery(conn, ctx, inputs, op):
     job, call = _attachment_call(conn, ctx, inputs, op)
     state = job.result or {}
@@ -754,14 +835,14 @@ def _pending_delivery(conn, ctx, inputs, op):
             or (call.state, call.error_class) != expected or call.output_sha256 is not None
             or (call.finished_at is not None) != manual
             or call.request_id != call.id or call.prompt_sha256 != sha256_hex(inputs["prompt"].encode())
-            or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")):
+            or not _billing_ok(job, call)):
         daily.fail("MUSE_OPERATION_CHANGED")
     return job, call
 
 
 def _finish_delivery(conn, call, receipt):
     # Delivery and admission to Review are separate. A local timeout cannot
-    # undo this verified, zero-cost simulator result or authorize another GET.
+    # undo a verified receipt or authorize another GET.
     conn.execute(calls.update().where(calls.c.id == call.id).values(
         state="SUCCESS", success=True, output_sha256=receipt["sha256"], finished_at=utcnow(), error_class=None))
 
@@ -809,7 +890,7 @@ def _pin_delivery(ctx, inputs, op, receipt, attempt):
         job, call = _pending_delivery(conn, ctx, inputs, op)
         existing = whole_review._source(conn, job.account_id, receipt["sha256"])
         if existing:
-            _source_owner(conn, job.account_id, existing)
+            _reuse_owner(conn, job, existing)
         pending = _probe_state(job, call, op, receipt, existing["id"] if existing else job.id, False,
                                None if existing else attempt)
         _finish_delivery(conn, call, receipt)
@@ -825,7 +906,7 @@ def _delivery_call(conn, ctx, inputs, op, receipt):
             or type(receipt["size_bytes"]) is not int or not 0 < receipt["size_bytes"] <= muse.MAX_BYTES
             or call.state != "SUCCESS" or not call.finished_at or call.error_class is not None
             or call.request_id != call.id or call.prompt_sha256 != sha256_hex(inputs["prompt"].encode())
-            or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
+            or not _billing_ok(job, call)
             or not call.output_sha256 or call.output_sha256 != receipt["sha256"]
             or type(state.get("probe_retry")) is not bool
             or state != _probe_state(job, call, op, receipt, state["source_id"], state["probe_retry"],
@@ -866,7 +947,7 @@ def _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing):
             if existing is not None and existing != winner:
                 daily.fail("MUSE_SOURCE_CHANGED")
             if winner:
-                _source_owner(conn, account, winner)
+                _reuse_owner(conn, current, winner)
                 if existing is None:
                     pin = _probe_state(current, call, op, receipt, winner["id"], True)
                     conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
@@ -891,7 +972,7 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
             if existing:
                 if existing["id"] != source_id and source_id != job.id:
                     daily.fail("MUSE_SOURCE_CHANGED")
-                _source_owner(conn, account, existing)
+                _reuse_owner(conn, job, existing)
                 source_id = existing["id"]
             elif source_id != job.id:
                 daily.fail("MUSE_SOURCE_CHANGED")
@@ -943,20 +1024,24 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
 def _bind_source(conn, job, call, existing, rel, media, receipt, inputs):
     account, job_id, op = job.account_id, job.id, call.provider_meta["id"]
     now, digest = utcnow(), receipt["sha256"]
+    external = job.stage == meta_video.STAGE
+    classification = "LICENSED" if external else "OWN"
+    evidence = meta_video.rights_reference(conn, job) if external else f"Local simulation {op}"
     if existing is None:
         source_id = job_id
         conn.execute(Artifact.__table__.insert().values(
             id=job_id, account_id=account, artifact_class="SOURCE_LOCAL", state="COMPLETE",
             producer_key=f"muse:{job_id}", producer={"method": _method(job), "job_id": job_id, "operation_id": op},
             rel_path=rel, sha256=digest, size_bytes=receipt["size_bytes"], time_domain="SOURCE",
-            original_name="server-mock.mp4" if "server_id" in job.payload else "muse-mock.mp4",
+            original_name="meta-video.mp4" if external else "server-mock.mp4" if "server_id" in job.payload else "muse-mock.mp4",
             media_info=media, retention_class="KEEP_WITH_RUN",
-            rights_class="OWN", rights_version=1, rights_basis="Self-generated test signal for offline Review",
-            rights_evidence_note=f"Local simulation {op}", rights_attested_by="ui", rights_attested_at=now))
+            rights_class=classification, rights_version=1,
+            rights_basis="Operator license for local Review" if external else "Self-generated test signal for offline Review",
+            rights_evidence_note=evidence, rights_attested_by="ui", rights_attested_at=now))
         audit.record(conn, actor="ui", action="rights.attested", entity_type="artifact", entity_id=job_id,
-                     detail={"class": "OWN", "version": 1})
+                     detail={"class": classification, "version": 1})
     else:
-        _source_owner(conn, account, existing)
+        _reuse_owner(conn, job, existing)
         source_id = existing["id"]
         if (existing["media_info"] != media or existing["size_bytes"] != receipt["size_bytes"]
                 or existing["rel_path"] != rel or source_id == job_id):
@@ -969,7 +1054,8 @@ def _bind_source(conn, job, call, existing, rel, media, receipt, inputs):
         "source": {"artifact_id": source_id, "sha256": digest},
         "range": {"start_us": 0, "end_us": editdoc.WHOLE_DURATION_US, "time_derivation_algo": editdoc.WHOLE_ALGO},
         "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
-    ref = whole_review.create_whole(conn, account, job_id, "MOCK · "+inputs["prompt"][:110], payload, "OWN", 1)
+    title = ("Meta · " if external else "MOCK · ") + inputs["prompt"][:110]
+    ref = whole_review.create_whole(conn, account, job_id, title, payload, classification, 1)
     state = {"phase": "MASTER", "source_id": source_id, "review": ref, "source_sha256": digest}
     conn.execute(jobs.update().where(jobs.c.id == job_id).values(result=state))
     return state
@@ -1038,6 +1124,7 @@ def _fence_review(conn, ctx, ref):
     return current
 
 
+@register(meta_video.STAGE)
 @register(STAGE)
 def worker(ctx):
     try:
@@ -1068,7 +1155,8 @@ def worker(ctx):
         ctx.check_cancelled()
         ref = state["review"]
         answer = review.request_render(ctx.engine, paths, job.account_id, ref["item_id"],
-            edit_version_id=ref["edit_version_id"], tools=tools, actor="policy:muse-mock",
+            edit_version_id=ref["edit_version_id"], tools=tools,
+            actor="policy:meta" if job.stage == meta_video.STAGE else "policy:muse-mock",
             fence=lambda conn: _fence_review(conn, ctx, ref))["approval_render"]
         if answer["state"] in ("FAILED", "CANCELLED", "DEAD_LETTER", "UNAVAILABLE"):
             daily.fail("MUSE_MASTER_FAILED")

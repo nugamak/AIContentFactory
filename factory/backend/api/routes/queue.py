@@ -97,7 +97,7 @@ def job_view(row: Any) -> dict[str, Any]:
         result["result"] = None
     if stage in ("creative.plan.script", "creative.daily.script", "creative.daily.comfy", "creative.daily.episode", "creative.daily.replicate", "creative.daily.generate"):
         result["last_error"] = None
-    if stage == "creative.studio.muse_mock":
+    if stage in ("creative.studio.muse_mock", "creative.studio.muse"):
         result["result"] = None
         result["last_error"] = None
     return result

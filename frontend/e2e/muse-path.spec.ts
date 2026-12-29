@@ -22,6 +22,11 @@ const task = {
   state: "COMPLETED", attempts: 1, max_attempts: 4, result: null, last_error: null,
   created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z",
 };
+const offer = { model: "muse-video-2.0", duration: 15, ratio: "9:16", resolution: "720p",
+  estimate_micros: 1_200_000, currency: "USD", enabled: true, request_sha256: "8".repeat(64) };
+const meta = { ...ready, mode: "META", id: "b".repeat(36), job_id: "7".repeat(26), sha256: "2".repeat(64),
+  estimate_micros: offer.estimate_micros, actual_micros: null, operation_id: "op_123",
+  master: { id: "8".repeat(26), sha256: "9".repeat(64) } };
 
 async function setup(page: Page, lang: "ru" | "en") {
   await useLanguage(page, lang);
@@ -29,6 +34,78 @@ async function setup(page: Page, lang: "ru" | "en") {
   await page.route("**/api/queue/jobs?*", r => r.fulfill({ json: { jobs: [task] } }));
   await page.route("**" + api, r => r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true, plans: [] } }));
 }
+
+test("Muse · separate Meta consent pins one paid request and Queue verifies the new master", async ({ page }) => {
+  await setup(page, "en");
+  await page.setViewportSize({ width: 320, height: 820 });
+  let enabled = false, delivered = false;
+  const posts: unknown[] = [];
+  await page.route("**" + api + "/**", r => {
+    const req = r.request(), path = new URL(req.url()).pathname;
+    if (req.method() === "POST") {
+      posts.push([path, req.postDataJSON()]);
+      return r.fulfill({ json: { id: meta.id, account_id: meta.account_id, job_id: meta.job_id } });
+    }
+    if (path === api + "/" + doc) return r.fulfill({ json: { ...ready, external_offer: { ...offer, enabled } } });
+    return r.fulfill({ json: delivered ? meta : { ...meta, state: "FAILED", phase: "CHECK_REQUIRED",
+      blocking_reason: "DELIVERY_UNVERIFIED", recheck: { eligible: true }, master: null } });
+  });
+  await page.route("**/api/queue/jobs?*", r => r.fulfill({ json: { jobs: [
+    { ...task, stage: "creative.studio.muse", id: meta.job_id, state: delivered ? "COMPLETED" : "FAILED" },
+  ] } }));
+  await page.goto(target);
+  const send = page.getByRole("button", { name: /Send to Meta.*\$1\.20/ });
+  await expect(page.getByText(/External generation is disabled/)).toBeVisible();
+  await page.getByText("Meta request SHA-256").click();
+  await expect(page.locator("details code")).toHaveText(offer.request_sha256);
+  await expect(send).toHaveCount(0);
+  enabled = true;
+  await page.reload();
+  await expect(send).toBeDisabled();
+  await page.getByRole("checkbox", { name: /one paid generation/ }).check();
+  expect(posts).toHaveLength(0);
+  await send.click();
+  await expect(page).toHaveURL(view + "&doc=" + meta.id);
+  await expect(page.getByRole("alert")).toContainText("could not be verified for Review");
+  await expect(page.locator("main")).toContainText("Actual charge unconfirmed");
+  await expect(page.locator("main")).not.toContainText("MOCK");
+  await expect(page.locator("a[download], a[href*='exportMaster']")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Check saved ID|Start test/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Queue ·/ }).click();
+  const details = page.locator(".queue-job-details");
+  await expect(details.getByRole("link", { name: "Meta request" })).toHaveAttribute("href", view + "&doc=" + meta.id);
+  await expect(page.locator(".queue-job-table").getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  delivered = true;
+  await page.reload();
+  await expect(details.locator("a[download]")).toHaveAttribute("href",
+    "/api/accounts/gaming/content-items/" + review.item_id + "/approval-renders/" + meta.master.id);
+  await expect(details.locator("a[href*='exportMaster']")).toHaveAttribute("href", new RegExp("exportMaster=" + meta.master.id + "$"));
+  expect(posts).toEqual([[api + "/" + doc + "/meta", {
+    sha256: ready.sha256, request_sha256: offer.request_sha256, confirmed: true,
+  }]]);
+});
+
+test("Muse · lost Meta response survives reload without a second send", async ({ page }) => {
+  await setup(page, "ru");
+  let posts = 0;
+  await page.route("**" + api + "/**", r => {
+    if (r.request().method() === "POST") { posts++; return r.abort(); }
+    return r.fulfill({ json: { ...ready, external_offer: offer } });
+  });
+  await page.route("**" + api, r => r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true,
+    plans: [{ id: doc, prompt: ready.prompt }, { id: meta.id, prompt: ready.prompt, external: true }] } }));
+  await page.goto(target);
+  await page.getByRole("checkbox", { name: /одного платного запуска/ }).check();
+  await page.getByRole("button", { name: /Отправить в Meta.*1,20/ }).press("Enter");
+  const warning = page.getByRole("alert").filter({ hasText: "Повторная отправка заблокирована" });
+  await expect(warning).toBeVisible();
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await expect(page.getByRole("button", { name: /Отправить в Meta/ })).toHaveCount(0);
+  await warning.getByRole("link").click();
+  await expect(page.getByRole("link", { name: "Meta · " + ready.prompt })).toHaveAttribute("href", view + "&doc=" + meta.id);
+  expect(posts).toBe(1);
+});
 
 for (const lang of ["ru", "en"] as const) {
   test("Muse · verify the exact Queue return after reload · " + lang, async ({ page }) => {

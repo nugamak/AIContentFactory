@@ -1,13 +1,18 @@
-"""Muse Video 2 JSON / MP4 boundary. This beta provides only a local HTTP transport."""
+"""Muse JSON / MP4 boundary. The two simulators never use the Meta transport."""
 import json
 from collections import Counter
+from collections.abc import Callable
+from contextlib import closing, contextmanager
 from email.utils import parsedate_to_datetime
 from math import isclose
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
+from threading import Lock
+from time import monotonic
 
 import httpx
+from pydantic import SecretStr
 
 from factory.backend.ai.contract import FailureKind
 from factory.backend.core import ffmpeg
@@ -18,12 +23,15 @@ from factory.backend.creative.replicate_result import ResultError
 
 MODEL = "muse-video-2.0"
 PROVIDER = "meta-muse-mock"
+META_PROVIDER = "meta-muse"
+META_ESTIMATE = Money(1_200_000, "USD")  # 15 seconds of text-to-video at $0.08/s. Not a charge.
+_OPERATION = r"video_[A-Za-z0-9_-]{1,100}"
 MAX_BYTES = 16 * 1024 * 1024
 POLL_SECONDS = 15
 
 
 class OperationFailed(ResultError):
-    """A provider-specific terminal status for an acknowledged offline operation."""
+    """A terminal status for an acknowledged operation, independent of billing."""
 
     def __init__(self, provider: str, kind: FailureKind):
         super().__init__("MUSE_PROVIDER_FAILED")
@@ -194,54 +202,48 @@ def _check_media(probe: Path, path: Path) -> None:
         raise ResultError("MUSE_MEDIA_MISMATCH") from None
 
 
-class OfflineVideo:
-    """Shared asynchronous wire format. No transport capable of going online."""
+class _Video:
+    """Shared receipt validation. Each adapter owns its entire transport."""
 
-    origin = "https://muse.invalid"
     request_key: str | None = None
     model = MODEL
-    estimate = Money(0, "USD")  # simulator only
-
-    def __init__(self, transport: httpx.MockTransport):
-        if not isinstance(transport, httpx.MockTransport):
-            raise TypeError("Only the offline transport is enabled")
-        self.transport = transport
 
     def _read(self, path, body=None, *, video=False):
         cap = MAX_BYTES if video else 64 * 1024
         try:
-            with httpx.Client(transport=self.transport, base_url=self.origin,
-                              headers={"Accept-Encoding": "identity"}, trust_env=False, follow_redirects=False) as client:
-                headers = {"Idempotency-Key": self.request_key} if body is not None and self.request_key else {}
-                with client.stream("GET" if body is None else "POST", path, json=body, headers=headers) as r:
-                    if body is None and r.status_code in (429, 503):
-                        delays = (_retry_delay(v) for v in r.headers.get_list("retry-after"))
-                        raise PollLater(f"MUSE_GET_{r.status_code}", max(delays, default=POLL_SECONDS), content=video)
-                    mime = r.headers.get("content-type", "").partition(";")[0].strip().lower()
-                    if (r.status_code != 200 or mime != ("video/mp4" if video else "application/json")
-                            or len(r.headers.get_list("content-type")) != 1
-                            or r.headers.get("content-encoding", "identity").strip().lower() != "identity"):
+            with self._open(path, body, video) as (r, deadline):
+                if deadline is not None and monotonic() >= deadline:
+                    raise ResultError("MUSE_READ_FAILED")
+                if body is None and r.status_code in (429, 503):
+                    delays = (_retry_delay(v) for v in r.headers.get_list("retry-after"))
+                    raise PollLater(f"MUSE_GET_{r.status_code}", max(delays, default=POLL_SECONDS), content=video)
+                mime = r.headers.get("content-type", "").partition(";")[0].strip().lower()
+                if (r.status_code != 200 or mime != ("video/mp4" if video else "application/json")
+                        or len(r.headers.get_list("content-type")) != 1
+                        or r.headers.get("content-encoding", "identity").strip().lower() != "identity"):
+                    raise ResultError("MUSE_INVALID_RESPONSE")
+                length = r.headers.get("content-length")
+                if length is not None:
+                    if not re.fullmatch(r"[0-9]{1,10}", length):
                         raise ResultError("MUSE_INVALID_RESPONSE")
-                    length = r.headers.get("content-length")
-                    if length is not None:
-                        if not re.fullmatch(r"[0-9]{1,10}", length):
-                            raise ResultError("MUSE_INVALID_RESPONSE")
-                        if int(length) > cap:
-                            raise ResultError("MUSE_RESPONSE_TOO_LARGE")
-                    data = bytearray()
-                    for chunk in r.iter_bytes():
-                        if len(data) + len(chunk) > cap:
-                            raise ResultError("MUSE_RESPONSE_TOO_LARGE")
-                        data.extend(chunk)
-                    if length is not None and len(data) != int(length):
-                        raise ResultError("MUSE_INVALID_RESPONSE")
-                    if video:
-                        if self.request_key and (r.headers.get("x-content-sha256") != sha256_hex(data)
-                                or r.headers.get("x-request-key") != self.request_key
-                                or r.headers.get("x-operation-id") != path.split("/")[-2]):
-                            raise ResultError("SERVER_CONTENT_MISMATCH")
-                        return bytes(data)
-                    return json.loads(data.decode(), object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
+                    if int(length) > cap:
+                        raise ResultError("MUSE_RESPONSE_TOO_LARGE")
+                data = bytearray()
+                for chunk in r.iter_bytes():
+                    if deadline is not None and monotonic() >= deadline:
+                        raise ResultError("MUSE_READ_FAILED")
+                    if len(data) + len(chunk) > cap:
+                        raise ResultError("MUSE_RESPONSE_TOO_LARGE")
+                    data.extend(chunk)
+                if length is not None and len(data) != int(length):
+                    raise ResultError("MUSE_INVALID_RESPONSE")
+                if video:
+                    if self.request_key and (r.headers.get("x-content-sha256") != sha256_hex(data)
+                            or r.headers.get("x-request-key") != self.request_key
+                            or r.headers.get("x-operation-id") != path.split("/")[-2]):
+                        raise ResultError("SERVER_CONTENT_MISMATCH")
+                    return bytes(data)
+                return json.loads(data.decode(), object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
         except (ValueError, RecursionError):
             raise ResultError("MUSE_INVALID_RESPONSE") from None
         except httpx.HTTPError:
@@ -253,7 +255,7 @@ class OfflineVideo:
                 or (self.request_key and row.get("request_key") != self.request_key)
                 or row.get("error") is not None or row.get("prompt", inputs["prompt"]) != inputs["prompt"]
                 or row.get("status") not in ("queued", "in_progress", "completed")
-                or not isinstance(row.get("id"), str) or not re.fullmatch(r"video_[A-Za-z0-9_-]{1,100}", row["id"])):
+                or not isinstance(row.get("id"), str) or not re.fullmatch(_OPERATION, row["id"])):
             raise ResultError("MUSE_INVALID_ACK")
         return row["id"]
 
@@ -261,7 +263,7 @@ class OfflineVideo:
         return None
 
     def receive(self, prediction: str, inputs: dict, prompt_hash: str, path: Path, probe: Path) -> dict:
-        if not re.fullmatch(r"video_[A-Za-z0-9_-]{1,100}", prediction):
+        if not isinstance(prediction, str) or not re.fullmatch(_OPERATION, prediction):
             raise ResultError("MUSE_OPERATION_CHANGED")
         url = f"/v1/videos/{prediction}"
         row = self._read(url)
@@ -303,15 +305,131 @@ class OfflineVideo:
         return {"sha256": sha256_hex(data), "size_bytes": len(data)}
 
 
+class OfflineVideo(_Video):
+    """Only the in-memory simulator can service these requests."""
+
+    origin = "https://muse.invalid"
+    estimate = Money(0, "USD")
+
+    def __init__(self, transport: httpx.MockTransport):
+        if not isinstance(transport, httpx.MockTransport):
+            raise TypeError("Only the offline transport is enabled")
+        self.transport = transport
+
+    @contextmanager
+    def _open(self, path, body, video):
+        with httpx.Client(transport=self.transport, base_url=self.origin,
+                          headers={"Accept-Encoding": "identity"}, trust_env=False, follow_redirects=False) as client:
+            headers = {"Idempotency-Key": self.request_key} if body is not None and self.request_key else {}
+            with client.stream("GET" if body is None else "POST", path, json=body, headers=headers) as r:
+                yield r, None
+
+
 class MuseVideo(OfflineVideo):
     provider = PROVIDER
     inputs = staticmethod(inputs)
 
     def _failure_kind(self, row: dict) -> FailureKind | None:
-        error = row["error"]
         if self.provider == PROVIDER:
-            if error.get("code") == "content_policy_violation" and not error["retryable"]:
-                return FailureKind.REJECTED
-            if error.get("code") == "service_overloaded":
-                return FailureKind.UNAVAILABLE
+            return _muse_failure(row["error"])
+        return None
+
+
+def _muse_failure(error: dict) -> FailureKind | None:
+    if error.get("code") == "content_policy_violation" and not error["retryable"]:
+        return FailureKind.REJECTED
+    if error.get("code") == "service_overloaded":
+        return FailureKind.UNAVAILABLE
+    return None
+
+
+def _meta_inputs(body: dict) -> dict:
+    if not isinstance(body, dict) or not isinstance(body.get("prompt"), str):
+        raise ResultError("MUSE_INPUT_INVALID")
+    recipe = inputs(body["prompt"], "9:16")
+    if body != recipe or type(body["duration"]) is not int or re.search(r"[\ud800-\udfff]", recipe["prompt"]):
+        raise ResultError("MUSE_INPUT_INVALID")
+    return recipe
+
+
+class MetaVideo(_Video):
+    """A single authorized text recipe. The caller fences each attempt against its ledger.
+
+    https://dev.meta.ai/docs/api-reference/videos/schemas
+    """
+
+    provider = META_PROVIDER
+    estimate = META_ESTIMATE
+    inputs = staticmethod(inputs)
+
+    def __init__(self, token: str, *, before_request: Callable[[str, str | None], bool | None],
+                 transport: httpx.MockTransport | None = None):
+        if transport is not None and not isinstance(transport, httpx.MockTransport):
+            raise TypeError("Only a mock transport may be injected")
+        if not callable(before_request) or not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,4096}", token):
+            raise ResultError("META_CREDENTIAL_REQUIRED")
+        self._token = SecretStr(token)
+        self._before_request = before_request
+        self._transport = transport
+        # A one-shot latch. A lost response must consume it just like a successful POST.
+        self._submit = Lock()
+
+    @contextmanager
+    def _open(self, path, body, video):
+        if body is not None:
+            if path != "/v1/videos" or video:
+                raise ResultError("MUSE_INPUT_INVALID")
+            body = _meta_inputs(body)
+            kind, operation = "create", None
+        else:
+            match = re.fullmatch(rf"/v1/videos/({_OPERATION})(/content)?", path)
+            if not match or bool(match[2]) != video or self._token.get_secret_value() in match[1]:
+                raise ResultError("MUSE_OPERATION_CHANGED")
+            kind, operation = ("content" if video else "status"), match[1]
+        request = httpx.Request(
+            "POST" if body is not None else "GET", "https://api.meta.ai" + path, json=body,
+            headers={"Authorization": f"Bearer {self._token.get_secret_value()}", "Accept-Encoding": "identity",
+                     "Accept": "video/mp4" if video else "application/json"},
+            extensions={"timeout": httpx.Timeout(15, connect=5).as_dict()},
+        )
+        # Send exactly this request. No client redirects, cookies, URL logging, proxy or retry.
+        transport = self._transport
+        if transport is None:
+            transport = httpx.HTTPTransport(trust_env=False, retries=0)
+        with transport:
+            if body is not None and not self._submit.acquire(blocking=False):
+                raise ResultError("META_CREATE_BLOCKED")
+            allowed = self._before_request(kind, operation)
+            if allowed is not None and allowed is not True:
+                raise ResultError("META_REQUEST_BLOCKED")
+            deadline = monotonic() + (60 if video else 30)
+            with closing(transport.handle_request(request)) as response:
+                yield response, deadline
+
+    def _read(self, path, body=None, *, video=False):
+        try:
+            result = super()._read(path, body, video=video)
+        except (OSError, httpx.InvalidURL, httpx.StreamError):
+            raise ResultError("MUSE_READ_FAILED") from None
+        if not video and (not isinstance(result, dict) or result.get("type") != "video"
+                          or type(result.get("created_at")) is not int or result.get("seconds") != "15"
+                          or result.get("size", "720x1280") != "720x1280"
+                          or not isinstance(result.get("id"), str) or self._token.get_secret_value() in result["id"]):
+            raise ResultError("MUSE_INVALID_ACK" if body is not None else "MUSE_RESULT_MISMATCH")
+        return result
+
+    def create(self, inputs: dict, token: str) -> str:
+        if token != "":
+            raise ResultError("META_CREDENTIAL_CHANGED")
+        return super().create(inputs, "")
+
+    def receive(self, prediction: str, inputs: dict, prompt_hash: str, path: Path, probe: Path) -> dict:
+        recipe = _meta_inputs(inputs)
+        if sha256_hex(recipe["prompt"].encode()) != prompt_hash:
+            raise ResultError("MUSE_RESULT_MISMATCH")
+        return super().receive(prediction, recipe, prompt_hash, path, probe)
+
+    def _failure_kind(self, row: dict) -> FailureKind | None:
+        if isinstance(row["error"].get("message"), str) and row.get("data") is None:
+            return _muse_failure(row["error"])
         return None

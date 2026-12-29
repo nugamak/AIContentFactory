@@ -160,6 +160,7 @@ export const en = {
       "creative.daily.generate": "Daily generation",
       "creative.daily.export_review": "Daily export",
       "creative.studio.muse_mock": "Muse · mock",
+      "creative.studio.muse": "Muse · Meta",
       discover: "Discover",
       ingest: "Ingest",
       transcribe: "Transcribe",

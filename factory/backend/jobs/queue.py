@@ -120,7 +120,7 @@ class JobQueue:
 
     # -- worker side -----------------------------------------------------
     def lease(self, worker_uuid: str, resource_class: ResourceClass | str, *, now: datetime | None = None,
-              job_id: str | None = None, exclude_stage: str | None = None, x_account: str | None = None,
+              job_id: str | None = None, exclude_stage: str | tuple[str, ...] | None = None, x_account: str | None = None,
               allowed_stages: tuple[str, ...] | None = None) -> Lease | None:
         """Atomically take the best ready job of this class, or None.
 
@@ -144,7 +144,8 @@ class JobQueue:
             if allowed_stages is not None:
                 ready = ready.where(_jobs.c.stage.in_(allowed_stages))
             if exclude_stage is not None:
-                ready = ready.where(_jobs.c.stage != exclude_stage)
+                ready = ready.where(_jobs.c.stage.not_in(exclude_stage) if isinstance(exclude_stage, tuple)
+                                    else _jobs.c.stage != exclude_stage)
             pick = ready.order_by(_jobs.c.priority.desc(), _jobs.c.created_at, _jobs.c.id).limit(1).scalar_subquery()
             row = conn.execute(
                 update(_jobs)
@@ -519,7 +520,7 @@ def requeue_in(conn: Connection, job_id: str, *, reset_attempts: bool = True, no
     now = now or utcnow()
     state = _state_in(conn, job_id)
     if conn.execute(select(_jobs.c.stage).where(_jobs.c.id == job_id)).scalar() in (
-            X_UPLOAD_STAGE, social_journal.STAGE, "creative.studio.muse_mock"):
+            X_UPLOAD_STAGE, social_journal.STAGE, "creative.studio.muse_mock", "creative.studio.muse"):
         raise InvalidTransition(state, S.QUEUED)
     if state is S.PUBLISH_STATUS_UNKNOWN:
         # Section 102 reserves this transition for reconciliation after the remote outcome is known.

@@ -53,6 +53,22 @@ def test_explicit_cycle_never_enables_publication_or_inherits_a_profile(kit, mon
     assert daily_tools.inspect_task(s, "video")["state"] == "CHANGED"
 
 
+def test_meta_session_is_explicit_and_cannot_enable_other_network_stages(kit, monkeypatch):
+    from factory.backend.workers.supervisor import worker_env
+
+    app, _, _ = kit
+    monkeypatch.setenv("FACTORY_META_VIDEO_SESSION", "true")
+    for args in ([], ["--discovery"], ["--replicate"]):
+        ordinary = desktop.session_settings(app, args)
+        assert not ordinary.meta_video_session and worker_env(ordinary)["FACTORY_META_VIDEO_SESSION"] == "false"
+    session = desktop.session_settings(app, ["--muse-video"])
+    assert session.meta_video_session and worker_env(session)["FACTORY_META_VIDEO_SESSION"] == "true"
+    assert session.net_workers == 1 and not session.pub_workers and not session.gpu_enabled
+    assert not (session.desktop_discovery_only or session.desktop_replicate_only or session.media_generation_enabled)
+    with pytest.raises(ValueError):
+        desktop.session_settings(app, ["--muse-video", "--replicate"])
+
+
 def test_combined_session_is_explicit_and_never_grants_live_publication(kit, monkeypatch):
     from factory.backend.workers.supervisor import worker_env
 
