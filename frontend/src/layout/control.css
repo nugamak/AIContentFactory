@@ -8,6 +8,13 @@
 .kd-control button[aria-pressed=true],.kd-control :is(.kd-line,.kd-views) [aria-expanded=true]{background:linear-gradient(165deg,#ff854c18,#ff580008);color:#ff854c;border-color:#ff854c66}
 .kd-control :disabled {opacity:.6;cursor:default}
 .kd-control :focus-visible {outline:2px solid #ff854c;outline-offset:-1px}
+.kd-control.kd-recovery{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kd-recovery h2{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.kd-recovery h2 svg{color:#ff854c;flex:none}
+.kd-recovery small{font-size:14px}
+.kd-control.kd-recovery button{color:#ffad84;border-color:#ff854c66;background:#ff580010}
+.kd-control.kd-recovery button:hover{border-color:#ff854c}
+.kd-control.kd-recovery button[aria-disabled=true]{cursor:wait;opacity:.7}
 .kd-control input[type=checkbox]{accent-color:#ff5800;width:17px;height:17px}
 .kd-filters label{flex:1 1 200px}
 .kd-filters input{color:inherit;background:none;border:none;width:100%;min-width:0}
