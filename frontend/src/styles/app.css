@@ -286,6 +286,17 @@
   background: var(--surface-2);
 }
 
+/* Leave the full width for the account error instead of a disabled dropdown arrow. */
+.acct-select__control:disabled {
+  width: 149px;
+  max-width: 100%;
+  padding-inline: 5px;
+  background-image: none;
+  color: var(--text-2);
+  opacity: 1;
+  cursor: default;
+}
+
 .jobs-pill {
   display: inline-flex;
   align-items: center;
