@@ -301,6 +301,8 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
       {row && <Card title={"v1 · " + row.prompt} meta={options.find(([id]) => id === row.scenario)?.[1]}>
         <div className="stack" aria-live="polite">
           {row.server && <ServerIdentity server={row.server} />}
+          {pending && <p role="status">{t("Ждём подтверждения. Повторять действие не нужно.",
+            "Waiting for confirmation. No need to retry.")}</p>}
           {!row.job_id ? <>
             <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
               "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>

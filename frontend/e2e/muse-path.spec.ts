@@ -202,15 +202,19 @@ for (const action of ["run", "recheck"] as const) {
       await open(ready.prompt);
       await expect(page).toHaveURL(server + "&doc=" + doc);
       await expect(button).toBeVisible();
+      const progress = page.getByText("Waiting for confirmation. No need to retry.");
+      await expect(progress).toBeVisible();
       // Try a second native activation without Playwright waiting for the POST to finish.
       const locked = await button.isDisabled();
       await button.evaluate(el => (el as HTMLButtonElement).click());
       releasePost();
       await expect.poll(() => verifying).toBe(true);
+      await expect(progress).toBeVisible();
       await expect(button).toBeDisabled();
       expect(locked).toBe(true);
     } finally { releasePost(); releaseRead(); }
     await expect(button).toHaveCount(0);
+    await expect(page.getByText("Waiting for confirmation. No need to retry.")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Queue · " + job })).toHaveAttribute("href",
       "/queue?account=gaming&job=" + job + "&museDoc=" + doc);
     expect(writes).toEqual([["POST", api + "/" + doc + "/" + action, { sha256: ready.sha256, ...pins, confirmed: true }]]);
