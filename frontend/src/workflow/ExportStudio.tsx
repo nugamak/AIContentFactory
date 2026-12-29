@@ -7,6 +7,7 @@ import type { Account } from "../api/types";
 import { Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
+import { useControlOrigin } from "../layout/controlVisit";
 import { useControl } from "../layout/control";
 import { useLocalCopy } from "../pages/socialTools";
 import { useExportVersions, type EditPin } from "./exportRun";
@@ -71,6 +72,7 @@ export function ExportStudio({account}:{account:Account}) {
   const t = useLocalCopy();
   const [params] = useSearchParams();
   const go = useNavigate();
+  const origin = useControlOrigin(account);
   const center = useControl();
   const profile = center.data?.items.get(slug);
   const scope = !center.isError && profile?.permissions.read === true;
@@ -81,9 +83,9 @@ export function ExportStudio({account}:{account:Account}) {
   const locked = center.data?.paused || profile?.status !== "ACTIVE" || account.status !== "ACTIVE";
   return <main className="export-studio">
     <nav>
-      <Link to="/?control=1"><ArrowLeft size={16}/> {t("Диспетчерская","Control Center")}</Link>
+      <Link state={origin} to="/?control=1"><ArrowLeft size={16}/> {t("Диспетчерская","Control Center")}</Link>
       <Link to={accountPath(slug,"workflow-studio")}><Workflow size={16}/> Workflow Studio</Link>
-      <Link to="?view=episodes">{t("Выпуски из темы","Episodes from topics")}</Link>
+      <Link state={origin} to="?view=episodes">{t("Выпуски из темы","Episodes from topics")}</Link>
     </nav>
     <div className="export-heading">
       <div><h1>{t("Сохранённые экспорты", "Saved exports")}</h1>
@@ -97,7 +99,7 @@ export function ExportStudio({account}:{account:Account}) {
     </div>
     {invalid ? <Card><p role="alert">{t("Проверьте ссылку на экспорт. Выберите выпуск и версию заново.",
         "Check the export link. Choose the entry and version again.")}</p>
-        <ButtonLink to="?view=exports">{t("Выбрать выпуск","Choose an entry")}</ButtonLink></Card> :
+        <Link className="btn" state={origin} to="?view=exports">{t("Выбрать выпуск","Choose an entry")}</Link></Card> :
       access.issue ? <Card>{access.issue}</Card> :
       center.isPending ? <SkeletonRows rows={2}/> :
       !scope ? <Card><p role="alert">{t("Аккаунт или ссылка недоступны. Выберите профиль в диспетчерской.",
@@ -112,6 +114,7 @@ function Entries({account,locked}:{account:Account;locked:boolean}) {
   const t = useLocalCopy();
   const {slug} = account;
   const [params, setParams] = useSearchParams();
+  const origin = useControlOrigin(account);
   const selected = params.get("entry");
   const before = params.get("before");
   const previous: Record<string,string> = before ? {before} : {};
@@ -129,7 +132,7 @@ function Entries({account,locked}:{account:Account;locked:boolean}) {
     return <Card>
       <p role="alert">{t("Проверьте дату в ссылке или откройте новые выпуски.",
         "Check the date in the link or open recent entries.")}</p>
-      <ButtonLink to="?view=exports">{t("Новые выпуски","Recent entries")}</ButtonLink>
+      <Link className="btn" state={origin} to="?view=exports">{t("Новые выпуски","Recent entries")}</Link>
     </Card>;
   }
   if (daily.issue) return <Card>{daily.issue}</Card>;
@@ -141,15 +144,15 @@ function Entries({account,locked}:{account:Account;locked:boolean}) {
       <div className="stack-sm">
         <h2>{t("Выпуск Daily","Daily entry")}</h2>
         <label>{t("Выпуск","Entry")}
-          <select ref={daily.target} className="input" value={entry?.id??""} onChange={e=>setParams(e.target.value ? {view:"exports", ...previous, entry:e.target.value} : {view:"exports", ...previous})}>
+          <select ref={daily.target} className="input" value={entry?.id??""} onChange={e=>setParams(e.target.value ? {view:"exports", ...previous, entry:e.target.value} : {view:"exports", ...previous}, {state:origin})}>
             <option value="">{t("Выберите выпуск","Choose an entry")}</option>
             {entries.map(e=><option key={e.id} value={e.id}>{e.day} · {e.slot} · {e.plan_name}</option>)}
           </select>
         </label>
         {entry && <p>{entry.scenario}</p>}
         {older && new Set(entries.map(e=>e.day)).size>=50 &&
-          <Button variant="ghost" onClick={()=>setParams({view:"exports",before:older})}>{t("Ранее","Older")}</Button>}
-        {before && <Button variant="ghost" onClick={()=>setParams({view:"exports"})}>{t("Новые выпуски","Recent entries")}</Button>}
+          <Button variant="ghost" onClick={()=>setParams({view:"exports",before:older}, {state:origin})}>{t("Ранее","Older")}</Button>}
+        {before && <Button variant="ghost" onClick={()=>setParams({view:"exports"}, {state:origin})}>{t("Новые выпуски","Recent entries")}</Button>}
         <ButtonLink icon={<Clapperboard />} to={accountPath(slug,"daily")+(entry?"?entry="+encodeURIComponent(entry.id):"")}>
           {t("Открыть в Daily","Open in Daily")}</ButtonLink>
       </div>
@@ -170,6 +173,7 @@ function Entries({account,locked}:{account:Account;locked:boolean}) {
 function Versions({account,entry,path,locked}:{account:Account;entry:string;path:string;locked:boolean}) {
   const t = useLocalCopy();
   const [params,setParams] = useSearchParams();
+  const origin = useControlOrigin(account);
   const history = useExportVersions(path);
   const raw = history.data?.versions;
   const malformed = history.isSuccess && (!Array.isArray(raw) || raw.some(v=>!v || !valid(v)) ||
@@ -187,7 +191,7 @@ function Versions({account,entry,path,locked}:{account:Account;entry:string;path
           const next = new URLSearchParams({view:"exports",entry});
           if(params.has("before"))next.set("before",params.get("before")!);
           if(chosen){next.set("version",String(chosen.version)); next.set("sha256",chosen.sha256);}
-          setParams(next);
+          setParams(next, {state:origin});
         }}>
           <option value="">{t("Выберите версию","Choose a version")}</option>
           {versions.map(v=><option key={v.version} value={v.version}>v{v.version} · {v.graph ? "Daily → Review · " : ""}AAC {v.audio_kbps} · {v.sha256.slice(0,12)}</option>)}
