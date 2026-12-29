@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Clock3, Server, Workflow } from "lucide-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
@@ -138,7 +138,8 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return data;
     } });
-  const active = useQuery({ queryKey: ["muse", slug, doc], enabled: !!doc && validDoc(doc), retry: false,
+  const documentKey = ["muse", slug, account?.id, doc];
+  const active = useQuery({ queryKey: documentKey, enabled: !!doc && validDoc(doc), retry: false,
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const row = await api<Plan>(target, "GET", undefined, { signal });
@@ -178,12 +179,32 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     onSuccess: saved => navigate(studio(slug, server) + "&doc=" + saved.id),
     onError: () => void plans.refetch(),
   });
-  const start = useMutation({ mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }),
-    onSettled: () => active.refetch() });
-  const recheck = useMutation({ retry: false,
+  // A return via the saved list mounts a new form while the previous POST may still be pending.
+  const client = useQueryClient();
+  const action = {
+    mutationKey: documentKey, retry: false,
+    onSettled: async () => {
+      // Discard any read started before the write, including when its reply was lost.
+      const filter = { queryKey: documentKey, exact: true };
+      await client.cancelQueries(filter);
+      await client.invalidateQueries(filter);
+    },
+  };
+  const pending = useIsMutating({ mutationKey: documentKey, exact: true }) > 0;
+  // Keep the request that was in flight at entry, even after its cache entry expires.
+  // useIsMutating above notifies this keyed form when the request settles.
+  const [resuming, setResuming] = useState(() => client.getMutationCache().find({
+    mutationKey: documentKey, exact: true, status: "pending",
+  }));
+  const busy = pending || active.fetchStatus !== "idle";
+  const submit = (send: () => void) => {
+    if (!client.isMutating({ mutationKey: documentKey })) send();
+  };
+  const start = useMutation({ ...action, meta: { intent: "run" },
+    mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }) });
+  const recheck = useMutation({ ...action, meta: { intent: "recheck" },
     mutationFn: ({ sha256, job_id, operation_id }: Plan) => api(target + "/recheck", "POST",
-      { sha256, job_id, operation_id, confirmed: true }),
-    onSettled: () => active.refetch() });
+      { sha256, job_id, operation_id, confirmed: true }) });
   const stopped = ["COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"].includes(row?.state ?? "");
   const conflict = row?.phase === "CHECK_REQUIRED" && row.state === "FAILED" && row.blocking_reason === "SOURCE_CONFLICT";
   const idConflict = row?.phase === "OUTCOME_UNKNOWN" && row.state === "FAILED" && !row.operation_id &&
@@ -199,12 +220,15 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
     ["lost", t("Потеря ответа до получения ID", "Lose the response before the ID")],
   ];
   const current = doc ? active : plans;
-  const sending = connect.isPending || start.isPending || save.isPending || recheck.isPending;
+  const sending = connect.isPending || save.isPending || pending;
   const invalid = !!doc && !validDoc(doc);
-  const error = current.error ?? (doc ? (!row?.job_id && start.error) ||
-    (row?.phase === "CHECK_REQUIRED" && !rejected && !invalidMedia && recheck.error) : save.error ?? (!list?.connected && connect.error));
+  const startError = start.error ?? (resuming?.meta?.intent === "run" && resuming.state.error);
+  const recheckError = recheck.error ?? (resuming?.meta?.intent === "recheck" && resuming.state.error);
+  const error = current.error ?? (doc ? (!row?.job_id && startError) ||
+    (row?.phase === "CHECK_REQUIRED" && !rejected && !invalidMedia && recheckError) : save.error ?? (!list?.connected && connect.error));
   const code = error instanceof ApiError ? error.code : null;
   const recover = () => {
+    setResuming(undefined);
     start.reset();
     recheck.reset();
     save.reset();
@@ -297,10 +321,13 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
         offer ? "MOCK" : options.find(([id]) => id === row.scenario)?.[1]}>
         <div className="stack" aria-live="polite">
           {row.server && <ServerIdentity server={row.server} />}
+          {pending && <p role="status">{t("Ждём подтверждения. Повторять действие не нужно.",
+            "Waiting for confirmation. No need to retry.")}</p>}
           {!row.job_id ? <>
             <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
               "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>
-            <div><Button variant="primary" disabled={start.isPending || active.isFetching || start.isError} onClick={() => start.mutate(row.sha256)}>
+            <div><Button variant="primary" disabled={busy || !!startError}
+              onClick={() => submit(() => start.mutate(row.sha256))}>
               {t("Запустить тест", "Start test")}</Button></div>
           </> : <>
             <RunProgress row={row} />
@@ -337,12 +364,12 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
                 {row.recheck.eligible ? <div>
                   <p>{t("Проверка выполнится один раз. Если видео готово, MP4 поступит в Review.",
                     "This checks once. If the video is ready, the MP4 will go to Review.")}</p>
-                  <Button disabled={recheck.isPending || active.isFetching || recheck.isError} onClick={() => recheck.mutate(row)}>
+                  <Button disabled={busy || !!recheckError} onClick={() => submit(() => recheck.mutate(row))}>
                     {t("Проверить сохранённый ID", "Check saved ID")}</Button>
                 </div> : row.recheck.available_at ? <div>
                   {t("Проверка доступна не раньше ", "Check available no earlier than ")}
                   {localTime(row.recheck.available_at, locale)}{" "}
-                  {!error && <Button disabled={active.isFetching} onClick={() => void active.refetch()}>
+                  {!error && <Button disabled={busy} onClick={() => void active.refetch()}>
                     {t("Обновить состояние", "Refresh state")}</Button>}
                 </div> : <span>{t("Срок ограничения неизвестен. Проверка заблокирована.",
                   "The provider delay is unknown. Checking is blocked.")}</span>}
@@ -357,15 +384,19 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           {row.counts && <small>POST × {row.counts.create} · GET {t("статус","status")} × {row.counts.status} · GET MP4 × {row.counts.content}</small>}
         </div>
       </Card>}
-      {row && offer && <MuseMetaOffer key={[row.sha256, offer.request_sha256, offer.enabled].join(":")}
+      {row && offer && !pending && <MuseMetaOffer key={[row.sha256, offer.request_sha256, offer.enabled].join(":")}
         slug={slug} source={row} offer={offer} refreshing={active.isFetching} />}
       {!doc && history.length > 0 && <Card title={t("Сохранённые версии", "Saved versions")}>
         <div className="stack">{history.map(p => {
+          // Identical prompts can belong to different profiles. Include the saved
+          // profile in the link name, independently of the new-test picker.
           const pinned = servers.find(s => s.id === p.server_id);
-          return <div key={p.id}>
-            <Link to={studio(slug, server) + "&doc=" + p.id}>{p.external && "Meta · "}{p.prompt}</Link>
-            {pinned && <div className="field__hint" translate="no">{pinned.model} · {pinned.origin}</div>}
-          </div>;
+          return <Link key={p.id} to={studio(slug, server) + "&doc=" + p.id}>
+            <span>{p.external && "Meta · "}{p.prompt}</span>
+            {server && <div className="field__hint">{pinned ?
+              <span translate="no">{pinned.model} · {pinned.origin}</span> :
+              t("Профиль отсутствует в списке", "Profile not listed")}</div>}
+          </Link>;
         })}</div>
       </Card>}
     </div>

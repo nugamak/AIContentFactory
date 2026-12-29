@@ -3,7 +3,7 @@ const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default:
 import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
@@ -56,7 +56,11 @@ function Studio({slug}:{slug:string}) {
   const {account}=useCurrentAccount();
   const [params,setParams]=useSearchParams();
   // A slow picker read or save must never navigate back to a previous account or visit.
-  const {key:visitKey}=useLocation();
+  const {key:visitKey,pathname,search}=useLocation();
+  // The address bar can already point at a different account while React
+  // is still committing the transition and cleaning up the previous visit.
+  const leftVisit=(signal:AbortSignal)=>signal.aborted ||
+    window.location.pathname!==pathname || window.location.search!==search;
   const visit=useRef<AbortController|null>(null);
   useLayoutEffect(()=>{
     const active=new AbortController();
@@ -71,7 +75,9 @@ function Studio({slug}:{slug:string}) {
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
   const [tab,setTab]=useState<Section>(params.get("formats")==="1" ? "workflow" : params.get("tab")==="character"?"character":"camera");
-  const [busy,setBusy]=useState(false);
+  const [working,setBusy]=useState(false);
+  const [movingPin,startPinChange]=useTransition();
+  const busy=working || movingPin;
   const [message,setMessage]=useState("");
   const [problem,setProblem]=useState("");
   const [position,setPosition]=useState(0);
@@ -94,8 +100,8 @@ function Studio({slug}:{slug:string}) {
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
   const blankPlan=useRef(plan);
-  const pendingPicker=useRef<HTMLSelectElement|null>(null);
-  useEffect(()=>{
+  const pendingPicker=useRef<HTMLSelectElement|HTMLButtonElement|null>(null);
+  useLayoutEffect(()=>{
     if(busy)return;
     const picker=pendingPicker.current;
     pendingPicker.current=null;
@@ -106,7 +112,9 @@ function Studio({slug}:{slug:string}) {
     const next=new URLSearchParams(params);
     for(const field of ["plan","version","entry","job"])next.delete(field);
     if(row){next.set("plan",row.id);next.set("version",String(row.version))}
-    setParams(next,{replace:true,preventScrollReset:true});
+    // BrowserRouter replaces the URL before committing the new visit. Keep
+    // the picker busy until that visit owns its own abort signal.
+    startPinChange(()=>setParams(next,{replace:true,preventScrollReset:true}));
   }
   useEffect(()=>{
     // Follow incoming URLs only. A successful picker read or save has already loaded this pin.
@@ -202,7 +210,7 @@ function Studio({slug}:{slug:string}) {
       const {signal}=visit.current!;
       // The write may already have committed. Discard its navigation on exit, never repeat it.
       const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
-      if(signal.aborted)return;
+      if(leftVisit(signal))return;
       if(row.id!==planId)throw new Error(t("Не удалось подтвердить раскадровку.","Could not verify the storyboard."));
       setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});
       const summary={id:row.id,version:row.version,name:plan.name,kind:"plan" as const};
@@ -220,7 +228,7 @@ function Studio({slug}:{slug:string}) {
     pendingPicker.current=document.activeElement===picker ? picker : null;
     const {signal}=visit.current!;
     const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""),"GET",undefined,{signal});
-    if(signal.aborted)return;
+    if(leftVisit(signal))return;
     if(row.id!==key || (ver!==undefined && row.version!==ver))
       throw new Error(t("Не удалось подтвердить версию раскадровки.","Could not verify the storyboard version."));
     const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
@@ -282,7 +290,14 @@ function Studio({slug}:{slug:string}) {
       <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.currentTarget,e.target.value)}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.id===planId && saved ? saved.plan.name : d.name} · v{d.id===planId && version ? version : d.version}</option>)}</select></label>
       {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(e.currentTarget,planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={()=>{if(params.has("plan"))rememberBoard();setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");blankPlan.current=initial();change(blankPlan.current)}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      <button onClick={e=>{
+        if(params.has("plan")){
+          if(document.activeElement===e.currentTarget)pendingPicker.current=e.currentTarget;
+          rememberBoard();
+        }
+        setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);
+        setStarter("");blankPlan.current=initial();change(blankPlan.current);
+      }}>{t("Новая раскадровка","New storyboard")}</button></div>
       {showStarter &&
         <div className="creative-start">
           <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>{setInitialAngle("");setStarter(event.target.value)}}>

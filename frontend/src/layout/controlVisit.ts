@@ -13,6 +13,7 @@ type View = {
   attention: boolean;
   mode: number;
   offset: number;
+  jobId?: string;
 };
 
 let lastVisit: View | undefined;
@@ -30,6 +31,7 @@ export function useControlOrigin(account: Account) {
 
 export function useControlVisit() {
   const { state, key } = useLocation();
-  return lastVisit && (key === lastVisit.source || state?.controlSource === lastVisit.source)
+  // A Queue trip belongs only to the exact history entry that opened it.
+  return lastVisit && (key === lastVisit.source || (!lastVisit.jobId && state?.controlSource === lastVisit.source))
     ? lastVisit : undefined;
 }

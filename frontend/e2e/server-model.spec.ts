@@ -75,6 +75,56 @@ for (const lang of ["ru", "en"] as const) {
     expect(methods.every(method => method === "GET")).toBe(true);
   });
 
+  test("My server · reopen the right saved test from Studio with identical prompts · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    await page.setViewportSize({ width: 320, height: 844 });
+    const ru = lang === "ru";
+    const alternative = { ...other, model: profile.model, origin: "https://second.example.invalid" };
+    const otherDoc = "d".repeat(36);
+    const calls: string[] = [];
+    const external: string[] = [];
+    await page.route("https://*.example.invalid*/**", r => { external.push(r.request().url()); return r.abort(); });
+    await page.route("**" + api + "**", r => {
+      const request = r.request();
+      const path = new URL(request.url()).pathname;
+      calls.push(request.method() + " " + path);
+      if (path === api + "/" + doc) return r.fulfill({ json: ready });
+      if (path !== api) return r.abort();
+      return r.fulfill({ json: { ...scope, servers: [alternative, profile], plans: [
+        { id: otherDoc, prompt: plan.prompt, server_id: alternative.id },
+        { id: doc, prompt: plan.prompt, server_id: profile.id },
+        { id: "e".repeat(36), prompt: "Muse only" },
+        { id: "f".repeat(36), prompt: "Missing profile", server_id: "1".repeat(36) },
+      ] } });
+    });
+
+    await page.goto(target);
+    await expect(page.locator("a[download]")).toBeVisible();
+    await page.locator(".muse-studio nav").getByRole("link", { name: "Workflow Studio" }).press("Enter");
+    const home = page.locator(".wf-intro");
+    const go = home.getByRole("link", { name: ru ? "Мой сервер · MOCK" : "My server · MOCK" });
+    await expect(home.getByRole("link", { name: "Muse Video 2 · MOCK" })).toHaveAttribute("href", "?view=muse");
+    await expect(go).toHaveAttribute("href", "?view=muse&server=1");
+    await go.press("Enter");
+    await expect(page).toHaveURL(server);
+    const saved = page.getByRole("link", { name: plan.prompt + " " + profile.model + " · " + profile.origin, exact: true });
+    await expect(saved).toHaveAttribute("href", target);
+    await page.reload();
+    await page.getByRole("combobox", { name: /Профиль сервера|Server profile/ }).selectOption(alternative.id);
+    await expect(page.getByRole("link", { name: plan.prompt + " " + alternative.model + " · " + alternative.origin, exact: true }))
+      .toHaveAttribute("href", server + "&doc=" + otherDoc);
+    await expect(page.getByRole("link", { name: "Missing profile" }))
+      .toContainText(ru ? "Профиль отсутствует в списке" : "Profile not listed");
+    await expect(page.getByText("Muse only")).toHaveCount(0);
+    await saved.press("Enter");
+    await expect(page).toHaveURL(target);
+    await expect(page.locator("a[download]")).toBeVisible();
+    await expect(page.locator(".muse-studio")).toContainText(profile.origin);
+    await expect(page.locator(".muse-studio")).not.toContainText(alternative.origin);
+    expect(calls).toEqual(["GET " + api + "/" + doc, "GET " + api, "GET " + api, "GET " + api + "/" + doc]);
+    expect(external).toEqual([]);
+  });
+
   test("My server · offline profile through Queue to the exact Review master · " + lang, async ({ page }) => {
     await setup(page, lang);
     const ru = lang === "ru";

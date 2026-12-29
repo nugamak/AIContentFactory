@@ -56,9 +56,13 @@ for (const language of ["ru", "en"] as const) {
     await page.setViewportSize({ width: 320, height: 820 });
     const { cancel, confirm, group, writes, release } = await queue(page, language);
     release();
+    const pane = page.locator(".queue-job-table");
+    const fits = () => pane.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+    await expect.poll(fits).toBe(true);
     await cancel.focus();
     await page.keyboard.down("Enter");
     await expect(confirm).toBeFocused();
+    await expect.poll(fits).toBe(true);
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
     await expect(confirm).toBeFocused();

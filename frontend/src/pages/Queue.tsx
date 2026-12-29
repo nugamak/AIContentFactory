@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { PreparedXJob } from "./PreparedXJob";
+import { DailyJobResult, isDailyExport } from "./DailyJobResult";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
 import type { Job, JobState, UploadObservation } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
@@ -141,6 +142,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
     && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
   const muse = job.stage === MUSE_STAGE || job.stage === META_STAGE;
+  const dailyExport = isDailyExport(job.stage);
   const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
   const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
     && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
@@ -214,7 +216,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!muse && !showUploadOutcome && job.result && (
+        {dailyExport && job.state === "COMPLETED" && <DailyJobResult job={job} slug={accountSlug}/>}
+        {!dailyExport && !muse && !showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -222,11 +225,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">
-          {job.stage === "creative.daily.assembly" && job.state === "COMPLETED"
-            ? lang === "ru" ? "Проверьте сборку в Daily или Workflow Studio." : "Check the edit in Daily or Workflow Studio."
-            : x.noResult}
-        </span>}
+        {!dailyExport && !muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
@@ -277,7 +276,7 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
             <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK")
-              : job.stage === META_STAGE || job.stage === "creative.daily.assembly" ? stageLabel(job.stage) : x.diagnostic}</Chip>
+              : job.stage === META_STAGE || isDailyExport(job.stage) ? stageLabel(job.stage) : x.diagnostic}</Chip>
           )}
         </td>
         <td>
@@ -319,10 +318,13 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
 }
 
 export function Queue() {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const x = t.queue;
   const stageLabel = useStageLabel();
-  const { accounts } = useCurrentAccount();
+  const { accounts, accountsStatus } = useCurrentAccount();
+  // A failed refresh can leave data in the cache. A successful jobs read cannot verify it.
+  const confirmed = useMemo(() => accountsStatus === "success" ? accounts : [], [accounts, accountsStatus]);
+  const byId = useMemo(() => new Map(confirmed.map(a => [a.id, a])), [confirmed]);
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter") as FilterKey | null;
   const requestedJob = params.get("job") || null;
@@ -330,14 +332,29 @@ export function Queue() {
   // The Queue covers the whole factory and filters inside the page (spec §7). The URL's
   // account goes to the backend as is, so an unknown one is an error, never "all jobs".
   const accountFilter = params.get("account") || null;
+  const missing = accountFilter !== null && !confirmed.some(a => a.slug === accountFilter);
+  const blocked = accountsStatus !== "success" || missing;
+  // Only restore keyboard focus if the disappearing control or job still owned it.
+  const restore = useRef(false);
+  const filterRef = useCallback((node: HTMLLabelElement | null) => {
+    if (!node) return;
+    if (restore.current && document.activeElement === document.body)
+      (node.querySelector<HTMLSelectElement>("select:enabled") ?? node).focus({ preventScroll: true });
+    restore.current = false;
+    return () => { if (node.contains(document.activeElement)) restore.current = true; };
+  }, []);
+  const listRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    return () => { if (node.contains(document.activeElement)) restore.current = true; };
+  }, []);
   const jobs = useJobs(200, accountFilter, requestedJob);
   const notify = useToast();
   // Keep the outcome across row remounts, but never send it into another account or page.
   const scope = useRef<string | null | undefined>(accountFilter);
   useLayoutEffect(() => {
-    scope.current = accountFilter;
+    scope.current = blocked ? undefined : accountFilter;
     return () => { scope.current = undefined; };
-  }, [accountFilter]);
+  }, [accountFilter, blocked]);
   const toast: ReturnType<typeof useToast> = (...args) => {
     if (scope.current === accountFilter) notify(...args);
   };
@@ -350,17 +367,16 @@ export function Queue() {
     setParams(next, { replace: true });
   };
   const setFilter = (key: FilterKey) => setParam("filter", key === "all" ? "" : key);
-  // "Factory" only for a job of no account; an account this page cannot name shows its short ID.
-  const accountName = (job: Job) =>
-    job.account_id === null ? x.factoryJob : (accounts.find((a) => a.id === job.account_id)?.name ?? shortId(job.account_id));
   const [expanded, setExpanded] = useState<{ requested: string | null; id: string | null } | null>(null);
   const open = expanded?.requested === requestedJob ? expanded.id : requestedJob;
-  const all = useMemo(() => jobs.data?.jobs ?? [], [jobs.data]);
+  const all = useMemo(() => jobs.data?.jobs.filter(job =>
+    job.account_id === null ? accountFilter === null : byId.has(job.account_id)) ?? [], [jobs.data, accountFilter, byId]);
   const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
 
   const matches = (key: FilterKey, j: Job) => FILTERS[key] === null || (FILTERS[key] as readonly string[]).includes(j.state);
   const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((k) => [k, all.filter((j) => matches(k, j)).length])) as Record<FilterKey, number>, [all]);
   const visible = all.filter((j) => matches(filter, j));
+  const singleStage = requestedJob && visible.length === 1 ? visible[0]?.stage : undefined;
   const perStep = pipeline.map((step) => all.filter((j) => j.pipeline_step === step && !["COMPLETED", "CANCELLED"].includes(j.state)).length);
 
   return (
@@ -370,14 +386,21 @@ export function Queue() {
         description={x.description}
         actions={
           <>
-            <label className="acct-select">
+            <label className="acct-select" ref={filterRef} key={accountsStatus === "success" && missing ? "missing" : accountsStatus}
+              tabIndex={accountsStatus === "success" ? undefined : -1}>
               <span className="visually-hidden">{x.accountFilter}</span>
               <span className="acct-select__avatar" aria-hidden>
                 <ListFilter size={12} />
               </span>
-              <select className="acct-select__control" value={accountFilter ?? ""} onChange={(e) => setParam("account", e.target.value)}>
-                <option value="">{x.allAccounts}</option>
-                {accounts.map((a) => (
+              <select className="acct-select__control" value={accountFilter ?? ""} disabled={accountsStatus !== "success"}
+                onChange={(e) => setParam("account", e.target.value)}>
+                {accountsStatus !== "success" ? <option value={accountFilter ?? ""}>
+                  {accountsStatus === "pending" ? t.common.loading : lang === "ru" ? "Список недоступен" : "List unavailable"}
+                </option> : <>
+                  {missing && <option value={accountFilter} disabled>{lang === "ru" ? "Недоступен" : "Unavailable"}</option>}
+                  <option value="">{x.allAccounts}</option>
+                </>}
+                {confirmed.map((a) => (
                   <option key={a.slug} value={a.slug}>
                     {a.name}
                   </option>
@@ -388,7 +411,15 @@ export function Queue() {
           </>
         }
       />
-      <div className="stack">
+      {blocked ? <Card>
+        {accountsStatus === "pending" ? <SkeletonRows rows={6} /> : <p role="alert">
+          {accountsStatus === "error"
+            ? (lang === "ru" ? "Не удалось проверить список аккаунтов. Очередь обновится автоматически."
+              : "Could not verify the account list. The queue will refresh automatically.")
+            : (lang === "ru" ? "Выбранный аккаунт недоступен. Выберите другой аккаунт или дождитесь обновления."
+              : "The selected account is unavailable. Choose another account or wait for a refresh.")}
+        </p>}
+      </Card> : <div className="stack" ref={listRef}>
         {!requestedJob && <Card title={x.pipeline} icon={<ListOrdered />} meta={x.openPerStage}>
           <div className="stack">
             <JobStepper
@@ -425,7 +456,7 @@ export function Queue() {
           >
             {() => (
               <div className="table-wrap queue-job-table">
-                <table className="table" data-assembly={!!requestedJob && visible.length===1 && visible[0]?.stage==="creative.daily.assembly"}>
+                <table className="table" data-studio-job={!!singleStage && (singleStage === MUSE_STAGE || singleStage === META_STAGE || isDailyExport(singleStage))}>
                   <thead>
                     <tr>
                       <th aria-label={x.expand} />
@@ -444,8 +475,8 @@ export function Queue() {
                         job={job}
                         toast={toast}
                         pipeline={pipeline}
-                        accountName={accountName(job)}
-                        accountSlug={accounts.find(a => a.id === job.account_id)?.slug}
+                        accountName={job.account_id === null ? x.factoryJob : byId.get(job.account_id)!.name}
+                        accountSlug={job.account_id === null ? undefined : byId.get(job.account_id)?.slug}
                         expanded={open === job.id}
                         onToggle={() => setExpanded({requested: requestedJob, id: open === job.id ? null : job.id})}
                       />
@@ -473,7 +504,7 @@ export function Queue() {
             <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.demoNote}</p>
           </div>
         </Card>}
-      </div>
+      </div>}
     </>
   );
 }

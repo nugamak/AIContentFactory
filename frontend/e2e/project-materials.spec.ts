@@ -174,14 +174,40 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     await summary.press("Enter");
     await shot(2).press("Enter");
     await expect(styleSelect).toHaveValue(initialStyle);
-    await page.getByRole("button",{name:t("Новая раскадровка","New storyboard")}).press("Enter");
+    const newBoard=page.getByRole("button",{name:t("Новая раскадровка","New storyboard")});
+    await newBoard.press("Enter");
     await expect(page).toHaveURL("/a/food/creative-library");
+    await expect(newBoard).toBeEnabled();
+    await expect(newBoard).toBeFocused();
     await saved.selectOption(plan);
     await expect(page).toHaveURL(url+"2");
     await expect(version).toHaveValue("2");
     await summary.press("Enter");
     await shot(2).press("Enter");
     await expect(styleSelect).toHaveValue("style.titles");
+    // Choose the saved board as soon as the blank editor accepts input.
+    // A normal Playwright action can miss the interval between history.replaceState
+    // and BrowserRouter committing its transition to the unpinned URL.
+    const readsBefore=reads.filter(search=>!search).length;
+    await saved.evaluate((node,id)=>{
+      const picker=node as HTMLSelectElement;
+      const observer=new MutationObserver(()=>{
+        if (picker.value || picker.matches(":disabled")) return;
+        observer.disconnect();
+        picker.focus();
+        picker.value=id;
+        picker.dispatchEvent(new Event("input",{bubbles:true}));
+        picker.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      observer.observe(picker.closest("fieldset")!,{subtree:true,childList:true,attributes:true});
+    },plan);
+    await newBoard.press("Enter");
+    await expect.poll(()=>reads.filter(search=>!search).length).toBe(readsBefore+1);
+    await expect(page).toHaveURL(url+"2");
+    await expect(version).toHaveValue("2");
+    await expect(saved).toBeFocused();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(saves).toHaveLength(1);
     // Let a real v1 response arrive only after the user has left Food.
     let release!:()=>void;
     const hold=new Promise<void>(resolve=>{release=resolve});

@@ -982,7 +982,10 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
                   {feed.live && graphBinding && <button className="hot" disabled={failed} onClick={()=>open(dailyGraph(t),true)}>
                     {t("Граф Daily → Review","Daily → Review graph")}
                   </button>}
-                  {feed.live && <a className="btn" href="?view=muse">Muse Video 2 · MOCK</a>}
+                  {feed.live && <>
+                    <a className="btn" href="?view=muse">Muse Video 2 · MOCK</a>
+                    <a className="btn" href="?view=muse&amp;server=1">{t("Мой сервер", "My server")} · MOCK</a>
+                  </>}
                   {feed.live && <a className="btn" href="?view=exports">{t("Сохранённые экспорты Daily", "Saved Daily exports")}</a>}
                   {blank}
                 </div>
