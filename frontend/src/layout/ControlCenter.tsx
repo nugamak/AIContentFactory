@@ -104,12 +104,12 @@ export function ControlCenter() {
   }, []);
   useEffect(() => {
     // A replacement snapshot can have different membership and permissions.
-    if (!view.isError) return;
+    if (!view.isError && accountsStatus !== "error") return;
     expand(null);
     pick([]);
     preview("");
     check(false);
-  }, [view.isError]);
+  }, [view.isError, accountsStatus]);
 
   const title = l("Диспетчерская","Control center");
   if (!view.data || view.isError) {
@@ -139,7 +139,8 @@ export function ControlCenter() {
   }
   const { items, checked, paused } = view.data;
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
-  const profiles = new Map(accounts.map(a=>[a.slug,a]));
+  // A successful control snapshot does not validate identities from a failed account refresh.
+  const profiles = new Map((accountsStatus === "success" ? accounts : []).map(a=>[a.slug,a]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
   const state = (r:ControlItem) => {
     if (paused || r.status === "PAUSED") return l("Пауза","Paused");

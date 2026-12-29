@@ -131,3 +131,27 @@ test("Control Center · abort a pending read when switching accounts",async({pag
   await aborted;
   await expect(center).not.toContainText("Studio sequence");
 });
+
+test("Control Center · drop account details on a denied profile refresh", async ({page})=>{
+  await page.clock.install();
+  const {center,toggle,requests,writes}=await monitor(page,"en",1280);
+  const selector=page.locator(".acct-select__control");
+  await toggle("p099").press("Enter");
+  await expect(center.locator(".kd-story")).toContainText("Studio sequence");
+  // Control rows remain readable, but the account list no longer confirms identity.
+  await page.route("**/api/accounts",route=>route.fulfill({status:403,json:{}}),{times:1});
+  await page.clock.fastForward(10_300);
+  await expect(selector).toBeDisabled();
+  await expect(center.locator(".kd-story")).toHaveCount(0);
+  await expect(center.getByRole("button",{name:"Ready videos · Studio p099"})).toHaveCount(0);
+  await toggle("p098").press("Enter");
+  await expect(center.locator(".kd-inspect")).toContainText("Daily workflow not verified");
+  await page.clock.fastForward(10_300);
+  await expect(selector).toBeEnabled();
+  await expect(center.locator(".kd-story")).toHaveCount(0);
+  expect(requests).toEqual(["/api/accounts/p099/social/daily/story-workflow"]);
+  await toggle("p099").press("Enter");
+  await expect(center.locator(".kd-story")).toContainText("Studio sequence");
+  expect(requests).toEqual(Array(2).fill("/api/accounts/p099/social/daily/story-workflow"));
+  expect(writes).toEqual([]);
+});
