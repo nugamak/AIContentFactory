@@ -966,7 +966,7 @@ def _render_status(conn: Connection, account: str, item: Mapping[str, Any], run:
 
 def render_status(engine: Engine, account: str, item_id: str, *, tools: ff.FFmpegTools | None) -> dict[str, Any]:
     """GET approval-render: the current version's master status."""
-    rt = master.runtime(tools)
+    rt = master.runtime(tools, parallel=True)
     with engine.connect() as conn:
         item = _item(conn, account, item_id)
         run = _run(conn, account, item["pipeline_run_id"])
@@ -1070,7 +1070,7 @@ def _run_dto(conn: Connection, account: str, run: Mapping[str, Any], rt: master.
 def inbox(engine: Engine, account: str, *, tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
     """COMPLETED runs of the account with their suggestions, newest first. Without ``tools`` a master status is
     UNAVAILABLE."""
-    rt = master.runtime(tools)
+    rt = master.runtime(tools, parallel=True)
     with engine.connect() as conn:
         runs = [dict(r) for r in conn.execute(select(_runs).where(
             _runs.c.account_id == account, _runs.c.state == REVIEWABLE_RUN_STATE)
@@ -1079,7 +1079,7 @@ def inbox(engine: Engine, account: str, *, tools: ff.FFmpegTools | None = None) 
 
 
 def run_review(engine: Engine, account: str, run_id: str, *, tools: ff.FFmpegTools | None = None) -> dict[str, Any]:
-    rt = master.runtime(tools)
+    rt = master.runtime(tools, parallel=True)
     with engine.connect() as conn:
         run = _run(conn, account, run_id)
         if run["state"] != REVIEWABLE_RUN_STATE:

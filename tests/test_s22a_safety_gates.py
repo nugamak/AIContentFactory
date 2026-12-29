@@ -49,6 +49,71 @@ def fake_tools(tmp_path, monkeypatch):
     return tools
 
 
+def test_review_read_fingerprints_overlap_with_one_helper(tmp_path, monkeypatch, fast_engine):
+    tools = fake_tools(tmp_path, monkeypatch)
+    expected = master.runtime(tools)
+    assert expected is not None
+    original = ff.fingerprint
+    caller = threading.current_thread()
+    together = threading.Barrier(2)
+    finished = threading.Event()
+    calls = {}
+
+    def check(pair, tool, *, fresh):
+        assert fresh and pair == expected.tools
+        calls[tool] = threading.current_thread()
+        together.wait(timeout=10)
+        if tool == "ffmpeg":
+            assert finished.wait(timeout=10)
+        result = original(pair, tool, fresh=fresh)
+        if tool == "ffprobe":
+            finished.set()
+        return result
+
+    monkeypatch.setattr(ff, "fingerprint", check)
+    assert service.inbox(fast_engine, new_ulid(), tools=tools) == {"runs": []}
+    assert len({caller, calls["ffmpeg"], calls["ffprobe"]}) == 2
+
+
+def test_review_read_uses_serial_path_when_helper_busy(tmp_path, monkeypatch):
+    tools = fake_tools(tmp_path, monkeypatch)
+    expected = master.runtime(tools)
+    original = ff.fingerprint
+    caller = threading.current_thread()
+    calls = []
+
+    def check(pair, tool, *, fresh):
+        assert fresh and threading.current_thread() is caller
+        calls.append(tool)
+        return original(pair, tool, fresh=fresh)
+
+    monkeypatch.setattr(ff, "fingerprint", check)
+    with master._READ_HELPER:
+        assert master.runtime(tools, parallel=True) == expected
+    assert master.runtime(tools) == expected
+    assert calls == ["ffmpeg", "ffprobe"] * 2
+
+
+@pytest.mark.parametrize("tool", ["ffmpeg", "ffprobe"])
+def test_review_read_rechecks_both_tools_around_version(tmp_path, monkeypatch, tool):
+    tools = fake_tools(tmp_path, monkeypatch)
+    before = master.runtime(tools)
+    path = getattr(tools, tool)
+    change_preserving_stat(path)
+    changed = master.runtime(tools, parallel=True)
+    assert getattr(before, tool) != getattr(changed, tool)
+    assert changed == master.runtime(tools)
+    run = ff.run
+
+    def change_during_version(exe, args, **kw):
+        if exe == path:
+            change_preserving_stat(path)
+        return run(exe, args, **kw)
+
+    monkeypatch.setattr(ff, "run", change_during_version)
+    assert master.runtime(tools, parallel=True) is None
+
+
 @pytest.mark.parametrize("tool", ["ffmpeg", "ffprobe"])
 def test_real_fingerprint_helper_bypasses_warmed_stat_key(tmp_path, monkeypatch, tool):
     tools = fake_tools(tmp_path, monkeypatch)

@@ -19,8 +19,10 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Any
 
 from factory.backend.core import ffmpeg as ff
@@ -97,7 +99,12 @@ class Runtime:
     ffprobe: ff.Fingerprint
 
 
-def runtime(tools: ff.FFmpegTools | None) -> Runtime | None:
+# At most one extra fingerprint thread in the process. Concurrent readers
+# continue on their calling thread without waiting on another request.
+_READ_HELPER = BoundedSemaphore(1)
+
+
+def runtime(tools: ff.FFmpegTools | None, *, parallel: bool = False) -> Runtime | None:
     """None when FFmpeg or ffprobe is missing or cannot be fingerprinted (binary, shim target or ``-version``)."""
     if tools is None or tools.ffprobe is None:
         return None
@@ -106,8 +113,17 @@ def runtime(tools: ff.FFmpegTools | None) -> Runtime | None:
     if encoder is None or probe is None:
         return None
     tools = ff.FFmpegTools(encoder.resolve(), probe.resolve())
-    ffmpeg_fp = ff.fingerprint(tools, "ffmpeg", fresh=True)
-    ffprobe_fp = ff.fingerprint(tools, "ffprobe", fresh=True)
+    if parallel and _READ_HELPER.acquire(blocking=False):
+        try:
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="review-read") as pool:
+                pending = pool.submit(ff.fingerprint, tools, "ffprobe", fresh=True)
+                ffmpeg_fp = ff.fingerprint(tools, "ffmpeg", fresh=True)
+                ffprobe_fp = pending.result()
+        finally:
+            _READ_HELPER.release()
+    else:
+        ffmpeg_fp = ff.fingerprint(tools, "ffmpeg", fresh=True)
+        ffprobe_fp = ff.fingerprint(tools, "ffprobe", fresh=True)
     if ffmpeg_fp is None or ffprobe_fp is None:
         return None
     return Runtime(tools, ffmpeg_fp, ffprobe_fp)
