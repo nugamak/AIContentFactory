@@ -120,6 +120,7 @@ for (const lang of ["ru", "en"] as const) {
     await expect(review).toHaveAttribute("href", href);
     await expect(links).toHaveCount(3);
     await expect(other).toBeFocused();
+    expect(await main.locator(".queue-job-table").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(page).toHaveURL(url);
     expect(unexpected).toEqual([]);
   });

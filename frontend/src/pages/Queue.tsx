@@ -376,6 +376,7 @@ export function Queue() {
   const matches = (key: FilterKey, j: Job) => FILTERS[key] === null || (FILTERS[key] as readonly string[]).includes(j.state);
   const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((k) => [k, all.filter((j) => matches(k, j)).length])) as Record<FilterKey, number>, [all]);
   const visible = all.filter((j) => matches(filter, j));
+  const singleStage = requestedJob && visible.length === 1 ? visible[0]?.stage : undefined;
   const perStep = pipeline.map((step) => all.filter((j) => j.pipeline_step === step && !["COMPLETED", "CANCELLED"].includes(j.state)).length);
 
   return (
@@ -455,7 +456,7 @@ export function Queue() {
           >
             {() => (
               <div className="table-wrap queue-job-table">
-                <table className="table" data-assembly={!!requestedJob && visible.length===1 && isDailyExport(visible[0]!.stage)}>
+                <table className="table" data-studio-job={!!singleStage && (singleStage === MUSE_STAGE || isDailyExport(singleStage))}>
                   <thead>
                     <tr>
                       <th aria-label={x.expand} />
