@@ -183,14 +183,19 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
       await client.invalidateQueries(filter);
     },
   };
-  const pending = useIsMutating({ mutationKey: documentKey }) > 0;
+  const pending = useIsMutating({ mutationKey: documentKey, exact: true }) > 0;
+  // Keep the request that was in flight at entry, even after its cache entry expires.
+  // useIsMutating above notifies this keyed form when the request settles.
+  const [resuming, setResuming] = useState(() => client.getMutationCache().find({
+    mutationKey: documentKey, exact: true, status: "pending",
+  }));
   const busy = pending || active.fetchStatus !== "idle";
   const submit = (send: () => void) => {
     if (!client.isMutating({ mutationKey: documentKey })) send();
   };
-  const start = useMutation({ ...action,
+  const start = useMutation({ ...action, meta: { intent: "run" },
     mutationFn: (sha256: string) => api(target + "/run", "POST", { sha256, confirmed: true }) });
-  const recheck = useMutation({ ...action,
+  const recheck = useMutation({ ...action, meta: { intent: "recheck" },
     mutationFn: ({ sha256, job_id, operation_id }: Plan) => api(target + "/recheck", "POST",
       { sha256, job_id, operation_id, confirmed: true }) });
   const stopped = ["COMPLETED", "FAILED", "CANCELLED", "DEAD_LETTER"].includes(row?.state ?? "");
@@ -209,10 +214,13 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const current = doc ? active : plans;
   const sending = connect.isPending || save.isPending || pending;
   const invalid = !!doc && !validDoc(doc);
-  const error = current.error ?? (doc ? (!row?.job_id && start.error) ||
-    (row?.phase === "CHECK_REQUIRED" && !rejected && !invalidMedia && recheck.error) : save.error ?? (!list?.connected && connect.error));
+  const startError = start.error ?? (resuming?.meta?.intent === "run" && resuming.state.error);
+  const recheckError = recheck.error ?? (resuming?.meta?.intent === "recheck" && resuming.state.error);
+  const error = current.error ?? (doc ? (!row?.job_id && startError) ||
+    (row?.phase === "CHECK_REQUIRED" && !rejected && !invalidMedia && recheckError) : save.error ?? (!list?.connected && connect.error));
   const code = error instanceof ApiError ? error.code : null;
   const recover = () => {
+    setResuming(undefined);
     start.reset();
     recheck.reset();
     save.reset();
@@ -306,7 +314,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           {!row.job_id ? <>
             <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
               "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>
-            <div><Button variant="primary" disabled={busy || start.isError}
+            <div><Button variant="primary" disabled={busy || !!startError}
               onClick={() => submit(() => start.mutate(row.sha256))}>
               {t("Запустить тест", "Start test")}</Button></div>
           </> : <>
@@ -341,7 +349,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
                 {row.recheck.eligible ? <div>
                   <p>{t("Проверка выполнится один раз. Если видео готово, MP4 поступит в Review.",
                     "This checks once. If the video is ready, the MP4 will go to Review.")}</p>
-                  <Button disabled={busy || recheck.isError} onClick={() => submit(() => recheck.mutate(row))}>
+                  <Button disabled={busy || !!recheckError} onClick={() => submit(() => recheck.mutate(row))}>
                     {t("Проверить сохранённый ID", "Check saved ID")}</Button>
                 </div> : row.recheck.available_at ? <div>
                   {t("Проверка доступна не раньше ", "Check available no earlier than ")}
