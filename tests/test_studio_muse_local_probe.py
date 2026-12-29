@@ -15,6 +15,7 @@ from factory.backend.jobs.queue import JobQueue, LeaseLost
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import studio_muse, whole_review
 from factory.backend.workers.context import JobContext
+from factory.backend.workers.recovery import remove_orphan_tmp_files
 from test_muse_delivery import signal
 from test_studio_muse import UI, execute, ok, studio
 from test_studio_muse_failure import ledger
@@ -179,6 +180,178 @@ def test_reclaim_does_not_repeat_received_content(studio, migrated, signal, monk
         assert ok(api.post(url + "/run", headers=UI, json=pin))["job_id"] == job
     else:
         assert row.state == "FAILED" and not (row.result or {}).get("review")
+
+
+def lose_lease(db, job):
+    with db.connect() as conn:
+        owner = conn.scalar(select(Job.lease_owner).where(Job.id == job))
+    assert owner and JobQueue(db).reclaim_owned_by(owner, reason="lost during staging") == [job]
+
+
+def interrupt_stage(monkeypatch, migrated, db, job, *, early=True, cancel=False):
+    stage = whole_review._stage_file
+
+    def stop(*args):
+        if not early:
+            stage(*args)
+        if cancel:
+            assert JobQueue(db).cancel(job)
+        else:
+            lose_lease(db, job)
+        raise LeaseLost("lost around source staging")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(whole_review, "_stage_file", stop)
+        execute(migrated, db, job)
+    db.dispose()
+    with db.connect() as conn:
+        account, state = conn.execute(select(Job.account_id, Job.result).where(Job.id == job)).one()
+    return migrated.media_dir / account / "src" / f"{job}.mp4", state
+
+
+@pytest.mark.parametrize("early", [False, True])
+@pytest.mark.parametrize("event", ["normal", "manual", "replace", "cancel", "second"])
+def test_lease_loss_at_source_staging(studio, migrated, signal, monkeypatch, event, early):
+    api, db = studio
+    data = signal[1].read_bytes()
+    monkeypatch.setattr(muse, "_sample", lambda *_: data)
+    if event == "manual":
+        url, job, payload, _ = expire(studio, migrated, monkeypatch, [("status", 503, "15")])
+        pin = {k: payload[k] for k in ("sha256", "confirmed")}
+        ok(api.post(url + "/recheck", headers=UI, json=payload))
+    else:
+        url, pin, job = start(api, ORIGIN)
+    own, state = interrupt_stage(monkeypatch, migrated, db, job, early=early, cancel=event == "cancel")
+    before = ok(api.get(url))
+    assert before["counts"] == dict(create=1, status=2 if event == "manual" else 1, content=1)
+    assert not before["review"] and own.exists() != early
+    assert before["state"] == ("CANCELLED" if event == "cancel" else "RETRY_SCHEDULED")
+    call = ledger(db, job)
+    assert call.state == "SUCCESS" and call.output_sha256 == sha256(data).hexdigest()
+    attempt = state["delivery_attempt"]
+    received = migrated.temp_dir / job / attempt[:8] / f"received-{attempt[8:]}.mp4"
+    assert received.read_bytes() == data
+    if event == "replace":
+        path = received if early else own
+        path.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+    if not early:
+        received.rename(received.with_suffix(".unused"))
+    else:
+        received.with_suffix(".tmp").write_bytes(b"partial")
+        assert remove_orphan_tmp_files(migrated, db) >= 1 and received.exists()
+
+    probe, probed = whole_review._probe_source, []
+
+    def probe_once(tools, path):
+        probed.append(path)
+        if event == "second":
+            lose_lease(db, job)
+        return probe(tools, path)
+
+    monkeypatch.setattr(whole_review, "_probe_source", probe_once)
+    if event != "cancel":
+        execute(migrated, db, job)
+    if event == "second":
+        assert ok(api.get(url))["state"] == "RETRY_SCHEDULED"
+        execute(migrated, db, job)
+    db.dispose()
+    view = ok(api.get(url))
+    assert view["counts"] == before["counts"] and ledger(db, job) == call
+    assert view["operation_id"] == before["operation_id"] and not view["recheck"]
+    assert ok(api.post(url + "/run", headers=UI, json=pin))["job_id"] == job
+    assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
+    assert api.get(url.replace("gaming", "food")).status_code == 404
+    if event == "manual":
+        assert api.post(url + "/recheck", headers=UI, json=payload).status_code == 409
+    assert ok(api.get(url)) == view
+    if event in ("normal", "manual"):
+        assert probed == [own] and own.read_bytes() == data
+        assert view["phase"] == "MASTER" and view["source_sha256"] == call.output_sha256
+    else:
+        assert len(probed) == (1 if event == "second" else 0)
+        assert view["state"] == ("CANCELLED" if event == "cancel" else "FAILED")
+        assert not view["review"] and not view["master"]
+        if event == "replace":
+            assert path.read_bytes() != data and own.exists() != early
+        with db.connect() as conn:
+            assert not conn.scalar(select(Artifact.id)) and not conn.scalar(select(PipelineRun.id))
+            assert not conn.scalar(select(Job.id).where(Job.stage == "s2.approval_render"))
+
+
+@pytest.mark.parametrize("change", ["missing", "link", "occupied", "foreign"])
+def test_restage_only_the_bound_attempt(studio, migrated, signal, monkeypatch, change):
+    api, db = studio
+    data = signal[1].read_bytes()
+    monkeypatch.setattr(muse, "_sample", lambda *_: data)
+    url, _, job = start(api, ORIGIN)
+    own, state = interrupt_stage(monkeypatch, migrated, db, job)
+    attempt = state["delivery_attempt"]
+    received = migrated.temp_dir / job / attempt[:8] / f"received-{attempt[8:]}.mp4"
+    if change == "missing":
+        received.rename(received.with_name("received-other.mp4"))
+    if change == "link":
+        with write_transaction(db) as conn:
+            conn.execute(update(Job).where(Job.id == job).values(result=dict(state, delivery_attempt="0"*24)))
+    if change == "occupied":
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_bytes(b"x" * len(data))
+    if change == "foreign":
+        # Identical bytes elsewhere are not evidence of this delivery.
+        foreign = migrated.temp_dir / ("A"*26) / received.parent.name / received.name
+        foreign.parent.mkdir(parents=True)
+        received.rename(foreign)
+        directory = studio_muse.progress.attempt_dir
+        monkeypatch.setattr(studio_muse.progress, "attempt_dir",
+                            lambda s, j, t: foreign.parent if t == attempt else directory(s, j, t))
+    execute(migrated, db, job)
+    view = ok(api.get(url))
+    assert view["state"] == "FAILED" and not view["review"] and not view["recheck"]
+    assert view["counts"] == dict(create=1, status=1, content=1)
+    if change == "occupied":
+        assert own.read_bytes() == b"x" * len(data)
+    else:
+        assert not own.exists()
+    with db.connect() as conn:
+        assert not conn.scalar(select(Artifact.id)) and not conn.scalar(select(PipelineRun.id))
+
+
+@pytest.mark.parametrize("event", ["prior", "rights", "winner"])
+def test_lease_loss_with_an_existing_source(studio, migrated, signal, monkeypatch, event):
+    api, db = studio
+    data = signal[1].read_bytes()
+    monkeypatch.setattr(muse, "_sample", lambda *_: data)
+    if event != "winner":
+        first_url, _, first = start(api, None)
+        execute(migrated, db, first)
+        assert ok(api.get(first_url))["phase"] == "MASTER"
+    url, _, job = start(api, ORIGIN)
+    own, state = interrupt_stage(monkeypatch, migrated, db, job)
+    if event == "winner":
+        first_url, _, first = start(api, None)
+        execute(migrated, db, first)
+        earlier = ok(api.get(first_url))
+        assert earlier["phase"] == "MASTER"
+    else:
+        assert "delivery_attempt" not in state and state["source_id"] == first
+        prior = own.with_name(f"{first}.mp4")
+        if event == "prior":
+            prior.rename(prior.with_suffix(".missing"))
+        else:
+            with write_transaction(db) as conn:
+                conn.execute(update(Artifact).where(Artifact.id == first).values(rights_version=2))
+    execute(migrated, db, job)
+    view = ok(api.get(url))
+    assert not own.exists() and view["counts"] == dict(create=1, status=1, content=1)
+    with db.connect() as conn:
+        assert conn.execute(select(Artifact.id, Artifact.rights_version)).all() == [
+            (first, 2 if event == "rights" else 1)]
+        assert conn.scalars(select(PipelineRun.source_artifact_id)).all() == [first] * (2 if event == "winner" else 1)
+    if event == "winner":
+        assert view["phase"] == "MASTER" and view["review"]["item_id"] != earlier["review"]["item_id"]
+        assert ok(api.get(first_url)) == earlier
+    else:
+        assert view.get("blocking_reason") == "SOURCE_CONFLICT" and not view["review"]
+        assert prior.exists() == (event == "rights")
 
 
 def test_source_replaced_while_waiting_for_the_review_write(studio, migrated, signal, monkeypatch):
