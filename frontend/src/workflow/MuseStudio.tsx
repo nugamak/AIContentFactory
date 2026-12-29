@@ -344,11 +344,15 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
       </Card>}
       {!doc && history.length > 0 && <Card title={t("Сохранённые версии", "Saved versions")}>
         <div className="stack">{history.map(p => {
+          // Identical prompts can belong to different profiles. Include the saved
+          // profile in the link name, independently of the new-test picker.
           const pinned = servers.find(s => s.id === p.server_id);
-          return <div key={p.id}>
-            <Link to={studio(slug, server) + "&doc=" + p.id}>{p.prompt}</Link>
-            {pinned && <div className="field__hint" translate="no">{pinned.model} · {pinned.origin}</div>}
-          </div>;
+          return <Link key={p.id} to={studio(slug, server) + "&doc=" + p.id}>
+            <span>{p.prompt}</span>
+            {server && <div className="field__hint">{pinned ?
+              <span translate="no">{pinned.model} · {pinned.origin}</span> :
+              t("Профиль отсутствует в списке", "Profile not listed")}</div>}
+          </Link>;
         })}</div>
       </Card>}
     </div>
