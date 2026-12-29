@@ -8,6 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
+import { CreativeCatalog } from "./CreativeCatalog";
 import { People } from "./People";
 import { referenceKey } from "./referenceBindings";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
@@ -32,7 +33,6 @@ const shotFields: Record<string, [string,string]> = {
   easing:["Ускорение и замедление","Easing"],camera_direction:["Своя инструкция камеры","Custom camera direction"],lighting_direction:["Своя схема света","Custom lighting"],
   style_direction:["Своя инструкция стиля","Custom art direction"],note:["Дополнительная правка","Additional change"]};
 const basicShotFields = ["scene", "action", "dialogue"];
-const detailLabels:Record<string,string>={category:"Категория",direction:"Направление",duration:"Длительность",easing:"Ход движения",end_pose:"Финал",framing:"Композиция",lens_mm:"Объектив, мм",pace:"Темп",start_pose:"Начало",support:"Поддержка",target:"Объект",mode:"Режим",operation:"Операция",scope:"Область применения",contrast:"Контраст",shadows:"Тени",temperature:"Температура",lighting:"Освещение",motion:"Движение",palette:"Палитра",texture:"Фактура",type:"Тип",cameras:"Камеры",recipe:"Рецепт",style:"Стиль",input_schema:"Контракт ввода",requires:"Реквизиты сцены",output:"Результат",compatibility:"Совместимость"};
 const warnings:Record<string,[string,string]>={
   ...directorWarnings,
   EXACT_FRAME_PAIR_REQUIRED:["Для режима крайних кадров оставьте два изображения — первое и последнее","For first/last mode select exactly the two frame images"],
@@ -53,6 +53,7 @@ const warnings:Record<string,[string,string]>={
 
 function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
+  const {account}=useCurrentAccount();
   const [params,setParams]=useSearchParams();
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
@@ -62,16 +63,21 @@ function Studio({slug}:{slug:string}) {
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
   const [tab,setTab]=useState<Section>(params.get("formats")==="1" ? "workflow" : params.get("tab")==="character"?"character":"camera");
-  const [search,setSearch]=useState("");
-  const [category,setCategory]=useState("");
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [problem,setProblem]=useState("");
   const [position,setPosition]=useState(0);
-  const [selected,setSelected]=useState("");
   const [initialAngle,setInitialAngle]=useState("");
   const [starter,setStarter]=useState("");
   const titleRef=useRef<HTMLInputElement>(null);
+  const shotSelects=useRef<Partial<Record<Kind,HTMLSelectElement|null>>>({});
+  const appliedKind=useRef<Kind|null>(null);
+  useEffect(()=>{
+    const kind=appliedKind.current;
+    if(tab!=="board" || !kind) return;
+    appliedKind.current=null;
+    (kind==="workflow"?titleRef.current:shotSelects.current[kind])?.focus();
+  },[tab]);
   const [compiled,setCompiled]=useState<Compiled|null>(null);
   const [planId,setPlanId]=useState(()=>crypto.randomUUID() as string);
   const [version,setVersion]=useState(0);
@@ -156,7 +162,7 @@ function Studio({slug}:{slug:string}) {
     shots.splice(destination,0,shots.splice(position,1)[0]!);
     setPosition(destination);change({...plan,shots});
   }
-  function navigate(section:Section){setTab(section);setSearch("");setCategory("");setSelected("");}
+  function navigate(section:Section){setTab(section);}
   function apply(card:Card){
     if(card.kind==="workflow"){
       const cams=card.details.cameras as string[];
@@ -165,6 +171,7 @@ function Studio({slug}:{slug:string}) {
       change({...plan,name:plan.name||card.name[lang],goal:plan.goal||card.text[lang],workflow:card.id,shots:moments.map((name,i)=>({...shot(name,actions[i]!),camera:cams[i%cams.length]!,style:String(card.details.style),recipe:String(card.details.recipe)}))});
       setPosition(0)
     }else {editShot({[card.kind==="light"?"light":card.kind]:card.id})}
+    appliedKind.current=card.kind;
     navigate("board");setMessage(t("Карточка применена к раскадровке","Card applied to storyboard"));
   }
   async function compile(save:boolean){
@@ -192,11 +199,6 @@ function Studio({slug}:{slug:string}) {
       : !frozen ? t("Для перехода в Daily сохраните раскадровку.", "Freeze this storyboard to open Daily.") : "";
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
   const timing = durations[current.camera];
-  const cards=lib?.cards.filter(c=>c.kind===tab)??[];
-  const categories=[...new Set(cards.map(c=>String(c.details.category??c.details.mode??c.provenance)))];
-  const visible=cards.filter(c=>(!category||String(c.details.category??c.details.mode??c.provenance)===category)
-    &&(c.name.ru+" "+c.name.en+" "+c.id+" "+c.text[lang]).toLowerCase().includes(search.toLowerCase()));
-  const card=visible.find(c=>c.id===selected)??visible[0];
   const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&validTimes&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()));
   const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
   const originals=originalBriefs(t);
@@ -233,15 +235,8 @@ function Studio({slug}:{slug:string}) {
       } : undefined}/>
       {!showStarter && <p>{t("Сначала сохраните текущую работу и откройте новую раскадровку.", "Save current work and open a new storyboard first.")}</p>}
     </Suspense>}
-    {cards.length>0 && <section className="creative-catalog"><div><div className="creative-filters"><label>{t("Поиск карточек","Find cards")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-      <label>{t("Категория","Category")}<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">{t("Все","All")}</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label></div>
-      <ul aria-label={t("Каталог","Catalog")}>{visible.map(c=><li key={c.id}><button aria-pressed={card?.id===c.id} onClick={()=>setSelected(c.id)}>{c.name[lang]}</button></li>)}</ul>
-      {!visible.length&&<p role="status">{t("По вашему запросу нет карточек.","No cards match your search.")}</p>}</div>
-      {card&&<article><h2>{card.name[lang]}</h2><p>{card.text[lang]}</p><dl><dt>{t("Происхождение","Origin")}</dt><dd>{card.provenance} · v{card.version} · {card.provenance==="factory-original"?t("Авторская карточка Factory","Factory original"):t("Исходная карточка владельца для Factory","Owner-supplied Factory seed")}</dd>
-        {Object.entries(card.details).filter(([k])=>!["slots","exclusions"].includes(k)).map(([k,v])=><div key={k}><dt>{lang==="ru"?(detailLabels[k]??k):k.replaceAll("_"," ")}</dt><dd>{Array.isArray(v)?v.join(", "):String(v)}</dd></div>)}</dl>
-        <p>{t("Текстовое превью. Видеопример отсутствует.","Text preview. No rendered sample.")}</p>
-        <button onClick={()=>exportFile(card.id+".json",card)}>{t("Экспорт карточки","Export card")}</button>
-        <button className="creative-primary" onClick={()=>apply(card)}>{card.kind==="workflow"?t("Применить три сцены","Apply three scenes"):t("Применить к кадру","Apply to shot")}</button></article>}</section>}
+    <CreativeCatalog key={account?.id} accountId={account?.id} cards={lib.cards} tab={tab}
+      lang={lang} t={t} busy={busy} shotNumber={position+1} onApply={apply}/>
     {tab==="board"&&<fieldset disabled={busy} className="creative-panel"><legend>{t("Раскадровка","Storyboard")}</legend>
       <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
@@ -346,7 +341,10 @@ function Studio({slug}:{slug:string}) {
       {timing && <p>{t("Рекомендуемая длительность движения","Suggested camera move duration")} {timing.min_s}–{timing.max_s} {t("с","s")}.{" "}
         <a href={cameraDurations.source}>Camera movement recipes by FXI Studio (fxi.studio)</a>,{" "}
         <a href={cameraDurations.license}>CC BY 4.0</a></p>}
-      {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}<select value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>{lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}</select></label>)}</div>
+      {(["camera","light","style","recipe"] as Kind[]).map(k=><label key={k}>{t(sections[k][0],sections[k][1])}
+        <select ref={node=>{shotSelects.current[k]=node}} value={String(current[k as keyof Shot])} onChange={e=>editShot({[k]:e.target.value})}>
+          {lib.cards.filter(c=>c.kind===k).map(c=><option value={c.id} key={c.id}>{c.name[lang]}</option>)}
+        </select></label>)}</div>
       <details className="creative-advanced">
       <summary>{t("Профессиональные настройки кадра", "Advanced shot settings")}</summary>
       <div className="creative-grid">{Object.entries(shotFields).filter(([key])=>!basicShotFields.includes(key)).map(shotInput)}
