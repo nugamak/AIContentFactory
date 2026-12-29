@@ -1,4 +1,5 @@
 """Local admission of an already checked offline video must never dispatch again."""
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 
@@ -178,6 +179,37 @@ def test_reclaim_does_not_repeat_received_content(studio, migrated, signal, monk
         assert ok(api.post(url + "/run", headers=UI, json=pin))["job_id"] == job
     else:
         assert row.state == "FAILED" and not (row.result or {}).get("review")
+
+
+def test_source_replaced_while_waiting_for_the_review_write(studio, migrated, signal, monkeypatch):
+    api, db = studio
+    url, _, job = start(api, ORIGIN)
+    probes = local_timeout(monkeypatch, signal)
+    swapped = []
+
+    @contextmanager
+    def delayed_write(engine):
+        # Model a same-size replacement becoming visible as the final writer
+        # acquires the lock. No timing assumptions or sleeping in CI.
+        with write_transaction(engine) as conn:
+            if len(probes) == 2 and not swapped:
+                path = probes[-1]
+                data = path.read_bytes()
+                other = path.with_suffix(".other")
+                other.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+                other.replace(path)
+                swapped.append(path)
+            yield conn
+
+    monkeypatch.setattr(studio_muse, "write_transaction", delayed_write)
+    execute(migrated, db, job)
+    view = ok(api.get(url))
+    assert swapped == [probes[-1]] and view["counts"] == dict(create=1, status=1, content=1)
+    assert view.get("blocking_reason") == "SOURCE_CONFLICT" and not view["review"]
+    assert ledger(db, job).output_sha256 == sha256(signal[1].read_bytes()).hexdigest()
+    with db.connect() as conn:
+        assert not conn.scalar(select(Artifact.id)) and not conn.scalar(select(PipelineRun.id))
+        assert not conn.scalar(select(Job.id).where(Job.stage == "s2.approval_render"))
 
 
 @pytest.mark.parametrize("event", ["stable", "rights", "winner"])

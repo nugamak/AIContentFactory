@@ -806,7 +806,6 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
             retry = True
             continue
         ctx.check_cancelled()
-        _checked_source(paths, account, source_id, receipt)
         with write_transaction(ctx.engine) as conn:
             job, call = _delivery_call(conn, ctx, inputs, op, receipt)
             if job.result != pin:
@@ -817,6 +816,11 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
                 continue
             if winner != existing:
                 daily.fail("MUSE_SOURCE_CHANGED")
+            # The file can change while waiting for the writer. Only rehash
+            # the bounded source here, never run the media probe under lock.
+            _checked_source(paths, account, source_id, receipt)
+            ctx.check_cancelled()
+            daily._fenced(conn, ctx.lease)
             return _bind_source(conn, job, call, existing, rel, media, receipt, inputs)
     daily.fail("MUSE_SOURCE_CHANGED")
 
