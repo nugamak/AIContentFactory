@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { HomeGuide, useHomeGuide } from "../guide/HomeGuide";
 import { designPreview } from "../layout/QuickAccounts";
 import { Activity, CalendarDays, CircleAlert, Clapperboard, Cpu, HardDrive, ListOrdered, MemoryStick, MonitorCog, Plug, Server, Users, Wallet } from "lucide-react";
@@ -369,8 +370,16 @@ export function Dashboard() {
   const jobs = useJobs(8);
   const monitor = params.has("control") ? params.get("control") === "1" : designPreview;
   const { t, lang } = useI18n();
-  const { accounts, target } = useCurrentAccount();
-  const productionAccount = accounts.find((account) => account.slug === target);
+  const { accounts, accountsStatus, target } = useCurrentAccount();
+  // A denied refresh can keep the previous list in the query cache.
+  const productionAccount = accountsStatus === "success" ? accounts.find(account => account.slug === target) : undefined;
+  const accountsLink = useRef<HTMLAnchorElement>(null);
+  const shortcutFocused = useRef(false);
+  useLayoutEffect(() => {
+    if (accountsStatus === "error" && shortcutFocused.current && document.activeElement === document.body)
+      accountsLink.current?.focus({ preventScroll: true });
+    shortcutFocused.current = false;
+  }, [accountsStatus]);
   const fmt = useFmt();
   const d = t.dashboard;
   return (
@@ -382,19 +391,24 @@ export function Dashboard() {
           </ButtonLink>
           <a className="btn btn--ghost" href={`/landing?lang=${lang}`}>{d.productGuide}</a></div>} />
       {monitor && <ControlCenter />}
-      <section className="studio-start" aria-labelledby="studio-start-title">
+      <section className="studio-start" aria-labelledby="studio-start-title"
+        onFocusCapture={event => { shortcutFocused.current = !!event.target.closest(".studio-start__account, .home-guide"); }}
+        onBlurCapture={event => { if (event.relatedTarget) shortcutFocused.current = false; }}>
         <div>
           <h2 id="studio-start-title">{d.production}</h2>
           <p>{d.productionDesc}</p>
         </div>
         <div className="btn-row">
-          <ButtonLink to="/accounts" icon={<Users />} variant={target ? "default" : "primary"}>{t.nav.items.accounts}</ButtonLink>
+          <ButtonLink ref={accountsLink} to="/accounts" icon={<Users />} variant={productionAccount ? "default" : "primary"}>{t.nav.items.accounts}</ButtonLink>
           <ButtonLink to="/providers" icon={<Cpu />}>{t.nav.items.providers}</ButtonLink>
           {!monitor && <button type="button" className="btn guide-toggle" role="switch" aria-checked={enabled} onClick={toggle}>
             <span aria-hidden="true" />{d.guideToggle}
           </button>}
         </div>
-        {enabled && !monitor && <HomeGuide key={productionAccount?.id ?? "none"} account={productionAccount}
+        {accountsStatus === "error" && <p role="alert">{lang === "ru"
+          ? "Не удалось проверить доступ к аккаунтам. Ссылки появятся после обновления списка."
+          : "Could not verify account access. Shortcuts will return when the account list refreshes."}</p>}
+        {enabled && !monitor && accountsStatus === "success" && <HomeGuide key={productionAccount?.id ?? "none"} account={productionAccount}
           jobs={jobs.data?.jobs} updated={jobs.dataUpdatedAt} />}
         {productionAccount && <div className="studio-start__account">
           <p>{lang === "ru" ? "Рабочий аккаунт" : "Production account"} <strong>{productionAccount.name}</strong></p>

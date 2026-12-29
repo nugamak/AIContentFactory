@@ -4,6 +4,43 @@ const probe = "/api/workers?gpu_only=true";
 const robot = (page: Page) => page.locator(".home-guide .kd-bot");
 const toggle = (page: Page) => page.locator(".studio-start [role=switch]");
 
+for (const [lang, width] of [["ru", 320], ["en", 1440]] as const) {
+  test("Home shortcuts drop the cached account when access is lost · " + lang, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.install();
+    const writes: string[] = [];
+    let denied = false;
+    page.on("request", req => { if (req.method() !== "GET") writes.push(req.method()); });
+    await page.route("**/api/accounts", route => denied
+      ? route.fulfill({ status: 403, json: { detail: "PRIVATE_ERROR" } })
+      : route.continue());
+    await home(page, lang);
+    const section = page.locator(".studio-start");
+    const accounts = section.locator('a[href="/accounts"]');
+    const review = section.locator('a[href="/a/gaming/review"]');
+    const providers = section.locator('a[href="/providers"]');
+    await toggle(page).press("Space");
+    await expect(robot(page)).toHaveAccessibleName(/gaming/i);
+    await (lang === "ru" ? robot(page) : review).focus();
+    denied = true;
+    await page.clock.fastForward(10_300);
+    await expect(section.locator('a[href^="/a/"]')).toHaveCount(0);
+    await expect(section).not.toContainText(/gaming|PRIVATE_ERROR/i);
+    await expect(robot(page)).toHaveCount(0);
+    await expect(section.getByRole("alert")).toBeVisible();
+    await expect(accounts).toBeFocused();
+    await expect(toggle(page)).toBeChecked();
+    await providers.focus();
+    denied = false;
+    await page.clock.fastForward(10_300);
+    await expect(review).toBeVisible();
+    await expect(robot(page)).toHaveAccessibleName(/gaming/i);
+    await expect(providers).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+}
+
 async function home(page: Page, language: string) {
   await page.route("**/api/ui/preferences", route => route.fulfill({ json: { language } }));
   await page.addInitScript(() => localStorage.setItem("aicf.account", "gaming"));
