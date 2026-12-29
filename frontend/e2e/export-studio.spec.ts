@@ -377,9 +377,13 @@ for(const lang of ["ru","en"]) test(`FIXTURE Daily job opens just its confirmed 
   const open=details.locator('a[href^="/a/gaming/review?"]');
   let checks=0;
   let fail=false;
-  await page.route("**"+path+"/run?*",route=>{
+  let hold=false;
+  let reply!:()=>void;
+  const pendingFailure=new Promise<void>(resolve=>{reply=resolve;});
+  await page.route("**"+path+"/run?*",async route=>{
     expect(route.request().method()).toBe("GET");
     checks++;
+    if(hold)await pendingFailure;
     return route.fulfill(fail ? {status:503,json:{}} : {json:run});
   });
   const queued={id:job,stage:"creative.daily.assembly",account_id:run.account_id,resource_class:"CPU",
@@ -395,12 +399,23 @@ for(const lang of ["ru","en"]) test(`FIXTURE Daily job opens just its confirmed 
   await expect(open).toHaveCount(0);
   const retry=details.getByRole("button",{name:lang==="ru"?"Проверить ещё раз":"Check again"});
   const failedChecks=checks;
-  await retry.press("Enter");
-  await expect.poll(()=>checks).toBe(failedChecks+1);
+  // Seeing a GET start does not mean its 503 has reached the page. Wait for
+  // the pending state before checking focus on the newly mounted retry.
+  hold=true;
+  try {
+    await retry.press("Enter");
+    await expect.poll(()=>checks).toBe(failedChecks+1);
+    await expect(details.getByText(lang==="ru"?"Проверяем версию…":"Checking version…")).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    expect(checks).toBe(failedChecks+1);
+  } finally {hold=false;reply();}
   await expect(retry).toBeFocused();
+  await expect(retry).toBeEnabled();
   fail=false;
   await retry.press("Enter");
   await expect(open).toHaveAttribute("href",master);
+  expect(checks).toBe(failedChecks+2);
   await expect(open).toBeFocused();
   await expect(details.getByRole("link",{name:/Workflow Studio/})).toHaveAttribute("href",selected);
   await open.press("Enter");
