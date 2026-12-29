@@ -7,6 +7,7 @@ import psutil
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from factory.backend.ai.contract import FailureKind
 from factory.backend.api.routes import creative
 from factory.backend.core import ffmpeg
 from factory.backend.core.ids import hash_payload, new_ulid, sha256_hex, utcnow
@@ -270,7 +271,19 @@ def _conflict_call(call):
             and call.output_sha256 is None)
 
 
-def _blocking_reason(job, call, operation, phase):
+def _media_result(call_id):
+    return {"phase": "CHECK_REQUIRED", "invalid_media_call_id": call_id}
+
+
+def _invalid_media(job, call, inputs):
+    return (job.result == _media_result(call.id) and call.state == "OUTCOME_UNKNOWN"
+            and call.error_class == FailureKind.INVALID_OUTPUT.value and call.finished_at is not None
+            and call.request_id == call.id and call.prompt_sha256 == sha256_hex(inputs["prompt"].encode())
+            and not call.success and call.output_sha256 is None
+            and (call.actual_cost_micros, call.actual_cost_currency) == (0, "USD"))
+
+
+def _blocking_reason(job, call, operation, phase, inputs):
     """Project only a corroborated cause after the job, call and any operation were verified."""
     data = job.result or {}
     if data.get("phase") == "SOURCE_CONFLICT":
@@ -287,6 +300,9 @@ def _blocking_reason(job, call, operation, phase):
             and operation and call.provider == server_video.PROVIDER
             and call.state == "DEFINITE_FAILURE" and call.error_class == "REJECTED"):
         return "PROVIDER_REJECTED"
+    if (phase == "CHECK_REQUIRED" and job.last_error == "PermanentJobError: MUSE_MEDIA_MISMATCH"
+            and operation and _invalid_media(job, call, inputs)):
+        return "MEDIA_INVALID"
     return None
 
 
@@ -340,7 +356,7 @@ def read(engine, slug, doc=None):
         elif op and not data.get("review") and job.state in ("FAILED", "CANCELLED", "DEAD_LETTER"):
             phase = "CHECK_REQUIRED"
         _check_result(conn, account, job, data)
-        reason = _blocking_reason(job, call, op, phase)
+        reason = _blocking_reason(job, call, op, phase, plan.payload["input"])
         recheck_info = None
         if (op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
                 and data.get("phase") == "POLLING"):
@@ -401,9 +417,16 @@ def _session():
     return hash_payload([parent.pid, parent.create_time()])
 
 
-def _resume_call(conn, job):
-    # A worker may have exited after committing the refusal but before Queue.fail.
+def _resume_call(conn, job, inputs):
+    # A worker may have exited after committing the receipt but before Queue.fail.
     call = _call(conn, job.account_id, job.id)
+    if ("invalid_media_call_id" in (job.result or {})
+            or (call and call.error_class == FailureKind.INVALID_OUTPUT.value)):
+        op = (call.provider_meta or {}).get("id") if call else None
+        if (op and _invalid_media(job, call, inputs) and _matches(call, job, inputs)
+                and _accepted(conn, job, op)):
+            raise PermanentJobError("MUSE_MEDIA_MISMATCH")
+        daily.fail("MUSE_OUTCOME_UNKNOWN")
     if call and call.state == "DEFINITE_FAILURE":
         raise PermanentJobError("MUSE_PROVIDER_FAILED")
     return call
@@ -444,7 +467,7 @@ def _operation_conflict(conn, job, operation):
 def _dispatch(ctx, tools):
     with write_transaction(ctx.engine) as conn:
         job, inputs = _bound(conn, ctx)
-        call = _resume_call(conn, job)
+        call = _resume_call(conn, job, inputs)
         if call:
             # Reclaim rewrites last_error. Only the exact pair committed at acknowledgment
             # can restore the conflict. A missing ID or BAD_RESPONSE alone is ambiguous.
@@ -605,7 +628,7 @@ def _attach(ctx, tools, paths, inputs, op):
     prompt_hash = sha256_hex(inputs["prompt"].encode())
     try:
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
-    except muse.OperationFailed as exc:
+    except (muse.OperationFailed, muse.MediaMismatch) as exc:
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
             job, call = _attachment_call(conn, ctx, inputs, op)
@@ -618,13 +641,23 @@ def _attach(ctx, tools, paths, inputs, op):
                 daily.fail("MUSE_OPERATION_CHANGED")
             # Only the free simulator has known billing. A failed video alone
             # cannot release a paid reservation or establish the actual charge.
-            if (call.provider != exc.provider or call.provider not in (muse.PROVIDER, server_video.PROVIDER)
+            reported_by = exc.provider if isinstance(exc, muse.OperationFailed) else provider.provider
+            if (call.provider != reported_by or call.provider not in (muse.PROVIDER, server_video.PROVIDER)
                     or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
                     or call.prompt_sha256 != prompt_hash or call.output_sha256 is not None
                     or (call.state, call.error_class) != expected):
                 daily.fail("MUSE_OPERATION_CHANGED")
+            if isinstance(exc, muse.MediaMismatch):
+                if call.request_id != call.id or (call.finished_at is None) != (call.state == "SUBMITTING"):
+                    daily.fail("MUSE_OPERATION_CHANGED")
+                # The download completed. Remember the local validation result even
+                # when it replaces a timeout during the one explicit check.
+                outcome, kind = "OUTCOME_UNKNOWN", FailureKind.INVALID_OUTPUT
+                conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=_media_result(call.id)))
+            else:
+                outcome, kind = "DEFINITE_FAILURE", exc.kind
             conn.execute(calls.update().where(calls.c.id == call.id).values(
-                state="DEFINITE_FAILURE", success=False, finished_at=utcnow(), error_class=exc.kind.value))
+                state=outcome, success=False, finished_at=utcnow(), error_class=kind.value))
         raise PermanentJobError(str(exc)) from None
     ctx.check_cancelled()
     try:
@@ -756,7 +789,7 @@ def _recheck_once(ctx, tools, paths):
     ctx.check_cancelled()
     with write_transaction(ctx.engine) as conn:
         job, inputs = _bound(conn, ctx)
-        call = _resume_call(conn, job)
+        call = _resume_call(conn, job, inputs)
         operation = job.result["recheck_id"]
         if (job.result["phase"] != "RECHECK_QUEUED" or not call or not operation
                 or (call.provider_meta or {}).get("id") != operation or not _accepted(conn, job, operation)
