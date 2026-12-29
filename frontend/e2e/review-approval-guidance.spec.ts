@@ -12,6 +12,84 @@ media.write("data", 36); media.writeUInt32LE(media.length - 44, 40);
 const f = reviewFixture();
 const approve = (page: Page) => page.getByRole("button", { name: "Approve master", exact: true });
 const hint = (page: Page) => page.locator(".review-approval-guidance");
+
+for (const outcome of ["ru", "en", "replaced", "denied"]) {
+  test("FIXTURE retry an exact master after a media failure · " + outcome, async ({ page }) => {
+    const ru = outcome === "ru";
+    await page.setViewportSize({ width: ru ? 320 : 1440, height: 900 });
+    const data = fixtureResponses();
+    data["/api/ui/preferences"] = { language: ru ? "ru" : "en" };
+    const inbox = data["/api/accounts/gaming/review/inbox"] as { runs: { items: unknown[] }[] };
+    const render = { state: "READY", artifact_id: "original", edit_version_id: f.edit.version!.id };
+    inbox.runs[0]!.items[0] = { ...f.item, kind: "WHOLE_COMPOSITION", approval_render: render };
+    const url = "/a/gaming/review?run=fixture-run&clip=" + f.item.id +
+      "&exportEdit=" + f.edit.version!.id + "&exportMaster=original";
+    const src = f.path + "/approval-renders/original";
+    const writes: string[] = [], sources: string[] = [];
+    let checking = false, checks = 0, release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), ru ? "ru" : "en");
+    await page.route("**/api/**", async route => {
+      const req = route.request(), path = new URL(req.url()).pathname;
+      if (req.method() !== "GET") { writes.push(path); return route.abort(); }
+      if (path === f.path + "/approval-render") {
+        if (checking) {
+          checks++;
+          await gate;
+          if (outcome === "denied") return route.fulfill({ status: 403, json: {} });
+          if (outcome === "replaced") render.artifact_id = "other";
+        }
+        return route.fulfill({ json: { item_version: 1, approval_render: render } });
+      }
+      if (path.startsWith(f.path + "/approval-renders/")) {
+        sources.push(path);
+        return route.fulfill(sources.length === 1 ? { status: 503 } : { contentType: "audio/wav", body: media });
+      }
+      return route.fulfill(path in data ? { json: data[path] } : { status: 404 });
+    });
+    await page.goto(url);
+    const player = page.locator(".review-video video");
+    const retry = page.getByRole("button", { name: ru ? "Загрузить снова" : "Retry loading", exact: true });
+    const decision = page.getByRole("button", { name: ru ? "Одобрить master" : "Approve master", exact: true });
+    const download = page.locator(".review-player-panel a[download]");
+    await expect(page.locator(".review-video__empty")).toBeVisible();
+    await expect(download).toHaveCount(0);
+    await expect(decision).toBeDisabled();
+    await expect(retry).toBeVisible();
+    checking = true;
+    try {
+      await retry.press("Enter");
+      await expect.poll(() => checks).toBeGreaterThan(0);
+      await retry.press("Enter");
+      await expect(retry).toBeDisabled();
+      expect(sources).toEqual([src]);
+    } finally { release(); }
+    if (outcome === "denied" || outcome === "replaced") {
+      await expect(page.getByText(/selected edit or master is unavailable/)).toBeVisible();
+      await expect(player).toHaveCount(0);
+      await expect(download).toHaveCount(0);
+      expect(sources).toEqual([src]);
+    } else {
+      await expect(player).toBeFocused();
+      await expect(player).toHaveAttribute("src", src);
+      await expect(download).toHaveAttribute("href", src);
+      await expect(decision).toBeDisabled();
+      await player.evaluate(v => (v as HTMLVideoElement).play());
+      await expect(decision).toBeEnabled();
+      await player.dispatchEvent("error");
+      await expect(retry).toBeFocused();
+      await expect(decision).toBeDisabled();
+      await retry.press("Space");
+      await expect(player).toBeFocused();
+      await expect(decision).toBeDisabled();
+      await expect.poll(() => sources).toEqual([src, src, src]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    expect(new URL(page.url()).search).toBe(url.slice(url.indexOf("?")));
+    expect(writes).toEqual([]);
+  });
+}
+
 async function setup(page: Page, state = "READY", mismatch = false) {
   const data = fixtureResponses();
   let artifact = "fixture-master";
