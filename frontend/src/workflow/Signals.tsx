@@ -1,4 +1,6 @@
-import { memo, useEffect, useRef, type RefObject } from "react";
+import { createContext, memo, useContext, useEffect, useRef, type RefObject } from "react";
+import { Link } from "react-router-dom";
+import type { exportOrigin } from "../review/ExportOrigin";
 import { BaseEdge, getSmoothStepPath, type Edge, type EdgeProps } from "@xyflow/react";
 import { transfers, type Frame, type Phase } from "./executionFrame";
 import type { Text } from "./graph";
@@ -13,13 +15,21 @@ const statuses = {
   reused:[RefreshCcw,"Готовый результат","Reused result"]
 } as const;
 
+export const QueueOrigin = createContext<{
+  state:ReturnType<typeof exportOrigin>;
+  remember:(e:React.MouseEvent<HTMLAnchorElement>,to:string)=>void;
+} | undefined>(undefined);
+
 export function StageLabel({phase,t,href,detail}:{phase:Phase;t:Text;href?:string;detail?:string}){
+  const origin=useContext(QueueOrigin);
   const [Icon,ru,en]=statuses[phase];
   const text=<><Icon size={14} aria-hidden/>{t(ru,en)}</>;
+  const title=t("Задание в очереди","Queue job");
+  const link={title, "aria-label":title+" · "+(detail||t(ru,en)),className:"nodrag nopan nokey"};
   return <span title={detail} className="wf-state">{text}
-    {href && <a href={href} title={t("Задание в очереди","Queue job")}
-      aria-label={t("Задание в очереди","Queue job")+" · "+(detail||t(ru,en))}
-      className="nodrag nopan nokey"><ListOrdered size={16}/></a>}
+    {href && (origin && phase!=="reused" ?
+      <Link to={href} state={origin.state} onClick={e=>origin.remember(e,href)} {...link}><ListOrdered size={16}/></Link> :
+      <a href={href} {...link}><ListOrdered size={16}/></a>)}
   </span>;
 }
 

@@ -926,6 +926,13 @@ button.card:hover {
   .queue-job-table [data-assembly=true] td[colspan] { display:block; }
 }
 
+.queue-export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.queue-export .btn { max-width: 100%; white-space: normal; height: auto; min-height: 36px; }
 .queue-job-details {
   max-inline-size: 100cqi;
   position: sticky;

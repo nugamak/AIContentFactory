@@ -3,6 +3,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { PreparedXJob } from "./PreparedXJob";
+import { DailyJobResult, isDailyExport } from "./DailyJobResult";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
 import type { Job, JobState, UploadObservation } from "../api/types";
 import { ConfirmButton } from "../components/ConfirmButton";
@@ -141,6 +142,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   const postId = xPost && job.state === "COMPLETED" && result?.phase === "POST_CONFIRMED"
     && typeof result.post_id === "string" && /^[1-9][0-9]{0,18}$/.test(result.post_id) ? result.post_id : null;
   const muse = job.stage === MUSE_STAGE;
+  const dailyExport = isDailyExport(job.stage);
   const showUploadOutcome = xPost || socialMock || (upload && (job.state === "PUBLISH_STATUS_UNKNOWN" || job.state === "COMPLETED"));
   const mediaUnknown = job.state === "PUBLISH_STATUS_UNKNOWN" && typeof result?.inflight === "string"
     && ["INITIALIZE", "APPEND", "FINALIZE"].includes(result.inflight);
@@ -214,7 +216,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!muse && !showUploadOutcome && job.result && (
+        {dailyExport && job.state === "COMPLETED" && <DailyJobResult job={job} slug={accountSlug}/>}
+        {!dailyExport && !muse && !showUploadOutcome && job.result && (
           <div>
             <span className="eyebrow">{x.result}</span>
             <pre className="mono" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap", fontSize: "var(--fs-xs)", color: "var(--text-2)" }} translate="no">
@@ -222,11 +225,7 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
             </pre>
           </div>
         )}
-        {!muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">
-          {job.stage === "creative.daily.assembly" && job.state === "COMPLETED"
-            ? lang === "ru" ? "Проверьте сборку в Daily или Workflow Studio." : "Check the edit in Daily or Workflow Studio."
-            : x.noResult}
-        </span>}
+        {!dailyExport && !muse && !showUploadOutcome && !job.last_error && !job.result && <span className="faint">{x.noResult}</span>}
       </div>
     </div>
   );
@@ -277,7 +276,7 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
             <JobStepper compact label={job.stage} steps={stepsFor(pipeline, job.pipeline_step, stepStateFor(job.state), stageLabel)} />
           ) : (
             <Chip>{job.stage === MUSE_STAGE ? (lang === "ru" ? "Видео · MOCK" : "Video · MOCK")
-              : job.stage === "creative.daily.assembly" ? stageLabel(job.stage) : x.diagnostic}</Chip>
+              : isDailyExport(job.stage) ? stageLabel(job.stage) : x.diagnostic}</Chip>
           )}
         </td>
         <td>
@@ -425,7 +424,7 @@ export function Queue() {
           >
             {() => (
               <div className="table-wrap queue-job-table">
-                <table className="table" data-assembly={!!requestedJob && visible.length===1 && visible[0]?.stage==="creative.daily.assembly"}>
+                <table className="table" data-assembly={!!requestedJob && visible.length===1 && isDailyExport(visible[0]!.stage)}>
                   <thead>
                     <tr>
                       <th aria-label={x.expand} />

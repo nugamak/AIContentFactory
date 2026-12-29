@@ -1,48 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, ListOrdered, Play, RefreshCw } from "lucide-react";
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { ListOrdered, Play, RefreshCw } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
-import { Button, ButtonLink } from "../components/primitives";
+import { Button } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 import { useLocalCopy } from "../pages/socialTools";
-import type { RenderStatus } from "../review/types";
+import { Checking, ResultLink, ReviewTarget, renderKey, useRememberResult, type Verified, type ReportMaster } from "./ExportTarget";
 import { exportOrigin } from "../review/ExportOrigin";
 import { allowed, matchesTrace, runExport, sendWhole, useExportTools, useExportTrace, type EditPin, type Execution } from "./exportRun";
 
 import { RunMap } from "./RunMap";
+import { QueueOrigin } from "./Signals";
 import { exportFrame } from "./executionFrame";
 import { CopyGraph } from "./GraphBinding";
 
 type Props={account:Account; path:string; pin:EditPin; locked:boolean};
 type Receipt={sha256:string; size_bytes:number; workflow:EditPin; audio:"silent_aac"|"recorded_narration"|"take_dialogue_mix"};
-type Verified={artifact:string;item:string;edit:string;url:string};
-type ReportMaster=(media:Verified|undefined)=>void;
-type Review=NonNullable<Execution["review"]>;
-
-// Keep only the last trip in this tab. The same account can have multiple
-// history entries with different exports and two distinct queue jobs.
-let departure: { key: string; to: string } | undefined;
-function ResultLink(props: React.ComponentProps<typeof ButtonLink>) {
-  const { key } = useLocation();
-  const back = useNavigationType() === "POP";
-  return <ButtonLink {...props} onClick={e => {
-    if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
-      departure = { key, to: props.to };
-  }} ref={link => {
-    if (!link || !back || departure?.key !== key || departure.to !== props.to) return;
-    departure = undefined;
-    if (document.activeElement === document.body || document.activeElement?.id === "main")
-      link.focus();
-  }}/>;
-}
 const receiptKey=(assembly:string,pin:EditPin,job:string)=>["studio-receipt",assembly,pin.sha256,job];
-const renderKey=(slug:string,review:Review)=>["studio-render",slug,review.item_id,review.edit_version_id];
-
 export function ExportExecution({account, path, pin, locked}:Props) {
   const {slug} = account;
+  const [params] = useSearchParams();
+  const { remember } = useRememberResult();
   const t = useLocalCopy();
   const {t:messages} = useI18n();
   const trace = useExportTrace(path,pin);
@@ -108,14 +89,14 @@ export function ExportExecution({account, path, pin, locked}:Props) {
         "The job could not be verified against this version. Refresh its status.")}</p> :
       result.run_id && result.state!=="NOT_STARTED" ? <>
         <p role="status">{progress && t("Экспорт · ","Export · ")}{messages.enums.jobState[result.state]} · {t("Попыток","Attempts")} {result.attempts}</p>
-        <ResultLink icon={<ListOrdered />} to={"/queue?"+new URLSearchParams({account:slug,job:result.run_id})}>
+        <ResultLink icon={<ListOrdered />} state={exportOrigin(result,params.get("before"))} to={"/queue?"+new URLSearchParams({account:slug,job:result.run_id})}>
           {t("Открыть задание экспорта","Open export job")} v{pin.version}
         </ResultLink>
         {progress && <>
           <p role="status">Review · {messages.enums.jobState[progress.state]} · {
             progress.phase==="ASSEMBLY" ? t("Сборка","Edit") :
             progress.phase==="MASTER" ? t("Создание мастера","Master render") : t("Мастер","Master")}</p>
-          <ResultLink icon={<ListOrdered />} to={"/queue?"+new URLSearchParams({account:slug,job:progress.job_id})}>
+          <ResultLink icon={<ListOrdered />} state={exportOrigin(result,params.get("before"))} to={"/queue?"+new URLSearchParams({account:slug,job:progress.job_id})}>
             {t("Задание передачи в Review","Review handoff job")} v{pin.version}
           </ResultLink>
         </>}
@@ -132,14 +113,12 @@ export function ExportExecution({account, path, pin, locked}:Props) {
       onKeyDown={e=>{ if(e.key==="Enter" && e.repeat)e.preventDefault(); }} onClick={()=>void refreshStatus()}>
       {reading ? t("Обновляем статус…","Refreshing status…") : t("Обновить статус","Refresh status")}
     </Button>
-    {pin.graph && frame && <RunMap title={account.name+" · v"+pin.version+" · "+pin.sha256.slice(0,10)}
-      t={t} graph={pin.graph.data} frame={frame} offline={trace.isError}/>}
+    {pin.graph && frame && <QueueOrigin.Provider value={fresh && !trace.isError ?
+      {state:exportOrigin(result,params.get("before")),remember} : undefined}>
+      <RunMap title={account.name+" · v"+pin.version+" · "+pin.sha256.slice(0,10)}
+        t={t} graph={pin.graph.data} frame={frame} offline={trace.isError}/>
+    </QueueOrigin.Provider>}
   </>;
-}
-
-function Checking() {
-  const t = useLocalCopy();
-  return <p role="status">{t("Проверяем версию…","Checking version…")}</p>;
 }
 
 function Start({account,path,pin,locked,dailyHref,onRun,refresh}:Props & {dailyHref:string; onRun:(job:{job_id:string;review_job_id?:string})=>void; refresh:()=>Promise<unknown>}) {
@@ -246,34 +225,4 @@ function Completed({path,pin,result,locked,refresh,report}:{report:ReportMaster;
         action={t("Весь ролик в Review","Send whole video to Review")}
         submit={async()=>{await sendWhole(assembly,job,receipt);}}/>}
   </>;
-}
-
-export function ReviewTarget({slug,review,expected,report,origin}:{report?:ReportMaster;slug:string;review:Review;expected?:string;origin?:Execution}) {
-  const t = useLocalCopy();
-  const path = "/api/accounts/"+encodeURIComponent(slug)+"/content-items/"+encodeURIComponent(review.item_id);
-  const master = useQuery({queryKey:renderKey(slug,review),gcTime:0,retry:false,
-    queryFn:({signal})=>api<{approval_render:RenderStatus}>(path+"/approval-render","GET",undefined,{signal}),
-    refetchInterval:q=>["QUEUED","RUNNING","RETRYING"].includes(q.state.data?.approval_render.state??"") ? 4000 : false});
-  const status=master.data?.approval_render;
-  const mismatch=master.isError || !status || !review.run_id || !review.item_id || !review.edit_version_id ||
-    (expected && (status.state!=="READY" || status.artifact_id!==expected)) ||
-    (status.edit_version_id && status.edit_version_id!==review.edit_version_id) ||
-    (status.state==="READY" && (!status.artifact_id || status.edit_version_id!==review.edit_version_id));
-  useEffect(()=>{
-    if(!report || !expected || mismatch)return;
-    report({artifact:expected,item:review.item_id,edit:review.edit_version_id,
-      url:path+"/approval-renders/"+encodeURIComponent(expected)});
-    return ()=>report(undefined);
-  },[report,expected,mismatch,review.item_id,review.edit_version_id,path]);
-  if(master.isPending)return <Checking/>;
-  if(master.isError)return <p role="alert">{t("Не удалось загрузить статус мастера Review. Повторите проверку.",
-    "Could not load the Review master status. Check again.")}</p>;
-  if(mismatch)
-    return <p role="alert">{t("Не удалось подтвердить версию Review.","Review version could not be verified.")}</p>;
-  const target=new URLSearchParams({run:review.run_id, clip:review.item_id, exportEdit:review.edit_version_id});
-  if(status.state==="READY")target.set("exportMaster",status.artifact_id!);
-  return <ResultLink icon={<Clapperboard />} to={accountPath(slug,"review")+"?"+target}
-    state={origin && status.state==="READY" ? exportOrigin(origin) : undefined}>
-    {status.state==="READY" ? t("Открыть мастер в Review","Open master in Review") : t("Открыть выпуск в Review","Open entry in Review")}
-  </ResultLink>;
 }
