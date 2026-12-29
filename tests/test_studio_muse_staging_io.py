@@ -89,3 +89,38 @@ def test_staging_io_is_local_and_bounded(studio, migrated, signal, monkeypatch, 
             if event == "twice":
                 assert conn.scalar(select(Job.last_error).where(Job.id == job)) == "PermanentJobError: MUSE_STAGE_NO_SPACE"
         assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
+
+
+@pytest.mark.parametrize("held", ["resume", "probe", "commit"])
+def test_locked_source_recheck_keeps_paths_out_of_queue(studio, migrated, signal, monkeypatch, held):
+    api, db = studio
+    data = signal[1].read_bytes()
+    monkeypatch.setattr(muse, "_sample", lambda *_: data)
+    url, _, job = start(api, ORIGIN)
+    actual_hash, checks = whole_review.sha256_file, []
+
+    def locked(path):
+        assert path.stem == job and path.read_bytes() == data
+        checks.append(path)
+        # Reproduce a file held across retries, or first locked at either later check.
+        if held == "resume" or len(checks) == (2 if held == "probe" else 3):
+            error = PermissionError(errno.EACCES, "private location", str(path))
+            error.winerror = 32
+            raise error
+        return actual_hash(path)
+
+    monkeypatch.setattr(whole_review, "sha256_file", locked)
+    execute(migrated, db, job)
+    if held == "resume":
+        assert ok(api.get(url))["state"] == "RETRY_SCHEDULED"
+        monkeypatch.setattr(studio_muse, "_provider", lambda *_: pytest.fail("unexpected provider access"))
+        execute(migrated, db, job)
+    view = ok(api.get(url))
+    assert view["state"] == "FAILED" and not view["review"]
+    assert view["counts"] == dict(create=1, status=1, content=1)
+    assert len(checks) == (3 if held == "commit" else 2)
+    assert ledger(db, job).state == "SUCCESS"
+    assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
+    with db.connect() as conn:
+        assert not conn.scalar(select(Artifact.id)) and not conn.scalar(select(PipelineRun.id))
+        assert conn.scalar(select(Job.last_error).where(Job.id == job)) == "PermanentJobError: MUSE_LOCAL_IO"

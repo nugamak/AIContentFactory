@@ -627,6 +627,14 @@ def check_origin(conn, account, payload, source, run_id):
         daily.fail("MUSE_SOURCE_CHANGED")
 
 
+def _fail_io(ctx, exc, code):
+    """Keep the original retry classification without persisting an OS path."""
+    ctx.check_cancelled()
+    if classify(exc) == ErrorClass.TRANSIENT:
+        raise TransientJobError(code) from None
+    raise PermanentJobError(code) from None
+
+
 def _attach(ctx, tools, paths, inputs, op):
     provider = _provider(ctx, tools, inputs)
     # The progress directory uses only the timestamp prefix of the lease.
@@ -637,12 +645,7 @@ def _attach(ctx, tools, paths, inputs, op):
         target = _received_path(ctx, attempt)
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
     except OSError as exc:
-        # No verified receipt yet. Preserve Queue's I/O classification without
-        # recording the temporary path or granting a new local recovery.
-        ctx.check_cancelled()
-        if classify(exc) == ErrorClass.TRANSIENT:
-            raise TransientJobError("MUSE_RECEIVE_IO") from None
-        raise PermanentJobError("MUSE_RECEIVE_IO") from None
+        _fail_io(ctx, exc, "MUSE_RECEIVE_IO")
     except (muse.OperationFailed, muse.MediaMismatch) as exc:
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
@@ -711,6 +714,10 @@ def _admit(ctx, tools, paths, inputs, op, receipt, attempt=None):
                 _source_path(paths, ctx.payload["account"], ctx.lease.job_id)
             _stage_delivery(ctx, paths, existing, data, receipt, recovering=False)
         return _local_review(ctx, tools, paths, inputs, op, receipt, resume=attempt is None)
+    except OSError as exc:
+        # A source can become unreadable after the move, including on resume
+        # when the existing file skips _stage_delivery entirely.
+        _fail_io(ctx, exc, "MUSE_LOCAL_IO")
     except review.ReviewError as exc:
         if exc.code not in ("MUSE_SOURCE_CONFLICT", "WHOLE_SOURCE_CHANGED", "MUSE_SOURCE_CHANGED"):
             raise
