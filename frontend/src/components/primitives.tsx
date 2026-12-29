@@ -38,12 +38,18 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export function ButtonLink({
   to,
+  state,
+  ref,
+  onClick,
   children,
   icon,
   variant = "default",
   size = "md",
 }: {
   to: string;
+  state?: unknown;
+  ref?: React.Ref<HTMLAnchorElement>;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
   children: ReactNode;
   icon?: ReactNode;
   variant?: ButtonVariant;
@@ -53,7 +59,7 @@ export function ButtonLink({
     .filter(Boolean)
     .join(" ");
   return (
-    <Link to={to} className={classes}>
+    <Link to={to} state={state} className={classes} ref={ref} onClick={onClick}>
       {icon}
       {children}
     </Link>

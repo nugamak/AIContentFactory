@@ -14,15 +14,31 @@ export function roleStatus(p: ProvidersResponse, role: Role, copy: (ru: string, 
   const enabled = p.paid_calls_enabled && p.paid_ai.policy.enabled;
   const mock = provider?.kind === "mock";
   const gatewayCheck = role.provider === p.gateway.id && p.gateway.state !== "CONNECTED";
+  // The gateway reports NOT_CONNECTED even when a key is present but unverified.
+  const key = gatewayCheck && provider?.available && !mock ? {
+    NONE: copy("Нет API-ключа", "No API key"),
+    UNAVAILABLE: copy("Хранилище ключей недоступно", "Key store unavailable"),
+    KEYRING: copy("Ключ сохранён, доступ не проверен", "Key saved, access unverified"),
+    ENVIRONMENT: copy("Ключ из окружения, доступ не проверен", "Key from environment, access unverified"),
+  }[p.gateway.credential] : null;
   const issue = !provider?.available ? copy("Провайдер недоступен", "Provider unavailable")
     : mock ? copy("Имитатор для тестов", "Test simulator")
     : gatewayCheck
       ? copy("Проверьте подключение шлюза", "Check gateway connection")
-    : paid && !enabled ? copy("Платные запросы выключены", "Paid calls off")
+    : null;
+  const { policy, usage } = p.paid_ai;
+  const billing = !paid || mock ? null
+    : !enabled ? copy("Платные запросы выключены", "Paid calls off")
+    : !model?.priced || (model.tariff && model.tariff.currency !== policy.daily_cap.currency)
+      ? copy("Нужен тариф в USD", "USD rate required")
+    : usage.today.amount_micros >= policy.daily_cap.amount_micros
+      ? copy("Дневной лимит исчерпан", "Daily cap reached")
+    : usage.this_month.amount_micros >= policy.monthly_cap.amount_micros
+      ? copy("Месячный лимит исчерпан", "Monthly cap reached")
     : null;
   const match = compatible ? copy("Подходит по каталогу", "Catalog match")
     : copy("Совместимость не подтверждена", "Compatibility unverified");
-  return { provider, model, compatible, paid, enabled, mock, issue, match, showPolicy: enabled || !provider?.available || gatewayCheck };
+  return { provider, model, compatible, paid, enabled, mock, issue, match, key, billing };
 }
 
 export function ModelShowcase({ p, value, choose }: {
@@ -39,11 +55,11 @@ export function ModelShowcase({ p, value, choose }: {
     { id: "video", title: "Wan · ComfyUI", caption: copy("Видеодубль", "Video take"), icon: Clapperboard, state: local },
     { id: "edit", title: "FFmpeg", caption: copy("Сборка MP4", "MP4 assembly"), icon: Film, state: local },
     ...p.roles.roles.map(role => {
-      const { provider, model, issue, match } = roleStatus(p, role, copy);
+      const { provider, model, issue, match, key, billing } = roleStatus(p, role, copy);
       return {
         id: role.role, title: model?.label || role.model, caption: t.enums.role[role.role],
         icon: { vision: ScanEye, safety: ShieldCheck, text: Text }[role.required_capability],
-        state: (provider?.label || role.provider) + " · " + (issue ?? match),
+        state: [provider?.label || role.provider, key, issue ?? match, billing].filter(Boolean).join(" · "),
       };
     }),
   ];

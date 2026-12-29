@@ -78,26 +78,32 @@ export function LocalCheck({ task, copy }: { task: LocalTask; copy: Copy }) {
 
 function RoleCheck({ p, role, copy }: { p: ProvidersResponse; role: ProvidersResponse["roles"]["roles"][number]; copy: Copy }) {
   const { t } = useI18n();
-  const { provider, model, paid, enabled, compatible, mock, issue, match, showPolicy } = roleStatus(p, role, copy);
+  const { provider, model, paid, enabled, compatible, mock, issue, match, key, billing } = roleStatus(p, role, copy);
   const tariff = model?.tariff;
   const { policy } = p.paid_ai;
   const unit = (value: number, currency: string) => money([{ amount_micros: value, currency }]);
   return <div className="stack-sm">
-    <div className="row wrap">
+    <div className="row wrap kd-model-status">
       <strong style={{overflowWrap:"anywhere"}}>{provider?.label ?? role.provider} · {model?.label ?? role.model}</strong>
-      {issue && <Badge tone={mock ? "demo" : "warn"}>{issue}</Badge>}
+      {issue && <Badge tone={mock && provider?.available ? "demo" : "warn"}>{key ?? issue}</Badge>}
+      {billing && <Badge tone="warn">{billing}</Badge>}
       <Badge tone={compatible ? "neutral" : "warn"}>{match}</Badge>
     </div>
     <p>{t.enums.roleText[role.role]} · {copy("Нужна возможность", "Required capability")} · {t.enums.capability[role.required_capability]}</p>
     {!mock && <>
       <p>{tariff ? copy(`За 1 млн токенов по настройкам · вход ${unit(tariff.input, tariff.currency)}, выход ${unit(tariff.output, tariff.currency)}`,
         `Configured per 1M tokens · input ${unit(tariff.input, tariff.currency)}, output ${unit(tariff.output, tariff.currency)}`)
-        : copy("Тариф неизвестен. Стоимость не рассчитана.", "Rate unknown. No available estimate.")}</p>
-      {paid && <small>{enabled ? copy("Платные запросы включены · ", "Paid calls enabled · ")
-        : showPolicy ? copy("Платные запросы выключены · ", "Paid calls off · ") : ""}
+        : paid && !model?.priced
+          ? copy("Тариф неизвестен. Без тарифа в USD платный вызов этой модели невозможен.",
+            "Rate unknown. Paid calls to this model require a USD rate.")
+          : copy("Тариф неизвестен. Стоимость не рассчитана.", "Rate unknown. No available estimate.")}</p>
+      {paid && <small>{enabled && copy("Платные запросы включены · ", "Paid calls enabled · ")}
         {copy("Лимит за день", "Daily cap")} {money([policy.daily_cap])} · {copy("за месяц", "monthly")} {money([policy.monthly_cap])}</small>}
-      <p className="muted">{copy("Совместимость по настройкам не подтверждает доступ к API. Чтение каталога не запускает модель.",
-        "Catalog compatibility does not prove API access. Reading the catalog does not run the model.")}</p>
+      <p className="muted">{paid && !enabled
+        ? copy("Без оплаты API можно проверить инструменты Daily на этом ПК. Выберите локальную задачу выше.",
+          "To check Daily tools without API charges, select a task under On this PC above.")
+        : copy("Совместимость по настройкам не подтверждает доступ к API. Чтение каталога не запускает модель.",
+          "Catalog compatibility does not prove API access. Reading the catalog does not run the model.")}</p>
     </>}
     <div className="row wrap">
       <a className="btn" href={`#role-${role.role}`}>{copy("Выбрать модель", "Choose model")}</a>

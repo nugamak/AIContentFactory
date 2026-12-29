@@ -3,8 +3,8 @@ const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default:
 import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
@@ -55,6 +55,14 @@ function Studio({slug}:{slug:string}) {
   const {lang}=useI18n();
   const {account}=useCurrentAccount();
   const [params,setParams]=useSearchParams();
+  // A slow picker read or save must never navigate back to a previous account or visit.
+  const {key:visitKey}=useLocation();
+  const visit=useRef<AbortController|null>(null);
+  useLayoutEffect(()=>{
+    const active=new AbortController();
+    visit.current=active;
+    return ()=>active.abort();
+  },[visitKey]);
   const linkedPlan=params.get("plan"), linkedVersion=Number(params.get("version"));
   const entry=params.get("entry")??"", job=params.get("job")??"";
   const linked=!!linkedPlan && /^[a-f0-9-]{36}$/i.test(linkedPlan) && Number.isSafeInteger(linkedVersion) && linkedVersion>0
@@ -86,8 +94,23 @@ function Studio({slug}:{slug:string}) {
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
   const blankPlan=useRef(plan);
+  const pendingPicker=useRef<HTMLSelectElement|null>(null);
   useEffect(()=>{
-    if(!linked)return;
+    if(busy)return;
+    const picker=pendingPicker.current;
+    pendingPicker.current=null;
+    if(picker?.isConnected && document.activeElement===document.body)picker.focus({preventScroll:true});
+  },[busy]);
+  function rememberBoard(row?:Revision<Compiled>){
+    // Drop the originating Daily job when switching the saved document or starting over.
+    const next=new URLSearchParams(params);
+    for(const field of ["plan","version","entry","job"])next.delete(field);
+    if(row){next.set("plan",row.id);next.set("version",String(row.version))}
+    setParams(next,{replace:true,preventScrollReset:true});
+  }
+  useEffect(()=>{
+    // Follow incoming URLs only. A successful picker read or save has already loaded this pin.
+    if(!linked || (linkedPlan===planId && linkedVersion===version))return;
     const ctl=new AbortController();
     setBusy(true);setTab("board");
     api<Revision<Compiled>>(root+"/documents/plan/"+linkedPlan+"?version="+linkedVersion,"GET",undefined,{signal:ctl.signal})
@@ -175,17 +198,35 @@ function Studio({slug}:{slug:string}) {
     navigate("board");setMessage(t("Карточка применена к раскадровке","Card applied to storyboard"));
   }
   async function compile(save:boolean){
-    if(save){const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
+    if(save){
+      const {signal}=visit.current!;
+      // The write may already have committed. Discard its navigation on exit, never repeat it.
+      const row=await api<Revision<Compiled>>(root+"/plans/"+planId+"?expected="+version,"PUT",plan);
+      if(signal.aborted)return;
+      if(row.id!==planId)throw new Error(t("Не удалось подтвердить раскадровку.","Could not verify the storyboard."));
       setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});
-      if (linked) setParams({plan:row.id,version:String(row.version)}, {replace:true,preventScrollReset:true});
-      await refresh();setMessage(t("Версия раскадровки сохранена","Storyboard version saved"))}
+      const summary={id:row.id,version:row.version,name:plan.name,kind:"plan" as const};
+      setLib(prev=>prev && {...prev,documents:[summary,...prev.documents.filter(d=>d.kind!=="plan" || d.id!==row.id)]});
+      rememberBoard(row);
+      setMessage(t("Версия раскадровки сохранена","Storyboard version saved"));
+      try{await refresh()}catch{
+        setProblem(t(`Раскадровка v${row.version} сохранена. Список не обновился. Для обновления перезагрузите страницу.`,
+          `Storyboard v${row.version} saved. The list did not update. Reload the page to refresh it.`));
+      }
+    }
     else {setCompiled(await api<Compiled>(root+"/preview","POST",plan));setMessage(t("Локальный текст подготовлен","Local prompt ready"))}
   }
-  function loadPlan(key:string,ver?:number){void act(async()=>{
-    const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""));
+  function loadPlan(picker:HTMLSelectElement,key:string,ver?:number){void act(async()=>{
+    pendingPicker.current=document.activeElement===picker ? picker : null;
+    const {signal}=visit.current!;
+    const row=await api<Revision<Compiled>>(root+"/documents/plan/"+key+(ver?"?version="+ver:""),"GET",undefined,{signal});
+    if(signal.aborted)return;
+    if(row.id!==key || (ver!==undefined && row.version!==ver))
+      throw new Error(t("Не удалось подтвердить версию раскадровки.","Could not verify the storyboard version."));
     const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
     setPlan(loaded);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
     setSaved({compiled:row.payload,plan:loaded});
+    rememberBoard(row);
   })}
   const current=plan.shots[position]!;
   const validTimes = plan.shots.every(s => Number.isInteger(s.duration) && s.duration >= 1 && s.duration <= 60);
@@ -238,10 +279,10 @@ function Studio({slug}:{slug:string}) {
     <CreativeCatalog key={account?.id} accountId={account?.id} cards={lib.cards} tab={tab}
       lang={lang} t={t} busy={busy} shotNumber={position+1} onApply={apply}/>
     {tab==="board"&&<fieldset disabled={busy} className="creative-panel"><legend>{t("Раскадровка","Storyboard")}</legend>
-      <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.target.value)}}><option value="">—</option>
-      {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
-      {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={()=>{setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");blankPlan.current=initial();change(blankPlan.current)}}>{t("Новая раскадровка","New storyboard")}</button></div>
+      <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.currentTarget,e.target.value)}}><option value="">—</option>
+      {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.id===planId && saved ? saved.plan.name : d.name} · v{d.id===planId && version ? version : d.version}</option>)}</select></label>
+      {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(e.currentTarget,planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
+      <button onClick={()=>{if(params.has("plan"))rememberBoard();setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);setStarter("");blankPlan.current=initial();change(blankPlan.current)}}>{t("Новая раскадровка","New storyboard")}</button></div>
       {showStarter &&
         <div className="creative-start">
           <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>{setInitialAngle("");setStarter(event.target.value)}}>
