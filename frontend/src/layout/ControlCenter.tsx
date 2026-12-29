@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Boxes, ChevronRight, Film, LayoutGrid, ListFilter, Search, Table2 } from "lucide-react";
+import { Boxes, ChevronRight, CircleAlert, Film, LayoutGrid, ListFilter, RotateCcw, Search, Table2 } from "lucide-react";
+import { ApiError } from "../api/client";
 import type { Account } from "../api/types";
 import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { useI18n } from "../i18n";
@@ -43,9 +44,60 @@ export function ControlCenter() {
   const [picked,pick] = useState<string[]>([]);
   const [plan,preview] = useState("");
   const [review,check] = useState(false);
-  if (!view.data || view.isError) return <p role="status">{view.isPending ? "…" :
-    l("Диспетчерская недоступна. Открыть ", "Monitor unavailable. Open ")}
-    <Link to="/accounts">{t.nav.items.accounts}</Link></p>;
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
+  const listOffset = useRef(0);
+
+  // The keyed views detach before the browser drops focus. Move it only if
+  // the disappearing view still owned it, including after a delayed retry.
+  const regionRef = useCallback((region: HTMLElement | null) => {
+    if (!region) return;
+    if (restoreFocus.current && document.activeElement === document.body) {
+      (retryButton.current ?? searchBox.current)?.focus();
+    }
+    return () => { restoreFocus.current = region.contains(document.activeElement); };
+  }, []);
+  const rowsRef = useCallback((list: HTMLDivElement | null) => {
+    if (!list) return;
+    list.scrollTop = listOffset.current;
+    return () => { listOffset.current = list.scrollTop; };
+  }, []);
+  useEffect(() => {
+    // A replacement snapshot can have different membership and permissions.
+    if (!view.isError) return;
+    expand(null);
+    pick([]);
+    preview("");
+    check(false);
+  }, [view.isError]);
+
+  const title = l("Диспетчерская","Control center");
+  if (!view.data || view.isError) {
+    const busy = view.fetchStatus !== "idle";
+    if (!view.isFetched && !view.isPaused) return <p role="status">
+      {l("Загружаем аккаунты…","Loading accounts…")} <Link to="/accounts">{t.nav.items.accounts}</Link>
+    </p>;
+    const error = view.error instanceof ApiError ? view.error : null;
+    const hint = view.isPaused ? l("Ждём подключения к сети.", "Waiting for a network connection.")
+      : busy ? l("Загружаем список аккаунтов заново…", "Reloading the account list…")
+      : error?.status === 401 || error?.status === 403 ? l("Проверьте права доступа и повторите попытку.", "Check your access and try again.")
+      : error?.status === 0 ? l("Нет связи с сервером. Проверьте подключение и повторите попытку.", "Can't reach the server. Check your connection and try again.")
+      : error?.offline ? l("Сервер временно не может вернуть список аккаунтов. Повторите попытку позже.", "The account list is temporarily unavailable. Try again shortly.")
+      : l("Не удалось получить полный список аккаунтов. Загрузите его заново.", "The full account list couldn't be loaded. Try again.");
+    return <section key="recovery" ref={regionRef} className="kd-control kd-recovery" aria-label={title}>
+      <div role={busy ? "status" : "alert"}>
+        <h2><CircleAlert aria-hidden size={20}/>{l("Диспетчерская недоступна", "Monitor unavailable")}</h2>
+        <small>{hint}</small>
+      </div>
+      <div className="kd-views">
+        <button ref={retryButton} type="button" aria-disabled={busy}
+          onKeyDown={e=>{ if (e.key==="Enter" && e.repeat) e.preventDefault(); }}
+          onClick={()=>{ if (!busy) void view.refetch({cancelRefetch:false}); }}><RotateCcw aria-hidden size={16}/>{t.common.tryAgain}</button>
+        <Link to="/accounts">{t.nav.items.accounts}<ChevronRight aria-hidden size={15}/></Link>
+      </div>
+    </section>;
+  }
   const { items, checked, paused } = view.data;
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
   const profiles = new Map(accounts.map(a=>[a.slug,a]));
@@ -66,7 +118,7 @@ export function ControlCenter() {
   const when = l("Следующий запуск","Next start");
   const unknown = l("Нет данных","Unknown");
   const modeNames = [l("Карточки","Cards"),l("Таблица","Table"),l("Монитор","Monitor")];
-  return <section className="kd-control" aria-label={l("Диспетчерская","Control center")}>
+  return <section key="accounts" ref={regionRef} className="kd-control" aria-label={title}>
     <header>
       <div><h2>{l("Производственные аккаунты","Production accounts")} · {items.size}</h2>
       <small>{l("Снимок","Snapshot")} {new Date(checked).toLocaleTimeString(locale)} · {paused ? l("Общая пауза","Factory paused") : l("Только чтение","Read only")}</small></div>
@@ -74,7 +126,7 @@ export function ControlCenter() {
         <button key={i} aria-pressed={layout===i} onClick={()=>show(i)}><Icon size={16}/>{modeNames[i]}</button>)}</div>
     </header>
     <div className="kd-filters">
-      <label><Search size={16}/><input aria-label={l("Поиск профиля","Search profiles")} value={filter}
+      <label><Search size={16}/><input ref={searchBox} aria-label={l("Поиск профиля","Search profiles")} value={filter}
         onChange={e=>search(e.target.value)} placeholder={l("Имя, ниша или этап","Name, niche or stage")}/></label>
       <select aria-label={l("Группировка","Group by")} value={group} onChange={e=>by(+e.target.value)}>
         {labels.map((v,i)=><option value={i} key={i}>{v}</option>)}</select>
@@ -91,7 +143,7 @@ export function ControlCenter() {
         (r.permissions.bulk ? l("· нет команды","· command unavailable") : l("· нет разрешения","· denied"))}</small>)}
     </fieldset>}
     <small>{ops} · {l("Слоты означают включённые сеансы Daily. Прочерк означает отсутствие данных.","Slots count enabled Daily times. A dash means unknown.")}</small>
-    <div className={"kd-rows layout"+layout}>
+    <div ref={rowsRef} className={"kd-rows layout"+layout}>
     {rows.length===0 && <p>{l("Нет подходящих профилей","No matching profiles")}</p>}
     {rows.map((r,i)=>{
       const account=profiles.get(r.slug), current=job(r);
