@@ -810,24 +810,33 @@ def _checked_source(paths, account, source_id, receipt):
     return staged
 
 
-def _resume_staging(ctx, paths, inputs, op, receipt, job, pin):
+def _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing):
     # A same-account source may have won since the original delivery. Verify
     # our bytes independently, but never rebuild a winner or a prior grant.
     account = job.account_id
     attempt = job.result.get("delivery_attempt")
     if attempt and not _source_path(paths, account, job.id).exists():
         data = _received_bytes(ctx, attempt, receipt)
-        if pin["source_id"] != job.id:
-            return
         ctx.check_cancelled()
-        with ctx.engine.connect() as conn:
-            current, _ = _delivery_call(conn, ctx, inputs, op, receipt)
-            if (current.result != pin or conn.scalar(select(Artifact.id).where(Artifact.id == job.id))
-                    or whole_review._source(conn, account, receipt["sha256"])):
+        with write_transaction(ctx.engine) as conn:
+            current, call = _delivery_call(conn, ctx, inputs, op, receipt)
+            if current.result != pin or conn.scalar(select(Artifact.id).where(Artifact.id == job.id)):
                 daily.fail("MUSE_SOURCE_CHANGED")
+            # An import may have committed while reading the received file.
+            # Never switch away from a source already selected for this retry.
+            winner = whole_review._source(conn, account, receipt["sha256"])
+            if existing is not None and existing != winner:
+                daily.fail("MUSE_SOURCE_CHANGED")
+            if winner:
+                _source_owner(conn, account, winner)
+                if existing is None:
+                    pin = _probe_state(current, call, op, receipt, winner["id"], True)
+                    conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
+                return pin, winner
         whole_review._stage_file(paths, account, job.id, None, data, receipt)
     elif pin["source_id"] != job.result["source_id"]:
         _checked_source(paths, account, job.id, receipt)
+    return pin, existing
 
 
 def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
@@ -855,7 +864,8 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
             if pin != job.result:
                 conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
         if retry:
-            _resume_staging(ctx, paths, inputs, op, receipt, job, pin)
+            pin, existing = _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing)
+            source_id = pin["source_id"]
         elif source_id != job.result["source_id"]:
             _checked_source(paths, account, job.id, receipt)
         rel = paths.source_rel_path(source_id, ".mp4")

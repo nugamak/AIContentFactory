@@ -315,6 +315,44 @@ def test_restage_only_the_bound_attempt(studio, migrated, signal, monkeypatch, c
         assert not conn.scalar(select(Artifact.id)) and not conn.scalar(select(PipelineRun.id))
 
 
+@pytest.mark.parametrize("revoked", [False, True])
+def test_source_wins_during_recovery_read(studio, migrated, signal, monkeypatch, revoked):
+    api, db = studio
+    data = signal[1].read_bytes()
+    monkeypatch.setattr(muse, "_sample", lambda *_: data)
+    url, _, job = start(api, ORIGIN)
+    own, _ = interrupt_stage(monkeypatch, migrated, db, job)
+    first_url, _, first = start(api, None)
+    read, accepted = studio_muse._received_bytes, []
+
+    def competing(ctx, attempt, receipt):
+        source = read(ctx, attempt, receipt)
+        if ctx.lease.job_id == job:
+            assert source == data and not accepted
+            execute(migrated, db, first)
+            accepted.append(ok(api.get(first_url)))
+            if revoked:
+                with write_transaction(db) as conn:
+                    conn.execute(update(Artifact).where(Artifact.id == first).values(rights_version=2))
+        return source
+
+    monkeypatch.setattr(studio_muse, "_received_bytes", competing)
+    execute(migrated, db, job)
+    db.dispose()
+    view = ok(api.get(url))
+    assert len(accepted) == 1 and accepted[0]["phase"] == "MASTER"
+    assert accepted[0]["counts"] == view["counts"] == dict(create=1, status=1, content=1)
+    assert not own.exists() and own.with_name(f"{first}.mp4").read_bytes() == data
+    if revoked:
+        assert view.get("blocking_reason") == "SOURCE_CONFLICT" and not view["review"]
+    else:
+        assert view["phase"] == "MASTER" and view["review"]["item_id"] != accepted[0]["review"]["item_id"]
+        assert ok(api.get(first_url)) == accepted[0]
+    with db.connect() as conn:
+        assert conn.execute(select(Artifact.id, Artifact.rights_version)).all() == [(first, 2 if revoked else 1)]
+        assert conn.scalars(select(PipelineRun.source_artifact_id)).all() == [first] * (1 if revoked else 2)
+
+
 @pytest.mark.parametrize("event", ["prior", "rights", "winner"])
 def test_lease_loss_with_an_existing_source(studio, migrated, signal, monkeypatch, event):
     api, db = studio
