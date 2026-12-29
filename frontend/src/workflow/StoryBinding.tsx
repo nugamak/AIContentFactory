@@ -1,21 +1,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../api/client";
+import type { Pin, StoryOffer as Offer } from "../api/storyWorkflow";
 import { accountPath } from "../layout/AccountContext";
 import type { Text, StoryLane } from "./graph";
 import type { Profile } from "./feed";
-
-type Pin = { id: string; version: number; sha256: string };
-type Offer = {
-  document: {
-    schema: string; account_id: string; profile_version: number; steps: string[]; topics: string[];
-    output: string; max_external_cost_usd_micros: number; plan: Pin & { name: string };
-    times: string[]; timezone: string; video: string; voice: string; product_sha256: string;
-    banner: { start_s: number; end_s: number };
-  };
-  current: Pin | null;
-  quote_sha256: string;
-};
 
 export type CheckedStory = { lane: StoryLane; revision: number; fresh: () => boolean; t: Text };
 

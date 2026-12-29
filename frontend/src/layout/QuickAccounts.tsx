@@ -1,5 +1,6 @@
 import { useControl } from "./control";
-import { ChevronUp, Layers, Plus, Search, Star, Users } from "lucide-react";
+import { controlStages } from "./controlStages";
+import { CircleAlert, ChevronUp, Layers, Plus, Search, Star, Users } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
@@ -46,7 +47,8 @@ function pinned(): string[] {
 
 export function QuickAccounts({ onNavigate }: { onNavigate: () => void }) {
   const { t, lang } = useI18n();
-  const { accounts, account, target } = useCurrentAccount();
+  const { accounts, account, target, accountsStatus } = useCurrentAccount();
+  const unavailable = accountsStatus === "error";
   const [open, show] = useState(false);
   const [group, setGroup] = useState(false);
   const [favorites, setFavorites] = useState(pinned);
@@ -80,9 +82,10 @@ export function QuickAccounts({ onNavigate }: { onNavigate: () => void }) {
     show(false);
     button.current?.focus();
   };
-  const action = account ? (lang === "ru" ? "Сменить аккаунт" : "Switch account") :
+  const action = unavailable ? t.nav.items.accounts : account ? (lang === "ru" ? "Сменить аккаунт" : "Switch account") :
     (lang === "ru" ? "Выбрать аккаунт" : "Choose account");
-  const name = accounts.find(a => a.slug === target)?.name || t.topbar.allAccounts;
+  const name = unavailable ? (lang === "ru" ? "Список недоступен" : "List unavailable") :
+    accounts.find(a => a.slug === target)?.name || t.topbar.allAccounts;
   const label = action + " · " + name;
   return <div ref={root} className="kd-switch" onKeyDown={e => {
     if (open && e.key === "Escape") {
@@ -93,7 +96,7 @@ export function QuickAccounts({ onNavigate }: { onNavigate: () => void }) {
   }}>
     <button className="glass-sidebar__account-link" type="button" ref={button} aria-label={label} title={label}
       aria-expanded={open} aria-controls={open ? "kd-accounts" : undefined} onClick={() => show(!open)}>
-      <span className="glass-sidebar__avatar" aria-hidden>{target ? Array.from(name)[0]?.toUpperCase() : <Users size={18}/>}</span>
+      <span className="glass-sidebar__avatar" aria-hidden>{!unavailable && target ? Array.from(name)[0]?.toUpperCase() : <Users size={18}/>}</span>
       <span className="glass-sidebar__account-copy"><strong>{name}</strong><small>{action}</small></span>
       <ChevronUp size={16} aria-hidden/>
     </button>
@@ -112,12 +115,16 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
   const { accounts, accountsStatus, slug, section } = useCurrentAccount();
   const isError = accountsStatus === "error";
   const control = useControl(!isError && accounts.length > 0);
-  const snapshot = !control.isError ? control.data : undefined;
+  const snapshot = !isError && !control.isError ? control.data : undefined;
   const { pathname, search, hash } = useLocation();
   const [filter, setFilter] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    // The open picker owns focus. A failed refresh can remove the focused row.
+    if (isError && document.activeElement === document.body) input.current?.focus({ preventScroll: true });
+  }, [isError]);
 
   const safe = ACCOUNT_NAV.some(v => v.to === section && v.soon == null) ||
     MANAGEMENT_TABS.some(v => v === section) ? section : "overview";
@@ -128,13 +135,16 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
     (ru ? "Избранное" : "Favorites") : group ? a.niche || "—" : t.nav.items.accounts;
   subset.sort((a,b) => Number(favorites.includes(b.slug))-Number(favorites.includes(a.slug)) ||
     title(a).localeCompare(title(b)) || a.name.localeCompare(b.name));
-  const hasStages = subset.some(a => snapshot?.items.get(a.slug)?.jobs.length);
+  const hasStages = subset.some(a => {
+    const row = snapshot?.items.get(a.slug);
+    return row && (row.errors.length || row.jobs.length);
+  });
   const find = ru ? "Найти аккаунт" : "Find account";
   const empty = isError ? (ru ? "Список недоступен" : "List unavailable") :
     accountsStatus === "pending" ? (ru ? "Загрузка…" : "Loading…") : !accounts.length ? t.topbar.noAccounts :
     (ru ? "Нет совпадений" : "No results");
 
-  return <section id="kd-accounts" aria-label={t.nav.items.accounts} data-short={accounts.length <= 2}
+  return <section id="kd-accounts" aria-label={t.nav.items.accounts} data-short={isError || accounts.length <= 2}
     onKeyDown={e => {
       if (e.nativeEvent.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
       const fromInput = e.target === input.current;
@@ -158,9 +168,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
     <div className="kd-list" ref={list}>
       {!subset.length ? <p role="status">{empty}</p> : subset.map((a,i) => {
         const current = a.slug === slug;
-        const job = snapshot?.items.get(a.slug)?.jobs[0];
-        const stage = job && ((t.enums.pipeline as Record<string,string>)[job.stage] ?? job.stage);
-        const state = job && ((t.enums.jobState as Record<string,string>)[job.state] ?? job.state);
+        const row = snapshot?.items.get(a.slug);
+        const stages = row ? controlStages(row, t.enums) : [];
+        const attention = stages.find(j => j.attention);
+        const job = stages.find(j => !j.attention);
         return <div key={a.slug}>
           {(!i || title(subset[i-1]!) !== title(a)) && <small>{title(a)}</small>}
           <div className="kd-profile">
@@ -175,7 +186,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
               <span aria-hidden data-status={a.status}>{Array.from(a.name)[0]?.toUpperCase()}</span>
               <div><strong title={a.name}>{a.name}</strong>
                 <small>{status[a.status] ?? "—"} · {a.slug}</small>
-                {job && <small>{stage} · {state}</small>}
+                {attention && <small className="kd-attention">
+                  <CircleAlert size={13} aria-hidden/>{attention.stage} · {attention.state}
+                </small>}
+                {job && <small>{job.stage} · {job.state}</small>}
               </div>
             </Link>
             <button type="button" aria-pressed={favorites.includes(a.slug)}
@@ -187,7 +201,10 @@ function AccountPicker({ group, toggleGroup, favorites, togglePin, go, dismiss }
       })}
     </div>
     <footer>
-      {hasStages && snapshot && <small>{(ru ? "Этапы на " : "Stages as of ") + new Date(snapshot.checked).toLocaleTimeString(lang)}</small>}
+      {snapshot && (snapshot.paused || hasStages) && <small className={snapshot.paused ? "kd-attention" : undefined}>
+        {snapshot.paused ? (ru ? "Общая пауза" : "Factory paused") + " · " : (ru ? "Этапы на " : "Stages as of ")}
+        {new Date(snapshot.checked).toLocaleTimeString(lang)}
+      </small>}
       {subset.length > 0 && control.isError && <small>{ru ? "Этапы недоступны" : "Stages unavailable"}</small>}
       <Link to="/accounts" onClick={go}>{t.topbar.allAccounts}</Link>
       <Link to="/accounts#setup" onClick={go}><Plus size={14} aria-hidden/>{ru ? "Как добавить" : "How to add"}</Link>

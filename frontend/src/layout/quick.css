@@ -23,14 +23,14 @@
   background:radial-gradient(ellipse at 10% 0%,#ffffff0d,transparent 55%),#191c25;
   box-shadow:inset 0 1px #ffffff30,0 8px 24px #0003;
 }
-#kd-accounts[data-short=true] {height:clamp(265px,36dvh,310px)}
+#kd-accounts[data-short=true] {height:clamp(265px,44dvh,370px)}
 @media (width > 960px) {
   .factory-glass-sidebar.is-collapsed .kd-switch #kd-accounts {
     position:absolute; bottom:0; left:calc(100% + 24px); z-index:12;
     width:320px; height:min(480px,100dvh - 130px); padding:12px;
     box-shadow:inset 0 1px #ffffff40,0 16px 54px #0009;
   }
-  .is-collapsed .kd-switch #kd-accounts[data-short=true] {height:min(326px,100dvh - 130px)}
+  .is-collapsed .kd-switch #kd-accounts[data-short=true] {height:min(370px,100dvh - 130px)}
   .is-collapsed .kd-switch>.glass-sidebar__account-link>svg {
     position:absolute;right:0;bottom:2px;box-sizing:content-box;padding:1px;
     border-radius:50%;background:#272c39;border:1px solid #ffffff35
@@ -66,6 +66,8 @@
 #kd-accounts .kd-profile button {justify-content:center;flex:none;width:36px;color:#aeb5c4}
 #kd-accounts .kd-profile button[aria-pressed=true] {color:#ff965e}
 .kd-profile button[aria-pressed=true] svg {fill:currentColor}
+#kd-accounts .kd-attention {color:#ffb27b}
+#kd-accounts .kd-attention svg {vertical-align:-2px;margin-right:4px}
 #kd-accounts footer {
   flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:1px;
   border-top:1px solid #ffffff1a;padding-top:5px;

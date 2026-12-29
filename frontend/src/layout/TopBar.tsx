@@ -1,5 +1,5 @@
 import { Activity, Bell, Cpu, Gauge, HardDrive, Menu, MemoryStick, MonitorCog, OctagonX, Play } from "lucide-react";
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useKillSwitch, useSystemStatus, useTelemetry } from "../api/hooks";
@@ -177,22 +177,32 @@ function AccountSelect() {
   const navigate = useNavigate();
   const { accounts, slug, section, accountsStatus } = useCurrentAccount();
   const unavailable = accountsStatus === "error";
+  const disabled = unavailable || !accounts.length;
   const { search } = useLocation();
-  const current = accounts.find((a) => a.slug === slug);
+  const current = unavailable ? undefined : accounts.find((a) => a.slug === slug);
+  const restore = useRef(false);
+  // A disabled select drops keyboard focus. Keep it on its label until the list returns.
+  const label = useCallback((node: HTMLLabelElement | null) => {
+    if (!node) return;
+    if (restore.current && document.activeElement === document.body) {
+      (node.querySelector<HTMLSelectElement>("select:enabled") ?? node).focus({ preventScroll: true });
+    }
+    return () => { restore.current = node.contains(document.activeElement); };
+  }, []);
 
   return (
-    <label className="acct-select">
+    <label className="acct-select" key={disabled ? "disabled" : "ready"} ref={label} tabIndex={disabled ? -1 : undefined}>
       <span className="visually-hidden">{t.topbar.currentAccount}</span>
-      <span className="acct-select__avatar" aria-hidden>
+      {!unavailable && <span className="acct-select__avatar" aria-hidden>
         {current?.name.slice(0, 1) ?? "·"}
-      </span>
+      </span>}
       <select
         className="acct-select__control"
         value={current ? current.slug : ""}
         onChange={(e) => navigate(e.target.value ? accountSwitchPath(e.target.value, section, search) : "/")}
-        disabled={unavailable || !accounts.length}
+        disabled={disabled}
       >
-        {unavailable ? <option value={current?.slug ?? ""}>{lang === "ru" ? "Список недоступен" : "List unavailable"}</option> :
+        {unavailable ? <option value="">{lang === "ru" ? "Список недоступен" : "List unavailable"}</option> :
           <option value="">{accounts.length ? t.topbar.allAccounts : t.topbar.noAccounts}</option>}
         {!unavailable && accounts.map((a) => (
           <option key={a.slug} value={a.slug}>

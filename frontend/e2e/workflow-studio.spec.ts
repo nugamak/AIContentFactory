@@ -58,6 +58,152 @@ test.beforeEach(async ({ page }) => {
   audits.set(page, errors);
 });
 const audits = new WeakMap<Page, string[]>();
+test("media cards keep mouse pan, node drag, port drag and Fit View distinct", async ({page:p})=>{
+  await button(p,"Blank board").click();
+  for(const name of ["Brief","Script"]){
+    await button(p,"Nodes").click();
+    await p.getByLabel("Node search").fill(name);
+    await p.locator(".wf-picker [draggable=true]").first().press("Enter");
+  }
+  await button(p,"Professional").click();
+  await button(p,"Fit view").click();
+  await expect(p.locator(".react-flow__minimap")).toBeVisible();
+  const brief=p.locator(".wf-tile[data-kind=idea]");
+  const script=p.locator(".wf-tile[data-kind=script]");
+  const transform=()=>p.locator(".react-flow__viewport").evaluate(el=>(el as HTMLElement).style.transform);
+  await expect(brief).toBeInViewport();
+  await expect(script).toBeInViewport();
+  const drag=async(x:number,y:number,dx:number,dy:number)=>{
+    await p.mouse.move(x,y);await p.mouse.down();
+    await p.mouse.move(x+dx,y+dy,{steps:10});await p.mouse.up();
+  };
+  const blank=await p.locator(".react-flow__pane").evaluate(el=>{
+    const b=el.getBoundingClientRect();
+    for(let y=b.top+105;y<b.bottom-80;y+=20)for(let x=b.left+30;x<b.right-100;x+=20){
+      if(document.elementFromPoint(x,y)===el)return {x,y};
+    }
+    throw Error("No empty canvas");
+  });
+  const a=await transform();
+  await drag(blank.x,blank.y,45,20);
+  await expect.poll(transform).not.toBe(a);
+  const b=await transform();
+  const start=(await brief.boundingBox())!;
+  await drag(start.x+35,start.y+40,0,45);
+  await expect.poll(async()=> (await brief.boundingBox())!.y).toBeGreaterThan(start.y+25);
+  expect(await transform()).toBe(b);
+  const source=(await brief.locator(".source").boundingBox())!;
+  const target=(await script.locator(".target").boundingBox())!;
+  await drag(source.x+source.width/2,source.y+source.height/2,target.x-source.x,target.y-source.y);
+  await expect(p.locator(".react-flow__edge .wf-runtime-edge")).toHaveCount(1);
+  expect(await transform()).toBe(b);
+  await p.mouse.move(blank.x,blank.y);
+  await p.mouse.wheel(0,-120);
+  await expect.poll(transform).not.toBe(b);
+  await button(p,"Fit view").click();
+  await expect(script).toBeInViewport();
+});
+
+test("the minimap selects one node and pans without changing manual zoom or the draft", async ({page}) => {
+  await start(page, "story");
+  await button(page, "Professional").click();
+  const map = page.getByRole("img", {name: "Workflow minimap"});
+  const draft = () => page.evaluate(() => localStorage.getItem("factory.workflow.preview.v1.test-gaming"));
+  const saved = await draft();
+  const camera = page.locator(".wf-camera button").nth(1);
+  await camera.click();
+  await expect(camera).toHaveText("100%");
+  await button(page, "Zoom in").click();
+  await expect(camera).toHaveText("120%");
+  await map.locator(".react-flow__minimap-node").last().click();
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("07");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+  await expect(camera).toHaveText("120%");
+  const transform = () => page.locator(".react-flow__viewport").evaluate(el => getComputedStyle(el).transform);
+  const old = await transform();
+  await map.click({ position: { x: 10, y: 10 } });
+  await expect.poll(transform).not.toBe(old);
+  await expect(camera).toHaveText("120%");
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("07");
+  expect(await draft()).toBe(saved);
+});
+
+test("folded groups keep board numbers and reveal the exact step on a keyboard jump", async ({page}) => {
+  await start(page, "story");
+  await button(page, "Professional").click();
+  await button(page, "Group").click();
+  await page.locator("dialog select").last().selectOption({index: 1});
+  await button(page, "Fold group").click();
+  const nodes = page.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(6);
+  await expect(nodes.nth(1)).toHaveAccessibleName("3 · Shots");
+  await button(page, "Nodes").press("Enter");
+  const field = page.getByLabel("Node search");
+  await field.fill("02");
+  await field.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(7);
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("02");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+});
+
+for (const language of ["ru", "en"]) {
+  test(language + " fits a tall draft and finds a repeated step by number without adding a node", async ({page}) => {
+    const ru = language === "ru";
+    const key = "factory.workflow.preview.v1.test-gaming";
+    const saved = await page.evaluate(({key, language}) => {
+      localStorage.setItem("wf.mode", "pro");
+      localStorage.setItem("wf.lang", language);
+      // Same row spacing as Arrange nodes. This is a local layout, not a runnable graph.
+      const nodes = Array.from({length: 100}, (_, i) => ({
+        id: "node-" + i, kind: "script", position: {x: 0, y: i * 248}, note: "", setting: "",
+      }));
+      const flow = {id: "long", name: "Long", updated: new Date().toISOString(), preset: "blank",
+        archived: false, versions: [], graph: { nodes, edges: [], group: [] }};
+      const draft = JSON.stringify({current: flow.id, items: [flow]});
+      localStorage.setItem(key, draft);
+      return draft;
+    }, {key, language});
+    await page.goto(path + "?view=board");
+    await button(page, ru ? "Вместить схему" : "Fit view").click();
+    const nodes = page.locator(".react-flow__node");
+    await expect(nodes).toHaveCount(100);
+    await expect(nodes.first()).toBeInViewport({ratio: .95});
+    await expect(nodes.last()).toBeInViewport({ratio: .95});
+    const picker = button(page, ru ? "Узлы" : "Nodes");
+    await picker.press("Enter");
+    const search = page.getByLabel(ru ? "Поиск узлов" : "Node search");
+    const results = page.locator(".wf-picker button");
+    const title = ru ? "Сценарий" : "Script";
+    await search.fill(title);
+    await expect(results.first()).toHaveAccessibleName("01 " + title);
+    await search.fill(ru ? "№ 100" : "#100");
+    await expect(results).toHaveCount(1);
+    await expect(results).toHaveAccessibleName("100 " + title);
+    await search.press("Enter");
+    await expect(picker).toBeFocused();
+    await expect(page.locator(".wf-tile.picked small")).toHaveText("100");
+    await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+    await expect(page.locator(".wf-camera button").nth(1)).toHaveText("100%");
+    expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(saved);
+  });
+}
+
+test("selection does not imply execution, local media stays in this session",async({page:p})=>{
+  await start(p,"story");
+  const tile=p.locator('.wf-tile[data-kind="video"]');
+  await tile.click();
+  await expect(tile).toHaveAttribute("data-state","unknown");
+  await expect(p.locator(".wf-signal,[data-handoff]")).toHaveCount(0);
+  await p.locator(".wf-local summary").click();
+  await p.locator(".wf-local input").setInputFiles({name:"broken.png",mimeType:"image/png",buffer:Buffer.from("unsupported")});
+  await expect(tile).toContainText("Media unavailable");
+  await expect(tile).toContainText("Local preview");
+  await p.locator(".wf-local input").setInputFiles({name:"clip.wav",mimeType:"audio/wav",buffer:Buffer.from("local")});
+  await expect(tile.locator("audio")).toHaveAttribute("preload","none");
+  await p.reload();
+  await expect(p.locator(".wf-media")).toHaveCount(0);
+});
 test.afterEach(async ({ page }) => {
   expect(audits.get(page)).toEqual([]);
 });
@@ -252,4 +398,91 @@ test("FIXTURE a checked story binds only a matching Daily quote, never starts a 
   await expect(page.getByText(/Daily template v1/)).toBeVisible();
   await expect(page.getByRole("link",{name:"Open Daily to run"})).toHaveAttribute("href","/a/gaming/daily");
   expect(writes).toEqual([{steps,quote_sha256:sha,confirmed:true,max_external_cost_usd_micros:0}]);
+});
+
+test("typed continuation, reversible multi-selection and per-board edit history", async ({page}) => {
+  await button(page, "Blank board").click();
+  await button(page, "Professional").click();
+  const tiles = page.locator(".wf-tile");
+  const wires = page.locator(".wf-runtime-edge");
+  const undo = button(page, "Undo edit");
+  const redo = button(page, "Redo edit");
+  await expect(undo).toBeDisabled();
+  await button(page,"Nodes").click();
+  await page.getByLabel("Node search").fill("Brief");
+  await page.locator(".wf-picker [draggable=true]").first().press("Enter");
+  await expect(tiles).toHaveCount(1);
+  // The new tile is visible at the origin before React Flow measures it and
+  // fits the first node. A hover alone can still sample the pre-fit handle.
+  const output = tiles.locator(".source");
+  const pane = page.locator(".react-flow__pane");
+  await expect.poll(async () => {
+    const [tile, area] = await Promise.all([tiles.boundingBox(), pane.boundingBox()]);
+    return !!tile && !!area && Math.abs(tile.x + tile.width / 2 - area.x - area.width / 2) < 3;
+  }, { message: "first node fitted to the center of the canvas" }).toBe(true);
+  await output.hover();
+  const pos = (await output.boundingBox())!;
+  const x = pos.x + pos.width / 2, y = pos.y + pos.height / 2;
+  const drop = { x: x + 95, y: y + 85 };
+  expect(await pane.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el, drop)).toBe(true);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(drop.x, drop.y, {steps: 16});
+  await expect(page.locator(".react-flow__connection-path")).toBeVisible();
+  await page.mouse.up();
+  const options = page.locator(".wf-picker button");
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText("Script");
+  await options.press("Enter");
+  await expect(wires).toHaveCount(1);
+  await undo.press("Enter");
+  await expect(tiles).toHaveCount(1);
+  await expect(wires).toHaveCount(0);
+  await redo.press("Enter");
+  await expect(tiles).toHaveCount(2);
+  await tiles.first().click();
+  await tiles.last().click({modifiers:["Shift"]});
+  await expect(page.locator(".wf-tile.picked")).toHaveCount(2);
+  await button(page, "Duplicate selection").press("Enter");
+  await expect(tiles).toHaveCount(4);
+  await expect(wires).toHaveCount(2);
+  await undo.click();
+  await expect(tiles).toHaveCount(2);
+  await button(page,"Arrange nodes").press("Enter");
+  await expect(redo).toBeDisabled();
+  await expect(wires).toHaveCount(1);
+  await selectAccount(page).selectOption("food");
+  await expect(page.locator(".wf-intro")).toBeVisible();
+  await button(page,"Blank board").click();
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await expect(tiles).toHaveCount(0);
+});
+
+test("local file previews cannot become Review results or enter a draft", async ({page}) => {
+  await start(page, "story");
+  const input = page.locator(".wf-local input");
+  const draft = () => page.evaluate(() => localStorage.getItem("factory.workflow.preview.v1.test-gaming"));
+  const before = await draft();
+  await page.locator('[data-kind="review"]').click();
+  await expect(input).toHaveCount(0);
+  await page.locator('[data-kind="video"]').click();
+  await page.locator(".wf-local summary").click();
+  await input.setInputFiles({name:"empty.mp4",mimeType:"video/mp4",buffer:Buffer.alloc(0)});
+  await expect(page.getByText(/Choose PNG.*100 MB/)).toBeVisible();
+  await expect(page.locator(".wf-media")).toHaveCount(0);
+  // A valid 10 ms, 8 kHz mono PCM file. A decoder may discard placeholder bytes.
+  const header = Buffer.from("524946467400000057415645666d74201000000001000100401f0000401f0000010008006461746150000000","hex");
+  await input.setInputFiles({name:"local.wav",mimeType:"audio/wav",buffer:Buffer.concat([header,Buffer.alloc(80,128)])});
+  await expect(page.locator(".wf-media audio")).toHaveCount(1);
+  expect(await draft()).toBe(before);
+  await button(page, "Professional").click();
+  await button(page, "Duplicate selection").click();
+  await expect(page.locator('[data-kind="video"]')).toHaveCount(2);
+  await expect(page.locator(".wf-media audio")).toHaveCount(1);
+  expect(await draft()).not.toContain("blob:");
+  await button(page, "Undo edit").click();
+  await expect(page.locator('[data-kind="video"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator(".wf-media")).toHaveCount(0);
 });

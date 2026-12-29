@@ -2,6 +2,122 @@ import { test, expect } from "@playwright/test";
 import { useLanguage } from "./lang";
 
 for (const language of ["ru", "en"] as const) {
+  test(`Video connections distinguish a denied account list from an empty one · ${language}`, async ({page}) => {
+    const ru = language === "ru";
+    await useLanguage(page, language);
+    let reads = 0;
+    let resume!: () => void;
+    const waiting = new Promise<void>(resolve => { resume = resolve; });
+    await page.route("**/api/accounts", async route => {
+      if (++reads === 1) return route.fulfill({status:403, json:{detail:"PRIVATE_DO_NOT_RENDER"}});
+      await waiting;
+      return route.fulfill({json:[]});
+    });
+    await page.goto("/providers");
+    const region = page.getByRole("region", {name:ru ? "Видеоподключения" : "Video connections"});
+    const empty = ru ? "нужен активный аккаунт" : "An active account is required";
+    await expect(region.getByRole("alert")).toContainText(ru ? "Проверьте права доступа" : "Check your access");
+    await expect(page.locator("main")).not.toContainText(empty);
+    await region.getByRole("button").press("Enter");
+    await expect(region.getByRole("status")).toContainText(ru ? "Загружаем аккаунты" : "Loading accounts");
+    const task = page.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"}).getByRole("combobox");
+    await task.focus();
+    resume();
+    await expect(page.locator("main")).toContainText(empty);
+    await expect(task).toBeFocused();
+    expect(reads).toBe(2);
+  });
+
+  test(`Video connections drop stale links on access loss, then restore only permitted accounts · ${language}`, async ({page}) => {
+    const ru = language === "ru";
+    await useLanguage(page, language);
+    await page.setViewportSize({width:320, height:900});
+    await page.clock.install();
+    let reads = 0;
+    let resume!: () => void;
+    const waiting = new Promise<void>(resolve => { resume = resolve; });
+    const writes: string[] = [];
+    await page.route("**/api/**", async route => {
+      const request = route.request();
+      if (request.method() !== "GET") {
+        writes.push(request.method());
+        return route.abort();
+      }
+      if (new URL(request.url()).pathname !== "/api/accounts") return route.continue();
+      const n = ++reads;
+      if (n === 2) return route.fulfill({status:403, json:{detail:"PRIVATE_DO_NOT_RENDER"}});
+      if (n >= 3) await waiting;
+      const name = n === 1 ? "Gaming" : "Food";
+      return route.fulfill({json:[{id:name, slug:name.toLowerCase(), name, status:"ACTIVE"}]});
+    });
+    await page.goto("/providers");
+    const main = page.locator("main");
+    const task = main.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"}).getByRole("combobox");
+    await task.selectOption("BULK_FILTER");
+    const label = ru ? "Мой сервер" : "My server";
+    await main.getByRole("link", {name:label + " · Gaming"}).focus();
+    await page.clock.fastForward(10300);
+    const retry = main.getByRole("button", {name:ru ? "Повторить" : "Try again", exact:true});
+    await expect(retry).toBeFocused();
+    await expect(main).toContainText(ru ? "Проверьте права доступа" : "Check your access");
+    await expect(main).not.toContainText(/Gaming|PRIVATE_DO_NOT_RENDER/);
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(retry).toHaveAttribute("aria-disabled", "true");
+    await expect.poll(() => reads).toBe(3);
+    await expect(main).not.toContainText("Gaming");
+    resume();
+    await expect(main.getByRole("group", {name:ru ? "Видеоподключения" : "Video connections"})).toBeFocused();
+    await expect(main.getByRole("link", {name:label + " · Food"})).toHaveAttribute("href", "/a/food/workflow-studio?view=muse&server=1");
+    await expect(main.getByRole("link", {name:"Muse · Food"})).toHaveAttribute("href", "/a/food/workflow-studio?view=muse");
+    await expect(main).not.toContainText("Gaming");
+    await expect(task).toHaveValue("BULK_FILTER");
+    expect(reads).toBe(3);
+    expect(writes).toEqual([]);
+  });
+
+  test(`Tool cards mirror the selected task without a probe · ${language}`, async ({page}, testInfo) => {
+    await useLanguage(page, language);
+    const ru = language === "ru";
+    const calls: string[] = [];
+    await page.route("**/api/providers/**", route => {
+      calls.push(route.request().url());
+      return route.abort();
+    });
+    await page.setViewportSize({width: 320, height: 900});
+    await page.goto("/providers");
+    const panel = page.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"});
+    const task = panel.getByRole("combobox");
+    const picker = panel.locator("details");
+    const selected = picker.locator("button[aria-pressed=true]");
+    await expect(selected).toHaveCount(0);
+    await picker.locator("summary").press("Enter");
+    await expect(selected).toContainText("Piper");
+    await selected.press("ArrowRight");
+    await expect(task).toHaveValue("script");
+    await expect(selected).toBeFocused();
+    await selected.press("End");
+    await expect(selected).toBeFocused();
+    await expect(selected).toBeInViewport({ratio: 0.9});
+    await selected.press("Home");
+    await expect(task).toHaveValue("voice");
+    await task.selectOption("BULK_FILTER");
+    await expect(selected).toContainText(ru ? "Проверьте подключение шлюза" : "Check gateway connection");
+    await expect(panel).toContainText(ru ? "Платные запросы выключены" : "Paid calls off");
+    await expect(selected).toBeInViewport({ratio: 0.9});
+    for (const width of [1440,320]) {
+      await page.setViewportSize({width, height:900});
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(selected).toBeInViewport({ratio: 0.9});
+      await panel.screenshot({path:testInfo.outputPath(`tools-${language}-${width}.png`)});
+    }
+    await picker.locator("summary").press("Space");
+    await expect(selected).toHaveCount(0);
+    await expect(task).toHaveValue("BULK_FILTER");
+    expect(calls).toEqual([]);
+  });
+
   test(`Daily tool checks require an explicit action and stay separate from paid routing · ${language}`, async ({page}) => {
     await useLanguage(page, language);
     const ru = language === "ru";

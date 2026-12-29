@@ -733,12 +733,12 @@
   --xy-attribution-background-color: transparent;
   --xy-handle-background-color: #ff8047;
 }
-/* Match the recipe canvas. Composite only the viewport while interacting. */
-.wf-canvas:active .react-flow__viewport {
+/* Avoid promoting a whole zoomed-out board (often tens of thousands of pixels tall). */
+.wf-canvas:not([data-overview="true"]):active .react-flow__viewport {
   will-change: transform;
 }
 @media (hover: hover) {
-  .wf-canvas:hover .react-flow__viewport {
+  .wf-canvas:not([data-overview="true"]):hover .react-flow__viewport {
     will-change: transform;
   }
 }
@@ -773,6 +773,23 @@
   border: 1px solid var(--frame);
   border-radius: 10px;
   overflow: hidden;
+}
+.wf-canvas .react-flow__minimap-node {
+  cursor: pointer;
+  shape-rendering: geometricPrecision;
+}
+.wf-canvas .react-flow__minimap-node:hover {
+  filter: brightness(1.35);
+}
+/* Below 10%, text is under two pixels. Keep node dimensions, handles and accessible names. */
+.wf-canvas[data-overview="true"] .wf-tile[data-kind] {
+  background: #737e96;
+}
+.wf-canvas[data-overview="true"] .wf-tile[data-kind].picked {
+  background: #ff5800;
+}
+.wf-canvas[data-overview="true"] .wf-tile > :not(.react-flow__handle) {
+  visibility: hidden;
 }
 .wf-tile {
   position: relative;
@@ -832,36 +849,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wf-tile :is(.wf-sample, .wf-lines, .wf-waves, .wf-approval, .wf-folded) {
-  height: 64px;
-  overflow: hidden;
-  margin: 12px 0 9px;
-  border-radius: 8px;
-  position: relative;
-}
-.wf-tile .wf-lines {
-  flex-direction: column;
-  justify-content: center;
-  background: #171b26;
-  padding: 10px;
-}
-.wf-tile .wf-lines i {
-  height: 4px;
-  width: 100%;
-  border-radius: 3px;
-  background: #566077;
-}
-.wf-tile .wf-lines i:nth-child(2) {
-  width: 78%;
-  margin-right: auto;
-}
-.wf-tile .wf-lines i:last-child {
-  width: 54%;
-  margin-right: auto;
-}
-.wf-tile[data-kind="script"] i {
-  background: #9e90cb;
-}
 .wf-tile:is([data-kind="script"], [data-kind="voice"], [data-kind="asr"]) .wf-icon {
   background: #473754;
   color: #cbb6fe;
@@ -870,37 +857,6 @@
   background: #2b4056;
   color: #97c9fe;
 }
-.wf-tile .wf-sample i {
-  position: absolute;
-  width: 4px;
-  height: 100%;
-  background: #212632;
-  left: 33%;
-}
-.wf-tile .wf-sample i + i {
-  left: 66%;
-}
-.wf-tile .wf-sample-video:after {
-  content: "";
-  position: absolute;
-  left: calc(50% - 5px);
-  top: 22px;
-  border-width: 9px 0 9px 14px;
-  border-style: solid;
-  border-color: transparent transparent transparent white;
-  filter: drop-shadow(0 1px 6px #000);
-}
-.wf-tile .wf-waves {
-  justify-content: center;
-  background: #1a1725;
-  gap: 2px !important;
-}
-.wf-waves i {
-  width: 2px;
-  background: #b89ce8;
-  border-radius: 4px;
-}
-.wf-tile .wf-approval,
 .wf-tile[data-kind="review"] .wf-icon {
   background: #22363a;
   color: #8ce2c0;
@@ -961,6 +917,12 @@
 .wf-picker small {
   display: block;
   padding: 15px 7px 5px;
+}
+.wf-picker .wf-step-number {
+  color: #ffad7e;
+  font: 500 12px var(--font-mono);
+  min-width: 3ch;
+  text-align: left;
 }
 .wf-picker button svg:last-child {
   margin-left: auto;
@@ -1586,17 +1548,32 @@
   max-height: 200px;
   background: #090a11;
 }
-.wf-sample video,
-.wf-sample img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 @media (forced-colors: active) {
   .wf [aria-current="page"],
   .wf [aria-pressed="true"],
   .wf .picked {
     outline: 2px solid Highlight;
   }
+}
+
+
+.wf-canvas:fullscreen { background: #11131b; width:100%; height:100%; }
+.wf-edit-tools {
+  display:flex;
+  position:absolute;
+  right:12px;
+  top:18px;
+  z-index:5;
+  border:1px solid #3c4355;
+  border-radius:12px;
+  background:#1b1e28;
+  padding:4px;
+  gap:2px;
+}
+.wf-edit-tools button { padding:5px; min-height:34px; min-width:34px; }
+.wf-edit-tools button:disabled { opacity:.45 }
+.wf-local audio { width:100%; max-height:44px }
+.wf-canvas {container-type:inline-size}
+@container(max-width:610px) {
+  .wf-edit-tools { top:70px; right:8px; flex-direction:column; }
 }
