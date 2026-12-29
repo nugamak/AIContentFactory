@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { ProvidersResponse } from "../src/api/types";
 import { useLanguage } from "./lang";
 
 for (const language of ["ru", "en"] as const) {
@@ -116,6 +117,60 @@ for (const language of ["ru", "en"] as const) {
     await expect(selected).toHaveCount(0);
     await expect(task).toHaveValue("BULK_FILTER");
     expect(calls).toEqual([]);
+  });
+
+  test(`Tool cards separate key, rate and budget without calling a model · ${language}`, async ({page}) => {
+    const ru = language === "ru";
+    await useLanguage(page, language);
+    await page.setViewportSize({width:320, height:900});
+    const providers: ProvidersResponse = await (await page.request.get("/api/providers")).json();
+    const role = providers.roles.roles.find(r => r.role === "BULK_FILTER")!;
+    const model = providers.roles.models.find(m => m.id === role.model && m.provider === role.provider)!;
+    expect(role.provider).toBe(providers.gateway.id);
+    const blocked: string[] = [];
+    await page.route("**/api/**", route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() !== "GET") {
+        blocked.push(path);
+        return route.abort();
+      }
+      if (path === "/api/providers") return route.fulfill({json:providers});
+      return route.continue();
+    });
+    const panel = page.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"});
+    const selected = panel.locator("button[aria-pressed=true]");
+    const status = panel.locator(".kd-model-status");
+    const check = async (credential: ProvidersResponse["gateway"]["credential"], key: string, cost: string) => {
+      providers.gateway.credential = credential;
+      await page.goto("/providers");
+      await panel.locator("summary").press("Enter");
+      await panel.getByRole("combobox").selectOption("BULK_FILTER");
+      for (const target of [selected,status]) {
+        await expect(target).toContainText(key);
+        await expect(target).toContainText(cost);
+      }
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    };
+    const off = ru ? "Платные запросы выключены" : "Paid calls off";
+    await check("NONE", ru ? "Нет API-ключа" : "No API key", off);
+    await expect(panel).toContainText(ru ? "Без оплаты API" : "without API charges");
+    await check("UNAVAILABLE", ru ? "Хранилище ключей недоступно" : "Key store unavailable", off);
+    // Only the intercepted view changes. Real settings, credentials and budgets are untouched.
+    const {policy,usage} = providers.paid_ai;
+    providers.paid_calls_enabled = policy.enabled = true;
+    policy.daily_cap.amount_micros = 1000000;
+    policy.monthly_cap.amount_micros = 2000000;
+    await check("KEYRING", ru ? "Ключ сохранён, доступ не проверен" : "Key saved, access unverified",
+      ru ? "Нужен тариф в USD" : "USD rate required");
+    model.priced = true;
+    model.tariff = {currency:"USD", input:200000, output:300000};
+    usage.today.amount_micros = usage.this_month.amount_micros = policy.daily_cap.amount_micros;
+    await check("ENVIRONMENT", ru ? "Ключ из окружения" : "Key from environment",
+      ru ? "Дневной лимит исчерпан" : "Daily cap reached");
+    await panel.getByRole("link", {name:ru ? "К проверке шлюза" : "Go to gateway check"}).press("Enter");
+    await expect(page.locator("#provider-gateway")).toBeFocused();
+    expect(blocked).toEqual([]);
   });
 
   test(`Daily tool checks require an explicit action and stay separate from paid routing · ${language}`, async ({page}) => {

@@ -1,4 +1,5 @@
 .kd-model-picker { min-width: 0; }
+.kd-model-status .badge { max-width: 100%; height: auto; min-height: 20px; white-space: normal; overflow-wrap: anywhere; }
 .kd-model-picker summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
 .kd-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 6px; }
 .kd-models header { display: flex; align-items: center; gap: 6px; }
