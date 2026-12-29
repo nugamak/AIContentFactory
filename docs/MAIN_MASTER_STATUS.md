@@ -735,3 +735,22 @@ Keep that private Windows kit and its data for rollback.
   entitlement and approve one specific request before any live run.
   Do not test schedules until a real MP4 reaches Review and the clean
   installation has passed.
+
+### 2026-12-30 · Interruption boundary and handoff
+
+The independent #371 exercise used the unchanged unpacked payload and
+embedded interpreter on prepared Windows. Studio to Queue to Review gave
+one mock operation and the precise 15 s master (1080x1920, stereo AAC).
+The independent download matched SHA-256
+`92a2616c93e2dc9b9e9d425d7598cd5d562354e45ba04a6f3448942ebe5ff1ed`.
+No installer launch on a clean Windows client is claimed.
+
+In the development checkout the standard CPU installer can explicitly
+select the isolated session without adding ASR. A separate local exercise
+used the locked runtime dependencies, a synthetic grant and a private
+profile. Browser reply loss after enqueue, then 429 on status and 503 on
+content preserved one job and one simulated create through four processes.
+Read intervals exceeded the 17 s and 16 s floors. For an abrupt exit after
+the POST and before receiving an ID, the previous code retained SUBMITTING
+after recovery. Cover this and the late acknowledgement race in
+`tests/test_studio_meta.py`. No permission to spend is implied.

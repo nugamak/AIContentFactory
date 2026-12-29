@@ -244,24 +244,30 @@ def finish_create(ctx, inputs, cid, operation):
     with write_transaction(ctx.engine) as conn:
         job = conn.execute(select(Job.__table__).where(Job.id == ctx.lease.job_id)).one()
         call = studio._call(conn, job.account_id, job.id)
+        # A new worker may have settled this call while the original POST
+        # was still in flight. Its late ID can only augment that same receipt.
+        interrupted = (call is not None and call.state == "OUTCOME_UNKNOWN"
+                       and call.error_class == "INTERRUPTED" and call.finished_at is not None)
         if (job.stage != STAGE or job.payload != ctx.payload or job.idempotency_key != ctx.payload["request_sha256"]
                 or job.account_id != ctx.payload["account"] or not call or call.id != cid
                 or not studio._matches(call, job, inputs) or call.provider_meta is not None
-                or call.state != "SUBMITTING" or call.success or call.output_sha256 is not None):
+                or call.prompt_sha256 != sha256_hex(inputs["prompt"])
+                or (call.state != "SUBMITTING" and not interrupted) or call.success or call.output_sha256 is not None):
             daily.fail("MUSE_OPERATION_CHANGED")
         rights_reference(conn, job)
         now = utcnow()
-        active = (job.state == "RUNNING" and job.lease_token == ctx.lease.token and job.lease_expires_at > now
+        active = (not interrupted and job.state == "RUNNING" and job.lease_token == ctx.lease.token
+                  and job.lease_expires_at > now
                   and not kill_switch_engaged(conn))
         if operation is None:
-            error = "TRANSPORT"
+            error = "INTERRUPTED" if interrupted else "TRANSPORT"
         elif not _acknowledge(conn, job, operation):
             error = "BAD_RESPONSE"
         else:
             error = None if active else "INTERRUPTED"
         values = {}
         if error:
-            values.update(state="OUTCOME_UNKNOWN", error_class=error, finished_at=now)
+            values.update(state="OUTCOME_UNKNOWN", error_class=error, finished_at=call.finished_at or now)
         if operation and error != "BAD_RESPONSE":
             values["provider_meta"] = {"id": operation}
         conn.execute(AICall.__table__.update().where(AICall.id == cid).values(**values))

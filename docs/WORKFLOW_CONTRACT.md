@@ -584,6 +584,10 @@ to a build from the external-preflight branch. It does not grant API access.
   or use a cloned user home. Cross-machine or full OS rollback protection
   is not provided. A lost acknowledgement stops for reconciliation. A late
   acknowledgement belongs to that call only. It cannot revive a cancelled job.
+  If a process disappears before persisting an ID, the next Studio lease
+  settles the original submitting call as OUTCOME_UNKNOWN / INTERRUPTED.
+  Its estimate remains held. A late, bound ID may still be recorded as
+  evidence, without enabling a new POST, status read or Review attachment.
 - Poll the accepted ID and download only via the official content endpoint.
   No redirects, cookies, alternate URLs, implicit POST retries or automatic
   generation after a timeout. The existing bounded MP4 receiver (16 MiB,

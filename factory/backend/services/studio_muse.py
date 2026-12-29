@@ -505,6 +505,16 @@ def _dispatch(ctx, tools):
         job, inputs = _bound(conn, ctx)
         call = _resume_call(conn, job, inputs)
         if call:
+            if job.stage == meta_video.STAGE and call.provider_meta is None:
+                # The previous lease may have sent the request. Commit the unknown
+                # outcome before stopping the job, without granting a second POST.
+                if (not _matches(call, job, inputs) or call.finished_at or call.error_class
+                        or call.prompt_sha256 != sha256_hex(inputs["prompt"])):
+                    daily.fail("MUSE_OPERATION_CHANGED")
+                meta_video.rights_reference(conn, job)
+                conn.execute(calls.update().where(calls.c.id == call.id).values(
+                    state="OUTCOME_UNKNOWN", error_class="INTERRUPTED", finished_at=utcnow()))
+                return None
             # Reclaim rewrites last_error. Only the exact pair committed at acknowledgment
             # can restore the conflict. A missing ID or BAD_RESPONSE alone is ambiguous.
             if "conflict_call_id" in (job.result or {}):
@@ -1146,6 +1156,8 @@ def worker(ctx):
         elif not state.get("review"):
             ctx.report_progress(deadline_in_s=180)
             meta = _dispatch(ctx, tools)
+            if meta is None:
+                raise PermanentJobError("MUSE_OUTCOME_UNKNOWN")
             if ctx.payload["scenario"] == "restart" and meta["session"] == _session():
                 with write_transaction(ctx.engine) as conn:
                     _bound(conn, ctx)

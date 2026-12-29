@@ -1,6 +1,7 @@
 """An external Studio request on a disposable account. No credentials or live traffic."""
 import json
 import multiprocessing
+import os
 import shutil
 import time
 from datetime import timedelta
@@ -19,12 +20,13 @@ from factory.backend.creative import muse
 from factory.backend.database.base import make_engine, make_session_factory, write_transaction
 from factory.backend.database.migrate import upgrade
 from factory.backend.database.models import AICall, Artifact, Job
-from factory.backend.jobs.queue import cancel_in
+from factory.backend.jobs.queue import JobQueue, cancel_in
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import studio_meta as meta
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.settings import PROJECT_ROOT, Settings
 from factory.backend.workers.runner import Worker
+from factory.backend.workers.recovery import recover
 from tests.loopback_client import TestClient
 from test_creative_library import UI
 from test_pipeline_prepare import media_settings, tools_or_skip
@@ -122,9 +124,20 @@ def run_once(folder, job, scenario):
         with (folder / "wire.log").open("a", encoding="ascii") as output:
             output.write(f"{request.method} {request.url.path}\n")
         if request.method == "POST":
+            if scenario == "crash":
+                # This disposable spawned worker is gone after sending, before saving any reply.
+                assert multiprocessing.parent_process() is not None
+                os._exit(73)
             if scenario == "late":
                 with write_transaction(db) as conn:
                     assert cancel_in(conn, job)
+            if scenario == "stale":
+                with db.connect() as conn:
+                    owner = conn.scalar(select(Job.lease_owner).where(Job.id == job))
+                assert JobQueue(db).release_owned_by(owner, reason="test handover") == [job]
+                Worker(settings, db, ResourceClass.NET, max_jobs=1, idle_exit_s=0).run(job_id=job)
+                with db.connect() as conn:
+                    assert conn.scalar(select(AICall.error_class).where(AICall.job_id == job)) == "INTERRUPTED"
             if scenario == "lost":
                 raise httpx.ReadError("acknowledgement lost")
             return httpx.Response(200, json=ACK)
@@ -158,11 +171,11 @@ def restart(settings, job, scenario):
     child = multiprocessing.get_context("spawn").Process(target=run_once, args=(settings.data_dir, job, scenario))
     child.start()
     child.join(100)
-    assert child.exitcode == 0
+    assert child.exitcode == (73 if scenario == "crash" else 0)
     child.close()
 
 
-@pytest.mark.parametrize("scenario", ["lost", "invalid", "late", "cut", "pending"])
+@pytest.mark.parametrize("scenario", ["lost", "invalid", "late", "cut", "crash", "stale", "pending"])
 def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
     root, url, body, saved = rehearsal
     settings = settings_for(tmp_path / "data")
@@ -183,15 +196,18 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
         restored = tmp_path / "restored"
         shutil.copytree(settings.data_dir, restored)
     restart(settings, job, scenario)
+    if scenario == "crash":
+        assert recover(settings, db, remove_tmp=True).reclaimed_jobs == [job]
+        restart(settings, job, "completed")
     with TestClient(create_app(settings)) as api:
         first = ok(api.get(doc))
         assert first["job_id"] == job and not first["master"] and not first["review"], first
         assert first["counts"]["create"] == (0 if scenario == "cut" else 1), first
-        if scenario in ("lost", "cut"):
+        if scenario in ("lost", "cut", "crash"):
             assert first["phase"] == "OUTCOME_UNKNOWN" and not first["operation_id"], first
         elif scenario == "late":
             assert first["state"] == "CANCELLED" and first["operation_id"] == OP, first
-        elif scenario == "invalid":
+        elif scenario in ("invalid", "stale"):
             assert first["phase"] == "CHECK_REQUIRED" and first["operation_id"] == OP, first
             assert first["blocking_reason"] == "DELIVERY_UNVERIFIED"
         else:
@@ -225,7 +241,7 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
         else:
             assert last == first and last["state"] == ("CANCELLED" if scenario == "late" else "FAILED")
     counts = {"lost": (1, 0, 0), "invalid": (1, 1, 1), "pending": (1, 2, 1),
-              "cut": (0, 0, 0), "late": (1, 0, 0)}[scenario]
+              "cut": (0, 0, 0), "late": (1, 0, 0), "crash": (1, 0, 0), "stale": (1, 0, 0)}[scenario]
     assert last["counts"] == dict(zip(("create", "status", "content"), counts))
     log = settings.data_dir / "wire.log"
     wire = log.read_text(encoding="ascii").splitlines() if log.exists() else []
@@ -235,6 +251,8 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
         call = conn.execute(select(AICall.__table__).where(AICall.job_id == job)).one()
         assert call.estimated_cost_micros == COST and call.actual_cost_micros is None
         assert call.state == ("SUCCESS" if scenario == "pending" else "OUTCOME_UNKNOWN")
+        if scenario in ("crash", "late", "stale"):
+            assert call.error_class == "INTERRUPTED" and call.finished_at
         policy = budget.get_policy(conn, meta.BUDGET_TIME_ZONE)
         assert budget.usage(conn, policy, call.created_at)["today"]["amount_micros"] == COST
         source = conn.execute(select(Artifact.__table__).where(Artifact.id == job)).one_or_none()
