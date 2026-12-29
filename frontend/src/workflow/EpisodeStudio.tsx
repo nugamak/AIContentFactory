@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useControlOrigin } from "../layout/controlVisit";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
@@ -128,6 +129,7 @@ function SaveEpisode({graph,flowId,revision,fresh,t,account,topic,data}:CheckedG
 export function EpisodeStudio({account}:{account:Account}) {
   const t=useLocalCopy();
   const [query]=useSearchParams();
+  const origin = useControlOrigin(account);
   const {waiting,locked,data}=useHistory(account);
   const keys=["id","version","sha256"];
   const targeted=keys.some(k=>query.has(k));
@@ -135,13 +137,13 @@ export function EpisodeStudio({account}:{account:Account}) {
     v.account_id===account.id && v.id===v.graph.flow_id && hash.test(v.sha256));
   return <main className="export-studio">
     <nav>
-      <Link to="/?control=1">{t("Диспетчерская","Control Center")}</Link>
+      <Link state={origin} to="/?control=1">{t("Диспетчерская","Control Center")}</Link>
       <Link to={path(account)}>Workflow Studio</Link>
-      <Link to="?view=exports">{t("Сохранённые экспорты Daily","Saved Daily exports")}</Link>
+      <Link state={origin} to="?view=exports">{t("Сохранённые экспорты Daily","Saved Daily exports")}</Link>
     </nav>
     <div className="export-heading">
       <h1>{t("Выпуски из темы","Episodes from topics")} · {account.name}</h1>
-      {targeted && <Link to="?view=episodes">{t("Все версии","All versions")}</Link>}
+      {targeted && <Link state={origin} to="?view=episodes">{t("Все версии","All versions")}</Link>}
     </div>
     {waiting ? <SkeletonRows rows={3}/> : !data || (targeted && !saved) ?
       <Card><p role="alert">{t("Аккаунт или версия недоступны.","Account or version unavailable.")}</p></Card> :
@@ -149,7 +151,7 @@ export function EpisodeStudio({account}:{account:Account}) {
       <Card>{data.versions.length===0 ?
         <p>{t("В Workflow Studio выберите «Выпуск из темы», укажите идею и проверьте связи.",
               "Choose Episode from topic in Workflow Studio, enter the idea and check the graph.")}</p> :
-        data.versions.map(v=><p key={String(params(v))}><Link to={dest(v)}>
+        data.versions.map(v=><p key={String(params(v))}><Link state={origin} to={dest(v)}>
           {v.day} · {v.topic} · v{v.version} · {v.sha256.slice(0,8)}
         </Link></p>)}</Card>}
   </main>;

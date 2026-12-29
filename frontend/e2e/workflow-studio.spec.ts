@@ -104,6 +104,91 @@ test("media cards keep mouse pan, node drag, port drag and Fit View distinct", a
   await expect(script).toBeInViewport();
 });
 
+test("the minimap selects one node and pans without changing manual zoom or the draft", async ({page}) => {
+  await start(page, "story");
+  await button(page, "Professional").click();
+  const map = page.getByRole("img", {name: "Workflow minimap"});
+  const draft = () => page.evaluate(() => localStorage.getItem("factory.workflow.preview.v1.test-gaming"));
+  const saved = await draft();
+  const camera = page.locator(".wf-camera button").nth(1);
+  await camera.click();
+  await expect(camera).toHaveText("100%");
+  await button(page, "Zoom in").click();
+  await expect(camera).toHaveText("120%");
+  await map.locator(".react-flow__minimap-node").last().click();
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("07");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+  await expect(camera).toHaveText("120%");
+  const transform = () => page.locator(".react-flow__viewport").evaluate(el => getComputedStyle(el).transform);
+  const old = await transform();
+  await map.click({ position: { x: 10, y: 10 } });
+  await expect.poll(transform).not.toBe(old);
+  await expect(camera).toHaveText("120%");
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("07");
+  expect(await draft()).toBe(saved);
+});
+
+test("folded groups keep board numbers and reveal the exact step on a keyboard jump", async ({page}) => {
+  await start(page, "story");
+  await button(page, "Professional").click();
+  await button(page, "Group").click();
+  await page.locator("dialog select").last().selectOption({index: 1});
+  await button(page, "Fold group").click();
+  const nodes = page.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(6);
+  await expect(nodes.nth(1)).toHaveAccessibleName("3 · Shots");
+  await button(page, "Nodes").press("Enter");
+  const field = page.getByLabel("Node search");
+  await field.fill("02");
+  await field.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(7);
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("02");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+});
+
+for (const language of ["ru", "en"]) {
+  test(language + " fits a tall draft and finds a repeated step by number without adding a node", async ({page}) => {
+    const ru = language === "ru";
+    const key = "factory.workflow.preview.v1.test-gaming";
+    const saved = await page.evaluate(({key, language}) => {
+      localStorage.setItem("wf.mode", "pro");
+      localStorage.setItem("wf.lang", language);
+      // Same row spacing as Arrange nodes. This is a local layout, not a runnable graph.
+      const nodes = Array.from({length: 100}, (_, i) => ({
+        id: "node-" + i, kind: "script", position: {x: 0, y: i * 248}, note: "", setting: "",
+      }));
+      const flow = {id: "long", name: "Long", updated: new Date().toISOString(), preset: "blank",
+        archived: false, versions: [], graph: { nodes, edges: [], group: [] }};
+      const draft = JSON.stringify({current: flow.id, items: [flow]});
+      localStorage.setItem(key, draft);
+      return draft;
+    }, {key, language});
+    await page.goto(path + "?view=board");
+    await button(page, ru ? "Вместить схему" : "Fit view").click();
+    const nodes = page.locator(".react-flow__node");
+    await expect(nodes).toHaveCount(100);
+    await expect(nodes.first()).toBeInViewport({ratio: .95});
+    await expect(nodes.last()).toBeInViewport({ratio: .95});
+    const picker = button(page, ru ? "Узлы" : "Nodes");
+    await picker.press("Enter");
+    const search = page.getByLabel(ru ? "Поиск узлов" : "Node search");
+    const results = page.locator(".wf-picker button");
+    const title = ru ? "Сценарий" : "Script";
+    await search.fill(title);
+    await expect(results.first()).toHaveAccessibleName("01 " + title);
+    await search.fill(ru ? "№ 100" : "#100");
+    await expect(results).toHaveCount(1);
+    await expect(results).toHaveAccessibleName("100 " + title);
+    await search.press("Enter");
+    await expect(picker).toBeFocused();
+    await expect(page.locator(".wf-tile.picked small")).toHaveText("100");
+    await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+    await expect(page.locator(".wf-camera button").nth(1)).toHaveText("100%");
+    expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(saved);
+  });
+}
+
 test("selection does not imply execution, local media stays in this session",async({page:p})=>{
   await start(p,"story");
   const tile=p.locator('.wf-tile[data-kind="video"]');

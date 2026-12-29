@@ -1,5 +1,6 @@
 import { ArrowLeft, Users } from "lucide-react";
 import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { ApiError } from "./api/client";
 import { useAccounts } from "./api/hooks";
 import { PageHeader } from "./components/PageHeader";
 import { ButtonLink, Card, SkeletonRows } from "./components/primitives";
@@ -44,10 +45,17 @@ const DailyProduction = lazy(() => import("./pages/SocialHub").then(m => ({ defa
  * unknown slug gets one clear answer instead of each page guessing.
  */
 function AccountScope() {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const { slug, account } = useCurrentAccount();
   const accounts = useAccounts();
   if (accounts.isPending) return <Card><SkeletonRows rows={6} /></Card>;
+  if (accounts.isError && accounts.error instanceof ApiError && [401, 403].includes(accounts.error.status)) {
+    // Account lookup failed before the route was authorized. Do not echo server details.
+    const hint = lang === "ru" ? "Список аккаунтов недоступен. Проверьте права доступа."
+      : "Account list unavailable. Check your access.";
+    return <ErrorState error={new ApiError(accounts.error.status, hint)}
+      onRetry={() => void accounts.refetch({ cancelRefetch: false })} />;
+  }
   if (accounts.isError) return <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />;
   if (!account) {
     return (

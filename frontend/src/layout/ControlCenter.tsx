@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { rememberControl, useControlVisit } from "./controlVisit";
+import { Link, useLocation } from "react-router-dom";
 import { Boxes, ChevronRight, CircleAlert, Film, LayoutGrid, ListFilter, RotateCcw, Search, Table2 } from "lucide-react";
 import { ApiError } from "../api/client";
 import type { Account } from "../api/types";
@@ -29,7 +30,9 @@ function Videos({ account }: { account: Account }) {
 export function ControlCenter() {
   const {lang,locale,t} = useI18n(), ru = lang === "ru";
   const l = (a:string,b:string) => ru ? a : b;
-  const { accounts } = useCurrentAccount();
+  const { accounts, accountsStatus } = useCurrentAccount();
+  const { key: source } = useLocation();
+  const visit = useControlVisit();
   const view = useControl();
   const [mode,show] = useState<number>();
   const [filter,search] = useState("");
@@ -50,6 +53,39 @@ export function ControlCenter() {
   const searchBox = useRef<HTMLInputElement>(null);
   const restoreFocus = useRef(false);
   const listOffset = useRef(0);
+  const listNode = useRef<HTMLDivElement>(null);
+  const returnLink = useRef<HTMLAnchorElement>(null);
+  const pendingReturn = useRef(visit);
+  const [restored, setRestored] = useState(false);
+
+  useLayoutEffect(() => {
+    const saved = pendingReturn.current;
+    if (!saved || view.isPending || view.isFetching || accountsStatus === "pending") return;
+    pendingReturn.current = undefined;
+    if (view.isError || accountsStatus !== "success" ||
+        !view.data?.items.get(saved.slug)?.permissions.read ||
+        !accounts.some(a => a.slug === saved.slug && a.id === saved.accountId)) return;
+    // Do not overwrite input if the user moved on while a snapshot was loading.
+    if (document.activeElement !== document.body && document.activeElement?.id !== "main") return;
+    show(saved.mode);
+    search(saved.filter);
+    by(saved.group);
+    only(saved.attention);
+    flip(saved.reverse);
+    setRestored(true);
+  }, [view.isPending, view.isError, view.isFetching, view.data, accountsStatus, accounts]);
+
+  useLayoutEffect(() => {
+    if (!restored || !visit) return;
+    if (listNode.current) listNode.current.scrollTop = visit.offset;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body && document.activeElement?.id !== "main") return;
+      const link = returnLink.current ?? searchBox.current;
+      link?.focus({preventScroll:true});
+      link?.scrollIntoView({block:"nearest"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restored, visit]);
 
   // The keyed views detach before the browser drops focus. Move it only if
   // the disappearing view still owned it, including after a delayed retry.
@@ -61,9 +97,10 @@ export function ControlCenter() {
     return () => { restoreFocus.current = region.contains(document.activeElement); };
   }, []);
   const rowsRef = useCallback((list: HTMLDivElement | null) => {
+    listNode.current = list;
     if (!list) return;
     list.scrollTop = listOffset.current;
-    return () => { listOffset.current = list.scrollTop; };
+    return () => { listOffset.current = list.scrollTop; listNode.current = null; };
   }, []);
   useEffect(() => {
     // A replacement snapshot can have different membership and permissions.
@@ -142,7 +179,7 @@ export function ControlCenter() {
         onChange={e=>search(e.target.value)} placeholder={l("Имя, ниша или этап","Name, niche or stage")}/></label>
       <select aria-label={l("Группировка","Group by")} value={group} onChange={e=>by(+e.target.value)}>
         {labels.map((v,i)=><option value={i} key={i}>{v}</option>)}</select>
-      <button onClick={()=>flip(!reverse)} aria-label={l("Изменить порядок","Reverse order")}>{reverse?"↓":"↑"}</button>
+      <button aria-pressed={reverse} onClick={()=>flip(!reverse)} aria-label={l("Изменить порядок","Reverse order")}>{reverse?"↓":"↑"}</button>
       <button aria-pressed={attention} onClick={()=>only(!attention)}><ListFilter size={16}/>{l("Внимание","Attention")} · {all.filter(r=>r.errors.length).length}</button>
     </div>
     {selected.length>0 && <fieldset><legend>{l("Проверить изменения","Preview changes")} · {selected.length}</legend>
@@ -192,7 +229,14 @@ export function ControlCenter() {
             <div><small>{when}</small>{clock(r.next_run_at,r.timezone,locale)}</div>
           </div>
           {r.permissions.read && <div className="kd-views">
-            <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}>
+            <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}
+              ref={visit?.slug === r.slug && visit.accountId === account?.id ? returnLink : undefined}
+              state={account ? {controlSource:source} : undefined}
+              onClick={e=>{
+                if (!account || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+                rememberControl({source, accountId:account.id, slug:r.slug, filter, group, reverse, attention,
+                  mode:layout, offset:listNode.current?.scrollTop ?? 0});
+              }}>
               Workflow Studio <ChevronRight size={14}/>
             </Link>
             {account && <button type="button" ref={showing ? panelButton : null}

@@ -733,12 +733,12 @@
   --xy-attribution-background-color: transparent;
   --xy-handle-background-color: #ff8047;
 }
-/* Match the recipe canvas. Composite only the viewport while interacting. */
-.wf-canvas:active .react-flow__viewport {
+/* Avoid promoting a whole zoomed-out board (often tens of thousands of pixels tall). */
+.wf-canvas:not([data-overview="true"]):active .react-flow__viewport {
   will-change: transform;
 }
 @media (hover: hover) {
-  .wf-canvas:hover .react-flow__viewport {
+  .wf-canvas:not([data-overview="true"]):hover .react-flow__viewport {
     will-change: transform;
   }
 }
@@ -773,6 +773,23 @@
   border: 1px solid var(--frame);
   border-radius: 10px;
   overflow: hidden;
+}
+.wf-canvas .react-flow__minimap-node {
+  cursor: pointer;
+  shape-rendering: geometricPrecision;
+}
+.wf-canvas .react-flow__minimap-node:hover {
+  filter: brightness(1.35);
+}
+/* Below 10%, text is under two pixels. Keep node dimensions, handles and accessible names. */
+.wf-canvas[data-overview="true"] .wf-tile[data-kind] {
+  background: #737e96;
+}
+.wf-canvas[data-overview="true"] .wf-tile[data-kind].picked {
+  background: #ff5800;
+}
+.wf-canvas[data-overview="true"] .wf-tile > :not(.react-flow__handle) {
+  visibility: hidden;
 }
 .wf-tile {
   position: relative;
@@ -900,6 +917,12 @@
 .wf-picker small {
   display: block;
   padding: 15px 7px 5px;
+}
+.wf-picker .wf-step-number {
+  color: #ffad7e;
+  font: 500 12px var(--font-mono);
+  min-width: 3ch;
+  text-align: left;
 }
 .wf-picker button svg:last-child {
   margin-left: auto;
