@@ -1,4 +1,5 @@
 """An account-pinned Studio recipe on the normal CPU worker. No live transport."""
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from math import isfinite
@@ -26,6 +27,7 @@ from factory.backend.jobs.states import JobState, ResourceClass
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.review import editdoc, master, service as review
 from factory.backend.services import audit, social_daily as daily, whole_review
+from factory.backend.workers import progress
 from factory.backend.workers.context import ResourceUnavailable
 from factory.backend.workers.handlers import register
 
@@ -626,7 +628,10 @@ def check_origin(conn, account, payload, source, run_id):
 
 def _attach(ctx, tools, paths, inputs, op):
     provider = _provider(ctx, tools, inputs)
-    target = ctx.attempt_dir / "received.mp4"
+    # The progress directory uses only the timestamp prefix of the lease.
+    # Two quick attempts may share it. Give the received file a separate suffix.
+    attempt = ctx.lease.token[:8] + sha256_hex(ctx.lease.token.encode())[:16]
+    target = _received_path(ctx, attempt)
     prompt_hash = sha256_hex(inputs["prompt"].encode())
     try:
         receipt = provider.receive(op, inputs, prompt_hash, target, tools.ffprobe)
@@ -661,17 +666,20 @@ def _attach(ctx, tools, paths, inputs, op):
             conn.execute(calls.update().where(calls.c.id == call.id).values(
                 state=outcome, success=False, finished_at=utcnow(), error_class=kind.value))
         raise PermanentJobError(str(exc)) from None
-    return _admit(ctx, tools, paths, inputs, op, receipt, target)
+    return _admit(ctx, tools, paths, inputs, op, receipt, attempt)
 
 
-def _admit(ctx, tools, paths, inputs, op, receipt, target=None):
+def _admit(ctx, tools, paths, inputs, op, receipt, attempt=None):
     ctx.check_cancelled()
-    pinned = target is None
+    pinned = attempt is None
     try:
         if not pinned:
-            _pin_delivery(ctx, paths, inputs, op, receipt, target)
+            existing, data = _pin_delivery(ctx, inputs, op, receipt, attempt)
             pinned = True
-        return _local_review(ctx, tools, paths, inputs, op, receipt, resume=target is None)
+            if not existing:
+                _source_path(paths, ctx.payload["account"], ctx.lease.job_id)
+            whole_review._stage_file(paths, ctx.payload["account"], ctx.lease.job_id, existing, data, receipt)
+        return _local_review(ctx, tools, paths, inputs, op, receipt, resume=attempt is None)
     except review.ReviewError as exc:
         if exc.code not in ("MUSE_SOURCE_CONFLICT", "WHOLE_SOURCE_CHANGED", "MUSE_SOURCE_CHANGED"):
             raise
@@ -720,25 +728,55 @@ def _finish_delivery(conn, call, receipt):
         state="SUCCESS", success=True, output_sha256=receipt["sha256"], finished_at=utcnow(), error_class=None))
 
 
-def _probe_state(job, call, op, receipt, source_id, retry):
+def _probe_state(job, call, op, receipt, source_id, retry, attempt=None):
     # Private to this job. Never resume from an arbitrary stored path or a digest alone.
-    return {"local_probe": receipt, "operation_id": op, "source_id": source_id, "probe_retry": retry,
-            "binding": hash_payload([job.id, job.payload, call.id, op, receipt, source_id, retry])}
+    binding = [job.id, job.payload, call.id, op, receipt, source_id, retry]
+    state = {"local_probe": receipt, "operation_id": op, "source_id": source_id, "probe_retry": retry}
+    if attempt is not None:
+        if (retry or source_id != job.id or not isinstance(attempt, str)
+                or not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}[0-9a-f]{16}", attempt)):
+            daily.fail("MUSE_OPERATION_CHANGED")
+        state["delivery_attempt"] = attempt
+        binding.append(attempt)
+    return dict(state, binding=hash_payload(binding))
 
 
-def _pin_delivery(ctx, paths, inputs, op, receipt, target):
-    account, job_id = ctx.payload["account"], ctx.lease.job_id
-    with ctx.engine.connect() as conn:
-        existing = whole_review._source(conn, account, receipt["sha256"])
-        if existing:
-            _source_owner(conn, account, existing)
-    whole_review._stage_file(paths, account, job_id, existing, target.read_bytes(), receipt)
+def _received_path(ctx, attempt):
+    directory = progress.attempt_dir(ctx.settings, ctx.lease.job_id, attempt)
+    target = directory / f"received-{attempt[8:]}.mp4"
+    if target.resolve() != ctx.settings.data_dir.resolve() / "temp" / ctx.lease.job_id / attempt[:8] / target.name:
+        daily.fail("WHOLE_SOURCE_CHANGED")
+    return target
+
+
+def _received_bytes(ctx, attempt, receipt):
+    try:
+        path = _received_path(ctx, attempt)
+        if not path.is_file() or not 0 < receipt["size_bytes"] == path.stat().st_size <= muse.MAX_BYTES:
+            daily.fail("WHOLE_SOURCE_CHANGED")
+        with path.open("rb") as handle:
+            data = handle.read(receipt["size_bytes"] + 1)
+    except OSError:
+        daily.fail("WHOLE_SOURCE_CHANGED")
+    if len(data) != receipt["size_bytes"] or sha256_hex(data) != receipt["sha256"]:
+        daily.fail("WHOLE_SOURCE_CHANGED")
+    return data
+
+
+def _pin_delivery(ctx, inputs, op, receipt, attempt):
+    # Bind the verified response before staging it. No media I/O under this writer.
+    data = _received_bytes(ctx, attempt, receipt)
     ctx.check_cancelled()
     with write_transaction(ctx.engine) as conn:
         job, call = _pending_delivery(conn, ctx, inputs, op)
-        pending = _probe_state(job, call, op, receipt, existing["id"] if existing else job.id, False)
+        existing = whole_review._source(conn, job.account_id, receipt["sha256"])
+        if existing:
+            _source_owner(conn, job.account_id, existing)
+        pending = _probe_state(job, call, op, receipt, existing["id"] if existing else job.id, False,
+                               None if existing else attempt)
         _finish_delivery(conn, call, receipt)
         conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pending))
+    return existing, data
 
 
 def _delivery_call(conn, ctx, inputs, op, receipt):
@@ -752,18 +790,53 @@ def _delivery_call(conn, ctx, inputs, op, receipt):
             or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
             or not call.output_sha256 or call.output_sha256 != receipt["sha256"]
             or type(state.get("probe_retry")) is not bool
-            or state != _probe_state(job, call, op, receipt, state.get("source_id"), state["probe_retry"])):
+            or state != _probe_state(job, call, op, receipt, state["source_id"], state["probe_retry"],
+                                     state.get("delivery_attempt"))):
         daily.fail("MUSE_OPERATION_CHANGED")
     return job, call
 
 
-def _checked_source(paths, account, source_id, receipt):
+def _source_path(paths, account, source_id):
     rel = paths.source_rel_path(source_id, ".mp4")
     staged = paths.resolve_rel(account, rel)
     if staged != paths.account_dir(account) / rel:
         daily.fail("MUSE_SOURCE_CHANGED")
+    return staged
+
+
+def _checked_source(paths, account, source_id, receipt):
+    staged = _source_path(paths, account, source_id)
     whole_review._check_file(staged, receipt)
     return staged
+
+
+def _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing):
+    # A same-account source may have won since the original delivery. Verify
+    # our bytes independently, but never rebuild a winner or a prior grant.
+    account = job.account_id
+    attempt = job.result.get("delivery_attempt")
+    if attempt and not _source_path(paths, account, job.id).exists():
+        data = _received_bytes(ctx, attempt, receipt)
+        ctx.check_cancelled()
+        with write_transaction(ctx.engine) as conn:
+            current, call = _delivery_call(conn, ctx, inputs, op, receipt)
+            if current.result != pin or conn.scalar(select(Artifact.id).where(Artifact.id == job.id)):
+                daily.fail("MUSE_SOURCE_CHANGED")
+            # An import may have committed while reading the received file.
+            # Never switch away from a source already selected for this retry.
+            winner = whole_review._source(conn, account, receipt["sha256"])
+            if existing is not None and existing != winner:
+                daily.fail("MUSE_SOURCE_CHANGED")
+            if winner:
+                _source_owner(conn, account, winner)
+                if existing is None:
+                    pin = _probe_state(current, call, op, receipt, winner["id"], True)
+                    conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
+                return pin, winner
+        whole_review._stage_file(paths, account, job.id, None, data, receipt)
+    elif pin["source_id"] != job.result["source_id"]:
+        _checked_source(paths, account, job.id, receipt)
+    return pin, existing
 
 
 def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
@@ -786,10 +859,14 @@ def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
                 daily.fail("MUSE_SOURCE_CHANGED")
             if retry and job.result["probe_retry"]:
                 raise PermanentJobError("MUSE_LOCAL_PROBE_INTERRUPTED")
+            # Consume the exact previous delivery before any recovery I/O.
             pin = _probe_state(job, call, op, receipt, source_id, retry or job.result["probe_retry"])
             if pin != job.result:
                 conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
-        if source_id != job.result["source_id"]:
+        if retry:
+            pin, existing = _resume_staging(ctx, paths, inputs, op, receipt, job, pin, existing)
+            source_id = pin["source_id"]
+        elif source_id != job.result["source_id"]:
             _checked_source(paths, account, job.id, receipt)
         rel = paths.source_rel_path(source_id, ".mp4")
         if existing and existing["rel_path"] != rel:
