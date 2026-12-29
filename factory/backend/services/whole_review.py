@@ -47,6 +47,11 @@ def _stage(paths, settings, account, job_id, existing, data, receipt):
     tools = ffmpeg.locate(settings.ffmpeg_candidates())
     if not tools or not tools.ffprobe:
         daily.fail("FFMPEG_MISSING", 503)
+    rel = _stage_file(paths, account, job_id, existing, data, receipt)
+    return rel, _probe_source(tools, paths.resolve_rel(account, rel))
+
+
+def _stage_file(paths, account, job_id, existing, data, receipt):
     if existing is None:
         paths.resolve_rel(account, "src").mkdir(parents=True, exist_ok=True)
     rel = existing["rel_path"] if existing else paths.source_rel_path(job_id, ".mp4")
@@ -64,6 +69,10 @@ def _stage(paths, settings, account, job_id, existing, data, receipt):
             if temp is not None:
                 temp.unlink(missing_ok=True)
     _check_file(destination, receipt)
+    return rel
+
+
+def _probe_source(tools, destination):
     try:
         probe = prepare._probe(tools, destination)
         if not any(stream.get("codec_type") == "audio" for stream in probe.get("streams", [])):
@@ -75,7 +84,7 @@ def _stage(paths, settings, account, job_id, existing, data, receipt):
         daily.fail("WHOLE_SOURCE_PROBE_TIMEOUT", 503)
     if media["duration_us"] != editdoc.WHOLE_DURATION_US:
         daily.fail("WHOLE_SOURCE_DURATION_INVALID")
-    return rel, media
+    return media
 
 
 def handoff(engine, settings, slug, entry_id, job_id, digest, audio_intent, *, rights_confirmed, actor="ui", fence=None):

@@ -420,6 +420,8 @@ def _session():
 def _resume_call(conn, job, inputs):
     # A worker may have exited after committing the receipt but before Queue.fail.
     call = _call(conn, job.account_id, job.id)
+    if "local_probe" in (job.result or {}) or (call and (call.success or call.output_sha256 is not None)):
+        daily.fail("MUSE_OPERATION_CHANGED")
     if ("invalid_media_call_id" in (job.result or {})
             or (call and call.error_class == FailureKind.INVALID_OUTPUT.value)):
         op = (call.provider_meta or {}).get("id") if call else None
@@ -659,52 +661,159 @@ def _attach(ctx, tools, paths, inputs, op):
             conn.execute(calls.update().where(calls.c.id == call.id).values(
                 state=outcome, success=False, finished_at=utcnow(), error_class=kind.value))
         raise PermanentJobError(str(exc)) from None
+    return _admit(ctx, tools, paths, inputs, op, receipt, target)
+
+
+def _admit(ctx, tools, paths, inputs, op, receipt, target=None):
     ctx.check_cancelled()
+    pinned = target is None
     try:
-        return _admit(ctx, paths, target, receipt, inputs, op)
+        if not pinned:
+            _pin_delivery(ctx, paths, inputs, op, receipt, target)
+            pinned = True
+        return _local_review(ctx, tools, paths, inputs, op, receipt, resume=target is None)
     except review.ReviewError as exc:
         if exc.code not in ("MUSE_SOURCE_CONFLICT", "WHOLE_SOURCE_CHANGED", "MUSE_SOURCE_CHANGED"):
             raise
         # The provider completed. Keep local rejection separate and durable, even
         # if the worker exits before Queue can commit its terminal state.
         with write_transaction(ctx.engine) as conn:
-            job, call = _attachment_call(conn, ctx, inputs, op)
-            conn.execute(calls.update().where(calls.c.id == call.id).values(
-                state="SUCCESS", success=True, output_sha256=receipt["sha256"], finished_at=utcnow(), error_class=None))
+            if pinned:
+                job, _ = _delivery_call(conn, ctx, inputs, op, receipt)
+            else:
+                job, call = _pending_delivery(conn, ctx, inputs, op)
+                _finish_delivery(conn, call, receipt)
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(result={"phase": "SOURCE_CONFLICT"}))
             audit.record(conn, actor="worker:muse", action="muse.source.blocked", entity_type="job",
                          entity_id=job.id, detail={"reason": exc.code})
         raise PermanentJobError("MUSE_SOURCE_CONFLICT") from None
 
 
-def _attachment_call(conn, ctx, inputs, op):
+def _attachment_call(conn, ctx, inputs, op, *, delivered=False):
     job, current = _bound(conn, ctx)
     call = _call(conn, job.account_id, job.id)
-    if ((job.result or {}).get("review") or current != inputs or not call or call.success
+    if ((job.result or {}).get("review") or current != inputs or not call or call.success != delivered
             or (call.provider_meta or {}).get("id") != op or not _accepted(conn, job, op)
             or not _matches(call, job, inputs)):
         daily.fail("MUSE_OPERATION_CHANGED")
     return job, call
 
 
-def _admit(ctx, paths, target, receipt, inputs, op):
+def _pending_delivery(conn, ctx, inputs, op):
+    job, call = _attachment_call(conn, ctx, inputs, op)
+    state = job.result or {}
+    manual = state.get("phase") == "RECHECK_STARTED" and state.get("recheck_id") == op
+    expected = ("OUTCOME_UNKNOWN", "TIMEOUT") if manual else ("SUBMITTING", None)
+    if ((not manual and (state.get("phase") not in (None, "WAIT_RESTART", "POLLING") or "recheck_id" in state))
+            or (call.state, call.error_class) != expected or call.output_sha256 is not None
+            or (call.finished_at is not None) != manual
+            or call.request_id != call.id or call.prompt_sha256 != sha256_hex(inputs["prompt"].encode())
+            or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")):
+        daily.fail("MUSE_OPERATION_CHANGED")
+    return job, call
+
+
+def _finish_delivery(conn, call, receipt):
+    # Delivery and admission to Review are separate. A local timeout cannot
+    # undo this verified, zero-cost simulator result or authorize another GET.
+    conn.execute(calls.update().where(calls.c.id == call.id).values(
+        state="SUCCESS", success=True, output_sha256=receipt["sha256"], finished_at=utcnow(), error_class=None))
+
+
+def _probe_state(job, call, op, receipt, source_id, retry):
+    # Private to this job. Never resume from an arbitrary stored path or a digest alone.
+    return {"local_probe": receipt, "operation_id": op, "source_id": source_id, "probe_retry": retry,
+            "binding": hash_payload([job.id, job.payload, call.id, op, receipt, source_id, retry])}
+
+
+def _pin_delivery(ctx, paths, inputs, op, receipt, target):
     account, job_id = ctx.payload["account"], ctx.lease.job_id
-    digest = receipt["sha256"]
     with ctx.engine.connect() as conn:
-        existing = whole_review._source(conn, account, digest)
-    # A concurrent import may win while probing. Validate that winner outside
-    # the transaction once, without another provider read or touching its file.
-    for _ in range(2):
+        existing = whole_review._source(conn, account, receipt["sha256"])
         if existing:
-            with ctx.engine.connect() as conn:
-                _source_owner(conn, account, existing)
-        rel, media = whole_review._stage(paths, ctx.settings, account, job_id, existing, target.read_bytes(), receipt)
+            _source_owner(conn, account, existing)
+    whole_review._stage_file(paths, account, job_id, existing, target.read_bytes(), receipt)
+    ctx.check_cancelled()
+    with write_transaction(ctx.engine) as conn:
+        job, call = _pending_delivery(conn, ctx, inputs, op)
+        pending = _probe_state(job, call, op, receipt, existing["id"] if existing else job.id, False)
+        _finish_delivery(conn, call, receipt)
+        conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pending))
+
+
+def _delivery_call(conn, ctx, inputs, op, receipt):
+    job, call = _attachment_call(conn, ctx, inputs, op, delivered=True)
+    state = job.result or {}
+    if (not isinstance(receipt, dict) or set(receipt) != {"sha256", "size_bytes"}
+            or not isinstance(state.get("source_id"), str)
+            or type(receipt["size_bytes"]) is not int or not 0 < receipt["size_bytes"] <= muse.MAX_BYTES
+            or call.state != "SUCCESS" or not call.finished_at or call.error_class is not None
+            or call.request_id != call.id or call.prompt_sha256 != sha256_hex(inputs["prompt"].encode())
+            or (call.actual_cost_micros, call.actual_cost_currency) != (0, "USD")
+            or not call.output_sha256 or call.output_sha256 != receipt["sha256"]
+            or type(state.get("probe_retry")) is not bool
+            or state != _probe_state(job, call, op, receipt, state.get("source_id"), state["probe_retry"])):
+        daily.fail("MUSE_OPERATION_CHANGED")
+    return job, call
+
+
+def _checked_source(paths, account, source_id, receipt):
+    rel = paths.source_rel_path(source_id, ".mp4")
+    staged = paths.resolve_rel(account, rel)
+    if staged != paths.account_dir(account) / rel:
+        daily.fail("MUSE_SOURCE_CHANGED")
+    whole_review._check_file(staged, receipt)
+    return staged
+
+
+def _local_review(ctx, tools, paths, inputs, op, receipt, *, resume):
+    account = ctx.payload["account"]
+    # One more local probe total, whether the first timed out or its lease was reclaimed.
+    # A concurrent same-account import may separately win once while we probe.
+    retry = resume
+    for _ in range(3):
         ctx.check_cancelled()
         with write_transaction(ctx.engine) as conn:
-            job, call = _attachment_call(conn, ctx, inputs, op)
-            winner = whole_review._source(conn, account, digest)
+            job, call = _delivery_call(conn, ctx, inputs, op, receipt)
+            existing = whole_review._source(conn, account, receipt["sha256"])
+            source_id = job.result["source_id"]
+            if existing:
+                if existing["id"] != source_id and source_id != job.id:
+                    daily.fail("MUSE_SOURCE_CHANGED")
+                _source_owner(conn, account, existing)
+                source_id = existing["id"]
+            elif source_id != job.id:
+                daily.fail("MUSE_SOURCE_CHANGED")
+            if retry and job.result["probe_retry"]:
+                raise PermanentJobError("MUSE_LOCAL_PROBE_INTERRUPTED")
+            pin = _probe_state(job, call, op, receipt, source_id, retry or job.result["probe_retry"])
+            if pin != job.result:
+                conn.execute(jobs.update().where(jobs.c.id == job.id).values(result=pin))
+        if source_id != job.result["source_id"]:
+            _checked_source(paths, account, job.id, receipt)
+        rel = paths.source_rel_path(source_id, ".mp4")
+        if existing and existing["rel_path"] != rel:
+            daily.fail("MUSE_SOURCE_CHANGED")
+        staged = _checked_source(paths, account, source_id, receipt)
+        ctx.report_progress(deadline_in_s=180)
+        try:
+            media = whole_review._probe_source(tools, staged)
+        except review.ReviewError as exc:
+            with ctx.engine.connect() as conn:
+                _delivery_call(conn, ctx, inputs, op, receipt)
+            if exc.code != "WHOLE_SOURCE_PROBE_TIMEOUT" or pin["probe_retry"]:
+                raise
+            retry = True
+            continue
+        ctx.check_cancelled()
+        _checked_source(paths, account, source_id, receipt)
+        with write_transaction(ctx.engine) as conn:
+            job, call = _delivery_call(conn, ctx, inputs, op, receipt)
+            if job.result != pin:
+                daily.fail("MUSE_OPERATION_CHANGED")
+            winner = whole_review._source(conn, account, receipt["sha256"])
             if existing is None and winner is not None:
-                existing = winner
+                retry = False
                 continue
             if winner != existing:
                 daily.fail("MUSE_SOURCE_CHANGED")
@@ -743,8 +852,6 @@ def _bind_source(conn, job, call, existing, rel, media, receipt, inputs):
         "framing": {"policy": "FIT_BLUR"}, "captions": {"enabled": False}})
     ref = whole_review.create_whole(conn, account, job_id, "MOCK · "+inputs["prompt"][:110], payload, "OWN", 1)
     state = {"phase": "MASTER", "source_id": source_id, "review": ref, "source_sha256": digest}
-    conn.execute(calls.update().where(calls.c.id == call.id).values(state="SUCCESS", success=True,
-                 output_sha256=digest, finished_at=now, error_class=None))
     conn.execute(jobs.update().where(jobs.c.id == job_id).values(result=state))
     return state
 
@@ -825,7 +932,9 @@ def worker(ctx):
             raise PermanentJobError("MUSE_SOURCE_CONFLICT")
         if state.get("phase") == "READY":
             return state
-        if "recheck_id" in state:
+        if "local_probe" in state:
+            state = _admit(ctx, tools, paths, inputs, state.get("operation_id"), state.get("local_probe"))
+        elif "recheck_id" in state:
             ctx.report_progress(deadline_in_s=180)
             state = _recheck_once(ctx, tools, paths)
         elif not state.get("review"):
