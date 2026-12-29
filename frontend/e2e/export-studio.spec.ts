@@ -48,7 +48,9 @@ async function setup(page:Page, graphMode=false, lang="en") {
           source_sha256:pin.source_sha256,capability_sha256:pin.capability_sha256,max_external_cost_usd_micros:0});
         expect(body.graph.nodes.map((n:{kind:string})=>n.kind)).toEqual(["assembly","finalize","review"]);
         expect(body.graph.edges).toHaveLength(2);
-        const saved={...pin,graph:{data:body.graph,audio_intent:"AUDIBLE"}};
+        // Stored node order need not match the execution order.
+        const dataForView = {...body.graph, nodes: [...body.graph.nodes].reverse()};
+        const saved={...pin,graph:{data:dataForView,audio_intent:"AUDIBLE"}};
         Object.assign(data[path]!,{versions:[saved]});
         return route.fulfill({json:saved});
       }
@@ -286,9 +288,33 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   await page.reload();
   await expect(page.getByText("Review version could not be verified.")).toBeVisible();
   await expect(open).toHaveCount(0);
+  const show=page.getByRole("button",{name:"Show run graph"});
+  const map=page.locator("dialog.wf-run-map");
+  await show.press("Enter");
+  await expect(map.locator(".wf-tile")).toHaveCount(3);
+  await expect(map.locator(".wf-edit-tools, .wf-add, input[type=file]")).toHaveCount(0);
+  for (const [i,kind] of ["assembly","finalize","review"].entries()) {
+    const tile = map.locator(".wf-tile").nth(i);
+    await expect(tile).toHaveAttribute("data-kind", kind);
+    await expect(tile.locator("small").first()).toHaveText("0" + (i + 1));
+  }
+  await expect(map.locator(".wf-media")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(show).toBeFocused();
   render.artifact_id="master1";
   await page.reload();
   await expect(open).toHaveAttribute("href",master);
+  await page.setViewportSize({width:390,height:844});
+  await show.press("Enter");
+  await expect(map).toContainText("gaming · v1");
+  await expect(map.locator('[data-kind="review"]')).toHaveAttribute("data-state","done");
+  await expect(map.locator('[data-kind="review"] a')).toHaveAttribute("href","/queue?account=gaming&job=parent");
+  await expect(map.getByRole("button",{name:"Play · Master · v1"})).toBeVisible();
+  await expect(map.getByRole("button",{name:"Play · Master · v1"})).toBeInViewport();
+  await expect(map.locator(".wf-canvas")).toHaveAttribute("data-portrait","true");
+  await expect(map.locator("video,.wf-signal,[data-handoff]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole("button",{name:"Open a copy in the builder"}).click();
   await expect(page.getByRole("button",{name:"Check",exact:true})).toBeVisible();
   expect(posts).toEqual([path,path+"/run"]);
@@ -382,4 +408,198 @@ for (const scheduled of [false,true]) test("FIXTURE topic graph pins the account
   await expect(link).toHaveCount(0);
   expect(posts).toEqual([route,route+(scheduled?"/schedule":"/run")]);
   expect(errors).toEqual([]);
+});
+
+for (const lang of ["ru","en"]) {
+  test("FIXTURE retry reads the chosen export once without running it · "+lang, async ({page})=>{
+    const {complete,run,posts,errors}=await setup(page,false,lang);
+    complete();
+    run.review=review;
+    await page.setViewportSize({width:lang==="ru"?320:1440,height:844});
+    const target=selected+"&before=2026-12-18";
+    let versions=0, traces=0;
+    let resume!:()=>void;
+    const pending=new Promise<void>(resolve=>{resume=resolve;});
+    await page.route("**/api/**",async route=>{
+      const url=new URL(route.request().url());
+      if (url.pathname===root) expect(url.searchParams.get("before")).toBe("2026-12-18");
+      if (url.pathname===path) {
+        if (++versions===1) return route.fulfill({status:503,json:{detail:"PRIVATE_ERROR"}});
+        await pending;
+      }
+      if (url.pathname===path+"/run") traces++;
+      return route.fallback();
+    });
+    await page.goto(target);
+    const host=page.locator(".export-studio");
+    const retry=host.getByRole("button",{name:lang==="ru"?"Повторить":"Try again"});
+    await expect(host.getByRole("alert")).toContainText(/загрузить версии|load export versions/);
+    await expect(host).not.toContainText(/SHA-256|PRIVATE_ERROR/);
+    await retry.press("Enter");
+    await expect(retry).toBeDisabled();
+    await page.keyboard.press("Enter");
+    await expect.poll(()=>versions).toBe(2);
+    expect(traces).toBe(0);
+    await expect(host.locator(".export-meta")).toHaveCount(0);
+    resume();
+    const version=host.getByRole("combobox").last();
+    await expect(version).toHaveValue("1");
+    await expect(version).toBeFocused();
+    await expect(host.locator('a[href^="/a/gaming/review?"]')).toHaveAttribute("href",master);
+    await expect(host.locator('a[href^="/queue?"]')).toHaveAttribute("href","/queue?account=gaming&job=saved-job");
+    await expect(page).toHaveURL(target);
+    expect([versions,traces]).toEqual([2,1]);
+    expect([...posts,...errors]).toEqual([]);
+  });
+}
+
+test("FIXTURE failed access poll drops cached entries and rechecks membership before showing a pin",async({page})=>{
+  const {posts,errors}=await setup(page);
+  await page.clock.install();
+  let snapshots=0,entries=0,versions=0;
+  let resume!:()=>void;
+  const pending=new Promise<void>(resolve=>{resume=resolve;});
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname==="/api/autopilot/accounts" && ++snapshots===2)
+      return route.fulfill({status:503,json:{}});
+    if (url.pathname===root && ++entries>1) {
+      await pending;
+      return route.fulfill({json:{entries:[]}});
+    }
+    if (url.pathname===path) versions++;
+    return route.fallback();
+  });
+  await page.goto(selected);
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("button",{name:"Run version"})).toBeVisible();
+  await host.getByLabel("Saved version").focus();
+  await page.clock.fastForward(20500);
+  const retry=host.getByRole("button",{name:"Try again"});
+  await expect(retry).toBeFocused();
+  await expect(host).not.toContainText("Boat");
+  await page.keyboard.press("Space");
+  await expect.poll(()=>entries).toBe(2);
+  await expect(host.getByRole("combobox",{name:"Account",exact:true})).toBeFocused();
+  await expect(host).not.toContainText("Boat");
+  await expect(host.locator(".export-meta")).toHaveCount(0);
+  resume();
+  await expect(host.getByRole("alert")).toContainText("Entry unavailable");
+  expect([snapshots,entries,versions]).toEqual([3,2,1]);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE switch accounts while retrying a denied Daily read",async({page})=>{
+  const {posts,errors}=await setup(page);
+  let entries=0,versions=0;
+  let resume!:()=>void;
+  const pending=new Promise<void>(resolve=>{resume=resolve;});
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname===root) {
+      if (++entries===1) return route.fulfill({status:403,json:{detail:"PRIVATE_ERROR"}});
+      await pending;
+    }
+    if (url.pathname===path) versions++;
+    return route.fallback();
+  });
+  await page.goto(selected);
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("alert")).toContainText("Check your access");
+  await expect(host).not.toContainText(/PRIVATE_ERROR|SHA-256/);
+  await host.getByRole("button",{name:"Try again"}).press("Enter");
+  await expect.poll(()=>entries).toBe(2);
+  await host.getByRole("combobox",{name:"Account",exact:true}).selectOption("food");
+  await expect(page).toHaveURL("/a/food/workflow-studio?view=exports");
+  resume();
+  await expect(host).toContainText("Prepare an entry");
+  await expect(host).not.toContainText(/Boat|PRIVATE_ERROR/);
+  expect(versions).toBe(0);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE malformed history, then a different digest, never read the run", async ({page})=>{
+  const {posts,errors}=await setup(page);
+  let versions=0,traces=0;
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname===path) {
+      const wrong={...pin,sha256:"e".repeat(64)};
+      return route.fulfill({json:{versions:++versions===1?[pin,pin]:[wrong]}});
+    }
+    if (url.pathname===path+"/run") traces++;
+    return route.fallback();
+  });
+  await page.goto(selected);
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("alert")).toContainText("incomplete data");
+  await host.getByRole("button",{name:"Try again"}).press("Enter");
+  await expect(host.getByRole("alert")).toContainText("SHA-256 mismatch");
+  await expect(host.getByRole("button",{name:"Try again"})).toHaveCount(0);
+  await expect(host.getByLabel("Saved version")).toHaveValue("");
+  await expect(page).toHaveURL(selected);
+  expect(traces).toBe(0);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE reset ambiguous export and keep focus moved during a retry",async({page})=>{
+  const {posts,errors}=await setup(page);
+  let entries=0,versions=0;
+  let resume!:()=>void;
+  const wait=new Promise<void>(resolve=>{resume=resolve;});
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname===root) {
+      if (++entries===1) return route.fulfill({status:404,json:{}});
+      await wait;
+    }
+    if (url.pathname===path) versions++;
+    return route.fallback();
+  });
+  await page.goto(selected+"&entry=other");
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("alert")).toContainText("Check the export link");
+  expect(entries).toBe(0);
+  await host.getByRole("link",{name:"Choose an entry"}).press("Enter");
+  await expect(page).toHaveURL(studio);
+  await expect(host.getByRole("alert")).toContainText("Data unavailable");
+  await host.getByRole("button",{name:"Try again"}).focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect.poll(()=>entries).toBe(2);
+  const account=host.getByRole("combobox",{name:"Account",exact:true});
+  await account.focus();
+  resume();
+  await expect(host.getByRole("combobox",{name:"Entry",exact:true})).toHaveValue("");
+  await expect(account).toBeFocused();
+  expect([entries,versions]).toEqual([2,0]);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE rejected date leads to recent entries without selecting a version",async({page})=>{
+  const {posts,errors}=await setup(page);
+  const dates:(string|null)[]=[];
+  let versions=0;
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if (url.pathname===root) {
+      const before=url.searchParams.get("before");
+      dates.push(before);
+      if (before) return route.fulfill({status:422,json:{detail:"PRIVATE_ERROR"}});
+    }
+    if (url.pathname===path) versions++;
+    return route.fallback();
+  });
+  await page.goto(selected+"&before=bad");
+  const host=page.locator(".export-studio");
+  await expect(host.getByRole("alert")).toContainText("Check the date");
+  await expect(host).not.toContainText(/PRIVATE_ERROR|SHA-256/);
+  await host.getByRole("link",{name:"Recent entries"}).press("Enter");
+  await expect(page).toHaveURL(studio);
+  await expect(host).toContainText("Boat");
+  await expect(host.getByRole("combobox",{name:"Entry",exact:true})).toHaveValue("");
+  expect(dates).toEqual(["bad",null]);
+  expect(versions).toBe(0);
+  expect([...posts,...errors]).toEqual([]);
 });

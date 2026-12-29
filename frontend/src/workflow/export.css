@@ -29,6 +29,11 @@
 .export-studio .btn {white-space:normal;height:auto;min-height:42px}
 .export-studio video {display:block;width:100%;max-height:42vh;background:#090a0f;border-radius:10px}
 .export-studio code {display:block;margin:8px 0;font-size:12px}
+.export-read-error{display:grid;justify-items:start;gap:14px;border-left:3px solid var(--accent);padding:4px 0 4px 14px;line-height:1.45}
+.export-read-error strong{display:flex;align-items:flex-start;gap:8px;font-size:16px}
+.export-read-error strong svg{color:var(--accent-2);flex:none;margin-top:3px}
+.export-read-error p{margin:6px 0 0;color:var(--text-2)}
+.export-read-error .btn[aria-disabled=true]{cursor:wait;opacity:.7}
 .export-source-error {padding:12px 14px;border-left:3px solid var(--danger);background:var(--danger-dim);line-height:1.5}
 .export-source-error strong {color:var(--danger)}
 .export-source-error a {display:inline-block;max-width:100%;text-decoration:underline;text-underline-offset:3px}

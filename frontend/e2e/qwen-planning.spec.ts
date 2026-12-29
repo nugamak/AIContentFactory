@@ -1,6 +1,61 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+for(const language of ["en","ru"]) test("Qwen fixture keeps one job through resource wait, retry and reload · "+language, async ({page},testInfo)=>{
+  const ru=language==="ru", actor=randomUUID(), id="01M9QNS6DAQCDVT97AD13MSYR1";
+  await page.setViewportSize({width:ru?390:1440,height:900});
+  await page.request.put("/api/ui/preferences",{headers:{"X-Factory-Request":"1"},data:{language}});
+  await page.route("**/api/accounts/gaming/creative-library",route=>route.fulfill({json:{
+    documents:[{id:actor,kind:"character",name:"Rina",version:1}],cards:[],profiles:{},
+  }}));
+  let state="WAITING_RESOURCE", posts=0, request:unknown;
+  const reads:string[]=[];
+  await page.route("**/api/accounts/gaming/social/daily/plan-proposal*",route=>{
+    const req=route.request(), job=new URL(req.url()).searchParams.get("job_id");
+    if(req.method()==="POST"){
+      posts++;
+      request=req.postDataJSON();
+    }else if(!job)return route.fulfill({json:{state:"NOT_STARTED",model_available:true}});
+    else reads.push(job);
+    if(state==="OFFLINE")return route.fulfill({status:503,json:{}});
+    return route.fulfill({json:{request,job_id:id,state,model_available:true,
+      proposal:state==="COMPLETED"?{shots:["Вход","Шаг","Выход"].map(action=>({scene:"Зал",action,dialogue:""})),
+        proposal_sha256:"6".repeat(64),model_sha256:"a".repeat(64)}:undefined}});
+  });
+  const panel=page.getByRole("region",{name:ru?"Предложение Qwen":"Qwen proposal"});
+  const status=panel.getByRole("status");
+  const submit=panel.getByRole("button",{name:ru?"Запросить план у Qwen":"Draft with Qwen"});
+  const fill=async()=>{
+    await page.getByLabel(ru?"Задача для Factory Agent":"Task for Factory Agent").fill("Танец");
+    await page.getByLabel(ru?"Герой для Qwen":"Character for Qwen").selectOption(actor+"@1");
+  };
+  await page.goto("/a/gaming/workspace");
+  await fill();
+  await expect(submit).toBeEnabled();
+  await submit.press("Enter");
+  await expect(status).toContainText(ru?"Ожидаем ресурсы":"Waiting for resources");
+  await expect(submit).toBeDisabled();
+  await panel.screenshot({path:testInfo.outputPath("qwen-wait-"+language+".png")});
+  await page.reload();
+  await fill();
+  await expect(status).toContainText(ru?"Ожидаем ресурсы":"Waiting for resources");
+  await expect(submit).toBeDisabled();
+  state="RETRY_SCHEDULED";
+  await expect(status).toContainText(ru?"повторит задание":"retry this job");
+  await expect(submit).toBeDisabled();
+  await panel.screenshot({path:testInfo.outputPath("qwen-retry-"+language+".png")});
+  state="OFFLINE";
+  await expect(panel.getByRole("alert")).toContainText(ru?"Не удалось обновить":"Could not refresh");
+  await expect(submit).toBeDisabled();
+  state="RUNNING";
+  await panel.getByRole("button",{name:ru?"Проверить ещё раз":"Check again"}).press("Enter");
+  await expect(status).toContainText(ru?"Qwen пишет":"Qwen is writing");
+  state="COMPLETED";
+  await expect(panel.getByRole("button",{name:ru?"Открыть черновик Qwen":"Open Qwen draft"})).toBeEnabled();
+  expect(new Set(reads)).toEqual(new Set([id]));
+  expect(posts).toBe(1);
+});
+
 for(const saved of [false,true]) test("draft from the local queue, resume and refine only one shot on an exact revision"+
   (saved?" with a versioned skill":""),async ({page})=>{
   const root="/api/accounts/gaming/creative-library", endpoint="/api/accounts/gaming/social/daily/plan-proposal";

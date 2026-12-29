@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { Library, Message, Person, Pointer, Ref, Revision } from "./types";
 import { useI18n } from "../i18n";
+import { needsConsent, referenceRoles } from "./referenceBindings";
 
 const blank = ():Person=>({name:"",person:"fictional",consent:null,traits:{},references:[]});
 export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Library;t:Message;onSaved:(p:Pointer)=>void;refresh:()=>Promise<void>;refsOnly:boolean}) {
@@ -79,7 +80,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
       <p>{t("Только локально. До 4 МиБ на файл. Права относятся к использованию в этом черновике.","Stored locally. Up to 4 MiB per file. Rights apply to this planning draft.")}</p>
       <div className="creative-grid">
         <label>{t("Локальный файл","Local file")}<input key={fileInput} type="file" accept="image/png,image/jpeg,video/mp4,audio/wav" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
-        <label>{t("Роль референса","Reference role")}<select value={role} onChange={e=>setRole(e.target.value)}>{Object.entries({front:t("Анфас","Face"),three_quarter:"¾",profile:t("Профиль","Profile"),expression:t("Эмоция","Expression"),full_body:t("В полный рост","Full body"),wardrobe:t("Одежда","Outfit"),environment:t("Локация","Location"),prop:t("Предмет","Prop"),style:t("Стиль","Style"),motion:t("Камера","Camera motion"),action:t("Действие","Action"),voice:t("Голос","Voice"),ambience:t("Звуковой фон","Ambience"),first_frame:t("Первый кадр","First frame"),last_frame:t("Последний кадр","Last frame")}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+        <label>{t("Роль референса","Reference role")}<select value={role} onChange={e=>setRole(e.target.value)}>{Object.entries(referenceRoles(t)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
         <label>{t("Права","Rights")}<select value={rights} onChange={e=>setRights(e.target.value)}><option>OWN</option><option>LICENSED</option></select></label>
         <label>{t("Основание прав","Rights evidence")}<input value={receipt} maxLength={100} onChange={e=>setReceipt(e.target.value)}/></label>
         <label>{t("Исключения","Exclusions")}<input value={exclusions} onChange={e=>setExclusions(e.target.value)}/></label>
@@ -88,7 +89,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
       </div><button disabled={!file||!receipt.trim()} onClick={attach}>{t("Привязать файл","Bind reference")}</button>
       {person.references.length===0?<p>{t("Нет привязанных референсов.","No bound references.")}</p>:person.references.map((r,i)=><p key={i}>{r.role} · {r.rights} · <code>{r.digest.slice(0,12)}</code> <button onClick={()=>setPerson({...person,references:person.references.filter((_,j)=>i!==j)})}>{t("Убрать","Remove")}</button></p>)}</details>
     </fieldset>
-    {(person.person==="real"||person.references.some(r=>r.role==="voice"||r.depicts_real_person)||person.consent)&&<fieldset><legend>{t("Согласие на локальную подготовку","Local planning consent")}</legend><label>{t("Основание согласия","Consent evidence")}<input value={consentText} onChange={e=>setConsentText(e.target.value)}/></label>
+    {(needsConsent(person)||person.consent)&&<fieldset><legend>{t("Согласие на локальную подготовку","Local planning consent")}</legend><label>{t("Основание согласия","Consent evidence")}<input value={consentText} onChange={e=>setConsentText(e.target.value)}/></label>
       <label>{t("Согласие действует до (необязательно)","Consent expires at (optional)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
       <button disabled={!allowEdit||!consentText.trim()} onClick={()=>consent(false)}>{t("Записать согласие","Record consent")}</button>
       <button disabled={busy||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}

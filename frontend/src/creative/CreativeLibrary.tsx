@@ -1,13 +1,15 @@
 import { lazy, Suspense } from "react";
 const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
+import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { People } from "./People";
+import { referenceKey } from "./referenceBindings";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
 import cameraDurations from "./camera-durations.json";
@@ -92,19 +94,24 @@ function Studio({slug}:{slug:string}) {
       .finally(()=>{if(!ctl.signal.aborted)setBusy(false);});
     return ()=>ctl.abort();
   },[root,linked,linkedPlan,linkedVersion]);
-  const [references,setReferences]=useState<LoadedReference[]>([]);
+  const [cast,setCast]=useState<Revision<Person>[]>([]);
   const first=plan.character, second=plan.second_character;
+  const pointers=useMemo(()=>[first,second].filter((p):p is Pointer=>!!p?.id),[first,second]);
+  // Keep the editor and materials summary on the same account-local versions during a switch.
+  const references=useMemo<LoadedReference[]>(()=>cast
+    .filter(row=>pointers.some(p=>p.id===row.id && p.version===row.version))
+    .flatMap(row=>row.payload.references.map(r=>({
+      version:row.version, fictional:row.payload.person==="fictional", ref:r,
+      key:referenceKey(row.id,r),label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8),
+    }))),[cast,pointers]);
   useEffect(()=>{
     const cancel=new AbortController();
-    setReferences([]);
-    const pointers=[first,second].filter(p=>p?.id);
-    Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p!.id+"?version="+p!.version,"GET",undefined,{signal:cancel.signal})))
-      .then(rows=>{if(!cancel.signal.aborted)setReferences(rows.flatMap(row=>row.payload.references.map(r=>({
-        version:row.version, fictional:row.payload.person==="fictional", ref:r,
-        key:row.id+":"+r.role+":"+r.digest,label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8)}))))})
+    setCast([]);
+    Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p.id+"?version="+p.version,"GET",undefined,{signal:cancel.signal})))
+      .then(rows=>{if(!cancel.signal.aborted)setCast(rows)})
       .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
     return ()=>cancel.abort();
-  },[root,first,second]);
+  },[root,pointers]);
   useEffect(()=>{const cancel=new AbortController();
     api<Library>(root,"GET",undefined,{signal:cancel.signal}).then(setLib).catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
     return ()=>cancel.abort();
@@ -125,7 +132,7 @@ function Studio({slug}:{slug:string}) {
           const keep = new Set<string>();
           if (next?.id === previous.id) {
             const row = await api<Revision<Person>>(root + "/documents/character/" + next.id + "?version=" + next.version);
-            for (const ref of row.payload.references) keep.add(prefix + ref.role + ":" + ref.digest);
+            for (const ref of row.payload.references) keep.add(referenceKey(row.id,ref));
           }
           shots = shots.map(s => {
             if (!s.bindings) return s;
@@ -174,6 +181,15 @@ function Studio({slug}:{slug:string}) {
     setSaved({compiled:row.payload,plan:loaded});
   })}
   const current=plan.shots[position]!;
+  const validTimes = plan.shots.every(s => Number.isInteger(s.duration) && s.duration >= 1 && s.duration <= 60);
+  const start = plan.shots.slice(0,position).reduce((sum,s) => sum + s.duration, 0);
+  const total = plan.shots.reduce((sum,s) => sum + s.duration, 0);
+  const frozen = version > 0 && saved && plan === saved.plan;
+  const dailyHint = total > 15
+    ? t(`Для Daily сократите план на ${total-15} с.`, `For Daily, shorten the plan by ${total-15} s.`)
+    : total < 15
+      ? t(`Для Daily добавьте ${15-total} с.`, `For Daily, add ${15-total} s.`)
+      : !frozen ? t("Для перехода в Daily сохраните раскадровку.", "Freeze this storyboard to open Daily.") : "";
   const durations:Record<string,{min_s:number;max_s:number}> = cameraDurations.ranges;
   const timing = durations[current.camera];
   const cards=lib?.cards.filter(c=>c.kind===tab)??[];
@@ -181,7 +197,7 @@ function Studio({slug}:{slug:string}) {
   const visible=cards.filter(c=>(!category||String(c.details.category??c.details.mode??c.provenance)===category)
     &&(c.name.ru+" "+c.name.en+" "+c.id+" "+c.text[lang]).toLowerCase().includes(search.toLowerCase()));
   const card=visible.find(c=>c.id===selected)??visible[0];
-  const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()&&s.duration>=1&&s.duration<=60));
+  const canCompile=Boolean(plan.name.trim()&&plan.goal.trim()&&plan.character.id&&validTimes&&plan.shots.every(s=>s.action.trim()&&s.scene.trim()));
   const workflows=lib?.cards.filter(card=>card.kind==="workflow")??[];
   const originals=originalBriefs(t);
   const excerpt=sourceCard(t);
@@ -307,11 +323,21 @@ function Studio({slug}:{slug:string}) {
       })}
       <label>{t("Профиль вывода","Output profile")}<select value={plan.profile} onChange={e=>change({...plan,profile:e.target.value})}>{Object.entries(lib.profiles).map(([k,p])=><option key={k} value={k}>{p.model??p.provider??k.replaceAll("_"," ")}</option>)}</select></label>
       {([["ratio",t("Формат кадра","Aspect ratio"),["9:16","16:9","1:1","adaptive"]],["resolution",t("Разрешение","Resolution"),["480p","720p","1080p","4K"]],["language",t("Язык промпта","Prompt language"),["ru","en"]],["music",t("Музыка","Music"),["unspecified","include","exclude"]],["captions",t("Субтитры","Captions"),["unspecified","include","exclude"]]] as const).map(([k,label,opts])=><label key={k}>{label}<select value={plan[k]} onChange={e=>change({...plan,[k]:e.target.value})}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>)}</div>
+      <ProjectMaterials key={planId} plan={plan} saved={saved?.plan} version={version}
+        cast={cast} library={lib} lang={lang} t={t} position={position} select={setPosition}/>
       <div className="creative-row">{plan.shots.map((s,i)=><button key={s.scene_id??i} aria-pressed={position===i} onClick={()=>setPosition(i)}>{t("Кадр","Shot")} {i+1} · {s.duration}s</button>)}
         <button disabled={plan.shots.length>=20} onClick={()=>{setPosition(plan.shots.length);change({...plan,shots:[...plan.shots,shot()]})}}>{t("Добавить кадр","Add shot")}</button>
         <button disabled={!position} onClick={()=>moveShot(-1)}>{t("Переместить раньше","Move earlier")}</button>
         <button disabled={position===plan.shots.length-1} onClick={()=>moveShot(1)}>{t("Переместить позже","Move later")}</button>
         <button disabled={plan.shots.length===1} onClick={()=>{setPosition(0);change({...plan,shots:plan.shots.filter((_,i)=>i!==position)})}}>{t("Убрать кадр","Remove shot")}</button></div>
+      <p className="creative-timing" aria-live="polite" aria-atomic="true">
+        {validTimes ? <>
+          <strong>{t(`Кадр ${position+1} из ${plan.shots.length}`, `Shot ${position+1} of ${plan.shots.length}`)}</strong>
+          {" · "}{start}–{start+current.duration} {t("с","s")} · {t("всего", "total")} {total} {t("с","s")}
+          {dailyHint && <> · {dailyHint}</>}
+        </> : t("Длительность каждого кадра должна быть целым числом от 1 до 60 секунд.",
+          "Set each shot to a whole number of seconds from 1 to 60.")}
+      </p>
       <div className="creative-workbench">
       <div>
       <h2>{t("Настройки кадра", "Shot settings")} {position+1}</h2>
@@ -344,7 +370,7 @@ function Studio({slug}:{slug:string}) {
       <h2>{t("Предпросмотр промпта","Prompt preview")}</h2>
       <dl className="creative-facts">
         {chosenWorkflow && <div><dt>{t("Шаблон", "Template")}</dt><dd>{chosenWorkflow.name[lang]}</dd></div>}
-        <div><dt>{t("Формат", "Format")}</dt><dd>{plan.ratio} · {plan.shots.reduce((total,shot)=>total+shot.duration,0)} {t("с","s")}</dd></div>
+        <div><dt>{t("Формат", "Format")}</dt><dd>{plan.ratio} · {validTimes ? total + " " + t("с","s") : "—"}</dd></div>
         <div><dt>{t("Профиль вывода", "Output profile")}</dt><dd>{profile?.model??profile?.provider??plan.profile.replaceAll("_"," ")}</dd></div>
       </dl>
       {!compiled && canCompile && <p>{t("Соберите промпт, чтобы проверить, как параметры кадра попали в задание.",
@@ -352,6 +378,9 @@ function Studio({slug}:{slug:string}) {
       {!canCompile&&<p>{t("Для предпросмотра укажите название, цель, сохранённого персонажа, место и действие для каждого кадра.","Preview requires a title, goal, saved character, location and action for every shot.")}</p>}
       <div className="creative-row"><button className="creative-primary" disabled={!canCompile} onClick={()=>void act(()=>compile(false))}>{t("Собрать промпт","Compile prompt")}</button>
       <button disabled={!canCompile} onClick={()=>void act(()=>compile(true))}>{t("Сохранить раскадровку","Freeze storyboard")}</button></div>
+      {frozen && saved && saved.compiled.document.duration_s!==15 &&
+        <p>{t(`Версия v${version} сохранена. Для Daily нужен план на 15 с.`,
+          `Saved v${version}. Daily requires a 15 s storyboard.`)}</p>}
       {version>0 && saved && plan===saved.plan && saved.compiled.document.duration_s===15 &&
         <Link to={accountPath(slug,"daily")+(plan.workflow ? "?" + new URLSearchParams({
           template:planId,version:String(version),plan_sha256:saved.compiled.sha256,

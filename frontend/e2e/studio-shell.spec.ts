@@ -110,10 +110,15 @@ for (const language of ["en", "ru"] as const) {
     await expect(tools.getByRole("link", { name: language === "en" ? "Review studio" : "Студия клипов", exact: true })).toBeVisible();
     await expect(nav.locator(".is-soon")).toHaveCount(0);
 
-    await page.getByRole("combobox", { name: language === "en" ? "Current account" : "Текущий аккаунт", exact: true }).selectOption("food");
+    const account = page.getByRole("combobox", { name: language === "en" ? "Current account" : "Текущий аккаунт", exact: true });
+    await account.selectOption("food");
     await expect(page).toHaveURL(/\/a\/food\/review$/);
-    expect(await paths()).toEqual(scopedPaths("food"));
+    // History can update before React commits the new account rail.
+    // AppShell focuses main after the route has rendered.
     await expect(page.locator("main")).toBeFocused();
+    expect(await paths()).toEqual(scopedPaths("food"));
+    await expect(account).toHaveValue("food");
+    await expect(tools.locator('[aria-current="page"]')).toHaveAttribute("href", "/a/food/review");
     readOnly(audit);
   });
 }
@@ -140,7 +145,7 @@ for (const [language, stopped] of [["ru", false], ["en", false], ["ru", true], [
     await expect(bar.locator(".jobs-pill")).toBeVisible();
     await expect(bar.locator(".rail__value").first()).toHaveText("99%");
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390, 521, 641, 820, 1101, 1200, 1241, 1280, 1361, 1366, 1440]) {
+    for (const width of [320, 360, 390, 521, 575, 576, 640, 641, 820, 1101, 1200, 1241, 1280, 1361, 1366, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const collisions = await bar.evaluate(header => {
         const limits = header.getBoundingClientRect();
@@ -162,6 +167,41 @@ for (const [language, stopped] of [["ru", false], ["en", false], ["ru", true], [
     await expect(panel.locator(".rail__value")).toHaveCount(5);
     await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
     await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+
+    const account = bar.locator("select.acct-select__control");
+    await expect(account).toHaveValue("gaming");
+    await account.press("ArrowDown");
+    await expect(page).toHaveURL(/\/a\/food\/review$/);
+    // The router can update history before React commits the controlled select and moves focus.
+    await expect(account).toHaveValue("food");
+    await expect(page.locator("main")).toBeFocused();
+    await account.press("ArrowUp");
+    await expect(page).toHaveURL(/\/a\/gaming\/review$/);
+
+    await expect(account).toHaveValue("gaming");
+    await expect(page.locator("main")).toBeFocused();
+
+    // A native select can clip its value even when its outer box fits the grid.
+    await page.goto("/queue");
+    await expect(account.locator("option:checked")).toHaveText(language === "ru" ? "Все аккаунты" : "All accounts");
+    await page.evaluate(() => document.fonts.ready);
+    const fits = await account.evaluate((el: HTMLSelectElement) => {
+      const style = getComputedStyle(el);
+      const text = document.createElement("span");
+      text.style.cssText = "position:fixed;visibility:hidden;white-space:pre";
+      text.style.font = style.font;
+      text.style.letterSpacing = style.letterSpacing;
+      text.textContent = el.selectedOptions[0]!.text;
+      document.body.append(text);
+      const width = text.getBoundingClientRect().width;
+      text.remove();
+      return width <= el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    expect(fits, "Full account label at 320px").toBe(true);
+    await bar.locator(".topbar__menu").press("Tab");
+    await expect(account).toBeFocused();
+    await account.press("Tab");
     await expect(button).toBeFocused();
     readOnly(audit);
   });

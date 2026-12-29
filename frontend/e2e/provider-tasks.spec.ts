@@ -2,6 +2,47 @@ import { test, expect } from "@playwright/test";
 import { useLanguage } from "./lang";
 
 for (const language of ["ru", "en"] as const) {
+  test(`Tool cards mirror the selected task without a probe · ${language}`, async ({page}, testInfo) => {
+    await useLanguage(page, language);
+    const ru = language === "ru";
+    const calls: string[] = [];
+    await page.route("**/api/providers/**", route => {
+      calls.push(route.request().url());
+      return route.abort();
+    });
+    await page.setViewportSize({width: 320, height: 900});
+    await page.goto("/providers");
+    const panel = page.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"});
+    const task = panel.getByRole("combobox");
+    const picker = panel.locator("details");
+    const selected = picker.locator("button[aria-pressed=true]");
+    await expect(selected).toHaveCount(0);
+    await picker.locator("summary").press("Enter");
+    await expect(selected).toContainText("Piper");
+    await selected.press("ArrowRight");
+    await expect(task).toHaveValue("script");
+    await expect(selected).toBeFocused();
+    await selected.press("End");
+    await expect(selected).toBeFocused();
+    await expect(selected).toBeInViewport({ratio: 0.9});
+    await selected.press("Home");
+    await expect(task).toHaveValue("voice");
+    await task.selectOption("BULK_FILTER");
+    await expect(selected).toContainText(ru ? "Проверьте подключение шлюза" : "Check gateway connection");
+    await expect(panel).toContainText(ru ? "Платные запросы выключены" : "Paid calls off");
+    await expect(selected).toBeInViewport({ratio: 0.9});
+    for (const width of [1440,320]) {
+      await page.setViewportSize({width, height:900});
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(selected).toBeInViewport({ratio: 0.9});
+      await panel.screenshot({path:testInfo.outputPath(`tools-${language}-${width}.png`)});
+    }
+    await picker.locator("summary").press("Space");
+    await expect(selected).toHaveCount(0);
+    await expect(task).toHaveValue("BULK_FILTER");
+    expect(calls).toEqual([]);
+  });
+
   test(`Daily tool checks require an explicit action and stay separate from paid routing · ${language}`, async ({page}) => {
     await useLanguage(page, language);
     const ru = language === "ru";

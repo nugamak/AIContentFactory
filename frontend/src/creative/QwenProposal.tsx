@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../api/client";
+import type { JobState } from "../api/types";
 import { useLocalCopy } from "../pages/socialTools";
 import { socialPath } from "../pages/socialTypes";
 import type { Shot } from "./types";
@@ -13,7 +14,7 @@ type Source = Initial | Edit;
 type Prompt = {source:Source; instruction:string; skill?:SkillPin; previous_job_id?:string};
 type Lines = Pick<Shot,"scene"|"action"|"dialogue">;
 interface Job {
-  state:string; job_id:string|null; source_current?:boolean; model_available:boolean; unavailable_reason:string|null;
+  state:JobState|"NOT_STARTED"; job_id:string|null; source_current?:boolean; model_available:boolean; unavailable_reason:string|null;
   request?:Prompt; error_code?:string;
   proposal?:{shots:Lines[]; proposal_sha256:string; model_sha256:string};
 }
@@ -24,7 +25,8 @@ interface Props {
   original?:Lines;
   apply:(lines:Lines[], prompt:Prompt)=>void;
 }
-const active=(job?:Job)=>!!job && ["QUEUED","LEASED","RUNNING","RETRY_WAIT","CANCEL_REQUESTED"].includes(job.state);
+const active=(job?:Job)=>job?.state==="QUEUED" || job?.state==="LEASED" || job?.state==="RUNNING" ||
+  job?.state==="WAITING_RESOURCE" || job?.state==="RETRY_SCHEDULED";
 function sameTarget(a:Source, b:Source) {
   if (a.mode==="initial") return b.mode==="initial" && a.character_id===b.character_id && a.character_version===b.character_version;
   return b.mode==="scene" && a.plan_id===b.plan_id && a.plan_version===b.plan_version &&
@@ -101,18 +103,23 @@ export function QwenProposal({slug,source,brief,original,apply}:Props) {
         {failed&&exact?t("Повторить запрос Qwen","Retry Qwen"):editing?t("Уточнить сцену с Qwen","Refine shot with Qwen"):t("Запросить план у Qwen","Draft with Qwen")}
       </button>
       {check.isPending && <span role="status">{t("Проверяем права и версию…","Checking rights and revision…")}</span>}
-      {busy&&!check.isPending&&<span role="status">{job?.state==="RUNNING"?t("Qwen пишет…","Qwen is writing…"):t("Ожидаем локальную GPU…","Waiting for the local GPU…")}</span>}
+      {busy&&!check.isPending&&!query.isError&&<span role="status">{
+        job?.state==="RUNNING"?t("Qwen пишет…","Qwen is writing…"):
+        job?.state==="WAITING_RESOURCE"?t("Ожидаем ресурсы для Qwen…","Waiting for resources for Qwen…"):
+        job?.state==="RETRY_SCHEDULED"?t("Очередь повторит задание автоматически.","The queue will retry this job automatically."):
+        t("Ожидаем локальную GPU…","Waiting for the local GPU…")}</span>}
     </div>
-    {!busy&&(problem||failed||(!job?.model_available&&!proposal&&!query.isLoading))&&<div role="alert">
-      {code==="SCRIPT_SOURCE_SUPERSEDED"?t("Откройте последнюю версию раскадровки.","Open the latest storyboard revision."):
+    {(query.isError || (!busy&&(problem||failed||(!job?.model_available&&!proposal&&!query.isLoading))))&&<div role="alert">
+      {query.isError&&id?t("Не удалось обновить статус задания Qwen.","Could not refresh the Qwen job status."):
+       code==="SCRIPT_SOURCE_SUPERSEDED"?t("Откройте последнюю версию раскадровки.","Open the latest storyboard revision."):
        code==="SCRIPT_FICTIONAL_CHARACTER_REQUIRED"?t("Выберите вымышленного персонажа.","Choose a fictional character."):
        code==="SCRIPT_REPEATS_STORYBOARD"?t("Модель повторила исходник. Уточните задачу.","The model repeated the original. Refine the request."):
        code==="SCRIPT_GPU_DISABLED"||code?.startsWith("SCRIPT_RUNTIME")||code==="SCRIPT_MODEL_MISSING_OR_SIZE"
         ?t("Qwen недоступен. Проверьте локальную модель и GPU.","Qwen is unavailable. Check the local model and GPU."):
        t("Предложение не получено. Проверьте задание или измените запрос.","Proposal unavailable. Check the job or revise the request.")}
       {code&&<small> · {code}</small>}
-      <button type="button" className="btn" onClick={()=>{start.reset();void query.refetch();}}>{t("Проверить ещё раз","Check again")}</button>
-      {query.isError&&id&&<button type="button" className="btn" onClick={()=>{localStorage.removeItem(storage);setId("");}}>{t("Закрыть ссылку на задачу","Dismiss job link")}</button>}
+      <button type="button" className="btn" disabled={query.isFetching} onClick={()=>{start.reset();void query.refetch();}}>{t("Проверить ещё раз","Check again")}</button>
+      {query.isError&&id&&!busy&&<button type="button" className="btn" onClick={()=>{localStorage.removeItem(storage);setId("");}}>{t("Закрыть ссылку на задачу","Dismiss job link")}</button>}
     </div>}
     {!busy&&job?.state==="COMPLETED"&&request&&!target&&!editing&&<p>{t("Сохранён ответ для другой версии персонажа. Выберите её для просмотра.","A result is available for a different character revision. Select it to view.")}
       {" · "}{request.source.mode==="initial"&&request.source.character_id.slice(0,8)}</p>}

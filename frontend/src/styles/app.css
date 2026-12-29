@@ -428,7 +428,12 @@
   .jobs-pill { display: none; }
   .stop-btn__text { display: none; }
   .stop-btn { width: 30px; padding: 0; }
-  .acct-select__control { max-width: 96px; }
+  .acct-select__control {
+    min-width: 0;
+    max-width: 124px;
+    padding-inline: 5px 20px;
+    background-position: right 4px center;
+  }
 }
 
 .bell-count {
