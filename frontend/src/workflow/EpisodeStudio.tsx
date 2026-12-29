@@ -9,7 +9,7 @@ import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
 import { useLocalCopy } from "../pages/socialTools";
 import { useI18n } from "../i18n";
-import { ReviewTarget } from "./ExportExecution";
+import { ReviewTarget } from "./ExportTarget";
 import type { CheckedGraph } from "./GraphBinding";
 import type { Graph, Text } from "./graph";
 

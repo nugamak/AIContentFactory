@@ -362,6 +362,112 @@ for(const lang of ["ru","en"]) test(`FIXTURE Review confirms the exact export in
   } finally {release();}
 });
 
+for(const lang of ["ru","en"]) test(`FIXTURE Daily job opens just its confirmed Review master (${lang})`,async({page})=>{
+  const {posts,complete,run,render,errors}=await setup(page,false,lang);
+  complete();
+  run.review=review;
+  const job=run.run_id!;
+  const queueUrl="/queue?account=gaming&job="+job;
+  const target=page.locator('a[href="'+queueUrl+'"]');
+  // The fixture only has metadata. A missing MP4 correctly hides the label in Review.
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/approval-renders/master1",async route=>{await pending;await route.abort();});
+  const details=page.locator(".queue-job-details");
+  const open=details.locator('a[href^="/a/gaming/review?"]');
+  let checks=0;
+  let fail=false;
+  let hold=false;
+  let reply!:()=>void;
+  const pendingFailure=new Promise<void>(resolve=>{reply=resolve;});
+  await page.route("**"+path+"/run?*",async route=>{
+    expect(route.request().method()).toBe("GET");
+    checks++;
+    if(hold)await pendingFailure;
+    return route.fulfill(fail ? {status:503,json:{}} : {json:run});
+  });
+  const queued={id:job,stage:"creative.daily.assembly",account_id:run.account_id,resource_class:"CPU",
+    state:"COMPLETED",attempts:1,max_attempts:4,created_at:"2026-12-01T12:00:00Z",
+    updated_at:"2026-12-01T12:00:00Z",result:null,last_error:null};
+  await page.route("**/api/queue/jobs?*",route=>route.fulfill({json:{jobs:[queued]}}));
+  await page.setViewportSize({width:lang==="ru"?320:1440,height:840});
+  await page.goto(selected);
+  await expect(page.locator('a[href="'+master+'"]')).toBeVisible();
+  fail=true;
+  await target.press("Enter");
+  await expect(details.getByRole("alert")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  const retry=details.getByRole("button",{name:lang==="ru"?"Проверить ещё раз":"Check again"});
+  const failedChecks=checks;
+  // Seeing a GET start does not mean its 503 has reached the page. Wait for
+  // the pending state before checking focus on the newly mounted retry.
+  hold=true;
+  try {
+    await retry.press("Enter");
+    await expect.poll(()=>checks).toBe(failedChecks+1);
+    await expect(details.getByText(lang==="ru"?"Проверяем версию…":"Checking version…")).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    expect(checks).toBe(failedChecks+1);
+  } finally {hold=false;reply();}
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeEnabled();
+  fail=false;
+  await retry.press("Enter");
+  await expect(open).toHaveAttribute("href",master);
+  expect(checks).toBe(failedChecks+2);
+  await expect(open).toBeFocused();
+  await expect(details.getByRole("link",{name:/Workflow Studio/})).toHaveAttribute("href",selected);
+  await open.press("Enter");
+  await expect(page).toHaveURL(master);
+  try {
+    await expect(page.locator(".review-export-origin")).toContainText(lang==="ru"?"Экспорт v1":"Export v1");
+    await page.goBack();
+  } finally {release();}
+  await expect(open).toBeFocused();
+  await page.goBack();
+  await expect(target).toBeFocused();
+  await target.press("Enter");
+  await expect(open).toHaveAttribute("href",master);
+  // Reload preserves the pin, but starts a fresh tab-local keyboard history.
+  await page.reload();
+  await expect(open).toHaveAttribute("href",master);
+
+  await page.route("**/approval-render",route=>route.fulfill({status:503,json:{}}),{times:1});
+  await page.reload();
+  await expect(details.getByRole("alert")).toContainText(lang==="ru"?"мастера":"master");
+  await expect(open).toHaveCount(0);
+  await retry.press("Enter");
+  await expect(open).toBeFocused();
+  await expect(open).toHaveAttribute("href",master);
+
+  // Decline a replaced edit, a different job or account, and an unpinned Queue URL.
+  render.edit_version_id="other-edit";
+  await page.reload();
+  await expect(details.getByRole("alert")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  render.edit_version_id=review.edit_version_id;
+  run.run_id="other-job";
+  await page.reload();
+  await expect(details.getByRole("alert")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  run.run_id=job;
+  const last=checks;
+  queued.account_id="food-account";
+  await page.reload();
+  await expect(details).toContainText("Workflow Studio");
+  await expect(open).toHaveCount(0);
+  expect(checks).toBe(last);
+  queued.account_id=run.account_id;
+  // Navigating to the current URL is a reload in Chromium and retains history state.
+  await page.goto("/queue");
+  await page.goto(queueUrl);
+  await expect(details).toContainText("Workflow Studio");
+  await expect(open).toHaveCount(0);
+  expect(checks).toBe(last);
+  expect([...posts,...errors]).toEqual([]);
+});
+
 test("FIXTURE completed version rejects mismatched receipt and replaced master",async({page})=>{
   const {posts,complete,run,receipt,render,errors}=await setup(page);
   complete();
@@ -432,7 +538,28 @@ test("FIXTURE board → durable graph, consent, exact master only and read-only 
   await expect(map.getByRole("button",{name:"Play · Master · v1"})).toBeInViewport();
   await expect(map.locator(".wf-canvas")).toHaveAttribute("data-portrait","true");
   await expect(map.locator("video,.wf-signal,[data-handoff]")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await page.route("**/api/queue/jobs?*",route=>route.fulfill({json:{jobs:[{
+    id:"parent",stage:"creative.daily.export_review",account_id:run.account_id,resource_class:"CPU",
+    state:"COMPLETED",attempts:2,max_attempts:4,created_at:"2026-12-01T12:00:00Z",
+    updated_at:"2026-12-01T12:00:00Z",result:{phase:"READY",master:"untrusted"},last_error:null
+  }]}}));
+  await map.locator('[data-kind="review"] a').press("Enter");
+  const task=page.locator(".queue-job-table");
+  await expect(task).toContainText("Daily export");
+  await expect(task).not.toContainText("untrusted");
+  await expect(task.getByRole("link",{name:"Open master in Review"})).toHaveAttribute("href",master);
+  expect(await task.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.goBack();
+  const handoff=page.getByRole("link",{name:"Review handoff job v1"});
+  await expect(handoff).toBeFocused();
+  await handoff.press("Enter");
+  await expect(task.getByRole("link",{name:"Open master in Review"})).toHaveAttribute("href",master);
+  Object.assign(run,{graph_run:{job_id:"another-job",state:"COMPLETED",phase:"READY",master:"master1"}});
+  await page.reload();
+  await expect(task.getByRole("alert")).toBeVisible();
+  await expect(task.locator('a[href*="/review?"]')).toHaveCount(0);
+  Object.assign(run,{graph_run:{job_id:"parent",state:"COMPLETED",phase:"READY",master:"master1"}});
+  await page.goBack();
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole("button",{name:"Open a copy in the builder"}).click();
   await expect(page.getByRole("button",{name:"Check",exact:true})).toBeVisible();

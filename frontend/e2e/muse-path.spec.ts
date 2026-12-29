@@ -74,15 +74,55 @@ test("Muse · separate Meta consent pins one paid request and Queue verifies the
   await page.getByRole("link", { name: /Queue ·/ }).click();
   const details = page.locator(".queue-job-details");
   await expect(details.getByRole("link", { name: "Meta request" })).toHaveAttribute("href", view + "&doc=" + meta.id);
-  await expect(page.locator(".queue-job-table").getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  const table = page.locator(".queue-job-table");
+  await expect(table.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  await expect(table).not.toContainText("MOCK");
+  await expect.poll(() => table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   delivered = true;
   await page.reload();
   await expect(details.locator("a[download]")).toHaveAttribute("href",
     "/api/accounts/gaming/content-items/" + review.item_id + "/approval-renders/" + meta.master.id);
   await expect(details.locator("a[href*='exportMaster']")).toHaveAttribute("href", new RegExp("exportMaster=" + meta.master.id + "$"));
+  await expect.poll(() => table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   expect(posts).toEqual([[api + "/" + doc + "/meta", {
     sha256: ready.sha256, request_sha256: offer.request_sha256, confirmed: true,
   }]]);
+});
+
+test("Muse · wait for the in-flight rehearsal before offering a separate Meta request", async ({ page }) => {
+  await setup(page, "en");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const posts: string[] = [];
+  await page.route("**" + api + "**", async route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") {
+      posts.push(path);
+      await gate;
+      return route.fulfill({ json: { job_id: job } });
+    }
+    if (path === api) return route.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true,
+      plans: [{ id: doc, prompt: ready.prompt }] } });
+    return route.fulfill({ json: posts.length ? { ...ready, external_offer: offer } :
+      { ...ready, job_id: null, state: null, phase: null, master: null, review: null } });
+  });
+  const consent = page.getByRole("checkbox", { name: /one paid generation/ });
+  const send = page.getByRole("button", { name: /Send to Meta/ });
+  try {
+    await page.goto(target);
+    await page.getByRole("button", { name: "Start test" }).press("Enter");
+    await expect.poll(() => posts.length).toBe(1);
+    await page.getByRole("link", { name: "All account tests" }).press("Enter");
+    await page.getByRole("link", { name: ready.prompt, exact: true }).press("Enter");
+    await expect(page.getByText("Waiting for confirmation. No need to retry.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Queue · " + job })).toBeVisible();
+    await expect(consent).toHaveCount(0);
+    await expect(send).toHaveCount(0);
+  } finally { release(); }
+  await expect(consent).toBeVisible();
+  await expect(consent).not.toBeChecked();
+  await expect(send).toBeDisabled();
+  expect(posts).toEqual([api + "/" + doc + "/run"]);
 });
 
 test("Muse · lost Meta response survives reload without a second send", async ({ page }) => {
@@ -222,6 +262,106 @@ for (const lang of ["ru", "en"] as const) {
     await expect(start).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(calls).toEqual(["GET", "POST", "GET", "GET"]);
+  });
+}
+
+for (const action of ["run", "recheck"] as const) for (const failed of [false, true]) {
+  const outcome = failed ? "failed response" : "confirmed";
+  test("My server · lock a saved test through re-entry and reconciliation · " + action + " · " + outcome, async ({ page }) => {
+    if (failed) await page.clock.install();
+    await setup(page, "en");
+    const profile = { id: "b".repeat(36), mode: "MOCK", origin: "https://studio.example.invalid:8443", model: "lab/my-video.1" };
+    const other = "c".repeat(36);
+    const server = view + "&server=1";
+    const pins = action === "run" ? {} : { job_id: job, operation_id: "video_saved" };
+    const writes: unknown[] = [];
+    let releasePost!: () => void, releaseRead!: () => void;
+    const posting = new Promise<void>(resolve => { releasePost = resolve; });
+    const reading = new Promise<void>(resolve => { releaseRead = resolve; });
+    let replied = false, verifying = false, readsAfterReply = 0;
+    await page.route("**/api/accounts/*/studio/muse**", async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() !== "GET") {
+        writes.push([request.method(), path, request.postDataJSON()]);
+        await posting;
+        replied = true;
+        if (failed) return route.fulfill({ status: 503, json: { detail: "PRIVATE_FAILURE" } });
+        return route.fulfill({ json: { job_id: job } });
+      }
+      const food = path.startsWith("/api/accounts/food/");
+      const scope = { account_id: food ? "B" : "A", mode: "MOCK" };
+      const plans = [{ id: doc, prompt: food ? "Food test" : ready.prompt, server_id: profile.id },
+        { id: other, prompt: "Another test", server_id: profile.id }];
+      if (path.endsWith("/muse")) return route.fulfill({ json: { ...scope, connected: false, servers: [profile], plans } });
+      if (replied && path === api + "/" + doc) {
+        readsAfterReply++;
+        verifying = true;
+        await reading;
+        if (!failed) return route.fulfill({ json: { ...ready, server: profile } });
+      }
+      const plan = plans.find(p => path.endsWith("/" + p.id))!;
+      return route.fulfill({ json: { ...scope, ...plan, server: profile, scenario: "normal", sha256: ready.sha256,
+        job_id: null, ...pins, ...(action === "recheck" && { state: "FAILED", phase: "CHECK_REQUIRED",
+          recheck: { eligible: true, available_at: null } }) } });
+    });
+
+    await page.goto(server + "&doc=" + doc);
+    const button = page.getByRole("button", { name: action === "run" ? "Start test" : "Check saved ID" });
+    const account = page.getByRole("combobox", { name: "Account", exact: true });
+    const open = (name: string) => page.getByRole("link", { name }).press("Enter");
+    try {
+      await button.press("Enter");
+      await expect.poll(() => writes.length).toBe(1);
+      await account.selectOption("food");
+      await open("Food test");
+      await expect(button).toBeEnabled();
+      await account.selectOption("gaming");
+      await open("Another test");
+      await expect(button).toBeEnabled();
+      await open("Server tests");
+      await open(ready.prompt);
+      await expect(page).toHaveURL(server + "&doc=" + doc);
+      await expect(button).toBeVisible();
+      const progress = page.getByText("Waiting for confirmation. No need to retry.");
+      await expect(progress).toBeVisible();
+      // Try a second native activation without Playwright waiting for the POST to finish.
+      const locked = await button.isDisabled();
+      await button.evaluate(el => (el as HTMLButtonElement).click());
+      releasePost();
+      await expect.poll(() => verifying).toBe(true);
+      await expect(progress).toBeVisible();
+      await expect(button).toBeDisabled();
+      expect(locked).toBe(true);
+    } finally { releasePost(); releaseRead(); }
+    await expect(page.getByText("Waiting for confirmation. No need to retry.")).toHaveCount(0);
+    if (failed) {
+      const notice = page.getByText("Action not confirmed. Refresh the state before trying again.");
+      await expect(notice).toBeVisible();
+      await expect(button).toBeDisabled();
+      await expect(page.getByText("PRIVATE_FAILURE")).toHaveCount(0);
+      // An unobserved mutation expires after five minutes. Its removal must not silently unlock a retry.
+      const accountsRead = page.waitForResponse(r => new URL(r.url()).pathname === "/api/accounts");
+      await page.clock.fastForward(6 * 60 * 1000);
+      await accountsRead;
+      await expect(notice).toBeVisible();
+      await expect(button).toBeDisabled();
+      await button.evaluate(el => (el as HTMLButtonElement).click());
+      const reads = readsAfterReply;
+      await page.getByRole("button", { name: "Refresh state" }).press("Enter");
+      await expect.poll(() => readsAfterReply).toBe(reads + 1);
+      await expect(button).toBeEnabled();
+      await expect(notice).toHaveCount(0);
+      await open("Server tests");
+      await open(ready.prompt);
+      await expect(button).toBeEnabled();
+      await expect(notice).toHaveCount(0);
+    } else {
+      await expect(button).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Queue · " + job })).toHaveAttribute("href",
+        "/queue?account=gaming&job=" + job + "&museDoc=" + doc);
+    }
+    expect(writes).toEqual([["POST", api + "/" + doc + "/" + action, { sha256: ready.sha256, ...pins, confirmed: true }]]);
   });
 }
 

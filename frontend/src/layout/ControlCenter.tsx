@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { rememberControl, useControlVisit } from "./controlVisit";
 import { Link, useLocation } from "react-router-dom";
 import { Boxes, ChevronRight, CircleAlert, Film, LayoutGrid, ListFilter, RotateCcw, Search, Table2 } from "lucide-react";
 import { ApiError } from "../api/client";
+import { keys as queryKeys } from "../api/hooks";
 import type { Account } from "../api/types";
 import { DestinationResults, type PreviewSelection } from "../components/DestinationResults";
 import { useI18n } from "../i18n";
@@ -18,7 +20,7 @@ function clock(at: string | null, zone: string | null, locale: string) {
   catch { return "—"; }
 }
 const job = (r:ControlItem) => r.errors[0] ?? r.jobs[0];
-type Panel = { slug: string; kind: "details"; accountId?: string } | { slug: string; kind: "videos"; accountId: string };
+type Panel = { slug: string; kind: "details"; accountId?: string; jobId?: string } | { slug: string; kind: "videos"; accountId: string };
 
 // Keep the viewer's lifetime inside the open row. Filtering it out or changing
 // accounts must stop the player, even if the cached results are still fresh.
@@ -44,7 +46,7 @@ export function ControlCenter() {
   useEffect(() => {
     // Keep the toggle and start of its panel in view, even on the last row.
     // Never scroll on a snapshot refresh.
-    if (panel) panelButton.current?.scrollIntoView({block:"nearest"});
+    if (panel && !(panel.kind==="details" && panel.jobId)) panelButton.current?.scrollIntoView({block:"nearest"});
   }, [panel]);
   const [picked,pick] = useState<string[]>([]);
   const [plan,preview] = useState("");
@@ -57,13 +59,36 @@ export function ControlCenter() {
   const returnLink = useRef<HTMLAnchorElement>(null);
   const pendingReturn = useRef(visit);
   const [restored, setRestored] = useState(false);
+  const client = useQueryClient();
+  const refresh = view.refetch;
+  const [taskChecked, setTaskChecked] = useState(false);
+
+  // A quick Back may still see a fresh cache. Recheck both the permissions
+  // and the identity before automatically opening any account details.
+  useEffect(() => {
+    const saved = pendingReturn.current;
+    if (!saved?.jobId) return;
+    let active = true;
+    void Promise.all([
+      refresh({cancelRefetch:false}),
+      client.refetchQueries({queryKey:queryKeys.accounts, exact:true}, {cancelRefetch:false}),
+    ]).then(([snapshot])=>{
+      if (!active || !snapshot.isSuccess || !snapshot.data.items.get(saved.slug)?.permissions.read) return;
+      const profiles = client.getQueryState<Account[]>(queryKeys.accounts);
+      if (profiles?.status==="success" && profiles.fetchStatus==="idle" &&
+        profiles.data?.some(a=>a.slug===saved.slug && a.id===saved.accountId)) setTaskChecked(true);
+    });
+    return ()=>{ active=false; };
+  }, [client,refresh]);
 
   useLayoutEffect(() => {
     const saved = pendingReturn.current;
     if (!saved || view.isPending || view.isFetching || accountsStatus === "pending") return;
+    if (saved.jobId && (!taskChecked || !view.isFetchedAfterMount)) return;
     pendingReturn.current = undefined;
+    const row = view.data?.items.get(saved.slug);
     if (view.isError || accountsStatus !== "success" ||
-        !view.data?.items.get(saved.slug)?.permissions.read ||
+        !row?.permissions.read ||
         !accounts.some(a => a.slug === saved.slug && a.id === saved.accountId)) return;
     // Do not overwrite input if the user moved on while a snapshot was loading.
     if (document.activeElement !== document.body && document.activeElement?.id !== "main") return;
@@ -72,8 +97,11 @@ export function ControlCenter() {
     by(saved.group);
     only(saved.attention);
     flip(saved.reverse);
+    if (saved.jobId && [...row.errors,...row.jobs].some(j=>j.job_id===saved.jobId)) {
+      expand({kind:"details",slug:saved.slug,accountId:saved.accountId,jobId:saved.jobId});
+    }
     setRestored(true);
-  }, [view.isPending, view.isError, view.isFetching, view.data, accountsStatus, accounts]);
+  }, [view.isPending, view.isError, view.isFetching, view.isFetchedAfterMount, view.data, accountsStatus, accounts, taskChecked]);
 
   useLayoutEffect(() => {
     if (!restored || !visit) return;
@@ -139,6 +167,11 @@ export function ControlCenter() {
   }
   const { items, checked, paused } = view.data;
   const layout = mode ?? (items.size >= 40 ? 1 : 0);
+  function remember(e:MouseEvent<HTMLAnchorElement>, account?:Account, jobId?:string) {
+    if (!account || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    rememberControl({source, accountId:account.id, slug:account.slug, filter, group, reverse, attention,
+      mode:layout, offset:listNode.current?.scrollTop ?? 0, jobId});
+  }
   // A successful control snapshot does not validate identities from a failed account refresh.
   const profiles = new Map((accountsStatus === "success" ? accounts : []).map(a=>[a.slug,a]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
@@ -231,13 +264,9 @@ export function ControlCenter() {
           </div>
           {r.permissions.read && <div className="kd-views">
             <Link aria-label={"Workflow Studio · "+r.name} to={accountPath(r.slug,"workflow-studio")+"?view=exports"}
-              ref={visit?.slug === r.slug && visit.accountId === account?.id ? returnLink : undefined}
+              ref={visit?.slug === r.slug && !visit.jobId && visit.accountId === account?.id ? returnLink : undefined}
               state={account ? {controlSource:source} : undefined}
-              onClick={e=>{
-                if (!account || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-                rememberControl({source, accountId:account.id, slug:r.slug, filter, group, reverse, attention,
-                  mode:layout, offset:listNode.current?.scrollTop ?? 0});
-              }}>
+              onClick={e=>remember(e,account)}>
               Workflow Studio <ChevronRight size={14}/>
             </Link>
             {account && <button type="button" ref={showing ? panelButton : null}
@@ -273,7 +302,10 @@ export function ControlCenter() {
             <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
             <small>{platform || "—"} · {l("Заявленные каналы и MOCK не подтверждают доставку.","Declared channels and MOCK do not confirm delivery.")}</small>
             {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
-            {stages.map(j=><Link className="kd-task" key={j.job_id} to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
+            {stages.map(j=><Link className="kd-task" key={j.job_id}
+              ref={visit?.slug===r.slug && visit.accountId===account?.id && visit.jobId===j.job_id ? returnLink : undefined}
+              onClick={e=>remember(e,account,j.job_id)}
+              to={"/queue?"+new URLSearchParams({account:r.slug,job:j.job_id})}>{j.stage} · {j.state} · {j.job_id}</Link>)}
             <small>{l("Выберите выпуск и версию экспорта в Workflow Studio.","Choose an entry and an export version in Workflow Studio.")}</small>
             <div className="kd-views">{(["overview","daily","review"] as const).map(s=>
               <Link key={s} to={accountPath(r.slug,s)}>{t.nav.items[s]}</Link>)}</div>

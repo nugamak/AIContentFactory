@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError, downloadSrt, errorMessage } from "../api/client";
 import { useRunAnnouncement } from "../components/RunAnnouncement";
@@ -153,7 +153,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [videoMode, setVideoMode] = useState<"suggestion" | "master">(pinMaster ? "master" : "suggestion");
   const [selectedMaster, setSelectedMaster] = useState<string | null>(
     pinMaster && pinEdit ? JSON.stringify([pinEdit,pinMaster]) : null);
-  const [mediaFailed, setMediaFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const restorePlayerFocus = useRef(false);
   const [watched, setWatched] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<number | null>(null);
   const [rightsCheck, setRightsCheck] = useState(0);
@@ -234,6 +236,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const src = videoMode === "master"
     ? masterSelected ? `${path}/approval-renders/${artifact}` : null
     : previewSrc;
+  const mediaFailed = !!src && failedSrc === src;
   // The immutable S1 preview uses v1's SOURCE interval, never a later edit's offset.
   const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
   const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
@@ -242,7 +245,27 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const invalidRange = !whole && !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
-  useEffect(() => { setMediaFailed(false); setWatched(null); }, [src, playbackIdentity]);
+  useEffect(() => { setWatched(null); }, [src, playbackIdentity]);
+  useLayoutEffect(() => {
+    if (!restorePlayerFocus.current) return;
+    restorePlayerFocus.current = false;
+    if (document.activeElement === document.body) (mediaFailed ? retryButton : video).current?.focus();
+  }, [mediaFailed]);
+  async function retryMedia() {
+    if (!src || !mediaFailed || busyRef.current) return;
+    await action(async () => {
+      // Re-read the pinned pair before remounting. A delayed result must never open a replacement.
+      const [checked, latest] = await Promise.all([edit.refetch(), status.refetch()]);
+      if (checked.isError || latest.isError || checked.data?.item_id !== item.id ||
+          checked.data.item_version !== latest.data?.item_version) return;
+      const confirmed = latest.data.approval_render;
+      if (videoMode === "master" && (checked.data.version?.id !== currentId ||
+          confirmed.state !== "READY" || confirmed.edit_version_id !== currentId ||
+          confirmed.artifact_id !== artifact)) return;
+      restorePlayerFocus.current = document.activeElement === retryButton.current;
+      setFailedSrc(previous => previous === src ? null : previous);
+    });
+  }
   async function reload({ resetDraft = false } = {}) {
     setError(""); setMessage("");
     const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: [...prefix, "inbox"] })]);
@@ -469,9 +492,20 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         <div className="review-video" data-playable={Boolean(src && !mediaFailed)}>
           {src && !mediaFailed ? <video key={videoMode === "master" ? playbackIdentity : src} ref={video} src={src} controls preload="metadata" playsInline aria-label={c.player}
             onLoadedMetadata={event => positionBoundaryCue(event.currentTarget)}
-            onError={() => { pendingBoundarySeek.current = null; setMediaFailed(true); }}
+            onError={event => {
+              pendingBoundarySeek.current = null;
+              restorePlayerFocus.current = document.activeElement === event.currentTarget;
+              setWatched(null); setFailedSrc(src);
+            }}
             onPlaying={() => { if (videoMode === "master" && masterSelected) setWatched(playbackIdentity); }} /> :
-            <div className="review-video__empty"><Film size={28} /><p>{videoMode === "master" && !masterSelected ? c.masterChanged : mediaFailed ? c.mediaError : whole ? c.noSelectedMaster : c.noPreview}</p></div>}
+            <div className="review-video__empty"><Film size={28} />
+              {mediaFailed ? <>
+                <p role="alert">{c.mediaError}</p>
+                <Button ref={retryButton} size="sm" aria-disabled={busy} aria-busy={busy}
+                  onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+                  onClick={() => void retryMedia()}>{c.retryMedia}</Button>
+              </> : <p>{videoMode === "master" && !masterSelected ? c.masterChanged : whole ? c.noSelectedMaster : c.noPreview}</p>}
+            </div>}
           <span className="review-video__tag">{editData.offline_test && "MOCK · "}{videoMode === "master" ? masterSelected ? `MASTER · v${editData.version?.version_no}` : "" : whole ? "" : "S1 · PREVIEW"}</span>
         </div>
         {videoMode === "master"
