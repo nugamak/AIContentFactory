@@ -110,10 +110,15 @@ for (const language of ["en", "ru"] as const) {
     await expect(tools.getByRole("link", { name: language === "en" ? "Review studio" : "Студия клипов", exact: true })).toBeVisible();
     await expect(nav.locator(".is-soon")).toHaveCount(0);
 
-    await page.getByRole("combobox", { name: language === "en" ? "Current account" : "Текущий аккаунт", exact: true }).selectOption("food");
+    const account = page.getByRole("combobox", { name: language === "en" ? "Current account" : "Текущий аккаунт", exact: true });
+    await account.selectOption("food");
     await expect(page).toHaveURL(/\/a\/food\/review$/);
-    expect(await paths()).toEqual(scopedPaths("food"));
+    // History can update before React commits the new account rail.
+    // AppShell focuses main after the route has rendered.
     await expect(page.locator("main")).toBeFocused();
+    expect(await paths()).toEqual(scopedPaths("food"));
+    await expect(account).toHaveValue("food");
+    await expect(tools.locator('[aria-current="page"]')).toHaveAttribute("href", "/a/food/review");
     readOnly(audit);
   });
 }
