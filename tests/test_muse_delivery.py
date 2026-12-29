@@ -116,11 +116,26 @@ def test_inconclusive_probe_does_not_confirm_a_media_mismatch(monkeypatch, tmp_p
         streams=[dict(codec_type="video", codec_name="h264", width=720, height=1280,
                       avg_frame_rate="24/1", nb_frames="360"),
                  dict(codec_type="audio", codec_name="aac", sample_rate="48000")],
-        format={"duration": "15"}, frames=[])
+        format={"duration": "15", "nb_streams": 2}, frames=[dict(media_type="video", pts_time="0")])
     partial = json.dumps(report)
     for result in (ffmpeg.RunResult(ffmpeg.TIMEOUT_RC, partial, ""), ffmpeg.RunResult(1, partial, ""),
                    ffmpeg.RunResult(0, partial, "decoder error"), ffmpeg.RunResult(0, "{", ""),
                    ffmpeg.RunResult(0, json.dumps(dict(report, frames={})), "")):
+        monkeypatch.setattr(ffmpeg, "run", lambda *_args, **_kw: result)
+        with pytest.raises(muse.ResultError, match="MUSE_MEDIA_MISMATCH") as error:
+            muse._check_media(tmp_path / "probe", tmp_path / "sample.mp4")
+        assert not isinstance(error.value, muse.MediaMismatch)
+
+
+def test_incomplete_stream_inventory_is_not_proof_of_missing_audio(monkeypatch, tmp_path):
+    video = dict(codec_type="video", codec_name="h264", nb_read_frames="1")
+    report = dict(streams=[video], format={"duration": "15", "nb_streams": 1},
+                  frames=[dict(media_type="video", pts_time="0")])
+    for fields in (dict(format={"duration": "15"}), dict(format={"duration": "15", "nb_streams": 2}),
+                   dict(format={"nb_streams": 1}), dict(streams=[{}]), dict(frames=[]),
+                   dict(frames=[dict(media_type="audio")]), dict(streams=[dict(codec_type="video", codec_name="h264")]),
+                   dict(streams=[dict(video, nb_read_frames="2")])):
+        result = ffmpeg.RunResult(0, json.dumps(report | fields), "")
         monkeypatch.setattr(ffmpeg, "run", lambda *_args, **_kw: result)
         with pytest.raises(muse.ResultError, match="MUSE_MEDIA_MISMATCH") as error:
             muse._check_media(tmp_path / "probe", tmp_path / "sample.mp4")
@@ -152,18 +167,21 @@ def test_audio_hole_in_full_length_video_is_not_a_source(signal, tmp_path):
 
 
 @pytest.fixture
-def stretched(signal, tmp_path, monkeypatch):
+def incompatible_video(signal, tmp_path, monkeypatch, request):
     tools, source = signal
-    wide = tmp_path / "wide.mp4"
-    # Keep both encoded streams intact. Only the container says to show 720x1280 as 9:8.
+    target = tmp_path / "delivery.mp4"
+    # Keep encoded packets intact. Change only the container aspect or the track selection.
+    options = {"wide": ["-map", "0", "-aspect", "9:8"], "silent": ["-map", "0:v:0", "-an"],
+               "audio-only": ["-map", "0:a:0", "-vn"]}
     result = ffmpeg.run(tools.ffmpeg, [
-        "-nostdin", "-v", "error", "-i", str(source), "-map", "0", "-c", "copy",
-        "-aspect", "9:8", "-n", str(wide)])
+        "-nostdin", "-v", "error", "-i", str(source), *options[getattr(request, "param", "wide")],
+        "-c", "copy", "-n", str(target)])
     assert result.ok, result.stderr
-    monkeypatch.setattr(muse, "_sample", lambda *_: wide.read_bytes())
+    monkeypatch.setattr(muse, "_sample", lambda *_: target.read_bytes())
 
 
-def test_server_stretched_picture_stops_before_review(stretched, studio, migrated):
+@pytest.mark.parametrize("incompatible_video", ["wide", "silent", "audio-only"], indirect=True)
+def test_server_invalid_media_stops_before_review(incompatible_video, studio, migrated):
     from test_studio_server_model import register, save
 
     api, db = studio
@@ -188,8 +206,11 @@ def test_server_stretched_picture_stops_before_review(stretched, studio, migrate
     assert ok(api.get(url)) == info
 
 
-@pytest.mark.parametrize("manual,damage", [(False, None), (True, None), (False, "job"), (True, "call")])
-def test_invalid_video_reclaim_never_reads_again(stretched, studio, migrated, monkeypatch, manual, damage):
+@pytest.mark.parametrize("manual,damage,incompatible_video", [
+    (False, None, "wide"), (True, None, "wide"), (False, "job", "wide"), (True, "call", "wide"),
+    (False, None, "silent"), (True, None, "silent"),
+], indirect=["incompatible_video"])
+def test_invalid_video_reclaim_never_reads_again(incompatible_video, studio, migrated, monkeypatch, manual, damage):
     api, db = studio
     if manual:
         url, job, payload, _ = expire(studio, migrated, monkeypatch, [("status", 503, "15")])
@@ -225,7 +246,7 @@ def test_invalid_video_reclaim_never_reads_again(stretched, studio, migrated, mo
 
 
 @pytest.mark.parametrize("change", ["cancel", "reclaim", "operation", "prompt", "cost"])
-def test_late_media_check_cannot_settle_changed_job(stretched, studio, migrated, monkeypatch, change):
+def test_late_media_check_cannot_settle_changed_job(incompatible_video, studio, migrated, monkeypatch, change):
     api, db = studio
     _, _, job = prepare(api, "normal")
     queue, owner = JobQueue(db), "W" * 26

@@ -1,5 +1,6 @@
 """Muse Video 2 JSON / MP4 boundary. This beta provides only a local HTTP transport."""
 import json
+from collections import Counter
 from email.utils import parsedate_to_datetime
 from math import isclose
 from pathlib import Path
@@ -139,9 +140,9 @@ def _check_media(probe: Path, path: Path) -> None:
     # 360 frames and 15 seconds even when the tail of mdat is missing.
     result = ffmpeg.run(probe, [
         "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-threads", "2",
-        "-max_pixels", "1048576", "-read_intervals", "%+#4096", "-show_entries",
-        "stream=codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,nb_frames,sample_rate:"
-        "stream_side_data=rotation:format=duration:frame=media_type,pts_time,nb_samples",
+        "-max_pixels", "1048576", "-read_intervals", "%+#4096", "-count_frames", "-show_entries",
+        "stream=codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,nb_frames,nb_read_frames,sample_rate:"
+        "stream_side_data=rotation:format=duration,nb_streams:frame=media_type,pts_time,nb_samples",
         "-of", "json", str(path),
     ], timeout=15)
     # ffprobe can log decode errors while still exiting with zero.
@@ -149,22 +150,36 @@ def _check_media(probe: Path, path: Path) -> None:
         raise ResultError("MUSE_MEDIA_MISMATCH")
     try:
         info = json.loads(result.stdout)
-        if not isinstance(info["streams"], list) or not isinstance(info["frames"], list):
+        streams, decoded = info["streams"], info["frames"]
+        count = info["format"]["nb_streams"]
+        duration = float(info["format"]["duration"])
+        if (not isinstance(streams, list) or not streams or not isinstance(decoded, list) or not decoded
+                or type(count) is not int or count != len(streams)):
             raise ResultError("MUSE_MEDIA_MISMATCH")
-        tracks = {s["codec_type"]: s for s in info["streams"]}
+        tracks = {s["codec_type"]: s for s in streams}
+        if "video" not in tracks or "audio" not in tracks:
+            # Missing probe fields alone cannot establish that the delivery lacks a track.
+            reported = Counter()
+            for stream in streams:
+                if not stream["codec_name"] or stream["codec_type"] not in ("audio", "video"):
+                    raise ResultError("MUSE_MEDIA_MISMATCH")
+                reported[stream["codec_type"]] += int(stream["nb_read_frames"])
+            if reported != Counter(frame["media_type"] for frame in decoded):
+                raise ResultError("MUSE_MEDIA_MISMATCH")
+            raise MediaMismatch()
         v, a = tracks["video"], tracks["audio"]
-        if (len(info["streams"]) != 2 or v["codec_name"] != "h264" or a["codec_name"] != "aac"
+        if (count != 2 or v["codec_name"] != "h264" or a["codec_name"] != "aac"
                 or (v["width"], v["height"], v["avg_frame_rate"], v["nb_frames"]) != (720, 1280, "24/1", "360")
                 # The requested 9:16 must also hold on display. Prepare treats unspecified SAR as square.
                 or v.get("sample_aspect_ratio") not in (None, "0:1", "1:1")
                 or any(tag.get("rotation", 0) for tag in v.get("side_data_list", []))
-                or float(info["format"]["duration"]) != 15):  # exact, as in whole_review
+                or duration != 15):  # exact, as in whole_review
             raise MediaMismatch()
         # Check both clocks independently of stream order. Allow 1 ms timestamp
         # rounding and less than one video frame of AAC padding at the end.
         rate = int(a["sample_rate"])
         frames = samples = 0
-        for frame in info["frames"]:
+        for frame in decoded:
             video = frame["media_type"] == "video"
             expected = frames / 24 if video else samples / rate
             if not isclose(float(frame["pts_time"]), expected, abs_tol=0.001):
