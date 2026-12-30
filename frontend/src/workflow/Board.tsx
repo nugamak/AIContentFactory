@@ -1,4 +1,4 @@
-import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -244,9 +244,17 @@ function Canvas(props: BoardProps) {
     select(id);
   };
   const afterExpand = useRef<(Point & { zoom: number }) | null>(null);
+  const bounds = useRef<HTMLDivElement>(null);
+  const manualView = useRef<{width: number; height: number} | null>(null);
+  const takeCamera = () => {
+    afterExpand.current = null;
+    const box = bounds.current;
+    if (box) manualView.current = {width: box.clientWidth, height: box.clientHeight};
+  };
   const focus = (id: string, targetZoom = 1) => {
     const node = graph.nodes.find((n) => n.id === id);
     if (!node) return;
+    takeCamera();
     if(portrait){ void flow.setCenter(102,order.indexOf(node.kind)*190+80,{zoom:1.2});return; }
     mark([]);
     select(id);
@@ -259,7 +267,6 @@ function Canvas(props: BoardProps) {
       void flow.setCenter(x, y, { zoom: targetZoom });
     }
   };
-  const bounds = useRef<HTMLDivElement>(null);
   const {frame,readOnly}=props;
   const [portrait,stack]=useState(()=>!!readOnly && window.innerWidth<646);
   const [effects,toggle]=useState(true);
@@ -275,14 +282,20 @@ function Canvas(props: BoardProps) {
   const motion=!!frame && !frame.stale && !staticOnly && effects && zoom>=detailZoom;
   useSignals(bounds,frame,motion);
   const fit = () => void flow.fitView(fitOptions);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = bounds.current;
     if (!box) return;
+    // A structural change starts a new layout. Its first observer delivery can
+    // arrive after a manual camera action, even when the box did not resize.
+    manualView.current = null;
     let timer = 0;
     const resize = new ResizeObserver(() => {
       stack(!!readOnly && box.clientWidth<620);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        const view = manualView.current;
+        if (view && view.width === box.clientWidth && view.height === box.clientHeight) return;
+        manualView.current = null;
         const target = afterExpand.current;
         afterExpand.current = null;
         if (target) void flow.setCenter(target.x, target.y, { zoom: target.zoom });
@@ -435,6 +448,7 @@ function Canvas(props: BoardProps) {
           props.setLibrary(true);
         }}
         isValidConnection={ok}
+        onMoveStart={(event) => { if (event) takeCamera(); }}
         onMoveEnd={(_, v) => setZoom(v.zoom)}
         onInit={fit}
         maxZoom={1.8}
@@ -458,7 +472,10 @@ function Canvas(props: BoardProps) {
             pannable
             zoomable
             ariaLabel={t("Мини-карта процесса", "Workflow minimap")}
-            onClick={(_, point) => void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })}
+            onClick={(_, point) => {
+              takeCamera();
+              void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() });
+            }}
             onNodeClick={(event, n) => {
               event.stopPropagation();
               goTo(n.id);
@@ -588,7 +605,7 @@ function Canvas(props: BoardProps) {
           else void bounds.current?.requestFullscreen().catch(() => undefined);
         }}><Maximize/></button>}
       </div>}
-      <div className="wf-camera">
+      <div className="wf-camera" onClickCapture={takeCamera}>
         <button aria-label={t("Уменьшить", "Zoom out")} onClick={() => void flow.zoomOut()}>
           <Minus />
         </button>
