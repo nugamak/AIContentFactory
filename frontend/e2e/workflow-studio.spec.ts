@@ -128,6 +128,56 @@ test("the minimap selects one node and pans without changing manual zoom or the 
   expect(await draft()).toBe(saved);
 });
 
+test("inspector follows a folded connection without editing the graph or resetting zoom", async ({page}) => {
+  await page.clock.install();
+  await start(page, "story");
+  await button(page, "Professional").click();
+  await button(page, "Group").click();
+  await page.locator("dialog select").last().selectOption({index: 1});
+  await button(page, "Fold group").click();
+  const nodes = page.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(6);
+  // Finish the resize triggered by folding before setting a manual zoom.
+  await page.clock.runFor(250);
+  const camera = page.locator(".wf-camera button").nth(1);
+  await camera.click();
+  await expect(camera).toHaveText("100%");
+  await button(page, "Zoom in").click();
+  await expect(camera).toHaveText("120%");
+  const draft = () => page.evaluate(() => localStorage.getItem("factory.workflow.preview.v1.test-gaming"));
+  const saved = await draft();
+  const panel = page.locator(".wf-inspect");
+  await panel.getByRole("button", {name: "Next · Script"}).press("Enter");
+  await expect(panel.locator("h2")).toHaveText("Script");
+  await expect(nodes).toHaveCount(7);
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("02");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+  await expect(panel.locator("h2")).toBeFocused();
+  await panel.getByRole("button", {name: "← Brief"}).press("Enter");
+  await expect(panel.locator("h2")).toHaveText("Brief");
+  await expect(panel.locator("h2")).toBeFocused();
+  await expect(page.locator(".wf-tile.picked small")).toHaveText("01");
+  await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
+  await expect(camera).toHaveText("120%");
+  expect(await draft()).toBe(saved);
+});
+
+test("compact inspector keeps the keyboard on the destination step", async ({page}) => {
+  await page.setViewportSize({width:320,height:820});
+  await page.evaluate(() => localStorage.setItem("wf.lang", "ru"));
+  await page.reload();
+  await start(page, "story");
+  const inspector = page.locator("dialog .wf-inspect");
+  await inspector.getByRole("button", {name: "Далее · Сценарий"}).press("Enter");
+  await expect(inspector.locator("h2")).toHaveText("Сценарий");
+  await expect(inspector.locator("h2")).toBeFocused();
+  await expect(inspector.locator("h2")).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(inspector.locator("textarea")).toBeFocused();
+  await dismiss(page);
+  await expect(page.locator("dialog")).toHaveCount(0);
+});
+
 test("folded groups keep board numbers and reveal the exact step on a keyboard jump", async ({page}) => {
   await start(page, "story");
   await button(page, "Professional").click();

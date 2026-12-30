@@ -232,6 +232,8 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   const [notice, notify] = useState("");
   const [slim, slimNav] = useState<boolean | null>(null);
   const [nodeId, selectNode] = useState("");
+  const navigateTo = useRef<((id: string) => void) | null>(null);
+  const following = useRef<string | null>(null);
   const [fold, foldNodes] = useState(false);
   const [picker, library] = useState(false);
   const [name, rename] = useState("");
@@ -483,7 +485,17 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
         pro={pro || small || flow?.preset === "blank"}
         graph={g}
         item={item}
-        select={choose}
+        heading={heading => {
+          if (heading && following.current === item.id) {
+            following.current = null;
+            heading.focus();
+          }
+        }}
+        select={id => {
+          following.current = id;
+          if (navigateTo.current) navigateTo.current(id);
+          else choose(id);
+        }}
         preview={previews.current[item.id]}
         previewFile={(file) => attach(item.id, file)}
         change={(next) => update({ ...g, nodes: g.nodes.map((n) => (n.id === next.id ? next : n)) })}
@@ -1107,6 +1119,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
                 <div className="wf-stage">
                   <Board
                     key={flow.id}
+                    navigateTo={navigateTo}
                     attach={attach}
                     duplicate={duplicate}
                     undo={historyStack.current.past.length ? () => travel("past") : undefined}
