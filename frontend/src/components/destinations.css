@@ -23,7 +23,18 @@
 .dest-task a {color:var(--text-2);font-size:var(--fs-xs);max-width:100%}
 .destinations a:hover {text-decoration:underline}
 .destinations p {color:var(--text-2);font-size:var(--fs-sm);margin:0}
-.destinations>p {padding:8px 16px 18px}
+.destinations>p,.dest-content>p {padding:8px 16px 18px}
+.destinations .export-read-error {
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+  margin:0 12px 12px;padding:12px;border:1px solid var(--line-2);
+  border-radius:var(--r-md);background:var(--surface-1);overflow-wrap:anywhere;
+}
+.destinations .export-read-error>div {flex:1 1 270px;min-width:0}
+.destinations .export-read-error strong {display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-md)}
+.destinations .export-read-error strong svg {flex:none;color:var(--accent-2)}
+.destinations .export-read-error p {margin-top:5px}
+.destinations .export-read-error button[aria-disabled=true] {opacity:.7;cursor:wait}
+.destinations .dest-content:focus-visible {outline-offset:-2px;border-radius:var(--r-md)}
 .dest-row {border-top:1px solid var(--line);flex-wrap:wrap}
 .dest-info {flex:1;min-width:110px; display:grid;gap:3px;overflow-wrap:anywhere}
 .dest-info strong {font-size:var(--fs-lg)}

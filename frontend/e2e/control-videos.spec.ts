@@ -82,6 +82,29 @@ for (const [width, lang, layout] of [[320,"ru",0],[390,"en",1],[1024,"ru",2],[14
     await expect(cards).toHaveCount(0);
     await expect(viewer).toHaveCount(0);
     expect(requests.at(-1)).toBe("/api/accounts/p098/social/ready-videos");
+    // A delayed retry belongs to p098 only. Opening p099 must cancel it
+    // without restoring the previous player or stealing keyboard focus.
+    let release!:()=>void;
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    const endpoint="**/api/accounts/p098/social/ready-videos";
+    await page.route(endpoint,async route=>{
+      await hold;
+      await route.fulfill({status:403,json:{}}).catch(()=>{});
+    });
+    const retry=center.getByRole("button",{name:ru?"Повторить":"Try again"});
+    const pending=page.waitForRequest(endpoint);
+    try {
+      await retry.press("Enter");
+      const request=await pending;
+      expect(request.method()).toBe("GET");
+      const cancelled=page.waitForEvent("requestfailed",{predicate:r=>r===request,timeout:5000});
+      await button.press("Enter");
+      await cancelled;
+    } finally {release();}
+    await expect(button).toBeFocused();
+    await expect(cards.first()).toBeVisible();
+    await expect(viewer).toHaveCount(0);
+    await expect(retry).toHaveCount(0);
     expect(await center.locator(".kd-rows").evaluate(e=>e.scrollWidth-e.clientWidth)).toBe(0);
     expect(writes).toEqual([]);
   });
