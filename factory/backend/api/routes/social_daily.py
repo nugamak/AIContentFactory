@@ -54,7 +54,10 @@ def video_connections(slug: str, request: Request, response: Response):
 
 @router.post(VIDEO_WORKFLOWS)
 def save_video_workflow(slug: str, body: video_workflow.Save, request: Request):
-    return _call(video_workflow.save, request.app.state.engine, slug, body)
+    try:
+        return _call(video_workflow.save, request.app.state.engine, slug, body)
+    except video_workflow.ExistingRehearsal as exc:
+        raise HTTPException(409, detail=exc.detail) from exc
 
 
 @router.get(VIDEO_WORKFLOWS + "/{key}")

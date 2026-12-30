@@ -84,6 +84,39 @@ function Access({t}: {t:Text}) {
   return <p role="alert">{t("Проверьте доступ и паузу в диспетчерской.","Check access and pause status in Control Center.")}</p>;
 }
 
+function matchesStudio(row: MuseResult, account: Account, c: Connection, doc: string) {
+  return row.mode==="MOCK" && validMuseProvider(row) && row.account_id===account.id && row.id===doc &&
+    (c.id==="muse" ? row.server===undefined : row.server?.id===c.id &&
+      row.server.origin===c.origin && row.server.model===c.model);
+}
+
+function SaveError({t}: {t:Text}) {
+  return <p role="alert">{t("Сохранение не подтверждено. Проверьте список версий или заново проверьте схему.",
+    "Save not confirmed. Check saved versions or validate the board again.")}</p>;
+}
+
+function ExistingTest({account,connection,doc,digest,prompt,t}: {
+  account:Account; connection:Connection; doc:string; digest:string; prompt:string; t:Text;
+}) {
+  const prior = useQuery({queryKey:["video-test",account.id,connection.capability_sha256,doc,digest],
+    gcTime:0,retry:false,refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
+    queryFn:async({signal})=>{
+      const row = await api<MuseResult & {prompt:string; version:number; sha256:string}>(
+        museRoot(account.slug)+"/"+doc,"GET",undefined,{signal});
+      return matchesStudio(row,account,connection,doc) && row.version===1 && row.sha256===digest &&
+        row.prompt===prompt && (row.scenario==="lost" || row.scenario==="restart");
+    }});
+  if (prior.isFetching) return <p role="status">{t("Проверяем прежний тест…","Checking the earlier test…")}</p>;
+  if (!prior.isSuccess || !prior.isFetchedAfterMount || !prior.data) return <SaveError t={t}/>;
+  return <div role="alert">
+    <p>{t("С таким описанием уже сохранён другой сценарий проверки. Новая схема не сохранена.",
+      "A different test scenario already uses this description. The new workflow was not saved.")}</p>
+    <Link className="btn" to={museStudio(account.slug,connection.id!=="muse")+"&doc="+doc}>
+      {t("Открыть прежний тест в Studio","Open earlier test in Studio")}
+    </Link>
+  </div>;
+}
+
 export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGraph & {account:Account}) {
   const scope = useScope(account);
   const catalog = useCatalog(account, scope.read);
@@ -103,6 +136,13 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
   if (!scope.active) return <Access t={t}/>;
   if (catalog.isError) return <button onClick={()=>void catalog.refetch()}>{t("Обновить список моделей","Refresh model list")}</button>;
   const pin = save.data;
+  const conflict = save.error instanceof ApiError && save.error.status===409 &&
+    save.error.code==="VIDEO_EXISTING_REHEARSAL" ? save.error.detail : null;
+  const prior = conflict && conflict.account_id===account.id && conflict.flow_id===flowId &&
+    conflict.revision===revision && conflict.capability_sha256===choice?.capability_sha256 &&
+    typeof conflict.doc==="string" && validDoc(conflict.doc) &&
+    typeof conflict.doc_sha256==="string" && validDigest(conflict.doc_sha256)
+    ? {doc:conflict.doc,digest:conflict.doc_sha256} : null;
   return <section className="wf-stack">
     <strong>{account.name} · {account.slug} · v{revision}</strong>
     <p>{t("Тест на 15 секунд, 9:16. Сохранение не запускает задачу.","15-second test, 9:16. Saving does not start a job.")}</p>
@@ -122,8 +162,9 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
             save.mutate(choice);
           }}>{t("Сохранить видеосхему","Save video workflow")}</button>}
     </>}
-    {save.isError && <p role="alert">{t("Сохранение не подтверждено. Проверьте список версий или заново проверьте схему.",
-      "Save not confirmed. Check saved versions or validate the board again.")}</p>}
+    {save.isError && (prior && choice && !catalog.isFetching ?
+      <ExistingTest account={account} connection={choice} {...prior} t={t}
+        prompt={normalize(graph.nodes.find(n=>n.kind==="idea")!.note)}/> : <SaveError t={t}/>)}
     <Link to={library(account)}>{t("Сохранённые видеосхемы","Saved video workflows")}</Link>
     <Link to={museStudio(account.slug)}>{t("Подключить Muse · MOCK","Connect Muse · MOCK")}</Link>
     <Link to={museStudio(account.slug,true)}>{t("Мой сервер · MOCK","My server · MOCK")}</Link>
@@ -252,11 +293,7 @@ function PlanStatus({account,t,d}:Page & {d:Detail}) {
     refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
     queryFn:async({signal})=>{
       const row = await api<MuseResult>(museRoot(account.slug)+"/"+d.doc,"GET",undefined,{signal});
-      const c = d.connection;
-      if (!row.state || row.mode!=="MOCK" || !validMuseProvider(row) ||
-          row.account_id!==account.id || row.id!==d.doc || row.job_id!==d.job_id ||
-          (c.id==="muse" ? row.server!==undefined : row.server?.id!==c.id ||
-            row.server.origin!==c.origin || row.server.model!==c.model))
+      if (!row.state || row.job_id!==d.job_id || !matchesStudio(row,account,d.connection,d.doc))
         throw new Error("VIDEO_PLAN_UNVERIFIED");
       return row;
     }});

@@ -75,6 +75,38 @@ def test_checked_graph_is_immutable_and_does_not_authorize_execution(studio):
     assert not count(db, Job) and not count(db, AICall)
 
 
+@pytest.mark.parametrize("scenario,server", [("lost", False), ("restart", True)])
+def test_existing_rehearsal_conflict_pins_the_original_document(studio, scenario, server):
+    api, db = studio
+    body = prepare(api)
+    if server:
+        profile = register(api)
+        conn = next(c for c in ok(api.get(VIDEO))["connections"] if c["id"] == profile["id"])
+        body.update(connection_id=conn["id"], capability_sha256=conn["capability_sha256"])
+    original = ok(post(api, ROOT, dict(prompt="An empty shore", scenario=scenario,
+                                       server_id=body["connection_id"] if server else None)))
+    before = count(db, CreativeVersion)
+    for _ in range(2):
+        response = post(api, VIDEO, body)
+        assert response.status_code == 409
+        assert response.json()["detail"] == dict(
+            code="VIDEO_EXISTING_REHEARSAL", account_id=ok(api.get(VIDEO))["account_id"],
+            doc=original["id"], doc_sha256=original["sha256"], capability_sha256=body["capability_sha256"],
+            flow_id=body["graph"]["flow_id"], revision=body["graph"]["revision"])
+    assert not ok(api.get(VIDEO))["workflows"]
+    assert count(db, CreativeVersion) == before
+    assert not count(db, Job) and not count(db, AICall)
+    assert not ok(api.get(ROOT + "/" + original["id"]))["job_id"]
+    assert api.get(FOOD + "/" + original["id"]).status_code == 404
+
+    # An unverified historical record cannot provide a recovery link.
+    with workflow.write_transaction(db) as tx:
+        tx.execute(update(CreativeVersion).where(CreativeVersion.document_id == original["id"])
+                   .values(digest="0" * 64))
+    refused = post(api, VIDEO, body)
+    assert refused.status_code == 409 and "doc" not in refused.json()["detail"]
+
+
 def test_closed_graph_refuses_untrusted_and_malformed_nodes(studio):
     api, db = studio
     data = prepare(api)

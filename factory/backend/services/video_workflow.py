@@ -209,10 +209,30 @@ def read(engine, slug, key):
         return _detail(conn, account, slug, key, *_load(conn, account, key))
 
 
+class ExistingRehearsal(Exception):
+    """The original test already owns this input, even when it has no job yet."""
+
+    def __init__(self, account, plan, body):
+        super().__init__("VIDEO_EXISTING_REHEARSAL")
+        self.detail = dict(code="VIDEO_EXISTING_REHEARSAL", account_id=account,
+                           doc=plan.document_id, doc_sha256=plan.digest,
+                           capability_sha256=body.capability_sha256,
+                           flow_id=body.graph.flow_id, revision=body.graph.revision)
+
+
 def save(engine, slug, body):
     with write_transaction(engine) as conn:
         account = daily._account(conn, slug)
         key, payload, spec = _compile(conn, account, body)
+        doc = payload["doc"]
+        prior = _row(conn, account, studio.KIND, doc)
+        if prior and prior.digest != payload["doc_sha256"]:
+            # The scenario is intentionally absent from the operation key. Never
+            # replace an older simulation or infer a link from that key alone.
+            plan = studio._plan(conn, account, doc)
+            scenario = plan.payload["scenario"]
+            if scenario in ("restart", "lost") and plan.payload == dict(spec, scenario=scenario):
+                raise ExistingRehearsal(account, plan, body)
         with Session(conn) as session:
             creative.append(session, account, studio.KIND, payload["doc"], 0, spec)
             creative.append(session, account, KIND, key, 0, payload)
