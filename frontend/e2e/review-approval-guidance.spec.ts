@@ -96,6 +96,51 @@ for (const outcome of ["ru", "en", "replaced", "denied"]) {
   });
 }
 
+for (const read of ["approval-render", "edit"]) {
+  test("FIXTURE pinned Review waits for a new " + read + " on Back", async ({ page }) => {
+    const deny = read === "approval-render";
+    const { url, src, player, decision, writes, sources } = await pinnedReview(page, !deny);
+    const download = page.locator(".review-player-panel a[download]");
+    await page.goto(url);
+    await expect(download).toHaveAttribute("href", src);
+    await expect.poll(() => sources).toEqual([src]);
+    if (!deny) await page.locator(".review-clips-toggle").press("Enter");
+    await page.locator(".review-clip").nth(1).press("Enter");
+    await expect(page).toHaveURL("/a/gaming/review?run=fixture-run&clip=fixture-clip-1");
+
+    // Keep the SPA cache alive. A full reload would hide the stale-player regression.
+    let release!: () => void, reads = 0;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**" + f.path + "/" + read, async route => {
+      reads++;
+      await pending;
+      return deny ? route.fulfill({ status: 403, json: {} }) : route.fallback();
+    });
+    try {
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      await expect.poll(() => reads).toBe(1);
+      expect(await player.count()).toBe(0);
+      expect(await download.count()).toBe(0);
+      expect(await decision.count()).toBe(0);
+      expect(sources).toEqual([src]);
+    } finally { release(); }
+
+    if (deny) {
+      await expect(page.getByText(/selected edit or master is unavailable/)).toBeVisible();
+      await expect(player).toHaveCount(0);
+      await expect(download).toHaveCount(0);
+      expect(sources).toEqual([src]);
+    } else {
+      await expect(download).toHaveAttribute("href", src);
+      await expect(player).toHaveAttribute("src", src);
+      await expect(decision).toBeDisabled();
+      await expect.poll(() => sources).toEqual([src, src]);
+    }
+    expect(writes).toEqual([]);
+  });
+}
+
 for (const lang of ["ru", "en"]) {
   test("FIXTURE pinned Review keeps the player on repeated selection · " + lang, async ({ page }) => {
     const ru = lang === "ru";
@@ -167,6 +212,48 @@ for (const lang of ["ru", "en"]) {
     expect(writes).toEqual([]);
   });
 }
+
+test("FIXTURE a background master check keeps the verified player and position", async ({ page }) => {
+  const { url, src, player, decision, writes, sources } = await pinnedReview(page, false);
+  await page.goto(url);
+  const original = await player.elementHandle();
+  const position = await player.evaluate(async element => {
+    const v = element as HTMLVideoElement;
+    v.muted = true;
+    await v.play();
+    await new Promise<void>(resolve => v.addEventListener("timeupdate", () => resolve(), { once: true }));
+    v.pause();
+    return v.currentTime;
+  });
+  expect(position).toBeGreaterThan(0);
+  await expect(decision).toBeEnabled();
+
+  const status = "**" + f.path + "/approval-render";
+  let release!: () => void, polling = false;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(status, async route => {
+    polling = true;
+    await pending;
+    return route.fallback();
+  });
+  const retained = async () => {
+    await expect(decision).toBeEnabled();
+    expect(await original.evaluate(element => {
+      const v = element as HTMLVideoElement;
+      return [v.isConnected, v.paused, v.currentTime];
+    })).toEqual([true, true, position]);
+    expect(sources).toEqual([src]);
+  };
+  const response = page.waitForResponse(status);
+  try {
+    await expect.poll(() => polling).toBe(true);
+    await retained();
+  } finally { release(); }
+  expect((await response).ok()).toBe(true);
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await retained();
+  expect(writes).toEqual([]);
+});
 
 test("FIXTURE pinned Review rechecks after playback and keeps mobile history focus", async ({ page }) => {
   const { url, src, player, decision, writes, sources } = await pinnedReview(page, true);
