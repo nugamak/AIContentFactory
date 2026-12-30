@@ -33,7 +33,8 @@ from factory.backend.review import captions, editdoc, openedit, pause_cuts
 
 ARTIFACT_CLASS = "APPROVAL_RENDER"
 STAGE = "s2.approval_render"
-RENDER_ALGO = "s2.approval.render/1"      # names the graphs, the colour path and PROFILE: any byte change is /2
+RENDER_ALGO = "s2.approval.render/1"
+CLIP_CLOCK_ALGO = "s2.approval.clip-clock/1"
 QA_ALGO = "s2.approval.qa/1"
 WHOLE_CFR_ALGO = "s2.approval.whole.cfr/1"
 WHOLE_QA_ALGO = "s2.approval.whole.qa/1"
@@ -156,6 +157,7 @@ class SourceFacts:
     duration_us: int
     video_index: int
     audio_index: int
+    video_offset_us: int | None = None
 
 
 def source_facts(media_info: Any) -> SourceFacts:
@@ -163,6 +165,15 @@ def source_facts(media_info: Any) -> SourceFacts:
     values = (info.get("duration_us"), info.get("video_stream_index"), info.get("audio_stream_index"))
     if not all(type(v) is int for v in values) or values[0] <= 0 or min(values[1:]) < 0:
         raise MasterFailed(RENDER_INPUT_INVALID, "the source has no usable media_info (not prepared)")
+    # S1 supplies a zero fallback for an unknown start. Require the selected
+    # stream's actual timestamp before treating a gap as seek rounding.
+    origin, offset = info.get("source_origin_us"), info.get("video_offset_us")
+    streams = info.get("streams")
+    if type(origin) is int and type(offset) is int and isinstance(streams, list):
+        starts = [s.get("start_time_us") for s in streams if isinstance(s, dict)
+                  and s.get("codec_type") == "video" and s.get("index") == values[1]]
+        if len(starts) == 1 and type(starts[0]) is int and starts[0] == origin + offset:
+            return SourceFacts(*values, video_offset_us=offset)
     return SourceFacts(*values)
 
 
@@ -178,12 +189,20 @@ def master_key(source_sha256: str, params: Mapping[str, Any], content_item_id: s
     return artifacts.producer_key(ARTIFACT_CLASS, [source_sha256], dict(params), slot=f"item:{content_item_id}")
 
 
+def _clip_clock(start_us: int, timeline: pause_cuts.Timeline, video_offset_us: int | None) -> bool:
+    """Keep clock selection identical in the producer key and FFmpeg graph."""
+    return video_offset_us is not None and start_us > max(0, video_offset_us) and not timeline.cuts
+
+
 def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info: Any, content_item_id: str,
              rt: Runtime) -> tuple[dict[str, Any], str]:
     """(params, producer key) of the master of ``payload`` on this runtime."""
-    params = render_params(edit_payload_sha256=payload_sha256, facts=source_facts(source_media_info),
+    facts = source_facts(source_media_info)
+    params = render_params(edit_payload_sha256=payload_sha256, facts=facts,
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
     params.update(caption_identity(payload))
+    if _clip_clock(payload["range"]["start_us"], editdoc.timeline(payload), facts.video_offset_us):
+        params["clip_clock_algo"] = CLIP_CLOCK_ALGO
     if "pause_cuts" in payload:
         params["pause_cut_algo"] = pause_cuts.RENDER_ALGO
     if intent := audio_intent(payload):
@@ -235,6 +254,11 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
         return "the edit contains an invalid caption style"
     expected_algo = caption.get("algo", RENDER_ALGO)
     compatible = (expected_algo, RENDER_ALGO) if expected_algo == WHOLE_CFR_ALGO else (expected_algo,)
+    if "clip_clock_algo" in params:
+        payload = version["payload"]
+        if (params["clip_clock_algo"] != CLIP_CLOCK_ALGO or payload["range"]["start_us"] <= 0
+                or editdoc.timeline(payload).cuts):
+            return "the master was rendered by another render algorithm"
     if (params.get("algo") not in compatible or params.get("profile") != PROFILE
             or params.get("font_sha256") != caption.get("font_sha256")
             or params.get("openedit") != caption.get("openedit")
@@ -307,13 +331,19 @@ def seconds(us: int) -> str:
 
 def render_args(src: Path, out: Path, *, start_us: int, end_us: int, framing_policy: str, video_index: int,
                 audio_index: int, color: SourceColor, burn_captions: bool = False, whole_cfr: bool = False,
-                timeline: pause_cuts.Timeline = pause_cuts.Timeline(())) -> list[str]:
+                timeline: pause_cuts.Timeline = pause_cuts.Timeline(()), video_offset_us: int | None = None) -> list[str]:
     """The exact FFmpeg argv: an explicit list, never a shell string; only numbers and fixed names."""
     if framing_policy not in framing.CLIP_EDIT_POLICIES:
         raise MasterFailed(RENDER_INPUT_INVALID, "the edit's framing policy has no graph")
     p = PROFILE
+    cut_clock = _clip_clock(start_us, timeline, video_offset_us)
     graph = framing.graphs(WIDTH, HEIGHT, FPS, BLUR, convert=convert_options(color), tag=TAG,
-                           clip_edit=True, start_at_zero=bool(timeline.cuts))[framing_policy]
+                           clip_edit=True, start_at_zero=bool(timeline.cuts), bridge_first_tick=cut_clock)[framing_policy]
+    if cut_clock:
+        # The input -t can include a buffered picture past the cut. In the fps time
+        # base keep exactly the ticks inside the half-open range, before drawing ASS.
+        end_pts = ((end_us - start_us) * FPS + 999_999) // 1_000_000
+        graph += f",trim=end_pts={end_pts}"
     if timeline.cuts:
         graph += "," + timeline.video_filter()
     if burn_captions:

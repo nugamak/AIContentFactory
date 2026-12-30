@@ -826,6 +826,11 @@ def _render_target(conn: Connection, paths: MediaPaths, account: str, item: Mapp
 def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], source_sha: str,
                       params: Mapping[str, Any], key: str) -> dict[str, Any] | None:
     winner = _master_under(conn, account, item, key)
+    if winner is None and params.get("clip_clock_algo") == master.CLIP_CLOCK_ALGO:
+        # Existing masters keep their exact bytes and key. Only newly rendered cuts
+        # use the bounded first-frame correction.
+        previous = {k: v for k, v in params.items() if k != "clip_clock_algo"}
+        winner = _master_under(conn, account, item, master.master_key(source_sha, previous, item["id"]))
     if winner is None and params["algo"] == master.WHOLE_CFR_ALGO:
         # An intact earlier master already passed the same 30 fps and audio checks.
         legacy = master.master_key(source_sha, {**params, "algo": master.RENDER_ALGO}, item["id"])
