@@ -147,9 +147,17 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const prefix = ["review", slug] as const;
   const path = `${base(slug)}/content-items/${item.id}`;
   const storageKey = `aicf.review-draft:${slug}:${item.id}`;
-  const edit = useQuery({ queryKey: [...prefix, item.id, "edit"], queryFn: ({ signal }) => api<EditView>(`${path}/edit`, "GET", undefined, { signal }), refetchInterval: 3000, retry: false });
+  // Studio pins one historical edit. A new master must never replace a deep link silently.
+  const [selection] = useSearchParams();
+  const pinEdit = selection.get("exportEdit"), pinMaster = selection.get("exportMaster");
+  // Back/Forward can remount a pinned editor with both reads still fresh in the cache.
+  // Wait for this visit's checks, but keep the player mounted during later polling.
+  const refetchOnMount = pinMaster ? "always" : true;
+  const edit = useQuery({ refetchOnMount, queryKey: [...prefix, item.id, "edit"], queryFn: ({ signal }) => api<EditView>(`${path}/edit`, "GET", undefined, { signal }), refetchInterval: 3000, retry: false });
   const history = useQuery({ queryKey: [...prefix, item.id, "versions"], queryFn: ({ signal }) => api<History>(`${path}/edit/versions`, "GET", undefined, { signal }), refetchInterval: 3000, retry: false });
-  const status = useQuery({ queryKey: [...prefix, item.id, "render"], queryFn: ({ signal }) => api<{ approval_render: RenderStatus; item_version: number }>(`${path}/approval-render`, "GET", undefined, { signal }), refetchInterval: 2000, retry: false });
+  const status = useQuery({ refetchOnMount, queryKey: [...prefix, item.id, "render"], queryFn: ({ signal }) => api<{ approval_render: RenderStatus; item_version: number }>(`${path}/approval-render`, "GET", undefined, { signal }), refetchInterval: 2000, retry: false });
+  const awaitingEdit = !!pinMaster && !edit.isFetchedAfterMount;
+  const awaitingPin = awaitingEdit || (!!pinMaster && !status.isFetchedAfterMount);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -157,9 +165,6 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [message, setMessage] = useState("");
   const messageVersion = useRef<string | null>(null);
   const [forceConflict, setForceConflict] = useState(false);
-  // Studio pins one historical edit. A new master must never replace a deep link silently.
-  const [selection] = useSearchParams();
-  const pinEdit = selection.get("exportEdit"), pinMaster = selection.get("exportMaster");
   const [videoMode, setVideoMode] = useState<"suggestion" | "master">(pinMaster ? "master" : "suggestion");
   const [selectedMaster, setSelectedMaster] = useState<string | null>(
     pinMaster && pinEdit ? JSON.stringify([pinEdit,pinMaster]) : null);
@@ -197,7 +202,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
 
   const saveAttempt = useRef<{ body: string; key: string } | null>(null);
   useEffect(() => {
-    if (!edit.data || draft) return;
+    if (!edit.data || draft || awaitingEdit || (pinMaster && edit.isError)) return;
     let initial = draftOf(edit.data);
     try {
       const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
@@ -212,7 +217,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
-  }, [edit.data, draft, storageKey]);
+  }, [edit.data, edit.isError, draft, storageKey, awaitingEdit, pinMaster]);
   const changed = !whole && !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
     draft.shortenPauses !== !!edit.data.pause_cuts || !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
@@ -256,7 +261,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     const measure = () => editorNode.current?.style.setProperty("--review-rail-height", rail.current!.getBoundingClientRect().height + "px");
     const observer = new ResizeObserver(measure); observer.observe(rail.current); measure();
     return () => observer.disconnect();
-  }, [draft !== null, mobile, checkingMaster, status.isPending]);
+  }, [draft !== null, mobile, checkingMaster, status.isPending, awaitingPin]);
   const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
     render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
   const artifact = ready ? render.artifact_id! : null;
@@ -368,7 +373,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       setSeekNotice("");
     } else setSeekNotice(c.outside);
   }
-  if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
+  if (edit.isPending || history.isPending || awaitingPin) return <Card><SkeletonRows rows={12} /></Card>;
   if (!edit.data || !history.data || !draft) return <ErrorState error={edit.error ?? history.error ?? new Error(c.loadFailed)} onRetry={() => void reload()} />;
   if (pinEdit !== null || pinMaster !== null) {
     const validEdit = whole && !!pinEdit && !edit.isError && currentId === pinEdit &&
