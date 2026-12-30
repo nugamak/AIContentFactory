@@ -35,6 +35,26 @@ async function setup(page: Page, lang: "ru" | "en") {
   await page.route("**" + api, r => r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: true, plans: [] } }));
 }
 
+for (const lang of ["ru", "en"] as const) {
+  test("Muse · full saved prompt before starting a narrow test · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    await page.setViewportSize({ width: lang === "ru" ? 320 : 390, height: 844 });
+    const prompt = (lang === "ru" ? "Видео про зимний лес · вариант " : "Winter forest · cut ") + "A".repeat(72) + "02";
+    await page.route("**" + api + "/" + doc, route => route.fulfill({ json: {
+      ...ready, prompt, job_id: null, phase: null, state: null, review: null, master: null,
+    } }));
+    await page.goto(target);
+    const start = page.getByRole("button", { name: lang === "ru" ? "Запустить тест" : "Start test" });
+    await expect(start).toBeEnabled();
+    await expect(page.getByText(lang === "ru" ? /Исходник .*720 × 1280.*мастер в Review .*1080 × 1920/ :
+      /source .*720 × 1280.*master in Review .*1080 × 1920/)).toBeVisible();
+    const title = page.getByRole("heading", { name: "v1 · " + prompt, exact: true }).getByText(prompt);
+    await expect(title).toBeVisible();
+    expect(await title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
 test("Muse · separate Meta consent pins one paid request and Queue verifies the new master", async ({ page }) => {
   await setup(page, "en");
   await page.setViewportSize({ width: 320, height: 820 });
@@ -148,6 +168,46 @@ test("Muse · lost Meta response survives reload without a second send", async (
 });
 
 for (const lang of ["ru", "en"] as const) {
+  test("Muse · Back restores the exact job, master and document links · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    await page.setViewportSize({ width: lang === "ru" ? 320 : 1440, height: 840 });
+    const writes: string[] = [];
+    await page.route("**/api/**", route => {
+      const request = route.request(), path = new URL(request.url()).pathname;
+      if (request.method() !== "GET") {
+        writes.push(path);
+        return route.abort();
+      }
+      if (path === api + "/" + doc) return route.fulfill({ json: ready });
+      if (path.endsWith("/review/inbox")) return route.fulfill({ json: { runs: [] } });
+      return route.fallback();
+    });
+    const queue = "/queue?account=gaming&job=" + job + "&museDoc=" + doc;
+    const exact = "/a/gaming/review?run=" + review.run_id + "&clip=" + review.item_id +
+      "&exportEdit=" + review.edit_version_id + "&exportMaster=" + master.id;
+    const fromStudio = page.locator(`main a[href="${queue}"]`);
+    const details = page.locator(".queue-job-details");
+    const masterLink = details.locator(`a[href="${exact}"]`);
+    const saved = details.locator(`a[href="${target}"]`);
+    await page.goto(target);
+    await fromStudio.press("Enter");
+    await masterLink.press("Enter");
+    await expect(page).toHaveURL(exact);
+    await expect(details).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(queue);
+    await expect(masterLink).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(target);
+    await expect(fromStudio).toBeFocused();
+    await fromStudio.press("Enter");
+    await saved.press("Enter");
+    await expect(fromStudio).toBeVisible();
+    await page.goBack();
+    await expect(saved).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+
   test("Muse · verify the exact Queue return after reload · " + lang, async ({ page }) => {
     await setup(page, lang);
     const methods: string[] = [];

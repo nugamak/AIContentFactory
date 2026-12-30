@@ -9,7 +9,7 @@ import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { CreativeCatalog } from "./CreativeCatalog";
-import { People } from "./People";
+import { People, type NewCharacter } from "./People";
 import { referenceKey } from "./referenceBindings";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
@@ -20,7 +20,7 @@ import { LocalScript } from "./LocalScript";
 import { ShotRevisionPreview } from "./ShotRevisionPreview";
 import { exportFile, identifiedPlan, shot } from "./types";
 import { comfyShotRequest, supportsComfyShot } from "./comfyShot";
-import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot } from "./types";
+import type { Card, Compiled, Kind, Library, Message, Person, Plan, Pointer, Revision, Shot, Summary } from "./types";
 import "./creative.css";
 
 const sections = {character:["Персонажи","Characters"],camera:["Камера","Camera"],style:["Стили","Styles"],light:["Свет","Lighting"],
@@ -74,6 +74,11 @@ function Studio({slug}:{slug:string}) {
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
+  const readDraft=useRef<()=>NewCharacter|null>(null);
+  const [pendingDraft,retain]=useState<{accountId:string; value:NewCharacter}|null>(null);
+  // Restore once, only on the next successful read in this account. The
+  // whole editor still unmounts while access is unavailable.
+  useLayoutEffect(()=>{if(lib && pendingDraft) retain(null);},[lib,pendingDraft]);
   const [tab,setTab]=useState<Section>(params.get("formats")==="1" ? "workflow" : params.get("tab")==="character"?"character":"camera");
   const [working,setBusy]=useState(false);
   const [movingPin,startPinChange]=useTransition();
@@ -141,19 +146,61 @@ function Studio({slug}:{slug:string}) {
       version:row.version, fictional:row.payload.person==="fictional", ref:r,
       key:referenceKey(row.id,r),label:row.payload.name+" · "+r.role+" · "+r.digest.slice(0,8),
     }))),[cast,pointers]);
+  const libraryAvailable=lib!==null;
   useEffect(()=>{
-    const cancel=new AbortController();
     setCast([]);
+    if(!libraryAvailable)return;
+    const cancel=new AbortController();
     Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p.id+"?version="+p.version,"GET",undefined,{signal:cancel.signal})))
       .then(rows=>{if(!cancel.signal.aborted)setCast(rows)})
-      .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
+      .catch(error=>{
+        if(cancel.signal.aborted)return;
+        const hint=error instanceof ApiError && [401,403].includes(error.status)
+          ? t("Версия персонажа недоступна. Проверьте доступ к аккаунту.","Character version unavailable. Check your account access.")
+          : t("Не удалось загрузить выбранную версию персонажа.","Could not load the selected character version.");
+        // A parallel list read may already have reported a confirmed save.
+        setProblem(current=>current || hint);
+      });
     return ()=>cancel.abort();
-  },[root,pointers]);
+  },[root,pointers,libraryAvailable]);
   useEffect(()=>{const cancel=new AbortController();
     api<Library>(root,"GET",undefined,{signal:cancel.signal}).then(setLib).catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
     return ()=>cancel.abort();
   },[root]);
-  async function refresh(){setLib(await api<Library>(root));}
+  // Character and storyboard saves can overlap. A slower, older GET must not
+  // remove a confirmed revision or replace the next account's library.
+  const listRead=useRef<AbortController|null>(null);
+  useLayoutEffect(()=>()=>listRead.current?.abort(),[root]);
+  function remember(summary:Summary) {
+    setLib(prev=>prev && {...prev,documents:[summary,...prev.documents.filter(d=>
+      d.kind!==summary.kind || d.id!==summary.id)]});
+  }
+  async function refresh(character?:Summary){
+    if(!visit.current || visit.current.signal.aborted)return;
+    listRead.current?.abort();
+    const read=new AbortController();
+    listRead.current=read;
+    try {
+      const next=await api<Library>(root,"GET",undefined,{signal:read.signal});
+      if(read.signal.aborted)return;
+      if(character && !next.documents.some(d=>d.kind==="character" && d.id===character.id && d.version>=character.version))
+        throw Error("Incomplete character list");
+      setLib(next);
+    } catch(error) {
+      if(read.signal.aborted)return;
+      if(error instanceof ApiError && [401,403,404].includes(error.status)){
+        if(readDraft.current) {
+          const value=character ? null : readDraft.current();
+          retain(account?.id && value ? {accountId:account.id,value} : null);
+        }
+        setLib(null);
+        const saved=character?t(`Персонаж v${character.version} сохранён. `,`Character v${character.version} saved. `):"";
+        setProblem(saved+t("Библиотека недоступна. Проверьте доступ к аккаунту.","Library unavailable. Check your account access."));
+        return;
+      }
+      throw error;
+    }
+  }
   async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setProblem("");setMessage("");try{await fn()}catch(e){
     setProblem(e instanceof ApiError&&e.code==="STALE_VERSION"?t("Сохранена другая версия. Ваш черновик остаётся открыт.","Another version was saved. Your draft is still open."):String(e));
   }finally{setBusy(false)}}
@@ -213,8 +260,7 @@ function Studio({slug}:{slug:string}) {
       if(leftVisit(signal))return;
       if(row.id!==planId)throw new Error(t("Не удалось подтвердить раскадровку.","Could not verify the storyboard."));
       setVersion(row.version);setCompiled(row.payload);setSaved({compiled:row.payload,plan});
-      const summary={id:row.id,version:row.version,name:plan.name,kind:"plan" as const};
-      setLib(prev=>prev && {...prev,documents:[summary,...prev.documents.filter(d=>d.kind!=="plan" || d.id!==row.id)]});
+      remember({id:row.id,version:row.version,name:plan.name,kind:"plan"});
       rememberBoard(row);
       setMessage(t("Версия раскадровки сохранена","Storyboard version saved"));
       try{await refresh()}catch{
@@ -267,9 +313,14 @@ function Studio({slug}:{slug:string}) {
       <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
     <nav aria-label={t("Разделы библиотеки","Library sections")}>{(Object.keys(sections) as Section[]).map(k=><button key={k} aria-current={tab===k?"page":undefined} disabled={busy} onClick={()=>navigate(k)}>{t(sections[k][0],sections[k][1])}</button>)}</nav>
     {problem&&<p role="alert">{problem}</p>}{!lib?<p role="status">{problem?<button onClick={()=>void act(refresh)}>{t("Повторить чтение","Reload library")}</button>:t("Загрузка локальной библиотеки…","Loading local library…")}</p>:<>
-    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={p=>setPlan(current =>
-      current === plan && !current.character.id && current.second_character?.id !== p.id ? {...current,character:p} : current
-    )}/></div>
+    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t}
+      draft={readDraft} initial={pendingDraft && pendingDraft.accountId===account?.id ? pendingDraft.value : null}
+      refsOnly={tab==="reference"} refresh={refresh} onSaved={summary=>{
+      remember(summary);
+      const {id,version}=summary;
+      setPlan(current=>current===plan && !current.character.id && current.second_character?.id!==id
+        ? {...current,character:{id,version}} : current);
+    }}/></div>
     {tab==="workflow" && (lib.prompt_sets || params.get("formats")==="1") && <Suspense fallback={<p role="status">…</p>}>
       <FormatBrowser key={slug} slug={slug} lang={lang} supplied={[]} initialId={params.get("set")?"set-"+params.get("set"):""}
         studio={{root:root+"/prompt-sets",plans:lib.documents.filter(d=>d.kind==="plan"),
@@ -353,6 +404,9 @@ function Studio({slug}:{slug:string}) {
         const pointer = plan[key];
         const characters = lib.documents.filter(d => d.kind === "character");
         const selectedActor = characters.find(d => d.id === pointer?.id);
+        const pinnedName = pointer && selectedActor && selectedActor.version !== pointer.version
+          ? cast.find(r=>r.id===pointer.id && r.version===pointer.version)?.payload.name ?? t("Выбранная версия","Selected revision")
+          : selectedActor?.name;
         const otherRole = key === "character" ? plan.second_character : plan.character;
         return <Fragment key={key}>
           <label>{key === "character" ? t("Персонаж и версия","Character and version") : t("Второй персонаж","Second character")}
@@ -361,7 +415,7 @@ function Studio({slug}:{slug:string}) {
               selectActor(key, actor ? {id:actor.id, version:actor.version} : null);
             }}>
               <option value="">{t("Не выбран","None selected")}</option>
-              {characters.map(d => <option value={d.id} key={d.id} disabled={d.id === otherRole?.id}>{d.name}</option>)}
+              {characters.map(d => <option value={d.id} key={d.id} disabled={d.id === otherRole?.id}>{d===selectedActor ? pinnedName : d.name}</option>)}
             </select>
           </label>
           {selectedActor && pointer && <label>

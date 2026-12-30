@@ -125,11 +125,6 @@ function NowCard() {
               <p className="now__headline">{t.enums.headline[s.overall]}</p>
               <p className="now__sub">{sentence(s)}</p>
             </div>
-            {!s.supervisor_running && !s.kill_switch.engaged && (
-              <span className="code" title={d.runInTerminal} translate="no">
-                factory supervise
-              </span>
-            )}
           </div>
         )}
         <Resources tel={telemetry.data} />

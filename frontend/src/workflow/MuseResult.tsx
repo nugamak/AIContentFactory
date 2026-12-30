@@ -5,6 +5,7 @@ import type { Job, JobState } from "../api/types";
 import { Button, ButtonLink, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
+import { ResultLink } from "./ExportTarget";
 import { ServerIdentity, validServer, type ServerProfile } from "./ServerProfile";
 
 export const MUSE_STAGE = "creative.studio.muse_mock";
@@ -55,8 +56,8 @@ export function MuseMaster({ slug, row }: { slug: string; row: MuseResult }) {
     <strong>{lang === "ru" ? "Мастер готов к проверке" : "Master ready for review"}</strong>
     <small>Review SHA-256 · {master.sha256}</small>
     <div className="row wrap">
-      <ButtonLink variant="primary" to={accountPath(slug, "review") + "?" + target}>
-        {lang === "ru" ? "Открыть мастер в Review" : "Open master in Review"}</ButtonLink>
+      <ResultLink variant="primary" to={accountPath(slug, "review") + "?" + target}>
+        {lang === "ru" ? "Открыть мастер в Review" : "Open master in Review"}</ResultLink>
       <a className="btn" download={master.id + ".mp4"}
         href={"/api/accounts/" + encodeURIComponent(slug) + "/content-items/" + review.item_id + "/approval-renders/" + master.id}>
         {lang === "ru" ? "Скачать MP4" : "Download MP4"}</a>
@@ -95,8 +96,8 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
         {ru ? "Обновить состояние" : "Refresh state"}</Button></div>
     </>}
     {row && job.state === "COMPLETED" && <MuseMaster slug={slug} row={row} />}
-    {row ? <div><ButtonLink to={museStudio(slug, !!row.server) + "&doc=" + doc}>
-      {external ? (ru ? "Запрос в Meta" : "Meta request") : (ru ? "Сохранённый тест" : "Saved test")}</ButtonLink></div> :
+    {row ? <div><ResultLink to={museStudio(slug, !!row.server) + "&doc=" + doc}>
+      {external ? (ru ? "Запрос в Meta" : "Meta request") : (ru ? "Сохранённый тест" : "Saved test")}</ResultLink></div> :
       (!pinned || read.isError) && <div className="row wrap">
         <ButtonLink to={museStudio(slug)}>{external ? (ru ? "Сохранённые версии" : "Saved versions") :
           (ru ? "Все тесты аккаунта" : "All account tests")}</ButtonLink>

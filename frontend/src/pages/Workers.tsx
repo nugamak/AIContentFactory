@@ -1,4 +1,5 @@
-import { Cpu, Lock, MonitorCog, Server, Terminal } from "lucide-react";
+import { Cpu, Lock, MonitorCog, Server } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTelemetry, useWorkers } from "../api/hooks";
 import type { GpuLock } from "../api/types";
 import { PageHeader } from "../components/PageHeader";
@@ -37,7 +38,9 @@ function GpuSection() {
                     {t.enums.lock[state]}
                   </Badge>
                 </div>
-                <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>{t.enums.lockText[state]}</p>
+                {(w.gpu_enabled || state !== "AVAILABLE") && (
+                  <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>{t.enums.lockText[state]}</p>
+                )}
                 {lock && state !== "AVAILABLE" && (
                   <dl className="kv">
                     <dt>{x.job}</dt>
@@ -77,7 +80,7 @@ function GpuSection() {
                 ) : (
                   <ResourceGauge label="VRAM" percent={null} value={<span className="faint">{t.common.unavailable}</span>} sub={gpu && !gpu.available ? t.common.gpuUnavailable : "…"} />
                 )}
-                <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.gpuNote}</p>
+                {w.gpu_enabled && <p className="faint" style={{ fontSize: "var(--fs-xs)" }}>{x.gpuNote}</p>}
               </div>
             </div>
           );
@@ -100,9 +103,15 @@ export function Workers() {
           {(w) => (
             <>
               {w.live.length === 0 && (
-                <Callout icon={<Terminal />}>
-                  <strong>{x.supervisorOff}</strong>{" "}
-                  <Fill text={x.supervisorOffText} values={{ cmd: <code className="code" translate="no">.\factory.cmd supervise</code> }} />
+                <Callout icon={<Server />}>
+                  <div className="stack-sm">
+                    <strong>{x.supervisorOff}</strong>
+                    <p>{x.supervisorOffText} <Link className="link-button" to="/logs">{t.logs.title}</Link></p>
+                    <details>
+                      <summary>{x.sourceOnly}</summary>
+                      <Fill text={x.sourceStart} values={{ cmd: <code className="code code--wrap" translate="no">.\factory.cmd supervise</code> }} />
+                    </details>
+                  </div>
                 </Callout>
               )}
               <div className="grid grid-workers">

@@ -31,14 +31,29 @@ for (const language of ["en", "ru"] as const) {
       await expect(start).toContainText(t("Production account", "Рабочий аккаунт"));
       await expect(start.getByRole("link", { name: t("Daily production", "Ежедневные выпуски") })).toHaveAttribute("href", /^\/a\/[^/]+\/daily$/);
 
-      await page.goto("/accounts");
+      await start.locator('a[href="/accounts"]').press("Enter");
+      await expect(page).toHaveURL("/accounts");
       await fits();
       const setup = page.getByText(t("How to add an account", "Как добавить аккаунт"), { exact: true });
       await setup.focus();
       await page.keyboard.press("Enter");
       await expect(page.locator(".studio-setup-guide")).toHaveAttribute("open", "");
 
-      await page.goto("/providers");
+      const guide = page.locator("#setup");
+      await expect(guide).toContainText("Factory.exe");
+      await expect(guide.getByText(/factory\.cmd db seed/)).toBeHidden();
+      await page.keyboard.press("Tab");
+      const providers = guide.locator('a[href="/providers"]');
+      await expect(providers).toBeFocused();
+      await providers.press("Enter");
+      await expect(page).toHaveURL("/providers");
+      const video = page.getByRole("group", { name: t("Video connections", "Видеоподключения") });
+      await expect(video).toContainText("MOCK");
+      for (const slug of ["food", "gaming"]) {
+        const url = "/a/" + slug + "/workflow-studio?view=muse";
+        await expect(video.locator(`a[href="${url}"]`)).toBeVisible();
+        await expect(video.locator(`a[href="${url}&server=1"]`)).toBeVisible();
+      }
       const links = page.getByRole("navigation", { name: t("Connection setup", "Настройка подключения") });
       await expect(links).toBeVisible();
       await fits();

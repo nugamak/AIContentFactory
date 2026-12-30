@@ -232,7 +232,7 @@ function PaidAI({ p }: { p: ProvidersResponse }) {
 
 /** The discovery data source: key state and today's quota, whole factory. */
 function YouTubeCard({ p }: { p: ProvidersResponse }) {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const x = t.providers.youtube;
   const yt = p.youtube;
   const s = yt.quota.buckets.SEARCH;
@@ -248,7 +248,10 @@ function YouTubeCard({ p }: { p: ProvidersResponse }) {
           <dd className="mono">{f(x.ofValue, { used: u.used, allowance: u.factory_allowance })}</dd>
         </dl>
         <span className="faint" style={{ fontSize: "var(--fs-xs)" }}>{f(x.quotaDay, { day: yt.quota.quota_day, tz: yt.quota.time_zone, checked: yt.quota.facts_version })}</span>
-        {!yt.ready && <pre className="code-block" translate="no">.\factory.cmd youtube set-key</pre>}
+        {!yt.ready && <div>
+          <p className="faint">{lang === "ru" ? "Только при запуске из исходников" : "Only when running from source"}</p>
+          <pre className="code-block" translate="no">.\factory.cmd youtube set-key</pre>
+        </div>}
       </div>
     </Card>
   );

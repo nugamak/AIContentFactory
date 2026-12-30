@@ -37,7 +37,11 @@ test("a frozen workflow template produces a downloadable Review master", async (
   expect(actor.ok(), await actor.text()).toBe(true);
 
   await page.goto("/a/gaming/content");
-  await page.getByRole("main").getByRole("link", { name: "Creative Library" }).click();
+  // The account navigation also lives inside main. Use the action on the Content page.
+  const library = page.getByRole("main").getByRole("link", { name: "Creative Library", exact: true })
+    .and(page.locator("a.btn"));
+  await expect(library).toHaveAttribute("href", "/a/gaming/creative-library");
+  await library.click();
   await page.getByRole("button", { name: "Storyboard", exact: true }).click();
   await page.getByLabel("Workflow template").selectOption("workflow.wf_tech_explainer_15s");
   await page.getByRole("button", { name: "Start from template" }).click();
