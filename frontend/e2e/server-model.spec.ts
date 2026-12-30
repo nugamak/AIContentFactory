@@ -151,7 +151,10 @@ for (const lang of ["ru", "en"] as const) {
     await page.getByRole("link", { name: label + " · Gaming" }).click();
     await expect(page).toHaveURL(server);
     await expect(page.getByRole("heading", { name: label })).toBeVisible();
-    await expect(page.getByText(ru ? /без сети и ключей/ : /Offline simulation without keys/)).toBeVisible();
+    const rehearsal = page.getByText(ru ? /без сети и ключей/ : /Offline simulation without keys/);
+    await expect(rehearsal).toBeVisible();
+    await expect(rehearsal).toContainText(ru ? /Исходник .*720 × 1280.*мастер в Review .*1080 × 1920/ :
+      /source .*720 × 1280.*master in Review .*1080 × 1920/);
     const address = page.getByRole("textbox", { name: /Адрес сервера|Server address/ });
     const model = page.getByRole("textbox", { name: /ID модели|Model ID/ });
     const create = page.getByRole("button", { name: /Сохранить профиль|Save profile/ });
