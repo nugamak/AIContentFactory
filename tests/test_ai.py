@@ -263,6 +263,41 @@ def test_costs_distinguish_no_calls_real_zero_and_unknown(migrated, engine):
     assert today["spent"] == [{"amount_micros": 0, "currency": "USD"}]
 
 
+def test_costs_separate_pending_unknown_and_definite_failures_without_releasing_reservations(migrated, engine):
+    factory = make_session_factory(engine)
+    now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
+    rows = [
+        ("STUDIO_META_VIDEO", "RESERVED", None, 100),
+        ("STUDIO_META_VIDEO", "SUBMITTING", None, 200),
+        ("STUDIO_META_VIDEO", "OUTCOME_UNKNOWN", "TIMEOUT", 300),
+        ("DAILY_VIDEO", "DEFINITE_FAILURE", "UNSUPPORTED", 400),
+        ("DAILY_VIDEO", "DEFINITE_FAILURE", "INVALID_OUTPUT", 500),
+        ("STUDIO_MUSE_MOCK", "SUCCESS", None, 0),
+        ("FINAL_REVIEW", "SUCCESS", None, None),
+    ]
+    with factory.begin() as s:
+        for role, state, error, amount in rows:
+            s.add(AICall(global_reason="test row", provider="fixture", model="model", role=role,
+                         state=state, success=state == "SUCCESS", error_class=error, created_at=now,
+                         estimated_cost_micros=amount, estimated_cost_currency="USD" if amount is not None else None))
+    with factory() as s:
+        today = costs_today(s, "UTC", now=now)
+    assert today["calls"] == 7 and today["failed_calls"] == 2
+    assert today["pending_calls"] == 2 and today["unknown_outcome_calls"] == 1
+    assert today["released_calls"] == 1 and today["unknown_cost_calls"] == 1
+    assert today["spent"] == [{"amount_micros": 1_100, "currency": "USD"}]
+    by_role = {r["role"]: r for r in today["by_role"]}
+    studio = by_role["STUDIO_META_VIDEO"]
+    assert studio["pending_calls"] == 2 and studio["unknown_outcome_calls"] == 1
+    assert studio["failed_calls"] == studio["unknown_cost_calls"] == 0
+    assert studio["spent"] == [{"amount_micros": 600, "currency": "USD"}]
+    assert by_role["DAILY_VIDEO"]["failed_calls"] == 2
+    assert by_role["DAILY_VIDEO"]["released_calls"] == 1
+    assert by_role["STUDIO_MUSE_MOCK"]["spent"] == [{"amount_micros": 0, "currency": "USD"}]
+    assert by_role["FINAL_REVIEW"]["unknown_outcome_calls"] == 0
+    assert by_role["FINAL_REVIEW"]["unknown_cost_calls"] == 1
+
+
 def test_costs_are_integer_micros_per_currency_never_summed_across(migrated, engine):
     factory = make_session_factory(engine)
     now = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
@@ -273,7 +308,7 @@ def test_costs_are_integer_micros_per_currency_never_summed_across(migrated, eng
         s.add(AICall(global_reason="test row", provider="anymodel", model="cx/gpt-6-luna", role="FINAL_REVIEW", success=True,
                      estimated_cost_micros=500, estimated_cost_currency="USD", created_at=now))
         s.add(AICall(global_reason="test row", provider="other", model="ds/deepseek-v4-flash", role="BULK_FILTER", success=False,
-                     actual_cost_micros=700_000, actual_cost_currency="EUR", created_at=now))
+                     state="DEFINITE_FAILURE", actual_cost_micros=700_000, actual_cost_currency="EUR", created_at=now))
     with factory() as s:
         today = costs_today(s, "Asia/Tashkent", now=now)
     assert today["spent"] == [{"amount_micros": 700_000, "currency": "EUR"},

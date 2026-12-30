@@ -292,9 +292,15 @@ export interface Money {
   currency: string;
 }
 
+/** Ledger-only video roles do not take part in AI model routing. */
+export type CostRole = AIRole | "DAILY_VIDEO" | "STUDIO_MUSE_MOCK" | "STUDIO_META_VIDEO";
+
 export interface CostSummary {
   calls: number;
+  /** Confirmed failures only, independently of billing. */
   failed_calls: number;
+  pending_calls: number;
+  unknown_outcome_calls: number;
   /** One total per currency; null when no call has a known cost. */
   spent: Money[] | null;
   unknown_cost_calls: number;
@@ -306,7 +312,7 @@ export interface CostsResponse {
   today: CostSummary & {
     day_start: string;
     time_zone: string;
-    by_role: (CostSummary & { role: AIRole; model: string })[];
+    by_role: (CostSummary & { role: CostRole; model: string })[];
   };
   paid_calls_enabled: boolean;
   accounts: { slug: string; name: string; budgets: Account["budgets"] }[];

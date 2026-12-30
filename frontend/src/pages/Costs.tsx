@@ -1,5 +1,6 @@
 import { Info, ShieldCheck, Wallet } from "lucide-react";
 import { useCosts } from "../api/hooks";
+import type { CostRole } from "../api/types";
 import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
 import { Callout, Card, SkeletonRows } from "../components/primitives";
@@ -16,6 +17,14 @@ export function Costs() {
   const fmt = useFmt();
   const x = t.costs;
   const costs = useCosts();
+  const roleLabel = (role: CostRole) => {
+    switch (role) {
+      case "STUDIO_MUSE_MOCK": return x.mockRole;
+      case "STUDIO_META_VIDEO": return x.metaVideo;
+      case "DAILY_VIDEO": return x.dailyVideo;
+      default: return t.enums.role[role] ?? role;
+    }
+  };
   const n = (v: number | null) => (v === null ? null : fmt.number(v));
   return (
     <>
@@ -33,6 +42,12 @@ export function Costs() {
                   <MetricCard label={x.failedCalls} value={d.calls ? d.failed_calls : null} />
                   <MetricCard label={x.unknownCost} value={d.calls ? d.unknown_cost_calls : null} />
                 </div>
+                {(d.pending_calls > 0 || d.unknown_outcome_calls > 0) && (
+                  <p className="cost-outcomes">
+                    {d.pending_calls > 0 && <span>{f(x.pendingCalls, { n: d.pending_calls })}</span>}
+                    {d.unknown_outcome_calls > 0 && <span>{f(x.unknownOutcome, { n: d.unknown_outcome_calls })}</span>}
+                  </p>
+                )}
               </Card>
               {d.by_role.length > 0 && (
                 <Card title={x.byRole} flush>
@@ -51,7 +66,7 @@ export function Costs() {
                       <tbody>
                         {d.by_role.map((r) => (
                           <tr key={r.role}>
-                            <td>{isVideoTest(r.role) ? x.mockRole : t.enums.role[r.role] ?? r.role}</td>
+                            <td>{roleLabel(r.role)}</td>
                             <td className="mono" data-label={x.model}><span translate="no">{r.model}</span></td>
                             <td className="col-num" data-label={x.calls}>{r.calls}</td>
                             <td className="col-num" data-label={x.tokensIn}>{n(r.input_tokens) ?? "—"}</td>
