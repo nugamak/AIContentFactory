@@ -1,9 +1,11 @@
 """Exercise an MCP conversation on injected byte streams with synthetic Studio state."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from io import BytesIO
 from secrets import token_bytes
+from threading import Event
 
 import pytest
 from sqlalchemy import event, update
@@ -115,6 +117,66 @@ def test_default_off_and_bad_client_or_scope_do_not_even_read_stream(local):
     assert source.tell() == sink.tell() == 0
 
 
+def test_admitted_grant_cannot_open_another_stream_even_after_partial_input(local):
+    for messages, clean in [((INIT, READY), True), ((b"truncated",), False)]:
+        auth = policy(local)
+        # A foreign claimant cannot spend the real client's permission.
+        assert not mcp.serve_stdio(BytesIO(), BytesIO(), local, **{**auth, "token": token_bytes(32)})
+        session(local, auth, *messages, clean=clean)
+        source, sink = BytesIO(frames(INIT, READY)), BytesIO()
+        for copy in (auth["grant"], auth["grant"].model_copy(), auth["grant"].model_copy(deep=True)):
+            accepted = mcp.serve_stdio(source, sink, local, **{**auth, "grant": copy})
+            assert not accepted
+        assert source.tell() == sink.tell() == 0
+
+
+def test_concurrent_claim_and_revocation_while_waiting_for_a_frame(local):
+    auth = policy(local)
+    other_auth = {**auth, "grant": auth["grant"].model_copy()}
+    entered, release = Event(), Event()
+
+    class Paused(BytesIO):
+        def readline(self, limit):
+            entered.set()
+            if not release.wait(10):
+                raise TimeoutError
+            return super().readline(limit)
+
+    first, second = Paused(frames(INIT, READY)), BytesIO(frames(INIT, READY))
+    out, other = BytesIO(), BytesIO()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(mcp.serve_stdio, first, out, local, **auth)
+        try:
+            assert entered.wait(5)
+            accepted = mcp.serve_stdio(second, other, local, **other_auth)
+            assert not accepted
+            assert second.tell() == other.tell() == 0
+            other_auth["grant"].revoke()
+        finally:
+            release.set()
+        assert running.result(timeout=5) is False
+    assert first.tell() == len(frames(INIT)) and not out.getvalue()
+
+
+def test_revoking_during_a_real_read_withholds_the_episode(studio, monkeypatch):
+    api, db = studio
+    pin = start(ok(api.post(API, headers=UI, json=draft(api))))["pin"]
+    gw = grant(gateway(db))
+    auth = policy(gw, pin)
+    read = ToolGateway.call
+    completed = []
+
+    def revoke_after_read(self, name, args):
+        result = read(self, name, args)
+        completed.append(result["pin"])
+        auth["grant"].revoke()
+        return result
+
+    monkeypatch.setattr(ToolGateway, "call", revoke_after_read)
+    hello, = session(gw, auth, INIT, READY, invoke(pin), clean=False)
+    assert hello["id"] == 0 and completed == [pin]
+
+
 def test_descriptor_modified_after_approval_never_reaches_peer(local, monkeypatch):
     auth = policy(local)
     changed = local.manifest()
@@ -125,10 +187,25 @@ def test_descriptor_modified_after_approval_never_reaches_peer(local, monkeypatc
 
 def test_scope_and_expiry_checked_after_waiting_for_input(local, monkeypatch):
     auth = policy(local)
-    times = iter([utcnow()] * 4 + [auth["grant"].expires_at])
-    monkeypatch.setattr(mcp, "utcnow", lambda: next(times))
-    hello, = session(local, auth, INIT, READY, LIST, clean=False)
-    assert hello["id"] == 0
+
+    class ExpireOnRead(BytesIO):
+        def readline(self, limit):
+            line = super().readline(limit)
+            if line == frames(LIST):
+                monkeypatch.setattr(mcp, "utcnow", lambda: auth["grant"].expires_at)
+            return line
+
+    out = BytesIO()
+    accepted = mcp.serve_stdio(ExpireOnRead(frames(INIT, READY, LIST)), out, local, **auth)
+    assert not accepted and json.loads(out.getvalue())["id"] == 0
+
+
+def test_revoke_before_admission_does_not_read_any_frames(local):
+    auth = policy(local)
+    auth["grant"].revoke()
+    source, sink = BytesIO(frames(INIT, READY)), BytesIO()
+    accepted = mcp.serve_stdio(source, sink, local, **auth)
+    assert not accepted and source.tell() == sink.tell() == 0
 
 
 def test_version_and_account_guards_before_returning_a_summary(studio):
