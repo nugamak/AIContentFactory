@@ -639,6 +639,22 @@ The worker checks the pinned model, documents, clock and timezone before first s
 Only a verified master opens Review. The existing cancellation, budget and recovery
 rules still apply. The one-shot external path in §Q cannot be selected here.
 
+### Existing Studio tests
+
+A saved Studio rehearsal with the same account, connection and normalized
+input already owns its operation key. If its verified scenario is `lost`
+or `restart`, saving a normal board cannot change the scenario. The save
+returns HTTP 409 with `VIDEO_EXISTING_REHEARSAL` and the account ID, board
+ID and revision, capability digest and original document ID and SHA-256. No board,
+job or permission is created. This also covers a test saved but never run.
+
+The builder checks that the response belongs to its current selection and
+reads the original Studio document through the account's existing GET.
+Only an exact offline match offers a link back to that test. The link
+does not assert success or approve a run. A different input, profile,
+model, provider or missing read permission cannot authorize this link.
+Other conflicts and lost responses retain the ordinary save error.
+
 ### A finite plan on one profile
 
 In Saved video workflows select two or three distinct jobs. The builder

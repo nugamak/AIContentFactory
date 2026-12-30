@@ -17,6 +17,24 @@ const server = { id: "d".repeat(36), model: "lab/boat", provider: "server-video-
   mode: "MOCK", origin: "https://one.example.invalid", capability_sha256: "2".repeat(64) };
 const other = { ...server, id: "e".repeat(36), origin: "https://two.example.invalid", capability_sha256: "3".repeat(64) };
 
+function videoFixtures(language: string) {
+  const fixtures = fixtureResponses();
+  const account = { slug: "gaming", name: "Gaming", status: "ACTIVE", id: "fixture-account" };
+  fixtures["/api/ui/preferences"] = { language };
+  fixtures["/api/accounts"] = [account];
+  fixtures["/api/autopilot/accounts"] = { schema: "factory.control/1", paused: false, next_after: null,
+    checked_at: "2026-12-30T11:00:00Z", items: [{ ...account, permissions: { read: true, bulk: false, publish: false },
+      jobs: [], errors: [], slots: [], social_profiles: [], daily_goal: 0 }] };
+  fixtures["/api/providers"] = { gateway: { state: "NOT_CONNECTED" }, routing_mode: { mode: "LOCAL" } };
+  fixtures[root + "/social"] = { mode: "MOCK", connections: [] };
+  fixtures[root + "/social/autopilot"] = { daily: null, session: { workers: [], paused: false, cycle: false } };
+  fixtures["/api/queue/jobs"] = { jobs: [], pipeline: [] };
+  const workflows: object[] = [];
+  fixtures[endpoint] = { schema: "studio.video-catalog/1", account_id: account.id, timezone,
+    connections: [muse, other, server], workflows };
+  return {fixtures, account, workflows};
+}
+
 for (const { language, scheduled, connection } of [
   { language: "ru", scheduled: false, connection: muse },
   { language: "en", scheduled: true, connection: server },
@@ -24,20 +42,7 @@ for (const { language, scheduled, connection } of [
   const ru = language === "ru";
   test(scheduled ? "Video workflow · same model on two servers, schedule and recover a lost reply through GET" :
     "Video workflow · confirm Muse and reopen the saved job in Russian", async ({ page, baseURL }) => {
-    const fixtures = fixtureResponses();
-    const account = { slug: "gaming", name: "Gaming", status: "ACTIVE", id: "fixture-account" };
-    fixtures["/api/ui/preferences"] = { language };
-    fixtures["/api/accounts"] = [account];
-    fixtures["/api/autopilot/accounts"] = { schema: "factory.control/1", paused: false, next_after: null,
-      checked_at: "2026-12-30T11:00:00Z", items: [{ ...account, permissions: { read: true, bulk: false, publish: false },
-        jobs: [], errors: [], slots: [], social_profiles: [], daily_goal: 0 }] };
-    fixtures["/api/providers"] = { gateway: { state: "NOT_CONNECTED" }, routing_mode: { mode: "LOCAL" } };
-    fixtures[root + "/social"] = { mode: "MOCK", connections: [] };
-    fixtures[root + "/social/autopilot"] = { daily: null, session: { workers: [], paused: false, cycle: false } };
-    fixtures["/api/queue/jobs"] = { jobs: [], pipeline: [] };
-    const workflows: object[] = [];
-    fixtures[endpoint] = { schema: "studio.video-catalog/1", account_id: account.id, timezone,
-      connections: [muse, other, server], workflows };
+    const {fixtures, account, workflows} = videoFixtures(language);
 
     const errors: string[] = [], posts: string[] = [];
     let reads = 0;
@@ -171,5 +176,69 @@ for (const { language, scheduled, connection } of [
       .toHaveAttribute("href", studio + "?view=muse" + (connection.origin ? "&server=1" : "") + "&doc=" + doc);
     expect(posts).toEqual([endpoint, endpoint + "/" + id + "/run"]);
     expect(errors).toEqual([]);
+  });
+}
+
+for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · reopen only a verified earlier rehearsal · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language==="ru", detailUrl = root + "/studio/muse/" + doc;
+    const posts:string[] = [], unexpected:string[] = [];
+    let reads=0;
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang",lang), language);
+    await page.route("**/*",route=>{
+      const req=route.request(), url=new URL(req.url()), path=url.pathname;
+      if (url.origin===new URL(baseURL!).origin) {
+        if (req.method()==="POST" && path===endpoint) {
+          const {graph,capability_sha256}=req.postDataJSON();
+          posts.push(path);
+          return route.fulfill({status:409,json:{detail:{
+            code:"VIDEO_EXISTING_REHEARSAL", account_id:posts.length===1 ? "foreign" : account.id,
+            doc, doc_sha256:sha256, capability_sha256, flow_id:graph.flow_id, revision:graph.revision,
+          }}});
+        }
+        if (req.method()==="GET") {
+          if (!path.startsWith("/api/")) return route.continue();
+          if (path===detailUrl) {
+            reads++;
+            const prior={id:doc, account_id:account.id, mode:"MOCK", scenario:ru?"lost":"restart",
+              prompt, version:1, sha256, server:ru?undefined:server, job_id:job};
+            if (reads===1) return route.fulfill({json:ru ? {...prior,prompt:"Unrelated"} : {...prior,server:other}});
+            if (reads===2) return route.fulfill({json:{...prior,sha256:"8".repeat(64)}});
+            return route.fulfill({json:prior});
+          }
+          if (path in fixtures) return route.fulfill({json:fixtures[path]});
+        }
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    await page.goto(studio);
+    await button(ru?"Видео по тексту · MOCK":"Text to video · MOCK").click();
+    await page.locator('.wf-tile[data-kind="idea"]').click();
+    await page.getByLabel(ru?"О чём видео?":"What is your video about?").fill(prompt);
+    await button(ru?"Проверить":"Check").click();
+    const select=page.getByRole("combobox",{name:ru?"Подключение и модель":"Connection and model"});
+    const save=button(ru?"Сохранить видеосхему":"Save video workflow");
+    const link=page.getByRole("link",{name:ru?"Открыть прежний тест в Studio":"Open earlier test in Studio"});
+    const failure=page.getByText(ru?/^Сохранение не подтверждено/:/^Save not confirmed/);
+    await select.selectOption(connection.capability_sha256);
+    for (const expected of [0,1,2]) {
+      await save.click();
+      await expect(failure).toBeVisible();
+      await expect(link).toHaveCount(0);
+      expect(reads).toBe(expected);
+      await select.selectOption(other.capability_sha256);
+      await expect(failure).toHaveCount(0);
+      await select.selectOption(connection.capability_sha256);
+    }
+    await save.click();
+    await expect(link).toHaveAttribute("href",studio+"?view=muse"+(ru?"":"&server=1")+"&doc="+doc);
+    await select.selectOption(other.capability_sha256);
+    await expect(link).toHaveCount(0);
+    expect(reads).toBe(3);
+    expect(posts).toEqual([endpoint,endpoint,endpoint,endpoint]);
+    expect(unexpected).toEqual([]);
   });
 }
