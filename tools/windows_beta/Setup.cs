@@ -42,6 +42,37 @@ internal static class Setup {
         return path;
     }
 
+    // Keep interrupted writes outside the executable tree. A later run checks the
+    // archive again and never trusts, reuses or scans a previous staging file.
+    internal static void WriteNewFile(string file, Stream source, long length, string digest) {
+        string staged = Path.Combine(Home, ".unpack-" + Guid.NewGuid().ToString("N") + ".tmp");
+        CheckPath(staged);
+        bool created = false;
+        try {
+            using (var output = new FileStream(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {
+                created = true;
+                source.CopyTo(output);
+                output.Flush(true);
+                output.Position = 0;
+                if (output.Length != length || Hash(output) != digest) throw new InvalidDataException();
+            }
+            CheckPath(file);
+            CheckPath(staged);
+            // Same volume, no replacement if another writer created the target.
+            File.Move(staged, file);
+            created = false;
+        } finally {
+            if (created) {
+                CheckPath(staged);
+                File.Delete(staged);
+            }
+        }
+    }
+
+    sealed class KitProblem : IOException {
+        public KitProblem(string message) : base(message) {}
+    }
+
     static void RunProbe(string name, string args) {
         var info = new ProcessStartInfo(Path.Combine(App, name), args) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = App
@@ -88,8 +119,13 @@ internal static class Setup {
         using (var gate = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) {
             gate.ExclusiveAddressUse = true;
             gate.Bind(new IPEndPoint(IPAddress.Loopback, 4771));
-            using (var stream = File.OpenRead(Path.Combine(Kit, "Factory.zip"))) {
-                if (Hash(stream) != Digest) throw new InvalidDataException();
+            string payload = Path.Combine(Kit, "Factory.zip");
+            CheckPath(payload);
+            if (!File.Exists(payload))
+                throw new KitProblem("Рядом с Factory.exe не найден Factory.zip. Извлеките оба файла из одного комплекта и оставьте их рядом.");
+            using (var stream = File.OpenRead(payload)) {
+                if (Hash(stream) != Digest)
+                    throw new KitProblem("Factory.zip повреждён или от другой версии. Заново извлеките пару Factory.exe и Factory.zip из проверенного архива.");
                 stream.Position = 0;
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Read)) {
                     if (Directory.Exists(App) && !remove) {
@@ -103,7 +139,8 @@ internal static class Setup {
                             var current = scan.Pop();
                             CheckPath(current);
                             foreach (var path in Directory.GetFiles(current))
-                                if (!allowed.Contains(path)) throw new InvalidDataException();
+                                if (!allowed.Contains(path))
+                                    throw new KitProblem("В папке программы есть посторонние файлы. Сохраните прежнюю папку и распакуйте комплект в новую пустую папку.");
                             foreach (var dir in Directory.GetDirectories(current)) scan.Push(dir);
                         }
                     }
@@ -111,18 +148,20 @@ internal static class Setup {
                     var dirs = new HashSet<string>();
                     foreach (var entry in archive.Entries) {
                         var file = Target(entry);
-                        if (!File.Exists(file)) {
-                            if (remove) continue;
-                            if (!install) throw new FileNotFoundException();
+                        bool missing = !File.Exists(file);
+                        if (missing && remove) continue;
+                        if (missing && !install)
+                            throw new KitProblem("Установка не завершена. Закройте студию и нажмите «Установить и открыть» ещё раз.");
+                        string expected;
+                        using (var source = entry.Open()) expected = Hash(source);
+                        if (missing) {
                             Directory.CreateDirectory(Path.GetDirectoryName(file));
-                            using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
-                            using (var source = entry.Open()) source.CopyTo(output);
+                            using (var source = entry.Open()) WriteNewFile(file, source, entry.Length, expected);
                         }
-                        using (var actual = File.OpenRead(file))
-                        using (var expected = entry.Open()) {
-                            if (Hash(actual) != Hash(expected)) {
+                        using (var actual = File.OpenRead(file)) {
+                            if (actual.Length != entry.Length || Hash(actual) != expected) {
                                 if (remove) continue;
-                                throw new InvalidDataException();
+                                throw new KitProblem("Файл программы повреждён или изменён. Он сохранён. Не удаляйте данные. Установите комплект в новую пустую папку по инструкции START-RU.txt.");
                             }
                         }
                         owned.Add(file);
@@ -259,6 +298,8 @@ internal static class Setup {
                         }
                     } else status.Text = action == "remove" ? "Версия удалена. Данные и изменённые файлы сохранены."
                         : "Проверка пройдена. Файлы, Python, SQLite, FFmpeg и ffprobe доступны.";
+                } catch (KitProblem ex) {
+                    status.Text = ex.Message;
                 } catch (SocketException) {
                     status.Text = "Порт 4771 занят. Закройте запущенную студию и повторите.";
                 } catch (Exception ex) {
