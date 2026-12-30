@@ -6,7 +6,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Forms;
 
 internal static class Setup {
@@ -55,28 +58,99 @@ internal static class Setup {
         }
     }
 
+    // WScript.Shell can lose path characters outside the system ANSI code page.
+    // Keep the native IShellLinkW method order from shobjidl_core.h.
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLink {}
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr find, uint flags);
+        void GetIDList(out IntPtr pidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int command);
+        void SetShowCmd(int command);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    const string Marker = "AI Content Factory - Portable Beta";
+    const string CpuArgs = "-E -s -B -m factory.desktop";
+
+    static string ShortcutTarget(string path) {
+        CheckPath(path);
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            ((IPersistFile)link).Load(path, 0);
+            var description = new StringBuilder(512);
+            var args = new StringBuilder(1024);
+            var target = new StringBuilder(32768);
+            var working = new StringBuilder(32768);
+            link.GetDescription(description, description.Capacity);
+            link.GetArguments(args, args.Capacity);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH, never resolve a target
+            link.GetWorkingDirectory(working, working.Capacity);
+            // A moved kit or an update may still point at an earlier installation.
+            string app = working.ToString();
+            if (description.ToString() != Marker || args.ToString() != CpuArgs || !Path.IsPathRooted(app) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(app, @"\\Factory Beta\\app-[0-9a-f]{12}\z") ||
+                target.ToString() != Path.Combine(app, @"runtime\pythonw.exe"))
+                throw new IOException("Unrecognized shortcut");
+            return target.ToString();
+        } finally {
+            Marshal.ReleaseComObject(link);
+        }
+    }
+
     static void Shortcut(bool remove) {
         CheckPath(Link);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-        if (File.Exists(Link)) {
-            dynamic old = shell.CreateShortcut(Link);
-            if (old.Description != "AI Content Factory - Portable Beta") throw new IOException();
-            if (remove) {
-                if (old.TargetPath == Python) File.Delete(Link);
-                return;
+        bool replace = File.Exists(Link);
+        string previous = replace ? ShortcutTarget(Link) : null;
+        if (remove) {
+            if (previous == Python) File.Delete(Link);
+            return;
+        }
+        string temp = Path.Combine(Home, Guid.NewGuid() + ".lnk");
+        CheckPath(temp);
+        bool saved = false;
+        try {
+            var link = (IShellLinkW)new ShellLink();
+            try {
+                link.SetPath(Python);
+                link.SetWorkingDirectory(App);
+                link.SetArguments(CpuArgs);
+                link.SetDescription(Marker);
+                link.SetIconLocation(Path.Combine(App, @"frontend\dist\favicon.ico"), 0);
+                ((IPersistFile)link).Save(temp, true);
+                saved = true;
+            } finally {
+                Marshal.ReleaseComObject(link);
+            }
+            if (ShortcutTarget(temp) != Python) throw new IOException("Invalid shortcut");
+            CheckPath(Link);
+            if (replace) {
+                if (ShortcutTarget(Link) != previous) throw new IOException("Shortcut changed");
+                File.Replace(temp, Link, null);
+            } else File.Move(temp, Link);
+            saved = false;
+        } finally {
+            if (saved) {
+                CheckPath(temp);
+                File.Delete(temp);
             }
         }
-        if (remove) return;
-        string temp = Path.Combine(Home, Guid.NewGuid() + ".lnk");
-        dynamic link = shell.CreateShortcut(temp);
-        link.TargetPath = Python;
-        link.WorkingDirectory = App;
-        link.Arguments = "-E -s -B -m factory.desktop";
-        link.Description = "AI Content Factory - Portable Beta";
-        link.IconLocation = Path.Combine(App, @"frontend\dist\favicon.ico") + ",0";
-        link.Save();
-        if (File.Exists(Link)) File.Replace(temp, Link, null);
-        else File.Move(temp, Link);
     }
 
     static void Manage(string action) {
@@ -254,6 +328,7 @@ internal static class Setup {
                                 : useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
                                 : "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
                         } else {
+                            if (ShortcutTarget(Link) != Python) throw new IOException("Shortcut changed");
                             Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
                             status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";
                         }

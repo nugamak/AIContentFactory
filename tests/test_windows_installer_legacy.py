@@ -4,7 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
@@ -17,13 +17,14 @@ _DRIVER = r"""
 using System;
 using System.IO;
 using System.Reflection;
+using System.Threading.Tasks;
 
 class Recovery {
     [STAThread]
     static int Main(string[] args) {
         try {
-            typeof(Setup).GetMethod("Manage", BindingFlags.Static | BindingFlags.NonPublic)
-                .Invoke(null, new object[] { "install" });
+            Task.Run(() => typeof(Setup).GetMethod("Manage", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { args[0] })).GetAwaiter().GetResult();
         } catch (TargetInvocationException ex) {
             var reason = ex.InnerException;
             // Older kits had only InvalidDataException. New installers must identify
@@ -34,13 +35,12 @@ class Recovery {
             if (reason.GetType().Name == "KitProblem" &&
                 reason.Message.StartsWith("Файл программы повреждён или изменён", StringComparison.Ordinal))
                 return 42;
-            throw;
+            if (reason is IOException && reason.Message == "Unrecognized shortcut") return 43;
+            if (reason is IOException && (reason.HResult & 0xFFFF) == 32) return 44;
+            Console.Error.WriteLine(reason);
+            return 1;
         }
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-        dynamic link = shell.CreateShortcut(Path.GetFullPath(@"Factory Beta\Factory.lnk"));
-        string app = Path.GetFullPath(Path.Combine("Factory Beta", args[0]));
-        return link.WorkingDirectory == app &&
-               link.TargetPath == Path.Combine(app, @"runtime\pythonw.exe") ? 0 : 43;
+        return 0;
     }
 }
 """
@@ -79,7 +79,7 @@ def _kit(folder, probe, version):
     members["version.txt"] = version
     with ZipFile(payload, "w") as archive:
         for name, content in members.items():
-            archive.writestr(name, content)
+            archive.writestr(ZipInfo(name), content)
     digest = hashlib.sha256(payload.read_bytes()).hexdigest()
     code = (Path(__file__).resolve().parents[1] / "tools/windows_beta/Setup.cs").read_text(encoding="utf-8")
     code = code.replace("@PAYLOAD@", digest).replace("@CYCLE@", "").replace("@DISCOVERY@", "false")
@@ -88,14 +88,34 @@ def _kit(folder, probe, version):
     driver = _compile(folder, "Recovery", code.replace("IPAddress.Loopback, 4771", "IPAddress.Loopback, 0"), _DRIVER)
     app = folder / "Factory Beta" / ("app-" + digest[:12])
 
-    def install():
-        return subprocess.run([driver, app.name], cwd=folder, timeout=35).returncode
+    def install(action="install"):
+        return subprocess.run([driver, action], cwd=folder, timeout=35).returncode
 
     return app, members, install
 
 
+def _read_link(path):
+    import pythoncom
+    from win32com.shell import shell
+
+    link = pythoncom.CoCreateInstance(
+        shell.CLSID_ShellLink, None, pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLink
+    )
+    link.QueryInterface(pythoncom.IID_IPersistFile).Load(str(path))
+    return link
+
+
+def _check_link(path, app):
+    link = _read_link(path)
+    assert link.GetPath(4)[0] == str(app / "runtime/pythonw.exe")
+    assert link.GetWorkingDirectory() == str(app)
+    assert link.GetArguments() == "-E -s -B -m factory.desktop"
+    assert link.GetIconLocation() == (str(app / "frontend/dist/favicon.ico"), 0)
+    assert link.GetDescription() == "AI Content Factory - Portable Beta"
+
+
 def test_legacy_partial_survives_same_folder_recovery_and_next_release(tmp_path):
-    folder = tmp_path / "Копия 410"
+    folder = tmp_path / "Копия 410 東京"
     folder.mkdir()
     home = folder / "Factory Beta"
     data = home / "data/desktop-local"
@@ -132,6 +152,7 @@ def test_legacy_partial_survives_same_folder_recovery_and_next_release(tmp_path)
     protected.update({preserved / name: content for name, content in before.items()})
     for attempts in (1, 2):
         assert install() == 0
+        _check_link(link, app)
         assert all((app / name).read_bytes() == content for name, content in files.items())
         assert probes.read_bytes() == b"PPP" * attempts
         check_protected()
@@ -147,7 +168,41 @@ def test_legacy_partial_survives_same_folder_recovery_and_next_release(tmp_path)
 
     # A different verified release can coexist with both remnants in the same home.
     newer, members, upgrade = _kit(folder, probe, b"new")
-    assert newer != app and upgrade() == 0
+    assert newer != app
+    with link.open("rb"):
+        assert upgrade() == 44
+    assert link.read_bytes() == previous_link and list(home.glob("*.lnk")) == [link]
+    check_protected()
+    assert upgrade() == 0
+    _check_link(link, newer)
     assert all((newer / name).read_bytes() == content for name, content in members.items())
-    assert probes.read_bytes() == b"PPP" * 3
+    assert probes.read_bytes() == b"PPP" * 4
+    check_protected()
+
+    # Removing the previous release must not remove the newer shortcut.
+    old_again, _, old = _kit(folder, probe, b"old")
+    current_link = link.read_bytes()
+    assert old_again == app and old("remove") == 0
+    assert link.read_bytes() == current_link
+    check_protected()
+
+    # A foreign target is protected even if it copied the marker and arguments.
+    import pythoncom
+    app_again, _, reinstall = _kit(folder, probe, b"new")
+    assert app_again == newer
+    foreign = _read_link(link)
+    foreign.SetPath(str(folder / "Stub.exe"))
+    foreign.QueryInterface(pythoncom.IID_IPersistFile).Save(str(link), 1)
+    before_foreign = link.read_bytes()
+    assert reinstall() == 43
+    assert link.read_bytes() == before_foreign
+    check_protected()
+
+    foreign.SetPath(str(newer / "runtime/pythonw.exe"))
+    foreign.SetArguments("-m another.module")
+    foreign.QueryInterface(pythoncom.IID_IPersistFile).Save(str(link), 1)
+    before_foreign = link.read_bytes()
+    assert reinstall() == 43 and reinstall("remove") == 43
+    assert link.read_bytes() == before_foreign
+    assert all((newer / name).read_bytes() == content for name, content in members.items())
     check_protected()
