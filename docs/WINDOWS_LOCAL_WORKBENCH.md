@@ -83,6 +83,11 @@ before accepting the copy. A blank new profile does not demonstrate recovery.
 
 ### Building for internal acceptance
 
+Keep the locked frontend dependencies next to the built UI until packaging is
+complete. The Windows builder copies notices from `frontend/node_modules`.
+When moving a built `dist` between identical checkouts, restore the matching
+dependencies with `npm ci --offline` in `frontend` before building the kit.
+
 Use a clean checkout, a trusted standalone Windows x64 CPython 3.11 with Tcl/Tk, the offline uv cache matching uv.lock and .NET Framework csc. Build the production UI from the lockfile first. Run `python tools/windows_beta/build.py <new-output-folder> <trusted-ffmpeg-build-root>`. The FFmpeg folder supplies bin/ffmpeg.exe, bin/ffprobe.exe, LICENSE and README.txt. Only tracked Factory and seed files, built frontend, runtime, locked base plus editing dependencies, notices and those four FFmpeg files are staged. Do not commit the kit. This local build is for the owner's own machine. Validate signing, bundled component notices and corresponding source obligations for the GPL FFmpeg build before any redistribution.
 
 ### Optional local cycle on a pre-provisioned PC
