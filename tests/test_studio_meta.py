@@ -23,6 +23,7 @@ from factory.backend.database.models import AICall, Artifact, Job
 from factory.backend.jobs.queue import JobQueue, cancel_in
 from factory.backend.jobs.states import ResourceClass
 from factory.backend.services import studio_meta as meta
+from factory.backend.services import studio_muse
 from factory.backend.services.config_service import seed_from_files
 from factory.backend.settings import PROJECT_ROOT, Settings
 from factory.backend.workers.runner import Worker
@@ -119,6 +120,11 @@ def run_once(folder, job, scenario):
     db = make_engine(settings.db_url)
     original = muse.MetaVideo
 
+    class InterruptedDownload(httpx.SyncByteStream):
+        def __iter__(self):
+            yield (folder / "external.mp4").read_bytes()[:8192]
+            raise httpx.ReadError("synthetic disconnect")
+
     def send(request):
         assert request.headers["authorization"] == "Bearer " + TOKEN
         with (folder / "wire.log").open("a", encoding="ascii") as output:
@@ -142,10 +148,17 @@ def run_once(folder, job, scenario):
                 raise httpx.ReadError("acknowledgement lost")
             return httpx.Response(200, json=ACK)
         if request.url.path.endswith("/content"):
+            if scenario == "partial":
+                return httpx.Response(200, stream=InterruptedDownload(), headers={"content-type": "video/mp4"})
             raw = b"invalid" if scenario == "invalid" else (folder / "external.mp4").read_bytes()
             return httpx.Response(200, content=raw, headers={"content-type": "video/mp4"})
+        if scenario == "read_timeout":
+            raise httpx.ReadTimeout("synthetic timeout")
         if scenario == "pending":
             return httpx.Response(200, json=ACK)
+        if scenario == "completed_without_size":
+            # VideoResource.size is optional even after the job finishes.
+            return httpx.Response(200, json=dict(ACK, status="completed", completed_at=1700000100))
         return httpx.Response(200, json=dict(ACK, status="completed", size="720x1280",
                                              prompt="sample", completed_at=1700000100))
 
@@ -175,7 +188,7 @@ def restart(settings, job, scenario):
     child.close()
 
 
-@pytest.mark.parametrize("scenario", ["lost", "invalid", "late", "cut", "crash", "stale", "pending"])
+@pytest.mark.parametrize("scenario", ["lost", "invalid", "late", "cut", "crash", "stale", "pending", "partial"])
 def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
     root, url, body, saved = rehearsal
     settings = settings_for(tmp_path / "data")
@@ -212,6 +225,14 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
             assert first["blocking_reason"] == "DELIVERY_UNVERIFIED"
         else:
             assert first["phase"] == "POLLING" and first["operation_id"] == OP, first
+            if scenario == "partial":
+                assert first["poll_wait"]["reason"] == "READ_FAILED" and first["poll_wait"]["content"]
+                assert first["counts"] == {"create": 1, "status": 1, "content": 1}
+                assert not first["source_sha256"]
+                with db.connect() as conn:
+                    call = conn.execute(select(AICall.__table__).where(AICall.job_id == job)).one()
+                    assert call.state == "SUBMITTING" and not call.success and call.output_sha256 is None
+                    assert call.estimated_cost_micros == COST and call.actual_cost_micros is None
         assert ok(api.post(url+"/meta", headers=UI, json=signed)) == receipt
         assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
     if scenario == "lost":
@@ -220,16 +241,17 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
         with TestClient(create_app(settings_for(restored))) as cloned:
             snapshot = ok(cloned.get(doc))
             assert snapshot["state"] == "FAILED" and snapshot["counts"]["create"] == 0, snapshot
-    if scenario == "pending":
+    recovered = scenario in ("pending", "partial")
+    if recovered:
         time.sleep(15)
-        restart(settings, job, "completed")
+        restart(settings, job, "completed_without_size")
         render(settings, db)
         restart(settings, job, "completed")
     with TestClient(create_app(settings)) as api:
         last = ok(api.get(doc))
         assert ok(api.post(url+"/meta", headers=UI, json=signed)) == receipt
         assert ok(api.get(url))["master"] == saved["master"]
-        if scenario == "pending":
+        if recovered:
             assert last["phase"] == "READY" and last["state"] == "COMPLETED", last
             assert last["operation_id"] == OP and last["master"] != saved["master"]
             item = last["review"]["item_id"]
@@ -240,26 +262,64 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
             print("External synthetic Review", job, item, last["master"])
         else:
             assert last == first and last["state"] == ("CANCELLED" if scenario == "late" else "FAILED")
-    counts = {"lost": (1, 0, 0), "invalid": (1, 1, 1), "pending": (1, 2, 1),
+    counts = {"lost": (1, 0, 0), "invalid": (1, 1, 1), "pending": (1, 2, 1), "partial": (1, 2, 2),
               "cut": (0, 0, 0), "late": (1, 0, 0), "crash": (1, 0, 0), "stale": (1, 0, 0)}[scenario]
     assert last["counts"] == dict(zip(("create", "status", "content"), counts))
     log = settings.data_dir / "wire.log"
     wire = log.read_text(encoding="ascii").splitlines() if log.exists() else []
-    assert wire == (["POST /v1/videos"]*counts[0] + [f"GET /v1/videos/{OP}"]*counts[1] +
-                    [f"GET /v1/videos/{OP}/content"]*counts[2])
+    status = f"GET /v1/videos/{OP}"
+    assert wire == (["POST /v1/videos"]*counts[0] + [status]*(counts[1] - counts[2]) +
+                    [status, status + "/content"]*counts[2])
     with db.connect() as conn:
         call = conn.execute(select(AICall.__table__).where(AICall.job_id == job)).one()
         assert call.estimated_cost_micros == COST and call.actual_cost_micros is None
-        assert call.state == ("SUCCESS" if scenario == "pending" else "OUTCOME_UNKNOWN")
+        assert call.state == ("SUCCESS" if recovered else "OUTCOME_UNKNOWN")
         if scenario in ("crash", "late", "stale"):
             assert call.error_class == "INTERRUPTED" and call.finished_at
         policy = budget.get_policy(conn, meta.BUDGET_TIME_ZONE)
         assert budget.usage(conn, policy, call.created_at)["today"]["amount_micros"] == COST
         source = conn.execute(select(Artifact.__table__).where(Artifact.id == job)).one_or_none()
-        if scenario == "pending":
+        if recovered:
             assert source.rights_class == "LICENSED" and source.rights_evidence_note == "synthetic-test"
             assert source.sha256 == sha256((settings.data_dir / "external.mp4").read_bytes()).hexdigest()
         else:
             assert source is None
         print("Simulated counts and hold", scenario, counts, call.estimated_cost_micros, call.actual_cost_micros)
+    db.dispose()
+
+
+def test_meta_read_timeout_preserves_original_window_and_reservation(rehearsal, tmp_path, memory_keyring, monkeypatch):
+    root, url, body, saved = rehearsal
+    settings = settings_for(tmp_path / "data")
+    shutil.copytree(root, settings.data_dir)
+    db = make_engine(settings.db_url)
+    start_at = now = utcnow()
+    monkeypatch.setattr(studio_muse, "utcnow", lambda: now)
+    with TestClient(create_app(settings)) as api:
+        receipt, signed = start(api, db, settings, memory_keyring, url, body, saved)
+        job = receipt["job_id"]
+        doc = ROOT + "/" + receipt["id"]
+        for offset, expected in ((0, 1), (1, 1), (muse.POLL_SECONDS, 2)):
+            now = start_at + timedelta(seconds=offset)
+            run_once(settings.data_dir, job, "read_timeout")
+            view = ok(api.get(doc))
+            assert view["phase"] == "POLLING" and view["operation_id"] == OP
+            assert view["counts"] == dict(create=1, status=expected, content=0)
+            wait = view["poll_wait"]
+            assert wait["reason"] == "READ_FAILED" and not wait["content"]
+            assert wait["deadline_at"] == (start_at + timedelta(seconds=studio_muse.POLL_WINDOW_S)).isoformat()
+        now = start_at + timedelta(seconds=studio_muse.POLL_WINDOW_S)
+        run_once(settings.data_dir, job, "completed")
+        final = ok(api.get(doc))
+        assert final["state"] == "FAILED" and final["phase"] == "CHECK_REQUIRED"
+        assert final["blocking_reason"] == "DELIVERY_UNVERIFIED" and not final["master"] and not final["review"]
+        assert final["operation_id"] == OP and final["counts"] == dict(create=1, status=2, content=0)
+        assert ok(api.post(url+"/meta", headers=UI, json=signed)) == receipt
+        assert api.post(f"/api/queue/jobs/{job}/retry", headers=UI).status_code == 409
+        with db.connect() as conn:
+            call = conn.execute(select(AICall.__table__).where(AICall.job_id == job)).one()
+            assert call.state == "OUTCOME_UNKNOWN" and call.error_class == "TIMEOUT"
+            assert call.estimated_cost_micros == COST and call.actual_cost_micros is None
+            policy = budget.get_policy(conn, meta.BUDGET_TIME_ZONE)
+            assert budget.usage(conn, policy, call.created_at)["today"]["amount_micros"] == COST
     db.dispose()
