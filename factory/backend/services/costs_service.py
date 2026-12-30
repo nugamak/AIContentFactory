@@ -63,7 +63,11 @@ def summarize_calls(calls: list[AICall]) -> dict[str, Any]:
     known = [cost for c in counted if (cost := _call_cost(c)) is not None]
     return {
         "calls": len(calls),
-        "failed_calls": sum(1 for c in calls if not c.success),
+        # A missing success is also normal while a request or its outcome is unresolved.
+        # Neither the outcome nor the reservation alone tells us what was billed.
+        "failed_calls": sum(c.state == "DEFINITE_FAILURE" for c in calls),
+        "pending_calls": sum(c.state in ("RESERVED", "SUBMITTING") for c in calls),
+        "unknown_outcome_calls": sum(c.state == "OUTCOME_UNKNOWN" for c in calls),
         "spent": [m.public() for m in totals_by_currency(known)] if known else None,
         "unknown_cost_calls": len(counted) - len(known),
         "released_calls": len(released),
