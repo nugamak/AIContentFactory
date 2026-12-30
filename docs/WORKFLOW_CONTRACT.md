@@ -638,3 +638,27 @@ read the saved version first. Never infer provider success from the launch recei
 The worker checks the pinned model, documents, clock and timezone before first submit.
 Only a verified master opens Review. The existing cancellation, budget and recovery
 rules still apply. The one-shot external path in §Q cannot be selected here.
+
+### A finite plan on one profile
+
+In Saved video workflows select two or three distinct jobs. The builder
+offers the plan link after two selections. The plan holds ordered
+`plan=<workflow id>.<workflow sha256>` query parameters. It contains no
+prompt, approval or launch time. Changing the account drops all pins.
+Bookmarking is optional. Every confirmed job persists independently of
+the browser and can be found through its saved version or in Queue.
+
+Resolve every pin against the account's catalog and reject duplicate Studio
+documents even if their board revisions differ. On each row revalidate the
+detail and require a future local minute and separate, current confirmation.
+Each click submits exactly one §R request. A failed or lost response leaves
+the row in readback mode. A different row grants no authority over this one.
+To produce videos for another profile, switch accounts and prepare its own
+plan. There is no bulk operation, hidden timer or recurrence.
+
+Review links use the existing Muse receipt lookup. Verify the account, job,
+document, provider and server binding. Only a verified READY master for
+a completed operation can offer Review or a download. Refresh uses GET and
+removes the previous result on failure. The Queue link remains available.
+A time is a lower bound. On a shared CPU, competing jobs may start later
+or in a different order than their scheduled wall times.

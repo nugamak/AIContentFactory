@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Account } from "../api/types";
-import { Button, ButtonLink, Card } from "../components/primitives";
+import { Button, ButtonLink, Card, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
 import { CopyBoard, type CheckedGraph } from "./GraphBinding";
 import { words, type Graph, type Text } from "./graph";
-import { museStudio, validDigest, validDoc, validUlid } from "./MuseResult";
+import { MuseMaster, museRoot, museStudio, validDigest, validDoc, validMuseProvider, validUlid,
+  type MuseResult } from "./MuseResult";
 import { validServer } from "./ServerProfile";
 import "./export.css";
 
@@ -133,53 +134,97 @@ type Page = {account:Account; t:Text};
 export function SavedVideo({account,id}: {account:Account; id:string|null}) {
   const t = words(useI18n().lang);
   const scope = useScope(account);
-  return <main className="export-studio muse-studio">
+  const [params] = useSearchParams();
+  const pins = params.getAll("plan");
+  const invalid = params.getAll("workflow").length > 1 || (id !== null && pins.length > 0) ||
+    pins.length === 1 || pins.length > 3 || pins.some(pin=>!/^[a-f0-9]{36}\.[a-f0-9]{64}$/.test(pin));
+  return <main className="export-studio muse-studio video-workflows">
     <div className="export-heading">
       <h1>{t("Сохранённые видеосхемы","Saved video workflows")}</h1>
       <ButtonLink to={home(account)}>{t("В конструктор","Open builder")}</ButtonLink>
     </div>
     <div className="stack" style={{overflowWrap:"anywhere"}}>
       <strong>{account.name} · {account.slug}</strong>
-      {id !== null && <Link to={library(account)}>{t("Все видеосхемы","All video workflows")}</Link>}
+      {(id !== null || pins.length > 0) && <Link to={library(account)}>{t("Все видеосхемы","All video workflows")}</Link>}
       {scope.pending ? <p role="status">{t("Загрузка…","Loading…")}</p>
         : !scope.read ? <Access t={t}/>
-        : id===null ? <List account={account} t={t}/>
-        : !validDoc(id) ? <p role="alert">{t("Некорректная ссылка.","Invalid link.")}</p>
+        : invalid || id !== null && !validDoc(id) ? <p role="alert">{t("Некорректная ссылка.","Invalid link.")}</p>
+        : id===null ? <List key={pins.join(",")} account={account} t={t} pins={pins} active={scope.active}/>
         : <Version account={account} id={id} active={scope.active} t={t}/>}
     </div>
   </main>;
 }
 
-function List({account,t}:Page) {
+const pinKey = (row:Summary) => row.id+"."+row.sha256;
+
+function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
+  const [selection, choose] = useState<string[]>([]);
   const catalog = useCatalog(account,true);
-  if (catalog.isPending) return <p role="status">{t("Загрузка…","Loading…")}</p>;
+  if (catalog.isPending || catalog.isFetching && !catalog.isFetchedAfterMount)
+    return <p role="status">{t("Загрузка…","Loading…")}</p>;
   if (catalog.isError) return <Button onClick={()=>void catalog.refetch()}>{t("Обновить список","Refresh list")}</Button>;
   const {workflows,connections} = catalog.data;
+  if (pins.length) {
+    const rows = pins.map(pin=>workflows.find(row=>pinKey(row)===pin)).filter((row):row is Summary=>!!row);
+    if (new Set(rows.map(row=>row.doc)).size !== pins.length)
+      return <p role="alert">{t("Версии недоступны или относятся к одному заданию. Соберите план заново.",
+        "Versions are unavailable or share a job. Select the plan again.")}</p>;
+    return <section className="stack">
+      <h2>{t("План выпусков","Video plan")} · MOCK</h2>
+      <p>{t("Подтвердите каждый выпуск отдельно. Чтобы вернуться к плану, сохраните ссылку на эту страницу.",
+        "Confirm each video separately. Bookmark this page to reopen the plan.")}</p>
+      {rows.map(row=><Version key={row.id} account={account} id={row.id} pin={row} active={active} t={t}/>)}
+    </section>;
+  }
   if (!workflows.length) return <p>{t("Проверьте схему «Видео по тексту» в конструкторе и сохраните её с моделью.",
     "Validate a Text to video board in the builder and save it with a model.")}</p>;
-  return <div className="grid grid-2">{workflows.map(row=>{
-    const c = connections.find(item=>item.id===row.connection_id);
-    return <Card key={row.id} title={row.prompt} meta={"v"+row.revision}>
-      <div className="stack-sm">
-        {c ? modelLabel(c) : t("Подключение недоступно","Connection unavailable")}
-        <Link to={saved(account,row.id)}>{t("Открыть версию","Open version")} · {row.sha256.slice(0,12)}</Link>
-      </div>
-    </Card>;
-  })}</div>;
+  const selected = workflows.filter(row=>selection.includes(pinKey(row)));
+  const docs = new Set(selected.map(row=>row.doc));
+  return <>
+    {workflows.length > 1 && <div className="row wrap">
+      <span>{t("Выберите 2–3 разных задания","Choose 2–3 different jobs")} · {selected.length}/3</span>
+      {selected.length >= 2 && selected.length===docs.size &&
+        <ButtonLink to={library(account)+selected.map(row=>"&plan="+pinKey(row)).join("")}>
+          {t("Составить план","Plan videos")}</ButtonLink>}
+    </div>}
+    <div className="grid grid-2">{workflows.map(row=>{
+      const c = connections.find(item=>item.id===row.connection_id);
+      const key = pinKey(row);
+      const chosen = selection.includes(key);
+      const duplicate = !chosen && docs.has(row.doc);
+      const label = duplicate ? t("Задание уже выбрано","Job already selected") : t("В план","Add to plan");
+      return <Card key={row.id} title={row.prompt} meta={"v"+row.revision}>
+        <div className="stack-sm">
+          {c ? modelLabel(c) : t("Подключение недоступно","Connection unavailable")}
+          <Link to={saved(account,row.id)}>{t("Открыть версию","Open version")} · {row.sha256.slice(0,12)}</Link>
+          {workflows.length > 1 && <label>
+            <input type="checkbox" checked={chosen} disabled={!chosen && (!c || duplicate || selected.length>=3)}
+              aria-label={label+" · "+row.prompt+" · v"+row.revision+" · "+row.sha256.slice(0,12)}
+              onChange={e=>choose(e.target.checked ? [...selected.map(pinKey),key] : selection.filter(k=>k!==key))}/>
+            {" "}{label}
+          </label>}
+        </div>
+      </Card>;
+    })}</div>
+  </>;
 }
 
-function Version({account,id,active,t}:Page & {id:string;active:boolean}) {
+function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?:Summary}) {
   const path = root(account)+"/"+id;
   const detail = useQuery({queryKey:["video-version",account.id,id],gcTime:0,retry:false,
     refetchOnWindowFocus:false,refetchOnReconnect:false,
     queryFn:async({signal})=>checked(await api<Detail>(path,"GET",undefined,{signal}),account,id)});
   const refresh = async()=>{await detail.refetch();};
-  if (detail.isPending) return <p role="status">{t("Загрузка…","Loading…")}</p>;
+  if (detail.isPending || detail.isFetching && !detail.isFetchedAfterMount)
+    return <p role="status">{t("Загрузка…","Loading…")}</p>;
   if (detail.isError) return <div className="stack-sm">
     <p role="alert">{t("Не удалось проверить сохранённую версию.","Could not verify the saved version.")}</p>
     <Button disabled={detail.isFetching} onClick={refresh}>{t("Проверить статус","Check status")}</Button>
   </div>;
   const d = detail.data;
+  if (pin && (d.sha256!==pin.sha256 || d.doc!==pin.doc || d.connection_id!==pin.connection_id ||
+    d.flow_id!==pin.flow_id || d.revision!==pin.revision || d.prompt!==pin.prompt))
+    return <p role="alert">{t("Версия изменилась. Откройте список заново.","Version changed. Reopen the list.")}</p>;
   return <Card title={d.prompt} meta={"v"+d.revision+" · MOCK"}>
     <div className="stack">
       <strong>{modelLabel(d.connection)}</strong>
@@ -188,6 +233,7 @@ function Version({account,id,active,t}:Page & {id:string;active:boolean}) {
       <div><CopyBoard account={account} t={t} data={d.graph} version={d.revision} kind="video"/></div>
       {d.job_id ? <>
         {d.local_at && <p>{t("Запуск не раньше ","Earliest start ")}{d.local_at.replace("T"," ")} · {d.timezone}</p>}
+        {pin && <PlanStatus account={account} t={t} d={d}/>}
         <div className="row wrap">
           <ButtonLink to={"/queue?"+new URLSearchParams({account:account.slug,job:d.job_id,museDoc:d.doc})}>
             {t("Открыть задание","Open job")}</ButtonLink>
@@ -195,13 +241,41 @@ function Version({account,id,active,t}:Page & {id:string;active:boolean}) {
             {t("Результат в Studio","Studio result")}</ButtonLink>
         </div>
       </> : !active ? <Access t={t}/> : <Launch key={d.sha256+"-"+d.timezone} t={t} d={d}
-        path={path} refresh={refresh} busy={detail.isFetching}/>}
+        path={path} refresh={refresh} busy={detail.isFetching} plan={!!pin}/>}
     </div>
   </Card>;
 }
 
-function Launch({t,d,path,refresh,busy}: {t:Text;d:Detail;path:string;refresh:()=>Promise<void>;busy:boolean}) {
-  const [later,setLater] = useState(false);
+// Resolve each result through Studio. A series link identifies inputs only.
+function PlanStatus({account,t,d}:Page & {d:Detail}) {
+  const read = useQuery({queryKey:["video-plan-result",account.id,d.doc,d.job_id],gcTime:0,retry:false,
+    refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
+    queryFn:async({signal})=>{
+      const row = await api<MuseResult>(museRoot(account.slug)+"/"+d.doc,"GET",undefined,{signal});
+      const c = d.connection;
+      if (!row.state || row.mode!=="MOCK" || !validMuseProvider(row) ||
+          row.account_id!==account.id || row.id!==d.doc || row.job_id!==d.job_id ||
+          (c.id==="muse" ? row.server!==undefined : row.server?.id!==c.id ||
+            row.server.origin!==c.origin || row.server.model!==c.model))
+        throw new Error("VIDEO_PLAN_UNVERIFIED");
+      return row;
+    }});
+  const result = read.isSuccess && read.isFetchedAfterMount && !read.isFetching ? read.data : null;
+  return <div className="stack-sm">
+    <div className="row wrap">
+      {read.isFetching ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
+        result?.state && result.state!=="COMPLETED" ? <JobStateBadge state={result.state}/> :
+        !result && <span role="alert">{t("Статус не подтверждён.","Status unverified.")}</span>}
+      <Button disabled={read.isFetching} onClick={()=>void read.refetch()}>{t("Обновить статус","Refresh status")}</Button>
+    </div>
+    {result && <MuseMaster slug={account.slug} row={result}/>}
+  </div>;
+}
+
+function Launch({t,d,path,refresh,busy,plan}: {
+  t:Text;d:Detail;path:string;refresh:()=>Promise<void>;busy:boolean;plan:boolean
+}) {
+  const [later,setLater] = useState(plan);
   const [at,setAt] = useState("");
   const [approved,agree] = useState(false);
   const lock = useRef(false);
@@ -219,14 +293,15 @@ function Launch({t,d,path,refresh,busy}: {t:Text;d:Detail;path:string;refresh:()
   return <div className="stack">
     <p>{t("Оставьте приложение открытым. При совпадении подключения, модели и текста откроется прежнее задание.",
       "Keep the app open. The same connection, model and prompt reuse the existing job.")}</p>
-    <label><input type="checkbox" checked={later} disabled={disabled}
-      onChange={e=>{setLater(e.target.checked);agree(false);}}/> {t("Назначить время","Schedule for later")}</label>
+    {!plan && <label><input type="checkbox" checked={later} disabled={disabled}
+      onChange={e=>{setLater(e.target.checked);agree(false);}}/> {t("Назначить время","Schedule for later")}</label>}
     {later && <div>
       <label>{t("Время запуска","Start time")}
         <input type="datetime-local" className="input" value={at} disabled={disabled}
           onChange={e=>{setAt(e.target.value);agree(false);}}/>
       </label>
-      <p>{d.timezone}</p>
+      <p>{d.timezone} · {t("Это самое раннее время старта. Загруженная очередь может задержать запуск.",
+        "This is the earliest start time. A busy queue may delay the job.")}</p>
     </div>}
     <label><input type="checkbox" disabled={disabled || later && !at} checked={approved}
       onChange={e=>agree(e.target.checked)}/> {t("Подтверждаю один запуск MOCK","I confirm one MOCK run")}</label>
