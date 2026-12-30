@@ -1,0 +1,38 @@
+.cost-table { container-type: inline-size; }
+.cost-table td { overflow-wrap: anywhere; }
+
+/* Keep each amount next to its label even when the columns cannot fit. */
+@container (max-width: 880px) {
+  .cost-table .table, .cost-table tbody, .cost-table tbody tr { display: block; }
+  .cost-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cost-table tbody tr {
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
+  .cost-table tbody tr:last-child { border-bottom: 0; }
+  .cost-table .table td {
+    display: block;
+    padding: var(--s-1) 0;
+    border: 0;
+  }
+  .cost-table td:first-child { font-weight: 600; }
+  .cost-table .table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: var(--s-2);
+    text-align: right;
+  }
+  .cost-table td[data-label]::before {
+    content: attr(data-label) / "";
+    font: inherit;
+    font-family: var(--font-sans);
+    text-align: left;
+    color: var(--text-2);
+  }
+}
