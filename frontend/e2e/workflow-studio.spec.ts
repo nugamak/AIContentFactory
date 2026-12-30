@@ -439,10 +439,13 @@ test("typed continuation, reversible multi-selection and per-board edit history"
   await expect(page.locator(".react-flow__connection-path")).toBeVisible();
   await page.mouse.up();
   const options = page.locator(".wf-picker button");
-  await expect(options).toHaveCount(1);
-  await expect(options).toContainText("Script");
-  await options.press("Enter");
+  await expect(options).toHaveCount(2);
+  await expect(options.filter({hasText:/^Generate · MOCK$/})).toHaveCount(1);
+  const script = options.filter({hasText:/^Script$/});
+  await expect(script).toHaveCount(1);
+  await script.press("Enter");
   await expect(wires).toHaveCount(1);
+  await expect(page.locator('.wf-tile[data-kind="script"]')).toHaveCount(1);
   await undo.press("Enter");
   await expect(tiles).toHaveCount(1);
   await expect(wires).toHaveCount(0);

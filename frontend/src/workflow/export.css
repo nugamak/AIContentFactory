@@ -57,6 +57,11 @@
 .muse-studio .card__head { flex-wrap: wrap; }
 .muse-studio .card__title, .muse-studio .card__meta { white-space: normal; overflow-wrap: anywhere; }
 .muse-studio .btn { max-width: 100%; }
+.video-workflows .card__title .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
 @media (max-width: 760px) {
   .muse-studio .export-heading { margin: 12px 0 16px; }
 }

@@ -68,6 +68,7 @@ export const icons: Record<Kind, typeof Box> = {
   assembly: FileVideo,
   finalize: Film,
   idea: Lightbulb,
+  generate: WandSparkles,
   script: ScrollText,
   frames: Image,
   video: Clapperboard,
@@ -113,6 +114,7 @@ export function choices(k: Kind, t: Text): string[] {
   }
 }
 function hint(n: Step, t: Text) {
+  if (n.kind === "generate") return t("Выбор модели после проверки", "Choose model after validation");
   if (n.kind === "review") return t("Требуется решение", "Decision required");
   if (n.kind === "scene") return t("Внешняя сцена", "External scene");
   if (n.kind === "source") return t("Нужны права", "Rights required");

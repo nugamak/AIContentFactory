@@ -36,7 +36,8 @@ STAGE = "creative.studio.muse_mock"
 KIND = "muse_workflow"
 ROLE = "STUDIO_MUSE_MOCK"
 POLL_WINDOW_S = 10 * 60
-POLL_REASONS = {"MUSE_PENDING": "PENDING", "MUSE_GET_429": "HTTP_429", "MUSE_GET_503": "HTTP_503"}
+POLL_REASONS = {"MUSE_PENDING": "PENDING", "MUSE_GET_429": "HTTP_429", "MUSE_GET_503": "HTTP_503",
+                "MUSE_READ_FAILED": "READ_FAILED"}
 calls = AICall.__table__
 jobs = Job.__table__
 versions = CreativeVersion.__table__
@@ -166,12 +167,17 @@ def _plan(conn, account, doc):
     return row
 
 
-def _payload(account, slug, plan):
+def _payload(account, slug, plan, *, conn=None):
     data = dict(account=account, slug=slug, doc=plan.document_id, digest=plan.digest, scenario=plan.payload["scenario"])
     if _stage(plan.payload) == meta_video.STAGE:
         data.update({k: plan.payload[k] for k in ("project_run", "request_sha256", "grant_sha256")})
     if "server_id" in plan.payload:
         data["server_id"] = plan.payload["server_id"]
+    if conn is not None and _stage(plan.payload) == STAGE:
+        from factory.backend.services import video_workflow
+        launch = video_workflow.launch_digest(conn, account, plan.document_id)
+        if launch:
+            data["video_launch_sha256"] = launch
     return data
 
 
@@ -193,10 +199,16 @@ def start(engine, slug, doc, sha):
         plan = _plan(conn, account, doc)
         if _stage(plan.payload) != STAGE or sha != plan.digest or kill_switch_engaged(conn):
             daily.fail("MUSE_START_BLOCKED")
-        payload = _payload(account, slug, plan)
-        job = enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, payload, account_id=account,
-                                      idempotency_key=_key(account, plan.payload), max_attempts=4))
+        job = enqueue_mock(conn, account, slug, plan)
         return {"job_id": job.job_id, "account_id": account}
+
+
+def enqueue_mock(conn, account, slug, plan, *, due=None):
+    """One operation per canonical input across Studio, graph versions and schedules."""
+    if _stage(plan.payload) != STAGE or kill_switch_engaged(conn):
+        daily.fail("MUSE_START_BLOCKED")
+    return enqueue_in(conn, JobSpec(STAGE, ResourceClass.CPU, _payload(account, slug, plan, conn=conn),
+                      account_id=account, idempotency_key=_key(account, plan.payload), not_before=due))
 
 
 def _call(conn, account, job_id):
@@ -234,7 +246,7 @@ def recheck(engine, slug, doc, sha, job_id, operation):
                            jobs.c.stage == STAGE, jobs.c.idempotency_key == _key(account, plan.payload))).one_or_none()
         call = _call(conn, account, job_id)
         if (not job or job.state != JobState.FAILED or job.last_error != "PermanentJobError: MUSE_POLL_TIMEOUT"
-                or plan.digest != sha or job.payload != _payload(account, slug, plan)
+                or plan.digest != sha or job.payload != _payload(account, slug, plan, conn=conn)
                 or (job.result or {}).get("phase") != "POLLING" or not call
                 or (call.provider_meta or {}).get("id") != operation or not _accepted(conn, job, operation)
                 or not (_recheck_window(job, call, plan.payload["input"]) or {}).get("eligible")
@@ -272,7 +284,8 @@ def _poll_wait(job):
         timing = "NO_POLL"
     else:
         timing = "DUE" if due <= now else "SCHEDULED"
-    return {"reason": reason, "content": data.get("poll_content") is True and reason in ("HTTP_429", "HTTP_503"),
+    return {"reason": reason, "content": data.get("poll_content") is True and not interrupted
+            and reason in ("HTTP_429", "HTTP_503", "READ_FAILED"),
             "timing": timing, "next_poll_at": due.isoformat() if timing in ("DUE", "SCHEDULED") else None,
             "deadline_at": deadline.isoformat()}
 
@@ -355,7 +368,7 @@ def read(engine, slug, doc=None, settings=None):
             result.update(mode="META", estimate_micros=muse.META_ESTIMATE.amount_micros, actual_micros=None)
         if not job:
             return result
-        if job.payload != _payload(account, slug, plan):
+        if job.payload != _payload(account, slug, plan, conn=conn):
             daily.fail("MUSE_BINDING_CHANGED")
         call = _call(conn, account, job.id)
         if call and not _matches(call, job, plan.payload["input"]):
@@ -404,7 +417,7 @@ def _bound(conn, ctx):
     plan = _plan(conn, account, p["doc"])
     job = conn.execute(select(jobs).where(jobs.c.id == ctx.lease.job_id)).one()
     if (job.payload != p or job.stage != _stage(plan.payload) or job.account_id != account or account != p["account"]
-            or p != _payload(account, p["slug"], plan)
+            or p != _payload(account, p["slug"], plan, conn=conn)
             or job.idempotency_key != _key(account, plan.payload)):
         daily.fail("MUSE_BINDING_CHANGED")
     return job, plan.payload["input"]
@@ -490,7 +503,7 @@ def _operation_conflict(conn, job, operation):
             return True
         try:
             plan = _plan(conn, old.account_id, old.payload["doc"])
-            if (old.payload != _payload(old.account_id, old.payload["slug"], plan)
+            if (old.payload != _payload(old.account_id, old.payload["slug"], plan, conn=conn)
                     or old.idempotency_key != _key(old.account_id, plan.payload)
                     or not _matches(call, old, plan.payload["input"]) or not _accepted(conn, old, operation)
                     or _operation_scope(conn, old) == scope):
@@ -533,6 +546,9 @@ def _dispatch(ctx, tools):
             return meta
         if job.result:
             daily.fail("MUSE_LEDGER_CHANGED")
+        if job.stage == STAGE:
+            from factory.backend.services import video_workflow
+            video_workflow.check_dispatch(conn, job)
         now, cid = utcnow(), new_ulid()
         external = job.stage == meta_video.STAGE
         billing = meta_video.reservation(conn, ctx.settings, job) if external else dict(
@@ -662,7 +678,7 @@ def _receipt(conn, account, job, source, run_id):
         PipelineRun.account_id == account, PipelineRun.id == run_id,
         PipelineRun.source_artifact_id == source["id"])).one_or_none()
     expected = {"method": _method(job), "job_id": job.id, "recipe_sha256": plan.digest}
-    if (job.stage != _stage(plan.payload) or job.account_id != account or p != _payload(account, p["slug"], plan)
+    if (job.stage != _stage(plan.payload) or job.account_id != account or p != _payload(account, p["slug"], plan, conn=conn)
             or source["account_id"] != account or not call or not (call.provider_meta or {}).get("id")
             or job.idempotency_key != _key(account, plan.payload) or call.state != "SUCCESS"
             or not _matches(call, job, plan.payload["input"]) or not call.success

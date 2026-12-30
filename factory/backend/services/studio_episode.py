@@ -276,7 +276,8 @@ def launch(engine, settings, slug, body, local_time=None):
         plan = spec["plan"]
         frozen = daily._plan(conn, account, plan["id"], plan["version"])
         actor, voice = story_workflow.template(frozen)
-        if (frozen["sha256"] != plan["sha256"] or hash_payload(actor["payload"]) != spec["actor_sha256"]
+        if (spec.get("writer_sha256") != local_script.MODEL_SHA
+                or frozen["sha256"] != plan["sha256"] or hash_payload(actor["payload"]) != spec["actor_sha256"]
                 or voice != spec["voice"]):
             daily.fail("DAILY_GRAPH_STALE")
         day = date.fromisoformat(spec["day"])

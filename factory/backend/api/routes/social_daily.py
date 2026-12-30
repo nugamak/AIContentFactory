@@ -20,7 +20,7 @@ from factory.backend.creative import edit_timeline
 from factory.backend.pipeline.storage import MediaPaths
 from factory.backend.selection.config import SelectionConfigError, load_selection_config
 from factory.backend.services import daily_assembly, daily_comfy, daily_dialogue, daily_episode, daily_script, daily_template, whole_review
-from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph, studio_muse
+from factory.backend.services import connection_tools, edit_workflow, studio_episode, studio_graph, studio_muse, video_workflow
 from factory.backend.services import daily_prediction, media_generation, plan_script, scene_skill, social_daily as daily, story_workflow
 
 router = APIRouter(tags=["daily content"])
@@ -41,6 +41,31 @@ def control_accounts(request: Request, response: Response, limit: int = Query(20
 
 MUSE = "/api/accounts/{slug}/studio/muse"
 MuseId = Annotated[str, Field(pattern=r"^[a-f0-9]{36}$")]
+
+
+VIDEO_WORKFLOWS = "/api/accounts/{slug}/studio/video-workflows"
+
+
+@router.get(VIDEO_WORKFLOWS)
+def video_connections(slug: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(video_workflow.catalog, request.app.state.engine, slug)
+
+
+@router.post(VIDEO_WORKFLOWS)
+def save_video_workflow(slug: str, body: video_workflow.Save, request: Request):
+    return _call(video_workflow.save, request.app.state.engine, slug, body)
+
+
+@router.get(VIDEO_WORKFLOWS + "/{key}")
+def read_video_workflow(slug: str, key: video_workflow.Key, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _call(video_workflow.read, request.app.state.engine, slug, key)
+
+
+@router.post(VIDEO_WORKFLOWS + "/{key}/run")
+def run_video_workflow(slug: str, key: video_workflow.Key, body: video_workflow.Run, request: Request):
+    return _call(video_workflow.run, request.app.state.engine, request.app.state.settings, slug, key, body)
 
 
 class ServerProfile(Body):

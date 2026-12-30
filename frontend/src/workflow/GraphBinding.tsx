@@ -4,7 +4,7 @@ import { api, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
 import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
-import { dailyGraph, insert, keyFor, readShelf, type Graph, type Text } from "./graph";
+import { dailyGraph, insert, keyFor, parseShelf, readShelf, videoGraph, type Graph, type Text } from "./graph";
 import { allowed, useExportTools, useExportVersions, type EditPin } from "./exportRun";
 
 export type CheckedGraph = {graph: Graph; revision:number; flowId:string; fresh:()=>boolean; t:Text};
@@ -104,19 +104,25 @@ function Binding({graph,revision,flowId,account,entry,path,t,fresh}:Inputs & {en
 
 // Only copy the board. A new draft never inherits a source grant, job or Review decision.
 export function CopyGraph({account,pin,t}:{account:Account;pin:EditPin;t:Text}) {
+  if(!pin.graph)return null;
+  return <CopyBoard account={account} t={t} data={pin.graph.data} version={pin.version} kind="daily"/>;
+}
+
+export function CopyBoard({account,t,data,version,kind}:{
+  account: Account; t: Text; data: Graph; version: number; kind: "daily" | "video";
+}) {
   const [failed,fail] = useState(false);
   const busy = useRef(false);
-  const data = pin.graph?.data;
-  if(!data)return null;
   return <><button type="button" className="btn" onClick={()=>{
     if(busy.current)return;
     busy.current=true;
     try {
-      const flow = dailyGraph(t);
-      flow.name += " · v"+pin.version;
+      const flow = kind === "video" ? videoGraph(t) : dailyGraph(t);
+      flow.name += " · v"+version;
       flow.graph = {nodes:data.nodes,edges:data.edges,group:data.group};
-      const next = insert(readShelf(account.id),flow);
-      localStorage.setItem(keyFor(account.id),JSON.stringify(next));
+      const next = JSON.stringify(insert(readShelf(account.id),flow));
+      parseShelf(next);
+      localStorage.setItem(keyFor(account.id),next);
       window.location.assign(accountPath(account.slug,"workflow-studio")+"?view=board");
     } catch { fail(true); busy.current=false; }
   }}>{t("Открыть копию в конструкторе","Open a copy in the builder")}</button>

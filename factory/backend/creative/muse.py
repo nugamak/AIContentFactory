@@ -262,6 +262,9 @@ class _Video:
     def _failure_kind(self, row: dict) -> FailureKind | None:
         return None
 
+    def _size_matches(self, row: dict) -> bool:
+        return row.get("size") == "720x1280"
+
     def receive(self, prediction: str, inputs: dict, prompt_hash: str, path: Path, probe: Path) -> dict:
         if not isinstance(prediction, str) or not re.fullmatch(_OPERATION, prediction):
             raise ResultError("MUSE_OPERATION_CHANGED")
@@ -277,7 +280,7 @@ class _Video:
         # A retry hint never authorizes another POST. Keep unknown shapes and
         # contradictory responses on the existing unconfirmed error path.
         if (row.get("status") == "failed"
-                and row.get("size") == "720x1280" and row.get("seconds") == "15"
+                and self._size_matches(row) and row.get("seconds") == "15"
                 and isinstance(error, dict) and type(error.get("retryable")) is bool):
             kind = self._failure_kind(row)
             if kind is not None:
@@ -287,7 +290,7 @@ class _Video:
         if row.get("status") in ("queued", "in_progress"):
             raise PollLater("MUSE_PENDING")
         if (row.get("status") != "completed"
-                or row.get("size") != "720x1280" or row.get("seconds") != "15"):
+                or not self._size_matches(row) or row.get("seconds") != "15"):
             raise ResultError("MUSE_RESULT_MISMATCH")
         data = self._read(url+"/content", video=True)
         if len(data) < 16 or data[4:8] != b"ftyp":
@@ -403,8 +406,20 @@ class MetaVideo(_Video):
             if allowed is not None and allowed is not True:
                 raise ResultError("META_REQUEST_BLOCKED")
             deadline = monotonic() + (60 if video else 30)
-            with closing(transport.handle_request(request)) as response:
-                yield response, deadline
+            try:
+                with closing(transport.handle_request(request)) as response:
+                    yield response, deadline
+            except (httpx.ReadError, httpx.ReadTimeout):
+                # Only a fenced GET for an acknowledged ID can re-enter Studio's
+                # existing polling window. A lost POST consumes the grant.
+                if operation is None:
+                    raise
+                raise PollLater("MUSE_READ_FAILED", content=video) from None
+
+    def _size_matches(self, row: dict) -> bool:
+        # Meta VideoResource.size is optional. Reject a conflicting or null
+        # value, and always measure the delivered MP4 in _check_media.
+        return "size" not in row or super()._size_matches(row)
 
     def _read(self, path, body=None, *, video=False):
         try:
@@ -413,7 +428,7 @@ class MetaVideo(_Video):
             raise ResultError("MUSE_READ_FAILED") from None
         if not video and (not isinstance(result, dict) or result.get("type") != "video"
                           or type(result.get("created_at")) is not int or result.get("seconds") != "15"
-                          or result.get("size", "720x1280") != "720x1280"
+                          or not self._size_matches(result)
                           or not isinstance(result.get("id"), str) or self._token.get_secret_value() in result["id"]):
             raise ResultError("MUSE_INVALID_ACK" if body is not None else "MUSE_RESULT_MISMATCH")
         return result
