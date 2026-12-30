@@ -4,13 +4,13 @@ import { useControlOrigin } from "../layout/controlVisit";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
-import { Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
+import { Button, Card, SkeletonRows } from "../components/primitives";
 import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
 import { useLocalCopy } from "../pages/socialTools";
 import { useI18n } from "../i18n";
 import { useReadRecovery } from "./useReadRecovery";
-import { ReviewTarget } from "./ExportTarget";
+import { ResultLink, ReviewTarget } from "./ExportTarget";
 import type { CheckedGraph } from "./GraphBinding";
 import type { Graph, Text } from "./graph";
 
@@ -283,13 +283,13 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
         {run.local_time && !run.local_session && ["QUEUED","WAITING_RESOURCE"].includes(run.state) &&
           <p role="alert">{t("Для продолжения откройте Factory.exe с включённым режимом «Локальная GPU».",
             "To continue, open Factory.exe with Local GPU enabled.")}</p>}
-        <ButtonLink to={queue(account,run.job_id)}>{t("Открыть задание в Queue","Open job in Queue")}</ButtonLink>
+        <ResultLink to={queue(account,run.job_id)}>{t("Открыть задание в Queue","Open job in Queue")}</ResultLink>
         {run.reason && !/^EPISODE_WAITING_(SCRIPT|SCENES|ASSEMBLY|MASTER)$/.test(run.reason) &&
           <p role="alert">{run.reason==="DAILY_SLOT_EXPIRED" ? t("Время запуска истекло. Сохраните выпуск на другую дату.",
             "The start window expired. Save the episode for another date.") : run.reason}</p>}
         {run.script_sha256 && <p>{t("Сценарий","Script")} · {run.script_sha256.slice(0,12)} · {t("План","Plan")} · {run.plan_sha256?.slice(0,12)}</p>}
         <ol>{run.children.map((c,i)=><li key={c.job_id}>
-          <Link to={queue(account,c.job_id)}>{c.scene_id ? "Wan · "+i : i===0 ? "Qwen" : "FFmpeg"}</Link>
+          <ResultLink inline to={queue(account,c.job_id)}>{c.scene_id ? "Wan · "+i : i===0 ? "Qwen" : "FFmpeg"}</ResultLink>
           {" · "}{states[c.state]??c.state}
         </li>)}</ol>
         {run.state==="COMPLETED" && run.review && run.master && run.master_sha256 &&

@@ -156,7 +156,12 @@ for (const denied of [false, true]) {
     if (!denied) {
       await page.locator('#kd-accounts a[href="/accounts#setup"]').press("Enter");
       await expect(page).toHaveURL("/accounts#setup");
-      await expect(page.locator("#setup[open] summary")).toBeFocused();
+      await expect(page.locator("#setup[open] > summary")).toBeFocused();
+      await expect(page.locator("#setup")).toContainText("Factory.exe");
+      await expect(page.locator('#setup a[href="/providers"]')).toHaveCount(0);
+      await expect(page.getByText(/factory\.cmd db seed/)).toBeHidden();
+      await page.locator("#setup details summary").press("Enter");
+      await expect(page.getByText(/factory\.cmd db seed/)).toBeVisible();
     }
     expect(problems).toEqual([]);
   });

@@ -344,6 +344,7 @@ export function History({ feed: f, t, flow }: Context & { flow: Flow }) {
   );
 }
 type InspectorProps = Context & {
+  heading: React.Ref<HTMLHeadingElement>;
   preview?: import("./Board").LocalPreview;
   previewFile: (file?: File) => void;
   graph: Graph;
@@ -358,6 +359,7 @@ type InspectorProps = Context & {
 };
 export function Inspector({
   item: n,
+  heading,
   graph: g,
   feed,
   t,
@@ -387,7 +389,7 @@ export function Inspector({
           <small>
             {t("Узел", "Step")} {g.nodes.indexOf(n) + 1}
           </small>
-          <h2>{names[n.kind]}</h2>
+          <h2 ref={heading} tabIndex={-1}>{names[n.kind]}</h2>
         </div>
       </header>
       {!["review", "assembly", "finalize", "generate"].includes(n.kind) && (

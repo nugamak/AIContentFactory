@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -189,6 +189,7 @@ const nodeTypes = { step: Tile };
 const detailZoom = .45;
 const fitOptions = { padding: { x: 27, top: 82, bottom: 90 }, maxZoom: 1.1 };
 export type BoardProps = {
+  navigateTo?: Ref<(id: string) => void>;
   frame?: Frame;
   readOnly?: boolean;
   economical?: boolean;
@@ -376,6 +377,8 @@ function Canvas(props: BoardProps) {
       bounds.current?.querySelector<HTMLButtonElement>(".wf-add")?.focus({ preventScroll: true });
     }
   };
+  // Follow inspector links through the same reveal and camera logic as node search.
+  useImperativeHandle(props.navigateTo, () => goTo);
   return (
     <div
       ref={bounds}

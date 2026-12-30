@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Library, Message, Person, Pointer, Ref, Revision } from "./types";
+import type { Library, Message, Person, Ref, Revision, Summary } from "./types";
 import { useI18n } from "../i18n";
 import { needsConsent, referenceRoles } from "./referenceBindings";
 
 const blank = ():Person=>({name:"",person:"fictional",consent:null,traits:{},references:[]});
-export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Library;t:Message;onSaved:(p:Pointer)=>void;refresh:()=>Promise<void>;refsOnly:boolean}) {
+export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Library;t:Message;onSaved:(p:Summary)=>void;refresh:(p:Summary)=>Promise<void>;refsOnly:boolean}) {
   const {lang}=useI18n();
   const [person,setPerson]=useState<Person>(blank);
   const [id,setId]=useState(()=>crypto.randomUUID() as string);
@@ -13,6 +13,15 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
   const [editing,setEditing]=useState(true);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  const [retry,setRetry]=useState<Summary|null>(null);
+  const retryButton=useRef<HTMLButtonElement>(null);
+  const picker=useRef<HTMLSelectElement>(null);
+  const restoreFocus=useRef(false);
+  useLayoutEffect(()=>{
+    if(busy || !restoreFocus.current)return;
+    restoreFocus.current=false;
+    if(document.activeElement===document.body)(retryButton.current??picker.current)?.focus();
+  },[busy]);
   const [depictsReal,setDepictsReal]=useState(false);
   const [expiry,setExpiry]=useState("");
   const [receipt,setReceipt]=useState("");
@@ -24,16 +33,35 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
   const [duration,setDuration]=useState("");
   const [fileInput,setFileInput]=useState(0);
   const allowEdit=editing && !busy;
-  function fresh(){setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
-  async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");try{await work()}catch(error){
+  function fresh(){setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
+  async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");setRetry(null);try{await work()}catch(error){
     const code=error instanceof ApiError?error.code:null;
     const reason=code==="LOCAL_CONSENT_REQUIRED"?t("Добавьте действующее согласие для этого человека.","Add active consent for this person."):
       code==="LOCAL_CONSENT_EXPIRED"?t("Срок согласия истёк.","Consent has expired."):code==="STALE_VERSION"?t("В другой сессии сохранена новая версия.","Another session saved a new version."):String(error);
     setMessage(t("Черновик сохранён на экране. ","Draft retained. ")+reason)}finally{setBusy(false)}}
   function open(key:string){void act(async()=>{const row=await api<Revision<Person>>(root+"/documents/character/"+key);
     setPerson(row.payload);setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
-  function save(){void act(async()=>{const row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
-    setVersion(row.version);setEditing(false);onSaved({id,version:row.version});setMessage(t("Сохранена версия ","Saved version ")+row.version);await refresh()})}
+  async function updateList(saved:Summary) {
+    const confirmation=t(`Персонаж v${saved.version} сохранён.`,`Character v${saved.version} saved.`);
+    setMessage(confirmation);
+    try { await refresh(saved); }
+    catch {
+      setRetry(saved);
+      setMessage(confirmation+" "+t("Не удалось обновить список персонажей.","The character list could not be refreshed."));
+    }
+  }
+  function save(button:HTMLButtonElement){
+    restoreFocus.current=document.activeElement===button;
+    void act(async()=>{
+      const row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
+      if(row.id!==id || row.version!==version+1 || !row.payload?.name)
+        throw Error(t("Не удалось подтвердить версию персонажа.","Could not verify the character version."));
+      const summary:Summary={id,version:row.version,name:row.payload.name,kind:"character"};
+      setVersion(row.version);setPerson(row.payload);setEditing(false);
+      onSaved(summary);
+      await updateList(summary);
+    });
+  }
   function consent(revoke:boolean){void act(async()=>{
     const key=person.consent??crypto.randomUUID();
     const old=person.consent ? await api<Revision<unknown>>(root+"/documents/consent/"+key):null;
@@ -47,11 +75,14 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
     setPerson(p=>({...p,references:[...p.references,ref]}));setFile(null);setFileInput(n=>n+1);setMessage(t("Референс добавлен в черновик. Сохраните версию.","Reference added to draft. Save the version."));
   })}
   return <section className="creative-panel">
-    <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select value={version?id:""} disabled={busy} onChange={e=>e.target.value?open(e.target.value):fresh()}>
-      <option value="">{t("Новый персонаж","New character")}</option>{lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
+    <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select ref={picker} value={version?id:""} disabled={busy} onChange={e=>e.target.value?open(e.target.value):fresh()}>
+      <option value="">{t("Новый персонаж","New character")}</option>
+      {lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>
+        {d.id===id && !editing ? person.name+" · v"+version : d.name+" · v"+d.version}
+      </option>)}</select></label>
       <button disabled={busy} onClick={fresh}>{t("Создать персонажа","Create character")}</button>
-      {version>0 && !editing && <button onClick={()=>setEditing(true)}>{t("Новая версия персонажа","New character version")}</button>}</div>
-    <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):"Identity Locked") :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
+      {version>0 && !editing && <button disabled={busy} onClick={()=>{setEditing(true);setRetry(null);setMessage("");}}>{t("Новая версия персонажа","New character version")}</button>}</div>
+    <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):t("Версия зафиксирована","Identity Locked")) :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
     <fieldset disabled={!allowEdit}><legend>{t("Карточка персонажа","Character Bible")}</legend>
       <div className="creative-row"><label>{t("Имя персонажа","Character name")}<input value={person.name} maxLength={100} onChange={e=>setPerson({...person,name:e.target.value})}/></label>
       <label>{t("Тип персонажа","Identity type")}<select value={person.person} onChange={e => setPerson({
@@ -93,7 +124,12 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
       <label>{t("Согласие действует до (необязательно)","Consent expires at (optional)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
       <button disabled={!allowEdit||!consentText.trim()} onClick={()=>consent(false)}>{t("Записать согласие","Record consent")}</button>
       <button disabled={busy||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}
-    <button className="creative-primary" onClick={save} disabled={!allowEdit||!person.name.trim()}>{t("Сохранить версию персонажа","Save character version")}</button>
+    <button className="creative-primary" onClick={e=>save(e.currentTarget)} disabled={!allowEdit||!person.name.trim()}>{t("Сохранить версию персонажа","Save character version")}</button>
     <p role="status">{message}</p>
+    {retry && <button ref={retryButton} type="button" onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
+      onClick={e=>{
+        restoreFocus.current=document.activeElement===e.currentTarget;
+        void act(()=>updateList(retry));
+      }}>{t("Обновить список","Refresh list")}</button>}
   </section>
 }

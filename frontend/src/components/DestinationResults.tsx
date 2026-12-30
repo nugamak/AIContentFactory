@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ChevronRight, Film, Folder, Play, X } from "lucide-react";
@@ -10,6 +10,7 @@ import { accountPath } from "../layout/AccountContext";
 import { useI18n } from "../i18n";
 import { socialPath } from "../pages/socialTypes";
 import { useLocalCopy } from "../pages/socialTools";
+import { useReadRecovery } from "../workflow/useReadRecovery";
 import { Button, PlatformMark } from "./primitives";
 import { InlineVideo } from "./InlineVideo";
 import "./destinations.css";
@@ -35,7 +36,7 @@ type Destination = {
   id: string; platform: string; label: string; external_id: string; auth_state: string; videos: Video[];
 };
 type Response = { account_slug: string; timezone: string; destinations: Destination[] };
-export type PreviewSelection = { slug: string; key: string; trigger: HTMLButtonElement };
+export type PreviewSelection = { owner: string; key: string; trigger: HTMLButtonElement };
 type Props = {
   account: Account; profile?: ControlItem; compact?: boolean; selection: PreviewSelection | null; select: (next: PreviewSelection | null) => void;
 };
@@ -238,8 +239,22 @@ export function DestinationResults({account,selection,select,profile,compact}:Pr
   const query = useQuery({queryKey:["destination-results", slug, account.id], enabled:visible,
     queryFn:({signal})=>api<Response>(socialPath(slug)+"/ready-videos","GET",undefined,{signal}),
     retry:false, staleTime:30000, refetchInterval:q=>q.state.error ? false : 30000});
-  const info = !query.isError && query.data?.account_slug === slug && Array.isArray(query.data.destinations) ? query.data : undefined;
-  const chosen = selection?.slug === slug ? selection : null;
+  const info = query.isSuccess && query.data?.account_slug === slug && Array.isArray(query.data.destinations)
+    && query.data.destinations.every(d=>Array.isArray(d?.videos)) ? query.data : undefined;
+  const {issue, region, target} = useReadRecovery<HTMLDivElement>(query,
+    t("Данные назначений недоступны","Destinations unavailable"),query.isSuccess && !info,
+    t("Повторная загрузка списка не запустит видео.","Retrying the list will not play any videos."));
+  const content = useCallback((node: HTMLDivElement | null) => {
+    target.current = node;
+    return region(node);
+  }, [target,region]);
+  // Only a click in this mounted account can open the player. A denied
+  // refresh, a vanished version or a remount must never replay it.
+  const owner = useId() + ":" + account.id;
+  const chosen = selection?.owner === owner ? selection : null;
+  useLayoutEffect(() => {
+    if (chosen && !chosen.trigger.isConnected) select(null);
+  }, [chosen,select,info,query.isPaused]);
   // In the compact layout the player replaces the strip. Restore focus once
   // the buttons have returned to the layout, only on an explicit close.
   const returnTo = useRef<HTMLButtonElement | null>(null);
@@ -251,7 +266,7 @@ export function DestinationResults({account,selection,select,profile,compact}:Pr
     returnTo.current = chosen?.trigger ?? null;
     select(null);
   }
-  return <section className="destinations" ref={root} aria-busy={query.isPending} aria-label={t("Готовые видео","Ready videos")+" · "+account.name}>
+  return <section className="destinations" ref={root} aria-busy={query.isPending && !issue} aria-label={t("Готовые видео","Ready videos")+" · "+account.name}>
     <header><h3>{t("Готовые видео","Ready videos")} <span>· {account.name}</span></h3>
       <Link to={accountPath(slug,"social")}>{t("Публикации","Publications")} <ChevronRight size={14}/></Link>
     </header>
@@ -261,10 +276,10 @@ export function DestinationResults({account,selection,select,profile,compact}:Pr
         <ChevronRight size={14}/>
       </Link>
     </div>}
-    {query.isError || (!query.isPending && !info) ? <p>{t("Данные назначений недоступны","Destinations unavailable")}</p>
-      : !info ? <p>{t("Загрузка…","Loading…")}</p> : null}
-    {info?.destinations.length===0 && <p>{t("Нет назначенных видео","No videos assigned")}</p>}
-    {info?.destinations.map(d=>{
+    {issue || (!info ? <p>{t("Загрузка…","Loading…")}</p> :
+    <div className="dest-content" ref={content} role="group" tabIndex={-1} aria-label={t("Назначения","Destinations")}>
+    {info.destinations.length===0 && <p>{t("Нет назначенных видео","No videos assigned")}</p>}
+    {info.destinations.map(d=>{
       const videos = latest(d.videos);
       const active = videos.find(v=>chosen?.key === keyFor(v,d));
       return <div className="dest-row" key={d.id}>
@@ -277,11 +292,12 @@ export function DestinationResults({account,selection,select,profile,compact}:Pr
         {videos.length ? <div className="dest-strip" hidden={compact && !!active}>{videos.map(v=>{
           const key = keyFor(v,d);
           return <PreviewCard key={key} video={v} slug={slug} zone={info.timezone} selected={active===v}
-            toggle={trigger=>active===v ? close() : select({slug,key,trigger})}/>;
+            toggle={trigger=>active===v ? close() : select({owner,key,trigger})}/>;
         })}</div> : <p>{t("Пока нет готовых видео","No ready videos yet")}</p>}
         {active && <Viewer key={keyFor(active,d)} video={active} slug={slug} close={close} zone={info.timezone}
           context={compact ? account.name : undefined}/>}
       </div>;
     })}
+    </div>)}
   </section>;
 }

@@ -863,6 +863,31 @@ const finished={schema:"studio-episode-run/1",account_id:episode.account_id,slug
   state:"COMPLETED",phase:"READY",local_session:true,job_id:"episode-job",entry_id:"edition",children:[],
   review,master:"master1",master_sha256:"6".repeat(64)};
 
+test("FIXTURE Back from Queue restores the selected parent or child in a saved episode", async ({page})=>{
+  const {posts, errors} = await setup(page);
+  const child = {job_id:"script-job",scene_id:null,state:"COMPLETED",attempts:1};
+  await page.route("**/api/**",route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()!=="GET")return route.fallback();
+    if(url.pathname===graphs)return route.fulfill({json:episodeList});
+    if(url.pathname===graphs+"/run")return route.fulfill({json:{...finished,children:[child]}});
+    if(url.pathname==="/api/queue/jobs")return route.fulfill({json:{jobs:[]}});
+    return route.fallback();
+  });
+  await page.goto(episodeUrl);
+  for(const id of [finished.job_id,child.job_id]){
+    const queue="/queue?account=gaming&job="+id;
+    const link=page.locator(`.export-studio a[href="${queue}"]`);
+    await link.press("Enter");
+    await expect(page).toHaveURL(queue);
+    await expect(page.locator("main select.acct-select__control")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(episodeUrl);
+    await expect(link).toBeFocused();
+  }
+  expect([...posts,...errors]).toEqual([]);
+});
+
 test("FIXTURE Back from the graph check refreshes the pinned episode", async ({ page }) => {
   const {posts, errors} = await setup(page);
   let histories = 0;

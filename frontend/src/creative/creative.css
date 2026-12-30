@@ -9,6 +9,7 @@
 .creative-studio button:disabled { opacity:.55;cursor:default; }
 .creative-studio :is([aria-current=page],[aria-pressed=true]) {border-color:var(--accent-2); color:var(--accent-2);}
 .creative-studio .creative-primary {background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);}
+.creative-studio section.creative-panel > p[role=status]:not(:empty) {margin-block:.65rem;overflow-wrap:anywhere;}
 .creative-studio :focus-visible { outline:2px solid var(--accent-2); outline-offset:2px; }
 .creative-catalog { display:grid; grid-template-columns:minmax(15rem,1fr) minmax(17rem,1.4fr);gap:1rem;align-items:start; }
 .creative-studio :is(article,.creative-panel,.creative-catalog>div) {padding:1rem;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-lg);min-width:0; }
