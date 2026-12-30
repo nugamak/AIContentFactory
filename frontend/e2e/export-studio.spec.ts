@@ -989,6 +989,8 @@ test("FIXTURE episode access recovery discards an old pin before the fresh read"
 test("FIXTURE incomplete or foreign episode history cannot select a different revision",async({page})=>{
   const {posts,errors}=await setup(page);
   let reads=0, traces=0;
+  let sendIncomplete!:()=>void;
+  const secondResponse=new Promise<void>(ok=>{sendIncomplete=ok;});
   let resume!:()=>void;
   const hold=new Promise<void>(ok=>{resume=ok;});
   await page.route("**/story-workflow/graphs**",async route=>{
@@ -997,7 +999,10 @@ test("FIXTURE incomplete or foreign episode history cannot select a different re
     if(url.pathname!==graphs){traces++;return route.abort();}
     reads++;
     if(reads===1)return route.fulfill({json:{...episodeList,versions:[{...episode,account_id:"food-account"}]}});
-    if(reads===2)return route.fulfill({json:{...episodeList,versions:[{...episode,plan:null}]}});
+    if(reads===2){
+      await secondResponse;
+      return route.fulfill({json:{...episodeList,versions:[{...episode,plan:null}]}});
+    }
     if(reads===3)await hold;
     return route.fulfill({json:episodeList});
   });
@@ -1009,6 +1014,13 @@ test("FIXTURE incomplete or foreign episode history cannot select a different re
   await expect(main).not.toContainText(episode.topic);
   await retry.press("Enter");
   await expect.poll(()=>reads).toBe(2);
+  // Both replies produce the same alert. Wait for the busy state so we can't
+  // mistake the first alert for the response to the retry.
+  await expect(retry).toBeDisabled();
+  await expect(main.getByRole("status")).toContainText("Refreshing data");
+  await retry.press("Enter");
+  expect(reads).toBe(2);
+  sendIncomplete();
   await expect(alert).toContainText("incomplete data");
   await expect(retry).toBeEnabled();
   await retry.press("Enter");
