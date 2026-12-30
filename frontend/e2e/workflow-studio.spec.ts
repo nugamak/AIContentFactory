@@ -129,18 +129,23 @@ test("the minimap selects one node and pans without changing manual zoom or the 
 });
 
 test("inspector follows a folded connection without editing the graph or resetting zoom", async ({page}) => {
-  await page.clock.install();
+  await page.clock.install({time: new Date("2026-01-01T10:00:00Z")});
   await start(page, "story");
   await button(page, "Professional").click();
   await button(page, "Group").click();
   await page.locator("dialog select").last().selectOption({index: 1});
+  // Hold the automatic fit until the user has chosen the camera position.
+  await page.clock.pauseAt(new Date("2026-01-01T10:01:00Z"));
   await button(page, "Fold group").click();
   const nodes = page.locator(".react-flow__node");
   await expect(nodes).toHaveCount(6);
-  // Finish the resize triggered by folding before setting a manual zoom.
-  await page.clock.runFor(250);
   const camera = page.locator(".wf-camera button").nth(1);
   await camera.click();
+  // Two animation frames for the explicit zoom, still before the 60 ms refit.
+  await page.clock.runFor(32);
+  await expect(camera).toHaveText("100%");
+  await page.clock.runFor(250);
+  await page.clock.resume();
   await expect(camera).toHaveText("100%");
   await button(page, "Zoom in").click();
   await expect(camera).toHaveText("120%");
@@ -159,6 +164,11 @@ test("inspector follows a folded connection without editing the graph or resetti
   await expect(page.locator(".wf-tile.picked small")).toHaveText("01");
   await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
   await expect(camera).toHaveText("120%");
+  // A real resize should still refit the expanded graph.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(camera).not.toHaveText("120%");
+  await expect(nodes.first()).toBeInViewport({ratio: .95});
+  await expect(nodes.last()).toBeInViewport({ratio: .95});
   expect(await draft()).toBe(saved);
 });
 
