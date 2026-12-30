@@ -602,3 +602,39 @@ to a build from the external-preflight branch. It does not grant API access.
   Generated samples and local tests cannot confirm a live model's availability,
   response envelope, billed amount or media compatibility. Do not send a
   confidential prompt. Muse video has no zero-data-retention guarantee.
+
+## R. Saved text-to-video board and one scheduled occurrence
+
+Use the existing board, Studio, CPU queue, AI ledger and exact Review target.
+This compiler accepts only one typed path, `idea → generate → review`.
+It has no graph interpreter, nested commands, model download, publish step or live transport.
+The brief holds 1–240 characters. Other notes and all settings must be empty.
+Each node occurs exactly once. Edges connect the three distinct node IDs in order.
+An optional group is a contiguous slice of the path. Positions are part of the saved board.
+
+All routes below are relative to `/api/accounts/{slug}/studio/video-workflows`.
+
+- GET returns `studio.video-catalog/1` for the active account with its timezone, connected
+  Muse and verified server rehearsals, and saved version summaries. A capability digest covers
+  the account, connection, origin, model, stage, 15 seconds, 9:16, 720p, zero cost and offline mode.
+- POST takes `{graph: {flow_id, revision, nodes, edges, group}, connection_id, capability_sha256}`.
+  One transaction appends immutable video_workflow and muse_workflow documents. An existing
+  revision for that flow and connection cannot be overwritten. Saving creates no job.
+- GET `/{id}` verifies both documents, the connection and the job binding and returns
+  the stored board, model, digest, document ID, any job ID and the original schedule.
+  The list and the detail survive a browser reset. The local canvas stays a separate draft.
+- POST `/{id}/run` requires the exact SHA-256, `confirmed: true`, `max_cost_micros: 0`.
+  Omit both timing fields for immediate execution. For a single future occurrence send
+  `local_at` as YYYY-MM-DDTHH:MM and the account's IANA `timezone`. The Daily time
+  validator rejects invalid, missing and ambiguous wall times. There is no recurrence.
+  Start time is a lower bound. Keep Factory running or reopen it for overdue work.
+
+One transaction pins intent in a video_launch document and enqueues the existing
+`creative.studio.muse_mock` job. Its payload binds the launch digest. Editing a board,
+switching tabs or restarting cannot change an accepted occurrence. Identical canonical
+inputs for one account and connection share an operation even through the original
+Studio route. A different time for that operation is a conflict. After a lost response
+read the saved version first. Never infer provider success from the launch receipt.
+The worker checks the pinned model, documents, clock and timezone before first submit.
+Only a verified master opens Review. The existing cancellation, budget and recovery
+rules still apply. The one-shot external path in §Q cannot be selected here.
