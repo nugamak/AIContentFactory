@@ -849,3 +849,238 @@ test("FIXTURE rejected date leads to recent entries without selecting a version"
   expect(versions).toBe(0);
   expect([...posts,...errors]).toEqual([]);
 });
+
+const episodes="/a/gaming/workflow-studio?view=episodes";
+const graphs=root+"/story-workflow/graphs";
+const episodePin={id:"morning",version:2,sha256:"8".repeat(64)};
+const episodeUrl=episodes+"&id=morning&version=2&sha256="+episodePin.sha256;
+const episode={...episodePin,account_id:"gaming-account",day:"2026-12-30",timezone:"UTC",topic:"Северный лес",
+  graph:{revision:7,flow_id:episodePin.id},voice:"piper-denis-ru/1",
+  plan:{name:"Winter",id:"story",version:3,sha256:"b".repeat(64)}};
+const episodeList={account_id:episode.account_id,timezone:"UTC",profile_version:0,plans:[episode.plan],
+  versions:[{...episode,version:3,sha256:"a".repeat(64),topic:"Новый план"},episode]};
+const finished={schema:"studio-episode-run/1",account_id:episode.account_id,slug:"gaming",pin:episodePin,
+  state:"COMPLETED",phase:"READY",local_session:true,job_id:"episode-job",entry_id:"edition",children:[],
+  review,master:"master1",master_sha256:"6".repeat(64)};
+
+test("FIXTURE Back from the graph check refreshes the pinned episode", async ({ page }) => {
+  const {posts, errors} = await setup(page);
+  let histories = 0;
+  await page.route("**/api/**", route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() !== "GET") return route.fallback();
+    if (url.pathname === graphs) {
+      histories++;
+      return route.fulfill({ json: episodeList });
+    }
+    if (url.pathname === graphs + "/run") return route.fulfill({ json: finished });
+    return route.fallback();
+  });
+  await page.goto(episodeUrl);
+  const title = page.locator(".export-studio").getByRole("heading", { name: episode.topic });
+  await expect(title).toBeVisible();
+  await page.locator(".export-studio").getByRole("link", { name: "Workflow Studio", exact: true }).click();
+  await page.getByRole("button", { name: "Episode from topic" }).click();
+  await page.locator('.wf-tile[data-kind="idea"]').click();
+  await page.getByLabel("What is your video about?").fill(episode.topic);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByLabel("Daily plan")).toBeVisible();
+  const prior = histories;
+  await page.goBack();
+  await expect(page).toHaveURL(episodeUrl);
+  await expect(title).toBeVisible();
+  expect(histories).toBeGreaterThan(prior);
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+for(const lang of ["ru","en"]) test("FIXTURE episode history and master recover in place · "+lang,async({page})=>{
+  const {posts,errors}=await setup(page,false,lang);
+  const ru=lang==="ru";
+  await page.setViewportSize({width:ru?320:1440,height:844});
+  let lists=0,traces=0,masters=0;
+  let resume!:()=>void;
+  const hold=new Promise<void>(ok=>{resume=ok;});
+  await page.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()!=="GET")return route.fallback();
+    if(url.pathname===graphs){
+      if(++lists===1)return route.fulfill({status:503,json:{detail:"PRIVATE_ERROR"}});
+      await hold;
+      return route.fulfill({json:episodeList});
+    }
+    if(url.pathname===graphs+"/run"){
+      expect(url.search).toBe(episodeUrl.slice(episodeUrl.indexOf("&id=")).replace("&","?"));
+      if(++traces===1)return route.fulfill({status:502,json:{detail:"PRIVATE_ERROR"}});
+      return route.fulfill({json:finished});
+    }
+    if(url.pathname.endsWith("/approval-render") && ++masters===1)return route.fulfill({status:503,json:{}});
+    return route.fallback();
+  });
+  await page.goto(episodeUrl);
+  const main=page.locator(".export-studio");
+  const retry=main.getByRole("button",{name:ru?"Повторить":"Try again",exact:true});
+  await expect(main.getByRole("alert")).toContainText(/загрузить выпуски из темы|load episodes from topics/);
+  await expect(main).not.toContainText(/PRIVATE_ERROR|Северный лес|Новый план/);
+  await retry.press("Enter");
+  await expect(retry).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect.poll(()=>lists).toBe(2);
+  expect(traces).toBe(0);
+  resume();
+  const heading=main.getByRole("heading",{name:episode.topic});
+  await expect(heading).toBeVisible();
+  await expect(main.getByRole("alert")).toContainText(/проверить состояние выпуска|check episode status/);
+  await expect(main).not.toContainText(/PRIVATE_ERROR|Новый план/);
+  await expect(main.getByRole("link",{name:/Queue/})).toHaveCount(0);
+  await retry.press("Enter");
+  const again=main.getByRole("button",{name:ru?"Проверить ещё раз":"Check again"});
+  await expect(again).toBeVisible();
+  await expect(main.getByRole("link",{name:/Queue/})).toHaveAttribute("href","/queue?account=gaming&job=episode-job");
+  await again.press("Enter");
+  const link=main.locator('a[href^="/a/gaming/review?"]');
+  await expect(link).toHaveAttribute("href",master);
+  await expect(link).toBeFocused();
+  await expect(page).toHaveURL(episodeUrl);
+  expect([lists,traces,masters]).toEqual([2,2,2]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE episode access recovery discards an old pin before the fresh read",async({page})=>{
+  const {posts,errors}=await setup(page);
+  await page.clock.install();
+  let snapshots=0,lists=0,traces=0;
+  let resume!:()=>void;
+  const hold=new Promise<void>(ok=>{resume=ok;});
+  await page.route("**/api/**",async route=>{
+    const url=new URL(route.request().url());
+    if(route.request().method()!=="GET")return route.fallback();
+    if(url.pathname==="/api/autopilot/accounts" && ++snapshots===2)
+      return route.fulfill({status:403,json:{detail:"PRIVATE_ERROR"}});
+    if(url.pathname===graphs){
+      if(++lists===1)return route.fulfill({json:episodeList});
+      await hold;
+      return route.fulfill({json:{...episodeList,versions:[episodeList.versions[0]]}});
+    }
+    if(url.pathname===graphs+"/run"){traces++;return route.fulfill({json:finished});}
+    return route.fallback();
+  });
+  await page.goto(episodeUrl);
+  const main=page.locator(".export-studio");
+  const link=main.getByRole("link",{name:"Open master in Review"});
+  await expect(link).toBeVisible();
+  await link.focus();
+  await page.clock.fastForward(20500);
+  const retry=main.getByRole("button",{name:"Try again"});
+  await expect(retry).toBeFocused();
+  await expect(main.getByRole("alert")).toContainText("Check your access");
+  await retry.press("Enter");
+  await expect.poll(()=>lists).toBe(2);
+  await expect(main).not.toContainText(/PRIVATE_ERROR|Северный лес|Новый план|Queue/);
+  await expect(link).toHaveCount(0);
+  resume();
+  await expect(main.getByRole("alert")).toContainText("Account or version unavailable");
+  await expect(main).not.toContainText(/Северный лес|Новый план/);
+  expect(traces).toBe(1);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE incomplete or foreign episode history cannot select a different revision",async({page})=>{
+  const {posts,errors}=await setup(page);
+  let reads=0, traces=0;
+  let sendIncomplete!:()=>void;
+  const secondResponse=new Promise<void>(ok=>{sendIncomplete=ok;});
+  let resume!:()=>void;
+  const hold=new Promise<void>(ok=>{resume=ok;});
+  await page.route("**/story-workflow/graphs**",async route=>{
+    const url=new URL(route.request().url());
+    if(route.request().method()!=="GET")return route.fallback();
+    if(url.pathname!==graphs){traces++;return route.abort();}
+    reads++;
+    if(reads===1)return route.fulfill({json:{...episodeList,versions:[{...episode,account_id:"food-account"}]}});
+    if(reads===2){
+      await secondResponse;
+      return route.fulfill({json:{...episodeList,versions:[{...episode,plan:null}]}});
+    }
+    if(reads===3)await hold;
+    return route.fulfill({json:episodeList});
+  });
+  await page.goto(episodes);
+  const main=page.locator(".export-studio");
+  const retry=main.getByRole("button",{name:"Try again"});
+  const alert=main.getByRole("alert");
+  await expect(alert).toContainText("incomplete data");
+  await expect(main).not.toContainText(episode.topic);
+  await retry.press("Enter");
+  await expect.poll(()=>reads).toBe(2);
+  // Both replies produce the same alert. Wait for the busy state so we can't
+  // mistake the first alert for the response to the retry.
+  await expect(retry).toBeDisabled();
+  await expect(main.getByRole("status")).toContainText("Refreshing data");
+  await retry.press("Enter");
+  expect(reads).toBe(2);
+  sendIncomplete();
+  await expect(alert).toContainText("incomplete data");
+  await expect(retry).toBeEnabled();
+  await retry.press("Enter");
+  await expect.poll(()=>reads).toBe(3);
+  const back=main.getByRole("link",{name:"Control Center"});
+  await back.focus();
+  resume();
+  await expect(main.getByRole("link",{name:/Северный лес/})).toBeVisible();
+  await expect(back).toBeFocused();
+  for(const url of [episodeUrl+"&id=morning",episodeUrl.replace(episodePin.sha256,"a".repeat(64))]){
+    await page.goto(url);
+    await expect(alert).toHaveText("Account or version unavailable.");
+    await expect(main).not.toContainText(/Северный лес|Новый план/);
+  }
+  expect(traces).toBe(0);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE board retry preserves the topic without saving or starting an episode",async({page})=>{
+  const {posts,errors}=await setup(page);
+  let reads=0;
+  await page.route("**/story-workflow/graphs",async route=>{
+    if(route.request().method()!=="GET")return route.fallback();
+    return ++reads===1 ? route.fulfill({status:503,json:{detail:"PRIVATE_ERROR"}}) : route.fulfill({json:episodeList});
+  });
+  await page.goto("/a/gaming/workflow-studio");
+  await page.getByRole("button",{name:"Episode from topic"}).click();
+  await page.locator('.wf-tile[data-kind="idea"]').click();
+  await page.getByLabel("What is your video about?").fill(episode.topic);
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await expect(page.getByText("Could not load episodes from topics")).toBeVisible();
+  await page.getByRole("button",{name:"Try again"}).press("Enter");
+  await expect(page.getByLabel("Daily plan")).toBeVisible();
+  await expect(page.getByText("gaming · "+episode.topic,{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Save episode"})).toBeDisabled();
+  expect(reads).toBe(2);
+  expect([...posts,...errors]).toEqual([]);
+});
+
+test("FIXTURE episode keeps day conflict guidance and retries a partial completion without a new launch",async({page})=>{
+  const {posts,errors}=await setup(page);
+  let reads=0;
+  await page.route("**/story-workflow/graphs**",async route=>{
+    if(route.request().method()!=="GET")return route.fallback();
+    if(new URL(route.request().url()).pathname===graphs)return route.fulfill({json:episodeList});
+    if(++reads===1)return route.fulfill({status:409,json:{detail:{code:"DAILY_DAY_ALREADY_PINNED",message:"PRIVATE_ERROR"}}});
+    if(reads===2)return route.fulfill({json:{...finished,review:null}});
+    return route.fulfill({json:finished});
+  });
+  await page.goto(episodeUrl);
+  const main=page.locator(".export-studio");
+  const again=main.getByRole("button",{name:"Try again"});
+  const link=main.getByRole("link",{name:"Open master in Review"});
+  await expect(main.getByRole("alert")).toContainText("Another entry owns this day");
+  await again.press("Enter");
+  await expect(main.getByRole("alert")).toContainText("Could not check episode status");
+  await expect(link).toHaveCount(0);
+  await expect(main.getByRole("button",{name:"Run to Review"})).toHaveCount(0);
+  await again.press("Enter");
+  await expect(link).toHaveAttribute("href",master);
+  expect(reads).toBe(3);
+  expect([...posts,...errors]).toEqual([]);
+});

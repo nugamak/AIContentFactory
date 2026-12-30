@@ -6,7 +6,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Forms;
 
 internal static class Setup {
@@ -42,6 +45,37 @@ internal static class Setup {
         return path;
     }
 
+    // Keep interrupted writes outside the executable tree. A later run checks the
+    // archive again and never trusts, reuses or scans a previous staging file.
+    internal static void WriteNewFile(string file, Stream source, long length, string digest) {
+        string staged = Path.Combine(Home, ".unpack-" + Guid.NewGuid().ToString("N") + ".tmp");
+        CheckPath(staged);
+        bool created = false;
+        try {
+            using (var output = new FileStream(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {
+                created = true;
+                source.CopyTo(output);
+                output.Flush(true);
+                output.Position = 0;
+                if (output.Length != length || Hash(output) != digest) throw new InvalidDataException();
+            }
+            CheckPath(file);
+            CheckPath(staged);
+            // Same volume, no replacement if another writer created the target.
+            File.Move(staged, file);
+            created = false;
+        } finally {
+            if (created) {
+                CheckPath(staged);
+                File.Delete(staged);
+            }
+        }
+    }
+
+    sealed class KitProblem : IOException {
+        public KitProblem(string message) : base(message) {}
+    }
+
     static void RunProbe(string name, string args) {
         var info = new ProcessStartInfo(Path.Combine(App, name), args) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = App
@@ -55,28 +89,99 @@ internal static class Setup {
         }
     }
 
+    // WScript.Shell can lose path characters outside the system ANSI code page.
+    // Keep the native IShellLinkW method order from shobjidl_core.h.
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLink {}
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr find, uint flags);
+        void GetIDList(out IntPtr pidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int command);
+        void SetShowCmd(int command);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    const string Marker = "AI Content Factory - Portable Beta";
+    const string CpuArgs = "-E -s -B -m factory.desktop";
+
+    static string ShortcutTarget(string path) {
+        CheckPath(path);
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            ((IPersistFile)link).Load(path, 0);
+            var description = new StringBuilder(512);
+            var args = new StringBuilder(1024);
+            var target = new StringBuilder(32768);
+            var working = new StringBuilder(32768);
+            link.GetDescription(description, description.Capacity);
+            link.GetArguments(args, args.Capacity);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 4); // SLGP_RAWPATH, never resolve a target
+            link.GetWorkingDirectory(working, working.Capacity);
+            // A moved kit or an update may still point at an earlier installation.
+            string app = working.ToString();
+            if (description.ToString() != Marker || args.ToString() != CpuArgs || !Path.IsPathRooted(app) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(app, @"\\Factory Beta\\app-[0-9a-f]{12}\z") ||
+                target.ToString() != Path.Combine(app, @"runtime\pythonw.exe"))
+                throw new IOException("Unrecognized shortcut");
+            return target.ToString();
+        } finally {
+            Marshal.ReleaseComObject(link);
+        }
+    }
+
     static void Shortcut(bool remove) {
         CheckPath(Link);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-        if (File.Exists(Link)) {
-            dynamic old = shell.CreateShortcut(Link);
-            if (old.Description != "AI Content Factory - Portable Beta") throw new IOException();
-            if (remove) {
-                if (old.TargetPath == Python) File.Delete(Link);
-                return;
+        bool replace = File.Exists(Link);
+        string previous = replace ? ShortcutTarget(Link) : null;
+        if (remove) {
+            if (previous == Python) File.Delete(Link);
+            return;
+        }
+        string temp = Path.Combine(Home, Guid.NewGuid() + ".lnk");
+        CheckPath(temp);
+        bool saved = false;
+        try {
+            var link = (IShellLinkW)new ShellLink();
+            try {
+                link.SetPath(Python);
+                link.SetWorkingDirectory(App);
+                link.SetArguments(CpuArgs);
+                link.SetDescription(Marker);
+                link.SetIconLocation(Path.Combine(App, @"frontend\dist\favicon.ico"), 0);
+                ((IPersistFile)link).Save(temp, true);
+                saved = true;
+            } finally {
+                Marshal.ReleaseComObject(link);
+            }
+            if (ShortcutTarget(temp) != Python) throw new IOException("Invalid shortcut");
+            CheckPath(Link);
+            if (replace) {
+                if (ShortcutTarget(Link) != previous) throw new IOException("Shortcut changed");
+                File.Replace(temp, Link, null);
+            } else File.Move(temp, Link);
+            saved = false;
+        } finally {
+            if (saved) {
+                CheckPath(temp);
+                File.Delete(temp);
             }
         }
-        if (remove) return;
-        string temp = Path.Combine(Home, Guid.NewGuid() + ".lnk");
-        dynamic link = shell.CreateShortcut(temp);
-        link.TargetPath = Python;
-        link.WorkingDirectory = App;
-        link.Arguments = "-E -s -B -m factory.desktop";
-        link.Description = "AI Content Factory - Portable Beta";
-        link.IconLocation = Path.Combine(App, @"frontend\dist\favicon.ico") + ",0";
-        link.Save();
-        if (File.Exists(Link)) File.Replace(temp, Link, null);
-        else File.Move(temp, Link);
     }
 
     static void Manage(string action) {
@@ -88,8 +193,13 @@ internal static class Setup {
         using (var gate = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) {
             gate.ExclusiveAddressUse = true;
             gate.Bind(new IPEndPoint(IPAddress.Loopback, 4771));
-            using (var stream = File.OpenRead(Path.Combine(Kit, "Factory.zip"))) {
-                if (Hash(stream) != Digest) throw new InvalidDataException();
+            string payload = Path.Combine(Kit, "Factory.zip");
+            CheckPath(payload);
+            if (!File.Exists(payload))
+                throw new KitProblem("Рядом с Factory.exe не найден Factory.zip. Извлеките оба файла из одного комплекта и оставьте их рядом.");
+            using (var stream = File.OpenRead(payload)) {
+                if (Hash(stream) != Digest)
+                    throw new KitProblem("Factory.zip повреждён или от другой версии. Заново извлеките пару Factory.exe и Factory.zip из проверенного архива.");
                 stream.Position = 0;
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Read)) {
                     if (Directory.Exists(App) && !remove) {
@@ -103,7 +213,8 @@ internal static class Setup {
                             var current = scan.Pop();
                             CheckPath(current);
                             foreach (var path in Directory.GetFiles(current))
-                                if (!allowed.Contains(path)) throw new InvalidDataException();
+                                if (!allowed.Contains(path))
+                                    throw new KitProblem("В папке программы есть посторонние файлы. Сохраните прежнюю папку и распакуйте комплект в новую пустую папку.");
                             foreach (var dir in Directory.GetDirectories(current)) scan.Push(dir);
                         }
                     }
@@ -111,18 +222,20 @@ internal static class Setup {
                     var dirs = new HashSet<string>();
                     foreach (var entry in archive.Entries) {
                         var file = Target(entry);
-                        if (!File.Exists(file)) {
-                            if (remove) continue;
-                            if (!install) throw new FileNotFoundException();
+                        bool missing = !File.Exists(file);
+                        if (missing && remove) continue;
+                        if (missing && !install)
+                            throw new KitProblem("Установка не завершена. Закройте студию и нажмите «Установить и открыть» ещё раз.");
+                        string expected;
+                        using (var source = entry.Open()) expected = Hash(source);
+                        if (missing) {
                             Directory.CreateDirectory(Path.GetDirectoryName(file));
-                            using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
-                            using (var source = entry.Open()) source.CopyTo(output);
+                            using (var source = entry.Open()) WriteNewFile(file, source, entry.Length, expected);
                         }
-                        using (var actual = File.OpenRead(file))
-                        using (var expected = entry.Open()) {
-                            if (Hash(actual) != Hash(expected)) {
+                        using (var actual = File.OpenRead(file)) {
+                            if (actual.Length != entry.Length || Hash(actual) != expected) {
                                 if (remove) continue;
-                                throw new InvalidDataException();
+                                throw new KitProblem("Файл программы повреждён или изменён. Он сохранён. Не удаляйте данные. Установите комплект в новую пустую папку по инструкции START-RU.txt.");
                             }
                         }
                         owned.Add(file);
@@ -254,11 +367,14 @@ internal static class Setup {
                                 : useDiscovery ? "Подтвердите запуск Discovery. Ярлык Factory не включает поиск."
                                 : "Открываем студию с GPU. Ярлык Factory по-прежнему запускает режим CPU.";
                         } else {
+                            if (ShortcutTarget(Link) != Python) throw new IOException("Shortcut changed");
                             Process.Start(new ProcessStartInfo(Link) { UseShellExecute = true });
                             status.Text = "Открываем студию. Для повторного запуска используйте ярлык Factory в папке Factory Beta.";
                         }
                     } else status.Text = action == "remove" ? "Версия удалена. Данные и изменённые файлы сохранены."
                         : "Проверка пройдена. Файлы, Python, SQLite, FFmpeg и ffprobe доступны.";
+                } catch (KitProblem ex) {
+                    status.Text = ex.Message;
                 } catch (SocketException) {
                     status.Text = "Порт 4771 занят. Закройте запущенную студию и повторите.";
                 } catch (Exception ex) {

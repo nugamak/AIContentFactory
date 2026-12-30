@@ -256,7 +256,9 @@
 .review-video[data-playable=false] .review-video__tag:empty { display:none; }
 .review-video__empty:has(.btn) { padding:36px 12px 16px; }
 .review-video__empty .btn { min-height:44px; max-width:100%; white-space:normal; }
-.review-video__empty .btn[aria-busy=true] { cursor:progress; opacity:.65; }
+.review-master-check { align-self:start; }
+.review-master-check .btn { min-height:44px; }
+.review-master-check .btn[aria-busy=true], .review-video__empty .btn[aria-busy=true] { cursor:progress; opacity:.65; }
 @media(max-width:1000px) {
   .review-stage[data-mode=edit] .review-video:has(.review-video__empty .btn) {
     grid-column:1/-1; grid-row:auto; width:100%;

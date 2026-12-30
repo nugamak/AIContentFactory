@@ -18,6 +18,35 @@ def files(folder):
             yield path
 
 
+def frontend_notices(frontend):
+    """Keep installed notices even when the UI was built in another checkout."""
+    packages = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    notices = []
+    for name, spec in packages.items():
+        if not name.startswith("node_modules/"):
+            continue
+        folder = frontend / name
+        licenses = sorted(p for p in folder.glob("LICENSE*") if p.is_file())
+        if not (spec.get("dev") or spec.get("optional")):
+            manifest = folder / "package.json"
+            installed = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+            if installed.get("version") != spec["version"]:
+                raise SystemExit(f"Missing or mismatched {name}. Restore the locked frontend dependencies with npm ci.")
+            # The compiler shim refers to the React root MIT license, shipped by react.
+            shared = (
+                name == "node_modules/react-compiler-runtime" and spec["version"] == "1.0.0"
+                and spec.get("license") == packages.get("node_modules/react", {}).get("license") == "MIT"
+                and (frontend / "node_modules/react/LICENSE").is_file()
+            )
+            if (not shared and not licenses) or any(not p.stat().st_size for p in licenses):
+                raise SystemExit(f"Missing license for {name}. Restore the frontend dependencies and verify notices.")
+        for path in licenses:
+            notices.append((path, Path("notices") / name.removeprefix("node_modules/") / path.name))
+    if not notices:
+        raise SystemExit("No frontend notices found. Verify the frontend lockfile and installed packages.")
+    return notices
+
+
 def build(dest, ffmpeg, cycle_root=None, *, discovery=False):
     profile = None
     if cycle_root:
@@ -27,11 +56,12 @@ def build(dest, ffmpeg, cycle_root=None, *, discovery=False):
     if sys.platform != "win32" or sys.version_info[:2] != (3, 11) or sys.maxsize < 2**32:
         raise SystemExit("Use the standalone 64-bit Windows CPython 3.11 build with Tk")
     runtime = Path(sys.base_prefix).resolve(strict=True)
-    dest.mkdir(parents=True, exist_ok=False)
-    archive = dest / "Factory.zip"
     ui = ROOT / "frontend/dist"
     if not (ui / "index.html").is_file():
         raise SystemExit("Build the production frontend first")
+    notices = frontend_notices(ui.parent)
+    dest.mkdir(parents=True, exist_ok=False)
+    archive = dest / "Factory.zip"
     source = subprocess.check_output(["git", "ls-files", "-z", "--", "factory", "configs", "pyproject.toml"],
                                      cwd=ROOT).decode().split("\0")
     with tempfile.TemporaryDirectory(prefix="factory-stage-") as work:
@@ -67,13 +97,8 @@ def build(dest, ffmpeg, cycle_root=None, *, discovery=False):
                     add(path, Path("runtime/Lib/site-packages") / path.relative_to(deps))
             for name in ("bin/ffmpeg.exe", "bin/ffprobe.exe", "LICENSE", "README.txt"):
                 add(ffmpeg / name, "tools/ffmpeg/" + name)
-            for name in json.loads((ROOT / "frontend/package-lock.json").read_text())["packages"]:
-                if not name or not name.startswith("node_modules/"):
-                    continue
-                folder = ROOT / "frontend" / name
-                for path in folder.glob("LICENSE*"):
-                    if path.is_file():
-                        add(path, Path("notices") / name.removeprefix("node_modules/") / path.name)
+            for path, name in notices:
+                add(path, name)
             z.writestr("runtime/python311._pth", ".\nDLLs\nLib\n..\nimport site\n")
             if profile:
                 z.writestr(MANIFEST, profile)

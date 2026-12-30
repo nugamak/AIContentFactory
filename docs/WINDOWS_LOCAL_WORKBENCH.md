@@ -52,7 +52,41 @@ For an update, back up **Factory Beta/data**, keep the earlier kit, replace the 
 
 **Удалить версию** removes matching program files of this exact kit after confirmation. Other versions, modified files and data remain. Keep each kit to manage its version. The setup files themselves can then be removed. No Windows service or startup task is installed.
 
+### Recovering a closed beta after interrupted extraction
+
+Close setup and the studio. Keep a complete backup of the closed folder, including
+`Factory Beta/data`, the original kit and all program directories. Work on a separate
+copy. Check the trusted kit receipt, free space and the instructions for that release.
+Never run a partial file, use a temporary file as a replacement or merge profiles.
+
+* **Missing program file.** Retry **Установить и открыть** from the verified pair
+  in the same folder. Leave any `.unpack-*.tmp` remnants alone.
+* **An older installer left a truncated file in its final location.** A retry of
+  that version can fail with `InvalidDataException`. This code alone does not
+  establish the cause. If a compatible newer kit is approved and has a different
+  program directory, follow the update procedure above. It installs alongside the
+  incomplete directory and keeps the same data root.
+* **Same release, verified interruption only (operator recovery).** On the closed
+  working copy, identify the affected `Factory Beta/app-<digest>` by the first
+  12 lowercase hex digits of the verified **inner** `Factory.zip` SHA-256. Confirm
+  the interruption, the exact partial prefix and the other installed bytes against
+  that archive. Preserve the entire affected program directory by renaming it to a
+  new unused sibling name. Leave `data` in place. Start the same verified
+  `Factory.exe` beside its matching archive and select **Установить и открыть**.
+  Avoid the old shortcut until setup completes. Never downgrade a migrated profile.
+
+If the directory is uncertain, contains other changes or links, or the data is
+damaged, stop. Keep the original and follow the release's clean-folder instructions
+or contact support. After a successful retry, check the project revisions, open the
+saved Review items and compare the downloaded masters with their original hashes
+before accepting the copy. A blank new profile does not demonstrate recovery.
+
 ### Building for internal acceptance
+
+Keep the locked frontend dependencies next to the built UI until packaging is
+complete. The Windows builder copies notices from `frontend/node_modules`.
+When moving a built `dist` between identical checkouts, restore the matching
+dependencies with `npm ci --offline` in `frontend` before building the kit.
 
 Use a clean checkout, a trusted standalone Windows x64 CPython 3.11 with Tcl/Tk, the offline uv cache matching uv.lock and .NET Framework csc. Build the production UI from the lockfile first. Run `python tools/windows_beta/build.py <new-output-folder> <trusted-ffmpeg-build-root>`. The FFmpeg folder supplies bin/ffmpeg.exe, bin/ffprobe.exe, LICENSE and README.txt. Only tracked Factory and seed files, built frontend, runtime, locked base plus editing dependencies, notices and those four FFmpeg files are staged. Do not commit the kit. This local build is for the owner's own machine. Validate signing, bundled component notices and corresponding source obligations for the GPL FFmpeg build before any redistribution.
 
