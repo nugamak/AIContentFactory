@@ -13,44 +13,50 @@ const f = reviewFixture();
 const approve = (page: Page) => page.getByRole("button", { name: "Approve master", exact: true });
 const hint = (page: Page) => page.locator(".review-approval-guidance");
 
+async function pinnedReview(page: Page, ru: boolean, failFirstMedia = false) {
+  const data = fixtureResponses();
+  const render = { state: "READY", artifact_id: "original", edit_version_id: f.edit.version!.id };
+  const inbox = data["/api/accounts/gaming/review/inbox"] as { runs: { items: unknown[] }[] };
+  inbox.runs[0]!.items[0] = { ...f.item, kind: "WHOLE_COMPOSITION", approval_render: render };
+  data["/api/ui/preferences"] = { language: ru ? "ru" : "en" };
+  const url = "/a/gaming/review?run=fixture-run&clip=" + f.item.id +
+    "&exportEdit=" + render.edit_version_id + "&exportMaster=original";
+  const src = f.path + "/approval-renders/original";
+  const writes: string[] = [], sources: string[] = [];
+  await page.setViewportSize({ width: ru ? 320 : 1440, height: 900 });
+  await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), ru ? "ru" : "en");
+  await page.route("**/api/**", route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") { writes.push(path); return route.abort(); }
+    if (path === f.path + "/approval-render") return route.fulfill({ json: { item_version: 1, approval_render: render } });
+    if (path.startsWith(f.path + "/approval-renders/")) {
+      sources.push(path);
+      return route.fulfill(failFirstMedia && sources.length === 1 ? { status: 503 } : { contentType: "audio/wav", body: media });
+    }
+    return route.fulfill(path in data ? { json: data[path] } : { status: 404 });
+  });
+  const player = page.locator(".review-video video");
+  const decision = page.getByRole("button", { name: ru ? "Одобрить master" : "Approve master", exact: true });
+  return { url, src, player, decision, writes, sources, render };
+}
+
 for (const outcome of ["ru", "en", "replaced", "denied"]) {
   test("FIXTURE retry an exact master after a media failure · " + outcome, async ({ page }) => {
     const ru = outcome === "ru";
-    await page.setViewportSize({ width: ru ? 320 : 1440, height: 900 });
-    const data = fixtureResponses();
-    data["/api/ui/preferences"] = { language: ru ? "ru" : "en" };
-    const inbox = data["/api/accounts/gaming/review/inbox"] as { runs: { items: unknown[] }[] };
-    const render = { state: "READY", artifact_id: "original", edit_version_id: f.edit.version!.id };
-    inbox.runs[0]!.items[0] = { ...f.item, kind: "WHOLE_COMPOSITION", approval_render: render };
-    const url = "/a/gaming/review?run=fixture-run&clip=" + f.item.id +
-      "&exportEdit=" + f.edit.version!.id + "&exportMaster=original";
-    const src = f.path + "/approval-renders/original";
-    const writes: string[] = [], sources: string[] = [];
+    const { url, src, player, decision, writes, sources, render } = await pinnedReview(page, ru, true);
     let checking = false, checks = 0, release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), ru ? "ru" : "en");
-    await page.route("**/api/**", async route => {
-      const req = route.request(), path = new URL(req.url()).pathname;
-      if (req.method() !== "GET") { writes.push(path); return route.abort(); }
-      if (path === f.path + "/approval-render") {
-        if (checking) {
-          checks++;
-          await gate;
-          if (outcome === "denied") return route.fulfill({ status: 403, json: {} });
-          if (outcome === "replaced") render.artifact_id = "other";
-        }
-        return route.fulfill({ json: { item_version: 1, approval_render: render } });
+    await page.route("**" + f.path + "/approval-render", async route => {
+      if (checking) {
+        checks++;
+        await gate;
+        if (outcome === "denied") return route.fulfill({ status: 403, json: {} });
+        if (outcome === "replaced") render.artifact_id = "other";
       }
-      if (path.startsWith(f.path + "/approval-renders/")) {
-        sources.push(path);
-        return route.fulfill(sources.length === 1 ? { status: 503 } : { contentType: "audio/wav", body: media });
-      }
-      return route.fulfill(path in data ? { json: data[path] } : { status: 404 });
+      return route.fallback();
     });
     await page.goto(url);
-    const player = page.locator(".review-video video");
     const retry = page.getByRole("button", { name: ru ? "Загрузить снова" : "Retry loading", exact: true });
-    const decision = page.getByRole("button", { name: ru ? "Одобрить master" : "Approve master", exact: true });
     const download = page.locator(".review-player-panel a[download]");
     await expect(page.locator(".review-video__empty")).toBeVisible();
     await expect(download).toHaveCount(0);
@@ -89,6 +95,124 @@ for (const outcome of ["ru", "en", "replaced", "denied"]) {
     expect(writes).toEqual([]);
   });
 }
+
+for (const lang of ["ru", "en"]) {
+  test("FIXTURE pinned Review keeps the player on repeated selection · " + lang, async ({ page }) => {
+    const ru = lang === "ru";
+    const { url, src, player, decision, writes, sources } = await pinnedReview(page, ru);
+    await page.goto(url);
+    await expect(player).toHaveAttribute("src", src);
+    const original = await player.elementHandle();
+    const position = await player.evaluate(async element => {
+      const v = element as HTMLVideoElement;
+      v.muted = true;
+      await v.play();
+      await new Promise<void>(resolve => v.addEventListener("timeupdate", () => resolve(), { once: true }));
+      v.pause();
+      return v.currentTime;
+    });
+    expect(position).toBeGreaterThan(0);
+    await expect(decision).toBeEnabled();
+    const clips = page.locator(".review-clips-toggle");
+    const selected = page.locator(".review-clip.is-selected");
+    if (ru) await clips.press("Enter");
+    await selected.press("Enter");
+    await expect(page).toHaveURL(url);
+    await expect(ru ? clips : selected).toBeFocused();
+    if (ru) await expect(clips).toHaveAttribute("aria-expanded", "false");
+    else await page.locator(".review-filters [aria-pressed=true]").press("Enter");
+    await expect(page).toHaveURL(url);
+    await expect(decision).toBeEnabled();
+    expect(await original.evaluate(element => {
+      const v = element as HTMLVideoElement;
+      return [v.isConnected, v.paused, v.currentTime];
+    })).toEqual([true, true, position]);
+    expect(sources).toEqual([src]);
+    if (ru) await clips.press("Enter");
+    await page.locator(".review-clip").nth(1).press("Enter");
+    await expect(page).toHaveURL("/a/gaming/review?run=fixture-run&clip=fixture-clip-1");
+    await expect(page.locator(".review-player-panel a[download]")).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test("FIXTURE pinned Review retries a failed status read once · " + lang, async ({ page }) => {
+    const ru = lang === "ru";
+    const { url, src, player, decision, writes, sources } = await pinnedReview(page, ru);
+    const retry = page.getByRole("button", { name: ru ? "Проверить сейчас" : "Check now" });
+    let requests = 0, release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**" + f.path + "/approval-render", async route => {
+      if (++requests === 1) return route.fulfill({ status: 503, json: { detail: "PRIVATE_FAILURE" } });
+      await pending;
+      return route.fallback();
+    });
+    try {
+      await page.goto(url);
+      await expect(retry).toBeEnabled();
+      await expect(page.locator("body")).not.toContainText("PRIVATE_FAILURE");
+      await expect(player).toHaveCount(0);
+      await expect(decision).toHaveCount(0);
+      await retry.press("Enter");
+      await expect(retry).toHaveAttribute("aria-busy", "true");
+      await retry.press("Enter");
+      await expect.poll(() => requests).toBe(2);
+      expect(sources).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (!ru) await page.locator(".review-run select").focus();
+    } finally { release(); }
+    await expect(player).toHaveAttribute("src", src);
+    await expect(ru ? player : page.locator(".review-run select")).toBeFocused();
+    await expect(decision).toBeDisabled();
+    await expect(page).toHaveURL(url);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("FIXTURE pinned Review rechecks after playback and keeps mobile history focus", async ({ page }) => {
+  const { url, src, player, decision, writes, sources } = await pinnedReview(page, true);
+  let fail = false;
+  await page.route("**" + f.path + "/approval-render", route =>
+    fail ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+  await page.goto(url);
+  await player.evaluate(element => (element as HTMLVideoElement).play());
+  await expect(decision).toBeEnabled();
+  const history = page.locator(".review-view-tabs [role=tab]").last();
+  await history.press("Enter");
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  fail = true;
+  const retry = page.getByRole("button", { name: "Проверить сейчас" });
+  await expect(retry).toBeVisible();
+  await expect(player).toHaveCount(0);
+  await expect(page.locator(".review-player-panel a[download]")).toHaveCount(0);
+  await retry.focus();
+  fail = false;
+  // The normal status poll can also resolve the failure. No click is needed.
+  await expect(history).toBeFocused();
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  await expect(decision).toBeDisabled();
+  await expect(player).toHaveAttribute("src", src);
+  await expect(page).toHaveURL(url);
+  expect(sources.every(path => path === src)).toBe(true);
+  expect(writes).toEqual([]);
+});
+
+test("FIXTURE pinned Review cannot substitute a different master after a failed check", async ({ page }) => {
+  const { url, player, writes, sources, render } = await pinnedReview(page, false);
+  let fail = true;
+  await page.route("**" + f.path + "/approval-render", route =>
+    fail ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+  await page.goto(url);
+  const retry = page.getByRole("button", { name: "Check now" });
+  await expect(retry).toBeVisible();
+  render.artifact_id = "replacement";
+  fail = false;
+  await retry.press("Enter");
+  await expect(page.getByText(/selected edit or master is unavailable/)).toBeFocused();
+  await expect(player).toHaveCount(0);
+  await expect(page.locator(".review-player-panel a[download]")).toHaveCount(0);
+  expect(sources).toEqual([]);
+  expect(writes).toEqual([]);
+});
 
 async function setup(page: Page, state = "READY", mismatch = false) {
   const data = fixtureResponses();
