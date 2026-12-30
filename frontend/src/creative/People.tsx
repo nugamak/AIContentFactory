@@ -76,7 +76,10 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
   })}
   return <section className="creative-panel">
     <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select ref={picker} value={version?id:""} disabled={busy} onChange={e=>e.target.value?open(e.target.value):fresh()}>
-      <option value="">{t("Новый персонаж","New character")}</option>{lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}</select></label>
+      <option value="">{t("Новый персонаж","New character")}</option>
+      {lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>
+        {d.id===id && !editing ? person.name+" · v"+version : d.name+" · v"+d.version}
+      </option>)}</select></label>
       <button disabled={busy} onClick={fresh}>{t("Создать персонажа","Create character")}</button>
       {version>0 && !editing && <button disabled={busy} onClick={()=>{setEditing(true);setRetry(null);setMessage("");}}>{t("Новая версия персонажа","New character version")}</button>}</div>
     <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):t("Версия зафиксирована","Identity Locked")) :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>

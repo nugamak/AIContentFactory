@@ -104,9 +104,17 @@ async function setup(page:Page) {
 
 test("FIXTURE a denied refresh closes the library until a fresh authorized read", async ({page})=>{
   const {log,save}=await setup(page);
-  await page.route("**"+root,route=>route.fulfill({status:403,json:{detail:"PRIVATE_READ_DETAIL"}}),{times:1});
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  const denied={status:403,json:{detail:{message:"PRIVATE_READ_DETAIL"}}};
+  await page.route("**"+root,async route=>{await pending;await route.fulfill(denied);},{times:1});
+  await page.route("**"+root+"/documents/character/*",route=>route.fulfill(denied),{times:1});
   await save.press("Enter");
   const alert=page.locator(".creative-studio").getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).not.toContainText("PRIVATE_READ_DETAIL");
+  await expect(alert).toContainText("Check your account access");
+  release();
   await expect(alert).toContainText("Character v1 saved.");
   await expect(alert).toContainText("Check your account access");
   await expect(alert).not.toContainText("PRIVATE_READ_DETAIL");
@@ -119,6 +127,34 @@ test("FIXTURE a denied refresh closes the library until a fresh authorized read"
   ])}),{times:1});
   await page.getByRole("button",{name:"Reload library"}).press("Enter");
   await expect(lead).toHaveValue(log.actor.id);
+  expect(log.writes).toHaveLength(1);
+  expect(log.problems).toEqual([]);
+});
+
+test("FIXTURE a newer character summary never relabels a locked revision or repins the storyboard", async ({page})=>{
+  const {log,save}=await setup(page);
+  const panel=people(page);
+  await panel.getByLabel("Local voice").selectOption("piper-denis-ru/1");
+  await save.press("Enter");
+  const retry=panel.getByRole("button",{name:"Refresh list"});
+  await expect(retry).toBeVisible();
+  await page.route("**"+root,route=>route.fulfill({json:library([
+    {kind:"character",id:log.actor.id,name:"Newer name",version:2},
+  ])}),{times:1});
+  await retry.press("Enter");
+  const picker=panel.getByLabel("Saved characters");
+  await expect(picker).toBeEnabled();
+  await expect(picker.locator("option:checked")).toHaveText("Gaming character · v1");
+  await expect(panel.getByLabel("Character name")).toHaveValue("Gaming character");
+  await expect(panel.getByLabel("Local voice")).toHaveValue("piper-denis-ru/1");
+  await expect(save).toBeDisabled();
+  await page.getByRole("button",{name:"Storyboard",exact:true}).click();
+  const lead=page.getByRole("combobox",{name:"Character and version",exact:true});
+  const version=page.getByRole("combobox",{name:"Primary character version"});
+  await expect(lead).toHaveValue(log.actor.id);
+  await expect(lead.locator("option:checked")).toHaveText("Gaming character");
+  await expect(version).toHaveValue("1");
+  await expect(version.locator("option")).toHaveCount(2);
   expect(log.writes).toHaveLength(1);
   expect(log.problems).toEqual([]);
 });

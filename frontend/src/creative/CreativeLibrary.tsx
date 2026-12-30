@@ -148,7 +148,14 @@ function Studio({slug}:{slug:string}) {
     const cancel=new AbortController();
     Promise.all(pointers.map(p=>api<Revision<Person>>(root+"/documents/character/"+p.id+"?version="+p.version,"GET",undefined,{signal:cancel.signal})))
       .then(rows=>{if(!cancel.signal.aborted)setCast(rows)})
-      .catch(e=>{if(!cancel.signal.aborted)setProblem(String(e))});
+      .catch(error=>{
+        if(cancel.signal.aborted)return;
+        const hint=error instanceof ApiError && [401,403].includes(error.status)
+          ? t("Версия персонажа недоступна. Проверьте доступ к аккаунту.","Character version unavailable. Check your account access.")
+          : t("Не удалось загрузить выбранную версию персонажа.","Could not load the selected character version.");
+        // A parallel list read may already have reported a confirmed save.
+        setProblem(current=>current || hint);
+      });
     return ()=>cancel.abort();
   },[root,pointers,libraryAvailable]);
   useEffect(()=>{const cancel=new AbortController();
@@ -386,6 +393,9 @@ function Studio({slug}:{slug:string}) {
         const pointer = plan[key];
         const characters = lib.documents.filter(d => d.kind === "character");
         const selectedActor = characters.find(d => d.id === pointer?.id);
+        const pinnedName = pointer && selectedActor && selectedActor.version !== pointer.version
+          ? cast.find(r=>r.id===pointer.id && r.version===pointer.version)?.payload.name ?? t("Выбранная версия","Selected revision")
+          : selectedActor?.name;
         const otherRole = key === "character" ? plan.second_character : plan.character;
         return <Fragment key={key}>
           <label>{key === "character" ? t("Персонаж и версия","Character and version") : t("Второй персонаж","Second character")}
@@ -394,7 +404,7 @@ function Studio({slug}:{slug:string}) {
               selectActor(key, actor ? {id:actor.id, version:actor.version} : null);
             }}>
               <option value="">{t("Не выбран","None selected")}</option>
-              {characters.map(d => <option value={d.id} key={d.id} disabled={d.id === otherRole?.id}>{d.name}</option>)}
+              {characters.map(d => <option value={d.id} key={d.id} disabled={d.id === otherRole?.id}>{d===selectedActor ? pinnedName : d.name}</option>)}
             </select>
           </label>
           {selectedActor && pointer && <label>
