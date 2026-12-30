@@ -147,15 +147,16 @@ test("folded groups keep board numbers and reveal the exact step on a keyboard j
   await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
 });
 
-for (const language of ["ru", "en"]) {
-  test(language + " fits a tall draft and finds a repeated step by number without adding a node", async ({page}) => {
+for (const language of ["ru", "en"]) for (const count of [100, 500]) {
+  test(language + " fits a tall draft and finds a repeated step by number without adding a node · " + count, async ({page}) => {
+    if (count === 500) await page.setViewportSize({width: 1280, height: 720});
     const ru = language === "ru";
     const key = "factory.workflow.preview.v1.test-gaming";
-    const saved = await page.evaluate(({key, language}) => {
+    const saved = await page.evaluate(({key, language, count}) => {
       localStorage.setItem("wf.mode", "pro");
       localStorage.setItem("wf.lang", language);
       // Same row spacing as Arrange nodes. This is a local layout, not a runnable graph.
-      const nodes = Array.from({length: 100}, (_, i) => ({
+      const nodes = Array.from({length: count}, (_, i) => ({
         id: "node-" + i, kind: "script", position: {x: 0, y: i * 248}, note: "", setting: "",
       }));
       const flow = {id: "long", name: "Long", updated: new Date().toISOString(), preset: "blank",
@@ -163,11 +164,18 @@ for (const language of ["ru", "en"]) {
       const draft = JSON.stringify({current: flow.id, items: [flow]});
       localStorage.setItem(key, draft);
       return draft;
-    }, {key, language});
+    }, {key, language, count});
     await page.goto(path + "?view=board");
     await button(page, ru ? "Вместить схему" : "Fit view").click();
     const nodes = page.locator(".react-flow__node");
-    await expect(nodes).toHaveCount(100);
+    await expect(nodes).toHaveCount(count);
+    await expect.poll(() => nodes.evaluateAll(items => {
+      const canvas = items[0].closest(".react-flow")!.getBoundingClientRect();
+      return items.filter(item => {
+        const box = item.getBoundingClientRect();
+        return box.top >= canvas.top && box.bottom <= canvas.bottom;
+      }).length;
+    })).toBe(count);
     await expect(nodes.first()).toBeInViewport({ratio: .95});
     await expect(nodes.last()).toBeInViewport({ratio: .95});
     const picker = button(page, ru ? "Узлы" : "Nodes");
@@ -177,12 +185,12 @@ for (const language of ["ru", "en"]) {
     const title = ru ? "Сценарий" : "Script";
     await search.fill(title);
     await expect(results.first()).toHaveAccessibleName("01 " + title);
-    await search.fill(ru ? "№ 100" : "#100");
+    await search.fill((ru ? "№ " : "#") + count);
     await expect(results).toHaveCount(1);
-    await expect(results).toHaveAccessibleName("100 " + title);
+    await expect(results).toHaveAccessibleName(count + " " + title);
     await search.press("Enter");
     await expect(picker).toBeFocused();
-    await expect(page.locator(".wf-tile.picked small")).toHaveText("100");
+    await expect(page.locator(".wf-tile.picked small")).toHaveText(String(count));
     await expect(page.locator(".wf-tile.picked")).toBeInViewport({ratio: .95});
     await expect(page.locator(".wf-camera button").nth(1)).toHaveText("100%");
     expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(saved);

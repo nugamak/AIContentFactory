@@ -405,7 +405,8 @@ function Canvas(props: BoardProps) {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onlyRenderVisibleElements={g.nodes.length>36 && zoom>detailZoom}
-        minZoom={.005}
+        // A 500-step column spans ~124,000px before the Fit view margins.
+        minZoom={.001}
         nodesDraggable={navigation.nodesDraggable && !readOnly}
         onNodesChange={(batch) => changes(batch.toArray())}
         onNodeClick={(e, n) => {
