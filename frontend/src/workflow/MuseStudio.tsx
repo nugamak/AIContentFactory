@@ -276,10 +276,11 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
         <div className="stack">
           {external ? <span>{t("Запрос в Meta. Оценка ", "Meta request. Estimate ")}{metaEstimate(locale)}.
             {t(" Фактическая сумма не подтверждена.", " Actual charge unconfirmed.")}</span> :
-          (!doc || row) && <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается. При успехе в Review появится цветовой тест со звуком, 15 секунд, 720 × 1280.",
-            "Offline simulation without keys. No model runs. A successful test sends a 15-second colour test with sound to Review, 720 × 1280.") :
-            t("Имитация без сети. При успехе вы получите цветовой тест со звуком, 15 секунд, 720 × 1280. Описание на него не влияет.",
-            "Offline simulation. A successful test produces a colour test with sound, independent of the prompt. 15 seconds, 720 × 1280.")}</span>}
+          (!doc || row) && <span>{server ? t("Локальная имитация без сети и ключей. Модель не запускается.",
+            "Offline simulation without keys. No model runs.") :
+            t("Имитация без сети. Описание не влияет на видео.", "Offline simulation. The prompt does not affect the video.")}{" "}
+            {t("Исходник — цветовой тест со звуком, 15 секунд, 720 × 1280. После успешной сборки мастер в Review — 1080 × 1920.",
+              "The source is a 15-second colour test with sound at 720 × 1280. After rendering, the master in Review is 1080 × 1920.")}</span>}
           {(invalid || error) && <div className="stack-sm">
             <span role="alert">{problem()}</span>
             {!invalid && <div><Button disabled={current.isFetching || sending} onClick={recover}>

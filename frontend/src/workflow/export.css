@@ -55,7 +55,10 @@
 .account-head:has(+ .export-studio) { margin: 12px 16px 0; }
 .muse-studio { max-width: 920px; padding-block-start: 16px; }
 .muse-studio .card__head { flex-wrap: wrap; }
-.muse-studio .card__title, .muse-studio .card__meta { white-space: normal; overflow-wrap: anywhere; }
+.muse-studio .card__title, .muse-studio .card__title .truncate, .muse-studio .card__meta {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .muse-studio .btn { max-width: 100%; }
 .video-workflows .card__title .truncate {
   white-space: normal;
