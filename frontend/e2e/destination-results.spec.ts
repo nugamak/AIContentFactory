@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureResponses } from "./fixtures/review-r409";
 
-async function open(page: Page, width: number, lang: string, wrongAccount=false, variants=false) {
+async function open(page: Page, width: number, lang: string, wrongAccount=false, variants=false,
+  ready?: (route: Route, data: unknown) => Promise<void>) {
   const fixtures = fixtureResponses();
   const reads: string[] = [], writes: string[] = [];
   fixtures["/api/ui/preferences"] = {language:lang};
@@ -47,6 +48,7 @@ async function open(page: Page, width: number, lang: string, wrongAccount=false,
     const req=route.request(), path=new URL(req.url()).pathname;
     if(req.method()!=="GET") writes.push(path);
     if(path.includes("/approval-renders/")) reads.push(path);
+    if(ready && path.endsWith("/social/ready-videos"))return ready(route,fixtures[path]);
     return route.fulfill(path in fixtures ? {json:fixtures[path]} : {status:404,json:{}});
   });
   await page.addInitScript(l=>localStorage.setItem("aicf.lang",l),lang);
@@ -102,6 +104,64 @@ test("FIXTURE foreign profile summary is never rendered",async({page})=>{
   await expect(page.getByText("Destinations unavailable")).toBeVisible();
   await expect(page.locator(".dest-video")).toHaveCount(0);
   expect(reads).toEqual([]);
+});
+
+for (const [width,lang] of [[320,"ru"],[1440,"en"]] as const) {
+  test("FIXTURE retry just the ready videos read with the keyboard · "+lang, async ({page})=>{
+    let calls=0, release!:()=>void;
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    const {reads,writes}=await open(page,width,lang,false,false,async(route,data)=>{
+      if(++calls===1)return route.fulfill({status:503,json:{}});
+      await hold;
+      return route.fulfill({json:data});
+    });
+    const host=page.locator(".destinations");
+    const retry=host.getByRole("button",{name:lang==="ru"?"Повторить":"Try again"});
+    try {
+      await expect(retry).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+      await retry.press("Enter");
+      await expect(retry).toHaveAttribute("aria-busy","true");
+      await page.keyboard.press("Enter");
+      await expect(retry).toBeFocused();
+      if(lang==="en")await host.locator("header a").focus();
+    } finally {release();}
+    await expect(host.locator(".dest-video").first()).toBeVisible();
+    await expect(lang==="ru"?host.locator(".dest-content"):host.locator("header a")).toBeFocused();
+    expect(calls).toBe(2);
+    expect(reads).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("FIXTURE a denied refresh removes the exact preview and never auto-reopens it",async({page})=>{
+  await page.clock.install();
+  let calls=0;
+  const {reads,writes}=await open(page,1440,"en",false,true,(route,data)=>
+    ++calls===2?route.fulfill({status:403,json:{}}):route.fulfill({json:data}));
+  const host=page.locator(".destinations");
+  const card=host.locator(".dest-video").nth(1);
+  await card.press("Enter");
+  const review=host.locator('.dest-links a[href*="exportEdit=edit-2"]');
+  await expect(review).toBeVisible();
+  await expect.poll(()=>reads.length).toBeGreaterThan(0);
+  await review.focus();
+  await page.clock.fastForward(30_500);
+  const retry=host.getByRole("button",{name:"Try again"});
+  await expect(retry).toBeFocused();
+  await expect(host.getByRole("alert")).toContainText("Check your access");
+  await expect(host.locator(".dest-video,.dest-viewer")).toHaveCount(0);
+  const before=reads.length;
+  await retry.press("Enter");
+  await expect(host.locator(".dest-content")).toBeFocused();
+  await expect(card).toHaveAttribute("aria-expanded","false");
+  await expect(host.locator(".dest-viewer")).toHaveCount(0);
+  expect(reads).toHaveLength(before);
+  expect(calls).toBe(3);
+  await card.press("Enter");
+  await expect(review).toHaveAttribute("href",
+    "/a/gaming/review?run=run&clip=item-first&exportEdit=edit-2&exportMaster=first");
+  expect(writes).toEqual([]);
 });
 
 for (const lang of ["ru","en"]) {
