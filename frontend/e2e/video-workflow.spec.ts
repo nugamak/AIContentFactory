@@ -104,11 +104,15 @@ for (const { language, scheduled, connection } of [
     await button(ru ? "Сохранить видеосхему" : "Save video workflow").click();
     await page.getByRole("link", { name: ru ? "Открыть сохранённую версию" : "Open saved version" }).press("Enter");
     await expect(page).toHaveURL(target);
-    await expect(page.getByText(prompt, { exact: true })).toBeVisible();
-    await expect(page.getByText(model, { exact: true })).toBeVisible();
+    // React Router can update the URL before the editor and its textarea unmount.
+    // Wait for the saved version, then assert both values on that version only.
+    await expect(page.locator("#workflow-main")).toHaveCount(0);
+    const savedView = page.locator("main.export-studio");
+    await expect(savedView.getByRole("heading", { name: prompt, exact: true })).toBeVisible();
+    await expect(savedView.getByText(model, { exact: true })).toBeVisible();
     if (scheduled) {
       await page.setViewportSize({width:320,height:740});
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     }
     const consent = page.getByLabel(ru ? "Подтверждаю один запуск MOCK" : "I confirm one MOCK run");
     if (scheduled) {
