@@ -104,9 +104,14 @@ for (const read of ["approval-render", "edit"]) {
     await page.goto(url);
     await expect(download).toHaveAttribute("href", src);
     await expect.poll(() => sources).toEqual([src]);
+    const original = await player.elementHandle();
     if (!deny) await page.locator(".review-clips-toggle").press("Enter");
     await page.locator(".review-clip").nth(1).press("Enter");
     await expect(page).toHaveURL("/a/gaming/review?run=fixture-run&clip=fixture-clip-1");
+    // History can update before React commits the second clip. Otherwise the held
+    // GET can be a background poll from the still-mounted original player.
+    await expect(page.locator(".review-editor")).toHaveAttribute("aria-label", reviewFixture(1).item.label!);
+    expect(await original.evaluate(element => element.isConnected)).toBe(false);
 
     // Keep the SPA cache alive. A full reload would hide the stale-player regression.
     let release!: () => void, reads = 0;
@@ -119,6 +124,7 @@ for (const read of ["approval-render", "edit"]) {
     try {
       await page.goBack();
       await expect(page).toHaveURL(url);
+      await expect(page.locator(".review-clip").first()).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => reads).toBe(1);
       expect(await player.count()).toBe(0);
       expect(await download.count()).toBe(0);
