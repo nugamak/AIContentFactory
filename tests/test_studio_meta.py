@@ -146,6 +146,9 @@ def run_once(folder, job, scenario):
             return httpx.Response(200, content=raw, headers={"content-type": "video/mp4"})
         if scenario == "pending":
             return httpx.Response(200, json=ACK)
+        if scenario == "completed_without_size":
+            # VideoResource.size is optional even after the job finishes.
+            return httpx.Response(200, json=dict(ACK, status="completed", completed_at=1700000100))
         return httpx.Response(200, json=dict(ACK, status="completed", size="720x1280",
                                              prompt="sample", completed_at=1700000100))
 
@@ -222,7 +225,7 @@ def test_account_bound_recovery(rehearsal, tmp_path, memory_keyring, scenario):
             assert snapshot["state"] == "FAILED" and snapshot["counts"]["create"] == 0, snapshot
     if scenario == "pending":
         time.sleep(15)
-        restart(settings, job, "completed")
+        restart(settings, job, "completed_without_size")
         render(settings, db)
         restart(settings, job, "completed")
     with TestClient(create_app(settings)) as api:

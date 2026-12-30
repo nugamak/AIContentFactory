@@ -219,6 +219,7 @@ def test_terminal_error_for_this_operation_does_not_authorize_another_post(tmp_p
 def test_invalid_or_mismatched_metadata_never_downloads(tmp_path):
     for change in (dict(type="other"), dict(created_at=True), dict(model="other"), dict(object="bad"),
                    dict(id="video_other"), dict(prompt="changed"), dict(size="1280x720"), dict(seconds=15),
+                   dict(size=None), dict(size=""),
                    dict(status="failed", error={"code": "service_overloaded", "retryable": True}),
                    dict(error={"message": TOKEN})):
         def handle(request):
@@ -228,6 +229,35 @@ def test_invalid_or_mismatched_metadata_never_downloads(tmp_path):
         with pytest.raises(muse.ResultError) as err:
             receive(client(handle), tmp_path)
         assert type(err.value) is muse.ResultError
+
+
+def test_missing_meta_size_still_requires_full_media_validation(tmp_path):
+    tools = tools_or_skip(Settings())
+    landscape = tmp_path / "landscape.mp4"
+    generated = ffmpeg.run(tools.ffmpeg, [
+        "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=s=1280x720:r=24",
+        "-f", "lavfi", "-i", "anullsrc=r=48000", "-t", "15", "-c:v", "libx264",
+        "-threads", "2", "-preset", "ultrafast", "-c:a", "aac", "-n", str(landscape)])
+    assert generated.ok, generated.stderr
+    done = dict(ACK, status="completed")
+    seen = []
+
+    def handle(request):
+        seen.append((request.method, str(request.url)))
+        if request.url.path.endswith("/content"):
+            return httpx.Response(200, headers={"Content-Type": "video/mp4"}, content=landscape.read_bytes())
+        return httpx.Response(200, json=done)
+
+    with pytest.raises(muse.MediaMismatch):
+        receive(client(handle), tmp_path, probe=tools.ffprobe)
+    assert seen == [("GET", URL + "/" + OP), ("GET", URL + "/" + OP + "/content")]
+    assert list(tmp_path.iterdir()) == [landscape]
+
+    # The mock contract still requires explicit dimensions in its status.
+    seen.clear()
+    with pytest.raises(muse.ResultError, match="MUSE_RESULT_MISMATCH"):
+        receive(muse.MuseVideo(httpx.MockTransport(handle)), tmp_path, probe=tools.ffprobe)
+    assert seen == [("GET", "https://muse.invalid/v1/videos/" + OP)]
 
 
 @pytest.mark.parametrize("bad", ["redirect", "too_big", "signature", "fake", "slow"])
