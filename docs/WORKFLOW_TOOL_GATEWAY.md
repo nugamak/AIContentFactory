@@ -1,4 +1,4 @@
-# Inspect one saved Studio episode
+# Inspect a saved Studio episode and check one scene skill
 
 This is the in-process READ boundary for [§147C](MASTER_PROMPT.md#147c-tool-gateway-and-mcp).
 It reads one saved [Studio topic graph](WORKFLOW_CONTRACT.md#n-saved-topic-graph-to-local-review)
@@ -39,11 +39,11 @@ summary = reader.call("inspect_studio_episode", {
 })
 ~~~
 
-Only these three fields are tool arguments. Use the saved episode version,
+Only these three fields are episode tool arguments. Use the saved episode version,
 not the graph canvas revision or storyboard version. The host must discard
 the reader when its authorization changes.
 
-## Verified output
+## Verified episode output
 
 One database read transaction resolves the active account, checks the
 pinned episode and board, and loads the frozen plan with the existing
@@ -57,6 +57,40 @@ cue groups actually present and counts Director warnings. It does not expose
 the prompts, cue text, notes, names, credentials, rights evidence, files,
 job IDs or commands. Only fixed ToolError codes cross the boundary.
 
+## Check one selected shot for the Director
+
+The [scene editor](WORKFLOW_CONTRACT.md#g-scene-editor-skill) saves a reusable
+instruction. The Director can check whether its exact version still applies
+to the selected shot without receiving the instruction, creating an edit
+proposal, or starting a model. This requires a second, separately approved
+READ manifest. The default `manifest()` and its original episode grant are
+unchanged. Neither approval allows the other tool.
+
+~~~python
+scene_contract = gateway.manifest("inspect_scene_skill")
+scene_reader = ToolGateway(engine=engine, slug=slug, account_id=account_id,
+                           permission="READ", approved_sha256=reviewed_scene_digest)
+check = scene_reader.call("inspect_scene_skill", {
+    "episode": episode_pin, "skill": skill_pin, "scene_id": selected_scene_id
+})
+~~~
+
+Both pins contain only `id`, `version` and `sha256`. The caller cannot supply an
+alternate storyboard. The episode determines the plan ID, version and document
+digest. The episode, plan and skill must all still be current. A scene must
+identify exactly one shot in that plan. The existing editor verifies account
+ownership, permission, the fictional character and the context size in the
+same transaction. Legacy shots use `legacy:<plan-id>:<plan-version>:<number>`.
+An ambiguous match fails closed.
+
+A successful read returns the three pins, one-based shot number, that shot's
+compiled Director cue group names, skill type, allowed output field names,
+local model digest, external budget of zero and tool count of zero. It gives
+no generation grant, runtime readiness guarantee or authority to apply edits.
+Neither stale proposals nor historical versions are modified.
+
+## Failures
+
 | Code | Host action |
 | --- | --- |
 | TOOL_ACCESS_DENIED | Check the account, permission and allowed tool name. |
@@ -68,7 +102,7 @@ job IDs or commands. Only fixed ToolError codes cross the boundary.
 
 ## Validation and scope
 
-Run `python -m pytest -q tests/test_studio_tool_gateway.py` in the project
+Run `python -m pytest -q tests/test_studio_tool_gateway.py tests/test_studio_skill_tool.py` in the project
 environment. The tests save synthetic revisions through the existing API and
 exercise a trusted caller directly, including foreign pins, an inactive
 account, changed or revoked access, altered records, a simulated consent
@@ -77,6 +111,11 @@ character case checks the read path for writes. A scheduled case fixes
 the clock and substitutes local model readiness. An independent database
 engine reads the same summary and the existing queued row stays identical.
 The test never starts a worker.
+The skill suite covers separate grants, identical skill hashes in two
+accounts, selected and legacy shots, no SQL writes, changes to each pinned
+version and altered skill records with recomputed hashes. It also checks
+that a current character classified as real blocks scene inspection even
+when the saved plan still references a fictional version.
 
 The gateway has no mounted HTTP or stdio endpoint. There are no provider
 tool calls, external MCP servers, unattended runs or changes to the scene
