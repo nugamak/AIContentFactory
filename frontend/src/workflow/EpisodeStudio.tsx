@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useQuery, useMutation, type UseQueryResult } from "@tanstack/react-query";
 import { useControlOrigin } from "../layout/controlVisit";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, errorMessage } from "../api/client";
+import { api, ApiError, errorMessage } from "../api/client";
 import type { Account } from "../api/types";
 import { Button, ButtonLink, Card, SkeletonRows } from "../components/primitives";
 import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
 import { useLocalCopy } from "../pages/socialTools";
 import { useI18n } from "../i18n";
+import { useReadRecovery } from "./useReadRecovery";
 import { ReviewTarget } from "./ExportTarget";
 import type { CheckedGraph } from "./GraphBinding";
 import type { Graph, Text } from "./graph";
@@ -33,21 +34,70 @@ const root = (a:Account) => "/api/accounts/"+encodeURIComponent(a.slug)+"/social
 const path = (a:Account) => accountPath(a.slug,"workflow-studio");
 const queue = (a:Account,job:string) => "/queue?"+new URLSearchParams({account:a.slug,job});
 
-function useHistory(a:Account) {
-  const center=useControl();
-  const scope=center.data?.items.get(a.slug);
-  const allowed=!center.isError && scope?.permissions.read===true;
-  const list=useQuery({queryKey:["episode-graphs",a.id,a.slug],enabled:allowed,gcTime:0,retry:false,
-    queryFn:({signal})=>api<History>(root(a),"GET",undefined,{signal})});
-  return {
-    waiting:center.isPending || (allowed && list.isPending),
-    locked:center.data?.paused || scope?.status!=="ACTIVE" || a.status!=="ACTIVE",
-    data:allowed && !list.isError && list.data?.account_id===a.id ? list.data : undefined,
-  };
+type HistoryProps = {account:Account;children:(data:History,locked:boolean)=>ReactNode};
+const text=(value:unknown):value is string=>typeof value==="string" && value.trim().length>0;
+const validPin=(p:Pin)=>text(p?.id) && Number.isSafeInteger(p.version) && p.version>0 && text(p.sha256) && hash.test(p.sha256);
+const validPlan=(p:Plan)=>validPin(p) && text(p.name);
+
+function validHistory(data:History,account:Account) {
+  if(data?.account_id!==account.id || !Array.isArray(data.plans) || !data.plans.every(validPlan) ||
+     !Array.isArray(data.versions) || !Number.isSafeInteger(data.profile_version) || !text(data.timezone)) return false;
+  try { new Intl.DateTimeFormat("sv-SE",{timeZone:data.timezone}); } catch { return false; }
+  const seen=new Set<string>();
+  for(const v of data.versions){
+    if(!validPin(v) || v.account_id!==account.id || v.graph?.flow_id!==v.id ||
+       !Number.isSafeInteger(v.graph.revision) || !validPlan(v.plan) || !text(v.topic) ||
+       !text(v.day) || !text(v.timezone) || !text(v.voice)) return false;
+    const key=v.id+":"+v.version;
+    if(seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
 }
 
-function problem(error:unknown,t:Text) {
-  const detail=errorMessage(error);
+function useEpisodeRead(query:UseQueryResult, title:string, malformed=false) {
+  const t=useLocalCopy();
+  const {issue,region,target}=useReadRecovery<HTMLDivElement>(query,title,malformed,
+    t("Повторная проверка не запустит выпуск.","Checking again will not start the episode."));
+  const content=useCallback((node:HTMLDivElement|null)=>{
+    target.current=node;
+    return region(node);
+  },[region,target]);
+  return {issue,content};
+}
+
+// Drop the whole history observer if account access fails. Only a fresh
+// successful history read may resolve a version and start polling its job.
+function EpisodeHistory({account,children}:HistoryProps) {
+  const t=useLocalCopy();
+  const center=useControl();
+  const access=useEpisodeRead(center,t("Не удалось проверить доступ к аккаунту","Could not check account access"));
+  if(access.issue) return access.issue;
+  if(center.isPending) return <SkeletonRows rows={2}/>;
+  const scope=center.data?.items.get(account.slug);
+  if(scope?.permissions.read!==true) return <div role="alert" tabIndex={-1} ref={access.content}>
+    {t("Аккаунт недоступен. Проверьте права доступа.","Account unavailable. Check your access.")}</div>;
+  const locked=!!center.data?.paused || scope.status!=="ACTIVE" || account.status!=="ACTIVE";
+  return <div ref={access.content} tabIndex={-1} role="group" aria-label={account.name}>
+    <HistoryRead account={account}>{data=>children(data,locked)}</HistoryRead>
+  </div>;
+}
+
+function HistoryRead({account,children}:{account:Account;children:(data:History)=>ReactNode}) {
+  const t=useLocalCopy();
+  const list=useQuery({queryKey:["episode-graphs",account.id,account.slug],gcTime:0,retry:false,
+    queryFn:({signal})=>api<History>(root(account),"GET",undefined,{signal})});
+  const read=useEpisodeRead(list,t("Не удалось загрузить выпуски из темы","Could not load episodes from topics"),
+    list.isSuccess && !validHistory(list.data,account));
+  if(read.issue) return read.issue;
+  if(!list.isSuccess || !list.isFetchedAfterMount) return <p role="status">{t("Загружаем планы…","Loading plans…")}</p>;
+  return <div ref={read.content} tabIndex={-1} role="group" aria-label={t("Выпуски из темы","Episodes from topics")}>
+    {children(list.data)}
+  </div>;
+}
+
+function problem(error:unknown,t:Text,fallback?:string) {
+  const detail=error instanceof ApiError && error.code ? error.code : errorMessage(error);
   if (/DAILY_DAY_ALREADY_PINNED/.test(detail))
     return t("Этот день занят другим выпуском. Сохраните граф на другую дату.",
              "Another entry owns this day. Save the graph with another date.");
@@ -64,21 +114,20 @@ function problem(error:unknown,t:Text) {
   if (/DAILY_GRAPH_PROFILE/.test(detail))
     return t("Граф не совпадает с текущим расписанием Daily. Проверьте тему, план и настройки.",
              "The Daily schedule is incompatible. Check its topic, plan and settings.");
-  return detail;
+  return fallback ?? errorMessage(error);
 }
 
 export function EpisodeBinding({account,...props}: CheckedGraph & {account:Account}) {
-  const {waiting,locked,data}=useHistory(account);
   const {t,graph}=props;
-  if (waiting) return <p role="status">{t("Загружаем планы…","Loading plans…")}</p>;
-  if (!data || locked) return <p role="alert">{t("Проверьте доступ и паузу аккаунта.","Check account access and pause status.")}</p>;
   const idea=graph.nodes.find(n=>n.kind==="idea")?.note;
   if (!idea || !/^[А-Яа-яЁё0-9 .,!?«»—–:()…№%\-]+$/.test(idea) || !/[А-Яа-яЁё]/.test(idea) ||
       idea.trim()!==idea || idea.length>100 || graph.nodes.some(n=>n.kind!=="idea" && n.note ||
         (n.setting||"0")!==({script:"2",video:"1"}[n.kind as string]??"0")))
     return <p role="alert">{t("Нужна одна тема на русском до 100 знаков. Оставьте настройки «Выпуск из темы» и заполните только узел «Тема».",
       "Use one Russian topic up to 100 characters. Keep the episode preset and fill in the idea only.")}</p>;
-  return <SaveEpisode {...props} account={account} topic={idea} data={data}/>;
+  return <EpisodeHistory account={account}>{(data,locked)=>locked ?
+    <p role="alert">{t("Проверьте доступ и паузу аккаунта.","Check account access and pause status.")}</p> :
+    <SaveEpisode {...props} account={account} topic={idea} data={data}/>}</EpisodeHistory>;
 }
 
 function SaveEpisode({graph,flowId,revision,fresh,t,account,topic,data}:CheckedGraph &
@@ -130,11 +179,8 @@ export function EpisodeStudio({account}:{account:Account}) {
   const t=useLocalCopy();
   const [query]=useSearchParams();
   const origin = useControlOrigin(account);
-  const {waiting,locked,data}=useHistory(account);
   const keys=["id","version","sha256"];
   const targeted=keys.some(k=>query.has(k));
-  const saved=data?.versions.find(v=>keys.every(k=>query.getAll(k).length===1 && params(v).get(k)===query.get(k)) &&
-    v.account_id===account.id && v.id===v.graph.flow_id && hash.test(v.sha256));
   return <main className="export-studio">
     <nav>
       <Link state={origin} to="/?control=1">{t("Диспетчерская","Control Center")}</Link>
@@ -145,15 +191,19 @@ export function EpisodeStudio({account}:{account:Account}) {
       <h1>{t("Выпуски из темы","Episodes from topics")} · {account.name}</h1>
       {targeted && <Link state={origin} to="?view=episodes">{t("Все версии","All versions")}</Link>}
     </div>
-    {waiting ? <SkeletonRows rows={3}/> : !data || (targeted && !saved) ?
-      <Card><p role="alert">{t("Аккаунт или версия недоступны.","Account or version unavailable.")}</p></Card> :
-      saved ? <Episode key={String(params(saved))} account={account} saved={saved} locked={!!locked}/> :
-      <Card>{data.versions.length===0 ?
+    <EpisodeHistory account={account}>{(data,locked)=>{
+      const saved=targeted && query.getAll("view").length===1 && data.versions.find(v=>
+        keys.every(k=>query.getAll(k).length===1 && params(v).get(k)===query.get(k)));
+      if(targeted && !saved) return <Card><p role="alert">
+        {t("Аккаунт или версия недоступны.","Account or version unavailable.")}</p></Card>;
+      if(saved) return <Episode key={String(params(saved))} account={account} saved={saved} locked={locked}/>;
+      return <Card>{data.versions.length===0 ?
         <p>{t("В Workflow Studio выберите «Выпуск из темы», укажите идею и проверьте связи.",
               "Choose Episode from topic in Workflow Studio, enter the idea and check the graph.")}</p> :
         data.versions.map(v=><p key={String(params(v))}><Link state={origin} to={dest(v)}>
           {v.day} · {v.topic} · v{v.version} · {v.sha256.slice(0,8)}
-        </Link></p>)}</Card>}
+        </Link></p>)}</Card>;
+    }}</EpisodeHistory>
   </main>;
 }
 
@@ -178,15 +228,26 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
   const [later,setLater]=useState(false);
   const [minute,setMinute]=useState("");
   const missingTime=later && !minute;
+  const masterRetry=useRef(false);
   const url=root(account)+"/run";
-  const trace=useQuery({queryKey:["studio-episode",url,String(params(s))],retry:false,gcTime:0,
+  const trace=useQuery({queryKey:["studio-episode",account.id,url,String(params(s))],retry:false,gcTime:0,
     queryFn:async({signal})=>{
       const r=await api<Run>(url+"?"+params(s),"GET",undefined,{signal});
-      if(r.schema!=="studio-episode-run/1" || r.account_id!==account.id || r.slug!==account.slug ||
-         String(params(s))!==String(params(r.pin))) throw Error(t("Версия изменилась.","Version mismatch."));
+      if(r?.schema!=="studio-episode-run/1" || r.account_id!==account.id || r.slug!==account.slug ||
+         !validPin(r.pin) || String(params(s))!==String(params(r.pin)) ||
+         !text(r.state) || typeof r.local_session!=="boolean" ||
+         !Array.isArray(r.children) || r.children.some(c=>!text(c?.job_id) || !text(c.state)) ||
+         (r.state==="NOT_STARTED" ? r.job_id!==null || r.entry_id!=null : !text(r.job_id) || !text(r.entry_id)) ||
+         (r.state==="COMPLETED" && (r.phase!=="READY" || !text(r.master) ||
+           !text(r.master_sha256) || !hash.test(r.master_sha256) || !text(r.review?.item_id) ||
+           !text(r.review?.edit_version_id) || !text(r.review?.run_id)))) {
+        throw Error(t("Версия изменилась.","Version mismatch."));
+      }
       return r;
     },
     refetchInterval:q=>q.state.data?.job_id && !["COMPLETED","FAILED","CANCELLED","DEAD_LETTER"].includes(q.state.data.state) ? 6000 : false});
+  const stateRead=useEpisodeRead(trace,problem(trace.error,t,
+    t("Не удалось проверить состояние выпуска","Could not check episode status")));
   const run=trace.data;
   const ready=!!run && run.state==="NOT_STARTED" && !run.job_id && run.local_session && !locked;
   const launch=useMutation({retry:false,mutationFn:async()=>{
@@ -205,12 +266,13 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
     <p>Qwen → Wan 288 × 512 (3 × 5 {t("с","s")}) → Piper · {s.voice} → FFmpeg → Review</p>
     </div>
     <p>{t("Локально, 0 USD. Без одобрения и публикации.","Local only, USD 0. No approval or publishing.")}</p>
-    {trace.isPending ? <p role="status">{t("Проверяем задание…","Checking status…")}</p> :
-      trace.isError || !run || conflict ? <>
-        <p role="alert">{trace.isError ? problem(trace.error,t) : t("Связь с заданием не подтверждена.","Job could not be verified.")}</p>
-        <Button onClick={()=>void trace.refetch()}>{t("Проверить состояние","Check status")}</Button>
-      </> :
-      run.job_id ? <>
+    {stateRead.issue || (trace.isPending ? <p role="status">{t("Проверяем задание…","Checking status…")}</p> :
+      <div className="stack-sm" ref={stateRead.content} tabIndex={-1} role="group"
+        aria-label={t("Состояние выпуска","Episode status")}>
+      {!run || conflict ? <>
+        <p role="alert">{t("Связь с заданием не подтверждена.","Job could not be verified.")}</p>
+        <Button disabled={trace.isFetching} onClick={()=>void trace.refetch({cancelRefetch:false})}>{t("Проверить состояние","Check status")}</Button>
+      </> : run.job_id ? <>
         {run.local_time && <p><time dateTime={run.scheduled_at}>{s.day} · {run.local_time} · {s.timezone}</time></p>}
         {run.awaiting_time ? <p role="status">{t("Запланировано. Задание можно отменить в Queue.",
           "Scheduled. You can cancel the job in Queue.")}</p> :
@@ -229,7 +291,7 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
         </li>)}</ol>
         {run.state==="COMPLETED" && run.review && run.master && run.master_sha256 &&
           <><p>MP4 · SHA-256 {run.master_sha256}</p>
-            <ReviewTarget slug={account.slug} review={run.review} expected={run.master}/></>}
+            <ReviewTarget slug={account.slug} review={run.review} expected={run.master} queueRetry={masterRetry}/></>}
       </> :
       !ready ? <p role="alert">{locked ? t("Запуск приостановлен.","Launch paused.") :
         t("Откройте Factory.exe с включённым режимом «Локальная GPU».","Open Factory.exe with Local GPU enabled.")}</p> :
@@ -254,5 +316,6 @@ function Episode({account,saved:s,locked}:{account:Account;saved:Saved;locked:bo
         <p><Button disabled={!rights||missingTime||launch.isPending} onClick={()=>launch.mutate()}>{later ? t("Запланировать выпуск","Schedule episode") : t("Запустить до Review","Run to Review")}</Button></p>
         {launch.isError && <p role="alert">{problem(launch.error,t)}</p>}
       </div>}
+      </div>)}
   </div></Card>;
 }
