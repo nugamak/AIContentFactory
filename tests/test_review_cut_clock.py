@@ -127,3 +127,19 @@ def test_clock_identity_requires_a_proven_video_start_before_the_cut():
     assert not uses_clock(140_000, streams=[{**selected, "index": 0}])
     assert not uses_clock(140_000, streams=[{**selected, "start_time_us": None}], video_offset_us=0)
     assert not uses_clock(140_000, video_offset_us=0)
+
+
+@pytest.mark.parametrize("bad", [
+    {"range": {}}, {"range": {"start_us": None, "end_us": 2_000_000}},
+    {"pause_cuts": {"algo": "unknown", "cuts": []}},
+])
+def test_invalid_saved_timing_is_unavailable_for_render_and_approval(bad):
+    rt = SimpleNamespace(ffmpeg=SimpleNamespace(sha256="f"*64), ffprobe=SimpleNamespace(sha256="p"*64))
+    payload = {"range": {"start_us": 1_000, "end_us": 2_000_000}, "captions": {"enabled": False}, **bad}
+    info = {"duration_us": 3_000_000, "video_stream_index": 0, "audio_stream_index": 1}
+    with pytest.raises(master.MasterFailed) as err:
+        master.identity(payload, "e"*64, info, "item", rt)
+    assert err.value.code == master.RENDER_INPUT_INVALID
+    params = {"edit_payload_sha256": "e"*64, "clip_clock_algo": master.CLIP_CLOCK_ALGO}
+    version = {"payload": payload, "payload_sha256": "e"*64}
+    assert master.approval_mismatch({"producer": {"params": params}}, version) == "the edit contains invalid timing"

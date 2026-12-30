@@ -189,6 +189,18 @@ def master_key(source_sha256: str, params: Mapping[str, Any], content_item_id: s
     return artifacts.producer_key(ARTIFACT_CLASS, [source_sha256], dict(params), slot=f"item:{content_item_id}")
 
 
+def _cut_timing(payload: Mapping[str, Any]) -> tuple[int, pause_cuts.Timeline]:
+    # Status can read a stored edit before the worker validates its full payload.
+    rng = payload.get("range")
+    if (not isinstance(rng, Mapping) or type(rng.get("start_us")) is not int
+            or type(rng.get("end_us")) is not int or not 0 <= rng["start_us"] < rng["end_us"]):
+        raise MasterFailed(RENDER_INPUT_INVALID, "invalid saved edit range")
+    try:
+        return rng["start_us"], editdoc.timeline(payload)
+    except ValueError as exc:
+        raise MasterFailed(RENDER_INPUT_INVALID, "invalid saved pause cuts") from exc
+
+
 def _clip_clock(start_us: int, timeline: pause_cuts.Timeline, video_offset_us: int | None) -> bool:
     """Keep clock selection identical in the producer key and FFmpeg graph."""
     return video_offset_us is not None and start_us > max(0, video_offset_us) and not timeline.cuts
@@ -201,7 +213,8 @@ def identity(payload: Mapping[str, Any], payload_sha256: str, source_media_info:
     params = render_params(edit_payload_sha256=payload_sha256, facts=facts,
                            ffmpeg_fingerprint=rt.ffmpeg.sha256, ffprobe_fingerprint=rt.ffprobe.sha256)
     params.update(caption_identity(payload))
-    if _clip_clock(payload["range"]["start_us"], editdoc.timeline(payload), facts.video_offset_us):
+    start_us, timeline = _cut_timing(payload)
+    if _clip_clock(start_us, timeline, facts.video_offset_us):
         params["clip_clock_algo"] = CLIP_CLOCK_ALGO
     if "pause_cuts" in payload:
         params["pause_cut_algo"] = pause_cuts.RENDER_ALGO
@@ -255,9 +268,11 @@ def approval_mismatch(row: Mapping[str, Any], version: Mapping[str, Any]) -> str
     expected_algo = caption.get("algo", RENDER_ALGO)
     compatible = (expected_algo, RENDER_ALGO) if expected_algo == WHOLE_CFR_ALGO else (expected_algo,)
     if "clip_clock_algo" in params:
-        payload = version["payload"]
-        if (params["clip_clock_algo"] != CLIP_CLOCK_ALGO or payload["range"]["start_us"] <= 0
-                or editdoc.timeline(payload).cuts):
+        try:
+            start_us, timeline = _cut_timing(version["payload"])
+        except MasterFailed:
+            return "the edit contains invalid timing"
+        if params["clip_clock_algo"] != CLIP_CLOCK_ALGO or start_us <= 0 or timeline.cuts:
             return "the master was rendered by another render algorithm"
     if (params.get("algo") not in compatible or params.get("profile") != PROFILE
             or params.get("font_sha256") != caption.get("font_sha256")
