@@ -52,10 +52,21 @@ class ServerVideo(muse.OfflineVideo):
     def inputs(self, prompt, ratio):
         return inputs({"model": self.model}, prompt, ratio)
 
-    def create(self, inputs, token):
-        if token or inputs != self.inputs(inputs["prompt"], "9:16"):
+    def _check_inputs(self, inputs):
+        if (not isinstance(inputs, dict) or not isinstance(inputs.get("prompt"), str)
+                or inputs != self.inputs(inputs["prompt"], "9:16")):
             raise ResultError("SERVER_REQUEST_INVALID")
+
+    def create(self, inputs, token):
+        if token:
+            raise ResultError("SERVER_REQUEST_INVALID")
+        self._check_inputs(inputs)
         return super().create(inputs, "")
+
+    def receive(self, prediction, inputs, prompt_hash, path, probe):
+        # A reply matching this client alone cannot validate a resumed plan.
+        self._check_inputs(inputs)
+        return super().receive(prediction, inputs, prompt_hash, path, probe)
 
     def _failure_kind(self, row: dict) -> FailureKind | None:
         # §P only, after validating the accepted ID, model, key and media contract.
