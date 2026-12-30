@@ -10,6 +10,7 @@ import { MuseMaster, museRoot as root, museStudio as studio, validDigest, validD
 import { MuseMetaOffer, metaEstimate, validOffer, type MetaOffer } from "./MuseMetaOffer";
 import { ServerIdentity, ServerProfileForm, validServer, type ServerProfile } from "./ServerProfile";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
+import { ResultLink } from "./ExportTarget";
 import "./export.css";
 
 type List = {
@@ -332,8 +333,8 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           </> : <>
             <RunProgress row={row} />
             <MuseMaster slug={slug} row={row} />
-            <div><ButtonLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id, museDoc: doc! })}>
-              Queue · {row.job_id}</ButtonLink></div>
+            <div><ResultLink to={"/queue?" + new URLSearchParams({ account: slug, job: row.job_id, museDoc: doc! })}>
+              Queue · {row.job_id}</ResultLink></div>
             {row.operation_id && <code>{row.operation_id}</code>}
             {row.phase === "WAIT_RESTART" && !stopped && <p>{t("ID сохранён. Закройте окно приложения KadrDeck, снова откройте Factory.exe и выберите этот тест. Очередь продолжит работу автоматически.",
               "ID saved. Close the KadrDeck desktop window, reopen Factory.exe and select this test. The queue resumes automatically.")}</p>}

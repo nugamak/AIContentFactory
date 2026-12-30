@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clapperboard } from "lucide-react";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { api } from "../api/client";
 import { Button, ButtonLink } from "../components/primitives";
 import { accountPath } from "../layout/AccountContext";
@@ -49,17 +49,21 @@ export function CheckAgain({busy, retry, check}: {busy:boolean; retry:RetryFocus
     {t("Проверить ещё раз","Check again")}</Button>;
 }
 
-export function ResultLink({retry,...props}: React.ComponentProps<typeof ButtonLink> & {retry?:RetryFocus}) {
+export function ResultLink({retry,inline,...props}: React.ComponentProps<typeof ButtonLink> & {retry?:RetryFocus;inline?:boolean}) {
   const { key, page, remember } = useRememberResult();
   const back = useNavigationType() === "POP";
-  return <ButtonLink {...props} onClick={e=>remember(e,props.to)} ref={link => {
+  const record = (e: React.MouseEvent<HTMLAnchorElement>) => remember(e,props.to);
+  const restore = (link: HTMLAnchorElement | null) => {
     restoreRetry(link,retry);
     const departure = departures.get(page);
     if (!link || !back || departure?.key !== key || departure.to !== props.to) return;
     departures.delete(page);
     if (document.activeElement === document.body || document.activeElement?.id === "main")
       link.focus();
-  }}/>;
+  };
+  return inline ?
+    <Link to={props.to} state={props.state} onClick={record} ref={restore}>{props.children}</Link> :
+    <ButtonLink {...props} onClick={record} ref={restore}/>;
 }
 export const renderKey=(slug:string,review:Review)=>["studio-render",slug,review.item_id,review.edit_version_id];
 
