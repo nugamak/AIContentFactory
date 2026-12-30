@@ -201,6 +201,20 @@ def test_schedule_rechecks_zone_and_clock_before_submit(studio, migrated, monkey
     assert not count(db, AICall)
 
 
+@pytest.mark.parametrize("zone,minute", [
+    ("Asia/Tashkent", "0001-01-01T00:00"),
+    ("America/New_York", "9999-12-31T23:59"),
+])
+def test_time_overflow_is_rejected_without_claiming_intent(studio, monkeypatch, zone, minute):
+    api, db = studio
+    monkeypatch.setattr(workflow.daily, "_timezone", lambda *_: zone)
+    plan = ok(post(api, VIDEO, prepare(api)))
+    url = VIDEO + "/" + plan["id"] + "/run"
+    before = count(db, CreativeVersion)
+    assert post(api, url, request(plan, minute)).status_code == 422
+    assert count(db, CreativeVersion) == before and not count(db, Job)
+
+
 def test_cancel_before_due_preserves_original_job(studio):
     api, db = studio
     plan = ok(post(api, VIDEO, prepare(api)))
