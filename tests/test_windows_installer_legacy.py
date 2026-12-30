@@ -77,6 +77,7 @@ def _kit(folder, probe, version):
     members = {n: probe for n in ("runtime/python.exe", "runtime/pythonw.exe",
                                   "tools/ffmpeg/bin/ffprobe.exe", "tools/ffmpeg/bin/ffmpeg.exe")}
     members["version.txt"] = version
+    members["portable-v1"] = b"AI Content Factory Windows Beta\n"
     with ZipFile(payload, "w") as archive:
         for name, content in members.items():
             archive.writestr(ZipInfo(name), content)
