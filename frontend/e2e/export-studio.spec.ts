@@ -863,6 +863,37 @@ const finished={schema:"studio-episode-run/1",account_id:episode.account_id,slug
   state:"COMPLETED",phase:"READY",local_session:true,job_id:"episode-job",entry_id:"edition",children:[],
   review,master:"master1",master_sha256:"6".repeat(64)};
 
+test("FIXTURE Back from the graph check refreshes the pinned episode", async ({ page }) => {
+  const {posts, errors} = await setup(page);
+  let histories = 0;
+  await page.route("**/api/**", route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() !== "GET") return route.fallback();
+    if (url.pathname === graphs) {
+      histories++;
+      return route.fulfill({ json: episodeList });
+    }
+    if (url.pathname === graphs + "/run") return route.fulfill({ json: finished });
+    return route.fallback();
+  });
+  await page.goto(episodeUrl);
+  const title = page.locator(".export-studio").getByRole("heading", { name: episode.topic });
+  await expect(title).toBeVisible();
+  await page.locator(".export-studio").getByRole("link", { name: "Workflow Studio", exact: true }).click();
+  await page.getByRole("button", { name: "Episode from topic" }).click();
+  await page.locator('.wf-tile[data-kind="idea"]').click();
+  await page.getByLabel("What is your video about?").fill(episode.topic);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByLabel("Daily plan")).toBeVisible();
+  const prior = histories;
+  await page.goBack();
+  await expect(page).toHaveURL(episodeUrl);
+  await expect(title).toBeVisible();
+  expect(histories).toBeGreaterThan(prior);
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 for(const lang of ["ru","en"]) test("FIXTURE episode history and master recover in place · "+lang,async({page})=>{
   const {posts,errors}=await setup(page,false,lang);
   const ru=lang==="ru";

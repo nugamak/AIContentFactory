@@ -86,6 +86,9 @@ function EpisodeHistory({account,children}:HistoryProps) {
 function HistoryRead({account,children}:{account:Account;children:(data:History)=>ReactNode}) {
   const t=useLocalCopy();
   const list=useQuery({queryKey:["episode-graphs",account.id,account.slug],gcTime:0,retry:false,
+    // Back from the graph check can transfer a fresh cache entry in the same commit.
+    // This screen only resolves a pin after a read since its own mount.
+    refetchOnMount:"always",
     queryFn:({signal})=>api<History>(root(account),"GET",undefined,{signal})});
   const read=useEpisodeRead(list,t("Не удалось загрузить выпуски из темы","Could not load episodes from topics"),
     list.isSuccess && !validHistory(list.data,account));
