@@ -305,6 +305,51 @@ def test_the_same_inputs_render_the_same_bytes_on_this_build(s2, framing_policy)
     assert [j["idempotency_key"][-3:] for j in render_jobs(s2)] == [":g0", ":g1"]  # contiguous generations
 
 
+def test_pending_cut_rejects_an_inconsistent_previous_job(s2, monkeypatch):
+    row = s2.items[0]
+    version = short_version(s2, row, offset=2)
+    with monkeypatch.context() as previous:
+        previous.setattr(master, "_clip_clock", lambda start, timeline, offset: False)
+        request(s2, row, version["id"])
+    (job,) = render_jobs(s2)
+    with write_transaction(s2.engine) as conn:
+        conn.execute(update(_jobs).where(_jobs.c.id == job["id"]).values(
+            payload={**job["payload"], "account_id": "unrelated"}))
+    assert status(s2, row)["failure"] == {"code": "RENDER_JOB_INVALID"}
+    with pytest.raises(service.ReviewError) as err:
+        request(s2, row, version["id"])
+    assert err.value.code == "RENDER_JOB_INVALID"
+    assert len(render_jobs(s2)) == 1
+
+
+def test_pending_cut_crosses_upgrade_without_a_second_live_render(s2, monkeypatch):
+    row = s2.items[0]
+    version = short_version(s2, row, offset=2)
+    with monkeypatch.context() as previous:
+        previous.setattr(master, "_clip_clock", lambda start, timeline, offset: False)
+        request(s2, row, version["id"])
+    (old,) = render_jobs(s2)
+    assert status(s2, row)["state"] == "QUEUED"
+    assert request(s2, row, version["id"])["approval_render"]["state"] == "QUEUED"
+    assert render_jobs(s2) == [old]
+    ctx, spy = render_ctx(s2), Spy()
+    with pytest.raises(PermanentJobError, match="EXECUTION_IDENTITY_CHANGED") as failed:
+        run(ctx, spy)
+    JobQueue(s2.engine).fail(ctx.lease, failed.value)
+    assert spy.calls == [] and masters_of(s2, row["id"], None) == []
+    assert status(s2, row) == {"state": "FAILED", "failure": {"code": "EXECUTION_IDENTITY_CHANGED"},
+                               "edit_version_id": version["id"]}
+    (stopped,) = render_jobs(s2)
+    for _ in range(2):
+        assert request(s2, row, version["id"])["approval_render"]["state"] == "QUEUED"
+    jobs = render_jobs(s2)
+    assert len(jobs) == 2 and stopped in jobs
+    (current,) = [job for job in jobs if job["id"] != old["id"]]
+    assert current["payload"]["producer_key"] != old["payload"]["producer_key"]
+    assert current["state"] == "QUEUED"
+    assert status(s2, row) == {"state": "QUEUED", "edit_version_id": version["id"]}
+
+
 def test_legacy_cut_remains_ready_and_approvable_under_its_own_key(s2, monkeypatch):
     row = s2.items[0]
     version = short_version(s2, row, offset=2)

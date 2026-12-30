@@ -823,14 +823,47 @@ def _render_target(conn: Connection, paths: MediaPaths, account: str, item: Mapp
     return current["payload"]
 
 
+def _prior_clip_key(item_id: str, source_sha: str, params: Mapping[str, Any]) -> str | None:
+    if params.get("clip_clock_algo") != master.CLIP_CLOCK_ALGO:
+        return None
+    previous = {k: v for k, v in params.items() if k != "clip_clock_algo"}
+    return master.master_key(source_sha, previous, item_id)
+
+
+def _last_render_job(conn: Connection, account: str, item: Mapping[str, Any], version: Mapping[str, Any],
+                     params: Mapping[str, Any], key: str, rt: master.Runtime) -> dict[str, Any] | None:
+    """Observe a pre-upgrade cut until it settles. Only the current family can be enqueued or requeued."""
+    rows = family.generations(conn, stage=master.STAGE, producer_key=key)
+    current = rows[-1] if rows else None
+    if current and current["state"] in family.LIVE:
+        return current
+    previous = _prior_clip_key(item["id"], version["payload"]["source"]["sha256"], params)
+    if previous is None:
+        return current
+    older = family.generations(conn, stage=master.STAGE, producer_key=previous)
+    if not older or (current and older[-1]["state"] not in family.LIVE):
+        return current
+    prior = older[-1]
+    # Identical payloads may have several saved version IDs. Verify the pinned
+    # version belongs to this item before displaying any earlier job state.
+    pin = prior["payload"].get("edit_version_id")
+    bound = _version(conn, item, pin) if isinstance(pin, str) else None
+    if not bound or bound["account_id"] != account or bound["payload_sha256"] != version["payload_sha256"]:
+        raise family.FamilyInvariant("pre-upgrade cut has an incompatible edit")
+    expected = master.job_spec(
+        prior["idempotency_key"], account_id=account, run_id=item["pipeline_run_id"], content_item_id=item["id"],
+        edit_version_id=bound["id"], edit_payload_sha256=version["payload_sha256"], producer_key=previous, rt=rt)
+    if (prior["account_id"] != account or prior["pipeline_id"] != item["pipeline_run_id"]
+            or prior["payload"] != expected.payload):
+        raise family.FamilyInvariant("pre-upgrade cut has incompatible job bindings")
+    return prior
+
+
 def _qualified_master(conn: Connection, account: str, item: Mapping[str, Any], source_sha: str,
                       params: Mapping[str, Any], key: str) -> dict[str, Any] | None:
     winner = _master_under(conn, account, item, key)
-    if winner is None and params.get("clip_clock_algo") == master.CLIP_CLOCK_ALGO:
-        # Existing masters keep their exact bytes and key. Only newly rendered cuts
-        # use the bounded first-frame correction.
-        previous = {k: v for k, v in params.items() if k != "clip_clock_algo"}
-        winner = _master_under(conn, account, item, master.master_key(source_sha, previous, item["id"]))
+    if winner is None and (previous := _prior_clip_key(item["id"], source_sha, params)) is not None:
+        winner = _master_under(conn, account, item, previous)
     if winner is None and params["algo"] == master.WHOLE_CFR_ALGO:
         # An intact earlier master already passed the same 30 fps and audio checks.
         legacy = master.master_key(source_sha, {**params, "algo": master.RENDER_ALGO}, item["id"])
@@ -913,6 +946,12 @@ def _request_in(conn: Connection, account: str, item_id: str, *, edit_version_id
             return _requested(item, version, {"state": "READY", "artifact_id": winner["id"]})
         if not artifacts.demote_complete(conn, winner["id"]):  # exactly the master this request proved broken
             return None                                       # it changed under us: look again, never assume
+    if params.get("clip_clock_algo") == master.CLIP_CLOCK_ALGO:
+        # A previous worker may still commit. Do not fork another local render
+        # or requeue an obsolete recipe. Keep the worker's own identity fence.
+        active = _last_render_job(conn, account, item, version, params, key, rt)
+        if active and active["state"] in family.LIVE:
+            return _requested(item, version, _job_status(active))
     ensured = family.ensure(conn, stage=master.STAGE, producer_key=key, spec_for=lambda family_key: master.job_spec(
         family_key, account_id=account, run_id=item["pipeline_run_id"], content_item_id=item["id"],
         edit_version_id=version["id"], edit_payload_sha256=payload_sha, producer_key=key, rt=rt))
@@ -963,10 +1002,10 @@ def _render_status(conn: Connection, account: str, item: Mapping[str, Any], run:
     if winner is not None:
         return {**base, "state": "READY", "artifact_id": winner["id"]}
     try:
-        jobs = family.generations(conn, stage=master.STAGE, producer_key=key)
+        job = _last_render_job(conn, account, item, version, params, key, rt)
     except family.FamilyInvariant:
         return {**base, "state": "FAILED", "failure": {"code": "RENDER_JOB_INVALID"}}
-    return {**base, **(_job_status(jobs[-1]) if jobs else {"state": "NOT_STARTED"})}
+    return {**base, **(_job_status(job) if job else {"state": "NOT_STARTED"})}
 
 
 def render_status(engine: Engine, account: str, item_id: str, *, tools: ff.FFmpegTools | None) -> dict[str, Any]:
