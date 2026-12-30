@@ -1,9 +1,10 @@
 """A bounded MCP tools session for a verified interactive host (§147C). No entry point."""
 import json
 from hmac import compare_digest
+from threading import Lock
 from typing import BinaryIO, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PrivateAttr
 
 from factory.backend.core.ids import canonical_json, hash_payload, sha256_hex, utcnow
 from factory.backend.creative.contracts import Digest
@@ -12,6 +13,33 @@ from factory.backend.services.tool_gateway import INSPECT, MAX_RESULT_BYTES, Too
 PROTOCOL = "2025-11-25"
 MAX_LINE = 8192
 MAX_FRAMES = 32
+
+
+class _GrantUse:
+    """Keep admission local to the host's approval, shared by copies of the grant."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._claimed = False
+        self._revoked = False
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def claim(self):
+        with self._lock:
+            if self._claimed or self._revoked:
+                return False
+            self._claimed = True
+            return True
+
+    def revoke(self):
+        with self._lock:
+            self._revoked = True
+
+    def active(self):
+        with self._lock:
+            return self._claimed and not self._revoked
 
 
 class EpisodeGrant(BaseModel):
@@ -25,6 +53,14 @@ class EpisodeGrant(BaseModel):
     pin_sha256: Digest
     expires_at: AwareDatetime
     permission: Literal["OFF", "READ"] = "OFF"
+    _use: _GrantUse = PrivateAttr(default_factory=_GrantUse)
+
+    def revoke(self) -> None:
+        """Stop further work at the next boundary. The host still owns blocked I/O."""
+        self._use.revoke()
+
+    def _active(self) -> bool:
+        return self._use.active() and utcnow() < self.expires_at
 
 
 def _admit(gateway, grant, verified_client_id, token):
@@ -69,10 +105,10 @@ def _failed(message):
 
 
 class _Session:
-    def __init__(self, gateway, descriptor, pin_sha256):
+    def __init__(self, gateway, descriptor, grant):
         self.gateway = gateway
         self.descriptor = descriptor
-        self.pin_sha256 = pin_sha256
+        self.grant = grant
         self.seen = set()
         self.state = "start"
         self.used = False
@@ -82,7 +118,7 @@ class _Session:
         if self.used:
             return _failed("Session read limit reached")
         self.used = True
-        if hash_payload(arguments) != self.pin_sha256:
+        if hash_payload(arguments) != self.grant.pin_sha256 or not self.grant._active():
             return _failed("Episode unavailable")
         try:
             result = self.gateway.call(INSPECT, arguments)
@@ -160,19 +196,24 @@ def serve_stdio(source: BinaryIO, sink: BinaryIO, gateway: ToolGateway, *, grant
     """Process one host-owned pair of binary streams. True means clean EOF after initialization."""
     try:
         descriptor = _admit(gateway, grant, verified_client_id, token)
-        if descriptor is None:
+        # Claim the original object. Revalidation in _admit builds a fresh policy view.
+        if descriptor is None or not grant._use.claim():
             return False
-        session = _Session(gateway, descriptor, grant.pin_sha256)
+        session = _Session(gateway, descriptor, grant)
         for _ in range(MAX_FRAMES):
+            if not grant._active():
+                return False
             raw = source.readline(MAX_LINE + 1)
+            if not grant._active():
+                return False
             if not raw:
                 return session.state == "ready"
-            if len(raw) > MAX_LINE or not raw.endswith(b"\n") or utcnow() >= grant.expires_at:
+            if len(raw) > MAX_LINE or not raw.endswith(b"\n"):
                 return False
             reply = session.handle(raw)
             if reply is not None:
                 out = canonical_json(reply).encode("utf-8") + b"\n"
-                if len(out) > MAX_LINE or utcnow() >= grant.expires_at or sink.write(out) != len(out):
+                if len(out) > MAX_LINE or not grant._active() or sink.write(out) != len(out):
                     return False
                 sink.flush()
     except Exception:

@@ -24,11 +24,25 @@ the streams with that client. The host supplies three independent inputs.
   MCP request. Neither clientInfo nor request metadata authenticates anyone.
 
 Both permissions default to OFF. Missing or inconsistent credentials stop
-processing before reading any frame. The adapter checks expiry again after
-each blocking read and before writing replies. The host owns issuance,
-single-use grant tracking across sessions, revocation, timeouts and closing
-the streams. It must close them on any change of authorization. There is no
-product token issuer or external client integration in this change.
+processing before reading any frame. Keep the original grant object for the
+entire interaction. The adapter claims it after admission, before reading.
+Only one caller can claim it, even if another stream uses a shallow or deep
+copy. Closing the first stream, malformed input or a broken pipe does not
+restore the permission. An unrelated client cannot consume it by failing
+authentication.
+
+On cancellation or any authorization change, call `grant.revoke()` and
+close the host-owned streams. Revocation is permanent. The adapter checks
+expiry and revocation around blocking reads, before calling the gateway and
+before writing a reply. This can suppress an answer following revocation
+during a database read. It cannot interrupt blocked I/O or retract bytes
+already being written. The host enforces timeouts.
+
+This state lives on the grant in one process. Constructing or revalidating
+a new grant from the same credentials creates independent state. Never
+reconstruct approvals on reconnection. The trusted host must enforce
+single issuance per approval across processes and restarts. There is no
+persistent token issuer, new client or background listener.
 
 ## Supported exchange
 
