@@ -390,7 +390,7 @@ export function Inspector({
           <h2>{names[n.kind]}</h2>
         </div>
       </header>
-      {!["review", "assembly", "finalize"].includes(n.kind) && (
+      {!["review", "assembly", "finalize", "generate"].includes(n.kind) && (
         <label>
           {n.kind === "idea"
             ? t("О чём видео?", "What is your video about?")

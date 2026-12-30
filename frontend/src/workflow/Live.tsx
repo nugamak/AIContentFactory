@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EpisodeBinding, EpisodeStudio } from "./EpisodeStudio";
 import { MuseStudio } from "./MuseStudio";
+import { VideoBinding, SavedVideo } from "./VideoWorkflow";
 import { ExportStudio } from "./ExportStudio";
 import { api } from "../api/client";
 import { useJobs, useProviders } from "../api/hooks";
@@ -22,6 +23,10 @@ import { GraphBinding } from "./GraphBinding";
 export default function Live() {
   const [params] = useSearchParams();
   const { account } = useCurrentAccount();
+  if (params.get("view") === "video") {
+    const id = params.get("workflow");
+    return <SavedVideo key={account!.id + ":" + id} account={account!} id={id} />;
+  }
   if (params.get("view") === "muse") {
     const server = params.get("server") === "1";
     const doc = params.get("doc");
@@ -88,6 +93,7 @@ function GraphStudio() {
     <WorkflowStudio
       key={account!.id}
       initialLanguage={lang}
+      videoBinding={props => <VideoBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       episodeBinding={props => <EpisodeBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       graphBinding={props => <GraphBinding key={props.flowId+":"+props.revision} account={account!} {...props} />}
       storyBinding={props => <StoryBinding key={props.revision} account={account!} {...props} />}

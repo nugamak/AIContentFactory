@@ -27,7 +27,7 @@ export function accountSwitchPath(slug: string, section: string, search: string)
   if (section === "workspace" && (tab === "projects" || tab === "skills" || tab === "models" || tab === "agent"))
     return path + "?tab=" + tab;
   const view = params.get("view");
-  if (section === "workflow-studio" && (view === "board" || view === "runs"))
+  if (section === "workflow-studio" && (view === "board" || view === "runs" || view === "video"))
     return path + "?view=" + view;
   return path;
 }

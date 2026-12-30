@@ -75,6 +75,7 @@ export const tools: Record<Kind, string> = {
   assembly: "daily",
   finalize: "daily",
   idea: "workspace",
+  generate: "/providers",
   script: "creative-library",
   frames: "creative-library",
   video: "daily",
@@ -92,6 +93,9 @@ export const tools: Record<Kind, string> = {
 };
 export function readiness(kind: Kind, f: Feed, t: Text) {
   switch (kind) {
+    case "generate":
+      return t("После проверки схемы выберите подключённую модель для имитации. Внешних запросов нет.",
+        "Validate the graph to choose a connected model for the offline test. No external requests.");
     case "assembly":
       return t("После проверки выберите готовую сборку этого аккаунта.", "Choose a completed edit for this account after validation.");
     case "finalize":

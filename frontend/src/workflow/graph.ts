@@ -10,7 +10,7 @@ export const templates = {
   render: ["scene", "animate", "render", "ffmpeg", "review"],
 } as const;
 export type Template = keyof typeof templates;
-export type Kind = (typeof templates)[Template][number] | "assembly" | "finalize";
+export type Kind = (typeof templates)[Template][number] | "assembly" | "finalize" | "generate";
 export const types = Object.keys(templates) as Template[];
 
 // One typed, non-forking lane in this prototype. Ports describe the whole
@@ -19,6 +19,7 @@ export const ports: Record<Kind, [string, string]> = {
   assembly: ["", "daily"],
   finalize: ["daily", "master"],
   idea: ["", "brief"],
+  generate: ["brief", "master"],
   script: ["brief", "script"],
   frames: ["script", "shots"],
   video: ["shots", "takes"],
@@ -39,6 +40,7 @@ export const titles = (t: Text): Record<Kind, string> => ({
   assembly: t("Сборка Daily", "Daily edit"),
   finalize: t("Экспорт FFmpeg", "FFmpeg export"),
   idea: t("Тема", "Brief"),
+  generate: t("Генерация · MOCK", "Generate · MOCK"),
   script: t("Сценарий", "Script"),
   frames: t("Кадры", "Shots"),
   video: t("Видео", "Video"),
@@ -113,11 +115,19 @@ export function localEpisode(t: Text): Flow {
   return flow;
 }
 
+export function videoGraph(t: Text): Flow {
+  return shortGraph(t, "generate");
+}
+
 export function dailyGraph(t: Text): Flow {
+  return shortGraph(t, "finalize");
+}
+
+function shortGraph(t: Text, stage: "generate" | "finalize"): Flow {
   const flow = create("blank", t);
-  const lane: Kind[] = ["assembly", "finalize", "review"];
+  const lane: Kind[] = [stage === "generate" ? "idea" : "assembly", stage, "review"];
   const nodes = lane.map((kind, i) => step(kind, position(i, lane.length)));
-  flow.name = "Daily → FFmpeg → Review";
+  flow.name = stage === "generate" ? t("Видео по тексту · MOCK", "Text to video · MOCK") : "Daily → FFmpeg → Review";
   flow.graph = {nodes, edges: nodes.slice(1).map((n, i) => ({source: nodes[i]!.id, target: n.id})), group: []};
   return flow;
 }
@@ -180,7 +190,9 @@ export function validate(g: Graph, t: Text) {
         .map((x) => x.trim())
         .filter(Boolean);
       if (!lines.length) issues.push(t("Введите тему выпуска", "Enter a brief"));
-      else if (n.note.length > 406 || lines.length > 4 || lines.some((x) => x.length > 100))
+      else if (g.nodes.some(node => node.kind === "generate")) {
+        if (n.note.length > 240) issues.push(t("Описание видео — до 240 знаков.", "Use up to 240 characters for the video brief."));
+      } else if (n.note.length > 406 || lines.length > 4 || lines.some((x) => x.length > 100))
         issues.push(
           t(
             "Для Factory Agent оставьте тему и до трёх действий, до 100 знаков на строку.",

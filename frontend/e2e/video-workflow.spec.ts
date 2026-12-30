@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+import { fixtureResponses } from "./fixtures/review-r409";
+import type { Graph } from "../src/workflow/graph";
+
+test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+
+const studio = "/a/gaming/workflow-studio";
+const root = "/api/accounts/gaming";
+const endpoint = root + "/studio/video-workflows";
+const id = "a".repeat(36), doc = "b".repeat(36), sha256 = "c".repeat(64), job = "1".repeat(26);
+const target = studio + "?view=video&workflow=" + id;
+const timezone = "Asia/Tashkent", local = "2099-12-30T19:58";
+const prompt = "A paper boat under a bridge";
+const muse = { id: "muse", model: "muse-video-2.0", provider: "meta-muse-mock",
+  mode: "MOCK", origin: null, capability_sha256: "1".repeat(64) };
+const server = { id: "d".repeat(36), model: "lab/boat", provider: "server-video-mock",
+  mode: "MOCK", origin: "https://one.example.invalid", capability_sha256: "2".repeat(64) };
+const other = { ...server, id: "e".repeat(36), origin: "https://two.example.invalid", capability_sha256: "3".repeat(64) };
+
+for (const { language, scheduled, connection } of [
+  { language: "ru", scheduled: false, connection: muse },
+  { language: "en", scheduled: true, connection: server },
+] as const) {
+  const ru = language === "ru";
+  test(scheduled ? "Video workflow · same model on two servers, schedule and recover a lost reply through GET" :
+    "Video workflow · confirm Muse and reopen the saved job in Russian", async ({ page, baseURL }) => {
+    const fixtures = fixtureResponses();
+    const account = { slug: "gaming", name: "Gaming", status: "ACTIVE", id: "fixture-account" };
+    fixtures["/api/ui/preferences"] = { language };
+    fixtures["/api/accounts"] = [account];
+    fixtures["/api/autopilot/accounts"] = { schema: "factory.control/1", paused: false, next_after: null,
+      checked_at: "2026-12-30T11:00:00Z", items: [{ ...account, permissions: { read: true, bulk: false, publish: false },
+        jobs: [], errors: [], slots: [], social_profiles: [], daily_goal: 0 }] };
+    fixtures["/api/providers"] = { gateway: { state: "NOT_CONNECTED" }, routing_mode: { mode: "LOCAL" } };
+    fixtures[root + "/social"] = { mode: "MOCK", connections: [] };
+    fixtures[root + "/social/autopilot"] = { daily: null, session: { workers: [], paused: false, cycle: false } };
+    fixtures["/api/queue/jobs"] = { jobs: [], pipeline: [] };
+    const workflows: object[] = [];
+    fixtures[endpoint] = { schema: "studio.video-catalog/1", account_id: account.id, timezone,
+      connections: [muse, other, server], workflows };
+
+    const errors: string[] = [], posts: string[] = [];
+    let reads = 0;
+    page.on("pageerror", e => errors.push(e.message));
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
+    await page.route("**/*", route => {
+      const req = route.request(), url = new URL(req.url()), path = url.pathname;
+      if (url.origin === new URL(baseURL!).origin) {
+        if (req.method() === "GET") {
+          if (!path.startsWith("/api/")) return route.continue();
+          if (path === endpoint + "/" + id) reads++;
+          if (path in fixtures) return route.fulfill({ json: fixtures[path] });
+        }
+        if (req.method() === "POST") {
+          posts.push(path);
+          if (path === endpoint) {
+            const body = req.postDataJSON();
+            const graph: Graph & { flow_id: string; revision: number } = body.graph;
+            expect(body).toEqual({ graph, connection_id: connection.id, capability_sha256: connection.capability_sha256 });
+            expect(graph.flow_id).toBeTruthy();
+            expect(graph.revision).toBe(1);
+            expect(graph.nodes.map(n => [n.kind, n.note, n.setting])).toEqual([
+              ["idea", prompt, ""], ["generate", "", ""], ["review", "", ""],
+            ]);
+            expect(graph.edges).toEqual(graph.nodes.slice(1).map((n, i) => ({ source: graph.nodes[i]!.id, target: n.id })));
+            const summary = { id, doc, sha256, flow_id: graph.flow_id, revision: graph.revision, connection_id: connection.id, prompt };
+            workflows.push(summary);
+            const detail = { ...summary, account_id: account.id, timezone, graph, connection,
+              job_id: null, scheduled_at: null, local_at: null };
+            fixtures[endpoint + "/" + id] = detail;
+            return route.fulfill({ json: detail });
+          }
+          if (path === endpoint + "/" + id + "/run") {
+            expect(req.postDataJSON()).toEqual({ sha256, confirmed: true, max_cost_micros: 0,
+              ...(scheduled ? { local_at: local, timezone } : {}) });
+            const saved = fixtures[endpoint + "/" + id] as object;
+            const detail = { ...saved, job_id: job, local_at: scheduled ? local : null,
+              scheduled_at: scheduled ? "2099-12-30T14:58:00+00:00" : null };
+            fixtures[endpoint + "/" + id] = detail;
+            fixtures["/api/queue/jobs"] = { jobs: [{ id: job, account_id: account.id, stage: "creative.studio.muse_mock",
+              resource_class: "CPU", state: "QUEUED", attempts: 0, max_attempts: 4, result: null, last_error: null,
+              created_at: "2026-12-30T11:00:00Z", updated_at: "2026-12-30T11:00:00Z" }], pipeline: [] };
+            fixtures[root + "/studio/muse/" + doc] = { id: doc, account_id: account.id, job_id: job,
+              mode: "MOCK", state: "QUEUED", server: connection.origin ? connection : undefined };
+            // The queue accepted the request. Only its response was lost.
+            return scheduled ? route.abort("connectionreset") : route.fulfill({ json: detail });
+          }
+        }
+      }
+      errors.push(req.method() + " " + req.url());
+      return route.abort();
+    });
+
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.goto(studio);
+    await button(ru ? "Видео по тексту · MOCK" : "Text to video · MOCK").click();
+    await page.locator('.wf-tile[data-kind="idea"]').click();
+    await page.getByLabel(ru ? "О чём видео?" : "What is your video about?").fill(prompt);
+    await button(ru ? "Проверить" : "Check").click();
+    const select = page.getByRole("combobox", { name: ru ? "Подключение и модель" : "Connection and model" });
+    const model = connection.model + " · " + (connection.origin ?? "Muse");
+    await expect(select.getByRole("option", { name: other.model + " · " + other.origin })).toHaveCount(1);
+    await select.selectOption({ label: model });
+    await button(ru ? "Сохранить видеосхему" : "Save video workflow").click();
+    await page.getByRole("link", { name: ru ? "Открыть сохранённую версию" : "Open saved version" }).press("Enter");
+    await expect(page).toHaveURL(target);
+    await expect(page.getByText(prompt, { exact: true })).toBeVisible();
+    await expect(page.getByText(model, { exact: true })).toBeVisible();
+    if (scheduled) {
+      await page.setViewportSize({width:320,height:740});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
+    const consent = page.getByLabel(ru ? "Подтверждаю один запуск MOCK" : "I confirm one MOCK run");
+    if (scheduled) {
+      await consent.check();
+      await page.getByLabel("Schedule for later").check();
+      await expect(consent).toBeDisabled();
+      await page.getByLabel("Start time").fill(local);
+      await expect(consent).not.toBeChecked();
+    }
+    const run = button(scheduled ? "Schedule run" : "Запустить сейчас");
+    const launchActions = page.getByRole("button", { name: /^(Schedule run|Run now|Запланировать|Запустить сейчас)$/ });
+    await expect(run).toBeDisabled();
+    expect(posts).toEqual([endpoint]);
+    await consent.check();
+    await run.click();
+    const open = page.getByRole("link", { name: ru ? "Открыть задание" : "Open job" });
+    if (scheduled) {
+      const status = button("Check status");
+      await expect(status).toBeVisible();
+      await expect(launchActions).toHaveCount(0);
+      await expect(open).toHaveCount(0);
+      const before = reads;
+      await status.press("Enter");
+      await expect(open).toBeVisible();
+      expect(reads).toBe(before + 1);
+    }
+    const queue = "/queue?account=gaming&job=" + job + "&museDoc=" + doc;
+    await expect(open).toHaveAttribute("href", queue);
+    await page.getByRole("link", { name: ru ? "Все видеосхемы" : "All video workflows" }).press("Enter");
+    const version = page.getByRole("link", { name: (ru ? "Открыть версию" : "Open version") + " · " + sha256.slice(0, 12) });
+    await expect(version).toHaveAttribute("href", target);
+    await version.press("Enter");
+    await expect(open).toHaveAttribute("href", queue);
+    await page.reload();
+    await expect(open).toHaveAttribute("href", queue);
+    if (scheduled) await expect(page.getByText("Earliest start " + local.replace("T", " ") + " · " + timezone)).toBeVisible();
+    await expect(launchActions).toHaveCount(0);
+    await expect(consent).toHaveCount(0);
+    if (scheduled) {
+      await page.setViewportSize({width:1440,height:900});
+      // Restore just the board in a fresh browser shelf. Never import the accepted job or consent.
+      await page.evaluate(()=>localStorage.removeItem("factory.workflow.preview.v1.fixture-account"));
+      await button("Open a copy in the builder").click();
+      await expect(page).toHaveURL(studio+"?view=board");
+      await page.locator('.wf-tile[data-kind="idea"]').click();
+      await expect(page.getByLabel("What is your video about?")).toHaveValue(prompt);
+      await button("Check").click();
+      await expect(select).toHaveValue("");
+      await expect(button("Save video workflow")).toBeDisabled();
+      await page.goto(target);
+      await expect(open).toHaveAttribute("href", queue);
+    }
+    await open.press("Enter");
+    await expect(page).toHaveURL(queue);
+    await expect(page.getByRole("link", { name: ru ? "Сохранённый тест" : "Saved test" }))
+      .toHaveAttribute("href", studio + "?view=muse" + (connection.origin ? "&server=1" : "") + "&doc=" + doc);
+    expect(posts).toEqual([endpoint, endpoint + "/" + id + "/run"]);
+    expect(errors).toEqual([]);
+  });
+}
