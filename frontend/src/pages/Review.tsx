@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError, downloadSrt, errorMessage } from "../api/client";
 import { useRunAnnouncement } from "../components/RunAnnouncement";
@@ -52,20 +52,32 @@ function ReviewAccount() {
   const [notice, setNotice] = useState("");
   const inbox = useReviewInbox(slug);
   const [showClips, setShowClips] = useState(false);
+  const clipToggle = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!locked) setNotice(""); }, [locked]);
   const runs = inbox.data?.runs ?? [];
   const run = params.has("run") ? runs.find(r => r.id === params.get("run")) : runs[0];
   const items = run?.items.filter(i => filter === "ALL" || i.review_state === filter) ?? [];
   const selected = params.has("clip") ? run?.items.find(i => i.id === params.get("clip")) : items[0];
   const missing = (params.has("run") && !run) || (params.has("clip") && !selected);
+  const pinned = !!selected && params.has("exportEdit") && params.get("run") === run?.id &&
+    params.get("clip") === selected.id;
   const zeroResult = run?.state === "COMPLETED" && run.counts.reviewable === 0;
   const resultAnnouncement = inbox.isPending || inbox.isError ? "" : missing ? c.missing : zeroResult && run
     ? `${run.title || run.id}. ${c.runCompleted} ${run.counts.items === 0 ? c.runNoClips : c.runNoReviewable}` : "";
   useRunAnnouncement(resultAnnouncement);
   function choose(runId: string, itemId?: string) {
     if (locked) { setNotice(c.saveFirst); return; }
+    if (showClips && itemId && document.activeElement?.closest("#review-clip-list")) clipToggle.current?.focus();
     setNotice(""); setShowClips(false);
+    // Re-selecting a clip must not discard the pinned edit, master or playback position.
+    if (pinned && run?.id === runId && selected?.id === itemId) return;
     setParams({ run: runId, ...(itemId ? { clip: itemId } : {}) });
+  }
+  function chooseFilter(next: ReviewState | "ALL") {
+    if (pinned && next === filter) return;
+    if (locked) { setNotice(c.saveFirst); return; }
+    setFilter(next);
+    if (run) choose(run.id);
   }
   return <div className="review-page">
     <PageHeader title={c.title} description={c.subtitle} actions={<Button icon={<RefreshCw />} onClick={() => void inbox.refetch()}>{c.refresh}</Button>} />
@@ -73,16 +85,14 @@ function ReviewAccount() {
     {inbox.isPending ? <Card><SkeletonRows rows={8} /></Card> : inbox.isError ? <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} /> :
       !runs.length && !missing ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
         {runs.length > 0 && <div className="review-toolbar">
-          {!zeroResult && <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter(e.target.value as typeof filter); if (run) choose(run.id); }}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>}
+          {!zeroResult && <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => chooseFilter(e.target.value as typeof filter)}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>}
           <label className="review-run">{c.run}<select aria-label={c.run} value={run?.id ?? ""} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter("ALL"); choose(e.target.value); }}>
             {missing && !run && <option value="">—</option>}
             {runs.map(r => <option key={r.id} value={r.id}>{r.title || r.id} · {r.counts.items}</option>)}
           </select></label>
           {!zeroResult && <div className="review-filters" role="group" aria-label={c.clips}>
-            {(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => {
-              if (locked) { setNotice(c.saveFirst); return; }
-              setFilter(f); if (run) choose(run.id);
-            }}>{f === "ALL" ? c.all : c[f]} <span>{f === "ALL" ? run?.items.length ?? 0 : run?.items.filter(i => i.review_state === f).length ?? 0}</span></button>)}
+            {(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => chooseFilter(f)}>
+              {f === "ALL" ? c.all : c[f]} <span>{f === "ALL" ? run?.items.length ?? 0 : run?.items.filter(i => i.review_state === f).length ?? 0}</span></button>)}
           </div>}
         </div>}
         {notice && locked && <p className="review-alert" role="status">{notice}</p>}
@@ -91,7 +101,7 @@ function ReviewAccount() {
           <ButtonLink to={"/a/" + encodeURIComponent(slug!) + "/review"}>{c.openReview}</ButtonLink>
         </EmptyState> : zeroResult && run && slug ? <RunResult run={run} slug={slug} c={c} /> :
         <div className="review-workspace">
-          <div className="review-clip-picker" data-open={showClips}><Button className="review-clips-toggle" aria-expanded={showClips} aria-controls="review-clip-list" onClick={() => setShowClips(v => !v)}>{showClips ? c.hideClips : c.showClips} · {items.length}</Button>
+          <div className="review-clip-picker" data-open={showClips}><Button ref={clipToggle} className="review-clips-toggle" aria-expanded={showClips} aria-controls="review-clip-list" onClick={() => setShowClips(v => !v)}>{showClips ? c.hideClips : c.showClips} · {items.length}</Button>
           <aside id="review-clip-list" className="review-clips" aria-label={c.clips}>
             <div className="review-clips__head"><Scissors size={15} /> {c.clips} <span className="mono">{items.length.toString().padStart(2, "0")}</span></div>
             {!items.length && <p className="review-muted">{c.noFilter}</p>}
@@ -164,6 +174,26 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [note, setNote] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const pendingBoundarySeek = useRef<number | null>(null);
+  const unavailable = useRef<HTMLParagraphElement>(null);
+  const restoreCheckFocus = useRef(false);
+  const checkButton = useCallback((button: HTMLButtonElement | null) => {
+    if (button) return () => { restoreCheckFocus.current = document.activeElement === button; };
+  }, []);
+  // Without cached data React Query clears the error while a read is in flight.
+  // Keep the same control mounted through both manual and scheduled checks.
+  const offline = !!pinMaster && status.error instanceof ApiError && status.error.offline;
+  const [wasOffline, setWasOffline] = useState(false);
+  useLayoutEffect(() => {
+    if (!status.isPending) setWasOffline(offline);
+  }, [offline, status.isPending]);
+  const checkingMaster = offline || (status.isPending && wasOffline);
+  useLayoutEffect(() => {
+    if (!restoreCheckFocus.current) return;
+    restoreCheckFocus.current = false;
+    if (document.activeElement !== document.body) return;
+    const historyTab = mobile && view === "history" ? document.getElementById(uiId + "-tab-history") : null;
+    (unavailable.current ?? historyTab ?? video.current ?? retryButton.current)?.focus();
+  });
 
   const saveAttempt = useRef<{ body: string; key: string } | null>(null);
   useEffect(() => {
@@ -226,7 +256,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     const measure = () => editorNode.current?.style.setProperty("--review-rail-height", rail.current!.getBoundingClientRect().height + "px");
     const observer = new ResizeObserver(measure); observer.observe(rail.current); measure();
     return () => observer.disconnect();
-  }, [draft !== null, mobile]);
+  }, [draft !== null, mobile, checkingMaster, status.isPending]);
   const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
     render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
   const artifact = ready ? render.artifact_id! : null;
@@ -245,7 +275,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const invalidRange = !whole && !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
-  useEffect(() => { setWatched(null); }, [src, playbackIdentity]);
+  const pinReadFailed = !!pinMaster && (edit.isError || status.isError);
+  useEffect(() => { setWatched(null); }, [src, playbackIdentity, pinReadFailed]);
   useLayoutEffect(() => {
     if (!restorePlayerFocus.current) return;
     restorePlayerFocus.current = false;
@@ -340,12 +371,23 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   if (edit.isPending || history.isPending) return <Card><SkeletonRows rows={12} /></Card>;
   if (!edit.data || !history.data || !draft) return <ErrorState error={edit.error ?? history.error ?? new Error(c.loadFailed)} onRetry={() => void reload()} />;
   if (pinEdit !== null || pinMaster !== null) {
-    if (pinMaster && status.isPending) return <Card><SkeletonRows rows={4} /></Card>;
-    if (!whole || !pinEdit || edit.isError || currentId !== pinEdit ||
-        !["run","clip","exportEdit"].every(k => selection.getAll(k).length === 1) ||
-        selection.getAll("exportMaster").length > 1 ||
-        (pinMaster !== null && (!pinMaster || status.isError || !ready || artifact !== pinMaster))) {
-      return <Card><p role="alert">{lang === "ru" ?
+    const validEdit = whole && !!pinEdit && !edit.isError && currentId === pinEdit &&
+      ["run","clip","exportEdit"].every(k => selection.getAll(k).length === 1) &&
+      selection.getAll("exportMaster").length <= 1;
+    if (validEdit && pinMaster && checkingMaster) {
+      return <Card className="review-master-check"><div className="stack">
+        <p id={uiId + "-check"} role="alert">{c.masterCheckFailed}</p>
+        <div><Button ref={checkButton} icon={<RefreshCw />} aria-describedby={uiId + "-check"}
+          aria-busy={status.isFetching} aria-disabled={status.isFetching}
+          onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+          onClick={() => { if (!status.isFetching) void status.refetch({ cancelRefetch: false }); }}>
+          {c.checkMasterNow}
+        </Button></div>
+      </div></Card>;
+    }
+    if (validEdit && pinMaster && status.isPending) return <Card><SkeletonRows rows={4} /></Card>;
+    if (!validEdit || (pinMaster !== null && (!pinMaster || status.isError || !ready || artifact !== pinMaster))) {
+      return <Card><p role="alert" ref={unavailable} tabIndex={-1}>{lang === "ru" ?
         "Выбранная версия или мастер недоступны. Откройте сохранённый экспорт в Workflow Studio." :
         "The selected edit or master is unavailable. Reopen the saved export in Workflow Studio."}</p></Card>;
     }
