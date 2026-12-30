@@ -9,7 +9,7 @@ import { api, ApiError } from "../api/client";
 import { useI18n } from "../i18n";
 import { useCurrentAccount, accountPath } from "../layout/AccountContext";
 import { CreativeCatalog } from "./CreativeCatalog";
-import { People } from "./People";
+import { People, type NewCharacter } from "./People";
 import { referenceKey } from "./referenceBindings";
 import { DirectorControls, directorWarnings } from "./DirectorControls";
 import { StageEditor } from "./StageEditor";
@@ -74,6 +74,11 @@ function Studio({slug}:{slug:string}) {
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
   const [lib,setLib]=useState<Library|null>(null);
+  const readDraft=useRef<()=>NewCharacter|null>(null);
+  const [pendingDraft,retain]=useState<{accountId:string; value:NewCharacter}|null>(null);
+  // Restore once, only on the next successful read in this account. The
+  // whole editor still unmounts while access is unavailable.
+  useLayoutEffect(()=>{if(lib && pendingDraft) retain(null);},[lib,pendingDraft]);
   const [tab,setTab]=useState<Section>(params.get("formats")==="1" ? "workflow" : params.get("tab")==="character"?"character":"camera");
   const [working,setBusy]=useState(false);
   const [movingPin,startPinChange]=useTransition();
@@ -184,6 +189,10 @@ function Studio({slug}:{slug:string}) {
     } catch(error) {
       if(read.signal.aborted)return;
       if(error instanceof ApiError && [401,403,404].includes(error.status)){
+        if(readDraft.current) {
+          const value=character ? null : readDraft.current();
+          retain(account?.id && value ? {accountId:account.id,value} : null);
+        }
         setLib(null);
         const saved=character?t(`Персонаж v${character.version} сохранён. `,`Character v${character.version} saved. `):"";
         setProblem(saved+t("Библиотека недоступна. Проверьте доступ к аккаунту.","Library unavailable. Check your account access."));
@@ -304,7 +313,9 @@ function Studio({slug}:{slug:string}) {
       <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
     <nav aria-label={t("Разделы библиотеки","Library sections")}>{(Object.keys(sections) as Section[]).map(k=><button key={k} aria-current={tab===k?"page":undefined} disabled={busy} onClick={()=>navigate(k)}>{t(sections[k][0],sections[k][1])}</button>)}</nav>
     {problem&&<p role="alert">{problem}</p>}{!lib?<p role="status">{problem?<button onClick={()=>void act(refresh)}>{t("Повторить чтение","Reload library")}</button>:t("Загрузка локальной библиотеки…","Loading local library…")}</p>:<>
-    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} refsOnly={tab==="reference"} refresh={refresh} onSaved={summary=>{
+    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t}
+      draft={readDraft} initial={pendingDraft && pendingDraft.accountId===account?.id ? pendingDraft.value : null}
+      refsOnly={tab==="reference"} refresh={refresh} onSaved={summary=>{
       remember(summary);
       const {id,version}=summary;
       setPlan(current=>current===plan && !current.character.id && current.second_character?.id!==id

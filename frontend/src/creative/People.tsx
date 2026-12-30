@@ -1,14 +1,20 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref as ReactRef } from "react";
 import { api, ApiError } from "../api/client";
 import type { Library, Message, Person, Ref, Revision, Summary } from "./types";
 import { useI18n } from "../i18n";
 import { needsConsent, referenceRoles } from "./referenceBindings";
 
 const blank = ():Person=>({name:"",person:"fictional",consent:null,traits:{},references:[]});
-export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Library;t:Message;onSaved:(p:Summary)=>void;refresh:(p:Summary)=>Promise<void>;refsOnly:boolean}) {
+export type NewCharacter = {id:string; person:Person};
+type PeopleProps = {
+  root:string; lib:Library; t:Message; onSaved:(p:Summary)=>void;
+  refresh:(p:Summary)=>Promise<void>; refsOnly:boolean;
+  draft:ReactRef<()=>NewCharacter|null>; initial:NewCharacter|null;
+};
+export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:PeopleProps) {
   const {lang}=useI18n();
-  const [person,setPerson]=useState<Person>(blank);
-  const [id,setId]=useState(()=>crypto.randomUUID() as string);
+  const [person,setPerson]=useState<Person>(()=>initial?.person ?? blank());
+  const [id,setId]=useState<string>(()=>initial?.id ?? crypto.randomUUID());
   const [version,setVersion]=useState(0);
   const [editing,setEditing]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -33,6 +39,10 @@ export function People({root,lib,t,onSaved,refresh,refsOnly}:{root:string;lib:Li
   const [duration,setDuration]=useState("");
   const [fileInput,setFileInput]=useState(0);
   const allowEdit=editing && !busy;
+  // Only an unsaved new character belongs to the local draft. Never carry a
+  // loaded revision, an in-flight edit or a file picker across access denial.
+  useImperativeHandle(draft,()=>()=>allowEdit && version===0 ? {id,person} : null,
+    [allowEdit, version, id, person]);
   function fresh(){setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
   async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");setRetry(null);try{await work()}catch(error){
     const code=error instanceof ApiError?error.code:null;

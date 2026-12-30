@@ -213,6 +213,61 @@ test("FIXTURE a delayed character save updates the picker without changing a new
   expect(log.problems).toEqual([]);
 });
 
+test("FIXTURE a denied storyboard refresh hides and then restores only the local new character",async ({page})=>{
+  const {log,save}=await setup(page);
+  await save.press("Enter");
+  const panel=people(page);
+  await panel.getByRole("button",{name:"Refresh list"}).press("Enter");
+  await expect(panel.getByLabel("Saved characters")).toHaveValue(log.actor.id);
+  await panel.getByRole("button",{name:"Create character"}).click();
+  await panel.getByLabel("Character name").fill("Second draft");
+  await panel.getByLabel("Local voice").selectOption("piper-denis-ru/1");
+
+  let plan:Summary|undefined;
+  await page.route("**/creative-library/plans/*",route=>{
+    const req=route.request(), url=new URL(req.url()), draft=req.postDataJSON();
+    const id=url.pathname.split("/").at(-1)!;
+    plan={kind:"plan",id,name:draft.name,version:1};
+    log.writes.push(req.method()+" "+url.pathname+url.search);
+    return route.fulfill({json:{id,version:1,payload:{sha256:"b".repeat(64),
+      document:{plan:draft,shots:[],duration_s:5}}}});
+  });
+  const denied={status:403,json:{detail:"PRIVATE_READ_DETAIL"}};
+  await page.route("**"+root,route=>route.fulfill(denied),{times:2});
+  const nav=page.locator(".creative-studio nav");
+  await nav.getByRole("button",{name:"Storyboard",exact:true}).click();
+  await page.getByLabel("Video title").fill("Other draft");
+  await page.getByLabel("Video goal").fill("Show product");
+  await page.getByLabel("Location",{exact:true}).fill("Shop");
+  await page.getByLabel("Main action").fill("Present product");
+  await page.getByRole("button",{name:"Freeze storyboard"}).press("Enter");
+  const reload=page.getByRole("button",{name:"Reload library"});
+  await expect(reload).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  const retry=page.waitForResponse(r=>r.status()===403 && r.url().endsWith(root));
+  await reload.click();
+  await retry;
+  await expect(reload).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".creative-studio")).not.toContainText("PRIVATE_READ_DETAIL");
+
+  await page.route("**"+root,route=>route.fulfill({json:library([
+    {kind:"character",id:log.actor.id,name:log.actor.payload.name,version:1},plan!,
+  ])}),{times:1});
+  await reload.click();
+  await expect(page.getByLabel("Saved storyboards")).toHaveValue(plan!.id);
+  await nav.getByRole("button",{name:"Characters",exact:true}).click();
+  await expect(panel.getByLabel("Saved characters")).toHaveValue("");
+  await expect(panel.getByLabel("Character name")).toHaveValue("Second draft");
+  await expect(panel.getByLabel("Local voice")).toHaveValue("piper-denis-ru/1");
+  await page.locator(".acct-select__control").selectOption("food");
+  await expect(page).toHaveURL("/a/food/creative-library");
+  await nav.getByRole("button",{name:"Characters",exact:true}).click();
+  await expect(panel.getByLabel("Character name")).toHaveValue("");
+  expect(log.writes).toEqual(["PUT "+root+"/characters/"+log.actor.id+"?expected=0","PUT "+root+"/plans/"+plan!.id+"?expected=0"]);
+  expect(log.problems).toEqual([]);
+});
+
 test("FIXTURE a newer storyboard save supersedes a pending character list read",async ({page})=>{
   const {log,save}=await setup(page);
   let release!:()=>void;
