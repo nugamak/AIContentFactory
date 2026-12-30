@@ -406,8 +406,15 @@ class MetaVideo(_Video):
             if allowed is not None and allowed is not True:
                 raise ResultError("META_REQUEST_BLOCKED")
             deadline = monotonic() + (60 if video else 30)
-            with closing(transport.handle_request(request)) as response:
-                yield response, deadline
+            try:
+                with closing(transport.handle_request(request)) as response:
+                    yield response, deadline
+            except (httpx.ReadError, httpx.ReadTimeout):
+                # Only a fenced GET for an acknowledged ID can re-enter Studio's
+                # existing polling window. A lost POST consumes the grant.
+                if operation is None:
+                    raise
+                raise PollLater("MUSE_READ_FAILED", content=video) from None
 
     def _size_matches(self, row: dict) -> bool:
         # Meta VideoResource.size is optional. Reject a conflicting or null

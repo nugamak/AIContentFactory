@@ -36,7 +36,8 @@ STAGE = "creative.studio.muse_mock"
 KIND = "muse_workflow"
 ROLE = "STUDIO_MUSE_MOCK"
 POLL_WINDOW_S = 10 * 60
-POLL_REASONS = {"MUSE_PENDING": "PENDING", "MUSE_GET_429": "HTTP_429", "MUSE_GET_503": "HTTP_503"}
+POLL_REASONS = {"MUSE_PENDING": "PENDING", "MUSE_GET_429": "HTTP_429", "MUSE_GET_503": "HTTP_503",
+                "MUSE_READ_FAILED": "READ_FAILED"}
 calls = AICall.__table__
 jobs = Job.__table__
 versions = CreativeVersion.__table__
@@ -272,7 +273,8 @@ def _poll_wait(job):
         timing = "NO_POLL"
     else:
         timing = "DUE" if due <= now else "SCHEDULED"
-    return {"reason": reason, "content": data.get("poll_content") is True and reason in ("HTTP_429", "HTTP_503"),
+    return {"reason": reason, "content": data.get("poll_content") is True and not interrupted
+            and reason in ("HTTP_429", "HTTP_503", "READ_FAILED"),
             "timing": timing, "next_poll_at": due.isoformat() if timing in ("DUE", "SCHEDULED") else None,
             "deadline_at": deadline.isoformat()}
 

@@ -200,6 +200,27 @@ def test_retry_advice_only_for_get_and_no_internal_retries(step, tmp_path):
     assert wait.value.content is (step == "content")
 
 
+@pytest.mark.parametrize("step", ["status", "content"])
+@pytest.mark.parametrize("fault", [httpx.ReadError, httpx.ReadTimeout])
+def test_interrupted_meta_get_defers_only_the_read(tmp_path, step, fault):
+    seen = []
+
+    def handle(request):
+        assert request.method == "GET"
+        seen.append(request.url.path)
+        if step == "content" and len(seen) == 1:
+            return httpx.Response(200, json=DONE)
+        raise fault(TOKEN, request=request)
+
+    with pytest.raises(muse.PollLater, match="MUSE_READ_FAILED") as wait:
+        receive(client(handle), tmp_path)
+    assert wait.value.content is (step == "content")
+    assert wait.value.delay_s == muse.POLL_SECONDS
+    expected = "/v1/videos/" + OP
+    assert seen == ([expected, expected + "/content"] if step == "content" else [expected])
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("code,kind", [
     ("content_policy_violation", FailureKind.REJECTED), ("service_overloaded", FailureKind.UNAVAILABLE)])
 def test_terminal_error_for_this_operation_does_not_authorize_another_post(tmp_path, code, kind):

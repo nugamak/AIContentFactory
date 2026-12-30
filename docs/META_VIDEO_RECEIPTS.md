@@ -39,6 +39,25 @@ the 16 MiB limit, dimensions, aspect ratio, duration and decoded video
 and audio before Studio can create a source. The existing finalizer
 must produce the exact pinned Review master before the job can be READY.
 
+## Interrupted delivery
+
+Meta's [error handling guide](https://dev.meta.ai/docs/error-handling)
+describes transient failures. The local policy distinguishes the operation
+that failed.
+
+| Observation | Existing Studio job |
+|---|---|
+| POST reply missing, ambiguous or invalid | Stop for reconciliation. The original reservation and submission claim remain in force. |
+| HTTPX `ReadError` or `ReadTimeout` during an authorized GET | Defer the same operation through Studio polling. Discard any partial bytes. Revalidate status before a new content GET. |
+| Inconsistent metadata, malformed media, denied GET or failed generation | Stop. Do not retry generation, infer a refund or expose a new Review master. |
+| Poll window exhausted | Preserve the ID, mark the call `OUTCOME_UNKNOWN / TIMEOUT` and retain the estimate. No manual paid retry. |
+
+Use the existing 15-second polling interval for those read interruptions.
+The first deferred read starts the existing ten-minute window. Further
+reads cannot extend it. A reclaimed lease must still observe the recorded
+minimum wait and deadline. HTTP 429 and 503 retain their separate
+`Retry-After` handling. No retry loop runs inside the transport.
+
 ## Reproduce offline
 
 Run `python -m pytest -q tests/test_meta_video_wire.py tests/test_studio_meta.py`
@@ -49,4 +68,7 @@ They cover a completed resource without size after a worker restart,
 a landscape MP4 without size, a lost create acknowledgement, a restored
 profile, budget reduction, cancellation and an unverified MP4. Inspect the
 mock request counts, call state, estimate, missing actual charge and
-account-scoped Review download together.
+account-scoped Review download together. A partial content read followed
+by successful recovery uses one POST, two status GETs and two content GETs.
+The repeated-timeout case advances only Studio's clock and verifies that
+the early lease and the deadline lease do not read from the provider.
