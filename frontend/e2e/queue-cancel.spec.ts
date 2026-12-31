@@ -145,6 +145,12 @@ for (const mismatch of ["account", "job", "unavailable"] as const) {
     await expect(page.locator(".toasts").getByRole("alert")).toContainText("Cancellation not confirmed");
     await expect(page.locator(".toasts").getByRole("status")).toHaveCount(0);
     await expect(page.locator('.queue-job-table [title="CANCELLED"]')).toHaveCount(0);
+    const details = page.locator(".queue-job-details");
+    if (mismatch === "account") {
+      await expect(details).toContainText("Food");
+      await expect(details.getByRole("link", { name: "All account tests" })).toHaveAttribute("href", "/a/food/workflow-studio?view=muse");
+      await expect(details.locator('a[href*="doc="], a[download], a[href*="review"], button, [title="CANCELLED"]')).toHaveCount(0);
+    } else await expect(details).toHaveCount(0);
     expect(writes).toEqual(["POST " + cancelPath]);
   });
 }

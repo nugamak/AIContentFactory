@@ -18,7 +18,7 @@ import { useCurrentAccount } from "../layout/AccountContext";
 import { shortId, useFmt } from "../lib/format";
 import { SavedUpload } from "./SavedUpload";
 import { PublicationVisibility } from "./PublicationVisibility";
-import { META_STAGE, MUSE_STAGE, MuseJobResult } from "../workflow/MuseResult";
+import { META_STAGE, MUSE_STAGE, MuseAccountLinks, MuseJobResult } from "../workflow/MuseResult";
 import { socialCopy } from "./socialCopy";
 
 type FilterKey = "all" | "active" | "waiting" | "problems" | "done";
@@ -400,6 +400,11 @@ export function Queue() {
   const matches = (key: FilterKey, j: Job) => FILTERS[key] === null || (FILTERS[key] as readonly string[]).includes(j.state);
   const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((k) => [k, all.filter((j) => matches(k, j)).length])) as Record<FilterKey, number>, [all]);
   const visible = all.filter((j) => matches(filter, j));
+  // A mismatched deep link can offer account-level navigation only. Never
+  // display the other row, resolve a document or pass its IDs to Review.
+  const candidate = requestedJob && accountFilter && jobs.isSuccess && jobs.isFetchedAfterMount &&
+    jobs.data.jobs.length === 1 && jobs.data.jobs[0]?.id === requestedJob ? jobs.data.jobs[0] : null;
+  const owner = candidate?.account_id ? byId.get(candidate.account_id) : undefined;
   const singleStage = requestedJob && visible.length === 1 ? visible[0]?.stage : undefined;
   const perStep = pipeline.map((step) => all.filter((j) => j.pipeline_step === step && !["COMPLETED", "CANCELLED"].includes(j.state)).length);
 
@@ -475,6 +480,12 @@ export function Queue() {
                 <EmptyState icon={<ListOrdered />} title={requestedJob ? x.jobUnavailable : filter === "all" && !accountFilter ? x.empty : x.emptyFilter} compact>
                   {requestedJob ? undefined : filter === "all" && !accountFilter ? x.emptyText : x.emptyFilterText}
                 </EmptyState>
+                {candidate && owner && owner.slug !== accountFilter && <div className="queue-job-details stack-sm">
+                  <strong>{lang === "ru" ? "В очереди указан другой аккаунт" : "Queue returned a different account"} · {owner.name}</strong>
+                  {isDailyExport(candidate.stage) && <DailyJobResult job={candidate}/>}
+                  {(candidate.stage === MUSE_STAGE || candidate.stage === META_STAGE) &&
+                    <MuseAccountLinks slug={owner.slug} external={candidate.stage === META_STAGE}/>}
+                </div>}
               </div>
             }
           >
