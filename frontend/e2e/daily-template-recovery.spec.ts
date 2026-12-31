@@ -72,8 +72,13 @@ for (const language of ["ru", "en"] as const) {
       if (mode === "back while pending") {
         try {
           await expect.poll(() => posts.length).toBe(1);
+          await expect(prepare).toBeDisabled();
+          await expect(date).toBeDisabled();
           await page.getByRole("link", { name: ru ? "Открыть обычный Daily" : "Open the Daily workspace" }).press("Enter");
           await expect(page).toHaveURL("/a/gaming/daily");
+          // The URL changes before React commits the workspace. Back must exercise a new observer.
+          await expect(page.locator(".social-daily > .social-grid")).toBeVisible();
+          await expect(date).toHaveCount(0);
           await page.goBack();
           await expect(date).toBeVisible();
           await expect(page.getByText(ru ? "Подготовка задания…" : "Preparing assignment…")).toBeVisible();
