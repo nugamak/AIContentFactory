@@ -98,10 +98,15 @@ export function MuseJobResult({ job, slug }: { job: Job; slug: string }) {
     {row && job.state === "COMPLETED" && <MuseMaster slug={slug} row={row} />}
     {row ? <div><ResultLink to={museStudio(slug, !!row.server) + "&doc=" + doc}>
       {external ? (ru ? "Запрос в Meta" : "Meta request") : (ru ? "Сохранённый тест" : "Saved test")}</ResultLink></div> :
-      (!pinned || read.isError) && <div className="row wrap">
-        <ButtonLink to={museStudio(slug)}>{external ? (ru ? "Сохранённые версии" : "Saved versions") :
-          (ru ? "Все тесты аккаунта" : "All account tests")}</ButtonLink>
-        {!external && <ButtonLink to={museStudio(slug, true)}>{ru ? "Тесты сервера" : "Server tests"}</ButtonLink>}
-      </div>}
+      (!pinned || read.isError) && <MuseAccountLinks slug={slug} external={external}/>}
+  </div>;
+}
+
+export function MuseAccountLinks({ slug, external }: { slug: string; external: boolean }) {
+  const ru = useI18n().lang === "ru";
+  return <div className="row wrap">
+    <ButtonLink to={museStudio(slug)}>{external ? (ru ? "Сохранённые версии" : "Saved versions") :
+      (ru ? "Все тесты аккаунта" : "All account tests")}</ButtonLink>
+    {!external && <ButtonLink to={museStudio(slug, true)}>{ru ? "Тесты сервера" : "Server tests"}</ButtonLink>}
   </div>;
 }

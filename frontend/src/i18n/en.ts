@@ -850,6 +850,7 @@ export const en = {
     requeued: "Job queued again",
     notCancelled: "Not cancelled",
     cancelUnconfirmed: "Cancellation not confirmed",
+    cancelCheck: "Check the job status in the queue before trying again.",
     notRetried: "Retry not confirmed",
     selfTest: "Self-test",
     selfTestLabel: "Queue a self-test job",
