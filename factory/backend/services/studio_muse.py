@@ -127,7 +127,12 @@ def _key(account, spec):
     return hash_payload([STAGE, account, spec["input"]])
 
 
-def _spec(conn, account, prompt, scenario, server_id):
+def _prior_mock(spec):
+    return (spec.get("provider") == muse.PROVIDER and "server_id" not in spec
+            and muse.MODEL != muse.MOCK_MODEL_V1 and spec["input"]["model"] == muse.MOCK_MODEL_V1)
+
+
+def _spec(conn, account, prompt, scenario, server_id, *, prior_mock=False):
     prompt = " ".join(prompt.split())
     if server_id is not None:
         row = _server(conn, account, server_id)
@@ -136,8 +141,11 @@ def _spec(conn, account, prompt, scenario, server_id):
                 "input": server_video.inputs(row.payload, prompt, "9:16")}
     if not _connected(conn, account):
         daily.fail("MUSE_CONNECT_FIRST")
+    inputs = muse.inputs(prompt, "9:16")
+    if prior_mock:
+        inputs = dict(inputs, model=muse.MOCK_MODEL_V1)
     return {"schema": "studio.muse/1", "account_id": account, "provider": muse.PROVIDER,
-            "input": muse.inputs(prompt, "9:16"), "scenario": scenario}
+            "input": inputs, "scenario": scenario}
 
 
 def save(engine, slug, prompt, scenario, server_id=None):
@@ -150,7 +158,8 @@ def save(engine, slug, prompt, scenario, server_id=None):
             return creative.append(session, account, KIND, key[:36], 0, spec)
 
 
-def _plan(conn, account, doc):
+def _plan(conn, account, doc, *, history=False):
+    """Only GET may validate an old simulator recipe. All commands require the current model."""
     row = conn.execute(select(versions).where(versions.c.kind == KIND, versions.c.account_id == account,
                        versions.c.document_id == doc, versions.c.version == 1)).one_or_none()
     if not row:
@@ -159,7 +168,8 @@ def _plan(conn, account, doc):
     try:
         if (hash_payload(spec) != row.digest or spec["scenario"] not in ("normal", "restart", "lost")
                 or spec != (meta_video.validate(conn, account, spec) if _stage(spec) == meta_video.STAGE else
-                            _spec(conn, account, spec["input"]["prompt"], spec["scenario"], spec.get("server_id")))
+                            _spec(conn, account, spec["input"]["prompt"], spec["scenario"], spec.get("server_id"),
+                                  prior_mock=history and _prior_mock(spec)))
                 or doc != _key(account, spec)[:36]):
             daily.fail("MUSE_WORKFLOW_CHANGED")
     except (KeyError, AttributeError, TypeError, ResultError):
@@ -356,7 +366,8 @@ def read(engine, slug, doc=None, settings=None):
                     if exc.code != "SERVER_PROFILE_CHANGED":
                         raise
             return {**result, "plans": plans, "servers": available}
-        plan = _plan(conn, account, doc)
+        plan = _plan(conn, account, doc, history=True)
+        archived = _prior_mock(plan.payload)
         if "server_id" in plan.payload:
             result["server"] = _server_view(_server(conn, account, plan.payload["server_id"]))
         job = conn.execute(select(jobs).where(jobs.c.account_id == account, jobs.c.stage == _stage(plan.payload),
@@ -367,6 +378,8 @@ def read(engine, slug, doc=None, settings=None):
         if external:
             result.update(mode="META", estimate_micros=muse.META_ESTIMATE.amount_micros, actual_micros=None)
         if not job:
+            if archived:
+                daily.fail("MUSE_WORKFLOW_CHANGED")
             return result
         if job.payload != _payload(account, slug, plan, conn=conn):
             daily.fail("MUSE_BINDING_CHANGED")
@@ -390,15 +403,15 @@ def read(engine, slug, doc=None, settings=None):
             phase = "SUBMITTING" if job.state == "RUNNING" and call.state == "SUBMITTING" else "OUTCOME_UNKNOWN"
         elif op and not data.get("review") and job.state in ("FAILED", "CANCELLED", "DEAD_LETTER"):
             phase = "CHECK_REQUIRED"
-        _check_result(conn, account, job, data)
+        _check_result(conn, account, job, data, history=archived)
         reason = _blocking_reason(job, call, op, phase, plan.payload["input"])
         if external and phase == "CHECK_REQUIRED" and op and not data.get("review"):
             reason = "DELIVERY_UNVERIFIED"
-        if (job.stage == STAGE and "server_id" not in plan.payload and plan.payload["scenario"] == "normal"
+        if (not archived and job.stage == STAGE and "server_id" not in plan.payload and plan.payload["scenario"] == "normal"
                 and job.state == "COMPLETED" and phase == "READY"):
             result["external_offer"] = meta_video.offer(conn, settings, account, plan, job)
         recheck_info = None
-        if (not external and op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
+        if (not archived and not external and op and job.state == "FAILED" and job.last_error == "PermanentJobError: MUSE_POLL_TIMEOUT"
                 and data.get("phase") == "POLLING"):
             recheck_info = _recheck_window(job, call, plan.payload["input"])
         return {**result, "job_id": job.id, "state": job.state, "phase": phase, "operation_id": op,
@@ -598,13 +611,13 @@ def _dispatch(ctx, tools):
     return meta
 
 
-def _review_source(conn, account, job, ref):
+def _review_source(conn, account, job, ref, *, history=False):
     source = conn.execute(select(Artifact.__table__).where(
         Artifact.id == job.result.get("source_id", job.id), Artifact.account_id == account
     )).mappings().one_or_none()
     if source is None:
         daily.fail("MUSE_SOURCE_CHANGED")
-    origin = _origin(conn, account, job, source, ref["run_id"])
+    origin = _origin(conn, account, job, source, ref["run_id"], history=history)
     edit = conn.execute(select(EditDocumentVersion.payload, EditDocumentVersion.payload_sha256)
         .join(ContentItem, ContentItem.id == EditDocumentVersion.content_item_id)
         .where(ContentItem.account_id == account, ContentItem.id == ref["item_id"],
@@ -620,7 +633,7 @@ def _review_source(conn, account, job, ref):
     return source, edit.payload_sha256
 
 
-def _check_result(conn, account, job, data):
+def _check_result(conn, account, job, data, *, history=False):
     """Never project a partial or mixed saved Review link, including on worker reclaim."""
     ready = data.get("phase") == "READY"
     if not ready and data.get("phase") != "MASTER":
@@ -634,7 +647,7 @@ def _check_result(conn, account, job, data):
                            or not all(isinstance(value, str) and value for value in pin.values())))
             or (not ready and ("master" in data or job.state == "COMPLETED"))):
         daily.fail("MUSE_MASTER_CHANGED")
-    source, edit_hash = _review_source(conn, account, job, ref)
+    source, edit_hash = _review_source(conn, account, job, ref, history=history)
     if pin and not conn.scalar(select(Artifact.id).where(
             Artifact.id == pin["id"], Artifact.account_id == account, Artifact.sha256 == pin["sha256"],
             Artifact.content_item_id == ref["item_id"], Artifact.pipeline_run_id == ref["run_id"],
@@ -650,7 +663,7 @@ def _reuse_owner(conn, job, source):
     _source_owner(conn, job.account_id, source)
 
 
-def _source_owner(conn, account, source):
+def _source_owner(conn, account, source, *, history=False):
     """Only original simulator bytes with an unchanged, independently accepted grant."""
     owner = conn.execute(select(jobs).where(jobs.c.id == source["id"], jobs.c.account_id == account,
                          jobs.c.stage == STAGE)).one_or_none()
@@ -660,19 +673,19 @@ def _source_owner(conn, account, source):
     owner_ref = owner.result["review"]
     if not isinstance(owner_ref, dict) or not isinstance(owner_ref.get("run_id"), str):
         daily.fail("MUSE_SOURCE_CONFLICT")
-    _receipt(conn, account, owner, source, owner_ref["run_id"])
+    _receipt(conn, account, owner, source, owner_ref["run_id"], history=history)
 
 
-def _origin(conn, account, job, source, run_id):
-    expected = _receipt(conn, account, job, source, run_id)
+def _origin(conn, account, job, source, run_id, *, history=False):
+    expected = _receipt(conn, account, job, source, run_id, history=history)
     if source["id"] != job.id:
-        _source_owner(conn, account, source)
+        _source_owner(conn, account, source, history=history)
     return expected
 
 
-def _receipt(conn, account, job, source, run_id):
+def _receipt(conn, account, job, source, run_id, *, history=False):
     p, state = job.payload, job.result
-    plan = _plan(conn, account, p["doc"])
+    plan = _plan(conn, account, p["doc"], history=history)
     call = _call(conn, account, job.id)
     run = conn.execute(select(PipelineRun.client_request_id, PipelineRun.config_snapshot).where(
         PipelineRun.account_id == account, PipelineRun.id == run_id,
