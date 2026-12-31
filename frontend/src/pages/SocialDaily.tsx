@@ -29,7 +29,7 @@ type CardPin={version:number;sha256:string;name?:{ru:string;en:string}};
 type Entry={id:string;day:string;slot?:number;scheduled_at:string;plan_name:string;character_name:string;scenario:string;stage:string;
   run_result?:{id:string;state:string;outcome_code:string|null;clip_min_ms:number|null}|null;
   job_id:string|null;job_state:string|null;preview_sha256:string|null;run_id:string|null;master:MasterBinding|null;
-  candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_version:number;
+  candidate_runs:SourceRun[];source_mode:"PREVIEW"|"OPERATOR"|"WHOLE"|null;plan_id:string;plan_version:number;plan_sha256:string;
   brief?:{frozen_episode?:boolean;story_workflow?:{version:number;sha256:string};monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;

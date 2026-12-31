@@ -1,6 +1,6 @@
-import { useId, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { api, ApiError, errorMessage } from "../api/client";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "../api/client";
 import { Button, Card, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
@@ -50,35 +50,71 @@ export function LocalEditPreflight({quote}:{quote?:LocalEditQuote}) {
   </dl>{quote?.blocker==="SOCIAL_FACTORY_STOPPED" && <p role="status">{t("Очередь остановлена","Queue stopped")}</p>}</div>;
 }
 
-export function DailyTemplateLaunch<Entry extends {id:string}>({root,selection,timezone,day,setDay,onPrepared,renderEntry}:{
+export function DailyTemplateLaunch<Entry extends TemplateSelection & {id:string;day:string}>({root,selection,timezone,day,setDay,onPrepared,renderEntry}:{
   root:string; selection:TemplateSelection; timezone:string; day:string; setDay:(day:string)=>void;
   onPrepared:()=>Promise<unknown>; renderEntry:(entry:Entry)=>ReactNode;
 }) {
   const t=useLocalCopy(), dateId=useId();
+  const cache=useQueryClient();
   const criteria={...selection,day};
+  const queryKey=["daily-template-preflight",root,selection.plan_id,selection.plan_version,selection.plan_sha256,day];
+  const matches=(value:Entry)=>!!value?.id && value.day===day && value.plan_id===selection.plan_id &&
+    value.plan_version===selection.plan_version && value.plan_sha256===selection.plan_sha256;
+  // A return via Back creates a new observer. The original POST can still be in flight.
+  const mutation={mutationKey:queryKey,exact:true};
+  const pending=useIsMutating(mutation)>0;
   const query=useQuery({
-    queryKey:["daily-template-preflight",root,selection.plan_id,selection.plan_version,selection.plan_sha256,day],
-    enabled:/^\d{4}-\d{2}-\d{2}$/.test(day),
+    queryKey, gcTime:0,
+    enabled:!pending && /^\d{4}-\d{2}-\d{2}$/.test(day),
     retry:false,
-    queryFn:({signal})=>api<TemplateCheck<Entry>>(root+"/template-preflight?"+new URLSearchParams({
-      ...criteria,plan_version:String(selection.plan_version),
-    }),"GET",undefined,{signal}),
+    queryFn:async({signal})=>{
+      const result=await api<TemplateCheck<Entry>>(root+"/template-preflight?"+new URLSearchParams({
+        ...criteria,plan_version:String(selection.plan_version),
+      }),"GET",undefined,{signal});
+      if (result.day!==day || result.plan.id!==selection.plan_id || result.plan.version!==selection.plan_version ||
+          result.plan.sha256!==selection.plan_sha256 || (result.entry!==null && !matches(result.entry))) {
+        throw new Error("Unverified template assignment");
+      }
+      return result;
+    },
   });
-  const prepare=useMutation({retry:false,mutationFn:(digest:string)=>api<Entry>(root+"/template-prepare","POST",
-    {...criteria,preflight_sha256:digest}),
-    onSuccess:()=>onPrepared(),
+  const prepare=useMutation({
+    mutationKey:queryKey, retry:false,
+    mutationFn:async(digest:string)=>{
+      const result=await api<Entry>(root+"/template-prepare","POST",{...criteria,preflight_sha256:digest});
+      if (!matches(result)) throw new Error("Unverified template assignment");
+      return result;
+    },
+    onSuccess:entry=>{
+      // Keep the assignment with its own validated day and plan, never as a cross-date fallback.
+      const previous=cache.getQueryState<TemplateCheck<Entry>>(queryKey);
+      if (previous?.status==="success") cache.setQueryData(queryKey,{...previous.data,entry});
+      return onPrepared();
+    },
   });
-  const checked=query.data;
-  const entry=checked?.entry??prepare.data;
+  const checked=query.isSuccess && !prepare.isError && (!pending || prepare.isPending) &&
+    (!query.isFetching || query.data.entry) ? query.data : undefined;
+  const entry=checked?.entry;
   const error=query.error??prepare.error;
   const occupied=error instanceof ApiError && error.code==="DAILY_DAY_ALREADY_PINNED";
+  const action=useRef<HTMLButtonElement>(null), retry=useRef<HTMLButtonElement>(null), open=useRef<HTMLAnchorElement>(null);
+  const origin=useRef<HTMLButtonElement|null>(null);
+  useLayoutEffect(()=>{
+    if (!origin.current || query.isFetching || pending || prepare.isPending) return;
+    const previous=origin.current;
+    origin.current=null;
+    if (document.activeElement===previous || document.activeElement===document.body) {
+      (open.current ?? retry.current ?? action.current)?.focus();
+    }
+  });
   return <><Card title={t("Запуск из шаблона","Start from a template")}>
-    <div className="stack-sm">
+    <div className="stack-sm" onKeyDown={event=>{if(event.key==="Enter" && event.repeat)event.preventDefault();}}>
       <Field htmlFor={dateId} label={t("Дата задания шаблона","Template assignment date")+" · "+timezone}>
-        <input id={dateId} className="input" type="date" value={day} disabled={prepare.isPending} onChange={event=>{
+        <input id={dateId} className="input" type="date" value={day} disabled={pending || prepare.isPending} onChange={event=>{
           setDay(event.target.value); prepare.reset();
         }}/>
       </Field>
+      {pending && <p role="status">{t("Подготовка задания…","Preparing assignment…")}</p>}
       {query.isFetching && <p role="status">{t("Проверяем раскадровку и локальный монтаж…","Checking the storyboard and local edit…")}</p>}
       {checked && <>
         <dl aria-label={t("Проверенная версия плана","Checked storyboard version")}>
@@ -94,17 +130,28 @@ export function DailyTemplateLaunch<Entry extends {id:string}>({root,selection,t
         {checked.blocker==="DAILY_USE_SAVED_PROFILE" && <p role="status">{t("У аккаунта уже есть профиль Daily. Для подготовки задания откройте рабочее пространство Daily.",
           "This account already has a Daily profile. Open the Daily workspace to prepare an assignment.")}</p>}
         {entry
-          ? <a href={"#daily-entry-"+entry.id}>{t("Открыть задание шаблона","Open template assignment")}</a>
-          : <Button variant="primary" disabled={!readyLocalEdit(checked)||query.isFetching||prepare.isPending||!day}
-              onClick={()=>prepare.mutate(checked.preflight_sha256)}>
+          ? <a ref={open} href={"#daily-entry-"+entry.id}>{t("Открыть задание шаблона","Open template assignment")}</a>
+          : <Button ref={action} variant="primary" disabled={!readyLocalEdit(checked)||query.isFetching||prepare.isPending||!day}
+              onClick={event=>{
+                if(origin.current || cache.isMutating(mutation) || cache.isFetching({queryKey,exact:true})) return;
+                origin.current=event.currentTarget;
+                prepare.mutate(checked.preflight_sha256);
+              }}>
               {t("Подготовить задание из шаблона","Prepare template assignment")}
             </Button>}
       </>}
       {error && <p role="alert">{occupied
         ? t("На эту дату уже закреплено другое задание. Выберите другую дату.","This date already has a different pinned assignment. Choose another date.")
-        : errorMessage(error)}</p>}
-      {(query.isError||prepare.isError||checked?.blocker) && <Button variant="ghost" disabled={!day||query.isFetching}
-        onClick={()=>{prepare.reset();void query.refetch();}}>{t("Проверить ещё раз","Check again")}</Button>}
+        : query.isError
+          ? t("Не удалось проверить задание на эту дату. Повторите проверку.","Could not check the assignment for this date. Check again.")
+          : t("Подготовка не подтверждена. Проверьте, сохранилось ли задание.","Preparation was not confirmed. Check whether the assignment was saved.")}</p>}
+      {(query.isError||prepare.isError||checked?.blocker) && <Button ref={retry} variant="ghost" disabled={!day||query.isFetching||pending}
+        onClick={event=>{
+          if(origin.current) return;
+          origin.current=event.currentTarget;
+          prepare.reset();
+          void query.refetch();
+        }}>{t("Проверить ещё раз","Check again")}</Button>}
     </div>
   </Card>{entry && <ul className="social-list">{renderEntry(entry)}</ul>}</>;
 }
