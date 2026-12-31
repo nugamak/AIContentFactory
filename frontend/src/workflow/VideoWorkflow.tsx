@@ -8,6 +8,7 @@ import { Button, ButtonLink, Card, JobStateBadge } from "../components/primitive
 import { useI18n } from "../i18n";
 import { accountPath } from "../layout/AccountContext";
 import { useControl } from "../layout/control";
+import { useControlOrigin } from "../layout/controlVisit";
 import { CopyBoard, type CheckedGraph } from "./GraphBinding";
 import { words, type Graph, type Text } from "./graph";
 import { MuseMaster, museRoot, museStudio, validDigest, validDoc, validMuseProvider, validUlid,
@@ -221,6 +222,7 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
 
 type Page = {account:Account; t:Text};
 export function SavedVideo({account,id}: {account:Account; id:string|null}) {
+  const origin = useControlOrigin(account);
   const t = words(useI18n().lang);
   const scope = useScope(account);
   const [params] = useSearchParams();
@@ -228,13 +230,17 @@ export function SavedVideo({account,id}: {account:Account; id:string|null}) {
   const invalid = params.getAll("workflow").length > 1 || (id !== null && pins.length > 0) ||
     pins.length === 1 || pins.length > 3 || pins.some(pin=>!/^[a-f0-9]{36}\.[a-f0-9]{64}$/.test(pin));
   return <main className="export-studio muse-studio video-workflows">
+    <nav>
+      <Link state={origin} to="/?control=1">{t("Диспетчерская","Control Center")}</Link>
+      <Link state={origin} to="?view=exports">{t("Сохранённые экспорты Daily","Saved Daily exports")}</Link>
+    </nav>
     <div className="export-heading">
       <h1>{t("Сохранённые видеосхемы","Saved video workflows")}</h1>
       <ButtonLink to={home(account)}>{t("В конструктор","Open builder")}</ButtonLink>
     </div>
     <div className="stack" style={{overflowWrap:"anywhere"}}>
       <strong>{account.name} · {account.slug}</strong>
-      {(id !== null || pins.length > 0) && <Link to={library(account)}>{t("Все видеосхемы","All video workflows")}</Link>}
+      {(id !== null || pins.length > 0) && <Link state={origin} to={library(account)}>{t("Все видеосхемы","All video workflows")}</Link>}
       {scope.pending ? <p role="status">{t("Загрузка…","Loading…")}</p>
         : !scope.read ? <Access t={t}/>
         : invalid || id !== null && !validDoc(id) ? <p role="alert">{t("Некорректная ссылка.","Invalid link.")}</p>
@@ -247,6 +253,7 @@ export function SavedVideo({account,id}: {account:Account; id:string|null}) {
 const pinKey = (row:Summary) => row.id+"."+row.sha256;
 
 function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
+  const origin = useControlOrigin(account);
   const [selection, choose] = useState<string[]>([]);
   const catalog = useCatalog(account,true);
   if (catalog.isPending || catalog.isFetching && !catalog.isFetchedAfterMount)
@@ -273,7 +280,7 @@ function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
     {workflows.length > 1 && <div className="row wrap">
       <span>{t("Выберите 2–3 разных задания","Choose 2–3 different jobs")} · {selected.length}/3</span>
       {selected.length >= 2 && selected.length===docs.size &&
-        <ButtonLink to={library(account)+selected.map(row=>"&plan="+pinKey(row)).join("")}>
+        <ButtonLink state={origin} to={library(account)+selected.map(row=>"&plan="+pinKey(row)).join("")}>
           {t("Составить план","Plan videos")}</ButtonLink>}
     </div>}
     <div className="grid grid-2">{workflows.map(row=>{
@@ -285,7 +292,7 @@ function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
       return <Card key={row.id} title={row.prompt} meta={"v"+row.revision}>
         <div className="stack-sm">
           {c ? modelLabel(c) : t("Подключение недоступно","Connection unavailable")}
-          <Link to={saved(account,row.id)}>{t("Открыть версию","Open version")} · {row.sha256.slice(0,12)}</Link>
+          <Link state={origin} to={saved(account,row.id)}>{t("Открыть версию","Open version")} · {row.sha256.slice(0,12)}</Link>
           {workflows.length > 1 && <label>
             <input type="checkbox" checked={chosen} disabled={!chosen && (!c || duplicate || selected.length>=3)}
               aria-label={label+" · "+row.prompt+" · v"+row.revision+" · "+row.sha256.slice(0,12)}
