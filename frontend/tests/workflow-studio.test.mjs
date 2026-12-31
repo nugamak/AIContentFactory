@@ -5,6 +5,7 @@ import {
   create,
   keyFor,
   link,
+  localEpisode,
   mayConnect,
   parseShelf,
   projectStory,
@@ -13,6 +14,7 @@ import {
   step,
   types,
   validate,
+  videoGraph,
   without,
   words,
 } from "../src/workflow/graph.ts";
@@ -45,6 +47,22 @@ test("validate the Agent handoff against the topic and three actions limit", () 
   }
   g.nodes[0].note = "a\nb\nc\nd";
   assert.deepEqual(validate(g, t), []);
+});
+test("the checked graph decides the brief limit without rewriting the draft", () => {
+  const video = videoGraph(t).graph;
+  video.nodes[0].note = "x".repeat(240);
+  assert.deepEqual(validate(video, t, true), []);
+  video.nodes[0].note += "!";
+  assert.match(validate(video, t, true)[0], /240/);
+  assert.equal(video.nodes[0].note.length, 241);
+  const episode = localEpisode(t).graph;
+  episode.nodes[0].note = "Я".repeat(100);
+  assert.deepEqual(validate(episode, t, true), []);
+  episode.nodes[0].note = "Тема\nДействие";
+  assert.match(validate(episode, t, true)[0], /Russian topic/);
+  assert.deepEqual(validate(episode, t), []); // Offline Agent still accepts actions.
+  episode.nodes.find(n => n.kind === "script").setting = "0";
+  assert.deepEqual(validate(episode, t, true), []);
 });
 test("reject self, missing, occupied, incompatible and duplicate ports", () => {
   const { graph: g } = create("story", t);

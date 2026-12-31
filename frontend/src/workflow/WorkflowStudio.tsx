@@ -385,7 +385,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   }
   function save(check: boolean) {
     if (!flow) return;
-    const errors = check ? validate(flow.graph, t) : undefined;
+    const errors = check ? validate(flow.graph, t, feed.live && !!episodeBinding) : undefined;
     write(snapshot(flow, errors));
     library(false);
     if (errors) {
@@ -482,6 +482,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
   const inspector =
     g && item ? (
       <Inspector
+        episodes={feed.live && !!episodeBinding}
         feed={feed}
         t={t}
         pro={pro || small || flow?.preset === "blank"}

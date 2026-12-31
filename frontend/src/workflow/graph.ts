@@ -165,7 +165,15 @@ export function chain(g: Graph, first: string): Step[] {
   }
   return result;
 }
-export function validate(g: Graph, t: Text) {
+// Match the checked board, including copies and boards edited after choosing a preset.
+export function briefRule(g: Graph, episodes: boolean) {
+  if (g.nodes.some(n => n.kind === "generate")) return { mode: "video", limit: 240 } as const;
+  if (episodes && g.nodes.some(n => n.kind === "script" && n.setting === "2"))
+    return { mode: "episode", limit: 100 } as const;
+  return null;
+}
+
+export function validate(g: Graph, t: Text, episodes = false) {
   if (!g.nodes.length) return [t("Добавьте первый узел", "Add a starting node")];
   const issues: string[] = [];
   const input = g.nodes.filter((n) => !ports[n.kind][0]);
@@ -189,9 +197,13 @@ export function validate(g: Graph, t: Text) {
         .split(/\r?\n/)
         .map((x) => x.trim())
         .filter(Boolean);
+      const rule = briefRule(g, episodes);
       if (!lines.length) issues.push(t("Введите тему выпуска", "Enter a brief"));
-      else if (g.nodes.some(node => node.kind === "generate")) {
-        if (n.note.length > 240) issues.push(t("Описание видео — до 240 знаков.", "Use up to 240 characters for the video brief."));
+      else if (rule?.mode === "video") {
+        if (n.note.length > rule.limit) issues.push(t("Описание видео — до 240 знаков.", "Use up to 240 characters for the video brief."));
+      } else if (rule?.mode === "episode" && (n.note.length > rule.limit || lines.length > 1)) {
+        issues.push(t("Введите одну тему на русском до 100 знаков в одну строку.",
+          "Enter one Russian topic on a single line, up to 100 characters."));
       } else if (n.note.length > 406 || lines.length > 4 || lines.some((x) => x.length > 100))
         issues.push(
           t(
