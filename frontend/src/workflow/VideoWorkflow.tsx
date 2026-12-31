@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Account } from "../api/types";
@@ -266,20 +267,22 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
   if (pin && (d.sha256!==pin.sha256 || d.doc!==pin.doc || d.connection_id!==pin.connection_id ||
     d.flow_id!==pin.flow_id || d.revision!==pin.revision || d.prompt!==pin.prompt))
     return <p role="alert">{t("Версия изменилась. Откройте список заново.","Version changed. Reopen the list.")}</p>;
+  const copy = <CopyBoard account={account} t={t} data={d.graph} version={d.revision} kind="video"/>;
   return <Card title={d.prompt} meta={"v"+d.revision+" · MOCK"}>
     <div className="stack">
       <strong>{modelLabel(d.connection)}</strong>
-      <div>{t("15 секунд · 9:16 · 720p · Без списаний","15 seconds · 9:16 · 720p · No charges")}</div>
+      <div>{t("Запрос · 15 секунд · 9:16 · 720p · Без списаний","Request · 15 seconds · 9:16 · 720p · No charges")}</div>
       <details><summary>{t("Версия схемы","Workflow version")}</summary><code>{d.sha256}</code></details>
-      <div><CopyBoard account={account} t={t} data={d.graph} version={d.revision} kind="video"/></div>
+      {!d.job_id && <div>{copy}</div>}
       {d.job_id ? <>
         {d.local_at && <p>{t("Запуск не раньше ","Earliest start ")}{d.local_at.replace("T"," ")} · {d.timezone}</p>}
-        {pin && <PlanStatus account={account} t={t} d={d}/>}
+        <VideoJobStatus account={account} t={t} d={d}/>
         <div className="row wrap">
           <ButtonLink to={"/queue?"+new URLSearchParams({account:account.slug,job:d.job_id,museDoc:d.doc})}>
             {t("Открыть задание","Open job")}</ButtonLink>
           <ButtonLink to={museStudio(account.slug,d.connection_id!=="muse")+"&doc="+d.doc}>
             {t("Результат в Studio","Studio result")}</ButtonLink>
+          {copy}
         </div>
       </> : !active ? <Access t={t}/> : <Launch key={d.sha256+"-"+d.timezone} t={t} d={d}
         path={path} refresh={refresh} busy={detail.isFetching} plan={!!pin}/>}
@@ -287,23 +290,26 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
   </Card>;
 }
 
-// Resolve each result through Studio. A series link identifies inputs only.
-function PlanStatus({account,t,d}:Page & {d:Detail}) {
-  const read = useQuery({queryKey:["video-plan-result",account.id,d.doc,d.job_id],gcTime:0,retry:false,
+// A saved version or a plan pin identifies inputs. Only the matching Studio receipt identifies the master.
+function VideoJobStatus({account,t,d}:Page & {d:Detail}) {
+  const read = useQuery({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
     refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
     queryFn:async({signal})=>{
       const row = await api<MuseResult>(museRoot(account.slug)+"/"+d.doc,"GET",undefined,{signal});
       if (!row.state || row.job_id!==d.job_id || !matchesStudio(row,account,d.connection,d.doc))
-        throw new Error("VIDEO_PLAN_UNVERIFIED");
+        throw new Error("VIDEO_JOB_UNVERIFIED");
       return row;
     }});
   const result = read.isSuccess && read.isFetchedAfterMount && !read.isFetching ? read.data : null;
-  return <div className="stack-sm">
+  return <div className="stack-sm" aria-live="polite">
     <div className="row wrap">
       {read.isFetching ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
         result?.state && result.state!=="COMPLETED" ? <JobStateBadge state={result.state}/> :
         !result && <span role="alert">{t("Статус не подтверждён.","Status unverified.")}</span>}
-      <Button disabled={read.isFetching} onClick={()=>void read.refetch()}>{t("Обновить статус","Refresh status")}</Button>
+      <Button icon={<RefreshCw />} variant="ghost" aria-disabled={read.isFetching} aria-busy={read.isFetching}
+        onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
+        onClick={()=>{if (!read.isFetching) void read.refetch({cancelRefetch:false});}}>
+        {t("Обновить статус","Refresh status")}</Button>
     </div>
     {result && <MuseMaster slug={account.slug} row={result}/>}
   </div>;
