@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 const id = "01K00000000000000000000001";
 const cancelPath = "/api/queue/jobs/" + id + "/cancel";
 
-async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" | "rejected" = "ok", owner: "gaming" | "food" = "gaming") {
+async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" | "missed" | "rejected" = "ok", owner: "gaming" | "food" = "gaming") {
   const data = fixtureResponses();
   data["/api/ui/preferences"] = { language };
   data["/api/accounts"] = [
@@ -30,6 +30,7 @@ async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" |
       writes.push(req.method() + " " + path);
       if (req.method() === "POST" && path === cancelPath) {
         await pending;
+        if (outcome === "missed") return route.abort("failed");
         if (outcome === "rejected") return route.fulfill({ status: 409, json: { detail: { code: "JOB_CHANGED" } } });
         job.state = "CANCELLED";
         if (outcome === "lost") return route.abort("failed");
@@ -101,16 +102,52 @@ for (const language of ["ru", "en"] as const) {
   });
 }
 
-test("Queue · a lost cancel reply triggers a read without resubmission", async ({ page }) => {
-  const { cancel, confirm, writes, release } = await queue(page, "en", "lost");
-  await cancel.press("Enter");
-  await confirm.press("Enter");
-  release();
-  await expect(page.getByRole("alert").filter({ hasText: "Cancellation not confirmed" })).toBeVisible();
-  await expect(page.locator("tbody")).toContainText("Cancelled");
-  await expect(cancel).toHaveCount(0);
-  expect(writes).toEqual(["POST " + cancelPath]);
-});
+for (const language of ["ru", "en"] as const) {
+  const ru = language === "ru";
+  for (const outcome of ["lost", "missed"] as const) {
+    test("Queue · confirm a cancellation only from a fresh row · " + language + " · " + outcome, async ({ page }) => {
+      const { cancel, confirm, writes, release } = await queue(page, language, outcome);
+      try {
+        await cancel.press("Enter");
+        await confirm.press("Enter");
+        await expect(cancel).toBeDisabled();
+        if (ru) await page.getByRole("button", { name: "Показать очередь", exact: true }).press("Enter");
+      } finally { release(); }
+      const notice = page.locator(".toasts");
+      if (outcome === "lost") {
+        await expect(page.locator("tbody")).toContainText(ru ? "Отменена" : "Cancelled");
+        await expect(cancel).toHaveCount(0);
+        await expect(notice.getByRole("status")).toContainText(ru ? "Задача отменена" : "Job cancelled");
+        await expect(notice.getByRole("alert")).toHaveCount(0);
+      } else {
+        await expect(notice.getByRole("alert")).toContainText(ru ? "Проверьте статус задачи в очереди" : "Check the job status in the queue");
+        await expect(notice.getByRole("status")).toHaveCount(0);
+        await expect(cancel).toBeEnabled();
+      }
+      await expect(notice).not.toContainText("factory serve");
+      expect(writes).toEqual(["POST " + cancelPath]);
+    });
+  }
+}
+
+for (const mismatch of ["account", "job", "unavailable"] as const) {
+  test("Queue · no cancellation confirmation from an unrelated or failed read · " + mismatch, async ({ page }) => {
+    const { cancel, confirm, writes, snapshot, release } = await queue(page, "en", "lost");
+    await cancel.press("Enter");
+    await confirm.press("Enter");
+    await expect(cancel).toBeDisabled();
+    await page.route("**/api/queue/jobs?*", route => {
+      if (mismatch === "unavailable") return route.fulfill({ status: 403, json: {} });
+      const changed = mismatch === "account" ? { account_id: "another-account" } : { id: "2".repeat(26) };
+      return route.fulfill({ json: { jobs: [{ ...snapshot, ...changed, state: "CANCELLED" }] } });
+    });
+    release();
+    await expect(page.locator(".toasts").getByRole("alert")).toContainText("Cancellation not confirmed");
+    await expect(page.locator(".toasts").getByRole("status")).toHaveCount(0);
+    await expect(page.locator('.queue-job-table [title="CANCELLED"]')).toHaveCount(0);
+    expect(writes).toEqual(["POST " + cancelPath]);
+  });
+}
 
 test("Queue · a refused cancel unlocks the unchanged job after reading its status", async ({ page }) => {
   const { cancel, confirm, writes, release } = await queue(page, "ru", "rejected");

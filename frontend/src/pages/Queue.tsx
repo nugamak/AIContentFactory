@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { PreparedXJob } from "./PreparedXJob";
@@ -231,8 +231,9 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   );
 }
 
-function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onToggle }:
-  { job: Job; toast: ReturnType<typeof useToast>; pipeline: string[]; accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
+function JobRow({ job, toast, cancelError, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; toast: ReturnType<typeof useToast>; cancelError: (job: Job) => void; pipeline: string[];
+    accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f, lang } = useI18n();
   const fmt = useFmt();
   const stageLabel = useStageLabel();
@@ -250,7 +251,8 @@ function JobRow({ job, toast, pipeline, accountName, accountSlug, expanded, onTo
       const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
       toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
     } catch (e) {
-      toast("error", kind === "cancel" ? x.cancelUnconfirmed : x.notRetried, errorMessage(e));
+      if (kind === "cancel") return cancelError(job);
+      toast("error", x.notRetried, errorMessage(e));
     }
   };
   return (
@@ -358,6 +360,30 @@ export function Queue() {
   const toast: ReturnType<typeof useToast> = (...args) => {
     if (scope.current === accountFilter) notify(...args);
   };
+  // useJobAction invalidates pre-cancel snapshots. If a new list mounted during
+  // the POST, let its read settle before reporting the outcome for this exact row.
+  const all = useMemo(() => jobs.data?.jobs.filter(job => {
+    if (requestedJob && job.id !== requestedJob) return false;
+    if (job.account_id === null) return accountFilter === null;
+    const account = byId.get(job.account_id);
+    return account && (!accountFilter || account.slug === accountFilter);
+  }) ?? [], [jobs.data, accountFilter, requestedJob, byId]);
+  const [unconfirmed, setUnconfirmed] = useState<{ filter: string | null; id: string; accountId: string | null }[]>([]);
+  const cancelError = ({ id, account_id: accountId }: Job) => {
+    if (scope.current === accountFilter) setUnconfirmed(rows => [...rows, { filter: accountFilter, id, accountId }]);
+  };
+  useEffect(() => {
+    if (!unconfirmed.length || jobs.isFetching && !blocked) return;
+    for (const { filter, id, accountId } of unconfirmed) {
+      if (blocked || filter !== accountFilter || (requestedJob && requestedJob !== id)) continue;
+      if (accountId !== null && !byId.has(accountId)) continue;
+      const row = jobs.isSuccess && !jobs.isPaused
+        ? all.find(j => j.id === id && j.account_id === accountId) : undefined;
+      if (row?.state === "CANCELLED") notify("ok", x.cancelled, shortId(id));
+      else notify("error", x.cancelUnconfirmed, row?.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : x.cancelCheck);
+    }
+    setUnconfirmed([]);
+  }, [unconfirmed, jobs.isFetching, jobs.isSuccess, jobs.isPaused, all, blocked, accountFilter, requestedJob, byId, notify, x]);
   const setParam = (key: "filter" | "account" | "job", value: string) => {
     const next = new URLSearchParams(params);
     if (key === "account") next.delete("job");
@@ -369,8 +395,6 @@ export function Queue() {
   const setFilter = (key: FilterKey) => setParam("filter", key === "all" ? "" : key);
   const [expanded, setExpanded] = useState<{ requested: string | null; id: string | null } | null>(null);
   const open = expanded?.requested === requestedJob ? expanded.id : requestedJob;
-  const all = useMemo(() => jobs.data?.jobs.filter(job =>
-    job.account_id === null ? accountFilter === null : byId.has(job.account_id)) ?? [], [jobs.data, accountFilter, byId]);
   const pipeline = jobs.data?.pipeline ?? DEFAULT_PIPELINE;
 
   const matches = (key: FilterKey, j: Job) => FILTERS[key] === null || (FILTERS[key] as readonly string[]).includes(j.state);
@@ -474,6 +498,7 @@ export function Queue() {
                         key={job.id}
                         job={job}
                         toast={toast}
+                        cancelError={cancelError}
                         pipeline={pipeline}
                         accountName={job.account_id === null ? x.factoryJob : byId.get(job.account_id)!.name}
                         accountSlug={job.account_id === null ? undefined : byId.get(job.account_id)?.slug}
