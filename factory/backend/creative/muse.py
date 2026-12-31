@@ -21,7 +21,8 @@ from factory.backend.core.ids import new_ulid, sha256_hex, utcnow
 from factory.backend.core.money import Money
 from factory.backend.creative.replicate_result import ResultError
 
-MODEL = "muse-video-2.0"
+MOCK_MODEL_V1 = "muse-video-2.0"  # Pinned by the original studio.muse/1 documents.
+MODEL = MOCK_MODEL_V1
 PROVIDER = "meta-muse-mock"
 META_PROVIDER = "meta-muse"
 META_ESTIMATE = Money(1_200_000, "USD")  # 15 seconds of text-to-video at $0.08/s. Not a charge.

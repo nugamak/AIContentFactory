@@ -68,10 +68,10 @@ class Run(graph.Closed):
     timezone: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
 
-def _connection(account, server=None):
+def _connection(account, server=None, *, prior_mock=False):
     item = dict(id=server.document_id if server else "muse", mode="MOCK",
                 provider=server_video.PROVIDER if server else muse.PROVIDER,
-                model=server.payload["model"] if server else muse.MODEL,
+                model=server.payload["model"] if server else (muse.MOCK_MODEL_V1 if prior_mock else muse.MODEL),
                 origin=server.payload["origin"] if server else None)
     offer = dict(schema="studio.video-model/1", account_id=account, connection=item,
                  duration=15, ratio="9:16", resolution="720p", external_cost_micros=0,
@@ -90,13 +90,14 @@ def _connections(conn, account):
                 raise
 
 
-def _compile(conn, account, body):
+def _compile(conn, account, body, *, prior_mock=False):
     server = None if body.connection_id == "muse" else studio._server(conn, account, body.connection_id)
-    connection = _connection(account, server)
+    connection = _connection(account, server, prior_mock=prior_mock)
     if body.capability_sha256 != connection["capability_sha256"]:
         daily.fail("VIDEO_CONNECTION_CHANGED")
     prompt = next(n.note for n in body.graph.nodes if n.kind == "idea")
-    spec = studio._spec(conn, account, prompt, "normal", server.document_id if server else None)
+    spec = studio._spec(conn, account, prompt, "normal", server.document_id if server else None,
+                        prior_mock=prior_mock)
     doc = studio._key(account, spec)[:36]
     key = hash_payload([KIND, account, body.graph.flow_id, body.graph.revision, connection["id"]])[:36]
     payload = dict(schema="studio.video-workflow/1", account_id=account, graph=body.graph.model_dump(),
@@ -110,7 +111,7 @@ def _row(conn, account, kind, key):
                         cv.document_id == key, cv.version == 1)).one_or_none()
 
 
-def _load(conn, account, key):
+def _load(conn, account, key, *, history=False):
     row = _row(conn, account, KIND, key)
     if not row:
         daily.fail("VIDEO_WORKFLOW_MISSING", 404)
@@ -118,8 +119,10 @@ def _load(conn, account, key):
         data = row.payload
         body = Save(graph=data["graph"], connection_id=data["connection"]["id"],
                     capability_sha256=data["connection"]["capability_sha256"])
-        expected, canonical, spec = _compile(conn, account, body)
-        plan = studio._plan(conn, account, data["doc"])
+        prior = (history and body.connection_id == "muse" and muse.MODEL != muse.MOCK_MODEL_V1
+                 and data["connection"]["model"] == muse.MOCK_MODEL_V1)
+        expected, canonical, spec = _compile(conn, account, body, prior_mock=prior)
+        plan = studio._plan(conn, account, data["doc"], history=prior)
         if (key != expected or data != canonical or hash_payload(canonical) != row.digest
                 or spec != plan.payload or plan.digest != data["doc_sha256"]):
             daily.fail("VIDEO_WORKFLOW_CHANGED")
@@ -206,7 +209,11 @@ def _detail(conn, account, slug, key, row, plan):
 def read(engine, slug, key):
     with engine.connect() as conn:
         account = daily._account(conn, slug)
-        return _detail(conn, account, slug, key, *_load(conn, account, key))
+        row, plan = _load(conn, account, key, history=True)
+        result = _detail(conn, account, slug, key, row, plan)
+        if not result["job_id"] and studio._prior_mock(plan.payload):
+            daily.fail("VIDEO_CONNECTION_CHANGED")
+        return result
 
 
 class ExistingRehearsal(Exception):
