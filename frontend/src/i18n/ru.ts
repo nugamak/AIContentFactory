@@ -852,6 +852,7 @@ export const ru: Messages = {
     requeued: "Задача снова в очереди",
     notCancelled: "Не отменено",
     cancelUnconfirmed: "Нет подтверждения отмены",
+    cancelCheck: "Проверьте статус задачи в очереди перед повторной попыткой.",
     notRetried: "Нет подтверждения повтора",
     selfTest: "Самопроверка",
     selfTestLabel: "Поставить задачу самопроверки",

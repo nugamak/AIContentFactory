@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { onlyPlayer } from "./MediaPreview";
 import {
   ArrowDown,
@@ -18,6 +18,7 @@ import {
 import { choices, icons } from "./Board";
 import { library, readiness, route, tools, type Feed } from "./feed";
 import {
+  briefRule,
   kinds,
   mayConnect,
   ports,
@@ -344,6 +345,7 @@ export function History({ feed: f, t, flow }: Context & { flow: Flow }) {
   );
 }
 type InspectorProps = Context & {
+  episodes: boolean;
   heading: React.Ref<HTMLHeadingElement>;
   preview?: import("./Board").LocalPreview;
   previewFile: (file?: File) => void;
@@ -358,6 +360,7 @@ type InspectorProps = Context & {
   videos: () => void;
 };
 export function Inspector({
+  episodes,
   item: n,
   heading,
   graph: g,
@@ -373,6 +376,9 @@ export function Inspector({
   preview,
   previewFile,
 }: InspectorProps) {
+  const hintId = useId();
+  const rule = n.kind === "idea" ? briefRule(g, episodes) : null;
+  const over = rule && n.note.length > rule.limit;
   const names = titles(t),
     options = choices(n.kind, t),
     Icon = icons[n.kind];
@@ -398,6 +404,8 @@ export function Inspector({
             ? t("О чём видео?", "What is your video about?")
             : t("Заметка к этапу", "Step note")}
           <textarea
+            aria-describedby={n.kind === "idea" ? hintId : undefined}
+            aria-invalid={over || undefined}
             maxLength={n.kind === "idea" ? 406 : 1200}
             rows={n.kind === "idea" ? 4 : 2}
             value={n.note}
@@ -455,7 +463,15 @@ export function Inspector({
       )}
       <div className="wf-note">
         {n.kind === "review" ? <ShieldCheck /> : <CircleAlert />}
-        <p>{readiness(n.kind, feed, t)}</p>
+        <p id={hintId}>
+          {rule?.mode === "video" ? t("Описание видео для MOCK. После проверки выберите модель.",
+            "Video description for MOCK. Choose a model after checking the board.")
+            : rule?.mode === "episode" ? t("Одна тема на русском в одну строку. Заполните только этот узел.",
+              "One Russian topic on a single line. Fill in this step only.")
+            : readiness(n.kind, feed, t)}
+          {rule && <><br/><strong>{n.note.length} / {rule.limit} {t("знаков", "characters")}</strong>
+            {over && <span role="alert"> · {t("Сократите текст", "Shorten the text")}</span>}</>}
+        </p>
       </div>
       {n.kind === "video" && (
         <>

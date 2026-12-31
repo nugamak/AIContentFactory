@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -12,7 +12,7 @@ import { CopyBoard, type CheckedGraph } from "./GraphBinding";
 import { words, type Graph, type Text } from "./graph";
 import { MuseMaster, museRoot, museStudio, validDigest, validDoc, validMuseProvider, validUlid,
   type MuseResult } from "./MuseResult";
-import { validServer } from "./ServerProfile";
+import { ServerIdentity, ServerProfileForm, setupKey, useConnectMuse, validServer } from "./ServerProfile";
 import "./export.css";
 
 type Connection = {
@@ -70,8 +70,10 @@ function useScope(account: Account) {
     active: read && !control.data?.paused && profile?.status === "ACTIVE" && account.status === "ACTIVE"};
 }
 
+const catalogKey = (account: Account) => ["video-catalog",account.id];
+
 function useCatalog(account: Account, enabled: boolean) {
-  return useQuery({queryKey:["video-catalog",account.id], enabled, gcTime:0, retry:false,
+  return useQuery({queryKey:catalogKey(account), enabled, gcTime:0, retry:false,
     queryFn:async ({signal})=>{
       const c = await api<Catalog>(root(account),"GET",undefined,{signal});
       if (c?.schema !== "studio.video-catalog/1" || c.account_id !== account.id ||
@@ -118,9 +120,42 @@ function ExistingTest({account,connection,doc,digest,prompt,t}: {
   </div>;
 }
 
+function FirstModel({account,t,refresh}:Page & {refresh:()=>Promise<void>}) {
+  const [step, setStep] = useState<"choose" | "server" | "back">("choose");
+  const base = museRoot(account.slug);
+  const connect = useConnectMuse(base, refresh);
+  return <>
+    <div>
+      <strong>{t("Нет подключённых моделей","No models connected")}</strong>
+      <p>{t("Для сохранения подключите имитацию Muse или добавьте профиль сервера. Оба варианта работают локально, без ключей и запуска модели.",
+        "To save, connect the Muse simulator or add a server profile. Both use an offline test without keys or model execution.")}</p>
+    </div>
+    {step==="server" ? <ServerProfileForm base={base} accountId={account.id} text={t}
+      refresh={refresh} cancel={()=>setStep("back")}/> : <>
+      {connect.isError && <p role="alert">{connect.error instanceof ApiError && connect.error.code==="MUSE_FFMPEG_REQUIRED"
+        ? t("Для локального теста нужен FFmpeg. Проверьте установку.","The offline test requires FFmpeg. Check the installation.")
+        : t("Подключение не подтверждено.","Connection not confirmed.")}</p>}
+      <button className="hot" disabled={connect.isPending} onClick={()=>connect.mutate()}>
+        {t("Подключить имитацию Muse","Connect Muse simulator")}</button>
+      <button autoFocus={step==="back"} disabled={connect.isPending} onClick={()=>setStep("server")}>
+        {t("Добавить профиль сервера","Add server profile")}</button>
+    </>}
+  </>;
+}
+
 export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGraph & {account:Account}) {
   const scope = useScope(account);
   const catalog = useCatalog(account, scope.read);
+  const client = useQueryClient();
+  const connecting = useIsMutating({mutationKey:setupKey(museRoot(account.slug))}) > 0;
+  const [fromSetup, setFromSetup] = useState(false);
+  const refresh = async () => {
+    setFromSetup(true);
+    // The check panel can be closed and reopened while the connection is being saved.
+    const filter = {queryKey:catalogKey(account), exact:true};
+    await client.cancelQueries(filter);
+    await client.invalidateQueries(filter);
+  };
   const [capability, select] = useState("");
   const choice = catalog.data?.connections.find(c=>c.capability_sha256 === capability);
   const lock = useRef(false);
@@ -135,7 +170,13 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
   },onSettled:()=>{lock.current=false;}});
   if (scope.pending || scope.read && catalog.isPending) return <p role="status">{t("Загрузка…","Loading…")}</p>;
   if (!scope.active) return <Access t={t}/>;
-  if (catalog.isError) return <button onClick={()=>void catalog.refetch()}>{t("Обновить список моделей","Refresh model list")}</button>;
+  if (catalog.isError) return <section className="wf-stack">
+    <strong>{account.name} · {account.slug} · v{revision}</strong>
+    <p role="alert">{t("Не удалось проверить модели аккаунта. Обновление списка не меняет подключения и не запускает задание.",
+      "Could not verify this account’s models. Refreshing the list will not change connections or start a job.")}</p>
+    <button autoFocus={fromSetup} disabled={catalog.isFetching || connecting} onClick={refresh}>
+      {t("Обновить список моделей","Refresh model list")}</button>
+  </section>;
   const pin = save.data;
   const conflict = save.error instanceof ApiError && save.error.status===409 &&
     save.error.code==="VIDEO_EXISTING_REHEARSAL" ? save.error.detail : null;
@@ -147,14 +188,18 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
   return <section className="wf-stack">
     <strong>{account.name} · {account.slug} · v{revision}</strong>
     <p>{t("Тест на 15 секунд, 9:16. Сохранение не запускает задачу.","15-second test, 9:16. Saving does not start a job.")}</p>
-    {!!catalog.data?.connections.length && <>
+    {!catalog.data?.connections.length ? <fieldset className="wf-stack wf-connect" disabled={connecting || catalog.isFetching}>
+      <FirstModel account={account} t={t} refresh={refresh}/>
+      {connecting && <span role="status">{t("Проверяем подключение…","Checking connection…")}</span>}
+    </fieldset> : <>
       <label>{t("Подключение и модель","Connection and model")}
-        <select value={choice?.capability_sha256 ?? ""} disabled={save.isPending}
+        <select autoFocus={fromSetup} value={choice?.capability_sha256 ?? ""} disabled={save.isPending}
           onChange={e=>{select(e.target.value); save.reset();}}>
           <option value="">{t("Выберите модель","Choose a model")}</option>
           {catalog.data.connections.map(c=><option key={c.id} value={c.capability_sha256}>{modelLabel(c)}</option>)}
         </select>
       </label>
+      {choice?.origin && <ServerIdentity server={{...choice,origin:choice.origin}}/>}
       {pin && choice && pin.connection.capability_sha256===capability && pin.flow_id===flowId && pin.revision===revision
         ? <Link className="btn" to={saved(account,pin.id)}>{t("Открыть сохранённую версию","Open saved version")}</Link>
         : <button className="hot" disabled={!choice || save.isPending || catalog.isFetching} onClick={()=>{
@@ -167,8 +212,10 @@ export function VideoBinding({account,graph,revision,flowId,t,fresh}: CheckedGra
       <ExistingTest account={account} connection={choice} {...prior} t={t}
         prompt={normalize(graph.nodes.find(n=>n.kind==="idea")!.note)}/> : <SaveError t={t}/>)}
     <Link to={library(account)}>{t("Сохранённые видеосхемы","Saved video workflows")}</Link>
-    <Link to={museStudio(account.slug)}>{t("Подключить Muse · MOCK","Connect Muse · MOCK")}</Link>
-    <Link to={museStudio(account.slug,true)}>{t("Мой сервер · MOCK","My server · MOCK")}</Link>
+    {!!catalog.data?.connections.length && <>
+      <Link to={museStudio(account.slug)}>Muse · MOCK</Link>
+      <Link to={museStudio(account.slug,true)}>{t("Мой сервер · MOCK","My server · MOCK")}</Link>
+    </>}
   </section>;
 }
 
@@ -276,7 +323,7 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
       {!d.job_id && <div>{copy}</div>}
       {d.job_id ? <>
         {d.local_at && <p>{t("Запуск не раньше ","Earliest start ")}{d.local_at.replace("T"," ")} · {d.timezone}</p>}
-        <VideoJobStatus account={account} t={t} d={d}/>
+        <VideoJobStatus account={account} t={t} d={d} follow={!pin}/>
         <div className="row wrap">
           <ButtonLink to={"/queue?"+new URLSearchParams({account:account.slug,job:d.job_id,museDoc:d.doc})}>
             {t("Открыть задание","Open job")}</ButtonLink>
@@ -290,28 +337,44 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
   </Card>;
 }
 
-// A saved version or a plan pin identifies inputs. Only the matching Studio receipt identifies the master.
-function VideoJobStatus({account,t,d}:Page & {d:Detail}) {
-  const read = useQuery({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
+// A plan stays manual. On a single saved version only the verified Studio receipt drives progress.
+function progressDelay(row: MuseResult, scheduledAt: string | null) {
+  if (row.phase==="WAIT_RESTART" || !row.state ||
+      !["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(row.state)) return false;
+  if (row.state==="QUEUED" && scheduledAt) {
+    const remaining = Date.parse(scheduledAt) - Date.now();
+    if (!Number.isFinite(remaining)) return false;
+    return Math.max(3000, Math.min(60000, remaining));
+  }
+  return 3000;
+}
+
+function VideoJobStatus({account,t,d,follow}:Page & {d:Detail;follow:boolean}) {
+  const read = useQuery<MuseResult>({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
     refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
+    refetchIntervalInBackground:false,
+    refetchInterval:q=>follow && q.state.status==="success" && q.state.data
+      ? progressDelay(q.state.data,d.scheduled_at) : false,
     queryFn:async({signal})=>{
       const row = await api<MuseResult>(museRoot(account.slug)+"/"+d.doc,"GET",undefined,{signal});
       if (!row.state || row.job_id!==d.job_id || !matchesStudio(row,account,d.connection,d.doc))
         throw new Error("VIDEO_JOB_UNVERIFIED");
       return row;
     }});
-  const result = read.isSuccess && read.isFetchedAfterMount && !read.isFetching ? read.data : null;
+  const result = read.isSuccess && read.isFetchedAfterMount ? read.data : null;
+  const updating = follow && result && progressDelay(result,d.scheduled_at)!==false;
   return <div className="stack-sm" aria-live="polite">
     <div className="row wrap">
-      {read.isFetching ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
+      {read.isFetching && !updating ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
         result?.state && result.state!=="COMPLETED" ? <JobStateBadge state={result.state}/> :
         !result && <span role="alert">{t("Статус не подтверждён.","Status unverified.")}</span>}
+      {updating && <small>{t("Статус обновляется автоматически","Status updates automatically")}</small>}
       <Button icon={<RefreshCw />} variant="ghost" aria-disabled={read.isFetching} aria-busy={read.isFetching}
         onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
         onClick={()=>{if (!read.isFetching) void read.refetch({cancelRefetch:false});}}>
         {t("Обновить статус","Refresh status")}</Button>
     </div>
-    {result && <MuseMaster slug={account.slug} row={result}/>}
+    {result && !read.isFetching && <MuseMaster slug={account.slug} row={result}/>}
   </div>;
 }
 

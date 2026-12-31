@@ -245,6 +245,69 @@ test("FIXTURE stale or ambiguous selection, cross-account trace and paid connect
   expect(errors).toEqual([]);
 });
 
+for(const lang of ["en","ru"]) test(`FIXTURE status refresh rechecks the local FFmpeg connection before launch (${lang})`,async({page})=>{
+  const {posts,errors,tool}=await setup(page,false,lang);
+  const ru=lang==="ru";
+  await page.setViewportSize({width:ru?320:1440,height:840});
+  const host=page.locator(".export-studio");
+  const refresh=host.getByRole("button",{name:ru?"Обновить статус":"Refresh status",exact:true});
+  const consent=host.getByRole("checkbox");
+  const start=host.getByRole("button",{name:ru?"Запустить версию":"Run version",exact:true});
+  const alert=host.getByRole("alert");
+  const tools="/api/accounts/gaming/connections/tools";
+  const reads:string[]=[];
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  let hold=false;
+  await page.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()==="GET" && (url.pathname.endsWith("/connections/tools") || url.pathname===path+"/run")){
+      reads.push(url.pathname);
+      if(hold && url.pathname===tools)await gate;
+    }
+    return route.fallback();
+  });
+  tool.readiness="UNAVAILABLE";
+  await page.goto(selected);
+  await expect(alert).toContainText(ru?"Локальное подключение недоступно":"Local connection unavailable");
+  await expect(start).toHaveCount(0);
+
+  // The catalog request itself succeeded. Restoring FFmpeg must not require a page reload.
+  tool.readiness="READY";
+  await refresh.press("Enter");
+  await expect(consent).toBeEnabled();
+  await expect(consent).not.toBeChecked();
+  await expect(refresh).toBeFocused();
+  await consent.press("Space");
+  await expect(start).toBeEnabled();
+  hold=true;
+  tool.cost.external_cost_micros=1;
+  try {
+    await refresh.focus();
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect.poll(()=>reads.length).toBe(6);
+    await expect(host.locator('button[aria-busy="true"]')).toBeFocused();
+    await expect(start).toBeDisabled();
+    await expect(consent).toBeDisabled();
+  } finally {release();}
+  await expect(alert).toBeVisible();
+  await expect(start).toHaveCount(0);
+  await expect(consent).toHaveCount(0);
+  await expect(refresh).toBeFocused();
+
+  tool.cost.external_cost_micros=0;
+  await refresh.press("Enter");
+  await expect(consent).toBeEnabled();
+  await expect(consent).not.toBeChecked();
+  await expect(start).toBeDisabled();
+  await expect(page).toHaveURL(selected);
+  expect(reads).toEqual(Array(4).fill([path+"/run",tools]).flat());
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect([...posts,...errors]).toEqual([]);
+});
+
 for(const lang of ["en","ru"]) test(`FIXTURE status refresh recovers only failed export reads (${lang})`,async({page})=>{
   const {posts,complete,run,errors}=await setup(page,false,lang);
   const ru=lang==="ru";

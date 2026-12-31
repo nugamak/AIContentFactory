@@ -180,6 +180,108 @@ for (const { language, scheduled, connection } of [
 }
 
 for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · first offline connection keeps the checked board · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language==="ru";
+    const setup = root+"/studio/muse/"+(ru ? "connect" : "server");
+    const catalog = fixtures[endpoint] as {connections:object[]};
+    catalog.connections = [];
+    const posts:string[] = [], unexpected:string[] = [];
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let checks=0;
+    await page.setViewportSize({width:ru ? 1440 : 320, height:880});
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang",lang), language);
+    await page.route("**/*",async route=>{
+      const req=route.request(), url=new URL(req.url()), path=url.pathname;
+      if (url.origin===new URL(baseURL!).origin) {
+        if (req.method()==="GET") {
+          if (!path.startsWith("/api/")) return route.continue();
+          if (path===endpoint && catalog.connections.length && ++checks===1)
+            return ru ? route.fulfill({status:503,json:{detail:"Unavailable"}})
+              : route.fulfill({json:{...catalog,account_id:"foreign"}});
+          if (path in fixtures) return route.fulfill({json:fixtures[path]});
+        }
+        if (req.method()==="POST") {
+          posts.push(path);
+          if (path===setup) {
+            if (!ru) await pending;
+            catalog.connections=[connection];
+            // Muse accepted the connection but lost its reply. Recover through the catalog only.
+            if (ru) return route.abort("connectionreset");
+            expect(req.postDataJSON()).toEqual({origin:server.origin,model:server.model});
+            return route.fulfill({json:{account_id:account.id,server}});
+          }
+          if (path===endpoint) {
+            const {graph,connection_id,capability_sha256}=req.postDataJSON();
+            expect(connection_id).toBe(connection.id);
+            expect(capability_sha256).toBe(connection.capability_sha256);
+            expect(graph.nodes[0].note).toBe(prompt);
+            expect(graph.revision).toBe(ru ? 1 : 2);
+            return route.fulfill({json:{id,doc,sha256,flow_id:graph.flow_id,revision:graph.revision,connection_id,
+              prompt,account_id:account.id,timezone,graph,connection,job_id:null,scheduled_at:null,local_at:null}});
+          }
+        }
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    await page.goto(studio);
+    await button(ru?"Видео по тексту · MOCK":"Text to video · MOCK").click();
+    if (ru) await page.locator('.wf-tile[data-kind="idea"]').click();
+    else await button("1. Brief Open").click();
+    await page.getByLabel(ru?"О чём видео?":"What is your video about?").fill(prompt);
+    if (!ru) await page.keyboard.press("Escape");
+    await button(ru?"Проверить":"Check").click();
+    const modal=page.getByRole("dialog");
+    const choose=modal.getByRole("combobox",{name:ru?"Подключение и модель":"Connection and model"});
+    const save=button(ru?"Сохранить видеосхему":"Save video workflow");
+    await expect(modal).toContainText("Gaming · gaming · v1");
+    await expect(modal).toContainText(ru?"Нет подключённых моделей":"No models connected");
+    await expect(choose).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+    expect(posts).toEqual([]);
+    if (ru) await button("Подключить имитацию Muse").press("Enter");
+    else {
+      await button("Add server profile").press("Enter");
+      await button("Back").press("Enter");
+      await expect(button("Add server profile")).toBeFocused();
+      await button("Add server profile").press("Enter");
+      await modal.getByLabel("Server address",{exact:true}).fill(server.origin);
+      await modal.getByLabel("Model ID",{exact:true}).fill(server.model);
+      expect(await modal.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+      try {
+        await button("Save profile").press("Enter");
+        await expect.poll(()=>posts).toEqual([setup]);
+        await page.keyboard.press("Escape");
+        await button("Check").press("Enter");
+        await expect(modal).toContainText("Gaming · gaming · v2");
+        await expect(button("Add server profile")).toBeDisabled();
+        await expect(button("Connect Muse simulator")).toBeDisabled();
+      } finally { release(); }
+    }
+    await expect(modal.getByRole("alert")).toBeVisible();
+    await expect(choose).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+    expect(posts).toEqual([setup]);
+    await button(ru?"Обновить список моделей":"Refresh model list").press("Enter");
+    await expect(choose).toBeFocused();
+    await expect(choose).toHaveValue("");
+    await expect(save).toBeDisabled();
+    expect(checks).toBe(2);
+    await choose.selectOption(connection.capability_sha256);
+    if (!ru) {
+      await expect(modal.getByText(server.origin,{exact:true})).toBeVisible();
+      expect(await modal.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    }
+    await save.press("Enter");
+    await expect(modal.getByRole("link",{name:ru?"Открыть сохранённую версию":"Open saved version"}))
+      .toHaveAttribute("href",target);
+    expect(posts).toEqual([setup,endpoint]);
+    expect(unexpected).toEqual([]);
+  });
+
   test("Video workflow · single saved result requires a fresh matching receipt · " + language, async ({page, baseURL}) => {
     const {fixtures, account} = videoFixtures(language);
     const ru = language === "ru";
@@ -320,6 +422,105 @@ for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
     await expect(link).toHaveCount(0);
     expect(reads).toBe(3);
     expect(posts).toEqual([endpoint,endpoint,endpoint,endpoint]);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · follow an active job without resubmitting · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language==="ru", flow_id = "flow", revision = 1;
+    const run = "4".repeat(26), item = "5".repeat(26), edit = "6".repeat(26), master = "7".repeat(26);
+    fixtures[endpoint+"/"+id] = {id, doc, sha256, flow_id, revision, connection_id:connection.id,
+      account_id:account.id, prompt, connection, timezone, job_id:job,
+      local_at:ru ? null : local, scheduled_at:ru ? null : "2099-12-30T14:58:00Z",
+      graph:{flow_id, revision, nodes:[{kind:"idea", note:prompt}]}};
+    const receipt = {id:doc, job_id:job, account_id:account.id, mode:"MOCK",
+      server:connection.origin ? connection : undefined};
+    const completed = {...receipt, state:"COMPLETED", phase:"READY", master:{id:master,sha256:"8".repeat(64)},
+      review:{run_id:run,item_id:item,edit_version_id:edit}};
+    let reads = 0, release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    const unexpected: string[] = [];
+    await page.setViewportSize({width:ru ? 320 : 1440,height:840});
+    await page.clock.install({time:new Date("2099-12-30T14:53:00Z")});
+    await page.addInitScript(lang=>localStorage.setItem("aicf.lang",lang),language);
+    await page.route("**/*",async route=>{
+      const req = route.request(), url = new URL(req.url()), path = url.pathname;
+      if (url.origin===new URL(baseURL!).origin && req.method()==="GET") {
+        if (!path.startsWith("/api/")) return route.continue();
+        if (path===root+"/studio/muse/"+doc) {
+          reads++;
+          if (reads===1) return route.fulfill({json:{...receipt,state:"QUEUED",phase:"QUEUED"}});
+          if (reads===2) {
+            await delayed;
+            return route.fulfill({json:{...receipt,state:"RUNNING",phase:"MASTER"}});
+          }
+          if (!ru && reads===3) return route.fulfill({status:503,json:{detail:"Unavailable"}});
+          if (!ru && reads===4) return route.fulfill({json:{...completed,server:other}});
+          return route.fulfill({json:completed});
+        }
+        if (path in fixtures) return route.fulfill({json:fixtures[path]});
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    await page.goto(target);
+    const view = page.locator("main.video-workflows");
+    const button = view.getByRole("button",{name:ru ? "Обновить статус" : "Refresh status"});
+    const queued = view.getByText(ru ? "В очереди" : "Queued",{exact:true});
+    const links = view.locator('a[href*="exportMaster="], a[download]');
+    await expect(queued).toBeVisible();
+    const automatic = view.getByText(ru ? "Статус обновляется автоматически" : "Status updates automatically");
+    await expect(automatic).toBeVisible();
+    await button.focus();
+    if (ru) {
+      await page.evaluate(()=>{
+        Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.clock.fastForward(15000);
+      expect(reads).toBe(1);
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,"visibilityState");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    } else {
+      // A future job does not need the fast cadence of work already in progress.
+      await page.clock.fastForward(15000);
+      expect(reads).toBe(1);
+    }
+    try {
+      await page.clock.fastForward(ru ? 4000 : 300000);
+      await expect(button).toHaveAttribute("aria-busy","true");
+      await expect(queued).toBeVisible();
+      await page.keyboard.press("Enter");
+      await page.clock.fastForward(7000);
+      expect(reads).toBe(2);
+      await expect(links).toHaveCount(0);
+    } finally { release(); }
+    await expect(view.locator('[title="RUNNING"]')).toBeVisible();
+    await expect(button).toBeFocused();
+    await page.clock.fastForward(4000);
+    if (!ru) {
+      for (const n of [3,4]) {
+        await expect.poll(()=>reads).toBe(n);
+        await expect(view.getByRole("alert")).toBeVisible();
+        await expect(automatic).toHaveCount(0);
+        await expect(button).toHaveAttribute("aria-busy","false");
+        await expect(links).toHaveCount(0);
+        await page.clock.fastForward(15000);
+        expect(reads).toBe(n);
+        await page.keyboard.press("Enter");
+      }
+    }
+    await expect(view.locator('a[download]')).toHaveAttribute("href",root+"/content-items/"+item+"/approval-renders/"+master);
+    await expect(view.locator('a[href*="exportMaster="]')).toHaveAttribute("href",
+      "/a/gaming/review?run="+run+"&clip="+item+"&exportEdit="+edit+"&exportMaster="+master);
+    await expect(automatic).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await page.clock.fastForward(15000);
+    expect(reads).toBe(ru ? 3 : 5);
     expect(unexpected).toEqual([]);
   });
 }
