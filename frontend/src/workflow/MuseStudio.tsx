@@ -8,7 +8,7 @@ import { useI18n } from "../i18n";
 import { MuseMaster, museRoot as root, museStudio as studio, validDigest, validDoc, validMuseProvider, validUlid,
   verifiedMaster, type MuseResult } from "./MuseResult";
 import { MuseMetaOffer, metaEstimate, validOffer, type MetaOffer } from "./MuseMetaOffer";
-import { ServerIdentity, ServerProfileForm, validServer, type ServerProfile } from "./ServerProfile";
+import { ServerIdentity, ServerProfileForm, useConnectMuse, validServer, type ServerProfile } from "./ServerProfile";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
 import { ResultLink } from "./ExportTarget";
 import "./export.css";
@@ -152,8 +152,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
       const row = q.state.data;
       return row?.job_id && !["COMPLETED","FAILED","CANCELLED","DEAD_LETTER"].includes(row.state ?? "") ? 2500 : false;
     } });
-  const connect = useMutation({ mutationFn: () => api(base + "/connect", "POST"),
-    onSettled: () => plans.refetch() });
+  const connect = useConnectMuse(base, () => plans.refetch());
   const row = active.isSuccess && active.isFetchedAfterMount ? active.data : undefined;
   const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
   // The URL selects a workspace, but a saved document always describes its own provider.
