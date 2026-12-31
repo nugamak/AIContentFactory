@@ -70,6 +70,14 @@ function useScope(account: Account) {
     active: read && !control.data?.paused && profile?.status === "ACTIVE" && account.status === "ACTIVE"};
 }
 
+function useCatalog(account: Account, enabled: boolean) {
+  return useQuery({queryKey:["video-catalog",account.id], enabled, gcTime:0, retry:false,
+    queryFn:async ({signal})=>{
+      const c = await api<Catalog>(root(account),"GET",undefined,{signal});
+      return checkedCatalog(c, account, "builder");
+    }});
+}
+
 // An older client can read its pinned results without offering a newer simulator for launch.
 function unsupportedMuse(c: Connection) {
   return c?.id==="muse" && c.provider==="meta-muse-mock" && c.mode==="MOCK" && c.origin===null &&
@@ -77,16 +85,12 @@ function unsupportedMuse(c: Connection) {
     !validConnection(c);
 }
 
-function useCatalog(account: Account, enabled: boolean, history=false) {
-  return useQuery({queryKey:["video-catalog",account.id,history], enabled, gcTime:0, retry:false,
-    queryFn:async ({signal})=>{
-      const c = await api<Catalog>(root(account),"GET",undefined,{signal});
-      if (c?.schema !== "studio.video-catalog/1" || c.account_id !== account.id ||
-          !c.connections.every(item=>validConnection(item) || (history && unsupportedMuse(item))) ||
-          !c.workflows.every(validSummary))
-        throw new Error("VIDEO_CATALOG_CHANGED");
-      return history ? {...c, connections:c.connections.filter(validConnection)} : c;
-    }});
+function checkedCatalog(c: Catalog, account: Account, purpose: "builder" | "history") {
+  if (c?.schema !== "studio.video-catalog/1" || c.account_id !== account.id ||
+      !c.connections.every(item=>validConnection(item) || (purpose==="history" && unsupportedMuse(item))) ||
+      !c.workflows.every(validSummary))
+    throw new Error("VIDEO_CATALOG_CHANGED");
+  return purpose==="history" ? {...c, connections:c.connections.filter(validConnection)} : c;
 }
 
 function Access({t}: {t:Text}) {
@@ -209,7 +213,11 @@ const pinKey = (row:Summary) => row.id+"."+row.sha256;
 
 function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
   const [selection, choose] = useState<string[]>([]);
-  const catalog = useCatalog(account,true,true);
+  const catalog = useQuery({queryKey:["video-history",account.id], gcTime:0, retry:false,
+    queryFn:async ({signal})=>{
+      const c = await api<Catalog>(root(account),"GET",undefined,{signal});
+      return checkedCatalog(c, account, "history");
+    }});
   if (catalog.isPending || catalog.isFetching && !catalog.isFetchedAfterMount)
     return <p role="status">{t("Загрузка…","Loading…")}</p>;
   if (catalog.isError) return <Button onClick={()=>void catalog.refetch()}>{t("Обновить список","Refresh list")}</Button>;
