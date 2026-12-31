@@ -180,6 +180,108 @@ for (const { language, scheduled, connection } of [
 }
 
 for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · first offline connection keeps the checked board · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language==="ru";
+    const setup = root+"/studio/muse/"+(ru ? "connect" : "server");
+    const catalog = fixtures[endpoint] as {connections:object[]};
+    catalog.connections = [];
+    const posts:string[] = [], unexpected:string[] = [];
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let checks=0;
+    await page.setViewportSize({width:ru ? 1440 : 320, height:880});
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang",lang), language);
+    await page.route("**/*",async route=>{
+      const req=route.request(), url=new URL(req.url()), path=url.pathname;
+      if (url.origin===new URL(baseURL!).origin) {
+        if (req.method()==="GET") {
+          if (!path.startsWith("/api/")) return route.continue();
+          if (path===endpoint && catalog.connections.length && ++checks===1)
+            return ru ? route.fulfill({status:503,json:{detail:"Unavailable"}})
+              : route.fulfill({json:{...catalog,account_id:"foreign"}});
+          if (path in fixtures) return route.fulfill({json:fixtures[path]});
+        }
+        if (req.method()==="POST") {
+          posts.push(path);
+          if (path===setup) {
+            if (!ru) await pending;
+            catalog.connections=[connection];
+            // Muse accepted the connection but lost its reply. Recover through the catalog only.
+            if (ru) return route.abort("connectionreset");
+            expect(req.postDataJSON()).toEqual({origin:server.origin,model:server.model});
+            return route.fulfill({json:{account_id:account.id,server}});
+          }
+          if (path===endpoint) {
+            const {graph,connection_id,capability_sha256}=req.postDataJSON();
+            expect(connection_id).toBe(connection.id);
+            expect(capability_sha256).toBe(connection.capability_sha256);
+            expect(graph.nodes[0].note).toBe(prompt);
+            expect(graph.revision).toBe(ru ? 1 : 2);
+            return route.fulfill({json:{id,doc,sha256,flow_id:graph.flow_id,revision:graph.revision,connection_id,
+              prompt,account_id:account.id,timezone,graph,connection,job_id:null,scheduled_at:null,local_at:null}});
+          }
+        }
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    await page.goto(studio);
+    await button(ru?"Видео по тексту · MOCK":"Text to video · MOCK").click();
+    if (ru) await page.locator('.wf-tile[data-kind="idea"]').click();
+    else await button("1. Brief Open").click();
+    await page.getByLabel(ru?"О чём видео?":"What is your video about?").fill(prompt);
+    if (!ru) await page.keyboard.press("Escape");
+    await button(ru?"Проверить":"Check").click();
+    const modal=page.getByRole("dialog");
+    const choose=modal.getByRole("combobox",{name:ru?"Подключение и модель":"Connection and model"});
+    const save=button(ru?"Сохранить видеосхему":"Save video workflow");
+    await expect(modal).toContainText("Gaming · gaming · v1");
+    await expect(modal).toContainText(ru?"Нет подключённых моделей":"No models connected");
+    await expect(choose).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+    expect(posts).toEqual([]);
+    if (ru) await button("Подключить имитацию Muse").press("Enter");
+    else {
+      await button("Add server profile").press("Enter");
+      await button("Back").press("Enter");
+      await expect(button("Add server profile")).toBeFocused();
+      await button("Add server profile").press("Enter");
+      await modal.getByLabel("Server address",{exact:true}).fill(server.origin);
+      await modal.getByLabel("Model ID",{exact:true}).fill(server.model);
+      expect(await modal.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+      try {
+        await button("Save profile").press("Enter");
+        await expect.poll(()=>posts).toEqual([setup]);
+        await page.keyboard.press("Escape");
+        await button("Check").press("Enter");
+        await expect(modal).toContainText("Gaming · gaming · v2");
+        await expect(button("Add server profile")).toBeDisabled();
+        await expect(button("Connect Muse simulator")).toBeDisabled();
+      } finally { release(); }
+    }
+    await expect(modal.getByRole("alert")).toBeVisible();
+    await expect(choose).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+    expect(posts).toEqual([setup]);
+    await button(ru?"Обновить список моделей":"Refresh model list").press("Enter");
+    await expect(choose).toBeFocused();
+    await expect(choose).toHaveValue("");
+    await expect(save).toBeDisabled();
+    expect(checks).toBe(2);
+    await choose.selectOption(connection.capability_sha256);
+    if (!ru) {
+      await expect(modal.getByText(server.origin,{exact:true})).toBeVisible();
+      expect(await modal.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    }
+    await save.press("Enter");
+    await expect(modal.getByRole("link",{name:ru?"Открыть сохранённую версию":"Open saved version"}))
+      .toHaveAttribute("href",target);
+    expect(posts).toEqual([setup,endpoint]);
+    expect(unexpected).toEqual([]);
+  });
+
   test("Video workflow · single saved result requires a fresh matching receipt · " + language, async ({page, baseURL}) => {
     const {fixtures, account} = videoFixtures(language);
     const ru = language === "ru";

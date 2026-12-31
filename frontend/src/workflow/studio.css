@@ -1136,6 +1136,15 @@
 .wf-modal .wf-template h3 {
   font-size: 16px;
 }
+.wf-modal .wf-connect {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.wf-modal .wf-connect .export-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
 .wf-modal .wf-stack > button:not(.hot) {
   justify-content: start;
   min-height: 43px;

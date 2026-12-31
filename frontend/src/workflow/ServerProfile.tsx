@@ -37,16 +37,26 @@ export function ServerIdentity({ server }: { server: ServerProfile }) {
   </div>;
 }
 
-export function ServerProfileForm({ base, accountId, refresh, saved }: {
-  base: string; accountId: string; refresh: () => void; saved: (id: string) => void;
+export const setupKey = (base: string) => ["muse-setup", base];
+
+export function useConnectMuse(base: string, refresh: () => void) {
+  return useMutation({ mutationKey: setupKey(base), retry: false,
+    mutationFn: () => api(base + "/connect", "POST"), onSettled: refresh });
+}
+
+export function ServerProfileForm({ base, accountId, refresh, saved, cancel, text }: {
+  base: string; accountId: string; refresh: () => void; saved?: (id: string) => void;
+  cancel?: () => void; text?: (ru: string, en: string) => string;
 }) {
   const { lang } = useI18n();
-  const t = (ru: string, en: string) => lang === "ru" ? ru : en;
+  const t = text ?? ((ru: string, en: string) => lang === "ru" ? ru : en);
   const [origin, setOrigin] = useState("https://video.example.invalid");
   const [model, setModel] = useState("demo/video-v1");
   const originOK = canonicalOrigin(origin) !== null;
   const modelOK = validModel(model);
   const create = useMutation({
+    mutationKey: setupKey(base),
+    onSettled: refresh,
     retry: false,
     mutationFn: async () => {
       const data = await api<{ account_id: string; server: ServerProfile }>(base + "/server", "POST", { origin, model });
@@ -56,13 +66,13 @@ export function ServerProfileForm({ base, accountId, refresh, saved }: {
       return data.server.id;
     },
   });
-  const submit = () => create.mutate(undefined, { onSuccess: saved, onSettled: refresh });
+  const submit = () => create.mutate(undefined, { onSuccess: saved });
   const failure = create.error instanceof ApiError ? create.error : null;
   return <div className="stack">
     <div className="export-grid">
       <div>
         <label>{t("Адрес сервера", "Server address")}
-          <input className="input" value={origin} inputMode="url" autoComplete="off" spellCheck={false}
+          <input className="input" value={origin} inputMode="url" autoComplete="off" spellCheck={false} autoFocus={!!cancel}
             aria-invalid={!originOK} aria-describedby="server-address-hint" disabled={create.isPending}
             onChange={e => { setOrigin(e.target.value); create.reset(); }} />
         </label>
@@ -92,9 +102,11 @@ export function ServerProfileForm({ base, accountId, refresh, saved }: {
       t("Сохранение не подтверждено. Проверьте список профилей.", "Save not confirmed. Check the profile list.")
     }</span>}
     <div className="row wrap">
-      <Button variant="primary" disabled={!originOK || !modelOK || create.isPending} onClick={submit}>
+      <Button variant="primary" className={cancel ? "hot" : undefined}
+        disabled={!originOK || !modelOK || create.isPending} onClick={submit}>
         {t("Сохранить профиль", "Save profile")}
       </Button>
+      {cancel && <Button disabled={create.isPending} onClick={cancel}>{t("Назад", "Back")}</Button>}
       <small>{t("Изменения сохраняются в новом профиле.", "Changes are saved as a new profile.")}</small>
     </div>
   </div>;
