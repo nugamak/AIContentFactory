@@ -557,3 +557,35 @@ test("local file previews cannot become Review results or enter a draft", async 
   await page.reload();
   await expect(page.locator(".wf-media")).toHaveCount(0);
 });
+for (const ru of [false, true]) {
+  for (const video of [true, false]) {
+    const limit = video ? 240 : 100;
+    test("Brief guidance · " + (video ? "MOCK" : "episode") + (ru ? " RU" : " EN"), async ({ page }) => {
+      if (ru) await button(page, "RU").click();
+      const label = video ? (ru ? "Видео по тексту · MOCK" : "Text to video · MOCK")
+        : (ru ? "Выпуск из темы" : "Episode from topic");
+      await button(page, label).press("Enter");
+      await page.locator('.wf-tile[data-kind="idea"]').click();
+      const field = page.getByLabel(ru ? "О чём видео?" : "What is your video about?");
+      const hint = video ? (ru ? /описание.*240/i : /description.*240/i)
+        : (ru ? /тема на русском.*100/i : /Russian topic.*100/i);
+      await expect(field).toHaveAccessibleDescription(hint);
+      const text = "Я".repeat(limit);
+      await field.fill(text);
+      await expect(field).toHaveAccessibleDescription(new RegExp(limit + " / " + limit));
+      await expect(field).not.toHaveAttribute("aria-invalid", "true");
+      await field.press("End");
+      await page.keyboard.insertText("!");
+      await expect(field).toHaveValue(text + "!");
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await button(page, ru ? "Проверить" : "Check").press("Enter");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(String(limit));
+      await expect(dialog).not.toContainText(/Factory Agent/);
+      await dismiss(page);
+      await expect(field).toHaveValue(text + "!");
+      await field.fill(text);
+      await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    });
+  }
+}
