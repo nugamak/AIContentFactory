@@ -202,3 +202,49 @@ test("A changed permission drops the bookmark on return",async({page})=>{
   await expect(row).not.toBeFocused();
   audit();
 });
+
+for (const [width,lang] of [[320,"ru"],[390,"en"],[1440,"ru"]] as const) {
+  test("Saved video workflows return to the same filtered account · "+width,async({page})=>{
+    await page.setViewportSize({width,height:820});
+    await useLanguage(page,lang);
+    const {row,input,studio,audit}=await monitor(page,10);
+    const accounts=await (await page.request.get("/api/accounts")).json();
+    const account=accounts.find((a:{slug:string})=>a.slug==="gaming");
+    const path="/a/gaming/workflow-studio?view=video";
+    const workflows=["a","b"].map(key=>({id:key.repeat(36),sha256:key.repeat(64),doc:key.repeat(36),
+      flow_id:"flow-"+key,revision:1,connection_id:"muse",prompt:"Saved "+key}));
+    await page.route("**/gaming/studio/video-workflows**",route=>{
+      if(route.request().method()!=="GET")return route.fallback();
+      // Even if detail access expires the way back must remain available.
+      if(!route.request().url().endsWith("/video-workflows")) return route.fulfill({status:403,json:{}});
+      return route.fulfill({json:{schema:"studio.video-catalog/1",account_id:account.id,timezone:"UTC",
+        workflows,connections:[{id:"muse",mode:"MOCK",provider:"meta-muse-mock",model:"muse-video-2.0",
+          origin:null,capability_sha256:"f".repeat(64)}]}});
+    });
+    await page.goto("/?control=1");
+    await input.fill("gaming");
+    await row.press("Enter");
+    await expect(page).toHaveURL("/a/gaming/workflow-studio?view=exports");
+    const link=studio.getByRole("link",{name:lang==="ru"?"Сохранённые видеосхемы":"Saved video workflows",exact:true});
+    await expect(link).toHaveAttribute("href",path);
+    await link.press("Enter");
+    await expect(page).toHaveURL(path);
+    await expect(studio.locator('a[href*="&workflow="]')).toHaveCount(2);
+    if(width===390) {
+      for (const checkbox of await studio.getByRole("checkbox").all()) await checkbox.press("Space");
+      await studio.getByRole("link",{name:"Plan videos"}).press("Enter");
+      await expect(page).toHaveURL(path+workflows.map(w=>"&plan="+w.id+"."+w.sha256).join(""));
+      await studio.getByRole("link",{name:"All video workflows"}).press("Enter");
+      await expect(page).toHaveURL(path);
+    }
+    await studio.locator('a[href*="&workflow="]').last().press("Enter");
+    await expect(page).toHaveURL(path+"&workflow="+workflows[1].id);
+    await expect(studio.locator('a[href$="?view=exports"]')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await studio.locator('a[href="/?control=1"]').press("Enter");
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+    await expect(input).toHaveValue("gaming");
+    audit();
+  });
+}
