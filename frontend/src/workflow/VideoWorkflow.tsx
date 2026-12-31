@@ -276,7 +276,7 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
       {!d.job_id && <div>{copy}</div>}
       {d.job_id ? <>
         {d.local_at && <p>{t("Запуск не раньше ","Earliest start ")}{d.local_at.replace("T"," ")} · {d.timezone}</p>}
-        <VideoJobStatus account={account} t={t} d={d}/>
+        <VideoJobStatus account={account} t={t} d={d} follow={!pin}/>
         <div className="row wrap">
           <ButtonLink to={"/queue?"+new URLSearchParams({account:account.slug,job:d.job_id,museDoc:d.doc})}>
             {t("Открыть задание","Open job")}</ButtonLink>
@@ -290,28 +290,44 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
   </Card>;
 }
 
-// A saved version or a plan pin identifies inputs. Only the matching Studio receipt identifies the master.
-function VideoJobStatus({account,t,d}:Page & {d:Detail}) {
-  const read = useQuery({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
+// A plan stays manual. On a single saved version only the verified Studio receipt drives progress.
+function progressDelay(row: MuseResult, scheduledAt: string | null) {
+  if (row.phase==="WAIT_RESTART" || !row.state ||
+      !["QUEUED","LEASED","RUNNING","WAITING_RESOURCE","RETRY_SCHEDULED"].includes(row.state)) return false;
+  if (row.state==="QUEUED" && scheduledAt) {
+    const remaining = Date.parse(scheduledAt) - Date.now();
+    if (!Number.isFinite(remaining)) return false;
+    return Math.max(3000, Math.min(60000, remaining));
+  }
+  return 3000;
+}
+
+function VideoJobStatus({account,t,d,follow}:Page & {d:Detail;follow:boolean}) {
+  const read = useQuery<MuseResult>({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
     refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
+    refetchIntervalInBackground:false,
+    refetchInterval:q=>follow && q.state.status==="success" && q.state.data
+      ? progressDelay(q.state.data,d.scheduled_at) : false,
     queryFn:async({signal})=>{
       const row = await api<MuseResult>(museRoot(account.slug)+"/"+d.doc,"GET",undefined,{signal});
       if (!row.state || row.job_id!==d.job_id || !matchesStudio(row,account,d.connection,d.doc))
         throw new Error("VIDEO_JOB_UNVERIFIED");
       return row;
     }});
-  const result = read.isSuccess && read.isFetchedAfterMount && !read.isFetching ? read.data : null;
+  const result = read.isSuccess && read.isFetchedAfterMount ? read.data : null;
+  const updating = follow && result && progressDelay(result,d.scheduled_at)!==false;
   return <div className="stack-sm" aria-live="polite">
     <div className="row wrap">
-      {read.isFetching ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
+      {read.isFetching && !updating ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :
         result?.state && result.state!=="COMPLETED" ? <JobStateBadge state={result.state}/> :
         !result && <span role="alert">{t("Статус не подтверждён.","Status unverified.")}</span>}
+      {updating && <small>{t("Статус обновляется автоматически","Status updates automatically")}</small>}
       <Button icon={<RefreshCw />} variant="ghost" aria-disabled={read.isFetching} aria-busy={read.isFetching}
         onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
         onClick={()=>{if (!read.isFetching) void read.refetch({cancelRefetch:false});}}>
         {t("Обновить статус","Refresh status")}</Button>
     </div>
-    {result && <MuseMaster slug={account.slug} row={result}/>}
+    {result && !read.isFetching && <MuseMaster slug={account.slug} row={result}/>}
   </div>;
 }
 

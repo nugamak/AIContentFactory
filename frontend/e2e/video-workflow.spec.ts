@@ -323,3 +323,102 @@ for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
     expect(unexpected).toEqual([]);
   });
 }
+
+for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · follow an active job without resubmitting · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language==="ru", flow_id = "flow", revision = 1;
+    const run = "4".repeat(26), item = "5".repeat(26), edit = "6".repeat(26), master = "7".repeat(26);
+    fixtures[endpoint+"/"+id] = {id, doc, sha256, flow_id, revision, connection_id:connection.id,
+      account_id:account.id, prompt, connection, timezone, job_id:job,
+      local_at:ru ? null : local, scheduled_at:ru ? null : "2099-12-30T14:58:00Z",
+      graph:{flow_id, revision, nodes:[{kind:"idea", note:prompt}]}};
+    const receipt = {id:doc, job_id:job, account_id:account.id, mode:"MOCK",
+      server:connection.origin ? connection : undefined};
+    const completed = {...receipt, state:"COMPLETED", phase:"READY", master:{id:master,sha256:"8".repeat(64)},
+      review:{run_id:run,item_id:item,edit_version_id:edit}};
+    let reads = 0, release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    const unexpected: string[] = [];
+    await page.setViewportSize({width:ru ? 320 : 1440,height:840});
+    await page.clock.install({time:new Date("2099-12-30T14:53:00Z")});
+    await page.addInitScript(lang=>localStorage.setItem("aicf.lang",lang),language);
+    await page.route("**/*",async route=>{
+      const req = route.request(), url = new URL(req.url()), path = url.pathname;
+      if (url.origin===new URL(baseURL!).origin && req.method()==="GET") {
+        if (!path.startsWith("/api/")) return route.continue();
+        if (path===root+"/studio/muse/"+doc) {
+          reads++;
+          if (reads===1) return route.fulfill({json:{...receipt,state:"QUEUED",phase:"QUEUED"}});
+          if (reads===2) {
+            await delayed;
+            return route.fulfill({json:{...receipt,state:"RUNNING",phase:"MASTER"}});
+          }
+          if (!ru && reads===3) return route.fulfill({status:503,json:{detail:"Unavailable"}});
+          if (!ru && reads===4) return route.fulfill({json:{...completed,server:other}});
+          return route.fulfill({json:completed});
+        }
+        if (path in fixtures) return route.fulfill({json:fixtures[path]});
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    await page.goto(target);
+    const view = page.locator("main.video-workflows");
+    const button = view.getByRole("button",{name:ru ? "Обновить статус" : "Refresh status"});
+    const queued = view.getByText(ru ? "В очереди" : "Queued",{exact:true});
+    const links = view.locator('a[href*="exportMaster="], a[download]');
+    await expect(queued).toBeVisible();
+    const automatic = view.getByText(ru ? "Статус обновляется автоматически" : "Status updates automatically");
+    await expect(automatic).toBeVisible();
+    await button.focus();
+    if (ru) {
+      await page.evaluate(()=>{
+        Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.clock.fastForward(15000);
+      expect(reads).toBe(1);
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,"visibilityState");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    } else {
+      // A future job does not need the fast cadence of work already in progress.
+      await page.clock.fastForward(15000);
+      expect(reads).toBe(1);
+    }
+    try {
+      await page.clock.fastForward(ru ? 4000 : 300000);
+      await expect(button).toHaveAttribute("aria-busy","true");
+      await expect(queued).toBeVisible();
+      await page.keyboard.press("Enter");
+      await page.clock.fastForward(7000);
+      expect(reads).toBe(2);
+      await expect(links).toHaveCount(0);
+    } finally { release(); }
+    await expect(view.locator('[title="RUNNING"]')).toBeVisible();
+    await expect(button).toBeFocused();
+    await page.clock.fastForward(4000);
+    if (!ru) {
+      for (const n of [3,4]) {
+        await expect.poll(()=>reads).toBe(n);
+        await expect(view.getByRole("alert")).toBeVisible();
+        await expect(automatic).toHaveCount(0);
+        await expect(button).toHaveAttribute("aria-busy","false");
+        await expect(links).toHaveCount(0);
+        await page.clock.fastForward(15000);
+        expect(reads).toBe(n);
+        await page.keyboard.press("Enter");
+      }
+    }
+    await expect(view.locator('a[download]')).toHaveAttribute("href",root+"/content-items/"+item+"/approval-renders/"+master);
+    await expect(view.locator('a[href*="exportMaster="]')).toHaveAttribute("href",
+      "/a/gaming/review?run="+run+"&clip="+item+"&exportEdit="+edit+"&exportMaster="+master);
+    await expect(automatic).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await page.clock.fastForward(15000);
+    expect(reads).toBe(ru ? 3 : 5);
+    expect(unexpected).toEqual([]);
+  });
+}
