@@ -129,3 +129,44 @@ for (const language of ["ru", "en"] as const) {
     });
   }
 }
+
+for (const lost of [false, true]) test("The template card rechecks the master · " + (lost ? "lost binding response" : "after binding"), async ({ page }) => {
+  const fixtures = fixtureResponses();
+  fixtures["/api/ui/preferences"] = { language: "en" };
+  fixtures["/api/accounts"] = [{ slug: "gaming", name: "Gaming", id: "one", status: "ACTIVE" }];
+  const master = { item_id: "clip", edit_id: "v1", decision_id: "d1", artifact_id: "m1", sha256: "d".repeat(64), rights_version: 1 };
+  const writes: unknown[] = [];
+  let reads = 0;
+  await page.route("**/api/**", route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") {
+      writes.push([req.method(),path,req.postDataJSON()]);
+      return lost ? route.abort("connectionreset") : route.fulfill({ json: {} });
+    }
+    const row = { ...entry, run_id: "run", stage: writes.length ? "MASTER_BOUND" : "IN_REVIEW", master: writes.length ? master : null };
+    if (path === root) return route.fulfill({ json: { mode: "MOCK", timezone: "UTC", providers: [], connections: [],
+      jobs: [], existing: [], masters: [{ ...master, run_id: "run", label: "Approved cut", duration_us: 15000000, rights_class: "OWN" }] } });
+    if (path === root + "/daily") return route.fulfill({ json: { timezone: "UTC", profile: null, entries: [row], plan_options: [], source_runs: [] } });
+    if (path === root + "/daily/template-preflight") {
+      reads++;
+      return route.fulfill({ json: { day, entry: row,
+        plan: { id: pin.plan_id, version: 2, sha256: pin.plan_sha256, name: "Workshop", ratio: "9:16",
+          duration_s: 15, shot_count: 3, template: { id: "workshop", version: 1 } },
+        provider: { id: "ffmpeg-local", resource: "CPU", readiness: "FILES_FOUND" },
+        cost: { provider_charge_micros: 0, external_calls: false }, blocker: null, preflight_sha256: "b".repeat(64) } });
+    }
+    return route.fulfill(path in fixtures ? { json: fixtures[path] } : { status: 404, json: {} });
+  });
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  await page.goto(`/a/gaming/daily?template=${pin.plan_id}&version=2&plan_sha256=${pin.plan_sha256}&day=${day}`);
+  const card = page.locator("#daily-entry-assignment");
+  const select = card.getByLabel("Approved master for this run");
+  await select.selectOption({ index: 1 });
+  await card.getByRole("button", { name: "Bind approved master" }).press("Enter");
+  await expect(card).toContainText("Review decision pinned");
+  await expect(select).toHaveCount(0);
+  await expect(card.getByText(master.sha256, { exact: true })).toBeVisible();
+  if (lost) await expect(page.getByRole("alert")).toContainText("Binding was not confirmed");
+  expect(reads).toBe(2);
+  expect(writes).toEqual([["POST", root + "/daily/entries/assignment/bind-master", master]]);
+});

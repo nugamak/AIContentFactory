@@ -72,8 +72,19 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     onSuccess:()=>setNotice(t("Состояние сохранено.","Saved.")),
     onError:()=>setNotice(t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
       "Check the current version, rights and date before trying again.")),
-    onSettled:async()=>{try{await Promise.all([cache.invalidateQueries({queryKey:key,exact:true}),
-      cache.invalidateQueries({queryKey:["daily-episodes",root]})]);}finally{lock.current=false;}}});
+    onSettled:async(_result,_error,op)=>{
+      try {
+        await Promise.all([
+          cache.invalidateQueries({queryKey:key,exact:true}),
+          cache.invalidateQueries({queryKey:["daily-episodes",root]}),
+          // A template renders its own assignment snapshot, independently of the Daily list.
+          cache.invalidateQueries({queryKey:["daily-template-preflight",root],predicate:query=>{
+            const entry=(query.state.data as {entry?:Entry|null}|undefined)?.entry;
+            return !!entry && op.path==="/entries/"+encodeURIComponent(entry.id)+"/bind-master";
+          }}),
+        ]);
+      } finally {lock.current=false;}
+    }});
   const [day,setDay]=useState("");
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
   if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
@@ -150,7 +161,12 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     {selectedTemplate ? <DailyTemplateLaunch<Entry> key={slug+":"+selectedTemplate.plan_id+":"+selectedTemplate.plan_version}
       root={root} selection={selectedTemplate} timezone={data.timezone} day={params.get("day")??dateInput(data.timezone)}
       setDay={day=>setParams(current=>{const next=new URLSearchParams(current);next.set("day",day);return next;},{replace:true})}
-      onPrepared={()=>cache.invalidateQueries({queryKey:key,exact:true})} renderEntry={renderEntry}/>
+      onPrepared={()=>cache.invalidateQueries({queryKey:key,exact:true})} renderEntry={entry=><>
+        {mutation.isError && mutation.variables.path==="/entries/"+encodeURIComponent(entry.id)+"/bind-master" &&
+          <li role="alert">{t("Привязка не подтверждена. Проверьте закреплённый мастер.",
+            "Binding was not confirmed. Check the pinned master.")}</li>}
+        {renderEntry(entry)}
+      </>}/>
       : <p role="alert">{t("Откройте Daily из сохранённой версии шаблона.","Open Daily from a saved template version.")}</p>}
   </div>;
   return <div className="stack social-daily">
