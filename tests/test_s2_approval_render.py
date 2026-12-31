@@ -70,7 +70,8 @@ def due_now(s2, job_id: str) -> None:
 # -- the frozen identity and recipe (S2.2-KEY, S2.2-PROFILE, S2.2-QA-IDENTITY) ------------------------------------------
 
 def test_the_render_and_qa_identities_pin_their_semantics():
-    """``s2.approval.render/1`` and ``s2.approval.qa/1`` name exactly this recipe and these checks: any change is /2."""
+    """Pin the base recipe, optional clip clock and technical checks independently."""
+    assert master.CLIP_CLOCK_ALGO == "s2.approval.clip-clock/1"
     assert (master.RENDER_ALGO, master.QA_ALGO, master.STAGE, master.ARTIFACT_CLASS) == (
         "s2.approval.render/1", "s2.approval.qa/1", "s2.approval_render", "APPROVAL_RENDER")
     p = master.PROFILE
@@ -124,12 +125,12 @@ def test_the_s1_preview_graphs_are_byte_for_byte_the_s1_4_ones():
 def test_the_master_argv_converts_once_tags_the_frames_and_is_an_explicit_list():
     color = master.SourceColor("smpte170m", "limited", {})
     args = master.render_args(Path("C:/media/a b.mp4"), Path("C:/tmp/o.mp4"), start_us=1_500_000, end_us=3_250_000,
-                              framing_policy="CENTER", video_index=0, audio_index=1, color=color)
+                              framing_policy="CENTER", video_index=0, audio_index=1, color=color, video_offset_us=0)
     graph = args[args.index("-filter_complex") + 1]
     assert graph == ("[0:0]scale='trunc(iw*sar/2)*2':ih:in_color_matrix=smpte170m:out_color_matrix=bt709:in_range="
                      "limited:out_range=limited,setsar=1,scale=1080:1920:force_original_aspect_ratio=increase,"
-                     "crop=1080:1920,setsar=1,fps=30,format=yuv420p,"
-                     "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv[v]")
+                     "crop=1080:1920,setsar=1,setpts='if(eq(N,0)*eq(round(PTS*TB*30),1),0,PTS)',fps=30,format=yuv420p,"
+                     "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,trim=end_pts=53[v]")
     assert graph.count("in_color_matrix") == 1                                    # one conversion, at the first scale
     assert args[:12] == ["-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-ss", "1.500000", "-t", "1.750000",
                          "-i", str(Path("C:/media/a b.mp4")), "-filter_complex"]   # a path with spaces stays whole
@@ -302,6 +303,76 @@ def test_the_same_inputs_render_the_same_bytes_on_this_build(s2, framing_policy)
     assert second["id"] != first["id"] and second["producer_key"] == first["producer_key"]
     assert second["sha256"] == first["sha256"] and second["size_bytes"] == first["size_bytes"]
     assert [j["idempotency_key"][-3:] for j in render_jobs(s2)] == [":g0", ":g1"]  # contiguous generations
+
+
+def test_pending_cut_rejects_an_inconsistent_previous_job(s2, monkeypatch):
+    row = s2.items[0]
+    version = short_version(s2, row, offset=2)
+    with monkeypatch.context() as previous:
+        previous.setattr(master, "_clip_clock", lambda start, timeline, offset: False)
+        request(s2, row, version["id"])
+    (job,) = render_jobs(s2)
+    with write_transaction(s2.engine) as conn:
+        conn.execute(update(_jobs).where(_jobs.c.id == job["id"]).values(
+            payload={**job["payload"], "account_id": "unrelated"}))
+    assert status(s2, row)["failure"] == {"code": "RENDER_JOB_INVALID"}
+    with pytest.raises(service.ReviewError) as err:
+        request(s2, row, version["id"])
+    assert err.value.code == "RENDER_JOB_INVALID"
+    assert len(render_jobs(s2)) == 1
+
+
+def test_pending_cut_crosses_upgrade_without_a_second_live_render(s2, monkeypatch):
+    row = s2.items[0]
+    version = short_version(s2, row, offset=2)
+    with monkeypatch.context() as previous:
+        previous.setattr(master, "_clip_clock", lambda start, timeline, offset: False)
+        request(s2, row, version["id"])
+    (old,) = render_jobs(s2)
+    assert status(s2, row)["state"] == "QUEUED"
+    assert request(s2, row, version["id"])["approval_render"]["state"] == "QUEUED"
+    assert render_jobs(s2) == [old]
+    ctx, spy = render_ctx(s2), Spy()
+    with pytest.raises(PermanentJobError, match="EXECUTION_IDENTITY_CHANGED") as failed:
+        run(ctx, spy)
+    JobQueue(s2.engine).fail(ctx.lease, failed.value)
+    assert spy.calls == [] and masters_of(s2, row["id"], None) == []
+    assert status(s2, row) == {"state": "FAILED", "failure": {"code": "EXECUTION_IDENTITY_CHANGED"},
+                               "edit_version_id": version["id"]}
+    (stopped,) = render_jobs(s2)
+    for _ in range(2):
+        assert request(s2, row, version["id"])["approval_render"]["state"] == "QUEUED"
+    jobs = render_jobs(s2)
+    assert len(jobs) == 2 and stopped in jobs
+    (current,) = [job for job in jobs if job["id"] != old["id"]]
+    assert current["payload"]["producer_key"] != old["payload"]["producer_key"]
+    assert current["state"] == "QUEUED"
+    assert status(s2, row) == {"state": "QUEUED", "edit_version_id": version["id"]}
+
+
+def test_legacy_cut_remains_ready_and_approvable_under_its_own_key(s2, monkeypatch):
+    row = s2.items[0]
+    version = short_version(s2, row, offset=2)
+    assert version["payload"]["range"]["start_us"] > 0
+    with monkeypatch.context() as previous:
+        previous.setattr(master, "_clip_clock", lambda start, timeline, offset: False)
+        request(s2, row, version["id"])
+        ctx = render_ctx(s2)
+        result = run(ctx)
+        JobQueue(s2.engine).complete(ctx.lease, result)
+    old = artifact_row(s2, result["artifact_id"])
+    params, key = master.identity(version["payload"], version["payload_sha256"], source_row(s2)["media_info"],
+                                  row["id"], master.runtime(s2.tools))
+    assert params == {**old["producer"]["params"], "clip_clock_algo": master.CLIP_CLOCK_ALGO}
+    assert key != old["producer_key"]
+    assert status(s2, row)["artifact_id"] == old["id"]
+    assert request(s2, row, version["id"])["approval_render"]["artifact_id"] == old["id"]
+    assert len(render_jobs(s2)) == 1 and sha256_file(file_of(s2, old)) == old["sha256"]
+    assert master.approval_mismatch(old, version) is None
+    other = {**params, "clip_clock_algo": "unknown"}
+    wrong = {**old, "producer": {**old["producer"], "params": other},
+             "producer_key": master.master_key(version["payload"]["source"]["sha256"], other, row["id"])}
+    assert master.approval_mismatch(wrong, version) == "the master was rendered by another render algorithm"
 
 
 def test_an_intact_master_is_reused_by_a_retried_attempt_without_ffmpeg(s2):
