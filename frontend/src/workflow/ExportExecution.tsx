@@ -53,8 +53,13 @@ export function ExportExecution({account, path, pin, locked}:Props) {
       const next=current.data;
       if(!fresh || trace.isError || !current.isSuccess || !next || !matchesTrace(next,path,slug,pin) ||
         next.account_id!==account.id || next.run_id!==result.run_id || next.state!==result.state)return;
+      if(result.state==="NOT_STARTED"){
+        // A successful catalog read can still mean FFmpeg is unavailable.
+        // Recheck the active account before offering to start this saved version.
+        await client.refetchQueries({queryKey:["edit-tools",slug],exact:true,type:"active"},{cancelRefetch:false});
+        return;
+      }
       const reads: string[][]=[];
-      if(result.state==="NOT_STARTED")reads.push(["edit-tools",slug]);
       if(result.run_id && result.state==="COMPLETED"){
         reads.push(receiptKey(path.slice(0,-"/workflow".length),pin,result.run_id));
         if(result.review && next.review?.item_id===result.review.item_id &&
@@ -106,7 +111,7 @@ export function ExportExecution({account, path, pin, locked}:Props) {
             pin={pin} refresh={refresh}/> :
           <p role="alert">{t("Нет проверенной квитанции.","No verified receipt.")}</p>)}
       </> :
-      <Start account={account} path={path} pin={pin} locked={locked || trace.isFetching}
+      <Start account={account} path={path} pin={pin} locked={locked || busy}
         dailyHref={accountPath(slug,"daily")+"?entry="+encodeURIComponent(result.workflow_id)}
         onRun={setSubmitted} refresh={refresh}/>}
     <Button icon={<RefreshCw />} variant="ghost" aria-disabled={busy} aria-busy={reading}
@@ -130,9 +135,10 @@ function Start({account,path,pin,locked,dailyHref,onRun,refresh}:Props & {dailyH
   if(connections.isError)return <p role="alert">{t("Не удалось проверить FFmpeg. Обновите статус. Экспорт не запустится.",
     "Could not check FFmpeg. Refresh the status. This will not start an export.")}</p>;
   if(!tool || !allowed(tool))
-    return <p role="alert">{t("Локальное подключение недоступно или изменилось. Проверьте FFmpeg в Daily.",
-      "Local connection unavailable or changed. Check FFmpeg in Daily.")}</p>;
-  return <><p>{t("CPU · внешние расходы 0 USD","CPU · external cost USD 0")}</p>
+    return <p role="alert">{t("Локальное подключение недоступно или изменилось. Проверьте FFmpeg в Daily, затем нажмите «Обновить статус».",
+      "Local connection unavailable or changed. Check FFmpeg in Daily, then select “Refresh status”.")}</p>;
+  return <><p role="status">{connections.isFetching ? t("Проверяем FFmpeg…","Checking FFmpeg…") :
+    t("FFmpeg готов · CPU · внешние расходы 0 USD","FFmpeg ready · CPU · external cost USD 0")}</p>
     <Confirm disabled={locked || connections.isFetching} dailyHref={dailyHref}
     label={t("У меня есть права на исходные материалы этой версии.","I hold the rights to this version’s source media.")}
     extra={pin.graph && (pin.graph.audio_intent==="INTENTIONAL_SILENCE" ?
