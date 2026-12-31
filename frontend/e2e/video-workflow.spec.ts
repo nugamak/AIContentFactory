@@ -180,6 +180,87 @@ for (const { language, scheduled, connection } of [
 }
 
 for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
+  test("Video workflow · single saved result requires a fresh matching receipt · " + language, async ({page, baseURL}) => {
+    const {fixtures, account} = videoFixtures(language);
+    const ru = language === "ru";
+    const run = "4".repeat(26), item = "5".repeat(26), edit = "6".repeat(26), master = "7".repeat(26);
+    const flow_id = "flow", revision = 1;
+    fixtures[endpoint + "/" + id] = { id, doc, sha256, flow_id, revision, connection_id:connection.id,
+      account_id:account.id, prompt, connection, timezone, job_id:job, local_at:null, scheduled_at:null,
+      graph:{flow_id, revision, nodes:[{kind:"idea", note:prompt}]} };
+    const ready = { id:doc, job_id:job, account_id:account.id, mode:"MOCK", state:"COMPLETED", phase:"READY",
+      server:connection.origin ? connection : undefined, master:{id:master, sha256:"8".repeat(64)},
+      review:{run_id:run, item_id:item, edit_version_id:edit} };
+    const unexpected:string[] = [];
+    // Hold the first refresh of a ready master until the keyboard checks finish.
+    let reads = 0;
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.setViewportSize({width:ru ? 320 : 1440, height:880});
+    await page.addInitScript(lang => localStorage.setItem("aicf.lang",lang), language);
+    await page.route("**/*", async route => {
+      const req = route.request(), url = new URL(req.url()), path = url.pathname;
+      if (url.origin === new URL(baseURL!).origin && req.method() === "GET") {
+        if (!path.startsWith("/api/")) return route.continue();
+        if (path === root + "/studio/muse/" + doc) {
+          reads++;
+          if (reads === 1) return route.fulfill({json:{...ready, state:"QUEUED", phase:"QUEUED", review:null, master:null}});
+          if (reads === 3) {
+            await pending;
+            return route.fulfill({status:503, json:{detail:"Unavailable"}});
+          }
+          if (reads === 5) {
+            const mismatch = ru ? {account_id:"foreign"} : {server:other};
+            return route.fulfill({json:{...ready, ...mismatch}});
+          }
+          return route.fulfill({json:ready});
+        }
+        if (path in fixtures) return route.fulfill({json:fixtures[path]});
+      }
+      unexpected.push(req.method()+" "+path);
+      return route.abort();
+    });
+    await page.goto(target);
+    const view = page.locator("main.video-workflows");
+    const refresh = view.getByRole("button", {name:ru ? "Обновить статус" : "Refresh status"});
+    const review = view.getByRole("link", {name:ru ? "Открыть мастер в Review" : "Open master in Review"});
+    const download = view.locator("a[download]");
+    const actions = view.locator('a[href*="exportMaster="], a[download]');
+    await expect(view.getByText(ru ? "В очереди" : "Queued", {exact:true})).toBeVisible();
+    await expect(actions).toHaveCount(0);
+    await refresh.press("Enter");
+    await expect(review).toHaveAttribute("href", "/a/gaming/review?run="+run+"&clip="+item+"&exportEdit="+edit+"&exportMaster="+master);
+    await expect(download).toHaveAttribute("href", root+"/content-items/"+item+"/approval-renders/"+master);
+    await expect(view).toContainText(ready.master.sha256);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+    await refresh.press("Enter");
+    try {
+      await expect(refresh).toHaveAttribute("aria-busy","true");
+      await expect(refresh).toBeFocused();
+      await expect(actions).toHaveCount(0);
+      await page.keyboard.press("Enter");
+    } finally { release(); }
+    const error = view.getByRole("alert");
+    await expect(error).toBeVisible();
+    await expect(actions).toHaveCount(0);
+    await expect(refresh).toBeFocused();
+    expect(reads).toBe(3);
+    await page.keyboard.press("Enter");
+    await expect(review).toBeVisible();
+    expect(reads).toBe(4);
+    // A successful HTTP response with a mismatched identity must revoke the links too.
+    await refresh.press("Enter");
+    await expect(error).toBeVisible();
+    expect(reads).toBe(5);
+    await expect(actions).toHaveCount(0);
+    await expect(view.getByRole("link", {name:ru ? "Открыть задание" : "Open job"}))
+      .toHaveAttribute("href", "/queue?account=gaming&job="+job+"&museDoc="+doc);
+    await refresh.press("Enter");
+    await expect(review).toBeVisible();
+    expect(reads).toBe(6);
+    expect(unexpected).toEqual([]);
+  });
+
   test("Video workflow · reopen only a verified earlier rehearsal · " + language, async ({page, baseURL}) => {
     const {fixtures, account} = videoFixtures(language);
     const ru = language==="ru", detailUrl = root + "/studio/muse/" + doc;
