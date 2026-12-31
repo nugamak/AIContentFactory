@@ -323,3 +323,46 @@ for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
     expect(unexpected).toEqual([]);
   });
 }
+
+test("Video workflow · unknown current mock model keeps verified history readable only", async ({page, baseURL}) => {
+  const { fixtures, account, workflows } = videoFixtures("en");
+  const summary = { id, doc, sha256, flow_id:"flow", revision:1, connection_id:"muse", prompt };
+  const changed = { ...muse, model:"unrecognized-offline-model", capability_sha256:"6".repeat(64) };
+  workflows.push(summary, {...summary, id:"d".repeat(36), doc:"e".repeat(36), prompt:"Second"});
+  fixtures[endpoint] = { schema:"studio.video-catalog/1", account_id:account.id, timezone,
+    connections:[changed, server], workflows };
+  fixtures[endpoint+"/"+id] = { ...summary, account_id:account.id, connection:muse, timezone, job_id:job,
+    local_at:null, scheduled_at:null, graph:{flow_id:"flow", revision:1, nodes:[{kind:"idea", note:prompt}]} };
+  const master = "7".repeat(26);
+  fixtures[root+"/studio/muse/"+doc] = { id:doc, job_id:job, account_id:account.id, mode:"MOCK",
+    state:"COMPLETED", phase:"READY", master:{id:master,sha256:"8".repeat(64)},
+    review:{run_id:"4".repeat(26),item_id:"5".repeat(26),edit_version_id:"6".repeat(26)} };
+  const writes:string[] = [];
+  await page.addInitScript(() => localStorage.setItem("aicf.lang","en"));
+  await page.route("**/*",route=>{
+    const req=route.request(), url=new URL(req.url());
+    if (url.origin===new URL(baseURL!).origin && req.method()==="GET") {
+      if (!url.pathname.startsWith("/api/")) return route.continue();
+      if (url.pathname in fixtures) return route.fulfill({json:fixtures[url.pathname]});
+    }
+    writes.push(req.method()+" "+url.pathname);
+    return route.abort();
+  });
+  const list=studio+"?view=video", view=page.locator("main.video-workflows");
+  await page.goto(list);
+  const open=view.locator('a[href="'+target+'"]');
+  await expect(open).toBeVisible();
+  await expect(view.getByRole("checkbox")).toHaveCount(2);
+  await expect(view.getByRole("checkbox").first()).toBeDisabled();
+  await expect(view).not.toContainText(changed.model);
+  await open.press("Enter");
+  await expect(view.locator("a[download]")).toHaveAttribute("href",root+"/content-items/"+"5".repeat(26)+"/approval-renders/"+master);
+  await expect(view.getByText("Run now",{exact:true})).toHaveCount(0);
+  // A changed origin is an invalid connection, not a simulator version mismatch.
+  fixtures[endpoint] = { schema:"studio.video-catalog/1", account_id:account.id, timezone,
+    connections:[{...changed, origin:"https://example.invalid"}], workflows };
+  await page.goto(list);
+  await expect(view.getByRole("button",{name:"Refresh list"})).toBeVisible();
+  await expect(open).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
