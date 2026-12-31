@@ -15,12 +15,17 @@ CLIP_EDIT_POLICIES = (*POLICIES, "GENERAL_SHOT")
 
 
 def graphs(width: int, height: int, fps: int, blur: str, *, convert: str | None = None,
-           tag: str | None = None, clip_edit: bool = False, start_at_zero: bool = False) -> dict[str, str]:
+           tag: str | None = None, clip_edit: bool = False, start_at_zero: bool = False,
+           bridge_first_tick: bool = False) -> dict[str, str]:
     """{policy: graph} for a ``width`` x ``height`` output at ``fps``, the FIT_BLUR background blurred by ``blur``."""
     square = "scale='trunc(iw*sar/2)*2':ih" + (f":{convert}" if convert else "") + ",setsar=1"
     cover = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
     fit = f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     clock = f"fps={fps}" + (":start_time=0" if start_at_zero else "")
+    if bridge_first_tick:
+        # An accurate seek can put the first decoded picture at output tick 1. Extend
+        # only that picture back to zero. Keep later timestamps and longer gaps intact.
+        clock = f"setpts='if(eq(N,0)*eq(round(PTS*TB*{fps}),1),0,PTS)',{clock}"
     out = f"setsar=1,{clock},format=yuv420p" + (f",{tag}" if tag else "")
     result = {
         "CENTER": f"{square},{cover},{out}",
