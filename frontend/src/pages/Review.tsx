@@ -20,6 +20,7 @@ import { approvalGuidance } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
 import { RunResult } from "../review/RunResult";
+import type { ReviewRun } from "../review/types";
 import { captionWords, draftOf, isCaptionDraft, isOpenEditDraft, sameOpenEdit, sameCaptionWords, validCaptionWord, REASONS, time, type Draft, type EditView, type History, type RenderStatus, type ReviewItem, type ReviewState, type Version } from "../review/types";
 import "../styles/review.css";
 
@@ -139,6 +140,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     if (mobile && viewRequested.current) { viewRequested.current = false; document.getElementById(uiId + (view === "history" ? "-history" : "-stage"))?.scrollIntoView({ block: "start" }); }
   }, [view, mobile, uiId]);
   const errorNode = useRef<HTMLDivElement>(null);
+  const decisionNotice = useRef<HTMLParagraphElement>(null);
   const rejectForm = useRef<HTMLFormElement>(null);
   const rejectButton = useRef<HTMLButtonElement>(null);
   const returnDecisionFocus = useRef(false);
@@ -165,6 +167,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [message, setMessage] = useState("");
   const messageVersion = useRef<string | null>(null);
   const [forceConflict, setForceConflict] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [videoMode, setVideoMode] = useState<"suggestion" | "master">(pinMaster ? "master" : "suggestion");
   const [selectedMaster, setSelectedMaster] = useState<string | null>(
     pinMaster && pinEdit ? JSON.stringify([pinEdit,pinMaster]) : null);
@@ -253,6 +256,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   useEffect(() => {
     if (error && errorNode.current) { errorNode.current.focus({ preventScroll: true }); errorNode.current.scrollIntoView({ block: "nearest" }); }
   }, [error]);
+  useLayoutEffect(() => {
+    if (message === c.decisionChecked && document.activeElement === document.body)
+      decisionNotice.current?.focus({ preventScroll: true });
+  }, [message, c.decisionChecked]);
   useEffect(() => {
     if (rejecting) { rejectForm.current?.querySelector("select")?.focus({ preventScroll: true }); rejectForm.current?.scrollIntoView({ block: "nearest" }); }
   }, [rejecting]);
@@ -276,7 +283,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
   const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
   const queryError = edit.isError || history.isError || status.isError;
-  const canWrite = !!draft && !busy && !conflict && !queryError && item.reviewable;
+  const canWrite = !!draft && !busy && !unconfirmed && !conflict && !queryError && item.reviewable;
   const invalidRange = !whole && !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
@@ -304,8 +311,23 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }
   async function reload({ resetDraft = false } = {}) {
     setError(""); setMessage("");
-    const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: [...prefix, "inbox"] })]);
+    const inboxKey = [...prefix, "inbox"];
+    const results = await Promise.all([edit.refetch(), history.refetch(), status.refetch(), client.invalidateQueries({ queryKey: inboxKey })]);
     const fresh = results[0];
+    if (unconfirmed) {
+      // The inbox reports the current decision, not a receipt for the lost POST.
+      const inbox = client.getQueryState<{ runs: ReviewRun[] }>(inboxKey);
+      const row = inbox?.data?.runs.find(run => run.id === item.run_id)?.items.find(i => i.id === item.id);
+      const [, versions, master] = results;
+      if (inbox?.status !== "success" || inbox.fetchStatus !== "idle" || !row ||
+          !fresh.isSuccess || !versions.isSuccess || !master.isSuccess ||
+          fresh.data.item_id !== item.id || versions.data.item_id !== item.id ||
+          row.item_version !== fresh.data.item_version || row.item_version !== versions.data.item_version ||
+          row.item_version !== master.data.item_version || row.current_edit_version_id !== (fresh.data.version?.id ?? null)) {
+        setError(c.decisionCheckFailed);
+        return false;
+      }
+    }
     const failed = results.slice(0, 3).find(result => result && "isError" in result && result.isError);
     if (failed && "error" in failed) { setError(errorMessage(failed.error)); return false; }
     if (resetDraft && fresh.data && !fresh.isError) { setDraft(draftOf(fresh.data)); setForceConflict(false); saveAttempt.current = null; }
@@ -356,7 +378,16 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         decision, expected_item_version: draft.expected, edit_version_id: currentId,
         ...(decision === "APPROVED" ? { subject_artifact_id: artifact } : {}),
         ...(decision === "REJECTED" ? { reason_code: reason, note: note.trim() || null } : {}),
+      }).catch(e => {
+        if (e instanceof ApiError && !e.offline) throw e;
+        // A transport failure or truncated response may follow a committed decision.
+        return null;
       });
+      if (!decisionResult?.item) {
+        setUnconfirmed(true);
+        setError(c.decisionUnknown);
+        return;
+      }
       messageVersion.current = decisionResult.item.current_edit_version_id;
       returnDecisionFocus.current = restoreFocus;
       setRejecting(false); await reload({ resetDraft: true });
@@ -398,7 +429,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     }
   }
   const editData = edit.data;
-  const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
+  const approvalHelp = unconfirmed ? c.decisionUnknown : c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
     changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
     masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed })];
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
@@ -511,14 +542,26 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
-    {conflict && <div className="review-alert" role="alert">{whole
+    {!unconfirmed && conflict && <div className="review-alert" role="alert">{whole
       ? lang === "ru" ? "Состояние композиции изменилось. Обновите Review и снова проверьте master."
         : "The composition changed. Reload Review and check the master again."
       : c.conflict} <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>
         {whole ? c.refresh : c.reload}</Button></div>}
-    {queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
-    {error && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">{error}</div>}
-    {message && <p className="review-message" role="status">{message === c.saved && ready ? c.savedMasterReady : message}</p>}
+    {!unconfirmed && queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
+    {(error || unconfirmed) && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">
+      {error || c.decisionUnknown}
+      {unconfirmed && <Button disabled={busy} onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+        onClick={() => void action(async () => {
+          if (await reload({ resetDraft: true })) {
+            setUnconfirmed(false);
+            setRejecting(false);
+            setMessage(c.decisionChecked);
+          }
+        })}>{c.checkDecision}</Button>}
+    </div>}
+    {message && <p className="review-message" role="status" ref={decisionNotice} tabIndex={message === c.decisionChecked ? -1 : undefined}>
+      {message === c.saved && ready ? c.savedMasterReady : message}
+    </p>}
     {rejecting && <form ref={rejectForm} id={uiId + "-reject"} aria-label={c.reject} className="review-reject" onSubmit={e => { e.preventDefault(); if (reason !== "OTHER" || note.trim()) void decide("REJECTED"); }}>
       <label>{c.reason}<select aria-label={c.reason} value={reason} onChange={e => setReason(e.target.value as typeof reason)}>{REASONS.map(r => <option key={r} value={r}>{c[r]}</option>)}</select></label>
       <label>{c.note}<textarea aria-label={c.note} aria-describedby={reason === "OTHER" ? uiId + "-required" : undefined} maxLength={500} value={note} required={reason === "OTHER"} onChange={e => setNote(e.target.value)} /></label>

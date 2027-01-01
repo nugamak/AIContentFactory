@@ -530,3 +530,48 @@ test("FIXTURE local offer comparison expires and never authorizes or sends terms
   expect(calls).toEqual(Array(3).fill({ edit_version_id: f.edit.version!.id, artifact_id: "fixture-master", expected_item_version: 1 }));
   expect(audit.writes).toEqual([]); expect(audit.unexpected).toEqual([]); expect(audit.errors).toEqual([]);
 });
+
+for (const ru of [true,false]) {
+  test("FIXTURE lost decision acknowledgement · "+(ru?"ru":"en"), async ({page})=>{
+    const {url, player, decision, writes} = await pinnedReview(page,ru);
+    const sent:unknown[]=[];
+    const failPath = f.path+"/edit/versions";
+    let block=false, checks=0;
+    await page.route("**"+failPath,route=>{
+      if(!block)return route.fallback();
+      checks++;
+      return ru ? route.fulfill({status:503,json:{}})
+        : route.fulfill({json:{...f.history,item_version:2}});
+    });
+    await page.route("**"+f.path+"/review",route=>{
+      sent.push(route.request().postDataJSON());
+      return ru ? route.abort("connectionreset") : route.fulfill({status:200,contentType:"application/json",body:"{"});
+    });
+    await page.goto(url);
+    await player.evaluate(v=>(v as HTMLVideoElement).play());
+    await expect(decision).toBeEnabled();
+    await decision.press("Enter");
+    const error=page.locator(".review-alert--error");
+    await expect(error).toBeFocused();
+    await expect(error).not.toContainText(/factory serve|JSON|SyntaxError/);
+    const verify=error.getByRole("button",{name:ru?"Проверить решение":"Check decision"});
+    await expect(verify).toBeVisible();
+    await expect(decision).toBeDisabled();
+    await page.keyboard.press("Tab");
+    await expect(verify).toBeFocused();
+    block=true;
+    await verify.press("Enter");
+    await expect(error).toContainText(ru?"Не удалось проверить":"Could not check");
+    expect(checks).toBeGreaterThan(0);
+    await expect(decision).toBeDisabled();
+    block=false;
+    await verify.press("Enter");
+    await expect(error).toHaveCount(0);
+    await expect(page.locator(".review-message")).toContainText(ru?"Данные Review обновлены":"Review data refreshed");
+    await expect(page.locator(".review-message")).toBeFocused();
+    await expect(page).toHaveURL(url);
+    expect(sent).toEqual([{decision:"APPROVED",expected_item_version:1,edit_version_id:f.edit.version!.id,
+      subject_artifact_id:"original"}]);
+    expect(writes).toEqual([]);
+  });
+}
