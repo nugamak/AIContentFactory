@@ -26,6 +26,10 @@
 .review-clip__time { font-size:9px; color:var(--text-2); }
 .review-clip > svg { color:var(--text-3); flex-shrink:0; margin-top:2px; }
 .review-clip .badge { font-size:10px; }
+.review-clip .badge, .review-editor__heading .badge {
+  min-height:20px; height:auto; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.35;
+}
+.review-clip .badge__dot, .review-editor__heading .badge__dot { flex-shrink:0; }
 .review-editor { min-width:0; }
 .review-editor__heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 18px; }
 .review-editor h2 { font-size:19px; font-weight:560; letter-spacing:-.025em; margin:5px 0 0; line-height:1.4; max-width:720px; }

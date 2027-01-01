@@ -1,5 +1,7 @@
 # Current release — reuse-first connected MVP (2026-12-04)
 
+- [x] [Read back the exact Review subject](DECISIONS.md#2027-01-02--read-back-the-exact-review-subject) and require a new explicit approval after master replacement, including byte-identical replacements.
+
 - [x] [Topic-driven linked Daily shots](DAILY_EPISODE.md#connected-shots-from-a-topic) via the existing scheduler, local writer, managed Wan and Review. Source permission and restart regressions are covered. Review still requires the owner’s decision.
 
 - [x] [Desktop session controls and account overview](BETA14_AUTOPILOT.md) for scheduled original retrieval, local Daily and mock dispatch. Keep live publication and paid generation separately gated.

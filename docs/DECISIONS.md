@@ -737,3 +737,11 @@ rules. This defines no live server behavior, price, permission or rights.
 The Windows acceptance artifact remains #371. The integration checkout is a separate development candidate. Use the existing normal Muse rehearsal as the commissioning project. Its verified account, run, saved text, version and exact master identify what is being commissioned. The charge belongs to that real PipelineRun, with separate explicit permission and paid caps. The resulting external source gets a separate licensed whole edit and its own Review master. No automatic promotion from a mock to a paid operation, no placeholder project, no change to the rehearsal or its rights. Reuse the Studio worker, polling, file checks, queue and S2 render.
 
 Use one fixed Meta Model API text recipe. Require an explicit restricted session, an independently provisioned single-request grant, account-bound vault key and operator confirmation. Do not rely on provider idempotency. An accepted operation, an unknown cost and admission of a local file are distinct. Reserve the full estimate before dispatch, hold it while billing is unknown and forbid replay. Only synthetic transports and disposable profiles are authorized for this development pass. Clean Windows and a separately authorized real result precede any scheduling tests.
+
+## 2027-01-02 · Read back the exact Review subject
+
+How should Review distinguish an earlier approval from a new master with identical bytes?
+
+Keep the item's decision and its historical subject when a render is replaced (S2.2-ARTIFACT-STATE). The existing inbox, run and decision response expose the recorded subject_artifact_id after checking the account, clip, current edit, subject and recorded digests. A missing or unverifiable subject yields no usable ID. No hashes are added to the card. These reads describe the current decision and cannot attribute it to a particular browser request.
+
+The editor compares the decision with the saved edit and both READY readings. While they disagree, approval and publication readiness stay locked. A replacement needs playback and an explicit new approval. The previous decision stays in history. Existing file verification, rights and publication rules still apply. No new mutation or automatic retry.

@@ -12,7 +12,7 @@ async function setup(page: Page, respond: (route: Route) => Promise<void>, langu
   data[f.path + "/edit"] = { ...f.edit, source: { id: "source-A", name: "demo.mp4" } };
   const editId = f.edit.version!.id;
   item.review_state = "APPROVED";
-  item.decision = { decision: "APPROVED", edit_version_id: editId, decided_at: "2026-11-01T00:00:00Z", reason_code: null, note: null };
+  item.decision = { decision: "APPROVED", edit_version_id: editId, subject_artifact_id: "master-A", decided_at: "2026-11-01T00:00:00Z", reason_code: null, note: null };
   run.counts.new--; run.counts.approved++;
   const render = { state: "READY" as const, edit_version_id: editId, artifact_id: "master-A" };
   item.approval_render = render;
@@ -98,7 +98,8 @@ test("FIXTURE a late readiness reply cannot follow a replacement master", async 
   await expect(check).toHaveCount(0);
   release();
   await page.getByRole("button", { name: "Current master", exact: true }).click();
-  await expect(check).toBeEnabled();
+  await expect(page.locator(".review-approval-guidance")).toContainText("previous master");
+  await expect(check).toHaveCount(0);
   await expect(page.getByText("At the time of this check", { exact: false })).toHaveCount(0);
   expect(posts).toHaveLength(1);
 });
@@ -297,7 +298,8 @@ test("FIXTURE a pending preparation cannot confirm a replacement master", async 
   await expect(context.check).toHaveCount(0);
   release();
   await page.getByRole("button", { name: "Current master", exact: true }).click();
-  await expect(context.check).toBeEnabled();
+  await expect(page.locator(".review-approval-guidance")).toContainText("previous master");
+  await expect(context.check).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Prepare for this channel" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Prepared locally" })).toHaveCount(0);
   expect(writes).toBe(1);
