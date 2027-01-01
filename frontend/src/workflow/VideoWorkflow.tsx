@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
+import { watchJobUpdates } from "../api/jobUpdates";
 import type { Account } from "../api/types";
 import { Button, ButtonLink, Card, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -372,8 +373,13 @@ function progressDelay(row: MuseResult, scheduledAt: string | null) {
   return 3000;
 }
 
+function videoJobKey(accountId: string, d: Detail) {
+  return ["video-job-result",accountId,d.doc,d.job_id,d.connection_id] as const;
+}
+
 function VideoJobStatus({account,t,d,follow}:Page & {d:Detail;follow:boolean}) {
-  const read = useQuery<MuseResult>({queryKey:["video-job-result",account.id,d.doc,d.job_id,d.connection_id],gcTime:0,retry:false,
+  const cache = useQueryClient();
+  const read = useQuery<MuseResult>({queryKey:videoJobKey(account.id,d),gcTime:0,retry:false,
     refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false,
     refetchIntervalInBackground:false,
     refetchInterval:q=>follow && q.state.status==="success" && q.state.data
@@ -386,6 +392,19 @@ function VideoJobStatus({account,t,d,follow}:Page & {d:Detail;follow:boolean}) {
     }});
   const result = read.isSuccess && read.isFetchedAfterMount ? read.data : null;
   const updating = follow && result && progressDelay(result,d.scheduled_at)!==false;
+  const watch = follow && (read.isPending || !!updating);
+  useEffect(()=>{
+    if (!watch || !d.job_id) return;
+    const filter = {queryKey:videoJobKey(account.id,d),exact:true,type:"active" as const};
+    let active = true;
+    const stop = watchJobUpdates(account.id,d.job_id,async ()=>{
+      // Even the first in-flight receipt may predate the cancellation. A plain refetch
+      // can reuse its promise when no data has arrived yet.
+      await cache.cancelQueries(filter);
+      if (active && document.visibilityState==="visible") await cache.refetchQueries(filter);
+    });
+    return ()=>{ active=false; stop(); };
+  },[watch,cache,account.id,d]);
   return <div className="stack-sm" aria-live="polite">
     <div className="row wrap">
       {read.isFetching && !updating ? <span role="status">{t("Проверяем задание…","Checking job…")}</span> :

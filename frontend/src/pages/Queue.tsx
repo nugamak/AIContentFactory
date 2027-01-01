@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
+import { notifyJobCancelled } from "../api/jobUpdates";
 import { PreparedXJob } from "./PreparedXJob";
 import { DailyJobResult, isDailyExport } from "./DailyJobResult";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
@@ -246,6 +247,7 @@ function JobRow({ job, toast, cancelError, pipeline, accountName, accountSlug, e
       const response = await action.mutateAsync(kind);
       if (kind === "retry") return toast("ok", x.requeued, shortId(job.id));
       if (response && "cancelled" in response && response.cancelled && response.job === "CANCELLED") {
+        notifyJobCancelled(job.account_id, job.id);
         return toast("ok", x.cancelled, shortId(job.id));
       }
       const uncertain = response && "job" in response && response.job === "PUBLISH_STATUS_UNKNOWN";
@@ -379,8 +381,10 @@ export function Queue() {
       if (accountId !== null && !byId.has(accountId)) continue;
       const row = jobs.isSuccess && !jobs.isPaused
         ? all.find(j => j.id === id && j.account_id === accountId) : undefined;
-      if (row?.state === "CANCELLED") notify("ok", x.cancelled, shortId(id));
-      else notify("error", x.cancelUnconfirmed, row?.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : x.cancelCheck);
+      if (row?.state === "CANCELLED") {
+        notifyJobCancelled(accountId, id);
+        notify("ok", x.cancelled, shortId(id));
+      } else notify("error", x.cancelUnconfirmed, row?.state === "PUBLISH_STATUS_UNKNOWN" ? x.uploadUnknown : x.cancelCheck);
     }
     setUnconfirmed([]);
   }, [unconfirmed, jobs.isFetching, jobs.isSuccess, jobs.isPaused, all, blocked, accountFilter, requestedJob, byId, notify, x]);
