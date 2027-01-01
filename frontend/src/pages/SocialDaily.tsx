@@ -15,7 +15,7 @@ import { DailyAssembly, type PreparedSource } from "./DailyAssembly";
 import { DailyScriptProposal } from "./DailyScriptProposal";
 import { DailyEpisodes } from "./DailyEpisodes";
 import { DailyPartnerBanner, validBanner, type BannerDraft, type BannerGrant } from "./DailyPartnerBanner";
-import { DailyTemplateLaunch, templateSelection } from "./DailyTemplateLaunch";
+import { DailyTemplateLaunch, templateCheckKey, templateSelection } from "./DailyTemplateLaunch";
 
 type Rehearsal={kind:"AFFILIATE";program:"VK_ADBLOGGER_OZON";mode:"LOCAL_REHEARSAL"} |
   {kind:"OWN_PRODUCT";program:"OWN_ARTWORK";mode:"LOCAL_REHEARSAL";product_sha256:string;max_external_cost_usd_micros:0};
@@ -33,8 +33,21 @@ type Entry={id:string;day:string;slot?:number;scheduled_at:string;plan_name:stri
   brief?:{frozen_episode?:boolean;story_workflow?:{version:number;sha256:string};monetization?:Rehearsal;launch_origin?:string;cast:{id:string;version:number;name:string}[];cards?:Record<string,CardPin>;shots:{scene:string;action:string;camera:string;light:string;style:string;start_s:number;end_s:number}[]}};
 interface Daily {timezone:string; profile:DailyProfile|null; plan_options:Story[];entries:Entry[];source_runs:SourceRun[];current_clip_min_ms?:number|null}
 type Send=(path:string,method:"PUT"|"POST",body:unknown)=>void;
+type Pin={entry:Entry; selected:MasterBinding};
+type Update={path:string; method:"PUT"|"POST"; body:unknown; pin?:Pin};
 const dailyPath=(slug:string)=>socialPath(slug)+"/daily";
 const dateInput=(zone:string)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+
+function completeBinding(m:MasterBinding) {
+  return [m.item_id,m.edit_id,m.decision_id,m.artifact_id].every(id=>typeof id==="string" && id.length>0) &&
+    typeof m.sha256==="string" && /^[a-f0-9]{64}$/.test(m.sha256) &&
+    Number.isSafeInteger(m.rights_version) && m.rights_version>0;
+}
+
+function confirmsSelection(entry:Entry, pin:Pin) {
+  return entry.run_id===pin.entry.run_id && entry.stage==="MASTER_BOUND" && !!entry.master &&
+    JSON.stringify(binding(entry.master))===JSON.stringify(pin.selected);
+}
 
 function textEpisodeIssue({ document }: Compiled) {
   const {plan, shots} = document;
@@ -66,22 +79,20 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     queryFn:({signal})=>api<Revision<Compiled>>("/api/accounts/"+encodeURIComponent(slug)+"/creative-library/documents/plan/"+
       encodeURIComponent(pinned!.plan_id)+"?version="+pinned!.plan_version,"GET",undefined,{signal}),
   });
-  const lock=useRef(false), [notice,setNotice]=useState("");
+  const lock=useRef(false);
   const mutation=useMutation({retry:false,
-    mutationFn:(op:{path:string;method:"PUT"|"POST";body:unknown})=>api(root+op.path,op.method,op.body),
-    onSuccess:()=>setNotice(t("Состояние сохранено.","Saved.")),
-    onError:()=>setNotice(t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
-      "Check the current version, rights and date before trying again.")),
+    mutationFn:(op:Update)=>api(root+op.path,op.method,op.body),
     onSettled:async(_result,_error,op)=>{
       try {
+        const entry=op.pin?.entry;
+        const check=entry && {queryKey:templateCheckKey(root,entry,entry.day),exact:true};
+        // After a date change the first read can predate the POST and still have no cached entry.
+        // Discard that in-flight read before invalidating, or React Query may reuse its response.
+        if(check) await Promise.all([cache.cancelQueries(check),cache.cancelQueries({queryKey:key,exact:true})]);
         await Promise.all([
           cache.invalidateQueries({queryKey:key,exact:true}),
           cache.invalidateQueries({queryKey:["daily-episodes",root]}),
-          // A template renders its own assignment snapshot, independently of the Daily list.
-          cache.invalidateQueries({queryKey:["daily-template-preflight",root],predicate:query=>{
-            const entry=(query.state.data as {entry?:Entry|null}|undefined)?.entry;
-            return !!entry && op.path==="/entries/"+encodeURIComponent(entry.id)+"/bind-master";
-          }}),
+          check && cache.invalidateQueries(check),
         ]);
       } finally {lock.current=false;}
     }});
@@ -89,7 +100,13 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
   if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
   const data=q.data, busy=mutation.isPending;
-  const send:Send=(path,method,body)=>{if(lock.current) return;lock.current=true;setNotice("");mutation.mutate({path,method,body});};
+  const failedPin=mutation.isError ? mutation.variables.pin : undefined;
+  const submit=(op:Update)=>{if(lock.current) return;lock.current=true;mutation.mutate(op);};
+  const send:Send=(path,method,body)=>submit({path,method,body});
+  const bind=({entry,selected}:Pin)=>submit({
+    path:"/entries/"+encodeURIComponent(entry.id)+"/bind-master", method:"POST", pin:{entry,selected},
+    body:{...selected,...(entry.master?{expected_previous:binding(entry.master)}:{})},
+  });
   const localDay=day||dateInput(data.timezone);
   const saved = data.profile;
   const automatic = Boolean(saved?.automation);
@@ -146,7 +163,11 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
       <DailyStoryWorkflow key={root+":"+saved.version} root={root} profileVersion={saved.version}
         busy={busy||launchBlocked} day={localDay}
         onLaunch={digest=>send("/episodes","POST",{day:localDay,expected_version:saved.version,workflow_sha256:digest})}/>}
-    <div role="status">{notice}</div>
+    <div role="status">
+      {mutation.isSuccess && t("Состояние сохранено.","Saved.")}
+      {mutation.isError && !data.entries.some(e=>e.id===failedPin?.entry.id) && t("Проверьте актуальную версию, права и дату перед повторной попыткой.",
+        "Check the current version, rights and date before trying again.")}
+    </div>
     <DailyEpisodes root={root} slug={slug} automatic={automatic} launchBlocked={launchBlocked}/>
     {!automatic && !data.entries.length && <p className="muted">{t("Для этого аккаунта пока нет ежедневных заданий.","This account has no daily assignments yet.")}</p>}
   </div>;
@@ -155,18 +176,15 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const renderEntry = (e:Entry) => <li key={e.id} id={"daily-entry-"+e.id} tabIndex={-1}>
     {e.brief?.story_workflow && <p className="mono">{t("Шаблон выпуска", "Episode template")} · v{e.brief.story_workflow.version} · {e.brief.story_workflow.sha256.slice(0,16)}</p>}
     {e.id===focused&&<strong>{t("Выбранное задание","Selected assignment")}</strong>}<DailyEntry entry={e} slug={slug}
-    sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}/></li>;
+    sources={data.source_runs ?? []} masters={masters} send={send} busy={busy} clipMinimum={data.current_clip_min_ms}
+    bind={bind} failedPin={failedPin?.entry.id===e.id ? failedPin : undefined}/>
+  </li>;
   if(fromTemplate)return <div className="stack social-daily">
     <Link to={accountPath(slug,"daily")}>{t("Открыть обычный Daily","Open the Daily workspace")}</Link>
     {selectedTemplate ? <DailyTemplateLaunch<Entry> key={slug+":"+selectedTemplate.plan_id+":"+selectedTemplate.plan_version}
       root={root} selection={selectedTemplate} timezone={data.timezone} day={params.get("day")??dateInput(data.timezone)}
       setDay={day=>setParams(current=>{const next=new URLSearchParams(current);next.set("day",day);return next;},{replace:true})}
-      onPrepared={()=>cache.invalidateQueries({queryKey:key,exact:true})} renderEntry={entry=><>
-        {mutation.isError && mutation.variables.path==="/entries/"+encodeURIComponent(entry.id)+"/bind-master" &&
-          <li role="alert">{t("Привязка не подтверждена. Проверьте закреплённый мастер.",
-            "Binding was not confirmed. Check the pinned master.")}</li>}
-        {renderEntry(entry)}
-      </>}/>
+      onPrepared={()=>cache.invalidateQueries({queryKey:key,exact:true})} renderEntry={renderEntry}/>
       : <p role="alert">{t("Откройте Daily из сохранённой версии шаблона.","Open Daily from a saved template version.")}</p>}
   </div>;
   return <div className="stack social-daily">
@@ -344,7 +362,10 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
   </form>;
 }
 
-function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean;clipMinimum?:number|null}) {
+function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum,bind,failedPin}:{
+  entry:Entry;slug:string;sources:SourceRun[];masters:Master[];send:Send;busy:boolean;clipMinimum?:number|null;
+  bind:(pin:Pin)=>void;failedPin?:Pin;
+}) {
   const t=useLocalCopy(), [choice,setChoice]=useState(""),[confirmed,setConfirmed]=useState(false),[selected,setSelected]=useState("");
   const [prepared,setPrepared]=useState<PreparedSource>(), [occupied,setOccupied]=useState(false);
   const path="/entries/"+encodeURIComponent(e.id);
@@ -358,7 +379,7 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
   const failed = run?.state === "FAILED";
   const noCandidates = failed && run.outcome_code === "NO_ELIGIBLE_CANDIDATES";
   const canOpenReview = !!e.run_id && (!run || run.state === "COMPLETED");
-  const inRun=masters.filter(m=>e.run_id&&m.run_id===e.run_id);
+  const inRun=masters.filter(m=>e.run_id&&m.run_id===e.run_id&&completeBinding(m));
   const previous=e.master?JSON.stringify(binding(e.master)):"";
   const masterChoices=inRun.filter(m=>JSON.stringify(binding(m))!==previous);
   const selection=(m:Master)=>previous+"|"+JSON.stringify(binding(m));
@@ -431,10 +452,17 @@ function DailyEntry({entry:e,slug,sources,masters,send,busy,clipMinimum}:{entry:
       {master && <code>{master.sha256}</code>}
       <Button disabled={!master||busy} onClick={()=>{
         if(!master)return;
-        send(path+"/bind-master","POST",{...binding(master),...(e.master?{expected_previous:binding(e.master)}:{})});
+        bind({entry:e,selected:binding(master)});
         setSelected("");
       }}>{e.master?t("Заменить закреплённый мастер","Replace pinned master"):t("Привязать одобренный мастер","Bind approved master")}</Button></>}
     {e.master && <p>{t("Закреплённый мастер","Pinned master")} · <code>{e.master.sha256}</code></p>}
+    {failedPin && !master && (confirmsSelection(e,failedPin)
+      ? <p role="status">{t("Выбранный мастер закреплён.","Selected master pinned.")}</p>
+      : <p role="alert">{e.master
+        ? t("Сохранённые данные отличаются от выбранных. Проверьте версию мастера, решение Review и права.",
+          "The saved details differ from your selection. Check the master version, Review decision and rights.")
+        : t("Привязка не подтверждена. Проверьте задание перед повторной попыткой.",
+          "Binding was not confirmed. Check the assignment before trying again.")}</p>)}
   </div>;
 }
 
