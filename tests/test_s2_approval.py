@@ -409,8 +409,30 @@ def test_an_approved_master_that_breaks_keeps_its_history_and_needs_a_new_approv
     assert card(s2, row)["approval_render"]["state"] == "QUEUED"                   # the master is unavailable now
     fresh = run(render_ctx(s2))["artifact_id"]
     assert fresh != made["id"] and artifact_row(s2, fresh)["sha256"] == made["sha256"]
-    approve(s2, row, version["id"], fresh)
+    # A replacement with identical bytes still needs its own explicit decision.
+    replacement = card(s2, row)
+    assert replacement["approval_render"]["artifact_id"] == fresh
+    assert replacement["decision"]["subject_artifact_id"] == made["id"]
+    assert decisions_of(s2, row["id"]) == [decision]
+    approved = approve(s2, row, version["id"], fresh)
+    assert approved["item"]["decision"]["subject_artifact_id"] == fresh
+    assert card(s2, row)["decision"] == approved["item"]["decision"]
     assert [d["subject_artifact_id"] for d in decisions_of(s2, row["id"])] == [made["id"], fresh]
+
+
+def test_approval_read_withholds_a_broken_binding(s2, monkeypatch):
+    row = s2.items[0]
+    version, made = rendered(s2, row)
+    approve(s2, row, version["id"], made["id"])
+    decision, = decisions_of(s2, row["id"])
+    with s2.engine.connect() as conn:
+        current = item_row(s2, row["id"])
+        for field in ("edit_payload_sha256", "subject_artifact_sha256", "subject_artifact_id"):
+            monkeypatch.setattr(service, "_decision", lambda *_, key=field: {**decision, key: "invalid"})
+            assert service.item_state(conn, current)["decision"]["subject_artifact_id"] is None
+        monkeypatch.setattr(service, "_decision", lambda *_: {**decision, "edit_version_id": "other"})
+        assert service.item_state(conn, current)["decision"] is None
+    assert decisions_of(s2, row["id"]) == [decision]
 
 
 def test_approval_does_not_require_todays_ffmpeg_build(s2, monkeypatch):
@@ -441,6 +463,7 @@ def test_a_reject_may_name_the_master_the_person_viewed(s2):
                    reason_code="WEAK_HOOK", subject_artifact_id=made["id"])
     (decision,) = decisions_of(s2, row["id"])
     assert (decision["decision"], decision["subject_artifact_id"]) == ("REJECTED", made["id"])
+    assert card(s2, row)["decision"]["subject_artifact_id"] == made["id"]
 
 
 # -- the API ---------------------------------------------------------------------------------------------------------------
@@ -478,6 +501,20 @@ def test_the_render_stream_and_approval_api(api, s2):
             "edit_version_id": version["id"], "subject_artifact_id": made["id"]}
     approved = api.post(f"{url}/review", headers=UI, json=body)
     assert approved.status_code == 200 and approved.json()["item"]["review_state"] == "APPROVED"
+    # Recover the committed subject from reads alone, even if the POST response was lost.
+    before = decisions_of(s2, row["id"])
+    box = api.get("/api/accounts/gaming/review/inbox").json()
+    project = api.get(f"/api/accounts/gaming/pipeline-runs/{s2.run}/review").json()
+    for data in (box["runs"][0], project):
+        read = next(c for c in data["items"] if c["id"] == row["id"])
+        assert read["decision"] == approved.json()["item"]["decision"]
+        assert read["decision"]["subject_artifact_id"] == made["id"]
+        assert read["decision"]["edit_version_id"] == version["id"]
+        assert read["item_version"] == body["expected_item_version"] + 1
+        assert not any("sha256" in key for key in read["decision"])
+    assert api.get(f"/api/accounts/food/pipeline-runs/{s2.run}/review").status_code == 404
+    assert made["id"] not in api.get("/api/accounts/food/review/inbox").text
+    assert decisions_of(s2, row["id"]) == before
     assert api.post(f"{url}/review", headers=UI, json=body).json()["replayed"] is True
     gone = api.get(f"{url}/approval-renders/{row['suggestion_preview_artifact_id']}")
     assert gone.status_code == 404 and gone.json()["detail"]["code"] == "RENDER_UNAVAILABLE"

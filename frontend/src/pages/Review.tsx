@@ -16,7 +16,7 @@ import { OfferCheck } from "../review/OfferCheck";
 import { MasterPlaybackCheck } from "../review/MasterPlaybackCheck";
 import { ExportOrigin } from "../review/ExportOrigin";
 import { PublicationReadiness } from "../review/PublicationReadiness";
-import { approvalGuidance } from "../review/approvalGuidance";
+import { approvalGuidance, masterApproval } from "../review/approvalGuidance";
 import { useReviewInbox, useReviewMobile } from "../review/hooks";
 import { reasonText, reviewCopy } from "../review/messages";
 import { RunResult } from "../review/RunResult";
@@ -26,6 +26,19 @@ import "../styles/review.css";
 type Copy = ReturnType<typeof reviewCopy>;
 const tone = (state: string) => state === "APPROVED" || state === "READY" ? "ok" as const : state === "REJECTED" || state === "FAILED" ? "danger" as const : "neutral" as const;
 const base = (slug: string) => `/api/accounts/${encodeURIComponent(slug)}`;
+function decisionLabel(item: ReviewItem, approval: ReturnType<typeof masterApproval>, c: Copy) {
+  if (approval === "previous") return c.previousMaster;
+  if (approval === "unknown") return c.unverifiedMaster;
+  return c[item.review_state];
+}
+
+function ClipDecision({ item, c, approval = masterApproval(item, item.approval_render, item.item_version, item.current_edit_version_id) }:
+  { item: ReviewItem; c: Copy; approval?: ReturnType<typeof masterApproval> }) {
+  return <Badge tone={approval === "unknown" || approval === "previous" ? "neutral" : tone(item.review_state)}>
+    {decisionLabel(item, approval, c)}
+  </Badge>;
+}
+
 const LONG_WORD_WARNING_US = 8_000_000;
 const BOUNDARY_PREROLL_US = 500_000;
 
@@ -109,7 +122,7 @@ function ReviewAccount() {
               <span className="review-clip__number mono">{(index + 1).toString().padStart(2, "0")}</span>
               <span className="review-clip__content"><span className="review-clip__label">{item.label || `Clip ${item.rank}`}</span>
                 <span className="review-clip__time mono">{time(item.edit.range.start_us)} — {time(item.edit.range.end_us)}</span>
-                <Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
+                <ClipDecision item={item} c={c} />
               </span><CirclePlay size={18} /></button>)}
           </aside></div>
           {selected && slug ? <ReviewEditor key={JSON.stringify([slug,selected.id,params.get("exportEdit"),params.get("exportMaster")])} slug={slug} item={selected} c={c} onLock={setLocked} onMove={direction => {
@@ -162,7 +175,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [feedback, setMessage] = useState<string | { master: string; version: number }>("");
   const messageVersion = useRef<string | null>(null);
   const [forceConflict, setForceConflict] = useState(false);
   const [videoMode, setVideoMode] = useState<"suggestion" | "master">(pinMaster ? "master" : "suggestion");
@@ -249,6 +262,16 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }, [rejecting, busy]);
   const render = status.data?.approval_render;
   const currentId = edit.data?.version?.id ?? null;
+  const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
+    render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
+  const artifact = ready ? render.artifact_id! : null;
+  const sameEdit = !edit.isError && edit.data?.item_id === item.id && edit.data.version?.is_current;
+  const approval = masterApproval(item, ready && sameEdit && !status.isError ? render : undefined,
+    edit.data?.item_version, currentId);
+  const reviewLabel = decisionLabel(item, approval, c);
+  const needsApproval = approval === "none" || approval === "previous";
+  const message = typeof feedback === "string" ? feedback :
+    approval === "current" && feedback.master === artifact && feedback.version === item.item_version ? c.approved : "";
   useEffect(() => { if (!busyRef.current && messageVersion.current !== currentId) { setMessage(""); setSeekNotice(""); } }, [currentId]);
   useEffect(() => {
     if (error && errorNode.current) { errorNode.current.focus({ preventScroll: true }); errorNode.current.scrollIntoView({ block: "nearest" }); }
@@ -262,9 +285,6 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     const observer = new ResizeObserver(measure); observer.observe(rail.current); measure();
     return () => observer.disconnect();
   }, [draft !== null, mobile, checkingMaster, status.isPending, awaitingPin]);
-  const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
-    render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
-  const artifact = ready ? render.artifact_id! : null;
   const playbackIdentity = artifact ? JSON.stringify([currentId, artifact]) : null;
   const masterSelected = !!playbackIdentity && playbackIdentity === selectedMaster;
   const previewSrc = item.preview.available ? `${path}/preview` : null;
@@ -280,6 +300,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const invalidRange = !whole && !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
+  const canApprove = canWrite && !changed && needsApproval && ready && masterSelected &&
+    watched === playbackIdentity && videoMode === "master" && !mediaFailed;
   const pinReadFailed = !!pinMaster && (edit.isError || status.isError);
   useEffect(() => { setWatched(null); }, [src, playbackIdentity, pinReadFailed]);
   useLayoutEffect(() => {
@@ -347,12 +369,12 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }
   async function decide(decision: "APPROVED" | "REJECTED" | "CLEARED") {
     if (!draft || !canWrite || changed) return;
-    if (decision === "APPROVED" && (!ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed)) return;
+    if (decision === "APPROVED" && !canApprove) return;
     const trigger = document.activeElement;
     const restoreFocus = decision === "REJECTED" ? !!rejectForm.current?.contains(trigger)
       : decision === "CLEARED" && !!rail.current?.contains(trigger);
     await action(async () => {
-      const decisionResult = await api<{ item: { current_edit_version_id: string | null } }>(`${path}/review`, "POST", {
+      const decisionResult = await api<{ item: { current_edit_version_id: string | null; item_version: number } }>(`${path}/review`, "POST", {
         decision, expected_item_version: draft.expected, edit_version_id: currentId,
         ...(decision === "APPROVED" ? { subject_artifact_id: artifact } : {}),
         ...(decision === "REJECTED" ? { reason_code: reason, note: note.trim() || null } : {}),
@@ -360,7 +382,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       messageVersion.current = decisionResult.item.current_edit_version_id;
       returnDecisionFocus.current = restoreFocus;
       setRejecting(false); await reload({ resetDraft: true });
-      setMessage(decision === "APPROVED" ? c.approved : decision === "REJECTED" ? c.rejected : c.cleared);
+      if (decision === "APPROVED" && artifact) setMessage({ master: artifact, version: decisionResult.item.item_version });
+      else setMessage(decision === "REJECTED" ? c.rejected : c.cleared);
     });
   }
   function selectWord(index: number) {
@@ -398,9 +421,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     }
   }
   const editData = edit.data;
-  const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
-    changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
-    masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed })];
+  const guidance = approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
+    changed, invalidRange, approval, ready, renderState: render?.state,
+    masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed });
+  const approvalHelp = approval === "previous" ? c.approvalPrevious + " " + c[guidance] : c[guidance];
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
   const viewing = videoMode === "suggestion" ? (whole ? c.noSelectedMaster : c.suggestion) : masterSelected
     ? `${c.master} · ${savedVersion}` : c.noSelectedMaster;
@@ -472,7 +496,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   return <section ref={editorNode} className="review-editor" aria-label={item.label} data-view={view}>
     <div className="review-editor__heading">
       <div><span className="review-eyebrow">{c.version} {editData.version?.version_no ?? "—"}</span><h2 title={item.label}>{item.label}</h2></div>
-      <div className="review-inline"><Badge tone={tone(item.review_state)}>{c[item.review_state]}</Badge>
+      <div className="review-inline"><ClipDecision item={item} c={c} approval={approval} />
         <Button iconOnly icon={<ArrowLeft />} disabled={!canPrevious || busy} onClick={() => onMove(-1)}>{c.previous}</Button>
         <Button iconOnly icon={<ArrowRight />} disabled={!canNext || busy} onClick={() => onMove(1)}>{c.next}</Button>
       </div>
@@ -487,7 +511,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
         {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
         <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
-        <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canWrite || changed || !ready || !masterSelected || watched !== playbackIdentity || videoMode !== "master" || mediaFailed || item.review_state === "APPROVED"} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
+        <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canApprove} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
       </div>
       {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
         {views.map((tab, index) => <button type="button" role="tab" id={uiId + "-tab-" + tab.id} key={tab.id}
@@ -509,7 +533,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <div className="review-approval-guidance__context"><span>{c.savedVersion}: <strong>{savedVersion}</strong></span><span>{c.viewing}: <strong>{viewing}</strong></span></div>
       <p id={uiId + "-approval-help"}>{approvalHelp}</p>
     </div>
-    <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
+    <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : reviewLabel}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
     {conflict && <div className="review-alert" role="alert">{whole
       ? lang === "ru" ? "Состояние композиции изменилось. Обновите Review и снова проверьте master."
@@ -685,7 +709,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       {render?.failure && <details><summary>{c.details}: {render.failure.code}</summary><p className="mono">{render.failure.reasons?.join(", ") || render.failure.code}</p><ButtonLink to={`/queue?account=${encodeURIComponent(slug)}`}>{c.queueLink}</ButtonLink></details>}
       {!ready && <p className="review-muted">{c.approvalHint}</p>}
     </div>
-    {item.decision && <div className="review-current-decision"><strong>{c.decision}: {c[item.review_state]}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
+    {item.decision && <div className="review-current-decision"><strong>{c.decision}: {reviewLabel}</strong><time dateTime={item.decision.decided_at}>{new Date(item.decision.decided_at).toLocaleString(locale)}</time>
       {item.decision.reason_code && <span>{selectReason(item.decision.reason_code)}</span>}{item.decision.note && <p>{item.decision.note}</p>}
     </div>}
     {editData.offline_test && <p className="review-muted">{lang === "ru"
@@ -696,8 +720,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       <OfferCheck key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
         path={path} slug={slug} itemId={item.id} editId={currentId} itemVersion={item.item_version}
         artifactId={artifact} sourceId={editData.source?.id} whole={whole} />}
-    {!whole && canWrite && !changed && item.review_state === "APPROVED" && item.decision?.decision === "APPROVED" &&
-      item.item_version === editData.item_version && currentId && item.decision.edit_version_id === currentId && artifact &&
+    {!whole && canWrite && !changed && approval === "current" && currentId && artifact &&
       (videoMode === "master" && masterSelected
         ? <PublicationReadiness key={JSON.stringify([path, currentId, artifact, item.item_version, editData.source?.id, rightsCheck])}
             slug={slug} accountPath={base(slug)} path={path} itemId={item.id} editId={currentId} artifactId={artifact}

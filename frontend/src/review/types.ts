@@ -14,7 +14,8 @@ export interface ReviewItem {
   id: string; run_id: string; rank: number; label: string; item_version: number;
   review_state: ReviewState; current_edit_version_id: string | null; reviewable: boolean;
   kind?: "WHOLE_COMPOSITION";
-  decision: { decision: string; reason_code: string | null; note: string | null; edit_version_id: string | null; decided_at: string } | null;
+  decision: { decision: string; reason_code: string | null; note: string | null; edit_version_id: string | null;
+    subject_artifact_id?: string | null; decided_at: string } | null;
   technical_check: { state: string; reasons: string[] };
   preview: { available: boolean; artifact_id: string | null };
   rights: { class: string; blocked: boolean };

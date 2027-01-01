@@ -307,7 +307,7 @@ test("FIXTURE pinned Review cannot substitute a different master after a failed 
   expect(writes).toEqual([]);
 });
 
-async function setup(page: Page, state = "READY", mismatch = false) {
+async function setup(page: Page, state = "READY", mismatch = false, language = "en") {
   const data = fixtureResponses();
   let artifact = "fixture-master";
   let failRead = false;
@@ -315,7 +315,8 @@ async function setup(page: Page, state = "READY", mismatch = false) {
   const unexpected: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  data["/api/ui/preferences"] = { language };
+  await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
   await page.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -336,7 +337,8 @@ async function setup(page: Page, state = "READY", mismatch = false) {
   });
   await page.clock.install();
   await page.goto("/a/gaming/review?run=fixture-run&clip=" + f.item.id);
-  await expect(page.getByLabel("First word", { exact: true })).toHaveValue("0");
+  if (language === "ru") await expect(page.locator(".review-editor")).toBeVisible();
+  else await expect(page.getByLabel("First word", { exact: true })).toHaveValue("0");
   // The browser clock may run ahead of the runner while virtual timers execute.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   return { writes, unexpected, errors, data, replaceMaster() { artifact = "replacement-master"; }, failRead() { failRead = true; } };
@@ -446,13 +448,113 @@ test("FIXTURE explicit approval submits only the selected version and artifact o
   expect(audit.errors).toEqual([]); expect(audit.unexpected).toEqual([]);
 });
 
+function setApproval(data: ReturnType<typeof fixtureResponses>, subject: string | null, editId = f.edit.version!.id) {
+  const inbox = data["/api/accounts/gaming/review/inbox"] as { runs: { items: typeof f.item[] }[] };
+  const item = inbox.runs[0]!.items[0]!;
+  item.review_state = "APPROVED";
+  item.approval_render = { state: "READY", artifact_id: "fixture-master", edit_version_id: f.edit.version!.id };
+  item.decision = { decision: "APPROVED", edit_version_id: editId, decided_at: "2026-11-01T00:00:00Z",
+    reason_code: null, note: null, subject_artifact_id: subject };
+  return item;
+}
+
 test("FIXTURE an existing decision does not invite repeat approval", async ({ page }) => {
   const audit = await setup(page);
-  const inbox = audit.data["/api/accounts/gaming/review/inbox"] as { runs: { items: typeof f.item[] }[] };
-  inbox.runs[0]!.items[0]!.review_state = "APPROVED";
+  setApproval(audit.data, "fixture-master");
   await page.clock.runFor(3500);
-  await expect(hint(page)).toContainText("already has an approval");
+  await expect(hint(page)).toContainText("This master is already approved");
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
   await expect(approve(page)).toBeDisabled();
+  expect(audit.writes).toEqual([]);
+});
+
+test("FIXTURE the previous master stays distinct on a narrow Russian screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const audit = await setup(page, "READY", false, "ru");
+  setApproval(audit.data, "earlier");
+  await page.clock.resume();
+  await expect(hint(page)).toContainText("Одобрение относится к предыдущему мастеру");
+  const badge = page.locator(".review-editor__heading .badge");
+  await expect(badge).toHaveText("Одобрен предыдущий мастер");
+  expect(await badge.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await expect(page.getByRole("button", { name: "Одобрить master", exact: true })).toBeDisabled();
+  expect(audit.writes).toEqual([]);
+});
+
+test("FIXTURE a confirmed approval notice belongs to one master only", async ({ page }) => {
+  const audit = await setup(page);
+  let writes = 0;
+  let approved: typeof f.item | undefined;
+  await page.route("**" + f.path + "/review", route => {
+    expect(route.request().postDataJSON().subject_artifact_id).toBe("fixture-master");
+    writes++;
+    approved = setApproval(audit.data, "fixture-master");
+    approved.item_version = 2;
+    for (const suffix of ["/edit", "/edit/versions"]) {
+      (audit.data[f.path + suffix] as { item_version: number }).item_version = 2;
+    }
+    return route.fulfill({ json: { item: approved, replayed: false } });
+  });
+  await page.route("**" + f.path + "/approval-render", route => approved
+    ? route.fulfill({ json: { item_version: 2, approval_render: approved.approval_render } })
+    : route.fallback());
+  await page.clock.resume();
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
+  await approve(page).click();
+  await expect(page.locator(".review-message")).toHaveText("Current master approved.");
+  await expect(approve(page)).toBeDisabled();
+  approved!.approval_render.artifact_id = "replacement-master";
+  await expect(hint(page)).toContainText("previous master");
+  await expect(page.locator(".review-message")).toHaveCount(0);
+  expect(writes).toBe(1);
+  expect(audit.writes).toEqual([]);
+});
+
+test("FIXTURE replacement master needs playback and its own explicit approval", async ({ page }) => {
+  const audit = await setup(page);
+  const item = setApproval(audit.data, "fixture-master");
+  await page.clock.resume();
+  await expect(hint(page)).toContainText("This master is already approved");
+  const select = page.getByRole("button", { name: "Current master", exact: true });
+  await select.click();
+  const play = () => page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
+  await play();
+  await expect(approve(page)).toBeDisabled();
+  // The inbox and the render poll can observe the replacement in either order.
+  item.approval_render.artifact_id = "replacement-master";
+  await expect(hint(page)).toContainText("cannot be confirmed");
+  await expect(page.getByRole("button", { name: "Check publication readiness" })).toHaveCount(0);
+  await expect(approve(page)).toBeDisabled();
+  audit.replaceMaster();
+  await expect(hint(page)).toContainText("previous master");
+  await expect(approve(page)).toBeDisabled();
+  await select.click();
+  await expect(page.getByRole("button", { name: "Check publication readiness" })).toHaveCount(0);
+  await expect(approve(page)).toBeDisabled();
+  await expect(hint(page)).toContainText("Play the selected master");
+  await play();
+  await expect(approve(page)).toBeEnabled();
+  expect(audit.writes).toHaveLength(0);
+  await approve(page).click();
+  await expect(hint(page)).toContainText("draft is preserved");
+  expect(audit.writes).toEqual([{ path: f.path + "/review", body: {
+    decision: "APPROVED", expected_item_version: 1, edit_version_id: f.edit.version!.id,
+    subject_artifact_id: "replacement-master",
+  } }]);
+});
+
+for (const missing of [true, false]) test("FIXTURE ambiguous approval stays locked · " +
+  (missing ? "missing subject" : "other edit"), async ({ page }) => {
+  const audit = await setup(page);
+  setApproval(audit.data, missing ? null : "other-master", missing ? f.edit.version!.id : "another-edit");
+  await page.clock.runFor(3500);
+  await expect(hint(page)).toContainText("cannot be confirmed");
+  await page.getByRole("button", { name: "Current master", exact: true }).click();
+  await page.locator("video").evaluate(video => (video as HTMLVideoElement).play());
+  await expect(approve(page)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Check publication readiness" })).toHaveCount(0);
   expect(audit.writes).toEqual([]);
 });
 
