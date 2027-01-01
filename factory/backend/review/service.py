@@ -133,6 +133,7 @@ def _decision(conn: Connection, item: Mapping[str, Any], decision_id: str | None
     if decision_id is None:
         return None
     row = conn.execute(select(_decisions).where(_decisions.c.id == decision_id,
+                                                _decisions.c.account_id == item["account_id"],
                                                 _decisions.c.content_item_id == item["id"])).mappings().first()
     return dict(row) if row is not None else None
 
@@ -1057,13 +1058,31 @@ def _range_dto(rng: Mapping[str, Any]) -> dict[str, Any]:
             "time_derivation_algo": rng["time_derivation_algo"]}
 
 
+def _current_decision(conn: Connection, item: Mapping[str, Any]) -> dict[str, Any] | None:
+    row = _decision(conn, item, item["current_review_decision_id"])
+    if (row is None or row["decision"] != item["review_state"]
+            or row["edit_version_id"] != item["current_edit_version_id"]):
+        return None
+    result = {"decision": row["decision"], "reason_code": row["reason_code"], "note": row["note"],
+              "edit_version_id": row["edit_version_id"], "decided_at": row["decided_at"].isoformat(),
+              "subject_artifact_id": None}
+    if row["subject_artifact_id"] is not None:
+        classes = (master.ARTIFACT_CLASS,) if row["decision"] == "APPROVED" else SUBJECT_CLASSES
+        # The viewed ID remains historical even after demotion. Never substitute today's READY winner,
+        # even if it has identical bytes. A broken binding gives no subject, and hashes stay server-side.
+        result["subject_artifact_id"] = conn.scalar(
+            select(_art.c.id).join(_versions, _versions.c.content_item_id == _art.c.content_item_id).where(
+                _versions.c.id == row["edit_version_id"], _versions.c.account_id == item["account_id"],
+                _versions.c.payload_sha256 == row["edit_payload_sha256"],
+                _art.c.id == row["subject_artifact_id"], _art.c.sha256 == row["subject_artifact_sha256"],
+                _art.c.account_id == item["account_id"], _art.c.content_item_id == item["id"],
+                _art.c.pipeline_run_id == item["pipeline_run_id"], _art.c.artifact_class.in_(classes)))
+    return result
+
+
 def item_state(conn: Connection, item: Mapping[str, Any]) -> dict[str, Any]:
-    decision = _decision(conn, item, item["current_review_decision_id"])
     return {"id": item["id"], "item_version": item["version"], "review_state": item["review_state"],
-            "current_edit_version_id": item["current_edit_version_id"],
-            "decision": None if decision is None else {
-                "decision": decision["decision"], "reason_code": decision["reason_code"], "note": decision["note"],
-                "edit_version_id": decision["edit_version_id"], "decided_at": decision["decided_at"].isoformat()}}
+            "current_edit_version_id": item["current_edit_version_id"], "decision": _current_decision(conn, item)}
 
 
 def _card(conn: Connection, account: str, item: Mapping[str, Any], run: Mapping[str, Any],
