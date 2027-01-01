@@ -311,3 +311,62 @@ test("FIXTURE a newer storyboard save supersedes a pending character list read",
   expect(log.writes).toEqual(["PUT "+root+"/characters/"+log.actor.id+"?expected=0","PUT "+root+"/plans/"+plan!.id+"?expected=0"]);
   expect(log.problems).toEqual([]);
 });
+
+for (const lang of ["ru","en"] as const) {
+  test("Character · file selection requires binding or clearing before save · "+lang, async ({page})=>{
+    const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+    const log=await fixture(page,lang);
+    const uploads:string[]=[];
+    const digest="d".repeat(64);
+    await page.route("**/creative-library/references?**",route=>{
+      const req=route.request(), url=new URL(req.url());
+      uploads.push(req.method()+" "+url.pathname+url.search);
+      return uploads.length===1 ? route.fulfill({status:503,json:{detail:"PRIVATE_UPLOAD_DETAIL"}})
+        : route.fulfill({json:{digest}});
+    });
+    const width=lang==="ru"?1440:320;
+    await page.setViewportSize({width,height:960});
+    await page.goto("/a/gaming/creative-library?tab=character");
+    const panel=people(page);
+    const summary=panel.locator("summary").filter({hasText:t("Референсы и права","References and rights")});
+    const save=panel.getByRole("button",{name:t("Сохранить версию персонажа","Save character version")});
+    const name=panel.getByLabel(t("Имя персонажа","Character name"));
+    const picker=panel.getByLabel(t("Локальный файл","Local file"));
+    const bind=panel.getByRole("button",{name:t("Привязать файл","Bind reference")});
+    const clear=panel.getByRole("button",{name:t("Снять выбор файла","Clear file selection")});
+    const sample={name:"front-"+"reference".repeat(6)+".png",mimeType:"image/png",buffer:Buffer.from("fixture")};
+    await name.fill("Lyra");
+    await summary.press("Enter");
+    await picker.setInputFiles(sample);
+    await summary.press("Enter");
+    await expect(picker).not.toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(panel.getByText(sample.name,{exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await clear.press("Enter");
+    await expect(summary).toBeFocused();
+    await expect(save).toBeEnabled();
+    await expect(name).toHaveValue("Lyra");
+    await summary.press("Enter");
+    await expect(picker).toHaveValue("");
+    await picker.setInputFiles(sample);
+    await expect(bind).toBeDisabled();
+    await panel.getByLabel(t("Основание прав","Rights evidence")).fill("Fixture");
+    expect([uploads,log.writes]).toEqual([[],[]]);
+    await bind.press("Enter");
+    await expect(panel.getByRole("status")).toContainText(t("Не удалось привязать файл","Could not bind the file"));
+    await expect(panel).not.toContainText("PRIVATE_UPLOAD_DETAIL");
+    await expect(save).toBeDisabled();
+    await bind.press("Enter");
+    await expect(save).toBeEnabled();
+    await expect(clear).toHaveCount(0);
+    await expect(picker).toHaveValue("");
+    expect(uploads).toEqual(Array(2).fill("POST "+root+"/references?media=image&rights=OWN"));
+    await picker.setInputFiles({...sample,name:"another.png"});
+    await clear.press("Enter");
+    await save.press("Enter");
+    await expect.poll(()=>log.writes.length).toBe(1);
+    expect(log.actor.payload.references).toEqual([expect.objectContaining({role:"front",digest,evidence:"Fixture"})]);
+    expect(log.problems).toEqual([]);
+  });
+}
