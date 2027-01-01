@@ -12,6 +12,9 @@ export const MUSE_STAGE = "creative.studio.muse_mock";
 export const META_STAGE = "creative.studio.muse";
 export const META_ESTIMATE = 1_200_000;
 export const museRoot = (slug: string) => "/api/accounts/" + encodeURIComponent(slug) + "/studio/muse";
+// Studio and saved workflow versions submit to the same account-scoped document.
+export const museDocumentKey = (slug: string, accountId: string | undefined, doc: string | null) =>
+  ["muse", slug, accountId, doc] as const;
 export const museStudio = (slug: string, server = false) =>
   accountPath(slug, "workflow-studio") + "?view=muse" + (server ? "&server=1" : "");
 export const validDoc = (value: string) => typeof value === "string" && /^[a-f0-9]{36}$/.test(value);

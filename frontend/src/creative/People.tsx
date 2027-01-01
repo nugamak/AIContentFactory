@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref as ReactRef } from "react";
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref as ReactRef } from "react";
 import { api, ApiError } from "../api/client";
 import type { Library, Message, Person, Ref, Revision, Summary } from "./types";
 import { useI18n } from "../i18n";
@@ -36,6 +36,8 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const [exclusions,setExclusions]=useState("");
   const [consentText,setConsentText]=useState("");
   const [file,setFile]=useState<File|null>(null);
+  const fileHint=useId();
+  const references=useRef<HTMLElement>(null);
   const [duration,setDuration]=useState("");
   const [fileInput,setFileInput]=useState(0);
   const allowEdit=editing && !busy;
@@ -61,6 +63,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     }
   }
   function save(button:HTMLButtonElement){
+    if(file || !allowEdit || !person.name.trim())return;
     restoreFocus.current=document.activeElement===button;
     void act(async()=>{
       const row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
@@ -78,9 +81,19 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     await api(root+"/consents/"+key+"?expected="+(old?.version??0),"PUT",{subject:id,evidence:consentText,expires_at:expiry?new Date(expiry).toISOString():null,status:revoke?"REVOKED":"ACTIVE"});
     setPerson(p=>({...p,consent:key}));setMessage(revoke?t("Согласие отозвано","Consent revoked"):t("Согласие записано только для локальной подготовки","Consent recorded for local planning only"));
   })}
+  function clearSelection(){
+    setFile(null);setFileInput(n=>n+1);setDuration("");setMessage("");
+    references.current?.focus();
+  }
   function attach(){if(!file || !receipt.trim())return;void act(async()=>{
-    const media=file.type.split("/")[0];if(!["image","video","audio"].includes(media??"")||file.size>4*1024*1024)throw Error(t("PNG, JPEG, MP4 или WAV до 4 МиБ","PNG, JPEG, MP4 or WAV up to 4 MiB"));
-    const result=await api<{digest:string}>(root+"/references?media="+media+"&rights="+rights,"POST",undefined,{raw:file});
+    const media=file.type.split("/")[0];
+    if(!["image","video","audio"].includes(media??"")||file.size>4*1024*1024){
+      setMessage(t("PNG, JPEG, MP4 или WAV до 4 МиБ","PNG, JPEG, MP4 or WAV up to 4 MiB"));return;
+    }
+    const result=await api<{digest:string}>(root+"/references?media="+media+"&rights="+rights,"POST",undefined,{raw:file}).catch(()=>null);
+    if(typeof result?.digest!=="string" || !/^[a-f0-9]{64}$/.test(result.digest)){
+      setMessage(t("Не удалось привязать файл. Проверьте файл и повторите попытку.","Could not bind the file. Check the file and try again."));return;
+    }
     const ref:Ref={role,media:media!,digest:result.digest,rights,evidence:receipt,exclusions,depicts_real_person:depictsReal,duration_s:media==="video"&&duration?Number(duration):null};
     setPerson(p=>({...p,references:[...p.references,ref]}));setFile(null);setFileInput(n=>n+1);setMessage(t("Референс добавлен в черновик. Сохраните версию.","Reference added to draft. Save the version."));
   })}
@@ -117,10 +130,11 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
         </select>
       </label>}
       {!refsOnly && lib.groups.map(g=><details key={g.en}><summary>{g[lang]}</summary><div className="creative-grid">{g.fields.map(f=><label key={f.id}>{f[lang]}<input maxLength={1000} placeholder={t("Не указано","Not specified")} value={person.traits[f.id]??""} onChange={e=>setPerson({...person,traits:{...person.traits,[f.id]:e.target.value}})}/></label>)}</div></details>)}
-      <details open={refsOnly || undefined}><summary>{t("Референсы и права","References and rights")}</summary>
+      <details open={refsOnly || undefined}><summary ref={references}>{t("Референсы и права","References and rights")}</summary>
       <p>{t("Только локально. До 4 МиБ на файл. Права относятся к использованию в этом черновике.","Stored locally. Up to 4 MiB per file. Rights apply to this planning draft.")}</p>
       <div className="creative-grid">
-        <label>{t("Локальный файл","Local file")}<input key={fileInput} type="file" accept="image/png,image/jpeg,video/mp4,audio/wav" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
+        <label>{t("Локальный файл","Local file")}<input key={fileInput} type="file" aria-describedby={file?fileHint:undefined} accept="image/png,image/jpeg,video/mp4,audio/wav"
+          onChange={e=>{setFile(e.target.files?.[0]??null);setDuration("");setMessage("");}}/></label>
         <label>{t("Роль референса","Reference role")}<select value={role} onChange={e=>setRole(e.target.value)}>{Object.entries(referenceRoles(t)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
         <label>{t("Права","Rights")}<select value={rights} onChange={e=>setRights(e.target.value)}><option>OWN</option><option>LICENSED</option></select></label>
         <label>{t("Основание прав","Rights evidence")}<input value={receipt} maxLength={100} onChange={e=>setReceipt(e.target.value)}/></label>
@@ -134,7 +148,14 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
       <label>{t("Согласие действует до (необязательно)","Consent expires at (optional)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
       <button disabled={!allowEdit||!consentText.trim()} onClick={()=>consent(false)}>{t("Записать согласие","Record consent")}</button>
       <button disabled={busy||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}
-    <button className="creative-primary" onClick={e=>save(e.currentTarget)} disabled={!allowEdit||!person.name.trim()}>{t("Сохранить версию персонажа","Save character version")}</button>
+    {file && <div>
+      <p id={fileHint} style={{overflowWrap:"anywhere"}}><bdi>{file.name}</bdi>{" "}
+        {t("ещё не привязан. В разделе «Референсы и права» укажите основание прав и нажмите «Привязать файл» или снимите выбор.",
+          "hasn’t been bound yet. Under References and rights, enter rights evidence and choose Bind reference, or clear the selection.")}</p>
+      <button type="button" disabled={!allowEdit} onClick={clearSelection}>{t("Снять выбор файла","Clear file selection")}</button>
+    </div>}
+    <button className="creative-primary" onClick={e=>save(e.currentTarget)} disabled={!allowEdit||!!file||!person.name.trim()}
+      aria-describedby={file?fileHint:undefined}>{t("Сохранить версию персонажа","Save character version")}</button>
     <p role="status">{message}</p>
     {retry && <button ref={retryButton} type="button" onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
       onClick={e=>{

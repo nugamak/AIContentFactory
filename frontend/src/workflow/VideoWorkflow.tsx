@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -12,7 +12,7 @@ import { useControl } from "../layout/control";
 import { useControlOrigin } from "../layout/controlVisit";
 import { CopyBoard, type CheckedGraph } from "./GraphBinding";
 import { words, type Graph, type Text } from "./graph";
-import { MuseMaster, museRoot, museStudio, validDigest, validDoc, validMuseProvider, validUlid,
+import { MuseMaster, museDocumentKey, museRoot, museStudio, validDigest, validDoc, validMuseProvider, validUlid,
   type MuseResult } from "./MuseResult";
 import { ServerIdentity, ServerProfileForm, setupKey, useConnectMuse, validServer } from "./ServerProfile";
 import "./export.css";
@@ -324,17 +324,27 @@ function List({account,t,pins,active}:Page & {pins:string[]; active:boolean}) {
 
 function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?:Summary}) {
   const path = root(account)+"/"+id;
+  const client = useQueryClient();
   const detail = useQuery({queryKey:["video-version",account.id,id],gcTime:0,retry:false,
     refetchOnWindowFocus:false,refetchOnReconnect:false,
-    queryFn:async({signal})=>checked(await api<Detail>(path,"GET",undefined,{signal}),account,id)});
-  const refresh = async()=>{await detail.refetch();};
+    queryFn:async({signal})=>{
+      // The GET can return an empty job after a pending write has already settled.
+      // Match the document only after verifying the version, even for a different saved copy.
+      const writes = client.getMutationCache().findAll({
+        mutationKey:["muse",account.slug,account.id],status:"pending",
+      });
+      const d = checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
+      return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
+    }});
+  const {refetch} = detail;
+  const refresh = useCallback(async()=>{await refetch({cancelRefetch:false});},[refetch]);
   if (detail.isPending || detail.isFetching && !detail.isFetchedAfterMount)
     return <p role="status">{t("Загрузка…","Loading…")}</p>;
   if (detail.isError) return <div className="stack-sm">
     <p role="alert">{t("Не удалось проверить сохранённую версию.","Could not verify the saved version.")}</p>
     <Button disabled={detail.isFetching} onClick={refresh}>{t("Проверить статус","Check status")}</Button>
   </div>;
-  const d = detail.data;
+  const {d,recheck} = detail.data;
   if (pin && (d.sha256!==pin.sha256 || d.doc!==pin.doc || d.connection_id!==pin.connection_id ||
     d.flow_id!==pin.flow_id || d.revision!==pin.revision || d.prompt!==pin.prompt))
     return <p role="alert">{t("Версия изменилась. Откройте список заново.","Version changed. Reopen the list.")}</p>;
@@ -356,7 +366,7 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
           {copy}
         </div>
       </> : !active ? <Access t={t}/> : <Launch key={d.sha256+"-"+d.timezone} t={t} d={d}
-        path={path} refresh={refresh} busy={detail.isFetching} plan={!!pin}/>}
+        slug={account.slug} recheck={recheck} path={path} refresh={refresh} busy={detail.isFetching} plan={!!pin}/>}
     </div>
   </Card>;
 }
@@ -420,17 +430,33 @@ function VideoJobStatus({account,t,d,follow}:Page & {d:Detail;follow:boolean}) {
   </div>;
 }
 
-function Launch({t,d,path,refresh,busy,plan}: {
+function Launch({t,d,path,refresh,busy,plan,slug,recheck}: {
+  slug:string;recheck:boolean;
   t:Text;d:Detail;path:string;refresh:()=>Promise<void>;busy:boolean;plan:boolean
 }) {
   const [later,setLater] = useState(plan);
   const [at,setAt] = useState("");
   const [approved,agree] = useState(false);
   const lock = useRef(false);
-  const run = useMutation({retry:false,mutationFn:async()=>{
+  const client = useQueryClient();
+  const documentKey = museDocumentKey(slug,d.account_id,d.doc);
+  const pending = useIsMutating({mutationKey:documentKey,exact:true})>0;
+  const run = useMutation({mutationKey:documentKey,meta:{intent:"run"},retry:false,mutationFn:async()=>{
     const timing = later ? {local_at:at,timezone:d.timezone} : {};
     await api<Detail>(path+"/run","POST",{sha256:d.sha256,confirmed:true,max_cost_micros:0,...timing});
-  },onSuccess:refresh,onSettled:()=>{lock.current=false; agree(false);}});
+  },onSettled:async()=>{
+    const filter = {queryKey:documentKey,exact:true};
+    await client.cancelQueries(filter);
+    await client.invalidateQueries(filter);
+    lock.current=false;
+    agree(false);
+  }});
+  useEffect(()=>{
+    if (recheck && !pending && !busy) void refresh();
+  },[recheck,pending,busy,refresh]);
+  if (recheck || pending && !run.isPending) return <p role="status">
+    {t("Ждём подтверждения. Повторять действие не нужно.","Waiting for confirmation. No need to retry.")}
+  </p>;
   if (run.isError) return <div className="stack-sm">
     <p role="alert">{run.error instanceof ApiError && run.error.status===422 ?
       t("Проверьте будущую дату и время в часовом поясе профиля.","Check the future date and time in the profile timezone.") :
@@ -454,9 +480,9 @@ function Launch({t,d,path,refresh,busy,plan}: {
     <label><input type="checkbox" disabled={disabled || later && !at} checked={approved}
       onChange={e=>agree(e.target.checked)}/> {t("Подтверждаю один запуск MOCK","I confirm one MOCK run")}</label>
     <div><Button disabled={disabled || !approved || later && !at} onClick={()=>{
-      if (lock.current || !approved || later && !at) return;
+      if (lock.current || client.isMutating({mutationKey:documentKey,exact:true}) || !approved || later && !at) return;
       lock.current=true;
-      run.mutate();
+      run.mutate(undefined,{onSuccess:refresh});
     }}>{later ? t("Запланировать","Schedule run") : t("Запустить сейчас","Run now")}</Button></div>
   </div>;
 }
