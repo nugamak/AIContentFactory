@@ -315,14 +315,17 @@ class OfflineVideo(_Video):
     origin = "https://muse.invalid"
     estimate = Money(0, "USD")
 
-    def __init__(self, transport: httpx.MockTransport):
+    def __init__(self, transport: httpx.MockTransport, *,
+                 before_create: Callable[[httpx.Request], None] | None = None):
         if not isinstance(transport, httpx.MockTransport):
             raise TypeError("Only the offline transport is enabled")
         self.transport = transport
+        self._before_create = before_create
 
     @contextmanager
     def _open(self, path, body, video):
-        with httpx.Client(transport=self.transport, base_url=self.origin,
+        hooks = {"request": [self._before_create]} if body is not None and self._before_create else None
+        with httpx.Client(transport=self.transport, base_url=self.origin, event_hooks=hooks,
                           headers={"Accept-Encoding": "identity"}, trust_env=False, follow_redirects=False) as client:
             headers = {"Idempotency-Key": self.request_key} if body is not None and self.request_key else {}
             with client.stream("GET" if body is None else "POST", path, json=body, headers=headers) as r:
