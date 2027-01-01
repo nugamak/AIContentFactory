@@ -556,6 +556,9 @@ for (const ru of [true,false]) {
     await expect(error).not.toContainText(/factory serve|JSON|SyntaxError/);
     const verify=error.getByRole("button",{name:ru?"Проверить решение":"Check decision"});
     await expect(verify).toBeVisible();
+    const warning=ru ? /Подтверждение не получено/ : /No confirmation received/;
+    await expect(page.getByText(warning)).toHaveCount(1);
+    await expect(decision).toHaveAccessibleDescription(warning);
     await expect(decision).toBeDisabled();
     await page.keyboard.press("Tab");
     await expect(verify).toBeFocused();

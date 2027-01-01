@@ -429,7 +429,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     }
   }
   const editData = edit.data;
-  const approvalHelp = unconfirmed ? c.decisionUnknown : c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
+  const approvalHelp = c[approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
     changed, invalidRange, alreadyApproved: item.review_state === "APPROVED", ready, renderState: render?.state,
     masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed })];
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
@@ -538,7 +538,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div className="review-approval-guidance">
       <div className="review-approval-guidance__context"><span>{c.savedVersion}: <strong>{savedVersion}</strong></span><span>{c.viewing}: <strong>{viewing}</strong></span></div>
-      <p id={uiId + "-approval-help"}>{approvalHelp}</p>
+      {!unconfirmed && <p id={uiId + "-approval-help"}>{approvalHelp}</p>}
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : c[item.review_state]}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
@@ -549,7 +549,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         {whole ? c.refresh : c.reload}</Button></div>}
     {!unconfirmed && queryError && <ErrorState error={edit.error ?? history.error ?? status.error} onRetry={() => void reload()} />}
     {(error || unconfirmed) && <div ref={errorNode} tabIndex={-1} className="review-alert review-alert--error" role="alert">
-      {error || c.decisionUnknown}
+      {unconfirmed ? <span id={uiId + "-approval-help"}>{error || c.decisionUnknown}</span> : error}
       {unconfirmed && <Button disabled={busy} onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
         onClick={() => void action(async () => {
           if (await reload({ resetDraft: true })) {
