@@ -447,7 +447,7 @@ def _accepted(conn, job, operation):
     return receipt == {"binding": hash_payload([job.account_id, job.idempotency_key, operation])}
 
 
-def _provider(ctx, tools, inputs) -> MediaGenerationProvider:
+def _provider(ctx, tools, inputs, *, before_create=None) -> MediaGenerationProvider:
     if ctx.lease.stage == meta_video.STAGE:
         return meta_video.provider(ctx, inputs)
 
@@ -465,8 +465,8 @@ def _provider(ctx, tools, inputs) -> MediaGenerationProvider:
                 daily.fail("MUSE_BINDING_CHANGED")
             server = _server(conn, job.account_id, job.payload["server_id"]).payload
         transport = muse.simulator(ctx, tools, inputs, record, server=server, request_key=job.idempotency_key)
-        return server_video.ServerVideo(server, transport, job.idempotency_key)
-    return muse.MuseVideo(muse.simulator(ctx, tools, inputs, record))
+        return server_video.ServerVideo(server, transport, job.idempotency_key, before_create=before_create)
+    return muse.MuseVideo(muse.simulator(ctx, tools, inputs, record), before_create=before_create)
 
 
 def _session():
@@ -526,7 +526,20 @@ def _operation_conflict(conn, job, operation):
     return False
 
 
+def _submitting_mock(conn, ctx, inputs, cid):
+    job, current = _bound(conn, ctx)
+    call = _call(conn, job.account_id, job.id)
+    if (current != inputs or not call or call.id != cid or call.request_id != cid
+            or not _matches(call, job, inputs) or call.state != "SUBMITTING" or call.provider_meta is not None
+            or call.success or call.finished_at or call.error_class or call.output_sha256 is not None
+            or call.prompt_sha256 != sha256_hex(inputs["prompt"].encode()) or not _billing_ok(job, call)):
+        daily.fail("MUSE_OPERATION_CHANGED")
+    return job
+
+
 def _dispatch(ctx, tools):
+    from factory.backend.services import video_workflow
+
     with write_transaction(ctx.engine) as conn:
         job, inputs = _bound(conn, ctx)
         call = _resume_call(conn, job, inputs)
@@ -560,7 +573,6 @@ def _dispatch(ctx, tools):
         if job.result:
             daily.fail("MUSE_LEDGER_CHANGED")
         if job.stage == STAGE:
-            from factory.backend.services import video_workflow
             video_workflow.check_dispatch(conn, job)
         now, cid = utcnow(), new_ulid()
         external = job.stage == meta_video.STAGE
@@ -581,7 +593,16 @@ def _dispatch(ctx, tools):
         except (ResultError, review.ReviewError):
             operation = None
         return meta_video.finish_create(ctx, inputs, cid, operation)
-    provider = _provider(ctx, tools, inputs)
+
+    def before_create(_request):
+        # The heartbeat may lag cancellation. Serialize this final check with
+        # Queue.cancel on SQLite, then release the lock before transport I/O.
+        with write_transaction(ctx.engine) as conn:
+            current = _submitting_mock(conn, ctx, inputs, cid)
+            video_workflow.check_dispatch(conn, current)
+        ctx.check_cancelled()
+
+    provider = _provider(ctx, tools, inputs, before_create=before_create)
     try:
         operation = provider.create(inputs, "")
     except ResultError:
@@ -592,11 +613,7 @@ def _dispatch(ctx, tools):
         daily.fail("MUSE_OUTCOME_UNKNOWN")
     meta = {"id": operation, "session": _session()}
     with write_transaction(ctx.engine) as conn:
-        job, current = _bound(conn, ctx)
-        call = _call(conn, job.account_id, job.id)
-        if (current != inputs or not call or call.id != cid
-                or not _matches(call, job, inputs) or call.state != "SUBMITTING" or call.provider_meta is not None):
-            daily.fail("MUSE_OPERATION_CHANGED")
+        job = _submitting_mock(conn, ctx, inputs, cid)
         if not _accepted(conn, job, operation):
             daily.fail("MUSE_OPERATION_CHANGED")
         conflict = _operation_conflict(conn, job, operation)

@@ -41,8 +41,8 @@ def inputs(server, prompt, ratio):
 class ServerVideo(muse.OfflineVideo):
     provider = PROVIDER
 
-    def __init__(self, server, transport, request_key):
-        super().__init__(transport)
+    def __init__(self, server, transport, request_key, *, before_create=None):
+        super().__init__(transport, before_create=before_create)
         if not re.fullmatch("[0-9a-f]{64}", request_key):
             raise ResultError("SERVER_REQUEST_INVALID")
         self.request_key = request_key
