@@ -567,3 +567,72 @@ for (const [language, connection] of [["ru", muse], ["en", server]] as const) {
     expect(unexpected).toEqual([]);
   });
 }
+
+// A receipt already on the wire can arrive after another tab has cancelled this exact job.
+for (const scenario of ["visible lost reply","return","first receipt"]) test("Video workflow · cross-tab cancellation · "+scenario, async ({page,context})=>{
+  const hidden=scenario==="return";
+  const hold=scenario==="first receipt" ? 1 : 2;
+  const {fixtures,account}=videoFixtures("en");
+  const task={id:job,stage:"creative.studio.muse_mock",resource_class:"CPU",state:"QUEUED",account_id:account.id,
+    attempts:0,max_attempts:4,result:null,last_error:null,created_at:"2026-12-01T12:00:00Z",updated_at:"2026-12-01T12:00:00Z"};
+  fixtures[endpoint+"/"+id]={id,doc,sha256,flow_id:"flow",revision:1,connection_id:muse.id,
+    account_id:account.id,prompt,connection:muse,timezone,job_id:job,local_at:local,scheduled_at:"2099-12-30T14:58:00Z",
+    graph:{flow_id:"flow",revision:1,nodes:[{kind:"idea",note:prompt}]}};
+  const queue=await context.newPage();
+  const cancel="/api/queue/jobs/"+job+"/cancel";
+  const writes:string[]=[], reads:string[]=[];
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>{release=resolve;});
+  await context.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await context.route("**/api/**",async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(req.method()!=="GET") {
+      writes.push(req.method()+" "+path);
+      if(path===cancel && req.method()==="POST"){
+        task.state="CANCELLED";
+        return scenario==="visible lost reply" ? route.abort("connectionreset") : route.fulfill({json:{cancelled:true,job:task.state}});
+      }
+      return route.abort();
+    }
+    if(path==="/api/queue/jobs") return route.fulfill({json:{jobs:[task],pipeline:[]}});
+    if(path===root+"/studio/muse/"+doc){
+      const state=task.state;
+      reads.push(state);
+      if(reads.length===hold) await delayed;
+      return route.fulfill({json:{id:doc,job_id:job,account_id:account.id,mode:"MOCK",phase:"QUEUED",state}});
+    }
+    return route.fulfill(path in fixtures ? {json:fixtures[path]} : {status:404,json:{}});
+  });
+  const visibility=async (state:"visible"|"hidden")=>page.evaluate(s=>{
+    Object.defineProperty(document,"visibilityState",{configurable:true,value:s});
+    document.dispatchEvent(new Event("visibilitychange"));
+  },state);
+  await page.goto(target);
+  const view=page.locator("main.video-workflows");
+  const refresh=view.getByRole("button",{name:"Refresh status"});
+  try {
+    if(hold===2) {
+      await expect(view.locator('[title="QUEUED"]')).toBeVisible();
+      await refresh.press("Enter");
+    }
+    await expect.poll(()=>reads.length).toBe(hold);
+    if(hidden) await visibility("hidden");
+    await queue.goto("/queue?account=gaming&job="+job);
+    await queue.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
+    await queue.getByRole("group",{name:"Cancel job?"}).getByRole("button",{name:"Cancel job"}).press("Enter");
+    await expect(queue.getByRole("status").filter({hasText:"Job cancelled"})).toBeVisible();
+    if(hidden) {
+      expect(reads).toEqual(["QUEUED","QUEUED"]);
+      await visibility("visible");
+    }
+    // A replacement GET must win even while the old response is still withheld.
+    await expect(view.locator('[title="CANCELLED"]')).toBeVisible();
+  } finally { release(); }
+  await visibility("hidden");
+  await visibility("visible");
+  await expect(refresh).toHaveAttribute("aria-busy","false");
+  await expect(view.locator('[title="CANCELLED"]')).toBeVisible();
+  await expect(view.locator('a[href*="exportMaster="],a[download]')).toHaveCount(0);
+  expect(reads).toEqual([...Array(hold).fill("QUEUED"),"CANCELLED"]);
+  expect(writes).toEqual(["POST "+cancel]);
+});
