@@ -636,3 +636,70 @@ for (const scenario of ["visible lost reply","return","first receipt"]) test("Vi
   expect(reads).toEqual([...Array(hold).fill("QUEUED"),"CANCELLED"]);
   expect(writes).toEqual(["POST "+cancel]);
 });
+
+for (const language of ["ru", "en"]) {
+  test("Video workflow · resume a pending schedule · "+language, async ({page})=>{
+    const ru = language==="ru";
+    const {fixtures, account, workflows} = videoFixtures(language);
+    const summary = {id, doc, sha256, flow_id:"flow", revision:1, connection_id:muse.id, prompt};
+    // Two saved workflows with the same input can refer to the same Studio document.
+    const copy = {...summary,id:"e".repeat(36),sha256:"f".repeat(64),revision:2};
+    const reopen = ru ? summary : copy;
+    workflows.push(summary,copy);
+    const path = endpoint+"/"+id;
+    const saved = {...summary, account_id:account.id, connection:muse, timezone, job_id:null,
+      scheduled_at:null, local_at:null, graph:{flow_id:"flow", revision:1, nodes:[{kind:"idea",note:prompt}]}};
+    const scheduled = {...saved, job_id:job, local_at:local, scheduled_at:"2099-12-30T14:58:00Z"};
+    const posts:unknown[] = [];
+    let release!:()=>void, deliver!:()=>void, reads=0, accepted=false;
+    const request = new Promise<void>(resolve=>{release=resolve;});
+    const oldRead = new Promise<void>(resolve=>{deliver=resolve;});
+    await page.addInitScript(lang=>localStorage.setItem("aicf.lang",lang),language);
+    await page.route("**/api/**",async route=>{
+      const req=route.request(), url=new URL(req.url()).pathname;
+      if (req.method()==="POST" && url===path+"/run") {
+        posts.push(req.postDataJSON());
+        await request;
+        accepted=true;
+        fixtures[root+"/studio/muse/"+doc]={id:doc, account_id:account.id, job_id:job, mode:"MOCK", state:"QUEUED"};
+        return ru ? route.fulfill({json:scheduled}) : route.abort("connectionreset");
+      }
+      if (req.method()!=="GET") return route.abort();
+      if (url===path || url===endpoint+"/"+copy.id) {
+        const row = url===path ? summary : copy;
+        const json={...(accepted ? scheduled : saved),...row,graph:{...saved.graph,revision:row.revision}};
+        if (++reads===2 && !ru) await oldRead;
+        return route.fulfill({json});
+      }
+      return route.fulfill(url in fixtures ? {json:fixtures[url]} : {status:404,json:{}});
+    });
+    try {
+      await page.goto(target);
+      await page.getByLabel(ru ? "Назначить время" : "Schedule for later").check();
+      await page.getByLabel(ru ? "Время запуска" : "Start time").fill(local);
+      const consent=page.getByLabel(ru ? "Подтверждаю один запуск MOCK" : "I confirm one MOCK run");
+      await consent.check();
+      await page.getByRole("button",{name:ru ? "Запланировать" : "Schedule run",exact:true}).press("Enter");
+      await expect.poll(()=>posts.length).toBe(1);
+      await page.getByRole("link",{name:ru ? "Все видеосхемы" : "All video workflows"}).press("Enter");
+      await page.getByRole("link",{name:(ru ? "Открыть версию" : "Open version")+" · "+reopen.sha256.slice(0,12)}).press("Enter");
+      await expect(page).toHaveURL(studio+"?view=video&workflow="+reopen.id);
+      await expect.poll(()=>reads).toBe(2);
+      if (ru) {
+        await expect(page.getByText(prompt,{exact:true})).toBeVisible();
+        await expect(consent).toHaveCount(0);
+        await expect(page.getByText(/Ждём подтверждения/)).toBeVisible();
+      }
+      const lost = !ru && page.waitForEvent("requestfailed",req=>req.url().endsWith(path+"/run"));
+      release();
+      if (lost) await lost;
+      deliver();
+      await expect(page.getByRole("link",{name:ru ? "Открыть задание" : "Open job"}))
+        .toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+      await expect(page.getByText(local.replace("T"," ")+" · "+timezone,{exact:false})).toBeVisible();
+      await expect(consent).toHaveCount(0);
+      expect(reads).toBe(3);
+      expect(posts).toEqual([{sha256,confirmed:true,max_cost_micros:0,local_at:local,timezone}]);
+    } finally { release(); deliver(); }
+  });
+}

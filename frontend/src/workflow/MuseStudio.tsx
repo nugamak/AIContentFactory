@@ -6,7 +6,7 @@ import { api, ApiError } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
 import { useI18n } from "../i18n";
 import { MuseMaster, museRoot as root, museStudio as studio, validDigest, validDoc, validMuseProvider, validUlid,
-  verifiedMaster, type MuseResult } from "./MuseResult";
+  museDocumentKey, verifiedMaster, type MuseResult } from "./MuseResult";
 import { MuseMetaOffer, metaEstimate, validOffer, type MetaOffer } from "./MuseMetaOffer";
 import { ServerIdentity, ServerProfileForm, useConnectMuse, validServer, type ServerProfile } from "./ServerProfile";
 import { accountPath, useCurrentAccount } from "../layout/AccountContext";
@@ -139,7 +139,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return data;
     } });
-  const documentKey = ["muse", slug, account?.id, doc];
+  const documentKey = museDocumentKey(slug, account?.id, doc);
   const active = useQuery({ queryKey: documentKey, enabled: !!doc && validDoc(doc), retry: false,
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
