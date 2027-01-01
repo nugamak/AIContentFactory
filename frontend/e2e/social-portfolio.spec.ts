@@ -58,7 +58,7 @@ for(const [lang,width] of [["en",820],["ru",360]] as const) {
   });
 }
 
-test("FIXTURE replacement of a historical daily decision requires the selected approval and previous pin",async({page})=>{
+for(const lost of [false,true]) test("FIXTURE replacement of a historical daily decision requires the selected approval and previous pin · "+(lost?"lost reply":"saved"),async({page})=>{
   const data=fixtureResponses();data["/api/ui/preferences"]={language:"en"};
   const slug="gaming",root="/api/accounts/"+slug+"/social",run="run-one";
   data["/api/accounts"]=[{slug,name:"Gaming",id:"one",status:"ACTIVE"}];
@@ -69,7 +69,7 @@ test("FIXTURE replacement of a historical daily decision requires the selected a
   await page.route("**/api/**",route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     if(req.method()==="POST"&&path===root+"/daily/entries/entry/bind-master"){
-      writes.push(req.postDataJSON());pinned=next;return route.fulfill({json:{}});
+      writes.push(req.postDataJSON());pinned=next;return lost?route.abort("connectionreset"):route.fulfill({json:{}});
     }
     if(req.method()!=="GET"){writes.push(req.method()+" "+path);return route.fulfill({status:403,json:{}});}
     if(path===root)return route.fulfill({json:{mode:"MOCK",timezone:"UTC",providers:[],connections:[],jobs:[],existing:[],
@@ -90,5 +90,7 @@ test("FIXTURE replacement of a historical daily decision requires the selected a
   await replace.press("Enter");
   await expect(replace).toHaveCount(0);
   await expect(daily.getByText(next.sha256,{exact:true})).toBeVisible();
+  if(lost) await expect(daily.getByText("Selected master pinned.",{exact:true})).toBeVisible();
+  await expect(daily).not.toContainText("Check the current version");
   expect(writes).toEqual([{...next,expected_previous:previous}]);
 });

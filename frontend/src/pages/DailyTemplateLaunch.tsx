@@ -5,6 +5,8 @@ import { Button, Card, Field } from "../components/primitives";
 import { useLocalCopy } from "./socialTools";
 
 export type TemplateSelection = {plan_id:string; plan_version:number; plan_sha256:string};
+export const templateCheckKey=(root:string, plan:TemplateSelection, day:string)=>
+  ["daily-template-preflight",root,plan.plan_id,plan.plan_version,plan.plan_sha256,day];
 export interface LocalEditQuote {
   preflight_sha256:string;
   provider:{id:string; resource:string; readiness:string};
@@ -57,7 +59,7 @@ export function DailyTemplateLaunch<Entry extends TemplateSelection & {id:string
   const t=useLocalCopy(), dateId=useId();
   const cache=useQueryClient();
   const criteria={...selection,day};
-  const queryKey=["daily-template-preflight",root,selection.plan_id,selection.plan_version,selection.plan_sha256,day];
+  const queryKey=templateCheckKey(root,selection,day);
   const matches=(value:Entry)=>!!value?.id && value.day===day && value.plan_id===selection.plan_id &&
     value.plan_version===selection.plan_version && value.plan_sha256===selection.plan_sha256;
   // A return via Back creates a new observer. The original POST can still be in flight.
