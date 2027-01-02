@@ -221,7 +221,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     if (!edit.data || draft || awaitingEdit || (pinMaster && edit.isError)) return;
     let initial = draftOf(edit.data);
     try {
-      const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      // Whole compositions have no editable cut. Older builds persisted a stale
+      // version counter as a draft when another tab approved the same master.
+      const stored: unknown = whole ? null : JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
       if (stored && typeof stored === "object") {
         const d = stored as Partial<Draft>;
         if (Number.isInteger(d.first) && Number.isInteger(d.last) && Number.isInteger(d.expected) &&
@@ -233,7 +235,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       }
     } catch { /* Unavailable storage does not affect server state. */ }
     setDraft(initial);
-  }, [edit.data, edit.isError, draft, storageKey, awaitingEdit, pinMaster]);
+  }, [edit.data, edit.isError, draft, storageKey, awaitingEdit, pinMaster, whole]);
   const changed = !whole && !!draft && !!edit.data && (draft.first !== edit.data.range.first_word || draft.last !== edit.data.range.last_word || draft.framing !== edit.data.framing || draft.captions !== edit.data.captions.enabled ||
     draft.shortenPauses !== !!edit.data.pause_cuts || !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
@@ -244,8 +246,8 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   useEffect(() => () => onLock(false), [onLock]);
   useEffect(() => {
     if (!draft) return;
-    try { if (changed || conflict) sessionStorage.setItem(storageKey, JSON.stringify(draft)); else sessionStorage.removeItem(storageKey); } catch { /* Optional draft recovery only. */ }
-  }, [draft, changed, conflict, storageKey]);
+    try { if (!whole && (changed || conflict)) sessionStorage.setItem(storageKey, JSON.stringify(draft)); else sessionStorage.removeItem(storageKey); } catch { /* Optional draft recovery only. */ }
+  }, [draft, changed, conflict, storageKey, whole]);
   useEffect(() => {
     if (!changed) return;
     const handler = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -265,12 +267,31 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }, [rejecting, busy]);
   const render = status.data?.approval_render;
   const currentId = edit.data?.version?.id ?? null;
-  const ready = render?.state === "READY" && !!render.artifact_id && !!currentId &&
-    render.edit_version_id === currentId && status.data?.item_version === edit.data?.item_version;
-  const artifact = ready ? render.artifact_id! : null;
+  const rendered = render?.state === "READY" && !!render.artifact_id && !!currentId && render.edit_version_id === currentId;
+  const ready = rendered && status.data?.item_version === edit.data?.item_version;
   const sameEdit = !edit.isError && edit.data?.item_id === item.id && edit.data.version?.is_current;
+  // The editor is keyed by account, item and both pins. Polls can report a
+  // decision at different times. Retain only the already verified player
+  // during that skew, never grant new access or enable actions from it.
+  const matchingPin = whole && !awaitingPin && !!sameEdit && !status.isError && rendered &&
+    currentId === pinEdit && render.artifact_id === pinMaster &&
+    item.current_edit_version_id === pinEdit && item.approval_render?.artifact_id === pinMaster &&
+    item.approval_render.edit_version_id === pinEdit && item.approval_render.state === "READY";
+  const [verifiedPin, setVerifiedPin] = useState(false);
+  useLayoutEffect(() => {
+    if (!matchingPin || ready) setVerifiedPin(matchingPin && ready);
+  }, [matchingPin, ready]);
+  const retainingPlayer = !ready && verifiedPin && matchingPin;
+  const artifact = ready ? render.artifact_id! : retainingPlayer ? pinMaster : null;
   const approval = masterApproval(item, ready && sameEdit && !status.isError ? render : undefined,
     edit.data?.item_version, currentId);
+  useLayoutEffect(() => {
+    if (!matchingPin || approval !== "current" || !draft || draft.expected >= item.item_version ||
+        draft.based !== edit.data?.based_on_version_id || history.isError || history.data?.item_id !== item.id ||
+        history.data.item_version !== item.item_version || busy || rejecting || unconfirmed || forceConflict) return;
+    setDraft({ ...draft, expected: item.item_version });
+  }, [matchingPin, approval, draft, item.id, item.item_version, edit.data, history.data, history.isError,
+    busy, rejecting, unconfirmed, forceConflict]);
   const reviewLabel = decisionLabel(item, approval, c);
   const needsApproval = approval === "none" || approval === "previous";
   const message = typeof feedback === "string" ? feedback :
@@ -303,7 +324,9 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   const seedRange = history.data?.versions.find(v => v.version_no === 1)?.range ?? (!edit.data?.persisted ? edit.data?.range : undefined);
   const shownRange = videoMode === "master" ? edit.data?.range : seedRange;
   const queryError = edit.isError || history.isError || status.isError;
-  const canWrite = !!draft && !busy && !unconfirmed && !conflict && !queryError && item.reviewable;
+  const syncingPin = matchingPin && verifiedPin && (!ready ||
+    item.item_version !== edit.data?.item_version || history.data?.item_version !== edit.data?.item_version);
+  const canWrite = !!draft && !busy && !unconfirmed && !conflict && !queryError && !syncingPin && item.reviewable;
   const invalidRange = !whole && !!draft && (draft.first < 0 || draft.last < draft.first || draft.last >= (edit.data?.word_count ?? 0));
   const invalidCaption = !!draft?.captions && Object.values(draft.overrides).some(text => !validCaptionWord(text));
   const activeRender = !!render && ["QUEUED", "RUNNING", "RETRYING"].includes(render.state);
@@ -445,15 +468,18 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       </div></Card>;
     }
     if (validEdit && pinMaster && status.isPending) return <Card><SkeletonRows rows={4} /></Card>;
-    if (!validEdit || (pinMaster !== null && (!pinMaster || status.isError || !ready || artifact !== pinMaster))) {
+    if (!validEdit || (pinMaster !== null && (!pinMaster || status.isError || artifact !== pinMaster))) {
       return <Card><p role="alert" ref={unavailable} tabIndex={-1}>{lang === "ru" ?
         "Выбранная версия или мастер недоступны. Откройте сохранённый экспорт в Workflow Studio." :
         "The selected edit or master is unavailable. Reopen the saved export in Workflow Studio."}</p></Card>;
     }
   }
   const editData = edit.data;
-  const guidance = approvalGuidance({ busy, conflict, queryError, reviewable: item.reviewable,
-    changed, invalidRange, approval, ready, renderState: render?.state,
+  // Keep the write lock until all reads converge, without reporting a cut
+  // conflict while the peer's decision is still arriving.
+  const showConflict = conflict && (!syncingPin || forceConflict || queryError || rejecting);
+  const guidance = approvalGuidance({ busy, conflict: showConflict, queryError, reviewable: item.reviewable,
+    changed, invalidRange, approval, ready: ready && !syncingPin, renderState: render?.state,
     masterSelected, viewingMaster: videoMode === "master", played: watched === playbackIdentity, mediaFailed });
   const approvalHelp = approval === "previous" ? c.approvalPrevious + " " + c[guidance] : c[guidance];
   const savedVersion = editData.version ? `v${editData.version.version_no}` : c.noSavedVersion;
@@ -566,7 +592,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     </div>
     <div className="review-live-state"><Badge tone={tone(render?.state ?? "")} pulse={activeRender}>{render ? c[render.state] : c.renderWaiting}</Badge><span>{changed ? c.unsaved : reviewLabel}</span></div>
     {!item.reviewable && <p className="review-alert">{c.unavailable}</p>}
-    {!unconfirmed && conflict && <div className="review-alert" role="alert">{whole
+    {!unconfirmed && showConflict && <div className="review-alert" role="alert">{whole
       ? lang === "ru" ? "Состояние композиции изменилось. Обновите Review и снова проверьте master."
         : "The composition changed. Reload Review and check the master again."
       : c.conflict} <Button disabled={busy} onClick={() => void reload({ resetDraft: true })}>
@@ -631,11 +657,11 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           <MasterPlaybackCheck key={playbackIdentity} player={video} ru={lang === "ru"} />}
         {seekNotice && <p className="review-seek-notice" role="status">{seekNotice}</p>}
         <section className="review-source-range review-playback-context" aria-label={c.playbackContext}>
-          {whole && pinEdit && pinMaster && masterSelected && videoMode === "master" &&
+          {whole && pinEdit && pinMaster && !syncingPin && masterSelected && videoMode === "master" &&
             !mediaFailed && !queryError && !conflict && editData.version &&
             <ExportOrigin run={item.run_id} item={item.id} edit={pinEdit} master={pinMaster} editNo={editData.version.version_no}/>}
           <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
-          {videoMode === "master" && masterSelected && artifact && src && !mediaFailed &&
+          {videoMode === "master" && !syncingPin && masterSelected && artifact && src && !mediaFailed &&
             !changed && !conflict && !queryError && !busy &&
             <a className="btn" href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
               {lang === "ru" ? "Скачать master" : "Download master"} · {savedVersion} (MP4)
