@@ -109,14 +109,21 @@ for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboa
     const studio=page.locator(".creative-studio");
     const switcher=page.locator(".acct-select__control");
     const character=kind==="character";
-    const show=()=>studio.locator("nav").getByRole("button",{name:character
-      ?t("Персонажи","Characters"):t("Раскадровка","Storyboard"),exact:true}).press("Enter");
+    const section=studio.locator("nav").getByRole("button",{name:character
+      ?t("Персонажи","Characters"):t("Раскадровка","Storyboard"),exact:true});
     const field=studio.getByLabel(character?t("Имя персонажа","Character name"):t("Название ролика","Video title"),{exact:true});
+    async function show(slug:"gaming"|"food") {
+      await expect(studio.locator(":scope > header")).toContainText(slug);
+      await expect(section).toBeEnabled();
+      await section.press("Enter");
+      await expect(section).toHaveAttribute("aria-current","page");
+      await expect(field).toBeVisible();
+    }
     const goal=studio.getByLabel(t("Цель ролика","Video goal"),{exact:true});
     const details=people(page).locator("details").filter({has:page.locator("input[type=file]")});
     const evidence=details.getByLabel(t("Основание прав","Rights evidence"));
     const file=details.locator("input[type=file]");
-    await show();
+    await show("gaming");
     await field.fill("Gaming text");
     if(character) {
       await details.locator("summary").press("Enter");
@@ -135,7 +142,7 @@ for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboa
     ]);
     expect(read.status()).toBe(200);
     await expect(page).toHaveURL(initial);
-    await show();
+    await show("gaming");
     await expect(field).toHaveValue("Gaming text");
     if(character) {
       await expect(people(page).getByRole("status")).toContainText(
@@ -146,7 +153,7 @@ for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboa
     } else await expect(goal).toHaveValue("Gaming goal");
     await switcher.selectOption("food");
     await expect(page).toHaveURL("/a/food/creative-library");
-    await show();
+    await show("food");
     await expect(field).toHaveValue("");
     await field.fill("Food text");
     denied=true;
@@ -155,15 +162,26 @@ for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboa
     await expect(retry).toBeVisible();
     await expect(field).toHaveCount(0);
     denied=false;
-    await retry.press("Enter");
-    await show();
+    // Keep the access check pending. No cached input may appear in this gap.
+    let release!:()=>void;
+    const pending=new Promise<void>(resolve=>{release=resolve});
+    await page.route("**"+root,async route=>{
+      await pending;
+      await route.fallback();
+    },{times:1});
+    try {
+      await retry.press("Enter");
+      await expect(section).toBeDisabled();
+      await expect(field).toHaveCount(0);
+    } finally {release();}
+    await show("gaming");
     await expect(field).toHaveValue("Gaming text");
     await switcher.selectOption("food");
     await expect(page).toHaveURL("/a/food/creative-library");
-    await show();
+    await show("food");
     await expect(field).toHaveValue("Food text");
     await page.reload();
-    await show();
+    await show("food");
     await expect(field).toHaveValue("");
     expect(log.writes).toEqual([]);
     expect(log.problems).toEqual([]);
