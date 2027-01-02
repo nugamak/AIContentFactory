@@ -125,13 +125,24 @@ for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboa
     } else await goal.fill("Gaming goal");
     await studio.getByRole("link",{name:/Контент аккаунта|Account content/}).press("Enter");
     await expect(page).toHaveURL("/a/gaming/content");
-    await page.goBack();
+    // pushState precedes the router commit. Back must reopen the library,
+    // not cancel the departure while the original inputs are still mounted.
+    await expect(studio).toHaveCount(0);
+    await expect(page.locator('a.btn[href="/a/gaming/creative-library"]')).toBeVisible();
+    const [read]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname===root && r.request().method()==="GET"),
+      page.goBack(),
+    ]);
+    expect(read.status()).toBe(200);
     await expect(page).toHaveURL(initial);
     await show();
     await expect(field).toHaveValue("Gaming text");
     if(character) {
+      await expect(people(page).getByRole("status")).toContainText(
+        t("Восстановлено только имя нового персонажа","Only the new character’s name was restored"));
       await expect(evidence).toHaveValue("");
       await expect(file).toHaveValue("");
+      expect(await file.evaluate((el:HTMLInputElement)=>el.files?.length)).toBe(0);
     } else await expect(goal).toHaveValue("Gaming goal");
     await switcher.selectOption("food");
     await expect(page).toHaveURL("/a/food/creative-library");
