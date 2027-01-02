@@ -45,14 +45,38 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   // loaded revision, an in-flight edit or a file picker across access denial.
   useImperativeHandle(draft,()=>()=>allowEdit && version===0 ? {id,person} : null,
     [allowEdit, version, id, person]);
-  function fresh(){setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
+  const [basis,setBasis]=useState(blank);
+  const [destination,setDestination]=useState<string|null>(null);
+  const promptId=useId();
+  const discardDialog=useRef<HTMLDialogElement>(null);
+  const trigger=useRef<HTMLElement|null>(null);
+  useLayoutEffect(()=>{
+    if(destination!==null) discardDialog.current?.showModal();
+  },[destination]);
+  function choose(key:string,source:HTMLElement) {
+    if(busy || destination!==null)return;
+    const dirty=editing && (JSON.stringify(person)!==JSON.stringify(basis)
+      || file || receipt || exclusions || expiry || consentText || duration || depictsReal
+      || role!=="front" || rights!=="OWN");
+    if(!dirty){if(key)open(key);else fresh();return;}
+    trigger.current=source;
+    setDestination(key);
+  }
+  function finishChoice(discard:boolean){
+    discardDialog.current?.close();
+    setDestination(null);
+    if(!discard){trigger.current?.focus();return;}
+    if(destination){restoreFocus.current=true;open(destination);}
+    else {fresh();picker.current?.focus();}
+  }
+  function fresh(){setBasis(blank());setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
   async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");setRetry(null);try{await work()}catch(error){
     const code=error instanceof ApiError?error.code:null;
     const reason=code==="LOCAL_CONSENT_REQUIRED"?t("Добавьте действующее согласие для этого человека.","Add active consent for this person."):
       code==="LOCAL_CONSENT_EXPIRED"?t("Срок согласия истёк.","Consent has expired."):code==="STALE_VERSION"?t("В другой сессии сохранена новая версия.","Another session saved a new version."):String(error);
     setMessage(t("Черновик сохранён на экране. ","Draft retained. ")+reason)}finally{setBusy(false)}}
   function open(key:string){void act(async()=>{const row=await api<Revision<Person>>(root+"/documents/character/"+key);
-    setPerson(row.payload);setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
+    setBasis(row.payload);setPerson(row.payload);setRole("front");setRights("OWN");setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
   async function updateList(saved:Summary) {
     const confirmation=t(`Персонаж v${saved.version} сохранён.`,`Character v${saved.version} saved.`);
     setMessage(confirmation);
@@ -70,7 +94,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
       if(row.id!==id || row.version!==version+1 || !row.payload?.name)
         throw Error(t("Не удалось подтвердить версию персонажа.","Could not verify the character version."));
       const summary:Summary={id,version:row.version,name:row.payload.name,kind:"character"};
-      setVersion(row.version);setPerson(row.payload);setEditing(false);
+      setVersion(row.version);setBasis(row.payload);setPerson(row.payload);setEditing(false);
       onSaved(summary);
       await updateList(summary);
     });
@@ -98,13 +122,24 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     setPerson(p=>({...p,references:[...p.references,ref]}));setFile(null);setFileInput(n=>n+1);setMessage(t("Референс добавлен в черновик. Сохраните версию.","Reference added to draft. Save the version."));
   })}
   return <section className="creative-panel">
-    <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select ref={picker} value={version?id:""} disabled={busy} onChange={e=>e.target.value?open(e.target.value):fresh()}>
+    <div className="creative-row"><label>{t("Сохранённые персонажи","Saved characters")}<select ref={picker} value={version?id:""} disabled={busy} onChange={e=>choose(e.target.value,e.currentTarget)}>
       <option value="">{t("Новый персонаж","New character")}</option>
       {lib.documents.filter(d=>d.kind==="character").map(d=><option key={d.id} value={d.id}>
         {d.id===id && !editing ? person.name+" · v"+version : d.name+" · v"+d.version}
       </option>)}</select></label>
-      <button disabled={busy} onClick={fresh}>{t("Создать персонажа","Create character")}</button>
-      {version>0 && !editing && <button disabled={busy} onClick={()=>{setEditing(true);setRetry(null);setMessage("");}}>{t("Новая версия персонажа","New character version")}</button>}</div>
+      <button disabled={busy} onClick={e=>choose("",e.currentTarget)}>{t("Создать персонажа","Create character")}</button>
+      {version>0 && !editing && <button disabled={busy} onClick={()=>{setRole("front");setRights("OWN");setReceipt("");setExclusions("");setDepictsReal(false);setConsentText("");setExpiry("");setDuration("");setEditing(true);setRetry(null);setMessage("");}}>{t("Новая версия персонажа","New character version")}</button>}</div>
+    {destination!==null && <dialog ref={discardDialog} className="creative-discard"
+        aria-labelledby={promptId} onCancel={e=>{e.preventDefault();finishChoice(false);}}>
+      <strong id={promptId}>{t("Несохранённые изменения","Unsaved changes")}</strong>
+      <p>{destination
+        ? t("Если открыть другого персонажа, изменения в этой карточке пропадут.","Opening another character will discard the changes in this draft.")
+        : t("Если создать персонажа, изменения в этой карточке пропадут.","Creating a character will discard the changes in this draft.")}</p>
+      <div className="creative-row">
+        <button type="button" className="creative-primary" onClick={()=>finishChoice(false)}>{t("Продолжить редактирование","Keep editing")}</button>
+        <button type="button" onClick={()=>finishChoice(true)}>{t("Отбросить изменения","Discard changes")}</button>
+      </div>
+    </dialog>}
     <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):t("Версия зафиксирована","Identity Locked")) :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
     <fieldset disabled={!allowEdit}><legend>{t("Карточка персонажа","Character Bible")}</legend>
       <div className="creative-row"><label>{t("Имя персонажа","Character name")}<input value={person.name} maxLength={100} onChange={e=>setPerson({...person,name:e.target.value})}/></label>

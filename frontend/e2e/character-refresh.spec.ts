@@ -182,9 +182,15 @@ test("FIXTURE switching accounts cancels an outstanding character list refresh",
   const cancelled=page.waitForEvent("requestfailed",r=>r.url().endsWith(root));
   await save.press("Enter");
   await requested;
-  await page.locator(".acct-select__control").selectOption("food");
-  await expect(page).toHaveURL("/a/food/creative-library");
-  release();
+  // BrowserRouter updates the URL before committing the new account.
+  // Hold the old response through that commit so the test observes a request
+  // still in flight at unmount, not one that raced to completion.
+  const next=page.waitForRequest(r=>r.url().endsWith("/api/accounts/food/creative-library"));
+  try{
+    await page.locator(".acct-select__control").selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await next;
+  }finally{release();}
   await cancelled;
   await page.locator(".creative-studio nav").getByRole("button",{name:"Characters",exact:true}).click();
   await expect(people(page).getByLabel("Character name")).toHaveValue("");
@@ -367,6 +373,54 @@ for (const lang of ["ru","en"] as const) {
     await save.press("Enter");
     await expect.poll(()=>log.writes.length).toBe(1);
     expect(log.actor.payload.references).toEqual([expect.objectContaining({role:"front",digest,evidence:"Fixture"})]);
+    expect(log.problems).toEqual([]);
+  });
+}
+
+for(const lang of ["ru","en"] as const) {
+  test("FIXTURE keep or discard a character draft · "+lang, async ({page})=>{
+    const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+    const log=await fixture(page,lang);
+    await page.setViewportSize({width:lang==="ru"?320:1440,height:850});
+    await page.goto("/a/gaming/creative-library?tab=character");
+    const panel=people(page), name=panel.getByLabel(t("Имя персонажа","Character name"));
+    const action=(ru:string,en:string)=>panel.getByRole("button",{name:t(ru,en),exact:true});
+    const create=action("Создать персонажа","Create character");
+    const select=panel.getByLabel(t("Сохранённые персонажи","Saved characters"));
+    await name.fill("Lead");
+    await action("Сохранить версию персонажа","Save character version").click();
+    await expect(select).toHaveValue(log.actor.id);
+    await create.click();
+    await name.fill("Unfinished");
+    const dialog=page.getByRole("dialog"), keep=dialog.getByRole("button").first(), discard=dialog.getByRole("button").last();
+    await create.press("Enter");
+    await expect(keep).toBeFocused();
+    await keep.press("Escape");
+    await expect(create).toBeFocused();
+    await expect(name).toHaveValue("Unfinished");
+    const reads=log.reads;
+    await select.selectOption(log.actor.id);
+    await expect(keep).toBeFocused();
+    await keep.press("Enter");
+    await expect(select).toBeFocused();
+    await expect(name).toHaveValue("Unfinished");
+    await expect(select).toHaveValue("");
+    expect(log.reads).toBe(reads);
+    await select.selectOption(log.actor.id);
+    await discard.press("Enter");
+    await expect(name).toHaveValue("Lead");
+    await action("Новая версия персонажа","New character version").click();
+    await panel.locator("summary").filter({hasText:t("Референсы и права","References and rights")}).click();
+    const file=panel.getByLabel(t("Локальный файл","Local file"));
+    await file.setInputFiles({name:"local.png",mimeType:"image/png",buffer:Buffer.from("fixture")});
+    await create.click();
+    await keep.click();
+    await expect(file).toHaveValue(/local.png$/);
+    await create.click();
+    await discard.click();
+    await expect(name).toHaveValue("");
+    await expect(dialog).toHaveCount(0);
+    expect(log.writes).toHaveLength(1);
     expect(log.problems).toEqual([]);
   });
 }

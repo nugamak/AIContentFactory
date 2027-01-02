@@ -64,3 +64,11 @@
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
 }
+
+.creative-discard {
+  width:min(28rem, calc(100% - 2rem)); margin:auto; padding:1.2rem;
+  background:var(--surface-1); border:1px solid var(--line-control);
+  color:var(--text); border-radius:var(--r-sm); overflow-wrap:anywhere;
+}
+.creative-discard::backdrop { background:rgb(0 0 0 / .65); }
+.creative-discard .creative-row { margin-bottom:0; }
