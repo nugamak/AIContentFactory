@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { fixtureResponses } from "./fixtures/review-r409";
-import type { Person, Revision, Summary } from "../src/creative/types";
+import { shot, type Person, type Revision, type Summary } from "../src/creative/types";
 
 test.use({ reducedMotion:"reduce", serviceWorkers:"block" });
 
@@ -91,6 +91,156 @@ for(const lang of ["ru","en"] as const) {
     expect(log.reads).toBe(3);
     expect(log.problems).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+for(const lang of ["ru","en"] as const) for(const kind of ["character","storyboard"] as const) {
+  test("FIXTURE library text on return · "+kind+" · "+lang, async ({page})=>{
+    const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+    const log=await fixture(page,lang);
+    let denied=false;
+    await page.route("**/api/content",route=>route.fulfill({json:{items:[],tracking_available:false}}));
+    await page.route("**"+root,route=>denied
+      ? route.fulfill({status:403,json:{detail:{code:"ACCOUNT_NOT_FOUND",message:"Denied"}}})
+      : route.fulfill({json:library([])}));
+    await page.setViewportSize({width:lang==="ru"?320:1366,height:840});
+    const initial="/a/gaming/creative-library?tab=character";
+    await page.goto(initial);
+    const studio=page.locator(".creative-studio");
+    const switcher=page.locator(".acct-select__control");
+    const character=kind==="character";
+    const show=()=>studio.locator("nav").getByRole("button",{name:character
+      ?t("Персонажи","Characters"):t("Раскадровка","Storyboard"),exact:true}).press("Enter");
+    const field=studio.getByLabel(character?t("Имя персонажа","Character name"):t("Название ролика","Video title"),{exact:true});
+    const goal=studio.getByLabel(t("Цель ролика","Video goal"),{exact:true});
+    const details=people(page).locator("details").filter({has:page.locator("input[type=file]")});
+    const evidence=details.getByLabel(t("Основание прав","Rights evidence"));
+    const file=details.locator("input[type=file]");
+    await show();
+    await field.fill("Gaming text");
+    if(character) {
+      await details.locator("summary").press("Enter");
+      await evidence.fill("Gaming evidence");
+      await file.setInputFiles({name:"gaming.png",mimeType:"image/png",buffer:Buffer.from("fixture")});
+    } else await goal.fill("Gaming goal");
+    await studio.getByRole("link",{name:/Контент аккаунта|Account content/}).press("Enter");
+    await expect(page).toHaveURL("/a/gaming/content");
+    await page.goBack();
+    await expect(page).toHaveURL(initial);
+    await show();
+    await expect(field).toHaveValue("Gaming text");
+    if(character) {
+      await expect(evidence).toHaveValue("");
+      await expect(file).toHaveValue("");
+    } else await expect(goal).toHaveValue("Gaming goal");
+    await switcher.selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await show();
+    await expect(field).toHaveValue("");
+    await field.fill("Food text");
+    denied=true;
+    await switcher.selectOption("gaming");
+    const retry=studio.getByRole("button",{name:t("Повторить чтение","Reload library")});
+    await expect(retry).toBeVisible();
+    await expect(field).toHaveCount(0);
+    denied=false;
+    await retry.press("Enter");
+    await show();
+    await expect(field).toHaveValue("Gaming text");
+    await switcher.selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await show();
+    await expect(field).toHaveValue("Food text");
+    await page.reload();
+    await show();
+    await expect(field).toHaveValue("");
+    expect(log.writes).toEqual([]);
+    expect(log.problems).toEqual([]);
+  });
+}
+
+test("FIXTURE library text on return excludes real identities and a different output profile", async ({page})=>{
+  const log=await fixture(page,"en");
+  const base=library([]);
+  await page.route("**"+root,route=>route.fulfill({json:{
+    ...base,profiles:{...base.profiles,alternate:{model:"Test profile"}},
+  }}));
+  const initial="/a/gaming/creative-library?tab=character";
+  await page.goto(initial);
+  const name=people(page).getByLabel("Character name");
+  const type=people(page).getByLabel("Identity type");
+  await name.fill("Synthetic name");
+  await type.selectOption("real");
+  await expect(name).toHaveValue("Synthetic name");
+  const board=page.locator(".creative-studio nav").getByRole("button",{name:"Storyboard",exact:true});
+  await board.press("Enter");
+  const title=page.getByLabel("Video title",{exact:true});
+  const profile=page.getByRole("combobox",{name:"Output profile",exact:true});
+  await title.fill("Specific to the alternate profile");
+  await profile.selectOption("alternate");
+  await expect(title).toHaveValue("Specific to the alternate profile");
+  await page.locator(".acct-select__control").selectOption("food");
+  await expect(page).toHaveURL("/a/food/creative-library");
+  await expect(page.locator(".creative-studio > header")).toContainText("food");
+  await page.goBack();
+  await expect(page).toHaveURL(initial);
+  await expect(type).toHaveValue("fictional");
+  await expect(name).toHaveValue("");
+  await board.press("Enter");
+  await expect(profile).toHaveValue("structured_previs");
+  await expect(title).toHaveValue("");
+  expect(log.writes).toEqual([]);
+  expect(log.problems).toEqual([]);
+});
+
+for(const action of ["discard","real"] as const) {
+  test("FIXTURE library text on return after pinned storyboard · "+action, async ({page})=>{
+    const log=await fixture(page,"en");
+    const actor={kind:"character",id:"a3674823-d8af-450d-a6aa-35d941ce5252",name:"Saved actor",version:1} as const;
+    const board={kind:"plan",id:"27f85f47-ce23-4d27-9940-5ffafdf1929b",name:"Saved board",version:2} as const;
+    const plan={name:board.name,goal:"Introduce the actor",character:{id:actor.id,version:actor.version},
+      second_character:null,workflow:null,ratio:"9:16",resolution:"720p",language:"en",profile:"structured_previs",
+      captions:"unspecified",music:"unspecified",shots:[shot("Park","Walking")]};
+    await page.route("**"+root,route=>route.fulfill({json:library([actor,board])}));
+    await page.route("**"+root+"/documents/character/"+actor.id+"?version=1",route=>route.fulfill({json:{
+      id:actor.id,version:1,sha256:"a".repeat(64),payload:{name:actor.name,person:"fictional",consent:null,references:[],traits:{}},
+    }}));
+    await page.route("**"+root+"/documents/plan/"+board.id,route=>route.fulfill({json:{
+      id:board.id,version:2,payload:{sha256:"b".repeat(64),document:{plan,duration_s:5,shots:[]}},
+    }}));
+    const initial="/a/gaming/creative-library?tab=character";
+    await page.goto(initial);
+    const panel=people(page);
+    const name=panel.getByLabel("Character name");
+    const type=panel.getByLabel("Identity type");
+    const nav=page.locator(".creative-studio nav");
+    const characters=nav.getByRole("button",{name:"Characters",exact:true});
+    await name.fill("Old synthetic name");
+    await nav.getByRole("button",{name:"Storyboard",exact:true}).press("Enter");
+    await page.getByRole("combobox",{name:"Saved storyboards",exact:true}).selectOption(board.id);
+    await expect(page).toHaveURL(initial+"&plan="+board.id+"&version=2");
+    await expect(page.getByRole("combobox",{name:"Output profile",exact:true})).toHaveValue("structured_previs");
+    await characters.press("Enter");
+    await expect(name).toHaveValue("Old synthetic name");
+    if(action==="discard") {
+      await panel.getByRole("button",{name:"Create character",exact:true}).press("Enter");
+      await page.getByRole("dialog").getByRole("button",{name:"Discard changes"}).press("Enter");
+      await expect(name).toHaveValue("");
+    }else{
+      await type.selectOption("real");
+      await expect(type).toHaveValue("real");
+    }
+    const account=page.locator(".acct-select__control");
+    await account.selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await expect(page.locator(".creative-studio > header")).toContainText("food");
+    await account.selectOption("gaming");
+    await expect(page).toHaveURL("/a/gaming/creative-library");
+    await characters.press("Enter");
+    await expect(type).toHaveValue("fictional");
+    await expect(name).toHaveValue("");
+    expect(log.writes).toEqual([]);
+    expect(log.problems).toEqual([]);
   });
 }
 
