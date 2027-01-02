@@ -846,3 +846,69 @@ for(const hidden of [false,true]) test("Video workflow · sibling tabs reread a 
   }finally{release();}
   expect(writes).toEqual(["POST "+path+"/run","POST "+cancel]);
 });
+
+for (const burst of [false, true]) test("Video workflow · launch during a repeated empty read" +
+    (burst ? " bounds the checks" : " returns the queued job"), async ({page}) => {
+  const {fixtures, account} = videoFixtures("en");
+  const path = endpoint + "/" + id;
+  const version = {id, doc, sha256, flow_id:"flow", revision:1, connection_id:muse.id, prompt, account_id:account.id,
+    connection:muse, timezone, graph:{flow_id:"flow", revision:1, nodes:[{kind:"idea", note:prompt}]}};
+  const writes:string[] = [];
+  let reads = 0, launched = false;
+  const gates = Array.from({length:burst ? 3 : 2}, () => {
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    return {wait, release};
+  });
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  await page.route("**/api/**", async route => {
+    const req = route.request(), url = new URL(req.url()).pathname;
+    if (req.method() !== "GET") {
+      writes.push(req.method() + " " + url);
+      return route.abort();
+    }
+    if (url === path) {
+      const snapshot = {...version, job_id:launched ? job : null, local_at:launched ? local : null,
+        scheduled_at:launched ? "2099-12-30T14:58:00Z" : null};
+      await gates[reads++]?.wait;
+      return route.fulfill({json:snapshot});
+    }
+    if (url === root + "/studio/muse/" + doc) return route.fulfill({json:{
+      id:doc, job_id:job, account_id:account.id, mode:"MOCK", phase:"QUEUED", state:"QUEUED"}});
+    return route.fulfill(url in fixtures ? {json:fixtures[url]} : {status:404,json:{}});
+  });
+  try {
+    await page.goto(target);
+    for (const [i, gate] of gates.entries()) {
+      await expect.poll(() => reads).toBe(i + 1);
+      // A different launch wakes the initial read. Our launch then races its confirmation.
+      launched = !burst && i === 1;
+      await page.evaluate(async ([accountId, documentId]) => {
+        for (const key of [documentId, ""]) {
+          const name = "kadrdeck:launch:" + JSON.stringify([accountId, key]);
+          const sender = new BroadcastChannel(name), last = new BroadcastChannel(name);
+          // Wait for delivery to this later listener before releasing the stale GET.
+          await new Promise<void>(resolve => {
+            last.onmessage = () => resolve();
+            sender.postMessage("sibling-hint");
+          });
+          last.close();
+          sender.close();
+        }
+      }, [account.id, i === 0 ? "f".repeat(36) : doc]);
+      gate.release();
+    }
+    if (burst) {
+      await expect(page.getByText("Could not verify the saved version.")).toBeVisible();
+      await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+      expect(reads).toBe(3);
+      launched = true;
+      await page.getByRole("button",{name:"Check status",exact:true}).click();
+    }
+    await expect(page.getByRole("link",{name:"Open job"})).toHaveAttribute("href",
+      "/queue?account=gaming&job=" + job + "&museDoc=" + doc);
+    await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+    expect(reads).toBe(gates.length + 1);
+    expect(writes).toEqual([]);
+  } finally { for (const gate of gates) gate.release(); }
+});

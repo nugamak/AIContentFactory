@@ -39,8 +39,8 @@ function listen(kind: EventKind, accountId: string, id: string, refresh: () => v
   return () => receiver?.close();
 }
 
-export function listenDuringLaunchRead(accountId: string, mark: () => void) {
-  return listen("launch", accountId, "", mark, true);
+export function listenDuringLaunchRead(accountId: string, mark: () => void, doc = "") {
+  return listen("launch", accountId, doc, mark, true);
 }
 
 export function listenForCancellation(accountId: string, jobId: string, disarm: () => void, refresh: () => void) {

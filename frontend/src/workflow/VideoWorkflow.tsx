@@ -335,12 +335,22 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
       });
       const read = async () => checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
       let peer = false;
-      const stop = listenDuringLaunchRead(account.id,()=>{peer=true;});
+      const mark = () => { peer = true; };
+      let stop = listenDuringLaunchRead(account.id, mark);
       try {
-        const first = await read();
-        // A signal during the initial GET can predate our document listener.
-        // Confirm only this version, once, and never retry a write.
-        const d = peer && !first.job_id && !signal.aborted ? await read() : first;
+        let d = await read();
+        if (peer && !d.job_id && !signal.aborted) {
+          // A different launch can invalidate the first snapshot. Once the document
+          // is known, only its own launches can invalidate the confirmation reads.
+          stop();
+          stop = listenDuringLaunchRead(account.id, mark, d.doc);
+          for (let checks = 0; peer && !d.job_id && !signal.aborted; checks++) {
+            // Keep the launch form closed on a noisy channel. Offer a manual GET.
+            if (checks === 2) throw new Error("Unconfirmed video launch");
+            peer = false;
+            d = await read();
+          }
+        }
         return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
       } finally { stop(); }
     }});
