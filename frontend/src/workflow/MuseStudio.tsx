@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Clock3, Server, Workflow } from "lucide-react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
@@ -156,6 +156,15 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const connect = useConnectMuse(base, () => plans.refetch());
   const row = active.isSuccess && active.isFetchedAfterMount ? active.data : undefined;
   const list = plans.isSuccess && plans.isFetchedAfterMount ? plans.data : undefined;
+  const promptBox = useRef<HTMLTextAreaElement>(null);
+  const focusAfterConnect = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterConnect.current || connect.isPending || plans.isFetching) return;
+    focusAfterConnect.current = false;
+    // The local read verifies the account even when the POST reply was lost.
+    // Leave focus alone if the user moved on while waiting.
+    if (list?.connected && document.activeElement === document.body) promptBox.current?.focus();
+  }, [connect.isPending, plans.isFetching, list?.connected]);
   // The URL selects a workspace, but a saved document always describes its own provider.
   const server = row ? !!row.server : serverMode;
   const external = row?.mode === "META";
@@ -289,7 +298,10 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           </div>}
           {!invalid && !error && !row && !list && <span role="status">{t("Загружаем версию…", "Loading…")}</span>}
           {!doc && list && !server && !list.connected && <div><Button variant="primary" disabled={connect.isPending}
-            onClick={() => connect.mutate()}>{t("Подключить имитацию", "Connect simulator")}</Button></div>}
+            onClick={event => {
+              focusAfterConnect.current = event.detail === 0;
+              connect.mutate();
+            }}>{t("Подключить имитацию", "Connect simulator")}</Button></div>}
           {!doc && list && server && <>
             {servers.length > 0 && <label>{t("Профиль сервера", "Server profile")}
               <select className="input" value={selected?.id ?? (serverId === "" ? "" : "choose")}
@@ -305,7 +317,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           </>}
           {!doc && (server ? selected : list?.connected) && <>
             <label className="stack">{t("Описание нового теста", "New test prompt")}
-              <textarea className="input" rows={3} maxLength={240} value={prompt} disabled={save.isPending} onChange={e => { setPrompt(e.target.value); if (save.isError) save.reset(); }} />
+              <textarea ref={promptBox} className="input" rows={3} maxLength={240} value={prompt} disabled={save.isPending} onChange={e => { setPrompt(e.target.value); if (save.isError) save.reset(); }} />
             </label>
             <label className="stack">{t("Сценарий проверки", "Test scenario")}
               <select className="input" value={scenario} disabled={save.isPending} onChange={e => setScenario(e.target.value)}>
