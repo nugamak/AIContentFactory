@@ -418,3 +418,47 @@ for(const lang of ["ru","en"] as const) {
     expect(log.problems).toEqual([]);
   });
 }
+
+for(const result of ["recorded","missing","different","denied"] as const) {
+  test("FIXTURE character acknowledgement · "+result,async({page})=>{
+    const {log,save}=await setup(page);
+    const panel=people(page), field=panel.getByLabel("Character name");
+    let puts=0, reads=0, id="", attempt:Person;
+    await field.fill("  Lead  ");
+    await page.route("**"+root+"/characters/**",route=>{
+      puts++;
+      id=new URL(route.request().url()).pathname.split("/").at(-1)!;
+      attempt=route.request().postDataJSON();
+      return result==="different"?route.fulfill({body:"{"}):route.abort();
+    });
+    await page.route("**"+root+"/documents/character/**",route=>{
+      expect(route.request().method()).toBe("GET");
+      const url=new URL(route.request().url());
+      expect(url.pathname+url.search).toBe(root+"/documents/character/"+id+"?version=1");
+      reads++;
+      if(result==="missing"||result==="denied")return route.fulfill({status:404,
+        json:{detail:{code:result==="missing"?"DOCUMENT_NOT_FOUND":"ACCOUNT_NOT_FOUND",message:"PRIVATE"}}});
+      return route.fulfill({json:{id,version:1,sha256:"e".repeat(64),payload:{...attempt,name:"Lead",
+        traits:result==="different"?{iris_pattern:"green"}:{}}}});
+    });
+    await save.press("Enter");
+    const verify=panel.getByRole("button",{name:/Check version/});
+    await expect(verify).toBeFocused();
+    await expect(save).toBeDisabled();
+    await expect(panel.getByRole("status")).not.toContainText("factory serve");
+    expect(reads).toBe(0);
+    await page.keyboard.down("Enter");await page.keyboard.down("Enter");await page.keyboard.up("Enter");
+    if(result==="recorded"){
+      await expect(panel.getByRole("status")).toContainText("Character v1 saved");
+      await expect(field).toHaveValue("Lead");
+      await expect(field).toBeDisabled();
+    }else{
+      await expect(panel.getByRole("status")).toContainText(result==="different"?"differs":result==="missing"?"not found":"Could not check");
+      await expect(field).toHaveValue("  Lead  ");
+      if(result==="denied")await expect(save).toBeDisabled();
+      else await expect(save).toBeEnabled();
+    }
+    await expect(panel).not.toContainText("PRIVATE");
+    expect(puts).toBe(1);expect(reads).toBe(1);expect(log.problems).toEqual([]);
+  });
+}

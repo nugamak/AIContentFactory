@@ -5,6 +5,28 @@ import { useI18n } from "../i18n";
 import { needsConsent, referenceRoles } from "./referenceBindings";
 
 const blank = ():Person=>({name:"",person:"fictional",consent:null,traits:{},references:[]});
+// Compare the entire attempted document. A later revision or a matching name
+// alone is not evidence that these exact character details are stored.
+function sameDocument(left:unknown,right:unknown):boolean {
+  if(left===right)return true;
+  if(!left || !right || typeof left!=="object" || typeof right!=="object")return false;
+  if(Array.isArray(left)!==Array.isArray(right))return false;
+  const entries=Object.entries(left);
+  return entries.length===Object.keys(right).length && entries.every(([key,value])=>
+    Object.prototype.hasOwnProperty.call(right,key) && sameDocument(value,(right as Record<string,unknown>)[key]));
+}
+
+function matchesCharacter(row:Revision<Person>,id:string,version:number,person:Person) {
+  if(row?.id!==id || row.version!==version || !/^[a-f0-9]{64}$/.test(row.sha256))return false;
+  // Character and Reference trim text server-side. JSON omits unset optional fields.
+  const expected:Person={
+    ...person,name:person.name.trim(),
+    traits:Object.fromEntries(Object.entries(person.traits).map(([k,v])=>[k,v.trim()])),
+    references:person.references.map(ref=>({...ref,evidence:ref.evidence.trim(),exclusions:ref.exclusions.trim()})),
+  };
+  return sameDocument(JSON.parse(JSON.stringify(expected)),row.payload);
+}
+
 export type NewCharacter = {id:string; person:Person};
 type PeopleProps = {
   root:string; lib:Library; t:Message; onSaved:(p:Summary)=>void;
@@ -20,13 +42,17 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [retry,setRetry]=useState<Summary|null>(null);
+  const [unconfirmed,setUnconfirmed]=useState(false);
+  const pendingRead=useRef<AbortController|null>(null);
+  useLayoutEffect(()=>()=>pendingRead.current?.abort(),[]);
+  const checkButton=useRef<HTMLButtonElement>(null);
   const retryButton=useRef<HTMLButtonElement>(null);
   const picker=useRef<HTMLSelectElement>(null);
   const restoreFocus=useRef(false);
   useLayoutEffect(()=>{
     if(busy || !restoreFocus.current)return;
     restoreFocus.current=false;
-    if(document.activeElement===document.body)(retryButton.current??picker.current)?.focus();
+    if(document.activeElement===document.body)(checkButton.current??retryButton.current??picker.current)?.focus();
   },[busy]);
   const [depictsReal,setDepictsReal]=useState(false);
   const [expiry,setExpiry]=useState("");
@@ -40,7 +66,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const references=useRef<HTMLElement>(null);
   const [duration,setDuration]=useState("");
   const [fileInput,setFileInput]=useState(0);
-  const allowEdit=editing && !busy;
+  const allowEdit=editing && !busy && !unconfirmed;
   // Only an unsaved new character belongs to the local draft. Never carry a
   // loaded revision, an in-flight edit or a file picker across access denial.
   useImperativeHandle(draft,()=>()=>allowEdit && version===0 ? {id,person} : null,
@@ -55,7 +81,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   },[destination]);
   function choose(key:string,source:HTMLElement) {
     if(busy || destination!==null)return;
-    const dirty=editing && (JSON.stringify(person)!==JSON.stringify(basis)
+    const dirty=editing && (unconfirmed || JSON.stringify(person)!==JSON.stringify(basis)
       || file || receipt || exclusions || expiry || consentText || duration || depictsReal
       || role!=="front" || rights!=="OWN");
     if(!dirty){if(key)open(key);else fresh();return;}
@@ -69,14 +95,14 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     if(destination){restoreFocus.current=true;open(destination);}
     else {fresh();picker.current?.focus();}
   }
-  function fresh(){setBasis(blank());setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
+  function fresh(){setUnconfirmed(false);setBasis(blank());setRetry(null);setDepictsReal(false);setExpiry("");setRole("front");setExclusions("");setDuration("");setRights("OWN");setPerson(blank());setVersion(0);setId(crypto.randomUUID());setEditing(true);setReceipt("");setConsentText("");setFile(null);setFileInput(n=>n+1);setMessage("");}
   async function act(work:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");setRetry(null);try{await work()}catch(error){
     const code=error instanceof ApiError?error.code:null;
     const reason=code==="LOCAL_CONSENT_REQUIRED"?t("Добавьте действующее согласие для этого человека.","Add active consent for this person."):
       code==="LOCAL_CONSENT_EXPIRED"?t("Срок согласия истёк.","Consent has expired."):code==="STALE_VERSION"?t("В другой сессии сохранена новая версия.","Another session saved a new version."):String(error);
     setMessage(t("Черновик сохранён на экране. ","Draft retained. ")+reason)}finally{setBusy(false)}}
   function open(key:string){void act(async()=>{const row=await api<Revision<Person>>(root+"/documents/character/"+key);
-    setBasis(row.payload);setPerson(row.payload);setRole("front");setRights("OWN");setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
+    setUnconfirmed(false);setBasis(row.payload);setPerson(row.payload);setRole("front");setRights("OWN");setId(key);setVersion(row.version);setEditing(false);setFile(null);setFileInput(n=>n+1);setReceipt("");setConsentText("");setExpiry("");setDepictsReal(false);setExclusions("");setDuration("")})}
   async function updateList(saved:Summary) {
     const confirmation=t(`Персонаж v${saved.version} сохранён.`,`Character v${saved.version} saved.`);
     setMessage(confirmation);
@@ -86,17 +112,58 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
       setMessage(confirmation+" "+t("Не удалось обновить список персонажей.","The character list could not be refreshed."));
     }
   }
+  async function accept(row:Revision<Person>,checked:boolean) {
+    const summary:Summary={id,version:row.version,name:row.payload.name,kind:"character"};
+    setUnconfirmed(false);
+    setVersion(row.version);setBasis(row.payload);setPerson(row.payload);setEditing(false);
+    // A readback may happen after a storyboard change. Never auto-bind it.
+    if(!checked)onSaved(summary);
+    await updateList(summary);
+  }
   function save(button:HTMLButtonElement){
     if(file || !allowEdit || !person.name.trim())return;
     restoreFocus.current=document.activeElement===button;
     void act(async()=>{
-      const row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
-      if(row.id!==id || row.version!==version+1 || !row.payload?.name)
-        throw Error(t("Не удалось подтвердить версию персонажа.","Could not verify the character version."));
-      const summary:Summary={id,version:row.version,name:row.payload.name,kind:"character"};
-      setVersion(row.version);setBasis(row.payload);setPerson(row.payload);setEditing(false);
-      onSaved(summary);
-      await updateList(summary);
+      let row:Revision<Person>|undefined;
+      try {
+        row=await api<Revision<Person>>(root+"/characters/"+id+"?expected="+version,"PUT",person);
+      } catch(error) {
+        if(error instanceof ApiError && error.status>=400 && error.status<500 && error.status!==408)throw error;
+      }
+      if(row && matchesCharacter(row,id,version+1,person))return accept(row,false);
+      setUnconfirmed(true);
+      setMessage(t("Подтверждение не получено. Проверьте версию перед повторным сохранением.",
+        "No confirmation received. Check the version before saving again."));
+    });
+  }
+  function checkVersion(){
+    if(!unconfirmed || busy)return;
+    restoreFocus.current=true;
+    void act(async()=>{
+      const controller=new AbortController();
+      pendingRead.current=controller;
+      let row:Revision<Person>;
+      try {
+        row=await api<Revision<Person>>(root+"/documents/character/"+id+"?version="+(version+1),
+          "GET",undefined,{signal:controller.signal});
+      } catch(error) {
+        if(controller.signal.aborted)return;
+        if(error instanceof ApiError && error.status===404 && error.code==="DOCUMENT_NOT_FOUND"){
+          setUnconfirmed(false);
+          setMessage(t("Версия не найдена. Черновик на экране. Можно повторить сохранение.",
+            "Version not found. Your draft is still here. You can try saving again."));
+        }else setMessage(t("Не удалось проверить версию. Повторите проверку.",
+          "Could not check the version. Try checking again."));
+        return;
+      } finally { pendingRead.current=null; }
+      if(controller.signal.aborted)return;
+      if(matchesCharacter(row,id,version+1,person))return accept(row,true);
+      if(row?.id===id && row.version===version+1 && row.payload?.name){
+        setUnconfirmed(false);
+        setMessage(t("Эта версия отличается от черновика. Сверьте данные перед сменой персонажа.",
+          "This version differs from your draft. Check your changes before switching characters."));
+      }else setMessage(t("Не удалось проверить версию. Повторите проверку.",
+          "Could not check the version. Try checking again."));
     });
   }
   function consent(revoke:boolean){void act(async()=>{
@@ -182,7 +249,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     {(needsConsent(person)||person.consent)&&<fieldset><legend>{t("Согласие на локальную подготовку","Local planning consent")}</legend><label>{t("Основание согласия","Consent evidence")}<input value={consentText} onChange={e=>setConsentText(e.target.value)}/></label>
       <label>{t("Согласие действует до (необязательно)","Consent expires at (optional)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
       <button disabled={!allowEdit||!consentText.trim()} onClick={()=>consent(false)}>{t("Записать согласие","Record consent")}</button>
-      <button disabled={busy||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}
+      <button disabled={busy||unconfirmed||!person.consent||!consentText.trim()} onClick={()=>consent(true)}>{t("Отозвать","Revoke")}</button></fieldset>}
     {file && <div>
       <p id={fileHint} style={{overflowWrap:"anywhere"}}><bdi>{file.name}</bdi>{" "}
         {t("ещё не привязан. В разделе «Референсы и права» укажите основание прав и нажмите «Привязать файл» или снимите выбор.",
@@ -192,6 +259,10 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     <button className="creative-primary" onClick={e=>save(e.currentTarget)} disabled={!allowEdit||!!file||!person.name.trim()}
       aria-describedby={file?fileHint:undefined}>{t("Сохранить версию персонажа","Save character version")}</button>
     <p role="status">{message}</p>
+    {unconfirmed && <button type="button" ref={checkButton} disabled={busy}
+      onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}} onClick={checkVersion}>
+      {t("Проверить версию","Check version")} · v{version+1}
+    </button>}
     {retry && <button ref={retryButton} type="button" onKeyDown={e=>{if(e.key==="Enter" && e.repeat)e.preventDefault();}}
       onClick={e=>{
         restoreFocus.current=document.activeElement===e.currentTarget;
