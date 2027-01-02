@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
 import { DiscardChanges } from "./DiscardChanges";
 import { ProjectMaterials } from "./ProjectMaterials";
@@ -74,6 +75,8 @@ function Studio({slug}:{slug:string}) {
     && ((!entry && !job) || [entry,job].every(id=>/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)));
   const t:Message=(ru,en)=>lang==="ru"?ru:en;
   const root="/api/accounts/"+encodeURIComponent(slug)+"/creative-library";
+  const cache=useQueryClient();
+  const textOwner=account?.slug===slug && !["plan","version","entry","job"].some(k=>params.has(k)) ? account.id : null;
   const [lib,setLib]=useState<Library|null>(null);
   const readDraft=useRef<()=>NewCharacter|null>(null);
   const [pendingDraft,retain]=useState<{accountId:string; value:NewCharacter}|null>(null);
@@ -106,6 +109,27 @@ function Studio({slug}:{slug:string}) {
     profile:"structured_previs",music:"unspecified",captions:"unspecified",shots:[shot()]});
   const [plan,setPlan]=useState<Plan>(initial);
   const blankPlan=useRef(plan);
+  const firstRead=useRef(true);
+  // Only free text on a new, unbound board survives route changes in this tab.
+  // Always start from the current blank plan to generate fresh local identities.
+  useLayoutEffect(()=>{
+    if(!lib || !textOwner)return;
+    const queryKey=["creative-new-board",textOwner,slug];
+    if(firstRead.current){
+      firstRead.current=false;
+      const input=cache.getQueryData<Pick<Plan,"name"|"goal"|"profile"|"language">>(queryKey);
+      if(input && !version && plan===blankPlan.current && lib.profiles[plan.profile] &&
+          input.profile===plan.profile && input.language===plan.language){
+        setPlan({...plan,name:input.name,goal:input.goal});
+        setMessage(t("Восстановлены только название и цель новой раскадровки. Проверьте остальные поля.",
+          "Only the new storyboard’s title and goal were restored. Check the remaining fields."));
+        return;
+      }
+    }
+    if(!version && !plan.character.id && !plan.second_character && !plan.workflow && (plan.name || plan.goal))
+      cache.setQueryData(queryKey,{name:plan.name,goal:plan.goal,profile:plan.profile,language:plan.language});
+    else cache.removeQueries({queryKey,exact:true});
+  },[cache,textOwner,slug,lib,plan,version]);
   const pendingPicker=useRef<HTMLSelectElement|HTMLButtonElement|null>(null);
   useLayoutEffect(()=>{
     if(busy)return;
@@ -279,6 +303,7 @@ function Studio({slug}:{slug:string}) {
     if(row.id!==key || (ver!==undefined && row.version!==ver))
       throw new Error(t("Не удалось подтвердить версию раскадровки.","Could not verify the storyboard version."));
     const loaded = identifiedPlan(row.payload.document.plan,row.id,row.version);
+    if(textOwner && !version)cache.removeQueries({queryKey:["creative-new-board",textOwner,slug],exact:true});
     setPlan(loaded);setPlanId(key);setVersion(row.version);setCompiled(row.payload);setPosition(0);
     setSaved({compiled:row.payload,plan:loaded});
     rememberBoard(row);
@@ -334,7 +359,7 @@ function Studio({slug}:{slug:string}) {
       <p>{slug} · {t("Локальная подготовка","Local planning")}</p></header>
     <nav aria-label={t("Разделы библиотеки","Library sections")}>{(Object.keys(sections) as Section[]).map(k=><button key={k} aria-current={tab===k?"page":undefined} disabled={busy} onClick={()=>navigate(k)}>{t(sections[k][0],sections[k][1])}</button>)}</nav>
     {problem&&<p role="alert">{problem}</p>}{!lib?<p role="status">{problem?<button onClick={()=>void act(refresh)}>{t("Повторить чтение","Reload library")}</button>:t("Загрузка локальной библиотеки…","Loading local library…")}</p>:<>
-    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t}
+    <div hidden={tab!=="character"&&tab!=="reference"}><People root={root} lib={lib} t={t} textOwner={textOwner}
       draft={readDraft} initial={pendingDraft && pendingDraft.accountId===account?.id ? pendingDraft.value : null}
       refsOnly={tab==="reference"} refresh={refresh} onSaved={summary=>{
       remember(summary);
@@ -543,4 +568,7 @@ function Studio({slug}:{slug:string}) {
   </section>
 }
 
-export function CreativeLibrary(){const {slug}=useCurrentAccount();return slug?<Studio key={slug} slug={slug}/>:null}
+export function CreativeLibrary(){
+  const {slug,account}=useCurrentAccount();
+  return slug && account ? <Studio key={account.id+":"+slug} slug={slug}/>:null;
+}

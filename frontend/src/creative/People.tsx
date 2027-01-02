@@ -1,4 +1,5 @@
 import { DiscardChanges } from "./DiscardChanges";
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref as ReactRef } from "react";
 import { api, ApiError } from "../api/client";
 import type { Library, Message, Person, Ref, Revision, Summary } from "./types";
@@ -32,18 +33,25 @@ export type NewCharacter = {id:string; person:Person; unconfirmed:boolean};
 type PeopleProps = {
   root:string; lib:Library; t:Message; onSaved:(p:Summary)=>void;
   refresh:(p:Summary)=>Promise<void>; refsOnly:boolean;
-  draft:ReactRef<()=>NewCharacter|null>; initial:NewCharacter|null;
+  draft:ReactRef<()=>NewCharacter|null>; initial:NewCharacter|null; textOwner:string|null;
 };
-export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:PeopleProps) {
+export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial,textOwner}:PeopleProps) {
   const {lang}=useI18n();
-  const [person,setPerson]=useState<Person>(()=>initial?.person ?? blank());
+  const cache=useQueryClient();
+  // People mounts only after this account's library has been read successfully.
+  // A new visit can recover a name, never a document ID, version or permission.
+  const [name]=useState(()=>!initial && textOwner
+    ? cache.getQueryData<string>(["creative-new-name",textOwner,root]) : undefined);
+  const [person,setPerson]=useState<Person>(()=>initial?.person ?? {...blank(),name:name??""});
   const [id,setId]=useState<string>(()=>initial?.id ?? crypto.randomUUID());
   const [version,setVersion]=useState(0);
   const [editing,setEditing]=useState(true);
   const [busy,setBusy]=useState(false);
   const unverified=t("Подтверждение не получено. Проверьте версию перед повторным сохранением.",
     "No confirmation received. Check the version before saving again.");
-  const [message,setMessage]=useState(initial?.unconfirmed ? unverified : "");
+  const [message,setMessage]=useState(initial?.unconfirmed ? unverified : name
+    ? t("Восстановлено только имя нового персонажа. Проверьте остальные поля.",
+      "Only the new character’s name was restored. Check the remaining fields.") : "");
   const [retry,setRetry]=useState<Summary|null>(null);
   const [unconfirmed,setUnconfirmed]=useState(initial?.unconfirmed ?? false);
   const pendingRead=useRef<AbortController|null>(null);
@@ -70,6 +78,18 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const [duration,setDuration]=useState("");
   const [fileInput,setFileInput]=useState(0);
   const allowEdit=editing && !busy && !unconfirmed;
+  // Pinning a storyboard leaves this character form mounted. Keep updating
+  // its original draft until the account-keyed Studio unmounts. A direct
+  // visit to a pinned plan has no name owner and cannot restore a draft.
+  const draftOwner=useRef(textOwner);
+  useLayoutEffect(()=>{
+    if(textOwner)draftOwner.current=textOwner;
+    if(!draftOwner.current)return;
+    const queryKey=["creative-new-name",draftOwner.current,root];
+    if(allowEdit && !version && person.person==="fictional" && !person.references.length && !person.consent && person.name)
+      cache.setQueryData(queryKey,person.name);
+    else cache.removeQueries({queryKey,exact:true});
+  },[cache,textOwner,root,allowEdit,version,person]);
   // Only an unsaved new character belongs to the local draft. Never carry a
   // loaded revision, an in-flight edit or a file picker across access denial.
   useImperativeHandle(draft,()=>()=>editing && !busy && version===0 ? {id,person,unconfirmed} : null,
