@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { api, ApiError, downloadSrt, errorMessage } from "../api/client";
 import { useRunAnnouncement } from "../components/RunAnnouncement";
 import { PageHeader } from "../components/PageHeader";
@@ -62,7 +62,8 @@ function ReviewAccount() {
   const c = reviewCopy(lang);
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<ReviewState | "ALL">("ALL");
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState<boolean | "rejection">(false);
+  const lockMessage = locked === "rejection" ? c.finishRejection : c.saveFirst;
   const [notice, setNotice] = useState("");
   const inbox = useReviewInbox(slug);
   const [showClips, setShowClips] = useState(false);
@@ -80,7 +81,7 @@ function ReviewAccount() {
     ? `${run.title || run.id}. ${c.runCompleted} ${run.counts.items === 0 ? c.runNoClips : c.runNoReviewable}` : "";
   useRunAnnouncement(resultAnnouncement);
   function choose(runId: string, itemId?: string) {
-    if (locked) { setNotice(c.saveFirst); return; }
+    if (locked) { setNotice(lockMessage); return; }
     if (showClips && itemId && document.activeElement?.closest("#review-clip-list")) clipToggle.current?.focus();
     setNotice(""); setShowClips(false);
     // Re-selecting a clip must not discard the pinned edit, master or playback position.
@@ -89,7 +90,7 @@ function ReviewAccount() {
   }
   function chooseFilter(next: ReviewState | "ALL") {
     if (pinned && next === filter) return;
-    if (locked) { setNotice(c.saveFirst); return; }
+    if (locked) { setNotice(lockMessage); return; }
     setFilter(next);
     if (run) choose(run.id);
   }
@@ -100,7 +101,7 @@ function ReviewAccount() {
       !runs.length && !missing ? <EmptyState icon={<Film />} title={c.empty}>{c.emptyText}</EmptyState> : <>
         {runs.length > 0 && <div className="review-toolbar">
           {!zeroResult && <label className="review-mobile-filter">{c.filter}<select aria-label={c.filter} value={filter} onChange={e => chooseFilter(e.target.value as typeof filter)}>{(["ALL", "NEW", "APPROVED", "REJECTED"] as const).map(f => <option key={f} value={f}>{f === "ALL" ? c.all : c[f]}</option>)}</select></label>}
-          <label className="review-run">{c.run}<select aria-label={c.run} value={run?.id ?? ""} onChange={e => { if (locked) { setNotice(c.saveFirst); return; } setFilter("ALL"); choose(e.target.value); }}>
+          <label className="review-run">{c.run}<select aria-label={c.run} value={run?.id ?? ""} onChange={e => { if (locked) { setNotice(lockMessage); return; } setFilter("ALL"); choose(e.target.value); }}>
             {missing && !run && <option value="">—</option>}
             {runs.map(r => <option key={r.id} value={r.id}>{r.title || r.id} · {r.counts.items}</option>)}
           </select></label>
@@ -137,7 +138,7 @@ function ReviewAccount() {
 }
 
 function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
-  slug: string; item: ReviewItem; c: Copy; onLock: (locked: boolean) => void;
+  slug: string; item: ReviewItem; c: Copy; onLock: (locked: boolean | "rejection") => void;
   onMove: (direction: number) => void; canPrevious: boolean; canNext: boolean;
 }) {
   const client = useQueryClient();
@@ -165,6 +166,20 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   // Studio pins one historical edit. A new master must never replace a deep link silently.
   const [selection] = useSearchParams();
   const pinEdit = selection.get("exportEdit"), pinMaster = selection.get("exportMaster");
+  const arrival = useLocation();
+  const navigation = useNavigationType();
+  const focusMaster = useRef(navigation === "PUSH" && !!pinEdit && !!pinMaster &&
+    arrival.state?.focusMaster === arrival.pathname + arrival.search);
+  const viewingLabel = useRef<HTMLParagraphElement>(null);
+  const masterDownload = useCallback((link: HTMLAnchorElement | null) => {
+    // The existing download gate verifies the exact master. Never focus an
+    // actionable link directly: Enter may still be held from the previous page.
+    if (!link || !focusMaster.current) return;
+    focusMaster.current = false;
+    if (document.visibilityState === "visible" &&
+        (document.activeElement === document.body || document.activeElement?.id === "main"))
+      viewingLabel.current?.focus();
+  }, []);
   // Back/Forward can remount a pinned editor with both reads still fresh in the cache.
   // Wait for this visit's checks, but keep the player mounted during later polling.
   const refetchOnMount = pinMaster ? "always" : true;
@@ -240,23 +255,29 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
     draft.shortenPauses !== !!edit.data.pause_cuts || !sameOpenEdit(draft.openedit, edit.data.version?.openedit) ||
     (draft.captions && !sameCaptionWords(draft.overrides, captionWords(edit.data.captions))));
   const conflict = forceConflict || ((!whole || !busy) && !!draft && !!edit.data && draft.expected !== edit.data.item_version);
+  const pendingNote = rejecting && (reason !== "NOT_INTERESTING" || !!note.trim());
   useEffect(() => {
-    onLock(changed || busy || conflict);
-  }, [changed, busy, conflict, onLock]);
+    onLock(pendingNote ? "rejection" : changed || busy || conflict);
+  }, [pendingNote, changed, busy, conflict, onLock]);
   useEffect(() => () => onLock(false), [onLock]);
   useEffect(() => {
     if (!draft) return;
     try { if (!whole && (changed || conflict)) sessionStorage.setItem(storageKey, JSON.stringify(draft)); else sessionStorage.removeItem(storageKey); } catch { /* Optional draft recovery only. */ }
   }, [draft, changed, conflict, storageKey, whole]);
   useEffect(() => {
-    if (!changed) return;
+    if (!changed && !pendingNote) return;
     const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [changed]);
+  }, [changed, pendingNote]);
+  function resetRejection() {
+    setRejecting(false);
+    setReason("NOT_INTERESTING");
+    setNote("");
+  }
   function closeRejection() {
     returnDecisionFocus.current = !!rejectForm.current?.contains(document.activeElement);
-    setRejecting(false);
+    resetRejection();
   }
   useEffect(() => {
     if (rejecting || busy || !returnDecisionFocus.current) return;
@@ -267,6 +288,13 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   }, [rejecting, busy]);
   const render = status.data?.approval_render;
   const currentId = edit.data?.version?.id ?? null;
+  // A note belongs to one edit. An unsuccessful refresh is not a new edit.
+  const previousEdit = useRef(currentId);
+  useLayoutEffect(() => {
+    if (!edit.isSuccess) return;
+    if (previousEdit.current !== currentId) resetRejection();
+    previousEdit.current = currentId;
+  }, [edit.isSuccess, currentId]);
   const rendered = render?.state === "READY" && !!render.artifact_id && !!currentId && render.edit_version_id === currentId;
   const ready = rendered && status.data?.item_version === edit.data?.item_version;
   const sameEdit = !edit.isError && edit.data?.item_id === item.id && edit.data.version?.is_current;
@@ -372,6 +400,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         setError(c.decisionCheckFailed);
         return false;
       }
+      if (row.review_state !== "NEW") resetRejection();
     }
     const failed = results.slice(0, 3).find(result => result && "isError" in result && result.isError);
     if (failed && "error" in failed) { setError(errorMessage(failed.error)); return false; }
@@ -435,7 +464,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       }
       messageVersion.current = decisionResult.item.current_edit_version_id;
       returnDecisionFocus.current = restoreFocus;
-      setRejecting(false); await reload({ resetDraft: true });
+      resetRejection(); await reload({ resetDraft: true });
       if (decision === "APPROVED" && artifact) setMessage({ master: artifact, version: decisionResult.item.item_version });
       else setMessage(decision === "REJECTED" ? c.rejected : c.cleared);
     });
@@ -567,7 +596,7 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
       </div>
       <div className="review-actionbar__decisions" role="group" aria-label="Review">
         {item.review_state !== "NEW" && <Button aria-label={c.undo} icon={<Undo2 />} disabled={!canWrite || changed} onClick={() => void decide("CLEARED")}><span className="review-long-label">{c.undo}</span><span className="review-short-label">{c.undoShort}</span></Button>}
-        <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => setRejecting(v => !v)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
+        <Button ref={rejectButton} aria-label={c.reject} aria-expanded={rejecting} aria-controls={uiId + "-reject"} variant="danger" icon={<X />} disabled={!canWrite || changed} onClick={() => rejecting ? closeRejection() : setRejecting(true)}><span className="review-long-label">{c.reject}</span><span className="review-short-label">{c.rejectShort}</span></Button>
         <Button aria-label={c.approve} aria-describedby={uiId + "-approval-help"} variant="primary" icon={<Check />} disabled={!canApprove} onClick={() => void decide("APPROVED")}><span className="review-long-label">{c.approve}</span><span className="review-short-label">{c.approveShort}</span></Button>
       </div>
       {mobile && <div className="review-view-tabs" role="tablist" aria-label={c.viewLabel}>
@@ -604,7 +633,6 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
         onClick={() => void action(async () => {
           if (await reload({ resetDraft: true })) {
             setUnconfirmed(false);
-            setRejecting(false);
             setMessage(c.decisionChecked);
           }
         })}>{c.checkDecision}</Button>}
@@ -660,10 +688,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {whole && pinEdit && pinMaster && !syncingPin && masterSelected && videoMode === "master" &&
             !mediaFailed && !queryError && !conflict && editData.version &&
             <ExportOrigin run={item.run_id} item={item.id} edit={pinEdit} master={pinMaster} editNo={editData.version.version_no}/>}
-          <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
+          <p ref={viewingLabel} tabIndex={-1}><span>{c.viewing}</span><strong>{viewing}</strong></p>
           {videoMode === "master" && !syncingPin && masterSelected && artifact && src && !mediaFailed &&
             !changed && !conflict && !queryError && !busy &&
-            <a className="btn" href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
+            <a className="btn" ref={masterDownload} href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
               {lang === "ru" ? "Скачать master" : "Download master"} · {savedVersion} (MP4)
             </a>}
           <dl><dt>{c.sourceTime}</dt><dd className="mono">{playbackRange ? `${time(playbackRange.start_us)} → ${time(playbackRange.end_us)}` : "—"}</dd></dl>

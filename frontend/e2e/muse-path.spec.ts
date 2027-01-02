@@ -28,6 +28,131 @@ const meta = { ...ready, mode: "META", id: "b".repeat(36), job_id: "7".repeat(26
   estimate_micros: offer.estimate_micros, actual_micros: null, operation_id: "op_123",
   master: { id: "8".repeat(26), sha256: "9".repeat(64) } };
 
+for (const lang of ["ru", "en"] as const) {
+  test("Muse · private draft returns to the verified account only · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    const writes: string[] = [];
+    let refuse = false;
+    await page.route("**/api/accounts/*/studio/muse", route => {
+      const req = route.request();
+      if (req.method() !== "GET") { writes.push(req.method()); return route.abort(); }
+      const gaming = req.url().endsWith(api);
+      return gaming && refuse ? route.fulfill({ status: 403, json: {} }) :
+        route.fulfill({ json: { account_id: gaming ? "A" : "B", mode: "MOCK", connected: true, plans: [] } });
+    });
+    await page.goto(view);
+    const change = page.locator(".muse-studio .export-heading select");
+    const prompt = page.locator(".muse-studio textarea");
+    const scenario = page.locator(".muse-studio .card select");
+    await prompt.fill("Gaming in progress");
+    await scenario.selectOption("restart");
+    await change.selectOption("food");
+    await expect(prompt).toHaveValue("");
+    await expect(scenario).toHaveValue("normal");
+    await prompt.fill("Food in progress");
+    refuse = true;
+    await change.selectOption("gaming");
+    await expect(page.locator(".muse-studio [role=alert]")).toBeVisible();
+    await expect(prompt).toHaveCount(0);
+    refuse = false;
+    await page.getByRole("button", { name: lang === "ru" ? "Обновить состояние" : "Refresh state" }).press("Enter");
+    await expect(prompt).toHaveValue("Gaming in progress");
+    await expect(scenario).toHaveValue("restart");
+    await change.selectOption("food");
+    await expect(prompt).toHaveValue("Food in progress");
+    await page.reload();
+    await expect(prompt).toHaveValue("");
+    expect(writes).toEqual([]);
+  });
+
+  test("Muse · one Tab from confirmed save to explicit test · " + lang, async ({ page }) => {
+    await setup(page, lang);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const writes: string[] = [];
+    await page.route("**" + api + "**", route => {
+      const req = route.request(), path = new URL(req.url()).pathname;
+      if (req.method() !== "GET") {
+        writes.push(path);
+        return route.fulfill({ json: { id: doc, payload: { account_id: "A" } } });
+      }
+      return route.fulfill({ json: path === api ? { account_id: "A", mode: "MOCK", connected: true, plans: [] } :
+        { account_id: "A", mode: "MOCK", id: doc, prompt: ready.prompt, scenario: "normal", sha256: ready.sha256, job_id: null } });
+    });
+    await page.goto(view);
+    const prompt = page.locator(".muse-studio textarea");
+    await prompt.fill(ready.prompt);
+    await page.getByRole("button", { name: lang === "ru" ? "Сохранить версию" : "Save version" }).press("Enter");
+    await expect(page).toHaveURL(target);
+    const start = page.getByRole("button", { name: lang === "ru" ? "Запустить тест" : "Start test" });
+    await expect(start).toBeEnabled();
+    await expect(page.locator(".muse-studio [aria-live=polite] > p").first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(start).toBeFocused();
+    await page.goBack();
+    await expect(prompt).toHaveValue("");
+    expect(writes).toEqual([api]);
+  });
+}
+
+test("Muse · private draft never follows a different server profile", async ({ page }) => {
+  await setup(page, "en");
+  const profiles = ["b", "c"].map(k => ({ id: k.repeat(36), mode: "MOCK", origin: "https://studio.example.invalid", model: "lab/" + k }));
+  await page.route("**" + api, r => r.fulfill({ json: { account_id: "A", mode: "MOCK", connected: false, servers: profiles, plans: [] } }));
+  await page.goto(view + "&server=1");
+  const select = page.getByRole("combobox", { name: "Server profile" });
+  const prompt = page.locator(".muse-studio textarea");
+  await select.selectOption(profiles[0].id);
+  await prompt.fill("For model B only");
+  await select.selectOption(profiles[1].id);
+  await expect(prompt).toHaveValue("");
+  await select.selectOption(profiles[0].id);
+  await expect(prompt).toHaveValue("For model B only");
+});
+
+for (const lost of [false, true]) test("Muse · a pending save survives return · " + (lost ? "lost reply" : "saved"), async ({ page }) => {
+  await setup(page, "en");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let saves = 0, committed = false, checks = 0;
+  await page.route("**/api/accounts/*/studio/muse", async route => {
+    const req = route.request();
+    if (req.method() !== "GET") {
+      saves++;
+      await gate;
+      committed = true;
+      if (lost) return route.abort();
+      return route.fulfill({ json: { id: doc, payload: { account_id: "A" } } });
+    }
+    const account_id = req.url().endsWith(api) ? "A" : "B";
+    const current = account_id === "A" && committed;
+    if (current) checks++;
+    return route.fulfill({ json: { account_id, mode: "MOCK", connected: true,
+      plans: current ? [{ id: doc, prompt: ready.prompt }] : [] } });
+  });
+  const switchTo = page.locator(".muse-studio .export-heading select");
+  const save = page.getByRole("button", { name: "Save version" });
+  const prompt = page.locator(".muse-studio textarea");
+  await page.goto(view);
+  try {
+    await prompt.fill(ready.prompt);
+    await save.press("Enter");
+    await expect.poll(() => saves).toBe(1);
+    await switchTo.selectOption("food");
+    await prompt.fill("Food draft");
+    await switchTo.selectOption("gaming");
+    await expect(page.getByText("Waiting for save confirmation…")).toBeVisible();
+    await expect(save).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.getByRole("link", { name: ready.prompt })).toHaveAttribute("href", target);
+  await expect(prompt).toHaveValue(lost ? ready.prompt : "");
+  if (lost) await expect(page.getByRole("alert")).toContainText("Save not confirmed");
+  expect(checks).toBe(1);
+  await expect(page).toHaveURL(view);
+  await switchTo.selectOption("food");
+  await expect(prompt).toHaveValue("Food draft");
+  expect(saves).toBe(1);
+});
+
 async function setup(page: Page, lang: "ru" | "en") {
   await useLanguage(page, lang);
   await page.route("**/api/accounts", r => r.fulfill({ json: accounts }));

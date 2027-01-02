@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause, RotateCcw, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { errorMessage } from "../api/client";
+import { ApiError } from "../api/client";
 import { listenForCancellation, notifyJobCancelled } from "../api/jobUpdates";
 import { PreparedXJob } from "./PreparedXJob";
 import { DailyJobResult, isDailyExport } from "./DailyJobResult";
@@ -49,8 +49,14 @@ function useStageLabel() {
   return (key: string) => (t.enums.pipeline as Record<string, string>)[key] ?? key;
 }
 
+function queueActionHint(error: unknown, lang: string, fallback: string) {
+  if (error instanceof ApiError && [401, 403].includes(error.status))
+    return lang === "ru" ? "Проверьте права доступа." : "Check your access.";
+  return fallback;
+}
+
 function SelfTest() {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const x = t.queue;
   const diag = useDiagnosticJob();
   const toast = useToast();
@@ -93,6 +99,7 @@ function SelfTest() {
               size="sm"
               variant="primary"
               disabled={diag.isPending}
+              onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
               onClick={() =>
                 diag.mutate(
                   { stage, seconds },
@@ -101,7 +108,13 @@ function SelfTest() {
                       toast("ok", x.queued, f(x.queuedDetail, { id: shortId(r.job_id) }));
                       close();
                     },
-                    onError: (e) => toast("error", x.notQueued, errorMessage(e)),
+                    onError: (e) => {
+                      toast("error", lang === "ru" ? "Нет подтверждения самопроверки" : "Self-test not confirmed",
+                        queueActionHint(e, lang, lang === "ru"
+                          ? "Проверьте общую очередь без фильтров. Повторный запуск создаст новую задачу."
+                          : "Check the queue with all filters cleared. Running again creates a new job."));
+                      close();
+                    },
                   },
                 )
               }
@@ -266,7 +279,7 @@ function JobRow({ job, refreshQueue, toast, cancelError, pipeline, accountName, 
       toast("info", x.notCancelled, uncertain ? x.uploadUnknown : shortId(job.id));
     } catch (e) {
       if (kind === "cancel") return cancelError(job);
-      toast("error", x.notRetried, errorMessage(e));
+      toast("error", x.notRetried, queueActionHint(e, lang, x.cancelCheck));
     }
   };
   return (
@@ -305,7 +318,8 @@ function JobRow({ job, refreshQueue, toast, cancelError, pipeline, accountName, 
         <td>
           <div className="btn-row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
             {!["s3.x.publish", "s3.social.mock", MUSE_STAGE, META_STAGE].includes(job.stage) && RETRYABLE.includes(job.state) && (
-              <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}>
+              <Button size="sm" icon={<RotateCcw />} onClick={() => run("retry")} disabled={action.isPending}
+                onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}>
                 {x.retry}
               </Button>
             )}

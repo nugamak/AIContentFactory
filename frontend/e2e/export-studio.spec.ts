@@ -403,12 +403,21 @@ for(const lang of ["ru","en"]) test(`FIXTURE Review confirms the exact export in
     await expect(origin).toContainText(lang==="ru"?"Экспорт v2":"Export v2");
     await expect(origin).toContainText(lang==="ru"?"Монтаж v1":"Edit v1");
     await expect(page.locator(".review-run select")).toHaveValue(review.run_id);
+    const viewing=page.locator(".review-playback-context > p:not(.review-export-origin)");
+    const download=page.locator(".review-playback-context a[download]");
+    await expect(viewing).toBeFocused();
+    await expect(viewing).toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(download).toBeFocused();
+    await expect(download).toHaveAttribute("href", /\/approval-renders\/master1$/);
     await page.goBack();
     await expect(link).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(origin).toBeVisible();
     await page.reload();
     await expect(origin).toBeVisible();
+    await expect(viewing).not.toBeFocused();
+    await expect(download).not.toBeFocused();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     // The history hint is not authoritative. A different item cannot inherit this label.
     run.review={...review,item_id:"other-item"};
