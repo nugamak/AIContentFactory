@@ -74,6 +74,10 @@ for (const width of [1280, 390])
 test('FIXTURE successful reject and undo keep keyboard focus in decision controls', async ({ page }) => {
     const a = await setup(page);
     const reject = await open(page);
+    const reason = page.getByLabel('Rejection reason', { exact: true });
+    const note = page.locator('.review-reject textarea');
+    await reason.selectOption('OTHER');
+    await note.fill('Only for the first decision');
     await page.getByRole('button', { name: 'Confirm rejection', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.review-message')).toContainText('Clip rejected');
@@ -85,6 +89,28 @@ test('FIXTURE successful reject and undo keep keyboard focus in decision control
     await expect(reject).toBeFocused();
     expect(a.writes).toHaveLength(2);
     await expect(page.locator('.review-message[role=status]')).toHaveCount(1);
+    await open(page);
+    await expect(reason).toHaveValue('NOT_INTERESTING');
+    await expect(note).toHaveValue('');
+    expect(a.writes).toHaveLength(2);
+});
+test('FIXTURE keep a pending rejection through filter attempts until explicit cancel', async ({ page }) => {
+    const a = await setup(page);
+    await open(page);
+    const note = page.locator('.review-reject textarea');
+    await note.fill('Unsaved note');
+    const filter = page.locator('.review-filters button').nth(2);
+    await filter.press('Enter');
+    await expect(filter).toHaveAttribute('aria-pressed', 'false');
+    await expect(note).toHaveValue('Unsaved note');
+    await expect(page.getByRole('status').filter({ hasText: /reject/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await open(page);
+    await expect(note).toHaveValue('');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await filter.press('Enter');
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    expect(a.writes).toEqual([]);
 });
 test('FIXTURE failed rejection keeps form and error focus', async ({ page }) => { const a = await setup(page, 'error'); await open(page); await page.getByRole('button', { name: 'Confirm rejection', exact: true }).click(); await expect(page.locator('.review-alert--error')).toBeFocused(); await expect(page.getByRole('form', { name: 'Reject clip', exact: true })).toBeVisible(); expect(a.writes).toHaveLength(1); });
 test('FIXTURE delayed rejection does not steal focus or clear editor search', async ({ page }) => {
