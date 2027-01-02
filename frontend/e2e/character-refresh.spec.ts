@@ -182,9 +182,15 @@ test("FIXTURE switching accounts cancels an outstanding character list refresh",
   const cancelled=page.waitForEvent("requestfailed",r=>r.url().endsWith(root));
   await save.press("Enter");
   await requested;
-  await page.locator(".acct-select__control").selectOption("food");
-  await expect(page).toHaveURL("/a/food/creative-library");
-  release();
+  // BrowserRouter updates the URL before committing the new account.
+  // Hold the old response through that commit so the test observes a request
+  // still in flight at unmount, not one that raced to completion.
+  const next=page.waitForRequest(r=>r.url().endsWith("/api/accounts/food/creative-library"));
+  try{
+    await page.locator(".acct-select__control").selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await next;
+  }finally{release();}
   await cancelled;
   await page.locator(".creative-studio nav").getByRole("button",{name:"Characters",exact:true}).click();
   await expect(people(page).getByLabel("Character name")).toHaveValue("");
