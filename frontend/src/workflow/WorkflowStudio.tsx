@@ -576,7 +576,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
             {small && mode}
             {feed.live && (
               <External path="/" feed={feed}>
-                {t("Выйти из прототипа", "Leave prototype")}
+                {t("На главную KadrDeck", "KadrDeck home")}
               </External>
             )}
           </>
@@ -929,11 +929,11 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
         {feed.live && (
           <a
             href="/"
-            title={t("Вернуться в Factory", "Return to Factory")}
-            aria-label={t("Вернуться в Factory", "Return to Factory")}
+            title={t("На главную KadrDeck", "KadrDeck home")}
+            aria-label={t("На главную KadrDeck", "KadrDeck home")}
           >
             <ExternalLink />
-            <span>{t("Выйти из прототипа", "Leave prototype")}</span>
+            <span>{t("На главную KadrDeck", "KadrDeck home")}</span>
           </a>
         )}
       </aside>
@@ -944,7 +944,7 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
           </button>
           {profile}
           <span className="wf-tag">
-            {feed.live ? t("Прототип", "Prototype") : t("Офлайн-демо", "Offline demo")}
+            {feed.live ? t("Конструктор", "Builder") : t("Офлайн-демо", "Offline demo")}
           </span>
           <div className="wf-spacer" />
           {mode}
@@ -987,7 +987,14 @@ export function WorkflowStudio({ feed, initialLanguage, switchTo, storyBinding, 
                   </div>
                   <h1>{t("Что создадим?", "What will you create?")}</h1>
                   <p>
-                    {t(
+                    {feed.live && videoBinding ? t(
+                      failed
+                        ? "Черновики сейчас только в памяти. Сохранённые видеосхемы доступны в аккаунте."
+                        : "Черновики хранятся в этом браузере. Сохранённые видеосхемы привязаны к аккаунту.",
+                      failed
+                        ? "Drafts are in memory only. Saved video workflows are available in your account."
+                        : "Drafts stay in this browser. Saved video workflows belong to this account.",
+                    ) : t(
                       "Выберите задачу или соберите процесс с нуля.",
                       "Choose a task or build a workflow from scratch.",
                     )}
