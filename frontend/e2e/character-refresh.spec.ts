@@ -213,7 +213,8 @@ test("FIXTURE a delayed character save updates the picker without changing a new
   expect(log.problems).toEqual([]);
 });
 
-test("FIXTURE a denied storyboard refresh hides and then restores only the local new character",async ({page})=>{
+for(const uncertain of [false,true]) test("FIXTURE a denied storyboard refresh hides and then restores only the local new character"+
+    (uncertain?" · unconfirmed save":""),async ({page})=>{
   const {log,save}=await setup(page);
   await save.press("Enter");
   const panel=people(page);
@@ -223,6 +224,16 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await panel.getByLabel("Character name").fill("Second draft");
   await panel.getByLabel("Local voice").selectOption("piper-denis-ru/1");
 
+  let unconfirmedPath="";
+  if(uncertain){
+    await page.route("**/creative-library/characters/*",route=>{
+      const url=new URL(route.request().url());
+      unconfirmedPath=url.pathname+url.search;
+      return route.abort("connectionreset");
+    },{times:1});
+    await save.press("Enter");
+    await expect(panel.getByRole("button",{name:"Check version · v1"})).toBeVisible();
+  }
   let plan:Summary|undefined;
   await page.route("**/creative-library/plans/*",route=>{
     const req=route.request(), url=new URL(req.url()), draft=req.postDataJSON();
@@ -260,6 +271,15 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await expect(panel.getByLabel("Saved characters")).toHaveValue("");
   await expect(panel.getByLabel("Character name")).toHaveValue("Second draft");
   await expect(panel.getByLabel("Local voice")).toHaveValue("piper-denis-ru/1");
+  if(uncertain){
+    await expect(save).toBeDisabled();
+    const id=unconfirmedPath.split("?")[0]!.split("/").at(-1)!;
+    expect(id).not.toBe(log.actor.id);
+    const lookup=root+"/documents/character/"+id+"?version=1";
+    await page.route("**"+lookup,route=>route.fulfill({status:404,json:{detail:{code:"DOCUMENT_NOT_FOUND",message:"Missing"}}}));
+    await panel.getByRole("button",{name:"Check version · v1"}).press("Enter");
+    await expect(save).toBeEnabled();
+  }
   await page.locator(".acct-select__control").selectOption("food");
   await expect(page).toHaveURL("/a/food/creative-library");
   await nav.getByRole("button",{name:"Characters",exact:true}).click();

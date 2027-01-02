@@ -27,7 +27,7 @@ function matchesCharacter(row:Revision<Person>,id:string,version:number,person:P
   return sameDocument(JSON.parse(JSON.stringify(expected)),row.payload);
 }
 
-export type NewCharacter = {id:string; person:Person};
+export type NewCharacter = {id:string; person:Person; unconfirmed:boolean};
 type PeopleProps = {
   root:string; lib:Library; t:Message; onSaved:(p:Summary)=>void;
   refresh:(p:Summary)=>Promise<void>; refsOnly:boolean;
@@ -40,9 +40,11 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const [version,setVersion]=useState(0);
   const [editing,setEditing]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState("");
+  const unverified=t("Подтверждение не получено. Проверьте версию перед повторным сохранением.",
+    "No confirmation received. Check the version before saving again.");
+  const [message,setMessage]=useState(initial?.unconfirmed ? unverified : "");
   const [retry,setRetry]=useState<Summary|null>(null);
-  const [unconfirmed,setUnconfirmed]=useState(false);
+  const [unconfirmed,setUnconfirmed]=useState(initial?.unconfirmed ?? false);
   const pendingRead=useRef<AbortController|null>(null);
   useLayoutEffect(()=>()=>pendingRead.current?.abort(),[]);
   const checkButton=useRef<HTMLButtonElement>(null);
@@ -69,8 +71,8 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
   const allowEdit=editing && !busy && !unconfirmed;
   // Only an unsaved new character belongs to the local draft. Never carry a
   // loaded revision, an in-flight edit or a file picker across access denial.
-  useImperativeHandle(draft,()=>()=>allowEdit && version===0 ? {id,person} : null,
-    [allowEdit, version, id, person]);
+  useImperativeHandle(draft,()=>()=>editing && !busy && version===0 ? {id,person,unconfirmed} : null,
+    [editing, busy, version, id, person, unconfirmed]);
   const [basis,setBasis]=useState(blank);
   const [destination,setDestination]=useState<string|null>(null);
   const promptId=useId();
@@ -132,8 +134,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
       }
       if(row && matchesCharacter(row,id,version+1,person))return accept(row,false);
       setUnconfirmed(true);
-      setMessage(t("Подтверждение не получено. Проверьте версию перед повторным сохранением.",
-        "No confirmation received. Check the version before saving again."));
+      setMessage(unverified);
     });
   }
   function checkVersion(){
