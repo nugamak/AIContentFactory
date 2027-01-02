@@ -175,19 +175,23 @@ export function ControlCenter() {
   // A successful control snapshot does not validate identities from a failed account refresh.
   const profiles = new Map((accountsStatus === "success" ? accounts : []).map(a=>[a.slug,a]));
   const labels = [l("Аккаунт","Account"),l("Ниша","Niche"),l("Платформа","Platform"),"Workflow",l("Статус","Status")];
+  // Cancelling a tick does not disable its profile or cancel the other slot.
+  const cancelledSlot = (r:ControlItem) => r.enabled && r.slots.some(s=>s.state==="CANCELLED");
+  const needsAttention = (r:ControlItem) => r.errors.length>0 || cancelledSlot(r);
+  const slotNotice = l("Daily · слот отменён","Daily · slot cancelled");
   const state = (r:ControlItem) => {
     if (paused || r.status === "PAUSED") return l("Пауза","Paused");
     if (r.errors.length) return l("Внимание","Attention");
     const current = job(r);
     return current ? controlLabel(t.enums.jobState, current.state) :
-      r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled");
+      cancelledSlot(r) ? slotNotice : r.enabled ? l("По графику","Scheduled") : l("Без расписания","Unscheduled");
   };
   const keys = (r:ControlItem) => [r.name,profiles.get(r.slug)?.niche,r.social_profiles.map(p=>p.platform).sort().join(" + "),r.workflow_id,state(r)];
   const key = (r:ControlItem) => keys(r)[group] || "—";
   const all = [...items.values()];
   const term = filter.trim().toLowerCase();
   const rows = all.filter(r => {
-    if (attention && !r.errors.length) return false;
+    if (attention && !needsAttention(r)) return false;
     if (!term) return true;
     const terms = [...r.errors, ...r.jobs, ...controlStages(r, t.enums)].flatMap(j => [j.stage, j.state]);
     return [...keys(r), r.slug, ...terms].join(" ").toLowerCase().includes(term);
@@ -198,7 +202,7 @@ export function ControlCenter() {
   const metric = (r:ControlItem,n:number|null) => n != null && r.currency ? n + " " + r.currency : "—";
   const ops = l("Слоты / мастера / доставки","Slots / masters / deliveries");
   const money = l("Расходы / остаток","Spent / remaining");
-  const when = l("Следующий запуск","Next start");
+  const when = l("Следующий запуск Daily","Next Daily start");
   const unknown = l("Нет данных","Unknown");
   const modeNames = [l("Карточки","Cards"),l("Таблица","Table"),l("Монитор","Monitor")];
   return <section key="accounts" ref={regionRef} className="kd-control" aria-label={title}>
@@ -214,7 +218,7 @@ export function ControlCenter() {
       <select aria-label={l("Группировка","Group by")} value={group} onChange={e=>by(+e.target.value)}>
         {labels.map((v,i)=><option value={i} key={i}>{v}</option>)}</select>
       <button aria-pressed={reverse} onClick={()=>flip(!reverse)} aria-label={l("Изменить порядок","Reverse order")}>{reverse?"↓":"↑"}</button>
-      <button aria-pressed={attention} onClick={()=>only(!attention)}><ListFilter size={16}/>{l("Внимание","Attention")} · {all.filter(r=>r.errors.length).length}</button>
+      <button aria-pressed={attention} onClick={()=>only(!attention)}><ListFilter size={16}/>{l("Внимание","Attention")} · {all.filter(needsAttention).length}</button>
     </div>
     {selected.length>0 && <fieldset><legend>{l("Проверить изменения","Preview changes")} · {selected.length}</legend>
       <select aria-label={l("Действие","Action")} value={plan} onChange={e=>{preview(e.target.value);check(false);}}>
@@ -225,7 +229,7 @@ export function ControlCenter() {
       {selected.map(r=><small key={r.slug}>{r.name} · {state(r)} → {plan || "—"} {review &&
         (r.permissions.bulk ? l("· нет команды","· command unavailable") : l("· нет разрешения","· denied"))}</small>)}
     </fieldset>}
-    <small>{ops} · {l("Слоты означают включённые сеансы Daily. Прочерк означает отсутствие данных.","Slots count enabled Daily times. A dash means unknown.")}</small>
+    <small>{ops} · {l("Слоты — настройки Daily. Проверьте их статус в карточке. Прочерк означает отсутствие данных.","Slots count configured Daily times. Check their status in the account details. A dash means unknown.")}</small>
     <div ref={rowsRef} className={"kd-rows layout"+layout}>
     {rows.length===0 && <p>{l("Нет подходящих профилей","No matching profiles")}</p>}
     {rows.map((r,i)=>{
@@ -242,7 +246,7 @@ export function ControlCenter() {
       const platform=r.social_profiles.map(p=>p.platform+" ×"+p.count+" "+p.kind).join(" · ");
       return <div key={r.slug} className="kd-group">
         {group>0 && (!i||key(rows[i-1]!)!==key(r)) && <h3>{key(r)}</h3>}
-        <article className={r.errors.length ? "has-error" : ""}>
+        <article className={needsAttention(r) ? "has-error" : ""}>
           <div className="kd-line">
             <input type="checkbox" checked={checklist} aria-label={r.name} onChange={()=>{
               pick(checklist?picked.filter(x=>x!==r.slug):[...picked,r.slug]);check(false);
@@ -253,6 +257,7 @@ export function ControlCenter() {
               onClick={()=>expand(active ? null : {kind:"details",slug:r.slug,accountId:account?.id})}>
               <div>{r.name}<small>{account?.niche||r.slug}</small></div><ChevronRight size={14}/></button>
             <div className="kd-state">{state(r)}
+              {cancelledSlot(r) && (current || showState) && <small>{slotNotice}</small>}
               {layout!==2 && <small>{current ? controlLabel(t.enums.pipeline, current.stage) : "—"}
                 {current && showState && " · " + controlLabel(t.enums.jobState, current.state)}</small>}
             </div>
@@ -299,9 +304,10 @@ export function ControlCenter() {
               : <strong>{r.name} · {r.workflow_id || r.version_id != null || r.workflow_sha256
                 ? l("Не удалось проверить схему Daily","Daily workflow not verified")
                 : l("Нет закреплённой схемы Daily","No bound Daily workflow")}</strong>}
-            <p>{money} · {metric(r,r.spend)} / {metric(r,r.budget_remaining)}</p>
+            <p>{money} · {r.currency && (r.spend != null || r.budget_remaining != null)
+              ? metric(r,r.spend)+" / "+metric(r,r.budget_remaining) : unknown}</p>
             <small>{platform || "—"} · {l("Заявленные каналы и MOCK не подтверждают доставку.","Declared channels and MOCK do not confirm delivery.")}</small>
-            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ?? unknown}</small>)}
+            {r.slots.map(s=><small key={s.slot}>Daily {s.time} · {s.state ? controlLabel(t.enums.jobState,s.state) : unknown}</small>)}
             {stages.map(j=><Link className="kd-task" key={j.job_id}
               ref={visit?.slug===r.slug && visit.accountId===account?.id && visit.jobId===j.job_id ? returnLink : undefined}
               onClick={e=>remember(e,account,j.job_id)}

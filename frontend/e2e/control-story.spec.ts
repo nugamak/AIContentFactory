@@ -10,7 +10,7 @@ const doc = {
   topics:["hidden topic"],
 };
 
-async function monitor(page: Page, lang: string, width: number) {
+async function monitor(page: Page, lang: string, width: number, withSchedule=false) {
   const data = fixtureResponses();
   const accounts = Array.from({length:100},(_,i)=>{
     const slug = "p"+String(i).padStart(3,"0");
@@ -28,6 +28,14 @@ async function monitor(page: Page, lang: string, width: number) {
       const start=accounts.findIndex(a=>a.slug===url.searchParams.get("after"))+1;
       const items=accounts.slice(start,start+20).map(a=>({...a,permissions:{read:true},
         jobs:[],errors:[],slots:[],daily_goal:0,social_profiles:[],profile_version:3,
+        ...(withSchedule && ["p000","p001","p002","p003"].includes(a.slug) ? {
+          status:a.slug==="p002" ? "PAUSED" : "ACTIVE",enabled:a.slug!=="p003",timezone:"UTC",
+          slots:[{slot:1,time:"10:00",state:"CANCELLED",next:null},...(a.slug==="p001" ?
+            [{slot:2,time:"11:00",state:"QUEUED",next:"2031-05-01T11:00:00Z"}] : [])],
+          next_run_at:a.slug==="p001" ? "2031-05-01T11:00:00Z" : null,
+          daily_goal:a.slug==="p001" ? 2 : a.slug==="p003" ? 0 : 1,
+          spend:a.slug==="p001" ? 0 : null,budget_remaining:null,currency:a.slug==="p001"?"USD":null,
+        } : {}),
         workflow_id:"plan",version_id:2,workflow_sha256:a.slug==="p000" ? null : snapshot.digest}));
       return route.fulfill({json:{schema:"factory.control/1",checked_at:new Date().toISOString(),
         items,next_after:start+20>=accounts.length ? null : items.at(-1)!.slug,paused:false}});
@@ -155,3 +163,26 @@ test("Control Center · drop account details on a denied profile refresh", async
   expect(requests).toEqual(Array(2).fill("/api/accounts/p099/social/daily/story-workflow"));
   expect(writes).toEqual([]);
 });
+
+for (const [width,lang] of [[320,"ru"],[1440,"en"]] as const){
+  test("Control Center · cancelled Daily slot with a second time and pause · "+lang,async({page})=>{
+    const ru=lang==="ru";
+    const {center,toggle,writes}=await monitor(page,lang,width,true);
+    const attention=center.getByRole("button",{name:ru?"Внимание · 3":"Attention · 3"});
+    const row=(id:string)=>center.locator("article").filter({hasText:"Studio "+id});
+    await attention.press("Enter");
+    await expect(center.locator("article")).toHaveCount(3);
+    await expect(row("p003")).toHaveCount(0);
+    await expect(row("p000").locator(".kd-state")).toContainText(ru?"слот отменён":"slot cancelled");
+    await expect(row("p002").locator(".kd-state")).toContainText(ru?"Пауза":"Paused");
+    await expect(row("p001").locator(".kd-line")).toContainText("UTC");
+    await toggle("p000").press("Enter");
+    await expect(center.locator(".kd-inspect")).toContainText(ru?"Расходы / остаток · Нет данных":"Spent / remaining · Unknown");
+    await expect(center.locator(".kd-inspect")).toContainText(ru?"Daily 10:00 · Отменена":"Daily 10:00 · Cancelled");
+    await toggle("p001").press("Enter");
+    await expect(center.locator(".kd-inspect")).toContainText("0 USD / —");
+    await expect(center.locator(".kd-inspect")).toContainText(ru?"Daily 11:00 · В очереди":"Daily 11:00 · Queued");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect(writes).toEqual([]);
+  });
+}
