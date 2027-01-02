@@ -53,6 +53,51 @@ async function queue(page: Page, language: "en" | "ru", outcome: "ok" | "lost" |
 
 for (const language of ["ru", "en"] as const) {
   const ru = language === "ru";
+  for (const action of ["self-test", "retry"] as const) {
+    test(`Queue · offline recovery after lost ${action} response · ${language}`, async ({ page }) => {
+      const data = fixtureResponses();
+      data["/api/ui/preferences"] = { language };
+      await page.addInitScript(lang => localStorage.setItem("aicf.lang", lang), language);
+      await page.setViewportSize({ width: 320, height: 820 });
+      const diagnostic = action === "self-test";
+      const target = diagnostic ? "/api/queue/diagnostics" : "/api/queue/jobs/" + id + "/retry";
+      const job = {
+        id, stage: "diag.sleep", resource_class: "CPU", state: "FAILED", account_id: null,
+        attempts: 1, max_attempts: 3, result: null, last_error: null,
+        created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z",
+      };
+      const writes: string[] = [];
+      await page.route("**/api/**", async route => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        if (request.method() !== "GET") {
+          writes.push(request.method() + " " + path);
+          // The write committed, but the client never received an ID or acknowledgement.
+          if (path === target && request.method() === "POST") job.state = "QUEUED";
+          return route.abort("failed");
+        }
+        if (path === "/api/queue/jobs") return route.fulfill({ json: { jobs: diagnostic && job.state === "FAILED" ? [] : [job] } });
+        if (path in data) return route.fulfill({ json: data[path] });
+        return route.fulfill({ status: 404, json: {} });
+      });
+      await page.goto("/queue");
+      if (diagnostic) {
+        await page.getByRole("button", { name: ru ? "Поставить задачу самопроверки" : "Queue a self-test job" }).press("Enter");
+        await page.getByRole("dialog").getByRole("button", { name: ru ? "Поставить" : "Queue job", exact: true }).press("Enter");
+      } else {
+        await page.locator(".queue-job-table").getByRole("button", { name: ru ? "Повторить" : "Retry", exact: true }).press("Enter");
+      }
+      const notice = page.locator(".toasts").getByRole("alert");
+      await expect(notice).toBeVisible();
+      await expect(notice).not.toContainText(/factory serve|API is not reachable|Не поставлено|Not queued/i);
+      await expect(notice).toContainText(ru ? "Нет подтверждения" : "not confirmed");
+      await expect(notice).toContainText(ru ? /проверьте.*очеред/i : /check.*queue/i);
+      await expect(page.locator('.queue-job-table [title="QUEUED"]')).toHaveCount(1);
+      await expect(page.locator(".toasts").getByRole("status")).toHaveCount(0);
+      expect(writes).toEqual(["POST " + target]);
+    });
+  }
+
   test("Queue · dismiss returns focus without confirming a held key · " + language, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 820 });
     const { cancel, confirm, group, writes, release } = await queue(page, language);

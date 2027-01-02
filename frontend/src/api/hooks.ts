@@ -1,4 +1,4 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient, type QueryFilters } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   AIRole,
@@ -185,9 +185,19 @@ export function useJobAction(id: string) {
 export function useDiagnosticJob() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: (body: { stage: "noop" | "sleep" | "fail" | "gpu_hold"; seconds: number }) =>
       api<{ job_id: string }>("/api/queue/diagnostics", "POST", body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.jobs }),
+    onSettled: async () => {
+      // Each POST creates a new factory job, even if its acknowledgement was lost.
+      // Only unfiltered lists can contain it. Never replay the write to learn its ID.
+      const lists: QueryFilters = {
+        queryKey: keys.jobs,
+        predicate: ({ queryKey: [, , , account, jobId] }) => account === null && jobId === null,
+      };
+      await qc.cancelQueries(lists);
+      await qc.invalidateQueries(lists);
+    },
   });
 }
 
