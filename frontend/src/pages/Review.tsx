@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CirclePlay, Film, History as HistoryIcon, RefreshCw, Save, Scissors, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { api, ApiError, downloadSrt, errorMessage } from "../api/client";
 import { useRunAnnouncement } from "../components/RunAnnouncement";
 import { PageHeader } from "../components/PageHeader";
@@ -165,6 +165,20 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
   // Studio pins one historical edit. A new master must never replace a deep link silently.
   const [selection] = useSearchParams();
   const pinEdit = selection.get("exportEdit"), pinMaster = selection.get("exportMaster");
+  const arrival = useLocation();
+  const navigation = useNavigationType();
+  const focusMaster = useRef(navigation === "PUSH" && !!pinEdit && !!pinMaster &&
+    arrival.state?.focusMaster === arrival.pathname + arrival.search);
+  const viewingLabel = useRef<HTMLParagraphElement>(null);
+  const masterDownload = useCallback((link: HTMLAnchorElement | null) => {
+    // The existing download gate verifies the exact master. Never focus an
+    // actionable link directly: Enter may still be held from the previous page.
+    if (!link || !focusMaster.current) return;
+    focusMaster.current = false;
+    if (document.visibilityState === "visible" &&
+        (document.activeElement === document.body || document.activeElement?.id === "main"))
+      viewingLabel.current?.focus();
+  }, []);
   // Back/Forward can remount a pinned editor with both reads still fresh in the cache.
   // Wait for this visit's checks, but keep the player mounted during later polling.
   const refetchOnMount = pinMaster ? "always" : true;
@@ -660,10 +674,10 @@ function ReviewEditor({ slug, item, c, onLock, onMove, canPrevious, canNext }: {
           {whole && pinEdit && pinMaster && !syncingPin && masterSelected && videoMode === "master" &&
             !mediaFailed && !queryError && !conflict && editData.version &&
             <ExportOrigin run={item.run_id} item={item.id} edit={pinEdit} master={pinMaster} editNo={editData.version.version_no}/>}
-          <p><span>{c.viewing}</span><strong>{viewing}</strong></p>
+          <p ref={viewingLabel} tabIndex={-1}><span>{c.viewing}</span><strong>{viewing}</strong></p>
           {videoMode === "master" && !syncingPin && masterSelected && artifact && src && !mediaFailed &&
             !changed && !conflict && !queryError && !busy &&
-            <a className="btn" href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
+            <a className="btn" ref={masterDownload} href={src} download={`master-${savedVersion}-${artifact}.mp4`}>
               {lang === "ru" ? "Скачать master" : "Download master"} · {savedVersion} (MP4)
             </a>}
           <dl><dt>{c.sourceTime}</dt><dd className="mono">{playbackRange ? `${time(playbackRange.start_us)} → ${time(playbackRange.end_us)}` : "—"}</dd></dl>
