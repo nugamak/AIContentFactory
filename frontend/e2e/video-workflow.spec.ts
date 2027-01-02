@@ -35,6 +35,61 @@ function videoFixtures(language: string) {
   return {fixtures, account, workflows};
 }
 
+for (const [language,move] of [["ru",false],["en",false],["en",true]] as const) {
+  test("Video workflow · keyboard from Providers to the first simulator prompt · "+language+(move?" · keep focus":""), async ({page})=>{
+    const ru=language==="ru";
+    const accounts=await (await page.request.get("/api/accounts")).json();
+    const account=accounts.find((a:{slug:string})=>a.slug==="gaming");
+    const path=root+"/studio/muse";
+    const posts:string[]=[];
+    let connected=false,release!:()=>void;
+    const pending=new Promise<void>(resolve=>{release=resolve});
+    await page.setViewportSize({width:320,height:900});
+    await page.addInitScript(lang=>localStorage.setItem("aicf.lang",lang),language);
+    await page.route("**/api/**",async route=>{
+      const req=route.request(), key=new URL(req.url()).pathname;
+      if(req.method()!=="GET"){
+        posts.push(req.method()+" "+key);
+        if(key!==path+"/connect")return route.abort();
+        await pending;
+        connected=true;
+        return ru ? route.abort("connectionreset") : route.fulfill({json:{}});
+      }
+      if(key===path)return route.fulfill({json:{account_id:account.id,mode:"MOCK",connected,plans:[]}});
+      if(key==="/api/ui/preferences")return route.fulfill({json:{language}});
+      return route.continue();
+    });
+    await page.goto("/");
+    await page.locator('.studio-start a[href="/providers"]').press("Enter");
+    await page.getByRole("link",{name:"Muse · Gaming",exact:true}).press("Enter");
+    const button=page.getByRole("button",{name:ru?"Подключить имитацию":"Connect simulator"});
+    const accountField=page.locator("main .export-heading select");
+    const prompt=page.getByLabel(ru?"Описание нового теста":"New test prompt",{exact:true});
+    await button.press("Enter");
+    await expect(button).toBeDisabled();
+    if(move)await accountField.focus();
+    release();
+    await expect(prompt).toBeEditable();
+    if(move){
+      await expect(accountField).toBeFocused();
+      expect(posts).toEqual(["POST "+path+"/connect"]);
+      return;
+    }
+    await expect(prompt).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(accountField).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator("main nav a").last()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".wf-intro button").filter({hasText:"MOCK"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.goto(studio+"?view=muse");
+    await expect(prompt).toBeVisible();
+    await expect(prompt).not.toBeFocused();
+    expect(posts).toEqual(["POST "+path+"/connect"]);
+  });
+}
+
 test("Video workflow · unknown current mock model keeps verified history readable only", async ({page, baseURL}) => {
   const { fixtures, account, workflows } = videoFixtures("en");
   const summary = { id, doc, sha256, flow_id:"flow", revision:1, connection_id:"muse", prompt };
