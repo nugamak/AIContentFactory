@@ -132,6 +132,42 @@ def test_real_fingerprint_helper_bypasses_warmed_stat_key(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("tool", ["ffmpeg", "ffprobe"])
+@pytest.mark.parametrize("fail_at", [None, 1, 2])
+def test_fresh_binary_streams_twice_and_never_uses_a_warm_hint_on_read_error(
+    tmp_path, monkeypatch, tool, fail_at
+):
+    tools = fake_tools(tmp_path, monkeypatch)
+    path = getattr(tools, tool)
+    path.write_bytes(b"MZ" + b"x" * (1024 * 1024) + b"tail")
+    expected = ff.fingerprint(tools, tool)
+    assert expected.sha256 == ff.fingerprint_of(hashlib.sha256(path.read_bytes()).hexdigest(),
+                                                f"{tool} version test\n")
+    real_digest, real_run = hashlib.file_digest, ff.run
+    reads, events = [], []
+
+    def digest(stream, algorithm):
+        assert Path(stream.name) == path and stream.tell() == 0
+        reads.append(stream)
+        events.append("hash")
+        if len(reads) == fail_at:
+            stream.read(17)
+            raise OSError("interrupted binary read")
+        return real_digest(stream, algorithm)
+
+    def version(*args, **kwargs):
+        events.append("version")
+        return real_run(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hashlib, "file_digest", digest)
+        patch.setattr(ff, "run", version)
+        result = ff.fingerprint(tools, tool, fresh=True)
+    assert events == (["hash"] if fail_at == 1 else ["hash", "version", "hash"])
+    assert all(stream.closed for stream in reads)
+    assert result == (None if fail_at else expected)
+
+
+@pytest.mark.parametrize("tool", ["ffmpeg", "ffprobe"])
 def test_fresh_fingerprint_refuses_mutation_during_version(tmp_path, monkeypatch, tool):
     tools = fake_tools(tmp_path, monkeypatch)
     ff.fingerprint(tools, tool)
