@@ -589,3 +589,16 @@ for (const ru of [false, true]) {
     });
   }
 }
+
+test("the builder separates local drafts from saved account workflows", async ({page}) => {
+  await expect(page.locator(".wf-tag")).toHaveText("Builder");
+  await expect(page.getByRole("link", { name: "KadrDeck home" })).toHaveAttribute("href", "/");
+  await expect(page.locator(".wf-intro")).toContainText("Drafts stay in this browser.");
+  await expect(button(page, "Text to video · MOCK")).toBeVisible();
+  await page.setViewportSize({width: 320, height: 800});
+  await expect(page.locator(".wf-intro")).toContainText("Saved video workflows belong to this account.");
+  await expect(page.getByRole("link", { name: "Saved video workflows" })).toHaveAttribute("href", "?view=video");
+  await button(page, "Menu").press("Enter");
+  await expect(page.getByRole("link", { name: "KadrDeck home" })).toBeVisible();
+  expect(audits.get(page)).toEqual([]);
+});
