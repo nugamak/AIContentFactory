@@ -13,7 +13,10 @@ The screenshots below come from the installed Windows build at `9ba0a194` using 
 
 ## Start once, then follow the job
 
-Verify the account, prompt, version and model. Confirm one MOCK run. Choose **Run now**, or enable **Schedule for later**, check the displayed time zone and use **Schedule run**. Keep the application running. The selected time is the earliest start.
+Verify the account, prompt, version and model. Choose one option and keep the application running.
+
+- To start immediately, check **I confirm one MOCK run** and choose **Run now**.
+- To start later, enable **Schedule for later** and enter a date and time in the displayed time zone. Then check **I confirm one MOCK run** and choose **Schedule run**. Editing the time clears confirmation. The selected time is the earliest start.
 
 | Saved version after scheduling | Same job after cancellation |
 | --- | --- |
