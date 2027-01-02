@@ -79,7 +79,14 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     const url = "/a/food/creative-library?plan="+plan+"&version=";
     await expect(page).toHaveURL(url+"1");
     const shot = (n:number) => materials.getByRole("button").nth(n-1);
-    await shot(2).press("Enter");
+    const selectShot = async (n:number) => {
+      // The pinned URL can change before the library refresh unlocks the editor.
+      const button = shot(n);
+      await expect(button).toBeEnabled();
+      await button.press("Enter");
+      await expect(button).toHaveAttribute("aria-pressed","true");
+    };
+    await selectShot(2);
     const action = page.getByLabel(t("Главное действие","Main action"), {exact:true});
     const original = await action.inputValue();
     await action.fill(t("Повернуть чашку к свету.", "Turn the cup towards the light."));
@@ -104,7 +111,7 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
       await page.screenshot({path:testInfo.outputPath(`materials-${lang}-${width}.png`), animations:"disabled"});
     }
     await action.fill(original);
-    await shot(3).press("Enter");
+    await selectShot(3);
     await page.getByRole("button",{name:t("Убрать кадр","Remove shot")}).click();
     await expect(impact).toHaveText(t("Убраны кадры из версии v1 · 3","Removed shots from v1 · 3"));
     await expect(prop).toContainText(shots+"1, 2");
@@ -126,7 +133,7 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     // Apply a style to the second shot only. Saving must not jump to the first shot.
     const version = field(t("Версия","Version"));
     const styleSelect = page.locator('.creative-panel select:has(option[value="style.titles"])');
-    await shot(2).press("Enter");
+    await selectShot(2);
     const initialStyle = await styleSelect.inputValue();
     expect(initialStyle).not.toBe("style.titles");
     await page.getByRole("navigation",{name:t("Разделы библиотеки","Library sections")})
@@ -188,7 +195,7 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     await page.reload();
     await expect(version).toHaveValue("1");
     await summary.press("Enter");
-    await shot(2).press("Enter");
+    await selectShot(2);
     await expect(styleSelect).toHaveValue(initialStyle);
     const newBoard=page.getByRole("button",{name:t("Новая раскадровка","New storyboard")});
     await newBoard.press("Enter");
@@ -199,7 +206,7 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     await expect(page).toHaveURL(url+"2");
     await expect(version).toHaveValue("2");
     await summary.press("Enter");
-    await shot(2).press("Enter");
+    await selectShot(2);
     await expect(styleSelect).toHaveValue("style.titles");
     // Choose the saved board as soon as the blank editor accepts input.
     // A normal Playwright action can miss the interval between history.replaceState
