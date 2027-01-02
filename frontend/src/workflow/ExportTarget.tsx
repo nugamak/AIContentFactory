@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clapperboard } from "lucide-react";
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { api } from "../api/client";
 import { Button, ButtonLink } from "../components/primitives";
 import { accountPath } from "../layout/AccountContext";
@@ -52,7 +52,15 @@ export function CheckAgain({busy, retry, check}: {busy:boolean; retry:RetryFocus
 export function ResultLink({retry,inline,...props}: React.ComponentProps<typeof ButtonLink> & {retry?:RetryFocus;inline?:boolean}) {
   const { key, page, remember } = useRememberResult();
   const back = useNavigationType() === "POP";
-  const record = (e: React.MouseEvent<HTMLAnchorElement>) => remember(e,props.to);
+  const navigate = useNavigate();
+  const record = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    remember(e,props.to);
+    // Only the unmodified keyboard handoff requests focus. Preserve the export origin.
+    if (e.defaultPrevented || e.detail !== 0 || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+        !props.to.includes("/review?") || !props.to.includes("&exportMaster=")) return;
+    e.preventDefault();
+    navigate(props.to, { state: { ...Object(props.state), focusMaster: props.to } });
+  };
   const restore = (link: HTMLAnchorElement | null) => {
     restoreRetry(link,retry);
     const departure = departures.get(page);
