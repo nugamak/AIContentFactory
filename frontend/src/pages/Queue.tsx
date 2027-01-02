@@ -246,10 +246,9 @@ function JobRow({ job, refreshQueue, toast, cancelError, pipeline, accountName, 
     if (!job.account_id || !CANCELLABLE.includes(job.state)) return;
     setChecking(false);
     let active = true;
-    const stop = listenForCancellation(job.account_id, job.id, () => {
+    const stop = listenForCancellation(job.account_id, job.id, () => setChecking(true), () => {
       // Unmount an armed confirmation immediately. There is data for this
       // row, so refetch cancels an older in-flight list request.
-      setChecking(true);
       void refreshQueue().finally(() => { if (active) setChecking(false); });
     });
     return () => { active = false; stop(); };

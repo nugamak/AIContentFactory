@@ -27,20 +27,39 @@ export function notifyJobCancelled(accountId: string | null, jobId: string) {
 
 export function notifyLaunch(accountId: string, doc: string) {
   notify("launch", accountId, doc);
+  // A direct link still reading its first response does not know the doc yet.
+  notify("launch", accountId, "");
 }
 
-function listen(kind: EventKind, accountId: string, id: string, refresh: () => void) {
+function listen(kind: EventKind, accountId: string, id: string, refresh: () => void, includeHidden = false) {
   const receiver = channel(kind, accountId, id);
   if (receiver) receiver.onmessage = event => {
-    if (event.data !== senderId && document.visibilityState === "visible") refresh();
+    if (event.data !== senderId && (includeHidden || document.visibilityState === "visible")) refresh();
   };
   return () => receiver?.close();
 }
 
-// The queue already refreshes its visible list on return. Do not start a
-// separate focus request per job.
-export function listenForCancellation(accountId: string, jobId: string, refresh: () => void) {
-  return listen("cancel", accountId, jobId, refresh);
+export function listenDuringLaunchRead(accountId: string, mark: () => void) {
+  return listen("launch", accountId, "", mark, true);
+}
+
+export function listenForCancellation(accountId: string, jobId: string, disarm: () => void, refresh: () => void) {
+  // Disarm a hidden confirmation immediately, but wait for visibility before
+  // fetching. Rows without a matching hint do not add a focus request.
+  const resume = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", resume);
+    refresh();
+  };
+  const stop = listen("cancel", accountId, jobId, () => {
+    disarm();
+    if (document.visibilityState === "visible") resume();
+    else document.addEventListener("visibilitychange", resume);
+  }, true);
+  return () => {
+    document.removeEventListener("visibilitychange", resume);
+    stop();
+  };
 }
 
 export function watchJobUpdates(accountId: string, id: string, refresh: () => void, kind: EventKind = "cancel") {

@@ -3,7 +3,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import { notifyLaunch, watchJobUpdates } from "../api/jobUpdates";
+import { listenDuringLaunchRead, notifyLaunch, watchJobUpdates } from "../api/jobUpdates";
 import type { Account } from "../api/types";
 import { Button, ButtonLink, Card, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -333,8 +333,16 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
       const writes = client.getMutationCache().findAll({
         mutationKey:["muse",account.slug,account.id],status:"pending",
       });
-      const d = checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
-      return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
+      const read = async () => checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
+      let peer = false;
+      const stop = listenDuringLaunchRead(account.id,()=>{peer=true;});
+      try {
+        const first = await read();
+        // A signal during the initial GET can predate our document listener.
+        // Confirm only this version, once, and never retry a write.
+        const d = peer && !first.job_id && !signal.aborted ? await read() : first;
+        return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
+      } finally { stop(); }
     }});
   const {refetch} = detail;
   const waitingDoc = detail.isSuccess && !detail.data.d.job_id ? detail.data.d.doc : null;

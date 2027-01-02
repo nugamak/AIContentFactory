@@ -704,9 +704,13 @@ for (const language of ["ru", "en"]) {
   });
 }
 
-test("Video workflow · sibling tabs reread a launch and disarm the queue",async ({page,context})=>{
+for(const hidden of [false,true]) test("Video workflow · sibling tabs reread a launch and disarm the queue"+
+    (hidden?" after return":""),async ({page,context})=>{
   const {fixtures,account}=videoFixtures("en");
   const path=endpoint+"/"+id, cancel="/api/queue/jobs/"+job+"/cancel";
+  const opening=hidden?null:await context.newPage();
+  let delayed=false, deliver!:()=>void;
+  const emptyDetail=new Promise<void>(resolve=>{deliver=resolve;});
   const version={id,doc,sha256,flow_id:"flow",revision:1,connection_id:muse.id,prompt,account_id:account.id,
     connection:muse,timezone,graph:{flow_id:"flow",revision:1,nodes:[{kind:"idea",note:prompt}]}};
   const task={id:job,stage:"creative.studio.muse_mock",resource_class:"CPU",state:"QUEUED",account_id:account.id,
@@ -725,6 +729,11 @@ test("Video workflow · sibling tabs reread a launch and disarm the queue",async
       else return route.abort();
       return route.abort("connectionreset");
     }
+    if(url===path && !delayed && req.frame().page()===opening){
+      delayed=true;
+      await emptyDetail;
+      return route.fulfill({json:{...version,job_id:null,local_at:null,scheduled_at:null}});
+    }
     if(url===path)return route.fulfill({json:{...version,job_id:launched?job:null,local_at:launched?local:null,
       scheduled_at:launched?"2099-12-30T14:58:00Z":null}});
     if(url===root+"/studio/muse/"+doc)return route.fulfill({json:{id:doc,job_id:job,account_id:account.id,mode:"MOCK",phase:"QUEUED",state:task.state}});
@@ -738,6 +747,10 @@ test("Video workflow · sibling tabs reread a launch and disarm the queue",async
   const peer=await context.newPage();
   await page.goto(target);
   await expect(page.getByLabel("I confirm one MOCK run")).toBeVisible();
+  if(opening){
+    await opening.goto(target);
+    await expect.poll(()=>delayed).toBe(true);
+  }
   await peer.goto(target);
   await peer.getByLabel("Schedule for later").check();
   await peer.getByLabel("Start time").fill(local);
@@ -746,6 +759,11 @@ test("Video workflow · sibling tabs reread a launch and disarm the queue",async
   await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
   const jobLink=page.getByRole("link",{name:"Open job"});
   await expect(jobLink).toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+  deliver();
+  if(opening){
+    await expect(opening.getByRole("link",{name:"Open job"})).toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+    await opening.close();
+  }
   await jobLink.click();
   await peer.goto("/queue?account=gaming&job="+job);
   const cancelButton=(p:typeof page)=>p.getByRole("button",{name:"Cancel",exact:true});
@@ -755,8 +773,19 @@ test("Video workflow · sibling tabs reread a launch and disarm the queue",async
     await expect.poll(()=>held).toBe(true);
     await cancelButton(page).press("Enter");
     await expect(page.getByRole("group",{name:"Cancel job?"})).toBeVisible();
+    if(hidden)await page.evaluate(()=>{
+      Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
     await cancelButton(peer).press("Enter");
     await peer.getByRole("group",{name:"Cancel job?"}).getByRole("button",{name:"Cancel job"}).press("Enter");
+    if(hidden){
+      await expect(page.getByRole("group",{name:"Cancel job?"})).toHaveCount(0);
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,"visibilityState");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    }
     await expect(page.locator('tbody > tr:has(button[aria-expanded]) [title="CANCELLED"]')).toBeVisible();
     await expect(page.getByRole("group",{name:"Cancel job?"})).toHaveCount(0);
   }finally{release();}
