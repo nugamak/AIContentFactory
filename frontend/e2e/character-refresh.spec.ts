@@ -219,7 +219,8 @@ test("FIXTURE a delayed character save updates the picker without changing a new
   expect(log.problems).toEqual([]);
 });
 
-test("FIXTURE a denied storyboard refresh hides and then restores only the local new character",async ({page})=>{
+for(const uncertain of [false,true]) test("FIXTURE a denied storyboard refresh hides and then restores only the local new character"+
+    (uncertain?" · unconfirmed save":""),async ({page})=>{
   const {log,save}=await setup(page);
   await save.press("Enter");
   const panel=people(page);
@@ -229,6 +230,16 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await panel.getByLabel("Character name").fill("Second draft");
   await panel.getByLabel("Local voice").selectOption("piper-denis-ru/1");
 
+  let unconfirmedPath="";
+  if(uncertain){
+    await page.route("**/creative-library/characters/*",route=>{
+      const url=new URL(route.request().url());
+      unconfirmedPath=url.pathname+url.search;
+      return route.abort("connectionreset");
+    },{times:1});
+    await save.press("Enter");
+    await expect(panel.getByRole("button",{name:"Check version · v1"})).toBeVisible();
+  }
   let plan:Summary|undefined;
   await page.route("**/creative-library/plans/*",route=>{
     const req=route.request(), url=new URL(req.url()), draft=req.postDataJSON();
@@ -266,6 +277,15 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await expect(panel.getByLabel("Saved characters")).toHaveValue("");
   await expect(panel.getByLabel("Character name")).toHaveValue("Second draft");
   await expect(panel.getByLabel("Local voice")).toHaveValue("piper-denis-ru/1");
+  if(uncertain){
+    await expect(save).toBeDisabled();
+    const id=unconfirmedPath.split("?")[0]!.split("/").at(-1)!;
+    expect(id).not.toBe(log.actor.id);
+    const lookup=root+"/documents/character/"+id+"?version=1";
+    await page.route("**"+lookup,route=>route.fulfill({status:404,json:{detail:{code:"DOCUMENT_NOT_FOUND",message:"Missing"}}}));
+    await panel.getByRole("button",{name:"Check version · v1"}).press("Enter");
+    await expect(save).toBeEnabled();
+  }
   await page.locator(".acct-select__control").selectOption("food");
   await expect(page).toHaveURL("/a/food/creative-library");
   await nav.getByRole("button",{name:"Characters",exact:true}).click();
@@ -422,5 +442,49 @@ for(const lang of ["ru","en"] as const) {
     await expect(dialog).toHaveCount(0);
     expect(log.writes).toHaveLength(1);
     expect(log.problems).toEqual([]);
+  });
+}
+
+for(const result of ["recorded","missing","different","denied"] as const) {
+  test("FIXTURE character acknowledgement · "+result,async({page})=>{
+    const {log,save}=await setup(page);
+    const panel=people(page), field=panel.getByLabel("Character name");
+    let puts=0, reads=0, id="", attempt:Person;
+    await field.fill("  Lead  ");
+    await page.route("**"+root+"/characters/**",route=>{
+      puts++;
+      id=new URL(route.request().url()).pathname.split("/").at(-1)!;
+      attempt=route.request().postDataJSON();
+      return result==="different"?route.fulfill({body:"{"}):route.abort();
+    });
+    await page.route("**"+root+"/documents/character/**",route=>{
+      expect(route.request().method()).toBe("GET");
+      const url=new URL(route.request().url());
+      expect(url.pathname+url.search).toBe(root+"/documents/character/"+id+"?version=1");
+      reads++;
+      if(result==="missing"||result==="denied")return route.fulfill({status:404,
+        json:{detail:{code:result==="missing"?"DOCUMENT_NOT_FOUND":"ACCOUNT_NOT_FOUND",message:"PRIVATE"}}});
+      return route.fulfill({json:{id,version:1,sha256:"e".repeat(64),payload:{...attempt,name:"Lead",
+        traits:result==="different"?{iris_pattern:"green"}:{}}}});
+    });
+    await save.press("Enter");
+    const verify=panel.getByRole("button",{name:/Check version/});
+    await expect(verify).toBeFocused();
+    await expect(save).toBeDisabled();
+    await expect(panel.getByRole("status")).not.toContainText("factory serve");
+    expect(reads).toBe(0);
+    await page.keyboard.down("Enter");await page.keyboard.down("Enter");await page.keyboard.up("Enter");
+    if(result==="recorded"){
+      await expect(panel.getByRole("status")).toContainText("Character v1 saved");
+      await expect(field).toHaveValue("Lead");
+      await expect(field).toBeDisabled();
+    }else{
+      await expect(panel.getByRole("status")).toContainText(result==="different"?"differs":result==="missing"?"not found":"Could not check");
+      await expect(field).toHaveValue("  Lead  ");
+      if(result==="denied")await expect(save).toBeDisabled();
+      else await expect(save).toBeEnabled();
+    }
+    await expect(panel).not.toContainText("PRIVATE");
+    expect(puts).toBe(1);expect(reads).toBe(1);expect(log.problems).toEqual([]);
   });
 }
