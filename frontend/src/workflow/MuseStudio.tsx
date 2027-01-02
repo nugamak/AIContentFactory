@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Clock3, Server, Workflow } from "lucide-react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { notifyLaunch } from "../api/jobUpdates";
 import { api, ApiError } from "../api/client";
 import { Badge, Button, ButtonLink, Callout, Card } from "../components/primitives";
@@ -119,6 +119,41 @@ export function MuseConnection() {
   </div>;
 }
 
+type TestInput = { prompt: string; scenario: string };
+
+function NewTest({ inputKey, promptBox, busy, options, onEdit, onSave }: {
+  inputKey: string[]; promptBox: React.RefObject<HTMLTextAreaElement | null>; busy: boolean;
+  options: string[][]; onEdit: () => void; onSave: (input: TestInput, keyboard: boolean) => void;
+}) {
+  const { lang } = useI18n();
+  const client = useQueryClient();
+  const [input, setInput] = useState(() => client.getQueryData<TestInput & { uncertain?: boolean }>(inputKey) ??
+    { prompt: "", scenario: "normal" });
+  function edit(change: Partial<TestInput>) {
+    const next = { ...input, ...change, uncertain: false };
+    setInput(next);
+    client.setQueryData(inputKey, next);
+    onEdit();
+  }
+  return <>
+    {input.uncertain && <p role="alert">{lang === "ru" ? "Сохранение не подтверждено. Проверьте список версий." :
+      "Save not confirmed. Check saved versions."}</p>}
+    <label className="stack">{lang === "ru" ? "Описание нового теста" : "New test prompt"}
+      <textarea ref={promptBox} className="input" rows={3} maxLength={240} value={input.prompt}
+        disabled={busy} onChange={e => edit({ prompt: e.target.value })} />
+    </label>
+    <label className="stack">{lang === "ru" ? "Сценарий проверки" : "Test scenario"}
+      <select className="input" value={input.scenario} disabled={busy} onChange={e => edit({ scenario: e.target.value })}>
+        {options.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </label>
+    <p className="muted">{lang === "ru" ? "Сохраните версию. На следующем экране запустите тест и дождитесь ссылки на Review." :
+      "Save the version, then start the test on the next screen and wait for the Review link."}</p>
+    <div><Button disabled={!input.prompt.trim() || busy} variant="primary" onClick={e => onSave(input, e.detail === 0)}>
+      {lang === "ru" ? "Сохранить версию" : "Save version"}</Button></div>
+  </>;
+}
+
 export function MuseStudio({ slug, name, doc, serverMode }: {
   slug: string; name: string; doc: string | null; serverMode: boolean;
 }) {
@@ -126,8 +161,11 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const t = (ru: string, en: string) => lang === "ru" ? ru : en;
   const { accounts, account } = useCurrentAccount();
   const navigate = useNavigate();
-  const [prompt, setPrompt] = useState("");
-  const [scenario, setScenario] = useState("normal");
+  const client = useQueryClient();
+  const location = useLocation();
+  const navigation = useNavigationType();
+  const focusSaved = useRef(!!doc && navigation === "PUSH" && location.state?.savedTest === doc);
+  const reviewStart = useRef<HTMLParagraphElement>(null);
   const [serverId, setServerId] = useState<string | null>(null);
   const base = root(slug);
   const target = base + "/" + encodeURIComponent(doc ?? "");
@@ -173,8 +211,19 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const servers = list?.servers ?? [];
   const selected = servers.find(s => s.id === serverId) ?? (serverId === null && servers.length === 1 ? servers[0] : undefined);
   const history = list?.plans.filter(p => validDoc(p.id) && (p.server_id != null) === server) ?? [];
+  // Only a freshly verified list can mount the form. Never share prompts between profiles.
+  const inputKey = ["muse-input", slug, account?.id ?? "", server ? "server" : "muse",
+    server ? selected?.id ?? "" : "", server ? selected?.model ?? "" : ""];
+  const saveKey = ["save", ...inputKey];
+  const saving = useIsMutating({ mutationKey: saveKey, exact: true }) > 0;
+  const onForm = useRef(false);
+  useLayoutEffect(() => {
+    onForm.current = true;
+    return () => { onForm.current = false; };
+  }, []);
   const save = useMutation({
-    mutationFn: async () => {
+    mutationKey: saveKey, retry: false,
+    mutationFn: async ({ prompt, scenario }: TestInput) => {
       const profile = server ? selected?.id : undefined;
       if (server && !profile) throw new Error("SERVER_PROFILE_MISSING");
       const saved = await api<{ id: string; payload: { account_id: string; server_id?: string } }>(
@@ -183,14 +232,32 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
         throw new ApiError(409, "MUSE_WORKFLOW_CHANGED", "MUSE_WORKFLOW_CHANGED");
       return saved;
     },
+    onSuccess: () => client.removeQueries({ queryKey: inputKey, exact: true }),
+    onSettled: async (_, error, input) => {
+      if (!error && onForm.current) return; // Normal success opens the exact saved version.
+      if (error && !onForm.current) client.setQueryData(inputKey, { ...input, uncertain: true });
+      // Returning before the POST settles can start a list read that predates the save.
+      const filter = { queryKey: ["muse", slug], exact: true };
+      await client.cancelQueries(filter);
+      await client.invalidateQueries(filter);
+    },
   });
-  // This navigation belongs to the mounted form. A late save must not undo an account switch.
-  const saveHere = () => save.mutate(undefined, {
-    onSuccess: saved => navigate(studio(slug, server) + "&doc=" + saved.id),
-    onError: () => void plans.refetch(),
-  });
+  // The cache follows the write. Navigation belongs only to the still-mounted form.
+  const saveHere = (input: TestInput, keyboard: boolean) => {
+    if (client.isMutating({ mutationKey: saveKey, exact: true })) return;
+    save.mutate(input, {
+      onSuccess: saved => navigate(studio(slug, server) + "&doc=" + saved.id,
+        { state: keyboard ? { savedTest: saved.id } : null }),
+    });
+  };
+  useLayoutEffect(() => {
+    if (!focusSaved.current || !row) return;
+    focusSaved.current = false;
+    if (row.mode === "MOCK" && !row.job_id && document.visibilityState === "visible" &&
+        (document.activeElement === document.body || document.activeElement?.id === "main"))
+      reviewStart.current?.focus();
+  }, [row]);
   // A return via the saved list mounts a new form while the previous POST may still be pending.
-  const client = useQueryClient();
   const action = {
     mutationKey: documentKey, retry: false,
     onSettled: async () => {
@@ -315,18 +382,10 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
               saved={setServerId} refresh={() => void plans.refetch()} />}
             {selected && <ServerIdentity server={selected} />}
           </>}
-          {!doc && (server ? selected : list?.connected) && <>
-            <label className="stack">{t("Описание нового теста", "New test prompt")}
-              <textarea ref={promptBox} className="input" rows={3} maxLength={240} value={prompt} disabled={save.isPending} onChange={e => { setPrompt(e.target.value); if (save.isError) save.reset(); }} />
-            </label>
-            <label className="stack">{t("Сценарий проверки", "Test scenario")}
-              <select className="input" value={scenario} disabled={save.isPending} onChange={e => setScenario(e.target.value)}>
-                {options.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <div><Button disabled={!prompt.trim() || save.isPending} variant="primary" onClick={saveHere}>
-              {t("Сохранить версию", "Save version")}</Button></div>
-          </>}
+          {!doc && (server ? selected : list?.connected) && (saving && !save.isPending ?
+            <p role="status">{t("Ждём подтверждения сохранения…", "Waiting for save confirmation…")}</p> :
+            <NewTest key={JSON.stringify(inputKey)} inputKey={inputKey} promptBox={promptBox} busy={save.isPending}
+              options={options} onEdit={() => { if (save.isError) save.reset(); }} onSave={saveHere} />)}
           {doc && <div><ButtonLink to={studio(slug, server)}>{external || !row ? t("Сохранённые версии", "Saved versions") :
             server ? t("Тесты сервера", "Server tests") :
             t("Все тесты аккаунта", "All account tests")}</ButtonLink></div>}
@@ -339,7 +398,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
           {pending && <p role="status">{t("Ждём подтверждения. Повторять действие не нужно.",
             "Waiting for confirmation. No need to retry.")}</p>}
           {!row.job_id ? <>
-            <p>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
+            <p tabIndex={-1} ref={reviewStart}>{t("Запуск подтверждает использование собственного тестового сигнала для локальной проверки.",
               "Starting confirms the use of the locally generated test signal for this rehearsal.")}</p>
             <div><Button variant="primary" disabled={busy || !!startError}
               onClick={() => submit(() => start.mutate(row.sha256))}>
