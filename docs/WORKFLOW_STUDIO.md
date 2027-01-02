@@ -1,5 +1,7 @@
 # Account-aware Workflow Studio
 
+For the installed application, follow the [offline video walkthrough with screenshots](OFFLINE_VIDEO_WALKTHROUGH.md).
+
 **Recommendation — an opt-in planning surface.** Keep the existing editors and runtime as the execution and approval authorities. Test whether a user can get to a useful storyboard with one task choice, a brief and a check. A graph may be technically connected while rights, adapters or budget still prevent execution.
 
 Reviewed against [main at 6cb624c](https://github.com/nugamak/AIContentFactory/commit/6cb624c973cdb34d29491c1fc0daf4b4d489928f), including the integrated glass sidebar. Entry points are `/workflow-studio` and `/a/:slug/workflow-studio`. A valid account is required. The former uses the existing account redirect. The latter is lazy, outside `AppShell` and inside the existing `AccountProvider` and `AccountScope`. There is no change to default navigation, landing, server, worker or publication code.
