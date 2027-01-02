@@ -35,6 +35,61 @@ function videoFixtures(language: string) {
   return {fixtures, account, workflows};
 }
 
+for (const [language,move] of [["ru",false],["en",false],["en",true]] as const) {
+  test("Video workflow · keyboard from Providers to the first simulator prompt · "+language+(move?" · keep focus":""), async ({page})=>{
+    const ru=language==="ru";
+    const accounts=await (await page.request.get("/api/accounts")).json();
+    const account=accounts.find((a:{slug:string})=>a.slug==="gaming");
+    const path=root+"/studio/muse";
+    const posts:string[]=[];
+    let connected=false,release!:()=>void;
+    const pending=new Promise<void>(resolve=>{release=resolve});
+    await page.setViewportSize({width:320,height:900});
+    await page.addInitScript(lang=>localStorage.setItem("aicf.lang",lang),language);
+    await page.route("**/api/**",async route=>{
+      const req=route.request(), key=new URL(req.url()).pathname;
+      if(req.method()!=="GET"){
+        posts.push(req.method()+" "+key);
+        if(key!==path+"/connect")return route.abort();
+        await pending;
+        connected=true;
+        return ru ? route.abort("connectionreset") : route.fulfill({json:{}});
+      }
+      if(key===path)return route.fulfill({json:{account_id:account.id,mode:"MOCK",connected,plans:[]}});
+      if(key==="/api/ui/preferences")return route.fulfill({json:{language}});
+      return route.continue();
+    });
+    await page.goto("/");
+    await page.locator('.studio-start a[href="/providers"]').press("Enter");
+    await page.getByRole("link",{name:"Muse · Gaming",exact:true}).press("Enter");
+    const button=page.getByRole("button",{name:ru?"Подключить имитацию":"Connect simulator"});
+    const accountField=page.locator("main .export-heading select");
+    const prompt=page.getByLabel(ru?"Описание нового теста":"New test prompt",{exact:true});
+    await button.press("Enter");
+    await expect(button).toBeDisabled();
+    if(move)await accountField.focus();
+    release();
+    await expect(prompt).toBeEditable();
+    if(move){
+      await expect(accountField).toBeFocused();
+      expect(posts).toEqual(["POST "+path+"/connect"]);
+      return;
+    }
+    await expect(prompt).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(accountField).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator("main nav a").last()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".wf-intro button").filter({hasText:"MOCK"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.goto(studio+"?view=muse");
+    await expect(prompt).toBeVisible();
+    await expect(prompt).not.toBeFocused();
+    expect(posts).toEqual(["POST "+path+"/connect"]);
+  });
+}
+
 test("Video workflow · unknown current mock model keeps verified history readable only", async ({page, baseURL}) => {
   const { fixtures, account, workflows } = videoFixtures("en");
   const summary = { id, doc, sha256, flow_id:"flow", revision:1, connection_id:"muse", prompt };
@@ -703,3 +758,157 @@ for (const language of ["ru", "en"]) {
     } finally { release(); deliver(); }
   });
 }
+
+for(const hidden of [false,true]) test("Video workflow · sibling tabs reread a launch and disarm the queue"+
+    (hidden?" after return":""),async ({page,context})=>{
+  const {fixtures,account}=videoFixtures("en");
+  const path=endpoint+"/"+id, cancel="/api/queue/jobs/"+job+"/cancel";
+  const opening=hidden?null:await context.newPage();
+  let delayed=false, deliver!:()=>void;
+  const emptyDetail=new Promise<void>(resolve=>{deliver=resolve;});
+  const version={id,doc,sha256,flow_id:"flow",revision:1,connection_id:muse.id,prompt,account_id:account.id,
+    connection:muse,timezone,graph:{flow_id:"flow",revision:1,nodes:[{kind:"idea",note:prompt}]}};
+  const task={id:job,stage:"creative.studio.muse_mock",resource_class:"CPU",state:"QUEUED",account_id:account.id,
+    attempts:0,max_attempts:4,result:null,last_error:null,created_at:"2026-12-01T12:00:00Z",updated_at:"2026-12-01T12:00:00Z"};
+  const writes:string[]=[];
+  let launched=false, hold=false, held=false;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await context.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await context.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url()).pathname;
+    if(req.method()!=="GET"){
+      writes.push(req.method()+" "+url);
+      if(url===path+"/run")launched=true;
+      else if(url===cancel)task.state="CANCELLED";
+      else return route.abort();
+      return route.abort("connectionreset");
+    }
+    if(url===path && !delayed && req.frame().page()===opening){
+      delayed=true;
+      await emptyDetail;
+      return route.fulfill({json:{...version,job_id:null,local_at:null,scheduled_at:null}});
+    }
+    if(url===path)return route.fulfill({json:{...version,job_id:launched?job:null,local_at:launched?local:null,
+      scheduled_at:launched?"2099-12-30T14:58:00Z":null}});
+    if(url===root+"/studio/muse/"+doc)return route.fulfill({json:{id:doc,job_id:job,account_id:account.id,mode:"MOCK",phase:"QUEUED",state:task.state}});
+    if(url==="/api/queue/jobs"){
+      const snapshot={...task};
+      if(hold && !held && req.frame().page()===page){held=true;await pending;}
+      return route.fulfill({json:{jobs:[snapshot],pipeline:[]}});
+    }
+    return route.fulfill(url in fixtures?{json:fixtures[url]}:{status:404,json:{}});
+  });
+  const peer=await context.newPage();
+  await page.goto(target);
+  await expect(page.getByLabel("I confirm one MOCK run")).toBeVisible();
+  if(opening){
+    await opening.goto(target);
+    await expect.poll(()=>delayed).toBe(true);
+  }
+  await peer.goto(target);
+  await peer.getByLabel("Schedule for later").check();
+  await peer.getByLabel("Start time").fill(local);
+  await peer.getByLabel("I confirm one MOCK run").check();
+  await peer.getByRole("button",{name:"Schedule run",exact:true}).press("Enter");
+  await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+  const jobLink=page.getByRole("link",{name:"Open job"});
+  await expect(jobLink).toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+  deliver();
+  if(opening){
+    await expect(opening.getByRole("link",{name:"Open job"})).toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+    await opening.close();
+  }
+  await jobLink.click();
+  await peer.goto("/queue?account=gaming&job="+job);
+  const cancelButton=(p:typeof page)=>p.getByRole("button",{name:"Cancel",exact:true});
+  await expect(cancelButton(page)).toBeEnabled();
+  hold=true;
+  try{
+    await expect.poll(()=>held).toBe(true);
+    await cancelButton(page).press("Enter");
+    await expect(page.getByRole("group",{name:"Cancel job?"})).toBeVisible();
+    if(hidden)await page.evaluate(()=>{
+      Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await cancelButton(peer).press("Enter");
+    await peer.getByRole("group",{name:"Cancel job?"}).getByRole("button",{name:"Cancel job"}).press("Enter");
+    if(hidden){
+      await expect(page.getByRole("group",{name:"Cancel job?"})).toHaveCount(0);
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,"visibilityState");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    }
+    await expect(page.locator('tbody > tr:has(button[aria-expanded]) [title="CANCELLED"]')).toBeVisible();
+    await expect(page.getByRole("group",{name:"Cancel job?"})).toHaveCount(0);
+  }finally{release();}
+  expect(writes).toEqual(["POST "+path+"/run","POST "+cancel]);
+});
+
+for (const burst of [false, true]) test("Video workflow · launch during a repeated empty read" +
+    (burst ? " bounds the checks" : " returns the queued job"), async ({page}) => {
+  const {fixtures, account} = videoFixtures("en");
+  const path = endpoint + "/" + id;
+  const version = {id, doc, sha256, flow_id:"flow", revision:1, connection_id:muse.id, prompt, account_id:account.id,
+    connection:muse, timezone, graph:{flow_id:"flow", revision:1, nodes:[{kind:"idea", note:prompt}]}};
+  const writes:string[] = [];
+  let reads = 0, launched = false;
+  const gates = Array.from({length:burst ? 3 : 2}, () => {
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    return {wait, release};
+  });
+  await page.addInitScript(() => localStorage.setItem("aicf.lang", "en"));
+  await page.route("**/api/**", async route => {
+    const req = route.request(), url = new URL(req.url()).pathname;
+    if (req.method() !== "GET") {
+      writes.push(req.method() + " " + url);
+      return route.abort();
+    }
+    if (url === path) {
+      const snapshot = {...version, job_id:launched ? job : null, local_at:launched ? local : null,
+        scheduled_at:launched ? "2099-12-30T14:58:00Z" : null};
+      await gates[reads++]?.wait;
+      return route.fulfill({json:snapshot});
+    }
+    if (url === root + "/studio/muse/" + doc) return route.fulfill({json:{
+      id:doc, job_id:job, account_id:account.id, mode:"MOCK", phase:"QUEUED", state:"QUEUED"}});
+    return route.fulfill(url in fixtures ? {json:fixtures[url]} : {status:404,json:{}});
+  });
+  try {
+    await page.goto(target);
+    for (const [i, gate] of gates.entries()) {
+      await expect.poll(() => reads).toBe(i + 1);
+      // A different launch wakes the initial read. Our launch then races its confirmation.
+      launched = !burst && i === 1;
+      await page.evaluate(async ([accountId, documentId]) => {
+        for (const key of [documentId, ""]) {
+          const name = "kadrdeck:launch:" + JSON.stringify([accountId, key]);
+          const sender = new BroadcastChannel(name), last = new BroadcastChannel(name);
+          // Wait for delivery to this later listener before releasing the stale GET.
+          await new Promise<void>(resolve => {
+            last.onmessage = () => resolve();
+            sender.postMessage("sibling-hint");
+          });
+          last.close();
+          sender.close();
+        }
+      }, [account.id, i === 0 ? "f".repeat(36) : doc]);
+      gate.release();
+    }
+    if (burst) {
+      await expect(page.getByText("Could not verify the saved version.")).toBeVisible();
+      await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+      expect(reads).toBe(3);
+      launched = true;
+      await page.getByRole("button",{name:"Check status",exact:true}).click();
+    }
+    await expect(page.getByRole("link",{name:"Open job"})).toHaveAttribute("href",
+      "/queue?account=gaming&job=" + job + "&museDoc=" + doc);
+    await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+    expect(reads).toBe(gates.length + 1);
+    expect(writes).toEqual([]);
+  } finally { for (const gate of gates) gate.release(); }
+});

@@ -182,9 +182,15 @@ test("FIXTURE switching accounts cancels an outstanding character list refresh",
   const cancelled=page.waitForEvent("requestfailed",r=>r.url().endsWith(root));
   await save.press("Enter");
   await requested;
-  await page.locator(".acct-select__control").selectOption("food");
-  await expect(page).toHaveURL("/a/food/creative-library");
-  release();
+  // BrowserRouter updates the URL before committing the new account.
+  // Hold the old response through that commit so the test observes a request
+  // still in flight at unmount, not one that raced to completion.
+  const next=page.waitForRequest(r=>r.url().endsWith("/api/accounts/food/creative-library"));
+  try{
+    await page.locator(".acct-select__control").selectOption("food");
+    await expect(page).toHaveURL("/a/food/creative-library");
+    await next;
+  }finally{release();}
   await cancelled;
   await page.locator(".creative-studio nav").getByRole("button",{name:"Characters",exact:true}).click();
   await expect(people(page).getByLabel("Character name")).toHaveValue("");
@@ -213,7 +219,8 @@ test("FIXTURE a delayed character save updates the picker without changing a new
   expect(log.problems).toEqual([]);
 });
 
-test("FIXTURE a denied storyboard refresh hides and then restores only the local new character",async ({page})=>{
+for(const uncertain of [false,true]) test("FIXTURE a denied storyboard refresh hides and then restores only the local new character"+
+    (uncertain?" · unconfirmed save":""),async ({page})=>{
   const {log,save}=await setup(page);
   await save.press("Enter");
   const panel=people(page);
@@ -223,6 +230,16 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await panel.getByLabel("Character name").fill("Second draft");
   await panel.getByLabel("Local voice").selectOption("piper-denis-ru/1");
 
+  let unconfirmedPath="";
+  if(uncertain){
+    await page.route("**/creative-library/characters/*",route=>{
+      const url=new URL(route.request().url());
+      unconfirmedPath=url.pathname+url.search;
+      return route.abort("connectionreset");
+    },{times:1});
+    await save.press("Enter");
+    await expect(panel.getByRole("button",{name:"Check version · v1"})).toBeVisible();
+  }
   let plan:Summary|undefined;
   await page.route("**/creative-library/plans/*",route=>{
     const req=route.request(), url=new URL(req.url()), draft=req.postDataJSON();
@@ -260,6 +277,15 @@ test("FIXTURE a denied storyboard refresh hides and then restores only the local
   await expect(panel.getByLabel("Saved characters")).toHaveValue("");
   await expect(panel.getByLabel("Character name")).toHaveValue("Second draft");
   await expect(panel.getByLabel("Local voice")).toHaveValue("piper-denis-ru/1");
+  if(uncertain){
+    await expect(save).toBeDisabled();
+    const id=unconfirmedPath.split("?")[0]!.split("/").at(-1)!;
+    expect(id).not.toBe(log.actor.id);
+    const lookup=root+"/documents/character/"+id+"?version=1";
+    await page.route("**"+lookup,route=>route.fulfill({status:404,json:{detail:{code:"DOCUMENT_NOT_FOUND",message:"Missing"}}}));
+    await panel.getByRole("button",{name:"Check version · v1"}).press("Enter");
+    await expect(save).toBeEnabled();
+  }
   await page.locator(".acct-select__control").selectOption("food");
   await expect(page).toHaveURL("/a/food/creative-library");
   await nav.getByRole("button",{name:"Characters",exact:true}).click();
@@ -370,3 +396,133 @@ for (const lang of ["ru","en"] as const) {
     expect(log.problems).toEqual([]);
   });
 }
+
+for(const lang of ["ru","en"] as const) {
+  test("FIXTURE keep or discard a character draft · "+lang, async ({page})=>{
+    const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+    const log=await fixture(page,lang);
+    await page.setViewportSize({width:lang==="ru"?320:1440,height:850});
+    await page.goto("/a/gaming/creative-library?tab=character");
+    const panel=people(page), name=panel.getByLabel(t("Имя персонажа","Character name"));
+    const action=(ru:string,en:string)=>panel.getByRole("button",{name:t(ru,en),exact:true});
+    const create=action("Создать персонажа","Create character");
+    const select=panel.getByLabel(t("Сохранённые персонажи","Saved characters"));
+    await name.fill("Lead");
+    await action("Сохранить версию персонажа","Save character version").click();
+    await expect(select).toHaveValue(log.actor.id);
+    await create.click();
+    await name.fill("Unfinished");
+    const dialog=page.getByRole("dialog"), keep=dialog.getByRole("button").first(), discard=dialog.getByRole("button").last();
+    await create.press("Enter");
+    await expect(keep).toBeFocused();
+    await keep.press("Escape");
+    await expect(create).toBeFocused();
+    await expect(name).toHaveValue("Unfinished");
+    const reads=log.reads;
+    await select.selectOption(log.actor.id);
+    await expect(keep).toBeFocused();
+    await keep.press("Enter");
+    await expect(select).toBeFocused();
+    await expect(name).toHaveValue("Unfinished");
+    await expect(select).toHaveValue("");
+    expect(log.reads).toBe(reads);
+    await select.selectOption(log.actor.id);
+    await discard.press("Enter");
+    await expect(name).toHaveValue("Lead");
+    await action("Новая версия персонажа","New character version").click();
+    await panel.locator("summary").filter({hasText:t("Референсы и права","References and rights")}).click();
+    const file=panel.getByLabel(t("Локальный файл","Local file"));
+    await file.setInputFiles({name:"local.png",mimeType:"image/png",buffer:Buffer.from("fixture")});
+    await create.click();
+    await keep.click();
+    await expect(file).toHaveValue(/local.png$/);
+    await create.click();
+    await discard.click();
+    await expect(name).toHaveValue("");
+    await expect(dialog).toHaveCount(0);
+    expect(log.writes).toHaveLength(1);
+    expect(log.problems).toEqual([]);
+  });
+}
+
+for(const result of ["recorded","missing","different","denied"] as const) {
+  test("FIXTURE character acknowledgement · "+result,async({page})=>{
+    const {log,save}=await setup(page);
+    const panel=people(page), field=panel.getByLabel("Character name");
+    let puts=0, reads=0, id="", attempt:Person;
+    await field.fill("  Lead  ");
+    await page.route("**"+root+"/characters/**",route=>{
+      puts++;
+      id=new URL(route.request().url()).pathname.split("/").at(-1)!;
+      attempt=route.request().postDataJSON();
+      return result==="different"?route.fulfill({body:"{"}):route.abort();
+    });
+    await page.route("**"+root+"/documents/character/**",route=>{
+      expect(route.request().method()).toBe("GET");
+      const url=new URL(route.request().url());
+      expect(url.pathname+url.search).toBe(root+"/documents/character/"+id+"?version=1");
+      reads++;
+      if(result==="missing"||result==="denied")return route.fulfill({status:404,
+        json:{detail:{code:result==="missing"?"DOCUMENT_NOT_FOUND":"ACCOUNT_NOT_FOUND",message:"PRIVATE"}}});
+      return route.fulfill({json:{id,version:1,sha256:"e".repeat(64),payload:{...attempt,name:"Lead",
+        traits:result==="different"?{iris_pattern:"green"}:{}}}});
+    });
+    await save.press("Enter");
+    const verify=panel.getByRole("button",{name:/Check version/});
+    await expect(verify).toBeFocused();
+    await expect(save).toBeDisabled();
+    await expect(panel.getByRole("status")).not.toContainText("factory serve");
+    expect(reads).toBe(0);
+    await page.keyboard.down("Enter");await page.keyboard.down("Enter");await page.keyboard.up("Enter");
+    if(result==="recorded"){
+      await expect(panel.getByRole("status")).toContainText("Character v1 saved");
+      await expect(field).toHaveValue("Lead");
+      await expect(field).toBeDisabled();
+    }else{
+      await expect(panel.getByRole("status")).toContainText(result==="different"?"differs":result==="missing"?"not found":"Could not check");
+      await expect(field).toHaveValue("  Lead  ");
+      if(result==="denied")await expect(save).toBeDisabled();
+      else await expect(save).toBeEnabled();
+    }
+    await expect(panel).not.toContainText("PRIVATE");
+    expect(puts).toBe(1);expect(reads).toBe(1);expect(log.problems).toEqual([]);
+  });
+}
+
+for(const lang of ["ru","en"] as const) test("FIXTURE storyboard replacement preserves work on a failed read · "+lang,async({page})=>{
+  const log=await fixture(page,lang);
+  const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+  const id="9d1571e1-be21-48f5-986b-75fcf2d10b3e";
+  let reads=0;
+  await page.route("**"+root,route=>route.fulfill({json:library([{id,kind:"plan",name:"Sample",version:2}])}));
+  await page.route("**"+root+"/documents/plan/"+id,route=>{
+    reads++;return route.fulfill({status:503,json:{detail:"unavailable"}});
+  });
+  await page.setViewportSize({width:320,height:820});
+  await page.goto("/a/gaming/creative-library");
+  await page.locator(".creative-studio nav").getByRole("button",{name:t("Раскадровка","Storyboard"),exact:true}).press("Enter");
+  const title=page.getByLabel(t("Название ролика","Video title"),{exact:true});
+  const saved=page.getByLabel(t("Сохранённые раскадровки","Saved storyboards"));
+  const create=page.getByRole("button",{name:t("Новая раскадровка","New storyboard")});
+  const dialog=page.getByRole("dialog");
+  const discard=dialog.getByRole("button",{name:t("Отбросить изменения","Discard changes")});
+  await title.fill("First draft");
+  await saved.selectOption(id);
+  await expect(dialog).toBeVisible();
+  expect(reads).toBe(0);
+  await discard.press("Enter");
+  await expect(page.locator(".creative-studio [role=alert]")).toBeVisible();
+  await expect(saved).toHaveValue("");
+  await expect(title).toHaveValue("First draft");
+  await create.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await expect(title).toHaveValue("First draft");
+  await create.press("Enter");
+  await discard.press("Enter");
+  await expect(title).toHaveValue("");
+  expect(reads).toBe(1);
+  expect(log.writes).toEqual([]);
+  expect(log.problems).toEqual([]);
+});

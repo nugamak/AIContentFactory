@@ -3,7 +3,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import { watchJobUpdates } from "../api/jobUpdates";
+import { listenDuringLaunchRead, notifyLaunch, watchJobUpdates } from "../api/jobUpdates";
 import type { Account } from "../api/types";
 import { Button, ButtonLink, Card, JobStateBadge } from "../components/primitives";
 import { useI18n } from "../i18n";
@@ -333,10 +333,35 @@ function Version({account,id,active,t,pin}:Page & {id:string;active:boolean;pin?
       const writes = client.getMutationCache().findAll({
         mutationKey:["muse",account.slug,account.id],status:"pending",
       });
-      const d = checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
-      return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
+      const read = async () => checked(await api<Detail>(path,"GET",undefined,{signal}),account,id);
+      let peer = false;
+      const mark = () => { peer = true; };
+      let stop = listenDuringLaunchRead(account.id, mark);
+      try {
+        let d = await read();
+        if (peer && !d.job_id && !signal.aborted) {
+          // A different launch can invalidate the first snapshot. Once the document
+          // is known, only its own launches can invalidate the confirmation reads.
+          stop();
+          stop = listenDuringLaunchRead(account.id, mark, d.doc);
+          for (let checks = 0; peer && !d.job_id && !signal.aborted; checks++) {
+            // Keep the launch form closed on a noisy channel. Offer a manual GET.
+            if (checks === 2) throw new Error("Unconfirmed video launch");
+            peer = false;
+            d = await read();
+          }
+        }
+        return {d, recheck: !d.job_id && writes.some(write=>write.options.mutationKey?.[3]===d.doc)};
+      } finally { stop(); }
     }});
   const {refetch} = detail;
+  const waitingDoc = detail.isSuccess && !detail.data.d.job_id ? detail.data.d.doc : null;
+  useEffect(()=>{
+    if (!waitingDoc) return;
+    return watchJobUpdates(account.id,waitingDoc,()=>{
+      void refetch({cancelRefetch:true});
+    },"launch");
+  },[account.id,waitingDoc,refetch]);
   const refresh = useCallback(async()=>{await refetch({cancelRefetch:false});},[refetch]);
   if (detail.isPending || detail.isFetching && !detail.isFetchedAfterMount)
     return <p role="status">{t("Загрузка…","Loading…")}</p>;
@@ -445,6 +470,7 @@ function Launch({t,d,path,refresh,busy,plan,slug,recheck}: {
     const timing = later ? {local_at:at,timezone:d.timezone} : {};
     await api<Detail>(path+"/run","POST",{sha256:d.sha256,confirmed:true,max_cost_micros:0,...timing});
   },onSettled:async()=>{
+    notifyLaunch(d.account_id,d.doc);
     const filter = {queryKey:documentKey,exact:true};
     await client.cancelQueries(filter);
     await client.invalidateQueries(filter);

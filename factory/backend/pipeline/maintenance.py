@@ -15,7 +15,7 @@
     terminal run (DECISIONS S2.2-SWEEP); so the run must have no LEASED / RUNNING job, whatever the run's state,
     and the file must be older than the lease timeout.
 * ``sweep_attempt_dirs``: ``data/temp/<job_id>/<token[:8]>`` of S1 and S2 jobs that no held lease owns,
-  plus stale, marked Daily cut directories after their assembly job has finished.
+  plus stale, marked Daily cut directories and, on Windows, verified Studio duplicates after successful handoff.
 * ``close_unleasable_gpu_jobs``: plan §5.5 "GPU job that can never be leased". An ASR job pinned to the GPU that has
   been ready for ``gpu_unleasable_timeout_s`` while the GPU has been CONTINUOUSLY and DEFINITIVELY unavailable for as long is cancelled by the
   system with the marker ``GPU_DISABLED`` (reconcile_serial turns it into the run's FAILED ``GPU_DISABLED``). A GPU
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import stat
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -287,13 +288,22 @@ def _sweep_daily_cut(settings: Settings, job_id: str, attempt: Path) -> int:
         return 0
 
 
+def _attempt_directory(path: Path) -> bool:
+    """Do not list children through symlinks or Windows junctions."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+
+
 def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
-    """Remove stale S1/S2 attempts and scratch from finished Daily assemblies."""
+    """Count attempts cleaned. Studio retains the directory and all recovery metadata."""
     temp = settings.temp_dir
-    if not temp.is_dir():
+    if not _attempt_directory(temp):
         return 0
-    listed = {d.name: [t for t in _isolated_list(d) if t.is_dir()] for d in _isolated_list(temp)
-              if d.is_dir() and ULID_RE.fullmatch(d.name)}             # listed before the database is read
+    listed = {d.name: [t for t in _isolated_list(d) if _attempt_directory(t)] for d in _isolated_list(temp)
+              if ULID_RE.fullmatch(d.name) and _attempt_directory(d)}  # listed before the database is read
     if not listed:
         return 0
     with engine.connect() as conn:
@@ -302,6 +312,13 @@ def sweep_attempt_dirs(settings: Settings, engine: Engine) -> int:
     removed = 0
     for job_id, attempts in listed.items():
         job = jobs.get(job_id)
+        if job is not None and job.stage == "creative.studio.muse_mock" and job.state == JobState.COMPLETED:
+            from factory.backend.pipeline import studio_scratch
+
+            for attempt in attempts:
+                removed += _isolated("studio", job_id, lambda path=attempt: studio_scratch.sweep(
+                    settings, engine, job_id, path))
+            continue
         if job is not None and job.stage == "creative.daily.assembly":
             if job.state in TERMINAL or job.state == JobState.DEAD_LETTER:
                 removed += sum(_sweep_daily_cut(settings, job_id, attempt) for attempt in attempts)
