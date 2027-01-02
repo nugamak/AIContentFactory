@@ -48,6 +48,10 @@ test("four original briefs bind one owned prop and leave the plan for explicit D
     }
     for (const kind of ["own", "sponsor", "affiliate", "creator"]) {
       await page.getByRole("button",{name:"New storyboard"}).click();
+      if(kind==="creator"){
+        await expect(page.getByLabel("Main action",{exact:true})).toHaveValue("Put the page on a support.");
+        await page.getByRole("dialog").getByRole("button",{name:"Discard changes"}).press("Enter");
+      }
       await field("Workflow template").selectOption("original." + kind);
       const goal = page.getByLabel("Video goal");
       await goal.fill("x".repeat(100));

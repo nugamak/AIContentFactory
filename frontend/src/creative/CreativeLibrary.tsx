@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 const FormatBrowser = lazy(() => import("./FormatBrowser").then(m => ({ default: m.FormatBrowser })));
+import { DiscardChanges } from "./DiscardChanges";
 import { ProjectMaterials } from "./ProjectMaterials";
 import { sourceCard } from "./recipes";
 import { CardDetails, OriginalBrief, originalBriefs, RecipeNotes, type LoadedReference } from "./OriginalBrief";
@@ -282,6 +283,26 @@ function Studio({slug}:{slug:string}) {
     setSaved({compiled:row.payload,plan:loaded});
     rememberBoard(row);
   })}
+  type Switch = {picker:HTMLSelectElement; id:string; version?:number} | {picker:HTMLButtonElement};
+  const [leaving,setLeaving]=useState<Switch|null>(null);
+  function openBoard(target:Switch){
+    if("id" in target){
+      loadPlan(target.picker,target.id,target.version);
+      return;
+    }
+    if(params.has("plan")){
+      if(document.activeElement===target.picker)pendingPicker.current=target.picker;
+      rememberBoard();
+    }
+    setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);
+    setStarter("");blankPlan.current=initial();change(blankPlan.current);
+  }
+  function chooseBoard(target:Switch){
+    if(busy || leaving)return;
+    const base=saved?.plan ?? blankPlan.current;
+    if(base===plan || JSON.stringify(base)===JSON.stringify(plan))openBoard(target);
+    else setLeaving(target);
+  }
   const current=plan.shots[position]!;
   const validTimes = plan.shots.every(s => Number.isInteger(s.duration) && s.duration >= 1 && s.duration <= 60);
   const start = plan.shots.slice(0,position).reduce((sum,s) => sum + s.duration, 0);
@@ -338,17 +359,18 @@ function Studio({slug}:{slug:string}) {
     <CreativeCatalog key={account?.id} accountId={account?.id} cards={lib.cards} tab={tab}
       lang={lang} t={t} busy={busy} shotNumber={position+1} onApply={apply}/>
     {tab==="board"&&<fieldset disabled={busy} className="creative-panel"><legend>{t("Раскадровка","Storyboard")}</legend>
-      <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)loadPlan(e.currentTarget,e.target.value)}}><option value="">—</option>
+      <div className="creative-row"><label>{t("Сохранённые раскадровки","Saved storyboards")}<select value={version?planId:""} onChange={e=>{if(e.target.value)chooseBoard({picker:e.currentTarget,id:e.target.value})}}><option value="">—</option>
       {lib.documents.filter(d=>d.kind==="plan").map(d=><option key={d.id} value={d.id}>{d.id===planId && saved ? saved.plan.name : d.name} · v{d.id===planId && version ? version : d.version}</option>)}</select></label>
-      {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>loadPlan(e.currentTarget,planId,Number(e.target.value))}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
-      <button onClick={e=>{
-        if(params.has("plan")){
-          if(document.activeElement===e.currentTarget)pendingPicker.current=e.currentTarget;
-          rememberBoard();
-        }
-        setSaved(null);setPlanId(crypto.randomUUID());setVersion(0);setPosition(0);
-        setStarter("");blankPlan.current=initial();change(blankPlan.current);
-      }}>{t("Новая раскадровка","New storyboard")}</button></div>
+      {version>0&&<label>{t("Версия","Version")}<select value={version} onChange={e=>chooseBoard({picker:e.currentTarget,id:planId,version:Number(e.target.value)})}>{Array.from({length:lib.documents.find(d=>d.id===planId)?.version??version},(_,i)=><option key={i} value={i+1}>v{i+1}</option>)}</select></label>}
+      <button onClick={e=>chooseBoard({picker:e.currentTarget})}>{t("Новая раскадровка","New storyboard")}</button></div>
+      {leaving && <DiscardChanges t={t} message={t(
+        "При переходе несохранённые изменения раскадровки пропадут.",
+        "Switching will discard your unsaved storyboard changes.",
+      )} finish={discard=>{
+        setLeaving(null);
+        leaving.picker.focus({preventScroll:true});
+        if(discard && !busy)openBoard(leaving);
+      }}/>}
       {showStarter &&
         <div className="creative-start">
           <label>{t("Шаблон по задаче", "Workflow template")}<select value={starter} onChange={event=>{setInitialAngle("");setStarter(event.target.value)}}>

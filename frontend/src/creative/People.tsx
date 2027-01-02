@@ -1,3 +1,4 @@
+import { DiscardChanges } from "./DiscardChanges";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref as ReactRef } from "react";
 import { api, ApiError } from "../api/client";
 import type { Library, Message, Person, Ref, Revision, Summary } from "./types";
@@ -75,12 +76,7 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     [editing, busy, version, id, person, unconfirmed]);
   const [basis,setBasis]=useState(blank);
   const [destination,setDestination]=useState<string|null>(null);
-  const promptId=useId();
-  const discardDialog=useRef<HTMLDialogElement>(null);
   const trigger=useRef<HTMLElement|null>(null);
-  useLayoutEffect(()=>{
-    if(destination!==null) discardDialog.current?.showModal();
-  },[destination]);
   function choose(key:string,source:HTMLElement) {
     if(busy || destination!==null)return;
     const dirty=editing && (unconfirmed || JSON.stringify(person)!==JSON.stringify(basis)
@@ -91,7 +87,6 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
     setDestination(key);
   }
   function finishChoice(discard:boolean){
-    discardDialog.current?.close();
     setDestination(null);
     if(!discard){trigger.current?.focus();return;}
     if(destination){restoreFocus.current=true;open(destination);}
@@ -197,17 +192,9 @@ export function People({root,lib,t,onSaved,refresh,refsOnly,draft,initial}:Peopl
       </option>)}</select></label>
       <button disabled={busy} onClick={e=>choose("",e.currentTarget)}>{t("Создать персонажа","Create character")}</button>
       {version>0 && !editing && <button disabled={busy} onClick={()=>{setRole("front");setRights("OWN");setReceipt("");setExclusions("");setDepictsReal(false);setConsentText("");setExpiry("");setDuration("");setEditing(true);setRetry(null);setMessage("");}}>{t("Новая версия персонажа","New character version")}</button>}</div>
-    {destination!==null && <dialog ref={discardDialog} className="creative-discard"
-        aria-labelledby={promptId} onCancel={e=>{e.preventDefault();finishChoice(false);}}>
-      <strong id={promptId}>{t("Несохранённые изменения","Unsaved changes")}</strong>
-      <p>{destination
+    {destination!==null && <DiscardChanges t={t} finish={finishChoice} message={destination
         ? t("Если открыть другого персонажа, изменения в этой карточке пропадут.","Opening another character will discard the changes in this draft.")
-        : t("Если создать персонажа, изменения в этой карточке пропадут.","Creating a character will discard the changes in this draft.")}</p>
-      <div className="creative-row">
-        <button type="button" className="creative-primary" onClick={()=>finishChoice(false)}>{t("Продолжить редактирование","Keep editing")}</button>
-        <button type="button" onClick={()=>finishChoice(true)}>{t("Отбросить изменения","Discard changes")}</button>
-      </div>
-    </dialog>}
+        : t("Если создать персонажа, изменения в этой карточке пропадут.","Creating a character will discard the changes in this draft.")} />}
     <p>{version>0 ? "v"+version+" · "+(editing?t("Черновик новой версии","Draft of next version"):t("Версия зафиксирована","Identity Locked")) :t("Постоянные черты сохраняются в версии. Пустое поле означает «не указано».","Identity traits belong to a version. An empty field means not specified.")}</p>
     <fieldset disabled={!allowEdit}><legend>{t("Карточка персонажа","Character Bible")}</legend>
       <div className="creative-row"><label>{t("Имя персонажа","Character name")}<input value={person.name} maxLength={100} onChange={e=>setPerson({...person,name:e.target.value})}/></label>

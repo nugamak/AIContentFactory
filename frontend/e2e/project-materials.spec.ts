@@ -161,6 +161,22 @@ for (const lang of ["ru","en"]) test(`project materials follow the exact storybo
     // The editor must not fetch it again, which would reset the selected shot.
     await expect(page.locator(".desk-assignment strong")).toContainText(" · v2");
     expect(reads).toEqual(["?version=2"]);
+    const voice = page.getByLabel(t("Реплика и голос","Dialogue and voice"),{exact:true});
+    const oldVoice = await voice.inputValue();
+    await voice.fill("Extra dialogue");
+    await version.focus();
+    await version.selectOption("1");
+    const prompt = page.getByRole("dialog");
+    await expect(prompt.getByRole("button",{name:t("Продолжить редактирование","Keep editing")})).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(version).toBeFocused();
+    await expect(version).toHaveValue("2");
+    await expect(page).toHaveURL(url+"2");
+    await expect(shot(2)).toHaveAttribute("aria-pressed","true");
+    await expect(voice).toHaveValue("Extra dialogue");
+    await expect(styleSelect).toHaveValue("style.titles");
+    expect(reads).toEqual(["?version=2"]);
+    await voice.fill(oldVoice);
     await version.focus();
     await version.selectOption("1");
     await expect(page).toHaveURL(url+"1");

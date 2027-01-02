@@ -488,3 +488,41 @@ for(const result of ["recorded","missing","different","denied"] as const) {
     expect(puts).toBe(1);expect(reads).toBe(1);expect(log.problems).toEqual([]);
   });
 }
+
+for(const lang of ["ru","en"] as const) test("FIXTURE storyboard replacement preserves work on a failed read · "+lang,async({page})=>{
+  const log=await fixture(page,lang);
+  const t=(ru:string,en:string)=>lang==="ru"?ru:en;
+  const id="9d1571e1-be21-48f5-986b-75fcf2d10b3e";
+  let reads=0;
+  await page.route("**"+root,route=>route.fulfill({json:library([{id,kind:"plan",name:"Sample",version:2}])}));
+  await page.route("**"+root+"/documents/plan/"+id,route=>{
+    reads++;return route.fulfill({status:503,json:{detail:"unavailable"}});
+  });
+  await page.setViewportSize({width:320,height:820});
+  await page.goto("/a/gaming/creative-library");
+  await page.locator(".creative-studio nav").getByRole("button",{name:t("Раскадровка","Storyboard"),exact:true}).press("Enter");
+  const title=page.getByLabel(t("Название ролика","Video title"),{exact:true});
+  const saved=page.getByLabel(t("Сохранённые раскадровки","Saved storyboards"));
+  const create=page.getByRole("button",{name:t("Новая раскадровка","New storyboard")});
+  const dialog=page.getByRole("dialog");
+  const discard=dialog.getByRole("button",{name:t("Отбросить изменения","Discard changes")});
+  await title.fill("First draft");
+  await saved.selectOption(id);
+  await expect(dialog).toBeVisible();
+  expect(reads).toBe(0);
+  await discard.press("Enter");
+  await expect(page.locator(".creative-studio [role=alert]")).toBeVisible();
+  await expect(saved).toHaveValue("");
+  await expect(title).toHaveValue("First draft");
+  await create.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await expect(title).toHaveValue("First draft");
+  await create.press("Enter");
+  await discard.press("Enter");
+  await expect(title).toHaveValue("");
+  expect(reads).toBe(1);
+  expect(log.writes).toEqual([]);
+  expect(log.problems).toEqual([]);
+});
