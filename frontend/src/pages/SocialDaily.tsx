@@ -60,19 +60,23 @@ function textEpisodeIssue({ document }: Compiled) {
 
 export function SocialDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
   const t=useLocalCopy(), [open,setOpen]=useState(false);
-  if(dedicated) return <AccountDaily slug={slug} masters={masters} dedicated />;
+  const {account,accountsStatus}=useCurrentAccount();
+  if(accountsStatus!=="success" || !account?.id || account.slug!==slug) return null;
+  const daily=<AccountDaily key={account.id} accountId={account.id} slug={slug} masters={masters} dedicated={dedicated}/>;
+  if(dedicated) return daily;
   return <Card title={t("Ежедневная подготовка","Daily production")}><details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{t("Профиль, задания и передача в Review","Profile, assignments and Review handoff")}</summary>
-    {open && <AccountDaily slug={slug} masters={masters}/>}</details></Card>;
+    {open && daily}</details></Card>;
 }
 
-function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master[];dedicated?:boolean}) {
+function AccountDaily({accountId,slug,masters,dedicated}:{accountId:string;slug:string;masters:Master[];dedicated:boolean}) {
   const t=useLocalCopy(), cache=useQueryClient(), key=["social-daily",slug], root=dailyPath(slug);
   const [params,setParams]=useSearchParams();
   const fromTemplate=dedicated && params.has("template");
   const selectedTemplate=fromTemplate ? templateSelection(params) : null;
-  const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),retry:false,refetchInterval:10000});
-  const pinned=q.data?.profile;
+  const q=useQuery({queryKey:key,queryFn:({signal})=>api<Daily>(root,"GET",undefined,{signal}),
+    retry:false,refetchOnMount:"always",refetchInterval:10000});
+  const pinned=q.isSuccess && q.isFetchedAfterMount ? q.data.profile : null;
   const template=useQuery({
     queryKey:["daily-launch-template",slug,pinned?.plan_id,pinned?.plan_version],
     enabled:!fromTemplate && !!pinned && (dedicated || !!pinned.automation), retry:false,
@@ -98,7 +102,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
     }});
   const [day,setDay]=useState("");
   if(q.isError) return <ErrorState error={q.error} onRetry={()=>void q.refetch()}/>;
-  if(!q.data) return <p role="status">{t("Загрузка…","Loading…")}</p>;
+  if(!q.data || !q.isFetchedAfterMount) return <p role="status">{t("Загрузка…","Loading…")}</p>;
   const data=q.data, busy=mutation.isPending;
   const failedPin=mutation.isError ? mutation.variables.pin : undefined;
   const submit=(op:Update)=>{if(lock.current) return;lock.current=true;mutation.mutate(op);};
@@ -112,7 +116,7 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   const automatic = Boolean(saved?.automation);
   const issue = automatic && template.data ? textEpisodeIssue(template.data.payload) : null;
   const launchBlocked = automatic && (!template.isSuccess || !!issue);
-  const profile = <ProfileEditor data={data} slug={slug} send={send} busy={busy}/>;
+  const profile = <ProfileEditor data={data} accountId={accountId} slug={slug} send={send} busy={busy}/>;
   const schedule = <div className="stack-sm">
     <div className="daily-schedule" role="group" aria-label={t("Сохранённое расписание", "Saved schedule")}>
       <Badge tone={saved?.enabled ? "ok" : "neutral"}>
@@ -196,19 +200,37 @@ function AccountDaily({slug,masters,dedicated=false}:{slug:string;masters:Master
   </div>;
 }
 
-function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;busy:boolean}) {
-  const t=useLocalCopy();
+type ProfileInput={topics?:string;time?:string};
+
+function ProfileEditor({data,accountId,slug,send,busy}:{data:Daily;accountId:string;slug:string;send:Send;busy:boolean}) {
+  const t=useLocalCopy(), cache=useQueryClient();
   const saved=data.profile;
   const uploadLock=useRef(false);
   const [uploading,setUploading]=useState(false), [uploadError,setUploadError]=useState(false);
   const initial={second:saved?.second_local_time??"",expected_version:saved?.version??0,choice:saved?saved.plan_id+"@"+saved.plan_version:"",time:saved?.local_time??"09:00",
     enabled:saved?.enabled??false,topics:(saved?.topics??[]).join("\n"), automation:(saved?.automation??null) as AutoDraft|null};
-  const [draft,setDraft]=useState<typeof initial|null>(null);
+  // Only edits to these two fields may survive a remount. Start every permission, plan
+  // and automation setting from the freshly read profile, never from a previous form.
+  const inputKey=["daily-profile-input",accountId,slug,initial.expected_version,data.timezone];
+  const [draft,setDraft]=useState<typeof initial|null>(()=>{
+    const input=cache.getQueryData<ProfileInput>(inputKey);
+    return input ? {...initial,topics:input.topics??initial.topics,time:input.time??initial.time} : null;
+  });
   const same=!draft || (draft.choice===initial.choice && draft.time===initial.time && draft.second===initial.second && draft.enabled===initial.enabled &&
     draft.topics===initial.topics && JSON.stringify(draft.automation)===JSON.stringify(initial.automation) &&
     !draft.automation?.partner_banner?.file);
   const values=same ? initial : draft, story=data.plan_options.find(p=>p.id+"@"+p.version===values.choice);
   const stale=values.expected_version!==initial.expected_version;
+  function editInput(change:ProfileInput) {
+    const next={...values,...change};
+    setDraft(next);
+    if(stale)return;
+    const input:ProfileInput={};
+    if(next.time!==initial.time)input.time=next.time;
+    if(next.topics!==initial.topics)input.topics=next.topics;
+    if(Object.keys(input).length)cache.setQueryData(inputKey,input);
+    else cache.removeQueries({queryKey:inputKey,exact:true});
+  }
   const topics=values.topics.split("\n").map(v=>v.trim()).filter(Boolean);
   const valid=topics.length<=31 && topics.every(v=>v.length<=120) && new Set(topics.map(v=>v.toLowerCase())).size===topics.length;
   const policy=values.automation;
@@ -252,7 +274,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
       value={values.choice} onChange={e=>setDraft({...values,choice:e.target.value})}><option value="">{t("Выберите версию","Select a version")}</option>
       {data.plan_options.map(s=><option key={s.id+"@"+s.version} value={s.id+"@"+s.version}>{s.name} · v{s.version} · {s.duration_s} s</option>)}</select></Field>
     <Field htmlFor="daily-hour" label={t("Время подготовки","Production time")+" · "+data.timezone}><input className="input"
-      type="time" id="daily-hour" value={values.time} onChange={e=>setDraft({...values,time:e.target.value})}/></Field>
+      type="time" id="daily-hour" value={values.time} onChange={e=>editInput({time:e.target.value})}/></Field>
     <label><input type="checkbox" checked={values.enabled} onChange={e=>setDraft({...values,enabled:e.target.checked})}/> {t("Включить подготовку заданий","Enable daily assignments")}</label>
     <label><input id="daily-automatic" type="checkbox" checked={!!policy} onChange={e=>setDraft({...values,automation:e.target.checked ?
         {rights:"OWN",evidence:"",captions:true,partner_banner:null} : null})}/>
@@ -353,7 +375,7 @@ function ProfileEditor({data,slug,send,busy}:{data:Daily;slug:string;send:Send;b
         onChange={partner_banner=>setDraft({...values,automation:{...policy,partner_banner}})}/>
     </fieldset>}
     <Field htmlFor="daily-topics" label={t("Темы по очереди, по одной на строку","Rotating topics, one per line")}>
-      <textarea className="input" id="daily-topics" rows={2} value={values.topics} onChange={e=>setDraft({...values,topics:e.target.value})}/></Field>
+      <textarea className="input" id="daily-topics" rows={2} value={values.topics} onChange={e=>editInput({topics:e.target.value})}/></Field>
     {policy?.continuity && !topics.length && <p role="alert">{t("Укажите хотя бы одну тему выпуска.", "Enter at least one episode topic.")}</p>}
     {!valid && <p role="alert">{t("До 31 уникальной темы, не более 120 знаков каждая.","Use up to 31 unique topics of 120 characters each.")}</p>}
     {uploadError && <p role="alert">{t("Не удалось сохранить баннер.","Could not save the banner.")}</p>}
