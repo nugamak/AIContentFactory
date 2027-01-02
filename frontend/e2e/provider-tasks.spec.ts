@@ -3,6 +3,48 @@ import type { ProvidersResponse } from "../src/api/types";
 import { useLanguage } from "./lang";
 
 for (const language of ["ru", "en"] as const) {
+  test(`Providers · offline recovery keeps verified video links on 503 only · ${language}`, async ({page}) => {
+    const ru = language === "ru";
+    await useLanguage(page, language);
+    await page.setViewportSize({width:320, height:900});
+    let status = 503;
+    const writes: string[] = [];
+    await page.route("**/api/**", async route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (req.method() !== "GET") {
+        writes.push(req.method() + " " + path);
+        return route.abort();
+      }
+      if (path === "/api/accounts") return route.fulfill({json:[{id:"fixture-account", slug:"gaming", name:"Gaming", status:"ACTIVE"}]});
+      if (path === "/api/providers" && status !== 200) return route.fulfill({status, json:{detail:"PRIVATE_DO_NOT_RENDER"}});
+      return route.continue();
+    });
+    await page.goto("/providers");
+    const main = page.locator("main");
+    const retry = main.getByRole("button", {name:ru ? "Повторить" : "Try again", exact:true});
+    const muse = main.getByRole("link", {name:"Muse · Gaming"});
+    const server = main.getByRole("link", {name:(ru ? "Мой сервер" : "My server") + " · Gaming"});
+    const tools = main.getByRole("region", {name:ru ? "Подбор по задаче" : "Choose by task"});
+    await expect(retry).toBeVisible({timeout:10000});
+    await expect(muse).toHaveAttribute("href", "/a/gaming/workflow-studio?view=muse");
+    await expect(server).toHaveAttribute("href", "/a/gaming/workflow-studio?view=muse&server=1");
+    await expect(tools).toHaveCount(0);
+    await expect(main).not.toContainText(/PRIVATE_DO_NOT_RENDER|factory serve|скриптом|startup script/i);
+    status = 403;
+    await retry.press("Enter");
+    await expect(main).toContainText(ru ? "Проверьте права доступа" : "Check your access");
+    await expect(main.locator('a[href*="view=muse"]')).toHaveCount(0);
+    await expect(main).not.toContainText(/Gaming|PRIVATE_DO_NOT_RENDER/);
+    await expect(tools).toHaveCount(0);
+    status = 200;
+    await retry.press("Enter");
+    await expect(tools.getByRole("combobox")).toBeEnabled();
+    await expect(muse).toBeVisible();
+    await expect(server).toBeVisible();
+    expect(writes).toEqual([]);
+  });
+
   test(`Video connections distinguish a denied account list from an empty one · ${language}`, async ({page}) => {
     const ru = language === "ru";
     await useLanguage(page, language);
