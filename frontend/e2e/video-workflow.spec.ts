@@ -703,3 +703,62 @@ for (const language of ["ru", "en"]) {
     } finally { release(); deliver(); }
   });
 }
+
+test("Video workflow · sibling tabs reread a launch and disarm the queue",async ({page,context})=>{
+  const {fixtures,account}=videoFixtures("en");
+  const path=endpoint+"/"+id, cancel="/api/queue/jobs/"+job+"/cancel";
+  const version={id,doc,sha256,flow_id:"flow",revision:1,connection_id:muse.id,prompt,account_id:account.id,
+    connection:muse,timezone,graph:{flow_id:"flow",revision:1,nodes:[{kind:"idea",note:prompt}]}};
+  const task={id:job,stage:"creative.studio.muse_mock",resource_class:"CPU",state:"QUEUED",account_id:account.id,
+    attempts:0,max_attempts:4,result:null,last_error:null,created_at:"2026-12-01T12:00:00Z",updated_at:"2026-12-01T12:00:00Z"};
+  const writes:string[]=[];
+  let launched=false, hold=false, held=false;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await context.addInitScript(()=>localStorage.setItem("aicf.lang","en"));
+  await context.route("**/api/**",async route=>{
+    const req=route.request(), url=new URL(req.url()).pathname;
+    if(req.method()!=="GET"){
+      writes.push(req.method()+" "+url);
+      if(url===path+"/run")launched=true;
+      else if(url===cancel)task.state="CANCELLED";
+      else return route.abort();
+      return route.abort("connectionreset");
+    }
+    if(url===path)return route.fulfill({json:{...version,job_id:launched?job:null,local_at:launched?local:null,
+      scheduled_at:launched?"2099-12-30T14:58:00Z":null}});
+    if(url===root+"/studio/muse/"+doc)return route.fulfill({json:{id:doc,job_id:job,account_id:account.id,mode:"MOCK",phase:"QUEUED",state:task.state}});
+    if(url==="/api/queue/jobs"){
+      const snapshot={...task};
+      if(hold && !held && req.frame().page()===page){held=true;await pending;}
+      return route.fulfill({json:{jobs:[snapshot],pipeline:[]}});
+    }
+    return route.fulfill(url in fixtures?{json:fixtures[url]}:{status:404,json:{}});
+  });
+  const peer=await context.newPage();
+  await page.goto(target);
+  await expect(page.getByLabel("I confirm one MOCK run")).toBeVisible();
+  await peer.goto(target);
+  await peer.getByLabel("Schedule for later").check();
+  await peer.getByLabel("Start time").fill(local);
+  await peer.getByLabel("I confirm one MOCK run").check();
+  await peer.getByRole("button",{name:"Schedule run",exact:true}).press("Enter");
+  await expect(page.getByLabel("I confirm one MOCK run")).toHaveCount(0);
+  const jobLink=page.getByRole("link",{name:"Open job"});
+  await expect(jobLink).toHaveAttribute("href","/queue?account=gaming&job="+job+"&museDoc="+doc);
+  await jobLink.click();
+  await peer.goto("/queue?account=gaming&job="+job);
+  const cancelButton=(p:typeof page)=>p.getByRole("button",{name:"Cancel",exact:true});
+  await expect(cancelButton(page)).toBeEnabled();
+  hold=true;
+  try{
+    await expect.poll(()=>held).toBe(true);
+    await cancelButton(page).press("Enter");
+    await expect(page.getByRole("group",{name:"Cancel job?"})).toBeVisible();
+    await cancelButton(peer).press("Enter");
+    await peer.getByRole("group",{name:"Cancel job?"}).getByRole("button",{name:"Cancel job"}).press("Enter");
+    await expect(page.locator('tbody > tr:has(button[aria-expanded]) [title="CANCELLED"]')).toBeVisible();
+    await expect(page.getByRole("group",{name:"Cancel job?"})).toHaveCount(0);
+  }finally{release();}
+  expect(writes).toEqual(["POST "+path+"/run","POST "+cancel]);
+});

@@ -1,3 +1,4 @@
+import { notifyLaunch } from "../api/jobUpdates";
 import { useState } from "react";
 import { ArrowLeft, Clock3, Server, Workflow } from "lucide-react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -184,6 +185,7 @@ export function MuseStudio({ slug, name, doc, serverMode }: {
   const action = {
     mutationKey: documentKey, retry: false,
     onSettled: async () => {
+      if (account?.id && doc) notifyLaunch(account.id, doc);
       // Discard any read started before the write, including when its reply was lost.
       const filter = { queryKey: documentKey, exact: true };
       await client.cancelQueries(filter);

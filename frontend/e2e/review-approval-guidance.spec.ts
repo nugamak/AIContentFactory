@@ -37,7 +37,7 @@ async function pinnedReview(page: Page, ru: boolean, failFirstMedia = false) {
   });
   const player = page.locator(".review-video video");
   const decision = page.getByRole("button", { name: ru ? "Одобрить master" : "Approve master", exact: true });
-  return { url, src, player, decision, writes, sources, render };
+  return { url, src, player, decision, writes, sources, render, data };
 }
 
 for (const outcome of ["ru", "en", "replaced", "denied"]) {
@@ -457,6 +457,45 @@ function setApproval(data: ReturnType<typeof fixtureResponses>, subject: string 
     reason_code: null, note: null, subject_artifact_id: subject };
   return item;
 }
+
+test("FIXTURE peer approval of a pinned composition keeps the player and leaves no stale draft", async ({ page }) => {
+  const { url, src, player, decision, writes, render, data } = await pinnedReview(page, false);
+  const key = "aicf.review-draft:gaming:" + f.item.id;
+  const download = page.locator(".review-player-panel a[download]");
+  await page.goto(url);
+  await expect(download).toHaveAttribute("href", src);
+  const original = await player.elementHandle();
+
+  // The render poll sees the peer's new version before the other reads.
+  await page.route("**" + f.path + "/approval-render", route =>
+    route.fulfill({ json: { item_version: 2, approval_render: render } }));
+  await expect(hint(page)).toContainText("Wait for the status to synchronize");
+  await expect(download).toHaveCount(0);
+  await expect(decision).toBeDisabled();
+  expect(await original.evaluate(node => node.isConnected)).toBe(true);
+
+  const approved = setApproval(data, render.artifact_id);
+  approved.approval_render = { ...render, state: "READY" };
+  approved.item_version = 2;
+  for (const suffix of ["/edit", "/edit/versions"]) {
+    (data[f.path + suffix] as { item_version: number }).item_version = 2;
+  }
+  await expect(hint(page)).toContainText("This master is already approved");
+  await expect(download).toHaveAttribute("href", src);
+  await expect(decision).toBeDisabled();
+  expect(await original.evaluate(node => node.isConnected)).toBe(true);
+  expect(await page.evaluate(k => sessionStorage.getItem(k), key)).toBeNull();
+
+  // Simulate the stale entry left by a previous build before a full reload.
+  await page.evaluate(({ key, based }) => sessionStorage.setItem(key,
+    JSON.stringify({ expected: 1, based, first: 0, last: 9, framing: "CENTER" })),
+  { key, based: render.edit_version_id });
+  await page.reload();
+  await expect(hint(page)).toContainText("This master is already approved");
+  await expect(download).toHaveAttribute("href", src);
+  await expect.poll(() => page.evaluate(k => sessionStorage.getItem(k), key)).toBeNull();
+  expect(writes).toEqual([]);
+});
 
 test("FIXTURE an existing decision does not invite repeat approval", async ({ page }) => {
   const audit = await setup(page);

@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, FlaskConical, ListFilter, ListOrdered, Pause
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
-import { notifyJobCancelled } from "../api/jobUpdates";
+import { listenForCancellation, notifyJobCancelled } from "../api/jobUpdates";
 import { PreparedXJob } from "./PreparedXJob";
 import { DailyJobResult, isDailyExport } from "./DailyJobResult";
 import { useDiagnosticJob, useJobAction, useJobs } from "../api/hooks";
@@ -232,8 +232,8 @@ function JobDetails({ job, accountSlug, observation }: { job: Job; accountSlug?:
   );
 }
 
-function JobRow({ job, toast, cancelError, pipeline, accountName, accountSlug, expanded, onToggle }:
-  { job: Job; toast: ReturnType<typeof useToast>; cancelError: (job: Job) => void; pipeline: string[];
+function JobRow({ job, refreshQueue, toast, cancelError, pipeline, accountName, accountSlug, expanded, onToggle }:
+  { job: Job; refreshQueue: () => Promise<unknown>; toast: ReturnType<typeof useToast>; cancelError: (job: Job) => void; pipeline: string[];
     accountName: string; accountSlug?: string; expanded: boolean; onToggle: () => void }) {
   const { t, f, lang } = useI18n();
   const fmt = useFmt();
@@ -241,6 +241,19 @@ function JobRow({ job, toast, cancelError, pipeline, accountName, accountSlug, e
   const x = t.queue;
   const observation = queueObservation(job);
   const action = useJobAction(job.id);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    if (!job.account_id || !CANCELLABLE.includes(job.state)) return;
+    setChecking(false);
+    let active = true;
+    const stop = listenForCancellation(job.account_id, job.id, () => {
+      // Unmount an armed confirmation immediately. There is data for this
+      // row, so refetch cancels an older in-flight list request.
+      setChecking(true);
+      void refreshQueue().finally(() => { if (active) setChecking(false); });
+    });
+    return () => { active = false; stop(); };
+  }, [job.account_id, job.id, job.state, refreshQueue]);
   // A row can disappear before its POST finishes (e.g. back to the full queue).
   const run = async (kind: "cancel" | "retry") => {
     try {
@@ -302,7 +315,7 @@ function JobRow({ job, toast, cancelError, pipeline, accountName, accountSlug, e
                 {x.pause}
               </Button>
             </Tooltip>
-            {!["s3.x.publish", "s3.social.mock"].includes(job.stage) && CANCELLABLE.includes(job.state) && (
+            {!checking && !["s3.x.publish", "s3.social.mock"].includes(job.stage) && CANCELLABLE.includes(job.state) && (
               <ConfirmButton icon={<X />} prompt={x.cancelPrompt} confirmLabel={x.cancelJob} variant="ghost" disabled={action.isPending} onConfirm={() => run("cancel")}>
                 {x.cancel}
               </ConfirmButton>
@@ -512,6 +525,7 @@ export function Queue() {
                       <JobRow
                         key={job.id}
                         job={job}
+                        refreshQueue={jobs.refetch}
                         toast={toast}
                         cancelError={cancelError}
                         pipeline={pipeline}
