@@ -340,9 +340,47 @@ function VideoConnections() {
 
 export function Providers() {
   const { t, lang } = useI18n();
+  const { accountsStatus } = useCurrentAccount();
   const copy = (ru: string, en: string) => lang === "ru" ? ru : en;
   const x = t.providers;
   const providers = useProviders();
+  const restore = useRef(false);
+  const retryTarget = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    if (restore.current && document.activeElement === document.body) node.focus();
+    restore.current = false;
+    return () => { restore.current = node.contains(document.activeElement); };
+  }, []);
+  if (providers.isError || (providers.isPending && providers.isPaused)) {
+    const status = providers.error instanceof ApiError ? providers.error.status : 0;
+    const busy = providers.isFetching || providers.isPaused;
+    // The local MOCK links need a verified account, not the tool catalogue.
+    // Only keep them on a temporary gateway error. Denials must hide all links.
+    const showVideo = accountsStatus === "success" && [502, 503, 504].includes(status);
+    return <>
+      <PageHeader title={x.title} description={x.description} />
+      <div className="stack providers-page">
+        <Card>
+          <div className="stack-sm">
+            <div role={busy ? "status" : "alert"}>
+              {providers.isPaused ? copy("Ждём подключения к сети.", "Waiting for a network connection.")
+                : busy ? copy("Загружаем инструменты…", "Loading tools…")
+                : [401, 403].includes(status) ? copy("Инструменты недоступны. Проверьте права доступа.", "Tools unavailable. Check your access.")
+                : copy("Не удалось загрузить список инструментов.", "Could not load the list of tools.")}
+            </div>
+            <div>
+              <Button size="sm" ref={retryTarget} icon={<RotateCcw />} aria-disabled={busy}
+                onKeyDown={e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); }}
+                onClick={() => { if (!busy) void providers.refetch({ cancelRefetch: false }); }}>
+                {t.common.tryAgain}
+              </Button>
+            </div>
+          </div>
+        </Card>
+        {showVideo && <VideoConnections />}
+      </div>
+    </>;
+  }
   return (
     <>
       <PageHeader title={x.title} description={x.description} />
@@ -350,7 +388,7 @@ export function Providers() {
         {(p) => (
           <div className="stack providers-page">
             <VideoConnections />
-            <nav className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
+            <nav ref={retryTarget} tabIndex={-1} className="studio-setup-links" aria-label={copy("Настройка подключения", "Connection setup")}>
               <a className="studio-setup-link" href="#provider-local">
                 <strong>{copy("Локальные инструменты", "Local tools")}</strong>
                 <Badge tone={p.routing_mode.local_configured ? "ok" : "neutral"}>
